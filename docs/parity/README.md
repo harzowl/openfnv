@@ -37,8 +37,10 @@ Use one of these on every claim that matters:
 
 - [Acceptance](acceptance.md) — oracle, scenarios, comparisons and tolerances.
 - [Runtime](runtime.md) — bootstrap, main loop, schedules, determinism and timers.
-- Data and formats — pending Phase 1.
-- World and streaming — pending Phase 1.
+- [Settings and localisation](settings-localisation.md) — INIs, presets, registry, plugin activation, GMST and shipped languages.
+- [Formats and DLC](formats-dlc.md) — records, archives, load order, asset formats and official content mounting.
+- [World and streaming](world.md) — grid, reference lifetime, terrain seams, LOD, canopy, water, weather, sky and regions.
+- [Content inventory](content-inventory.md) — base-game and DLC content counts and verification matrix.
 - Rendering and effects — pending Phase 2.
 - Physics and collision — pending Phase 2.
 - Actors and animation — pending Phase 2.
