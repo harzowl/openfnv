@@ -11,7 +11,6 @@ No retail runtime trace, capture or timing measurement was made for this page. T
 - `[documented]` — owned by GECK, the Fallout Wiki or public format documentation.
 - `[observed]` — reproduced in the retail game. This page has no new oracle captures, so the tag appears only where an existing observation is cited.
 - `[decomp lead]` — a **hypothesis** from the local decompilation. The cited unit and function are only an information aid. Never authority, evidence, copied code or a design requirement.
-- `[nvforever]` — secondary observation from NVForever. A lead, never authority.
 - `[hypothesis]` — unconfirmed and not tied to a decompilation lead.
 
 The decompilation-lead shorthand used below:
@@ -485,7 +484,6 @@ None of these is a requirement taken from the local decompilation. Each is a que
 - The local decompilation's normal `Main::Swap` path reaches EndFrame/DisplayFrame; the retail offscreen and device-lost paths still need an oracle frame capture. `[hypothesis]`
 - The local decompilation reports game-hour thresholds of 0.15, 0.30 and 1.0. Their interaction with `Timescale` and sleep/wait needs an oracle check. `[hypothesis]`
 - The 32-bit float rounding differences between the retail 32-bit build and a 64-bit SSE2 build have not been measured. `[hypothesis]`
-- NVForever uses a fixed physics step (60 Hz in its tools and tests) and Bevy `Update`/`Time<Virtual>` scheduling; the units inspected do not expose a single ordered idle equivalent. That is an implementation choice, not evidence of the original. `[nvforever]` Do not copy its schedule or step as a parity source.
 
 ## Sources
 
