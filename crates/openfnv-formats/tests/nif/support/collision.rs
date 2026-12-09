@@ -4,18 +4,12 @@ use super::{NifBuilder, write_floats};
 
 /// The active collision-object flag.
 const ACTIVE_FLAGS: u16 = 0x0081;
-/// Bytes in `bhkWorldObjectCInfo`.
-const WORLD_OBJECT_INFO_BYTES: usize = 16;
-/// Bytes in `bhkEntityCInfo`.
-const ENTITY_INFO_BYTES: usize = 4;
-/// First unused creation-info word.
-const CREATION_UNUSED_01_BYTES: usize = 4;
-/// Second unused creation-info word.
-const CREATION_UNUSED_02_BYTES: usize = 4;
-/// Creation response, padding, and contact delay.
-const CREATION_RESPONSE_BYTES: usize = 4;
-/// Word before the body translation.
-const CREATION_PRE_TRANSLATION_BYTES: usize = 4;
+/// Bytes in `bhkWorldObject` after the collision filter.
+const WORLD_OBJECT_INFO_BYTES: usize = 20;
+/// Collision response, an unused byte, and the contact-callback delay.
+const RESPONSE_INFO_BYTES: usize = 4;
+/// Unused shorts after the copied collision filter.
+const UNUSED_SHORTS_BYTES: usize = 12;
 /// Movement fields that the parser ignores.
 const MOVEMENT_BYTES: usize = 32;
 /// Havok 4x3 inertia tensor.
@@ -83,12 +77,10 @@ pub fn body_body(fixture: &BodyFixture, shape: u32) -> Vec<u8> {
     write_u32(&mut bytes, shape);
     write_u32(&mut bytes, fixture.filter);
     bytes.extend_from_slice(&[0u8; WORLD_OBJECT_INFO_BYTES]);
-    bytes.extend_from_slice(&[0u8; ENTITY_INFO_BYTES]);
-    bytes.extend_from_slice(&[0u8; CREATION_UNUSED_01_BYTES]);
+    bytes.extend_from_slice(&[0u8; RESPONSE_INFO_BYTES]);
+    write_u32(&mut bytes, 0);
     write_u32(&mut bytes, fixture.filter);
-    bytes.extend_from_slice(&[0u8; CREATION_UNUSED_02_BYTES]);
-    bytes.extend_from_slice(&[0u8; CREATION_RESPONSE_BYTES]);
-    bytes.extend_from_slice(&[0u8; CREATION_PRE_TRANSLATION_BYTES]);
+    bytes.extend_from_slice(&[0u8; UNUSED_SHORTS_BYTES]);
     write_vec4(&mut bytes, fixture.translation, 0.0);
     write_floats(&mut bytes, &fixture.rotation);
     bytes.extend_from_slice(&[0u8; MOVEMENT_BYTES]);

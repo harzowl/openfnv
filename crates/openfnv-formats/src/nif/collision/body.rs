@@ -7,18 +7,13 @@ use super::shape::open_or_skip;
 use super::transform::{read_rotation, read_vector4};
 use super::types::{CollisionBody, CollisionMotion, CollisionWarning, SkipReason};
 
-/// Bytes in `bhkWorldObjectCInfo`.
-const WORLD_OBJECT_INFO_BYTES: usize = 16;
-/// Bytes in `bhkEntityCInfo`.
-const ENTITY_INFO_BYTES: usize = 4;
-/// First unused word in the Havok 5.5/6.6 rigid-body creation info.
-const CREATION_UNUSED_01_BYTES: usize = 4;
-/// Second unused word in the creation info.
-const CREATION_UNUSED_02_BYTES: usize = 4;
-/// Collision response, padding, and contact callback delay.
-const CREATION_RESPONSE_BYTES: usize = 4;
-/// Word before the body translation.
-const CREATION_PRE_TRANSLATION_BYTES: usize = 4;
+/// Bytes in `bhkWorldObject` after the collision filter: an unknown int, the
+/// broad-phase type with padding, and the property record.
+const WORLD_OBJECT_INFO_BYTES: usize = 20;
+/// Collision response, an unused byte, and the contact-callback delay.
+const RESPONSE_INFO_BYTES: usize = 4;
+/// Unused shorts after the copied collision filter.
+const UNUSED_SHORTS_BYTES: usize = 12;
 /// Size of a vector4.
 const VECTOR4_BYTES: usize = 16;
 /// Linear and angular velocity are stored as two vector4 values.
@@ -118,11 +113,11 @@ fn body_variant(
 
 /// Applies the static-world admission rules.
 fn admit(body: BlockId, info: &RigidBodyInfo, warnings: &mut Vec<CollisionWarning>) -> bool {
-    if info.world_filter.raw() != info.created_filter.raw() {
+    if info.world_filter.raw() != info.copied_filter.raw() {
         warnings.push(CollisionWarning::FilterMismatch {
             body,
             world: info.world_filter,
-            created: info.created_filter,
+            copied: info.copied_filter,
         });
     }
 
@@ -148,7 +143,7 @@ fn admit(body: BlockId, info: &RigidBodyInfo, warnings: &mut Vec<CollisionWarnin
 struct RigidBodyInfo {
     shape: Option<BlockId>,
     world_filter: CollisionFilter,
-    created_filter: CollisionFilter,
+    copied_filter: CollisionFilter,
     translation: Vector3,
     rotation: Matrix3,
     mass: f32,
@@ -164,13 +159,11 @@ fn read_info(cursor: &mut Cursor<'_>) -> Result<RigidBodyInfo> {
     let shape = cursor.read_ref()?;
     let world_filter = CollisionFilter::from_raw(cursor.read_u32()?);
     cursor.skip(WORLD_OBJECT_INFO_BYTES)?;
-    cursor.skip(ENTITY_INFO_BYTES)?;
-    cursor.skip(CREATION_UNUSED_01_BYTES)?;
 
-    let created_filter = CollisionFilter::from_raw(cursor.read_u32()?);
-    cursor.skip(CREATION_UNUSED_02_BYTES)?;
-    cursor.skip(CREATION_RESPONSE_BYTES)?;
-    cursor.skip(CREATION_PRE_TRANSLATION_BYTES)?;
+    cursor.skip(RESPONSE_INFO_BYTES)?;
+    let _unknown = cursor.read_u32()?;
+    let copied_filter = CollisionFilter::from_raw(cursor.read_u32()?);
+    cursor.skip(UNUSED_SHORTS_BYTES)?;
     let translation = read_vector4(cursor)?;
     let rotation = read_rotation(cursor)?;
     cursor.skip(VECTOR4_BYTES * VELOCITY_VECTORS)?;
@@ -198,7 +191,7 @@ fn read_info(cursor: &mut Cursor<'_>) -> Result<RigidBodyInfo> {
     Ok(RigidBodyInfo {
         shape,
         world_filter,
-        created_filter,
+        copied_filter,
         translation,
         rotation,
         mass,

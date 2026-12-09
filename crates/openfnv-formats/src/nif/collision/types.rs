@@ -204,13 +204,13 @@ pub enum CollisionWarning {
         /// Why it was ignored.
         reason: SkipReason,
     },
-    /// The world-object and creation-info filter copies disagree.
+    /// The world-object and rigid-body filter copies disagree.
     FilterMismatch {
         /// The body block.
         body: BlockId,
         /// The world-object filter that was kept.
         world: CollisionFilter,
-        /// The filter copied into the creation info.
-        created: CollisionFilter,
+        /// The filter copied into the rigid-body info.
+        copied: CollisionFilter,
     },
 }
