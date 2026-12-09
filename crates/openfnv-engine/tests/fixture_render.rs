@@ -3,6 +3,8 @@
 //! Run with `OPENFNV_RENDER_TESTS=1 cargo test -p openfnv-engine --test fixture_render`.
 //! Generate the baseline with `OPENFNV_UPDATE_SNAPSHOTS=1` added.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -12,28 +14,24 @@ use bevy::camera::{ImageRenderTarget, RenderTarget};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::observer::On;
 use bevy::image::Image;
-use bevy::mesh::Indices;
 use bevy::prelude::*;
 use bevy::render::gpu_readback::{Readback, ReadbackComplete};
-use bevy::render::render_resource::{
-    Extent3d, PrimitiveTopology, TextureDimension, TextureFormat, TextureUsages,
-};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use bevy::render::view::Msaa;
 use bevy::window::WindowPlugin;
 use bevy::winit::WinitPlugin;
+use openfnv_engine::{AssetConversion, LandscapeTextures};
+use openfnv_formats::FormId;
+use openfnv_formats::asset::AssetSource;
+use openfnv_formats::nif::NifMaterial;
+
+use support::{TempData, asset_path, checker_dds, flat_terrain, quad_scene};
 
 /// 256 pixels * 4 bytes is already 256-byte aligned, so readback rows have no padding.
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 256;
 const MAX_FRAMES: usize = 120;
 const FRAME_SLEEP: Duration = Duration::from_millis(16);
-
-const CHECKER_CELL: u32 = 16;
-const CHECKER_LIGHT: u8 = 220;
-const CHECKER_DARK: u8 = 40;
-
-const PLANE_HALF_SIZE: f32 = 5.0;
-const CUBE_SIZE: f32 = 1.0;
 
 const CAMERA_POSITION: Vec3 = Vec3::new(4.0, 3.0, 6.0);
 const CAMERA_FOV_DEGREES: f32 = 60.0;
@@ -44,9 +42,22 @@ const CLEAR_COLOR: Color = Color::srgb(0.05, 0.06, 0.08);
 const AMBIENT_COLOR: Color = Color::srgb(0.5, 0.6, 0.8);
 const AMBIENT_BRIGHTNESS: f32 = 200.0;
 const SUN_ILLUMINANCE: f32 = 10_000.0;
-const CUBE_COLOR: Color = Color::srgb(0.9, 0.1, 0.1);
 
 const SNAPSHOT_TOLERANCE: f64 = 4.0;
+
+/// Archive-relative path of the checker texture used by both converted objects.
+const FIXTURE_TEXTURE: &str = "textures\\fixture.dds";
+/// Edge length of the checker texture.
+const FIXTURE_TEXTURE_SIDE: u32 = 64;
+/// Form ID used by the synthetic landscape texture.
+const LANDSCAPE_TEXTURE: u32 = 0x0000_0300;
+/// Half the width of the NIF quad, in NIF units.
+/// NIF shape lift off the cell floor, in NIF units.
+const NIF_LIFT: f32 = 1.5;
+/// The terrain is one cell wide, so scale it down to fit the fixture camera.
+const TERRAIN_SCALE: f32 = 0.002;
+/// Terrain height below the NIF quad.
+const TERRAIN_HEIGHT: f32 = -1.5;
 
 type Capture = Arc<Mutex<Option<Vec<u8>>>>;
 
@@ -82,6 +93,7 @@ fn build_app() -> App {
             // Winit builds an event loop as soon as the plugin is added, which needs a display.
             .disable::<WinitPlugin>(),
     )
+    .add_plugins(openfnv_engine::ConversionPlugin)
     .insert_resource(ClearColor(CLEAR_COLOR))
     .insert_resource(captured);
 
@@ -97,13 +109,121 @@ fn build_app() -> App {
 }
 
 fn scene(app: &mut App) {
+    let data = TempData::new();
+    data.write(FIXTURE_TEXTURE, &checker_dds(FIXTURE_TEXTURE_SIDE));
+    let source = data.source();
     let target = target_image(app);
-    let material = checker_material(app);
-    let cube_material = color_material(app, CUBE_COLOR);
 
-    spawn_objects(app, material, cube_material);
+    spawn_converted(app, &source);
     spawn_camera(app, target);
     spawn_light(app);
+}
+
+fn spawn_converted(app: &mut App, source: &AssetSource) {
+    let path = asset_path(FIXTURE_TEXTURE);
+    let nif = quad_scene(
+        NifMaterial {
+            base_texture: Some(FIXTURE_TEXTURE.to_string()),
+            ..default()
+        },
+        NIF_LIFT,
+    );
+    let terrain = flat_terrain(FormId::from_raw(LANDSCAPE_TEXTURE));
+    let mut textures = LandscapeTextures::default();
+    textures.insert(FormId::from_raw(LANDSCAPE_TEXTURE), FIXTURE_TEXTURE);
+
+    app.world_mut()
+        .resource_scope::<AssetConversion, _>(|world, mut conversion| {
+            spawn_with_conversion(
+                world,
+                &mut conversion,
+                &path,
+                &nif,
+                &terrain,
+                &textures,
+                source,
+            );
+        });
+}
+
+fn spawn_with_conversion(
+    world: &mut World,
+    conversion: &mut AssetConversion,
+    path: &openfnv_formats::asset::AssetPath,
+    nif: &openfnv_formats::nif::NifScene,
+    terrain: &openfnv_formats::terrain::Terrain,
+    textures: &LandscapeTextures,
+    source: &AssetSource,
+) {
+    world.resource_scope::<Assets<Mesh>, _>(|world, mut meshes| {
+        world.resource_scope::<Assets<StandardMaterial>, _>(|world, mut materials| {
+            world.resource_scope::<Assets<Image>, _>(|world, mut images| {
+                let nif = conversion.convert_nif(
+                    path,
+                    nif,
+                    source,
+                    &mut meshes,
+                    &mut materials,
+                    &mut images,
+                );
+                let terrain = conversion.convert_terrain(
+                    terrain,
+                    textures,
+                    source,
+                    &mut meshes,
+                    &mut materials,
+                    &mut images,
+                );
+                spawn_nif(world, &nif);
+                spawn_terrain(world, &terrain);
+            });
+        });
+    });
+}
+
+fn spawn_nif(world: &mut World, nif: &openfnv_engine::ConvertedNif) {
+    for root in &nif.roots {
+        spawn_entity(world, root, None);
+    }
+}
+
+fn spawn_entity(
+    world: &mut World,
+    node: &openfnv_engine::ConvertedEntity,
+    parent: Option<Entity>,
+) -> Entity {
+    let mut entity = world.spawn(node.transform);
+
+    if let Some(mesh) = &node.mesh {
+        entity.insert((
+            Mesh3d(mesh.mesh.clone()),
+            MeshMaterial3d(mesh.material.handle.clone()),
+        ));
+    }
+
+    if let Some(parent) = parent {
+        entity.insert(ChildOf(parent));
+    }
+
+    let id = entity.id();
+    for child in &node.children {
+        spawn_entity(world, child, Some(id));
+    }
+
+    id
+}
+
+fn spawn_terrain(world: &mut World, terrain: &openfnv_engine::ConvertedTerrain) {
+    let transform =
+        Transform::from_xyz(0.0, TERRAIN_HEIGHT, 0.0).with_scale(Vec3::splat(TERRAIN_SCALE));
+
+    for quadrant in &terrain.quadrants {
+        world.spawn((
+            Mesh3d(quadrant.mesh.clone()),
+            MeshMaterial3d(quadrant.material.clone()),
+            transform,
+        ));
+    }
 }
 
 fn target_image(app: &mut App) -> Handle<Image> {
@@ -122,53 +242,6 @@ fn target_image(app: &mut App) -> Handle<Image> {
 
     image.texture_descriptor.usage |= TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
     images.add(image)
-}
-
-fn checker_material(app: &mut App) -> Handle<StandardMaterial> {
-    let texture = {
-        let mut images = app.world_mut().resource_mut::<Assets<Image>>();
-        images.add(checker())
-    };
-
-    let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
-    materials.add(StandardMaterial {
-        base_color_texture: Some(texture),
-        perceptual_roughness: 0.9,
-        ..default()
-    })
-}
-
-fn color_material(app: &mut App, color: Color) -> Handle<StandardMaterial> {
-    let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
-    materials.add(color)
-}
-
-fn spawn_objects(
-    app: &mut App,
-    material: Handle<StandardMaterial>,
-    cube_material: Handle<StandardMaterial>,
-) {
-    let terrain = {
-        let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
-        meshes.add(terrain_mesh())
-    };
-
-    let cube = {
-        let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
-        meshes.add(Cuboid::new(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE))
-    };
-
-    app.world_mut().spawn((
-        Mesh3d(terrain),
-        MeshMaterial3d(material),
-        Transform::default(),
-    ));
-
-    app.world_mut().spawn((
-        Mesh3d(cube),
-        MeshMaterial3d(cube_material),
-        Transform::from_xyz(0.0, CUBE_SIZE / 2.0, 0.0),
-    ));
 }
 
 fn spawn_camera(app: &mut App, target: Handle<Image>) {
@@ -287,58 +360,4 @@ fn compare(data: &[u8]) {
         mean <= SNAPSHOT_TOLERANCE,
         "fixture render differs: mean absolute error {mean:.2}"
     );
-}
-
-fn checker() -> Image {
-    let mut pixels = vec![0u8; (WIDTH * HEIGHT * 4) as usize];
-
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            let lit = (x / CHECKER_CELL + y / CHECKER_CELL).is_multiple_of(2);
-            let value = if lit { CHECKER_LIGHT } else { CHECKER_DARK };
-            let index = ((y * WIDTH + x) * 4) as usize;
-            pixels[index] = value;
-            pixels[index + 1] = value;
-            pixels[index + 2] = value;
-            pixels[index + 3] = 255;
-        }
-    }
-
-    Image::new(
-        Extent3d {
-            width: WIDTH,
-            height: HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        pixels,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
-    )
-}
-
-fn terrain_mesh() -> Mesh {
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
-
-    mesh.insert_attribute(
-        Mesh::ATTRIBUTE_POSITION,
-        vec![
-            [-PLANE_HALF_SIZE, 0.0, -PLANE_HALF_SIZE],
-            [PLANE_HALF_SIZE, 0.0, -PLANE_HALF_SIZE],
-            [-PLANE_HALF_SIZE, 0.0, PLANE_HALF_SIZE],
-            [PLANE_HALF_SIZE, 0.0, PLANE_HALF_SIZE],
-        ],
-    );
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 4]);
-    mesh.insert_attribute(
-        Mesh::ATTRIBUTE_UV_0,
-        vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
-    );
-    // Counter-clockwise from above, so the plane is not back-face culled.
-    mesh.insert_indices(Indices::U32(vec![0, 2, 1, 1, 2, 3]));
-
-    mesh
 }

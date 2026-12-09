@@ -4,8 +4,9 @@ The render harness is a gated integration test in `crates/openfnv-engine/tests/f
 
 It builds a synthetic scene, renders it offscreen, and compares the result with a committed baseline:
 
-- a checker-textured ground plane;
-- a red cube;
+- one NIF quad converted to a Bevy mesh and `StandardMaterial`;
+- four terrain quadrants converted from a flat synthetic cell, sharing one landscape texture;
+- a checker DDS written to a temporary directory and loaded through `AssetSource`;
 - one directional sun and ambient light;
 - a fixed camera;
 - a 256x256 RGBA target, AcesFitted tonemapping, MSAA off.

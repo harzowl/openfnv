@@ -6,8 +6,14 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 
+pub mod convert;
 mod render;
 
+pub use convert::{
+    AssetConversion, AssetSourceResource, ConversionPlugin, ConvertedEntity, ConvertedMaterial,
+    ConvertedMesh, ConvertedNif, ConvertedQuadrant, ConvertedTerrain, LandscapeTextures,
+    SurfaceState, TextureUse, image_from_dds, to_bevy, to_bevy_transform,
+};
 pub use render::{DebugToggles, RenderShellPlugin};
 
 /// The game-data directory resolved at startup.
