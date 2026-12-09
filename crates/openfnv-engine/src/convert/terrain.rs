@@ -141,10 +141,10 @@ fn landscape_path(quadrant: &TerrainQuadrant, textures: &LandscapeTextures) -> O
     let layer = quadrant.base_texture?;
     let path = textures.path(layer.texture)?;
 
-    match AssetPath::parse(path) {
+    match AssetPath::texture(path) {
         Ok(path) => Some(path),
         Err(error) => {
-            warn!(texture = path, %error, "landscape texture path is not canonical");
+            warn!(texture = path, %error, "landscape texture path is invalid");
             None
         }
     }

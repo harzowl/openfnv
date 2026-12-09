@@ -9,6 +9,10 @@ const PATH_SEPARATOR_TEXT: &str = "\\";
 const FOREIGN_SEPARATOR: char = '/';
 /// Prefix removed once so callers can pass paths rooted at the data directory.
 const DATA_PREFIX: &str = "data\\";
+/// Directory that ESM `MODL` paths are relative to.
+const MODEL_PREFIX: &str = "meshes\\";
+/// Directory that `TXST` texture paths are relative to.
+const TEXTURE_PREFIX: &str = "textures\\";
 /// A drive letter is two characters, for example `C:`.
 const DRIVE_PREFIX_LEN: usize = 2;
 /// Index of the colon in a drive prefix.
@@ -101,6 +105,24 @@ impl AssetPath {
         })
     }
 
+    /// Normalises a static model path, which ESM `MODL` fields store relative
+    /// to `Data\Meshes`.
+    ///
+    /// Paths that already start with `meshes\` are accepted unchanged, so the
+    /// same helper works for mixed data.
+    pub fn model(input: &str) -> Result<Self, PathError> {
+        Self::under(MODEL_PREFIX, input)
+    }
+
+    /// Normalises a texture path, which `TXST` fields store relative to
+    /// `Data\Textures`.
+    ///
+    /// NIF texture properties may already include the prefix; both forms
+    /// normalise to the same canonical path.
+    pub fn texture(input: &str) -> Result<Self, PathError> {
+        Self::under(TEXTURE_PREFIX, input)
+    }
+
     /// Returns the canonical path as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -128,6 +150,18 @@ impl AssetPath {
             .map(|(folder, _)| Self {
                 raw: folder.to_string(),
             })
+    }
+
+    /// Parses `input` and adds `prefix` unless the canonical form already has
+    /// it.
+    fn under(prefix: &str, input: &str) -> Result<Self, PathError> {
+        let path = Self::parse(input)?;
+
+        if path.raw.starts_with(prefix) {
+            return Ok(path);
+        }
+
+        Self::parse(&format!("{prefix}{}", path.raw))
     }
 
     /// Converts the canonical path to an operating-system path.
