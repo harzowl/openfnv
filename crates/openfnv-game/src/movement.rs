@@ -5,14 +5,24 @@ use openfnv_engine::{CharacterControllerSettings, GamePhysics, move_character};
 
 use crate::player::Player;
 
+/// `fMoveBaseSpeed` documented default, in game units per second.
+///
+/// The original applies it to the actor's `SpeedMult` (default 100) and then
+/// armour, weapon, limb and sneak modifiers. Those modifiers are not modelled
+/// yet.
+const MOVE_BASE_SPEED: f32 = 77.0;
+
+/// `fMoveRunMult` documented default.
+const MOVE_RUN_MULT: f32 = 4.0;
+
+/// `fJumpHeightMin` documented default, in game units.
+const JUMP_HEIGHT_MIN: f32 = 64.0;
+
 /// Default walk speed in game units per second.
-const DEFAULT_WALK_SPEED: f32 = 160.0;
+const DEFAULT_WALK_SPEED: f32 = MOVE_BASE_SPEED;
 
 /// Default run speed in game units per second.
-const DEFAULT_RUN_SPEED: f32 = 400.0;
-
-/// Default jump speed in game units per second.
-const DEFAULT_JUMP_SPEED: f32 = 420.0;
+const DEFAULT_RUN_SPEED: f32 = MOVE_BASE_SPEED * MOVE_RUN_MULT;
 
 /// TEMPORARY debug power: flight speed in game units per second.
 ///
@@ -25,16 +35,33 @@ const DEFAULT_FLY_SPEED: f32 = 1_200.0;
 const DEFAULT_FLY_BOOST_SPEED: f32 = 4_000.0;
 
 /// Default downward acceleration in game units per second squared.
+///
+/// Provisional. The effective Havok world gravity still needs to be read from
+/// the retail setup and confirmed by an oracle measurement; see #208.
 const DEFAULT_GRAVITY: f32 = 1600.0;
 
 /// Default capsule radius in game units.
+///
+/// Provisional; the source is tracked by #208.
 const DEFAULT_CAPSULE_RADIUS: f32 = 32.0;
 
 /// Default capsule cylindrical half height in game units.
+///
+/// Provisional; the source is tracked by #208.
 const DEFAULT_CAPSULE_HALF_HEIGHT: f32 = 64.0;
 
 /// Default eye height above the capsule's feet in game units.
+///
+/// Provisional; the source is tracked by #208.
 const DEFAULT_EYE_HEIGHT: f32 = 160.0;
+
+/// Upward speed for a jump of `height` under constant `gravity`.
+///
+/// The original controller turns `fJumpHeightMin` into velocity with a
+/// constant that still needs to be read from the retail executable; see #208.
+fn jump_speed(gravity: f32, height: f32) -> f32 {
+    (2.0 * gravity * height).sqrt()
+}
 
 /// One resource holds every provisional movement value.
 ///
@@ -92,7 +119,7 @@ impl Default for MovementConfig {
             run_speed: DEFAULT_RUN_SPEED,
             fly_speed: DEFAULT_FLY_SPEED,
             fly_boost_speed: DEFAULT_FLY_BOOST_SPEED,
-            jump_speed: DEFAULT_JUMP_SPEED,
+            jump_speed: jump_speed(DEFAULT_GRAVITY, JUMP_HEIGHT_MIN),
             gravity: DEFAULT_GRAVITY,
             capsule_radius: DEFAULT_CAPSULE_RADIUS,
             capsule_half_height: DEFAULT_CAPSULE_HALF_HEIGHT,
@@ -246,4 +273,18 @@ fn apply_flight(player: &mut Player, intent: &MoveIntent, config: &MovementConfi
         (forward * intent.forward + right * intent.right + Vec3::Y * intent.up).normalize_or_zero();
 
     player.position += direction * player.speed * dt;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_follow_documented_movement_settings() {
+        let config = MovementConfig::default();
+
+        assert_eq!(config.walk_speed, MOVE_BASE_SPEED);
+        assert_eq!(config.run_speed, MOVE_BASE_SPEED * MOVE_RUN_MULT);
+        assert!((config.jump_speed - jump_speed(config.gravity, JUMP_HEIGHT_MIN)).abs() < 1e-3);
+    }
 }
