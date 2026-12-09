@@ -2,10 +2,13 @@
 
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
+use bevy::ecs::system::SystemParam;
 use bevy::light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
+
+use crate::physics::GamePhysics;
 
 /// The initial window title.
 const WINDOW_TITLE: &str = "openfnv";
@@ -72,7 +75,7 @@ const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 /// Debug overlay text colour.
 const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  cell --  colliders 0";
 
 /// Registers the windowed render shell.
 pub struct RenderShellPlugin;
@@ -83,6 +86,17 @@ pub struct RenderShellPlugin;
 /// supplies the eye transform, so the camera is reparented rather than rebuilt.
 #[derive(Debug, Clone, Copy, Default, Component)]
 pub struct FirstPersonCamera;
+
+/// Marks the placeholder ground and cube that the cell loader removes.
+#[derive(Debug, Clone, Copy, Default, Component)]
+pub struct RenderPlaceholder;
+
+/// The loaded cell description shown by the `F4` overlay.
+#[derive(Debug, Clone, Default, Resource)]
+pub struct CellOverlay {
+    /// A short cell label, or `None` before a cell loads.
+    pub label: Option<String>,
+}
 
 /// Debug views that can be toggled at runtime.
 #[derive(Debug, Clone, Copy, Default, Resource)]
@@ -109,6 +123,7 @@ impl Plugin for RenderShellPlugin {
             size: SHADOW_MAP_SIZE,
         })
         .init_resource::<DebugToggles>()
+        .init_resource::<CellOverlay>()
         .init_resource::<OverlayRefresh>()
         .add_systems(Startup, (setup_scene, spawn_overlay))
         .add_systems(
@@ -147,7 +162,12 @@ fn spawn_ground(
     let mesh = meshes.add(Plane3d::default().mesh().size(GROUND_SIZE, GROUND_SIZE));
     let material = materials.add(GROUND_COLOR);
 
-    commands.spawn((Mesh3d(mesh), MeshMaterial3d(material), Transform::default()));
+    commands.spawn((
+        Mesh3d(mesh),
+        MeshMaterial3d(material),
+        Transform::default(),
+        RenderPlaceholder,
+    ));
 }
 
 fn spawn_cube(
@@ -162,6 +182,7 @@ fn spawn_cube(
         Mesh3d(mesh),
         MeshMaterial3d(material),
         Transform::from_translation(CUBE_CENTER),
+        RenderPlaceholder,
     ));
 }
 
@@ -266,10 +287,20 @@ fn sync_overlay_visibility(
     }
 }
 
+/// World state the overlay reads once per refresh.
+#[derive(SystemParam)]
+struct OverlayWorld<'w> {
+    /// The physics world, when the physics plugin is present.
+    physics: Option<Res<'w, GamePhysics>>,
+    /// The loaded cell label, when the cell loader ran.
+    cell: Option<Res<'w, CellOverlay>>,
+}
+
 fn refresh_overlay(
     time: Res<Time>,
     diagnostics: Res<DiagnosticsStore>,
-    camera: Query<&Transform, With<Camera3d>>,
+    camera: Query<&GlobalTransform, With<Camera3d>>,
+    world: OverlayWorld,
     toggles: Res<DebugToggles>,
     mut refresh: ResMut<OverlayRefresh>,
     mut text: Query<&mut Text, With<StatsOverlay>>,
@@ -288,22 +319,30 @@ fn refresh_overlay(
         return;
     };
 
-    let position = camera.translation;
+    let position = camera.translation();
+    let colliders = world
+        .physics
+        .map_or(0, |physics| physics.world.colliders.iter().count());
+    let cell = world
+        .cell
+        .as_deref()
+        .and_then(|cell| cell.label.as_deref())
+        .unwrap_or("--");
     let fps = diagnostics
         .get(&FrameTimeDiagnosticsPlugin::FPS)
         .and_then(|diagnostic| diagnostic.smoothed());
-    let fps = fps.map_or_else(
+    let label = fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
         |fps| {
             format!(
-                "FPS {fps:.0}  pos {:.0} {:.0} {:.0}",
+                "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  cell {cell}  colliders {colliders}",
                 position.x, position.y, position.z
             )
         },
     );
 
     for mut text in &mut text {
-        text.0 = fps.clone();
+        text.0 = label.clone();
     }
 }
 

@@ -7,6 +7,7 @@
 mod image;
 mod material;
 mod nif;
+mod spawn;
 mod terrain;
 
 /// Imports shared by the conversion submodules.
@@ -26,11 +27,14 @@ use bevy::math::bounding::Aabb3d;
 use bevy::prelude::*;
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::nif::{MaterialId, MeshId, Transform as NifTransform, Vector3 as NifVector3};
+use openfnv_formats::nif::{
+    MaterialId, Matrix3 as NifRotation, MeshId, Transform as NifTransform, Vector3 as NifVector3,
+};
 
 pub use image::{TextureUse, image_from_dds};
 pub use material::{ConvertedMaterial, SurfaceState};
 pub use nif::{ConvertedEntity, ConvertedMesh, ConvertedNif};
+pub use spawn::spawn_converted_nif;
 pub use terrain::{ConvertedQuadrant, ConvertedTerrain};
 
 /// Identifies one cached mesh by the file that owns it and the geometry block.
@@ -143,22 +147,62 @@ pub fn to_bevy(value: NifVector3) -> Vec3 {
     Vec3::new(value.x, value.z, -value.y)
 }
 
-/// Converts a NIF transform into Bevy space.
+/// Converts a NIF rotation matrix into Bevy space.
 ///
-/// Translation uses [`to_bevy`]. The rotation is conjugated by the same basis
-/// change, which for this axis swap means taking the NIF columns in
-/// `x, z, -y` order before building the quaternion.
+/// The basis change is a conjugation. For the `(x, y, z) -> (x, z, -y)` swap
+/// that means taking the NIF columns in `x, z, -y` order before building the
+/// quaternion. Render and reference placement both use this function.
 #[must_use]
-pub fn to_bevy_transform(value: NifTransform) -> Transform {
-    let rotation = value.rotation;
+pub fn to_bevy_rotation(rotation: NifRotation) -> Quat {
     let first = to_bevy(rotation.first);
     let second = to_bevy(rotation.third);
     let third = -to_bevy(rotation.second);
-    let rotation = Quat::from_mat3(&Mat3::from_cols(first, second, third));
 
+    Quat::from_mat3(&Mat3::from_cols(first, second, third))
+}
+
+/// Converts an exterior reference's Euler rotation into Bevy space.
+///
+/// The game stores reference rotations as XYZ Euler angles in radians. This
+/// builds the same right-handed column-vector matrix the original orientation
+/// uses, then runs it through the shared [`to_bevy_rotation`] seam.
+#[must_use]
+pub fn to_bevy_euler_rotation(angles: NifVector3) -> Quat {
+    let (sin_x, cos_x) = angles.x.sin_cos();
+    let (sin_y, cos_y) = angles.y.sin_cos();
+    let (sin_z, cos_z) = angles.z.sin_cos();
+    let rotation_x = NifRotation {
+        first: NifVector3::new(1.0, 0.0, 0.0),
+        second: NifVector3::new(0.0, cos_x, sin_x),
+        third: NifVector3::new(0.0, -sin_x, cos_x),
+    };
+    let rotation_y = NifRotation {
+        first: NifVector3::new(cos_y, 0.0, -sin_y),
+        second: NifVector3::new(0.0, 1.0, 0.0),
+        third: NifVector3::new(sin_y, 0.0, cos_y),
+    };
+    let rotation_z = NifRotation {
+        first: NifVector3::new(cos_z, sin_z, 0.0),
+        second: NifVector3::new(-sin_z, cos_z, 0.0),
+        third: NifVector3::new(0.0, 0.0, 1.0),
+    };
+
+    to_bevy_rotation(
+        rotation_z
+            .multiply_matrix(rotation_y)
+            .multiply_matrix(rotation_x),
+    )
+}
+
+/// Converts a NIF transform into Bevy space.
+///
+/// Translation uses [`to_bevy`] and the rotation uses [`to_bevy_rotation`], so
+/// every conversion path shares the same axis seam.
+#[must_use]
+pub fn to_bevy_transform(value: NifTransform) -> Transform {
     Transform {
         translation: to_bevy(value.translation),
-        rotation,
+        rotation: to_bevy_rotation(value.rotation),
         scale: Vec3::splat(value.scale),
     }
 }

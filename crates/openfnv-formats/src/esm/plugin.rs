@@ -151,6 +151,15 @@ impl Plugin {
         &self.groups
     }
 
+    /// Returns every indexed record header in file order.
+    ///
+    /// Callers that walk a cell's group path use [`RecordInfo::group`] with
+    /// [`Plugin::groups`] to keep only the records under a given group.
+    #[must_use]
+    pub fn records(&self) -> &[RecordInfo] {
+        &self.records
+    }
+
     /// Returns the header metadata for a FormID.
     #[must_use]
     pub fn record_info(&self, form_id: FormId) -> Option<RecordInfo> {

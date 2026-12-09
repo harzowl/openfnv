@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use bevy::app::AppExit;
 use tracing::info;
 
+use crate::bootstrap;
 use crate::config::{self, ConfigSource};
 
 /// Checks the resolved data directory and prints what it found.
@@ -37,6 +39,7 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
         "starting"
     );
 
+    let data = bootstrap::open(&config.data_dir)?;
     let mut app = bevy::app::App::new();
     app.add_plugins((
         openfnv_engine::EnginePlugin,
@@ -47,6 +50,16 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
     ));
     app.insert_resource(openfnv_engine::DataDirectory {
         path: config.data_dir,
+    })
+    .insert_resource(openfnv_game::CellTarget {
+        worldspace: config.target.worldspace,
+        cell: config.target.cell,
+    })
+    .insert_resource(openfnv_game::PluginLoadOrder {
+        order: Arc::clone(&data.load_order),
+    })
+    .insert_resource(openfnv_engine::AssetSourceResource {
+        source: Arc::clone(&data.source),
     });
 
     Ok(exit_code(app.run()))

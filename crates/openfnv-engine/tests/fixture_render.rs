@@ -20,7 +20,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, T
 use bevy::render::view::Msaa;
 use bevy::window::WindowPlugin;
 use bevy::winit::WinitPlugin;
-use openfnv_engine::{AssetConversion, LandscapeTextures};
+use openfnv_engine::{AssetConversion, LandscapeTextures, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::nif::NifMaterial;
@@ -182,35 +182,12 @@ fn spawn_with_conversion(
 }
 
 fn spawn_nif(world: &mut World, nif: &openfnv_engine::ConvertedNif) {
-    for root in &nif.roots {
-        spawn_entity(world, root, None);
-    }
-}
-
-fn spawn_entity(
-    world: &mut World,
-    node: &openfnv_engine::ConvertedEntity,
-    parent: Option<Entity>,
-) -> Entity {
-    let mut entity = world.spawn(node.transform);
-
-    if let Some(mesh) = &node.mesh {
-        entity.insert((
-            Mesh3d(mesh.mesh.clone()),
-            MeshMaterial3d(mesh.material.handle.clone()),
-        ));
+    {
+        let mut commands = world.commands();
+        spawn_converted_nif(&mut commands, nif, Transform::IDENTITY);
     }
 
-    if let Some(parent) = parent {
-        entity.insert(ChildOf(parent));
-    }
-
-    let id = entity.id();
-    for child in &node.children {
-        spawn_entity(world, child, Some(id));
-    }
-
-    id
+    world.flush();
 }
 
 fn spawn_terrain(world: &mut World, terrain: &openfnv_engine::ConvertedTerrain) {
