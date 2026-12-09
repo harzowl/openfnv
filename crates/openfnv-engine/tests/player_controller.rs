@@ -11,67 +11,94 @@ use ramp::ramp_terrain;
 
 /// The fixed timestep used by the physics plugin, in seconds.
 const FIXED_DT: f32 = 1.0 / 60.0;
+
 /// Capsule radius in game units.
 const CAPSULE_RADIUS: f32 = 32.0;
+
 /// Capsule cylindrical half height in game units.
 const CAPSULE_HALF_HEIGHT: f32 = 64.0;
+
 /// Capsule centre above a flat surface at rest, in game units.
 const CAPSULE_CENTRE: f32 = CAPSULE_RADIUS + CAPSULE_HALF_HEIGHT;
+
 /// The flat ground's top surface, in game units.
 const GROUND_TOP: f32 = 0.0;
+
 /// The flat ground's centre, in game units.
 const GROUND_CENTER: Vec3 = Vec3::new(0.0, -100.0, 0.0);
+
 /// The flat ground's half extents, in game units.
 const GROUND_HALF_EXTENTS: Vec3 = Vec3::new(2000.0, 100.0, 2000.0);
+
 /// Distance the capsule starts above its resting height, in game units.
 const SPAWN_GAP: f32 = 2.0;
+
 /// Ticks used to settle onto the ground before measuring.
 const SETTLE_TICKS: usize = 30;
+
 /// Downward translation used while settling, in game units per tick.
 const SETTLE_TRANSLATION: Vec3 = Vec3::new(0.0, -1.0, 0.0);
+
 /// Horizontal walk speed in the engine checks, in game units per second.
 const WALK_SPEED: f32 = 100.0;
+
 /// One tick of forward walking while pressed to the ground, in game units.
 const WALK_STEP: Vec3 = Vec3::new(WALK_SPEED * FIXED_DT, -1.0, 0.0);
+
 /// One tick of walking north up the ramp, in game units.
 const RAMP_STEP: Vec3 = Vec3::new(0.0, -1.0, -WALK_SPEED * FIXED_DT);
+
 /// Ticks spent walking in the flat-ground check.
 const WALK_TICKS: usize = 60;
+
 /// Vertical tolerance for a resting capsule, in game units.
 const HEIGHT_TOLERANCE: f32 = 4.0;
+
 /// Ticks spent resting on the flat ground without falling through.
 const REST_TICKS: usize = 240;
 
 /// The synthetic ramp's surface height at the start point, in game units.
 const RAMP_START_HEIGHT: f32 = 32.0;
+
 /// The ramp start's X position, in game units.
 const RAMP_START_X: f32 = 2048.0;
+
 /// The ramp start's Z position, in game units.
 const RAMP_START_Z: f32 = -512.0;
+
 /// Ticks spent walking north up the ramp.
 const RAMP_TICKS: usize = 120;
+
 /// The smallest rise the ramp check accepts, in game units.
 const MIN_RAMP_RISE: f32 = 5.0;
 
 /// Wall centre, in game units.
 const WALL_CENTER: Vec3 = Vec3::new(200.0, 100.0, 0.0);
+
 /// Wall half extents, in game units.
 const WALL_HALF_EXTENTS: Vec3 = Vec3::new(20.0, 100.0, 200.0);
+
 /// Ticks spent walking into the wall.
 const WALL_TICKS: usize = 120;
+
 /// A capsule centre beyond this X has passed through the wall.
 const WALL_PASS_LIMIT: f32 = 160.0;
+
 /// A capsule centre before this X has not reached the wall.
 const WALL_APPROACH_LIMIT: f32 = 80.0;
 
 /// Step centre, in game units. The top sits 12 units above the ground.
 const STEP_CENTER: Vec3 = Vec3::new(200.0, 6.0, 0.0);
+
 /// Step half extents, in game units.
 const STEP_HALF_EXTENTS: Vec3 = Vec3::new(100.0, 6.0, 100.0);
+
 /// Ticks spent walking onto the step.
 const STEP_TICKS: usize = 120;
+
 /// The smallest height gain the step check accepts, in game units.
 const MIN_STEP_RISE: f32 = 5.0;
+
 /// A capsule centre past this X has climbed the step.
 const STEP_PASS_LIMIT: f32 = 120.0;
 

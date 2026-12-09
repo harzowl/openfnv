@@ -12,60 +12,82 @@ use super::{MaterialPropertyData, NoLightingData, ShaderLightingData, TextureMap
 
 /// Bit 0: alpha blending is enabled.
 const ALPHA_BLEND: u16 = 0x0001;
+
 /// Bits 1 through 4: source blend factor.
 const ALPHA_SOURCE_MASK: u16 = 0x001E;
+
 /// Shift for the source blend factor.
 const ALPHA_SOURCE_SHIFT: u16 = 1;
+
 /// Bits 5 through 8: destination blend factor.
 const ALPHA_DESTINATION_MASK: u16 = 0x01E0;
+
 /// Shift for the destination blend factor.
 const ALPHA_DESTINATION_SHIFT: u16 = 5;
+
 /// Bit 9: alpha testing is enabled.
 const ALPHA_TEST: u16 = 0x0200;
+
 /// Bits 10 through 12: alpha test function.
 const ALPHA_TEST_MASK: u16 = 0x1C00;
+
 /// Shift for the alpha test function.
 const ALPHA_TEST_SHIFT: u16 = 10;
+
 /// Bit 13: skip alpha sorting.
 const ALPHA_NO_SORT: u16 = 0x2000;
 
 /// Bit 0: stencil testing is enabled.
 const STENCIL_ENABLED: u16 = 0x0001;
+
 /// Bits 10 and 11: draw mode.
 const STENCIL_DRAW_MASK: u16 = 0x0C00;
+
 /// Shift for the draw mode.
 const STENCIL_DRAW_SHIFT: u16 = 10;
 
 /// Bit 0: depth test is enabled.
 const DEPTH_TEST: u16 = 0x0001;
+
 /// Bit 1: depth writes are enabled.
 const DEPTH_WRITE: u16 = 0x0002;
+
 /// Bits 2 through 4: depth comparison function.
 const DEPTH_FUNCTION_MASK: u16 = 0x003C;
+
 /// Shift for the depth comparison function.
 const DEPTH_FUNCTION_SHIFT: u16 = 2;
 
 /// Bit 0: specular response is enabled.
 const SPECULAR_ENABLED: u16 = 0x0001;
+
 /// Bit 0: shading uses interpolated normals.
 const SHADE_SMOOTH: u16 = 0x0001;
 
 /// Padding after a `TexDesc` source when a texture transform follows.
 const TEXTURE_TRANSFORM_BYTES: usize = 32;
+
 /// Number of floats in a 2x2 texture matrix.
 const MATRIX22_FLOATS: usize = 4;
+
 /// Size of the `FormatPrefs` record in `NiSourceTexture`.
 const FORMAT_PREFS_BYTES: usize = 12;
+
 /// Slot count where the bump map becomes present.
 const BUMP_SLOT: u32 = 5;
+
 /// Slot count where the normal map becomes present.
 const NORMAL_SLOT: u32 = 6;
+
 /// Slot count where the parallax map becomes present.
 const PARALLAX_SLOT: u32 = 7;
+
 /// First decal slot in the map list.
 const DECAL_FIRST_SLOT: u32 = 8;
+
 /// Number of decal slots.
 const DECAL_COUNT: u32 = 4;
+
 /// The standard six texture-set slots.
 const TEXTURE_SET_SLOTS: usize = 6;
 

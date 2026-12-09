@@ -17,6 +17,7 @@ const WINDOWS_1252: [char; 32] = [
 
 /// The first byte that needs the table.
 const TABLE_START: u8 = 0x80;
+
 /// One past the last byte that needs the table.
 const TABLE_END: u8 = 0xA0;
 

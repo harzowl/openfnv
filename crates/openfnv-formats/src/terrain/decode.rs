@@ -9,18 +9,25 @@ use super::{Terrain, TerrainAlphaLayer, TerrainQuadrant, VertexWeight};
 
 /// The length of one `VTXT` entry.
 const WEIGHT_ENTRY_LENGTH: usize = 8;
+
 /// The byte offset of the vertex-position field in a `VTXT` entry.
 const WEIGHT_POSITION_OFFSET: usize = 0;
+
 /// The length of the vertex-position field in a `VTXT` entry.
 const WEIGHT_POSITION_LENGTH: usize = 2;
+
 /// The length of the unused field in a `VTXT` entry.
 const WEIGHT_RESERVED_LENGTH: usize = 2;
+
 /// The byte offset of the weight value in a `VTXT` entry.
 const WEIGHT_VALUE_OFFSET: usize = WEIGHT_POSITION_LENGTH + WEIGHT_RESERVED_LENGTH;
+
 /// Some files store weights as percentages instead of fractions.
 const PERCENT_WEIGHT_THRESHOLD: f32 = 1.0;
+
 /// The divisor for percentage weights.
 const PERCENT_WEIGHT_SCALE: f32 = 100.0;
+
 /// The highest additional texture layer the engine addresses.
 const MAX_ALPHA_LAYER: i16 = 5;
 

@@ -7,6 +7,7 @@ use crate::support as builder;
 
 /// The `LAND` height flag.
 const HEIGHTS: u32 = 0x0000_0001;
+
 /// The `LAND` texture flag.
 const TEXTURES: u32 = 0x0000_0004;
 

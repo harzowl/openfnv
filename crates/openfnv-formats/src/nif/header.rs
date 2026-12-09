@@ -5,14 +5,19 @@ use super::reader::Cursor;
 
 /// The only file version the reader accepts: 20.2.0.7.
 const SUPPORTED_VERSION: u32 = 0x1402_0007;
+
 /// The only endian flag the reader accepts: little-endian.
 const LITTLE_ENDIAN: u8 = 1;
+
 /// The Fallout 3 and New Vegas user version.
 const FALLOUT_USER_VERSION: u32 = 11;
+
 /// Oldest accepted Bethesda stream version.
 const MIN_BS_VERSION: u32 = 21;
+
 /// Newest accepted Bethesda stream version.
 const MAX_BS_VERSION: u32 = 34;
+
 /// Text every supported header line contains.
 const HEADER_TEXT: &str = "File Format";
 

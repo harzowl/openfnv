@@ -47,15 +47,20 @@ const SNAPSHOT_TOLERANCE: f64 = 4.0;
 
 /// Archive-relative path of the checker texture used by both converted objects.
 const FIXTURE_TEXTURE: &str = "textures\\fixture.dds";
+
 /// Edge length of the checker texture.
 const FIXTURE_TEXTURE_SIDE: u32 = 64;
+
 /// Form ID used by the synthetic landscape texture.
 const LANDSCAPE_TEXTURE: u32 = 0x0000_0300;
+
 /// Half the width of the NIF quad, in NIF units.
 /// NIF shape lift off the cell floor, in NIF units.
 const NIF_LIFT: f32 = 1.5;
+
 /// The terrain is one cell wide, so scale it down to fit the fixture camera.
 const TERRAIN_SCALE: f32 = 0.002;
+
 /// Terrain height below the NIF quad.
 const TERRAIN_HEIGHT: f32 = -1.5;
 

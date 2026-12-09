@@ -14,30 +14,43 @@ use super::signature::{RecordFlags, Signature};
 
 /// The common header length for records and groups.
 const HEADER_SIZE: usize = 24;
+
 /// The data-size field, shared by records and groups.
 const SIZE_OFFSET: usize = 4;
+
 /// The flags field in a record header.
 const FLAGS_OFFSET: usize = 8;
+
 /// The FormID field in a record header.
 const FORM_ID_OFFSET: usize = 12;
+
 /// The revision field in a record header.
 const REVISION_OFFSET: usize = 16;
+
 /// The form-version field in a record header.
 const FORM_VERSION_OFFSET: usize = 20;
+
 /// The trailing unknown field in a record header.
 const UNKNOWN_OFFSET: usize = 22;
+
 /// The label field in a group header.
 const GROUP_LABEL_OFFSET: usize = 8;
+
 /// The type field in a group header.
 const GROUP_KIND_OFFSET: usize = 12;
+
 /// Maximum group nesting.
 const MAX_GROUP_DEPTH: usize = 32;
+
 /// The newest plugin version the reader accepts.
 const MAX_PLUGIN_VERSION: f32 = 1.34;
+
 /// The version field in `HEDR`.
 const HEDR_VERSION_OFFSET: usize = 0;
+
 /// The record-count field in `HEDR`.
 const HEDR_RECORD_COUNT_OFFSET: usize = 4;
+
 /// The next-object-ID field in `HEDR`.
 const HEDR_NEXT_OBJECT_ID_OFFSET: usize = 8;
 

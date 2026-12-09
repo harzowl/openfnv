@@ -10,8 +10,10 @@ use super::error::{FormatError, Result};
 
 /// Four bytes of uncompressed size precede the zlib stream.
 const SIZE_PREFIX: usize = 4;
+
 /// The two-byte header that a raw deflate stream omits.
 const ZLIB_HEADER_LENGTH: usize = 2;
+
 /// The largest record the reader will inflate.
 const MAX_DECOMPRESSED_SIZE: usize = 64 * 1024 * 1024;
 

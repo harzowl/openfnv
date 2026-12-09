@@ -2,32 +2,46 @@
 
 /// `DDS ` magic in little-endian file order.
 const MAGIC: [u8; 4] = *b"DDS ";
+
 /// Magic after a byte swap.
 const SWAPPED_MAGIC: [u8; 4] = *b" SDD";
+
 /// Fixed header size, excluding the magic.
 const HEADER_SIZE: u32 = 124;
+
 /// Pixel-format block size.
 const PIXEL_FORMAT_SIZE: u32 = 32;
+
 /// Flags every valid header carries.
 const REQUIRED_FLAGS: u32 = 0x1007;
+
 /// Mip-count flag.
 const FLAG_MIPMAP_COUNT: u32 = 0x2_0000;
+
 /// Pixel format declares alpha bits.
 const DDPF_ALPHA_PIXELS: u32 = 0x1;
+
 /// Pixel format carries a FourCC.
 const DDPF_FOUR_CC: u32 = 0x4;
+
 /// Pixel format carries RGB channel masks.
 const DDPF_RGB: u32 = 0x40;
+
 /// Caps advertises a complex resource.
 const CAPS_COMPLEX: u32 = 0x8;
+
 /// Caps advertises a texture.
 const CAPS_TEXTURE: u32 = 0x1000;
+
 /// Caps advertises mip levels.
 const CAPS_MIPMAP: u32 = 0x40_0000;
+
 /// Caps2 marks a cube map.
 const CAPS2_CUBEMAP: u32 = 0x200;
+
 /// Caps2 marks a volume texture.
 const CAPS2_VOLUME: u32 = 0x20_0000;
+
 /// Reserved `dwReserved1` words.
 const RESERVED_WORDS: usize = 11;
 

@@ -9,12 +9,16 @@ use crate::asset::io::{io_error, open_reader, read_exact, read_u8, read_u32, rea
 
 /// Per-file compression toggle in the size word.
 const SIZE_COMPRESSION_TOGGLE: u32 = 0x4000_0000;
+
 /// Secondary-archive marker in the size word.
 const SIZE_SECONDARY_ARCHIVE: u32 = 0x8000_0000;
+
 /// Low 30 bits of the size word hold the on-disk payload length.
 const SIZE_MASK: u32 = !(SIZE_COMPRESSION_TOGGLE | SIZE_SECONDARY_ARCHIVE);
+
 /// Secondary-archive marker in the offset word.
 const OFFSET_SECONDARY_ARCHIVE: u32 = 0x8000_0000;
+
 /// Data offsets use the low 31 bits.
 const OFFSET_MASK: u32 = !OFFSET_SECONDARY_ARCHIVE;
 
