@@ -20,6 +20,7 @@ use bevy::render::render_resource::{
 };
 use bevy::render::view::Msaa;
 use bevy::window::WindowPlugin;
+use bevy::winit::WinitPlugin;
 
 /// 256 pixels * 4 bytes is already 256-byte aligned, so readback rows have no padding.
 const WIDTH: u32 = 256;
@@ -77,7 +78,9 @@ fn build_app() -> App {
                 primary_window: None,
                 ..default()
             })
-            .disable::<bevy::log::LogPlugin>(),
+            .disable::<bevy::log::LogPlugin>()
+            // Winit builds an event loop as soon as the plugin is added, which needs a display.
+            .disable::<WinitPlugin>(),
     )
     .insert_resource(ClearColor(CLEAR_COLOR))
     .insert_resource(captured);
