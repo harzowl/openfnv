@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Add one `scope:` label after creating the issue.
+        Add exactly one `type:` label and at least one `scope:` label after creating the issue.
   - type: textarea
     id: outcome
     attributes:
