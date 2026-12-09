@@ -43,12 +43,29 @@ pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
     println!("archives: {}", report.archives);
     println!("signatures: {}", report.signatures);
     println!("gmst records: {}", report.gmst_records);
+    println!("combat records: {}", report.content.combat);
+    println!("item records: {}", report.content.items);
+    println!("quest records: {}", report.content.quests);
+    println!("script records: {}", report.content.scripts);
+    println!("audio records: {}", report.content.audio);
+    println!("menu xml: {}", report.content.menu_xml);
+    println!("voice files: {}", report.content.voice_files);
+    println!("lip files: {}", report.content.lip_files);
     println!();
 
     for plugin in &report.plugins {
         println!(
-            "{}\trecords={}\tsignatures={}\tlocalized={}\tgmst={}",
-            plugin.name, plugin.records, plugin.signatures, plugin.localized, plugin.gmst_records
+            "{}\trecords={}\tsignatures={}\tlocalized={}\tgmst={}\tcombat={}\titems={}\tquests={}\tscripts={}\taudio={}",
+            plugin.name,
+            plugin.records,
+            plugin.signatures,
+            plugin.localized,
+            plugin.gmst_records,
+            plugin.content.combat,
+            plugin.content.items,
+            plugin.content.quests,
+            plugin.content.scripts,
+            plugin.content.audio
         );
     }
 

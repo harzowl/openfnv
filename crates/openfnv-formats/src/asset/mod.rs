@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use bsa::{ArchiveEntry, BsaArchive};
 use cache::ArcCache;
+use io::io_error;
 
 pub use error::AssetError;
 pub use path::{AssetPath, PathError};
@@ -208,6 +209,60 @@ impl AssetSource {
         }
 
         Ok(paths.into_iter().collect())
+    }
+
+    /// Lists every file at or below `dir`, combining loose scanning with every
+    /// archive name table that is present.
+    pub fn list_recursive(&self, dir: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
+        let mut paths = BTreeSet::new();
+
+        self.list_loose_recursive(dir, &mut paths)?;
+
+        for archive in &self.archives {
+            archive.list_recursive(dir, &mut paths);
+        }
+
+        Ok(paths.into_iter().collect())
+    }
+
+    /// Returns how many archives the source loaded.
+    #[must_use]
+    pub fn archive_count(&self) -> usize {
+        self.archives.len()
+    }
+
+    /// Adds every loose file at or below `dir` to `out`.
+    fn list_loose_recursive(
+        &self,
+        dir: &AssetPath,
+        out: &mut BTreeSet<AssetPath>,
+    ) -> Result<(), AssetError> {
+        let root = self.data_dir.join(dir.to_path_buf());
+        if !root.is_dir() {
+            return Ok(());
+        }
+
+        let mut pending = vec![root];
+        while let Some(current) = pending.pop() {
+            for entry in std::fs::read_dir(&current).map_err(|source| io_error(&current, source))? {
+                let entry = entry.map_err(|source| io_error(&current, source))?;
+                let path = entry.path();
+
+                if path.is_dir() {
+                    pending.push(path);
+                } else if path.is_file() {
+                    let Ok(relative) = path.strip_prefix(&self.data_dir) else {
+                        continue;
+                    };
+                    let canonical = relative.to_string_lossy().replace('\\', "/");
+                    if let Ok(asset) = AssetPath::parse(&canonical) {
+                        out.insert(asset);
+                    }
+                }
+            }
+        }
+
+        Ok(())
     }
 
     fn resolve(&self, path: &AssetPath) -> Option<Resolved<'_>> {

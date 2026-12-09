@@ -44,9 +44,10 @@ Audit the retail plugins and archives:
 cargo run -p openfnv -- data-audit --game-data-dir /path/to/Data
 ```
 
-The audit prints plugin, record, signature, GMST and archive counts. Names are
-file names only; no directory paths are reported. It exits non-zero if a plugin
-cannot be read.
+The audit prints plugin, record, signature, GMST and archive counts, plus
+gameplay coverage for combat, items, quests, scripts, audio, menu XML, voice and
+lip assets. Names are file names only; no directory paths are reported. It exits
+non-zero if a plugin or archive cannot be read.
 
 OpenFNV keeps its own writable data in the platform data directory
 (`$XDG_DATA_HOME/OpenFNV`, `$HOME/.local/share/OpenFNV`, or
