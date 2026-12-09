@@ -1,10 +1,6 @@
 # Cell records
 
-## Question
-
-Which record and subrecord types are required to load and render one exterior worldspace cell, and which can be ignored for the first slice?
-
-## Answer
+## Overview
 
 A cell is a group-tree entry, not a standalone record. Loading one exterior cell means walking the plugin header, the worldspace group path, the `CELL` record, its landscape, and the references under it. Rendering the terrain needs `LTEX` and `TXST`. Rendering placed static geometry needs the base records that carry a model: `STAT`, and for this slice also `MSTT` and `SCOL`.
 
@@ -106,7 +102,7 @@ The group header is 24 bytes and the record header is 24 bytes. A group label is
 - Endianness. PC data is little-endian. The original engine has big-endian paths for other platforms; the Linux and Windows slice does not need them.
 - `MPCD`. This subrecord is not documented in the public record pages. The original engine reads it when landscape data is loaded, but the first render does not need it. Revisit if terrain collision or a precomputed landscape structure turns out to use it.
 
-## Uncertainties
+## Open questions
 
 - `SCOL` placement is the main scope call. The base game's main exterior worldspace has under a thousand `SCOL` references, so cutting it is cheap visually but makes the static-mesh claim slightly weaker. Decide after the first cell render.
 - `TREE` is 12% of references in the main worldspace and will be the largest visible gap. Confirm whether the chosen target cell is tree-heavy before declaring the slice visually acceptable.

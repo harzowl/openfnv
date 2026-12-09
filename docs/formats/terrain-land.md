@@ -1,11 +1,6 @@
 # Exterior terrain heightmap data
 
-## Question
-
-How are exterior terrain heights, normals, colours, and layers stored, and what is
-needed to build a renderable heightmap?
-
-## Answer
+## Overview
 
 Exterior terrain is not a mesh in the data files. Each exterior cell carries a `LAND`
 record (form type `0x42`) as a child of its `CELL` record. `LAND` holds a 33x33 sample
@@ -235,7 +230,7 @@ walkable heightmap mesh; colours and textures are independent layers on top.
 - Very large base values or accumulated deltas can exceed the nominal signed-byte step
   range even though individual deltas fit.
 
-## Uncertainties
+## Open questions
 
 - The exact built-in fallback height used when a worldspace has no `DNAM` is not
   confirmed. The engine's static terrain template uses -2048, which is a reasonable
