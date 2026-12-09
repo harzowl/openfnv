@@ -37,6 +37,7 @@ Use one of these on every claim that matters:
 
 - [Acceptance](acceptance.md) — oracle, scenarios, comparisons and tolerances.
 - [Runtime](runtime.md) — bootstrap, main loop, schedules, determinism and timers.
+- [World](world.md) — the cell grid, streaming, reference lifetime and reset, terrain seams, distant LOD, canopy, water, weather and sky, regions, and saved world state.
 - Data and formats — pending Phase 1.
 - World and streaming — pending Phase 1.
 - Rendering and effects — pending Phase 2.
