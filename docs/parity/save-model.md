@@ -321,7 +321,7 @@ Rules:
 4. An older save is migrated in memory through a chain of one-step migrations, oldest first. The file is never modified on load. The next save writes the current schema.
 5. Fields are never renumbered. Enums are append-only and reserve ranges. FourCCs are never reused. A removed chunk stays readable as optional for at least one major version before deletion at the next major.
 6. A migration that cannot preserve a fact fails with a named gap. It does not invent a default for a gameplay-visible field.
-7. Unknown optional chunks are dropped on re-save. Preserving them could carry stale state across a schema change, and the reader cannot validate it.
+7. Unknown optional chunks are preserved verbatim on re-save. They are opaque and never interpreted, so a newer writer does not lose data when an older OpenFNV re-saves the file.
 8. `writer_build` is diagnostic only. A different OpenFNV build does not block a load; the schema versions do.
 
 Migration fixtures are OpenFNV saves from every released schema, not retail saves. Each fixture has a canonical state golden and a negative control.
@@ -393,7 +393,7 @@ These are policy choices this page cannot settle from public documentation. The 
 2. **Missing content.** Continue with a warning and drop unresolved optional keys, or block every load whose saved plugin set is incomplete?
 3. **Slot policy.** Keep single rolling `autosave`, `quicksave` and `systemsave` slots as recommended, or allow numbered variants of each?
 4. **Inventory representation.** Store a full resolved stack list for changed holders, or reproduce the original's signed delta from the base container list?
-5. **Unknown chunks.** Drop unknown optional chunks on re-save as recommended, or preserve them verbatim for forward compatibility?
+5. **Unknown chunks.** Settled: preserve unknown optional chunks verbatim on re-save (ADR 0010).
 6. **Oracle save policy.** Is the retail game allowed to write and load its own `.fos` as an opaque oracle checkpoint, with the harness never opening it? If not, the cross-process lane is removed and only state transplant remains.
 7. **Playtime rule.** Should playtime pause in menus and the console as recommended, or count wall-clock time from launch?
 8. **Autosave while a menu is open.** Wait for the save barrier as recommended, or allow a non-modal menu autosave if the oracle shows that the original does?
