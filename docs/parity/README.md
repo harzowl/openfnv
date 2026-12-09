@@ -51,5 +51,5 @@ Use one of these on every claim that matters:
 - [Scripting and console](scripting.md) — script units, scopes, event blocks, the command table, condition functions, VM, compiler and console.
 - [UI and input](ui-input.md) — XML tiles, menu classes and stack, HUD, Pip-Boy, menus, minigames, notifications and bindings.
 - [Audio and voice](audio.md) — mix buses, attenuation, loops, impacts, region and weather sound, media sets, voice, lip sync and radio.
-- Save model — pending Phase 4.
-- Platform and performance — pending Phase 4.
+- [Save model](save-model.md) — the own-format `.ofsave` container, state deltas, identity, atomic writes, slots, migration and equivalence testing.
+- [Platform and performance](platform.md) — the Linux/Windows 64-bit envelope, hardware tiers, frame and memory budgets, display, controllers, crash handling and 64-bit limits.
