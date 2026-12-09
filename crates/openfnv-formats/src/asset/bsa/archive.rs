@@ -152,13 +152,29 @@ impl BsaArchive {
 
     /// Adds every named file directly inside `dir` to `out`.
     pub(crate) fn list(&self, dir: &AssetPath, out: &mut BTreeSet<AssetPath>) {
+        self.collect(dir, false, out);
+    }
+
+    /// Adds every named file at or below `dir` to `out`.
+    pub(crate) fn list_recursive(&self, dir: &AssetPath, out: &mut BTreeSet<AssetPath>) {
+        self.collect(dir, true, out);
+    }
+
+    /// Adds named files under `dir`, recursively when `recursive` is set.
+    fn collect(&self, dir: &AssetPath, recursive: bool, out: &mut BTreeSet<AssetPath>) {
         for entries in self.entries.values() {
             for entry in entries {
                 let Some(path) = entry.path() else {
                     continue;
                 };
 
-                if path.parent().as_ref() == Some(dir) {
+                let matches = if recursive {
+                    is_under(&path, dir)
+                } else {
+                    path.parent().as_ref() == Some(dir)
+                };
+
+                if matches {
                     out.insert(path);
                 }
             }
@@ -246,4 +262,18 @@ fn decompress(path: &Path, payload: &[u8]) -> Result<Vec<u8>, AssetError> {
     }
 
     Ok(output)
+}
+
+/// Returns whether `path` lies below `dir` in the asset tree.
+fn is_under(path: &AssetPath, dir: &AssetPath) -> bool {
+    let mut current = path.parent();
+
+    while let Some(parent) = current {
+        if &parent == dir {
+            return true;
+        }
+        current = parent.parent();
+    }
+
+    false
 }
