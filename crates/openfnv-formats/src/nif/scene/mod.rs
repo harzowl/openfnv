@@ -1,6 +1,6 @@
 //! Second pass: validate references, compose transforms, and resolve materials.
 
-mod geometry;
+pub(crate) mod geometry;
 mod material;
 mod object;
 mod parse;
