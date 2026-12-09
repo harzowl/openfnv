@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
+use bevy::app::AppExit;
 use tracing::info;
 
 use crate::config::{self, ConfigSource};
@@ -27,7 +28,7 @@ pub fn doctor(flag: Option<PathBuf>) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Builds the app and runs one frame.
+/// Builds the windowed app and runs it until the window closes.
 pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
     let config = config::resolve(flag)?;
     info!(
@@ -37,13 +38,23 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
     );
 
     let mut app = bevy::app::App::new();
-    app.add_plugins((openfnv_engine::EnginePlugin, openfnv_game::GamePlugin));
+    app.add_plugins((
+        openfnv_engine::EnginePlugin,
+        openfnv_game::GamePlugin,
+        openfnv_engine::RenderShellPlugin,
+    ));
     app.insert_resource(openfnv_engine::DataDirectory {
         path: config.data_dir,
     });
-    app.update();
 
-    Ok(ExitCode::SUCCESS)
+    Ok(exit_code(app.run()))
+}
+
+fn exit_code(exit: AppExit) -> ExitCode {
+    match exit {
+        AppExit::Success => ExitCode::SUCCESS,
+        AppExit::Error(code) => ExitCode::from(code.get()),
+    }
 }
 
 fn count_plugins(dir: &Path) -> Result<usize> {
