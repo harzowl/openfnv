@@ -26,7 +26,7 @@ use bevy::math::bounding::Aabb3d;
 use bevy::prelude::*;
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::nif::{MaterialId, MeshId};
+use openfnv_formats::nif::{MaterialId, MeshId, Transform as NifTransform, Vector3 as NifVector3};
 
 pub use image::{TextureUse, image_from_dds};
 pub use material::{ConvertedMaterial, SurfaceState};
@@ -129,6 +129,37 @@ impl Plugin for ConversionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>();
+    }
+}
+
+/// Applies the one NIF-to-Bevy basis change.
+///
+/// NIF is Z-up and Bevy is Y-up, so `(x, y, z)` becomes `(x, z, -y)`. The swap
+/// has determinant one: triangle winding is preserved and normals and tangents
+/// keep their orientation. Every conversion path uses this function so physics
+/// and rendering cannot drift apart.
+#[must_use]
+pub fn to_bevy(value: NifVector3) -> Vec3 {
+    Vec3::new(value.x, value.z, -value.y)
+}
+
+/// Converts a NIF transform into Bevy space.
+///
+/// Translation uses [`to_bevy`]. The rotation is conjugated by the same basis
+/// change, which for this axis swap means taking the NIF columns in
+/// `x, z, -y` order before building the quaternion.
+#[must_use]
+pub fn to_bevy_transform(value: NifTransform) -> Transform {
+    let rotation = value.rotation;
+    let first = to_bevy(rotation.first);
+    let second = to_bevy(rotation.third);
+    let third = -to_bevy(rotation.second);
+    let rotation = Quat::from_mat3(&Mat3::from_cols(first, second, third));
+
+    Transform {
+        translation: to_bevy(value.translation),
+        rotation,
+        scale: Vec3::splat(value.scale),
     }
 }
 
