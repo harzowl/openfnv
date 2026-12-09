@@ -13,6 +13,7 @@ use crate::convert::{to_bevy, to_bevy_transform};
 
 /// Factor that turns a length or endpoint sum into a half length or midpoint.
 const HALF: f32 = 0.5;
+
 /// Game units per Havok unit for collision translation and shape sizes.
 ///
 /// Render NIF geometry is authored in game units, but the Havok collision
