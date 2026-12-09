@@ -14,6 +14,16 @@ const DEFAULT_RUN_SPEED: f32 = 400.0;
 /// Default jump speed in game units per second.
 const DEFAULT_JUMP_SPEED: f32 = 420.0;
 
+/// TEMPORARY debug power: flight speed in game units per second.
+///
+/// Remove or replace it with a developer console command; see issue #118.
+const DEFAULT_FLY_SPEED: f32 = 1_200.0;
+
+/// TEMPORARY debug power: boosted flight speed in game units per second.
+///
+/// Remove or replace it with a developer console command; see issue #118.
+const DEFAULT_FLY_BOOST_SPEED: f32 = 4_000.0;
+
 /// Default downward acceleration in game units per second squared.
 const DEFAULT_GRAVITY: f32 = 1600.0;
 
@@ -36,6 +46,14 @@ pub struct MovementConfig {
     pub walk_speed: f32,
     /// Horizontal speed while running, in game units per second.
     pub run_speed: f32,
+    /// TEMPORARY debug power: free-flight speed in game units per second.
+    ///
+    /// See issue #118 for removal or replacement.
+    pub fly_speed: f32,
+    /// TEMPORARY debug power: boosted free-flight speed in game units per second.
+    ///
+    /// See issue #118 for removal or replacement.
+    pub fly_boost_speed: f32,
     /// Upward speed applied when jumping, in game units per second.
     pub jump_speed: f32,
     /// Downward acceleration, in game units per second squared.
@@ -61,6 +79,8 @@ impl Default for MovementConfig {
         Self {
             walk_speed: DEFAULT_WALK_SPEED,
             run_speed: DEFAULT_RUN_SPEED,
+            fly_speed: DEFAULT_FLY_SPEED,
+            fly_boost_speed: DEFAULT_FLY_BOOST_SPEED,
             jump_speed: DEFAULT_JUMP_SPEED,
             gravity: DEFAULT_GRAVITY,
             capsule_radius: DEFAULT_CAPSULE_RADIUS,
@@ -99,6 +119,12 @@ impl MovementConfig {
 pub struct MoveIntent {
     /// Horizontal direction in world XZ; the mover normalises it.
     pub direction: Vec2,
+    /// Local forward input, `1` for forward and `-1` for back.
+    pub forward: f32,
+    /// Local right input, `1` for right and `-1` for left.
+    pub right: f32,
+    /// Vertical input, `1` for up and `-1` for down.
+    pub up: f32,
     /// Whether a jump was requested on the next fixed tick.
     pub jump: bool,
     /// Whether the player held the run key.
@@ -136,6 +162,12 @@ fn apply_intent(
     settings: &CharacterControllerSettings,
     physics: &mut GamePhysics,
 ) {
+    if player.flying {
+        apply_flight(player, intent, config, dt);
+
+        return;
+    }
+
     player.speed = if intent.run {
         config.run_speed
     } else {
@@ -175,4 +207,27 @@ fn apply_intent(
     if player.grounded && player.vertical_velocity < 0.0 {
         player.vertical_velocity = 0.0;
     }
+}
+
+/// Moves the player freely along the look direction.
+///
+/// TEMPORARY debug power: this bypasses the character controller, gravity, and
+/// collision entirely. See issue #118 for removal or replacement.
+fn apply_flight(player: &mut Player, intent: &MoveIntent, config: &MovementConfig, dt: f32) {
+    player.speed = if intent.run {
+        config.fly_boost_speed
+    } else {
+        config.fly_speed
+    };
+    player.vertical_velocity = 0.0;
+    player.grounded = false;
+
+    let (sin_yaw, cos_yaw) = player.yaw.sin_cos();
+    let (sin_pitch, cos_pitch) = player.pitch.sin_cos();
+    let forward = Vec3::new(-cos_pitch * sin_yaw, sin_pitch, -cos_pitch * cos_yaw);
+    let right = Vec3::new(cos_yaw, 0.0, -sin_yaw);
+    let direction =
+        (forward * intent.forward + right * intent.right + Vec3::Y * intent.up).normalize_or_zero();
+
+    player.position += direction * player.speed * dt;
 }

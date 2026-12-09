@@ -94,6 +94,38 @@ fn player_jumps_and_lands_on_flat_ground() {
     assert!((landed.position.y - ground).abs() < LANDING_TOLERANCE);
 }
 
+#[test]
+fn debug_flight_ignores_gravity_and_moves_up() {
+    let mut app = app_with(MovementConfig::default(), SPAWN_CENTRE);
+    let ground = player(&mut app).position.y;
+
+    {
+        let world = app.world_mut();
+        let mut query = world.query::<&mut Player>();
+        query
+            .single_mut(world)
+            .expect("one player is spawned")
+            .flying = true;
+    }
+
+    {
+        let mut intent = app.world_mut().resource_mut::<MoveIntent>();
+        intent.forward = 1.0;
+        intent.up = 1.0;
+    }
+
+    for _ in 0..SPEED_TICKS {
+        tick(&mut app);
+    }
+
+    let flown = player(&mut app);
+    assert!(flown.flying);
+    assert!(!flown.grounded);
+    assert_eq!(flown.vertical_velocity, 0.0);
+    assert!(flown.position.y > ground);
+    assert!(flown.position.y - ground > WALK_SPEED);
+}
+
 /// Builds a headless app with flat ground and a settled player.
 fn app_with(config: MovementConfig, spawn: Vec3) -> App {
     let mut app = App::new();

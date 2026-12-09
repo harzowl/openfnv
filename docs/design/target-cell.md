@@ -119,6 +119,19 @@ Terrain textures, one per quadrant:
 
 Two model paths live under `dlc03` and `dlc04`. A base-game-only run may miss them; the asset source logs and skips missing models. With the DLC archives present they load.
 
+## Temporary debug powers
+
+These are inspection tools, not player abilities. They are tracked for removal
+or replacement in issue #118.
+
+- `V` toggles collision-free flight. The player ignores gravity and collision.
+- While flying, `WASD` follow the full look direction, `Space` moves up, and
+  `Ctrl` moves down.
+- `Shift` uses the much higher flight boost speed.
+- Toggling flight off teleports the physics capsule to the current position so
+  normal movement resumes cleanly.
+- `F3` still shows collider wireframes and `F4` still shows the overlay.
+
 ## Acceptance
 
 1. `cargo xtask check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass.
