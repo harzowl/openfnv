@@ -14,6 +14,7 @@ use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, prepare_cell};
 use super::ring;
+use super::ring::ring_distance;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources};
 use crate::Player;
 
@@ -173,10 +174,10 @@ pub(super) fn stream_cell_ring(
 
 /// Shows the centre cell's editor ID in the overlay.
 fn update_overlay(overlay: Option<&mut CellOverlay>, state: &CellRingState, center: CellCoord) {
-    if let Some(overlay) = overlay
-        && let Some(name) = cell_label(state, center)
-    {
+    if let Some(overlay) = overlay {
+        let name = cell_label(state, center).unwrap_or("unnamed");
         overlay.label = Some(format!("{name} ({}, {})", center.x, center.y));
+        overlay.pending_cells = state.pending.len();
     }
 }
 
@@ -335,7 +336,7 @@ fn pump_pending(
     let started = Instant::now();
 
     while started.elapsed() < SPAWN_BUDGET {
-        let Some(coord) = state.pending.keys().next().copied() else {
+        let Some(coord) = nearest_pending(state) else {
             break;
         };
         let Some(pending) = state.pending.remove(&coord) else {
@@ -377,6 +378,17 @@ fn pump_pending(
             }
         }
     }
+}
+
+/// Returns the queued cell nearest the ring centre.
+fn nearest_pending(state: &CellRingState) -> Option<CellCoord> {
+    let center = state.center?;
+
+    state
+        .pending
+        .keys()
+        .min_by_key(|coord| ring_distance(**coord, center))
+        .copied()
 }
 
 /// Despawns a queued cell when it leaves before finishing.
@@ -437,6 +449,16 @@ mod tests {
         assert!(moved.leaving.iter().all(|coord| coord.x == -20));
         assert_eq!(moved.entering.len(), 5);
         assert!(moved.entering.iter().all(|coord| coord.x == -15));
+    }
+
+    #[test]
+    fn pending_distance_prefers_the_centre() {
+        let center = target();
+        let near = CellCoord::new(center.x + 1, center.y);
+        let far = CellCoord::new(center.x + 2, center.y);
+
+        assert!(ring_distance(center, center) < ring_distance(near, center));
+        assert!(ring_distance(near, center) < ring_distance(far, center));
     }
 
     #[test]

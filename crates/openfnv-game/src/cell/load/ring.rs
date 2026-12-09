@@ -29,6 +29,14 @@ pub(super) fn coords(center: CellCoord, radius: i32) -> impl Iterator<Item = Cel
     })
 }
 
+/// Returns the squared cell distance between two coordinates.
+pub(super) fn ring_distance(a: CellCoord, b: CellCoord) -> i64 {
+    let dx = i64::from(a.x) - i64::from(b.x);
+    let dy = i64::from(a.y) - i64::from(b.y);
+
+    dx * dx + dy * dy
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

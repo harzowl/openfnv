@@ -145,7 +145,7 @@ or replacement in issue #118.
 4. Terrain renders from the four `LAND` quadrants per cell with the textures above.
 5. The 130 target-cell static references render, plus the neighbouring cells in the ring; missing or unsupported models are logged, not fatal.
 6. The player can walk, look, jump, and collide with terrain and buildings. No falling through the world.
-7. `F3` shows collider wireframes; `F4` shows position, yaw and pitch, cell, and collider count.
+7. `F3` shows collider wireframes; `F4` shows position, yaw and pitch, cell, collider count, and pending cells.
 8. An offscreen snapshot of the cell from a fixed camera matches the render baseline.
 9. No original assets or local paths are committed.
 
