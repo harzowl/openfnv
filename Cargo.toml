@@ -33,6 +33,7 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "bevy_shader",
     "bevy_material",
     "bevy_mesh",
+    "bevy_mikktspace",
     "bevy_color",
     "bevy_window",
     "bevy_winit",
