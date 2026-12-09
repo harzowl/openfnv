@@ -1,4 +1,9 @@
 //! Synthetic ESM byte builders.
+//!
+//! Each test binary compiles this module separately and uses only part of it,
+//! so unused helpers are expected in any one target.
+
+#![allow(dead_code)]
 
 use std::io::Read;
 
@@ -113,3 +118,41 @@ pub fn compressed_data(data: &[u8]) -> Vec<u8> {
     bytes.extend_from_slice(&compressed);
     bytes
 }
+
+/// Builds a `VHGT` payload from a base and signed deltas.
+pub fn vhgt(base: f32, deltas: &[i8]) -> Vec<u8> {
+    let mut bytes = base.to_le_bytes().to_vec();
+    bytes.extend(deltas.iter().map(|delta| *delta as u8));
+    bytes.extend_from_slice(VHGT_PADDING);
+
+    bytes
+}
+
+/// Packs signed bytes, such as the triples in `VNML`.
+pub fn signed_bytes(values: &[i8]) -> Vec<u8> {
+    values.iter().map(|value| *value as u8).collect()
+}
+
+/// Builds one eight-byte `BTXT` or `ATXT` header.
+pub fn layer(texture: u32, quadrant: u8, layer: i16) -> Vec<u8> {
+    let mut bytes = texture.to_le_bytes().to_vec();
+    bytes.push(quadrant);
+    bytes.push(0);
+    bytes.extend_from_slice(&layer.to_le_bytes());
+
+    bytes
+}
+
+/// Builds one eight-byte `VTXT` entry.
+pub fn weight(position: u16, weight: f32) -> Vec<u8> {
+    let mut bytes = position.to_le_bytes().to_vec();
+    bytes.extend_from_slice(WEIGHT_RESERVED);
+    bytes.extend_from_slice(&weight.to_le_bytes());
+
+    bytes
+}
+
+/// The three unused trailing bytes of a `VHGT` payload.
+const VHGT_PADDING: &[u8] = &[0, 0, 0];
+/// The two unused bytes after the position in a `VTXT` entry.
+const WEIGHT_RESERVED: &[u8] = &[0, 0];

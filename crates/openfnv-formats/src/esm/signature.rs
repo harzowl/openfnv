@@ -49,8 +49,14 @@ impl Signature {
     pub const VHGT: Self = Self::new(*b"VHGT");
     /// The normal-map subrecord.
     pub const VNML: Self = Self::new(*b"VNML");
+    /// The vertex-colour subrecord.
+    pub const VCLR: Self = Self::new(*b"VCLR");
     /// The base landscape texture subrecord.
     pub const BTXT: Self = Self::new(*b"BTXT");
+    /// The additional landscape texture subrecord.
+    pub const ATXT: Self = Self::new(*b"ATXT");
+    /// The per-vertex alpha-weight subrecord.
+    pub const VTXT: Self = Self::new(*b"VTXT");
     /// The landscape texture set reference subrecord.
     pub const TNAM: Self = Self::new(*b"TNAM");
     /// The static collection part subrecord.
