@@ -34,6 +34,8 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "bevy_material",
     "bevy_mesh",
     "bevy_mikktspace",
+    "bevy_gizmos",
+    "bevy_gizmos_render",
     "bevy_color",
     "bevy_window",
     "bevy_winit",
@@ -49,6 +51,7 @@ clap = { version = "4.5", features = ["derive"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 proc-macro2 = { version = "1.0", features = ["span-locations"] }
 quote = "1.0"
+rapier3d = "0.36.1"
 serde = { version = "1.0", features = ["derive"] }
 syn = { version = "2.0", features = ["full"] }
 thiserror = "2.0"
