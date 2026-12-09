@@ -66,6 +66,7 @@ pub const UP_NORMAL: Vector3 = Vector3 {
 pub struct GridPoint {
     /// The row, increasing north.
     pub row: usize,
+
     /// The column, increasing east.
     pub column: usize,
 }
@@ -209,10 +210,13 @@ fn signed_component(byte: u8) -> f32 {
 pub struct TerrainColor {
     /// The red channel.
     pub red: f32,
+
     /// The green channel.
     pub green: f32,
+
     /// The blue channel.
     pub blue: f32,
+
     /// The alpha channel.
     pub alpha: f32,
 }

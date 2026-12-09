@@ -28,6 +28,7 @@ pub const DEFAULT_CACHE_BUDGET: usize = 256 * MIB;
 pub enum AssetKind {
     /// A file under the data directory.
     Loose,
+
     /// A file inside a BSA archive.
     Archived,
 }
@@ -37,12 +38,16 @@ pub enum AssetKind {
 pub struct AssetLocation {
     /// Loose file or archive entry.
     pub kind: AssetKind,
+
     /// Uncompressed size in bytes.
     pub size: u64,
+
     /// Archive location when [`AssetKind::Archived`].
     pub archive: Option<PathBuf>,
+
     /// Whether the archived payload is compressed.
     pub compressed: bool,
+
     /// Declared content-type flags when [`AssetKind::Archived`].
     pub content_flags: Option<u16>,
 }
@@ -56,10 +61,13 @@ pub struct AssetLocation {
 pub struct AssetSource {
     /// Root of the loose-file namespace.
     data_dir: PathBuf,
+
     /// Archives in priority order, highest priority first.
     archives: Vec<BsaArchive>,
+
     /// Whether a loose file wins over an archive entry.
     loose_override: bool,
+
     /// Contents cache shared by callers.
     cache: Mutex<ArcCache>,
 }
@@ -70,13 +78,16 @@ enum Resolved<'a> {
     Loose {
         /// Operating-system path.
         path: PathBuf,
+
         /// Uncompressed file size.
         size: u64,
     },
+
     /// A record inside an archive.
     Archived {
         /// Archive that owns the record.
         archive: &'a BsaArchive,
+
         /// Record metadata.
         entry: ArchiveEntry,
     },

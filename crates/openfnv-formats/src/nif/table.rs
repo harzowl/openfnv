@@ -14,16 +14,22 @@ const GROUP_SIZE_BYTES: usize = 4;
 pub struct RawBlock<'a> {
     /// The block index.
     pub id: BlockId,
+
     /// The resolved block type.
     pub kind: BlockType,
+
     /// The class name from the header type table.
     pub type_name: &'a str,
+
     /// The raw body bytes.
     pub body: &'a [u8],
+
     /// The body size from the header size table.
     pub size: u32,
+
     /// Byte offset of the body in the file.
     pub offset: usize,
+
     /// Whether the type-index skip bit was set.
     pub skipped: bool,
 }

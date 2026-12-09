@@ -19,12 +19,16 @@ const TRIANGLE_POINTS: usize = 3;
 struct GeometryBase {
     /// Object-space positions.
     positions: Vec<Vector3>,
+
     /// Authored normals, empty when absent.
     normals: Vec<Vector3>,
+
     /// Authored tangents and bitangents, empty when absent.
     tangents: Vec<Tangent>,
+
     /// First UV set.
     uvs: Vec<Vector2>,
+
     /// Optional vertex colours.
     colors: Vec<Color>,
 }

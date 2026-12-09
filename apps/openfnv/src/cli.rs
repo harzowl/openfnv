@@ -19,6 +19,7 @@ pub struct Cli {
 pub enum Command {
     /// Check the resolved data directory without starting the engine.
     Doctor,
+
     /// Start the engine.
     Run,
 }

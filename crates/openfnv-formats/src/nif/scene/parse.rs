@@ -17,10 +17,13 @@ use super::object::read_av_object;
 pub(crate) struct ParsedNode {
     /// Resolved object name.
     pub(crate) name: String,
+
     /// Local transform.
     pub(crate) transform: Transform,
+
     /// Child references.
     pub(crate) children: Vec<Option<BlockId>>,
+
     /// Property references.
     pub(crate) properties: Vec<Option<BlockId>>,
 }
@@ -29,10 +32,13 @@ pub(crate) struct ParsedNode {
 pub(crate) struct ParsedShape {
     /// Resolved object name.
     pub(crate) name: String,
+
     /// Local transform.
     pub(crate) transform: Transform,
+
     /// Geometry-data reference.
     pub(crate) data: Option<BlockId>,
+
     /// Property references.
     pub(crate) properties: Vec<Option<BlockId>>,
 }
@@ -42,12 +48,16 @@ pub(crate) struct ParsedShape {
 pub(crate) struct ParsedContents {
     /// Parsed nodes.
     pub(crate) nodes: BTreeMap<BlockId, ParsedNode>,
+
     /// Parsed shapes.
     pub(crate) shapes: BTreeMap<BlockId, ParsedShape>,
+
     /// Expanded meshes keyed by data block.
     pub(crate) meshes: BTreeMap<BlockId, NifMesh>,
+
     /// Parsed material and state properties.
     pub(crate) materials: ParsedMaterialData,
+
     /// Recoverable problems found during the first pass.
     pub(crate) warnings: Vec<NifWarning>,
 }

@@ -30,6 +30,7 @@ pub use terrain::terrain_collider;
 pub enum PhysicsSet {
     /// Character movement resolves against the world from the last step.
     Movement,
+
     /// Rapier advances the world.
     Step,
 }
@@ -133,6 +134,7 @@ impl Default for GamePhysics {
 pub enum CollisionLayer {
     /// Terrain and placed NIF colliders.
     World,
+
     /// The player capsule, owned by the movement stage.
     Player,
 }

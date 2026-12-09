@@ -3,16 +3,22 @@
 pub struct AlphaState {
     /// Whether alpha blending is enabled.
     pub blending: bool,
+
     /// Source blend factor.
     pub source: AlphaFunction,
+
     /// Destination blend factor.
     pub destination: AlphaFunction,
+
     /// Whether alpha testing is enabled.
     pub alpha_test: bool,
+
     /// Alpha test comparison.
     pub test_function: CompareFunction,
+
     /// Alpha test threshold from 0 to 255.
     pub threshold: u8,
+
     /// Whether the shape should skip alpha sorting.
     pub no_sort: bool,
 }
@@ -52,11 +58,13 @@ impl AlphaState {
 pub enum AlphaMode {
     /// Fully opaque.
     Opaque,
+
     /// Alpha-tested cutout.
     Mask {
         /// Alpha test threshold.
         threshold: u8,
     },
+
     /// Sorted alpha blending.
     Blend,
 }
@@ -66,26 +74,37 @@ pub enum AlphaMode {
 pub enum AlphaFunction {
     /// One.
     One,
+
     /// Zero.
     Zero,
+
     /// Source colour.
     SourceColor,
+
     /// Inverse source colour.
     InverseSourceColor,
+
     /// Destination colour.
     DestinationColor,
+
     /// Inverse destination colour.
     InverseDestinationColor,
+
     /// Source alpha.
     SourceAlpha,
+
     /// Inverse source alpha.
     InverseSourceAlpha,
+
     /// Destination alpha.
     DestinationAlpha,
+
     /// Inverse destination alpha.
     InverseDestinationAlpha,
+
     /// Source alpha saturate.
     SourceAlphaSaturate,
+
     /// A value outside the documented set.
     Unknown,
 }
@@ -116,20 +135,28 @@ impl AlphaFunction {
 pub enum CompareFunction {
     /// Always passes.
     Always,
+
     /// Less than.
     Less,
+
     /// Equal.
     Equal,
+
     /// Less than or equal.
     LessEqual,
+
     /// Greater than.
     Greater,
+
     /// Not equal.
     NotEqual,
+
     /// Greater than or equal.
     GreaterEqual,
+
     /// Never passes.
     Never,
+
     /// A value outside the documented set.
     Unknown,
 }
@@ -157,10 +184,13 @@ impl CompareFunction {
 pub struct StencilState {
     /// Whether the stencil test is enabled.
     pub enabled: bool,
+
     /// Stencil reference value.
     pub reference: u32,
+
     /// Stencil write mask.
     pub mask: u32,
+
     /// Which face winding is drawn.
     pub draw_mode: DrawMode,
 }
@@ -181,10 +211,13 @@ impl Default for StencilState {
 pub enum DrawMode {
     /// Draw counter-clockwise front faces.
     CounterClockwise,
+
     /// Draw clockwise front faces.
     Clockwise,
+
     /// Draw both sides.
     Both,
+
     /// A value outside the documented set.
     Unknown,
 }
@@ -208,8 +241,10 @@ pub enum CullMode {
     /// Cull back faces.
     #[default]
     Back,
+
     /// Cull front faces.
     Front,
+
     /// Draw both faces.
     None,
 }
@@ -231,8 +266,10 @@ impl CullMode {
 pub struct DepthState {
     /// Whether the depth test is enabled.
     pub test: bool,
+
     /// Whether depth writes are enabled.
     pub write: bool,
+
     /// Depth comparison function.
     pub test_function: CompareFunction,
 }
@@ -252,6 +289,7 @@ impl Default for DepthState {
 pub enum ShadeMode {
     /// Flat face normals.
     Hard,
+
     /// Interpolated vertex normals.
     #[default]
     Smooth,

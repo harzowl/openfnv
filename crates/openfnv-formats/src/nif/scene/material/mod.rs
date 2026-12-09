@@ -18,12 +18,16 @@ pub(crate) use resolve::MaterialResolver;
 pub(crate) struct MaterialPropertyData {
     /// Specular colour.
     pub(crate) specular: Vector3,
+
     /// Emissive colour.
     pub(crate) emissive: Vector3,
+
     /// Glossiness.
     pub(crate) glossiness: f32,
+
     /// Material alpha.
     pub(crate) alpha: f32,
+
     /// Emissive multiplier.
     pub(crate) emissive_multiplier: f32,
 }
@@ -32,10 +36,13 @@ pub(crate) struct MaterialPropertyData {
 pub(crate) struct TextureMaps {
     /// Base map source texture.
     pub(crate) base: Option<BlockId>,
+
     /// Normal map source texture.
     pub(crate) normal: Option<BlockId>,
+
     /// Glow map source texture.
     pub(crate) glow: Option<BlockId>,
+
     /// Height or bump map source texture.
     pub(crate) height: Option<BlockId>,
 }
@@ -44,8 +51,10 @@ pub(crate) struct TextureMaps {
 pub(crate) struct ShaderLightingData {
     /// First shader flag word.
     pub(crate) flags: u32,
+
     /// Second shader flag word.
     pub(crate) flags_2: u32,
+
     /// Referenced texture set.
     pub(crate) texture_set: Option<BlockId>,
 }
@@ -54,8 +63,10 @@ pub(crate) struct ShaderLightingData {
 pub(crate) struct NoLightingData {
     /// The length-prefixed texture name.
     pub(crate) file_name: Option<String>,
+
     /// First shader flag word.
     pub(crate) flags: u32,
+
     /// Second shader flag word.
     pub(crate) flags_2: u32,
 }
@@ -65,24 +76,34 @@ pub(crate) struct NoLightingData {
 pub(crate) struct ParsedMaterialData {
     /// `NiMaterialProperty` values.
     pub(crate) material_properties: BTreeMap<BlockId, MaterialPropertyData>,
+
     /// `NiTexturingProperty` maps.
     pub(crate) texturing_properties: BTreeMap<BlockId, TextureMaps>,
+
     /// `BSShaderPPLightingProperty` values.
     pub(crate) shader_pp: BTreeMap<BlockId, ShaderLightingData>,
+
     /// `BSShaderNoLightingProperty` values.
     pub(crate) shader_no_lighting: BTreeMap<BlockId, NoLightingData>,
+
     /// `BSShaderTextureSet` paths.
     pub(crate) texture_sets: BTreeMap<BlockId, Vec<String>>,
+
     /// `NiSourceTexture` paths.
     pub(crate) source_textures: BTreeMap<BlockId, String>,
+
     /// `NiAlphaProperty` state.
     pub(crate) alpha: BTreeMap<BlockId, AlphaState>,
+
     /// `NiStencilProperty` state.
     pub(crate) stencil: BTreeMap<BlockId, StencilState>,
+
     /// `NiZBufferProperty` state.
     pub(crate) depth: BTreeMap<BlockId, DepthState>,
+
     /// `NiShadeProperty` mode.
     pub(crate) shade: BTreeMap<BlockId, ShadeMode>,
+
     /// `NiSpecularProperty` enabled flag.
     pub(crate) specular: BTreeMap<BlockId, bool>,
 }
@@ -92,24 +113,34 @@ pub(crate) struct ParsedMaterialData {
 pub(crate) struct PropertySet {
     /// `BSShaderPPLightingProperty`.
     pub(crate) shader_pp: Option<BlockId>,
+
     /// `BSShaderNoLightingProperty`.
     pub(crate) shader_no_lighting: Option<BlockId>,
+
     /// `NiMaterialProperty`.
     pub(crate) material: Option<BlockId>,
+
     /// `NiTexturingProperty`.
     pub(crate) texturing: Option<BlockId>,
+
     /// `NiAlphaProperty`.
     pub(crate) alpha: Option<BlockId>,
+
     /// `NiStencilProperty`.
     pub(crate) stencil: Option<BlockId>,
+
     /// `NiCullingProperty`.
     pub(crate) culling: Option<BlockId>,
+
     /// `NiSpecularProperty`.
     pub(crate) specular: Option<BlockId>,
+
     /// `NiShadeProperty`.
     pub(crate) shade: Option<BlockId>,
+
     /// `NiZBufferProperty`.
     pub(crate) zbuffer: Option<BlockId>,
+
     /// `NiWireframeProperty`.
     pub(crate) wireframe: Option<BlockId>,
 }

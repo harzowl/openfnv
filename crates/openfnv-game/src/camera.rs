@@ -11,6 +11,7 @@ use crate::player::Player;
 pub enum PlayerSet {
     /// Applies accumulated look deltas.
     Look,
+
     /// Writes the eye transform that the camera inherits.
     Camera,
 }
@@ -20,6 +21,7 @@ pub enum PlayerSet {
 pub struct LookIntent {
     /// Delta added to yaw, in radians.
     pub yaw_delta: f32,
+
     /// Delta added to pitch, in radians.
     pub pitch_delta: f32,
 }

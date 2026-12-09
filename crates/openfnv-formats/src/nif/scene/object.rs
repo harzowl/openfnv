@@ -15,8 +15,10 @@ pub(crate) struct ObjectNet {
 pub(crate) struct AvObject {
     /// The fixed-string index for the object name.
     pub(crate) name: Option<u32>,
+
     /// The object's local transform.
     pub(crate) transform: Transform,
+
     /// Attached property references.
     pub(crate) properties: Vec<Option<BlockId>>,
 }

@@ -14,18 +14,25 @@ pub struct CollisionFilter {
 impl CollisionFilter {
     /// Mask for the collision layer.
     const LAYER_MASK: u32 = 0x0000_007f;
+
     /// Shift that moves the actor part number into the low byte.
     const PART_SHIFT: u32 = 8;
+
     /// Mask for the actor part number after shifting.
     const PART_MASK: u32 = 0x0000_001f;
+
     /// Shift that moves the collision group into the low word.
     const GROUP_SHIFT: u32 = 16;
+
     /// Mask for the collision group after shifting.
     const GROUP_MASK: u32 = 0x0000_ffff;
+
     /// Bit 13: the MOPP tree was scaled.
     const MOPP_SCALED: u32 = 1 << 13;
+
     /// Bit 14: the shape does not collide.
     const NO_COLLISION: u32 = 1 << 14;
+
     /// Bit 15: the filter belongs to a linked group.
     const LINKED_GROUP: u32 = 1 << 15;
 

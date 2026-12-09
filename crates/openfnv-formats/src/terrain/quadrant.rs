@@ -28,10 +28,13 @@ pub const QUADRANT_SAMPLE_COUNT: usize = QUADRANT_SAMPLE_SIDE * QUADRANT_SAMPLE_
 pub enum Quadrant {
     /// West and south quadrant, `q = 0`.
     BottomLeft,
+
     /// East and south quadrant, `q = 1`.
     BottomRight,
+
     /// West and north quadrant, `q = 2`.
     TopLeft,
+
     /// East and north quadrant, `q = 3`.
     TopRight,
 }
@@ -39,10 +42,13 @@ pub enum Quadrant {
 impl Quadrant {
     /// The quadrant index for the bottom-left patch.
     const BOTTOM_LEFT_INDEX: u8 = 0;
+
     /// The quadrant index for the bottom-right patch.
     const BOTTOM_RIGHT_INDEX: u8 = 1;
+
     /// The quadrant index for the top-left patch.
     const TOP_LEFT_INDEX: u8 = 2;
+
     /// The quadrant index for the top-right patch.
     const TOP_RIGHT_INDEX: u8 = 3;
 

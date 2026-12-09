@@ -26,24 +26,34 @@ const HEADER_TEXT: &str = "File Format";
 pub struct NifHeader {
     /// The file version word, fixed at 20.2.0.7.
     pub version: u32,
+
     /// The endian flag, fixed at little-endian.
     pub endian: u8,
+
     /// The user version, fixed at 11.
     pub user_version: u32,
+
     /// Number of blocks in the file.
     pub block_count: u32,
+
     /// The Bethesda stream version, between 21 and 34.
     pub bs_version: u32,
+
     /// The optional author string.
     pub author: Option<String>,
+
     /// The optional process-script string.
     pub process_script: Option<String>,
+
     /// The optional export-script string.
     pub export_script: Option<String>,
+
     /// Number of entries in the block type-name table.
     pub block_type_count: u16,
+
     /// Number of entries in the fixed-string table.
     pub string_count: u32,
+
     /// The header's maximum fixed-string length hint.
     pub max_string_length: u32,
 }
@@ -52,20 +62,28 @@ pub struct NifHeader {
 pub(crate) struct HeaderPrefix {
     /// The version word.
     pub(crate) version: u32,
+
     /// The endian flag.
     pub(crate) endian: u8,
+
     /// The user version.
     pub(crate) user_version: u32,
+
     /// The block count.
     pub(crate) block_count: u32,
+
     /// The Bethesda stream version.
     pub(crate) bs_version: u32,
+
     /// The optional author string.
     pub(crate) author: Option<String>,
+
     /// The optional process-script string.
     pub(crate) process_script: Option<String>,
+
     /// The optional export-script string.
     pub(crate) export_script: Option<String>,
+
     /// The block type-name count.
     pub(crate) block_type_count: u16,
 }

@@ -5,6 +5,7 @@
 pub struct Vector2 {
     /// Horizontal component.
     pub x: f32,
+
     /// Vertical component.
     pub y: f32,
 }
@@ -14,8 +15,10 @@ pub struct Vector2 {
 pub struct Vector3 {
     /// X component.
     pub x: f32,
+
     /// Y component.
     pub y: f32,
+
     /// Z component.
     pub z: f32,
 }
@@ -91,10 +94,13 @@ impl Vector3 {
 pub struct Color {
     /// Red channel.
     pub red: f32,
+
     /// Green channel.
     pub green: f32,
+
     /// Blue channel.
     pub blue: f32,
+
     /// Alpha channel.
     pub alpha: f32,
 }
@@ -117,8 +123,10 @@ impl Color {
 pub struct Matrix3 {
     /// The first column.
     pub first: Vector3,
+
     /// The second column.
     pub second: Vector3,
+
     /// The third column.
     pub third: Vector3,
 }
@@ -172,8 +180,10 @@ impl Default for Matrix3 {
 pub struct Transform {
     /// Translation in parent space.
     pub translation: Vector3,
+
     /// Rotation in parent space.
     pub rotation: Matrix3,
+
     /// Uniform scale.
     pub scale: f32,
 }
@@ -215,6 +225,7 @@ impl Default for Transform {
 pub struct Tangent {
     /// The tangent vector.
     pub tangent: Vector3,
+
     /// The bitangent vector.
     pub bitangent: Vector3,
 }
@@ -224,6 +235,7 @@ pub struct Tangent {
 pub struct Aabb {
     /// Minimum corner.
     pub min: Vector3,
+
     /// Maximum corner.
     pub max: Vector3,
 }

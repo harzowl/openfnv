@@ -21,41 +21,49 @@ pub enum Record {
         /// The parsed worldspace.
         worldspace: Worldspace,
     },
+
     /// A `CELL` cell.
     Cell {
         /// The parsed cell.
         cell: Cell,
     },
+
     /// A `LAND` landscape.
     Landscape {
         /// The parsed landscape.
         landscape: Landscape,
     },
+
     /// A `REFR` placed reference.
     Reference {
         /// The parsed reference.
         reference: Reference,
     },
+
     /// A `STAT` static model.
     Static {
         /// The parsed static.
         static_record: Static,
     },
+
     /// An `MSTT` movable static.
     MovableStatic {
         /// The parsed movable static.
         movable_static: MovableStatic,
     },
+
     /// An `SCOL` static collection.
     StaticCollection {
         /// The parsed collection.
         static_collection: StaticCollection,
     },
+
     /// An `LTEX` landscape texture.
     LandscapeTexture {
         /// The parsed landscape texture.
         landscape_texture: LandscapeTexture,
     },
+
     /// A `TXST` texture set.
     TextureSet {
         /// The parsed texture set.

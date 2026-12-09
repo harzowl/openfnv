@@ -7,16 +7,22 @@ use super::{NifBuilder, TestTransform, shape_body, write_floats};
 pub struct MeshFixture {
     /// Vertex positions.
     pub positions: Vec<[f32; 3]>,
+
     /// Optional authored normals.
     pub normals: Option<Vec<[f32; 3]>>,
+
     /// Optional authored tangents.
     pub tangents: Option<Vec<[f32; 3]>>,
+
     /// Optional authored bitangents.
     pub bitangents: Option<Vec<[f32; 3]>>,
+
     /// Optional UV set.
     pub uvs: Option<Vec<[f32; 2]>>,
+
     /// Optional vertex colours.
     pub colors: Option<Vec<[f32; 4]>>,
+
     /// Triangle-list indices.
     pub triangles: Vec<[u16; 3]>,
 }

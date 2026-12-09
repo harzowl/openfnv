@@ -26,12 +26,16 @@ const SHADER_FLAG_2_PREMULTIPLIED_ALPHA: u32 = 0x0008_0000;
 pub struct SurfaceState {
     /// How the base-colour alpha is applied.
     pub alpha_mode: AlphaMode,
+
     /// Back-face culling.
     pub cull_mode: Option<Face>,
+
     /// Whether the depth test was enabled in the IR.
     pub depth_test: bool,
+
     /// Whether depth writes were enabled in the IR.
     pub depth_write: bool,
+
     /// Whether the material uses the no-lighting shader.
     pub unlit: bool,
 }
@@ -53,6 +57,7 @@ impl Default for SurfaceState {
 pub struct ConvertedMaterial {
     /// The shared Bevy material.
     pub handle: Handle<StandardMaterial>,
+
     /// Alpha, culling, depth, and unlit state from the IR.
     pub surface: SurfaceState,
 }

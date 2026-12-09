@@ -45,6 +45,7 @@ pub use terrain::{ConvertedQuadrant, ConvertedTerrain};
 struct MeshCacheKey {
     /// The NIF asset that owns the geometry.
     path: AssetPath,
+
     /// The geometry-data block inside that file.
     mesh: MeshId,
 }
@@ -54,6 +55,7 @@ struct MeshCacheKey {
 struct CachedMesh {
     /// The shared GPU mesh.
     handle: Handle<Mesh>,
+
     /// Bounds in Bevy space.
     bounds: Aabb3d,
 }
@@ -63,6 +65,7 @@ struct CachedMesh {
 struct MaterialCacheKey {
     /// The NIF asset that owns the material.
     path: AssetPath,
+
     /// The resolved material slot inside that file.
     material: MaterialId,
 }
@@ -75,6 +78,7 @@ struct MaterialCacheKey {
 struct TextureCacheKey {
     /// Canonical path of the DDS file.
     path: AssetPath,
+
     /// How the pixels are sampled.
     use_kind: TextureUse,
 }
@@ -116,12 +120,16 @@ impl LandscapeTextures {
 pub struct AssetConversion {
     /// Meshes keyed by file and geometry block.
     meshes: HashMap<MeshCacheKey, CachedMesh>,
+
     /// Materials keyed by file and resolved material.
     materials: HashMap<MaterialCacheKey, ConvertedMaterial>,
+
     /// Images keyed by path and colour-space use.
     textures: HashMap<TextureCacheKey, Handle<Image>>,
+
     /// Terrain materials keyed by their base texture path.
     terrain_materials: HashMap<Option<AssetPath>, Handle<StandardMaterial>>,
+
     /// Neutral material used by shapes without shading properties.
     fallback_material: Option<Handle<StandardMaterial>>,
 }

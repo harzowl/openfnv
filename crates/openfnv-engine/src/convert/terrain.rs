@@ -24,10 +24,13 @@ const QUADRANT_INTERVALS: u32 = QUADRANT_STRIDE as u32;
 pub struct ConvertedQuadrant {
     /// Which quarter of the cell this patch covers.
     pub quadrant: Quadrant,
+
     /// The shared GPU mesh.
     pub mesh: Handle<Mesh>,
+
     /// The shared landscape material.
     pub material: Handle<StandardMaterial>,
+
     /// Bounds relative to the cell centre, in Bevy space.
     pub bounds: Aabb3d,
 }
@@ -81,14 +84,19 @@ impl AssetConversion {
 struct TerrainContext<'a> {
     /// Shared conversion caches.
     conversion: &'a mut AssetConversion,
+
     /// Resolved landscape texture paths.
     textures: &'a LandscapeTextures,
+
     /// Image assets.
     images: &'a mut Assets<Image>,
+
     /// Material assets.
     materials: &'a mut Assets<StandardMaterial>,
+
     /// Mesh assets.
     meshes: &'a mut Assets<Mesh>,
+
     /// Source for landscape textures.
     source: &'a AssetSource,
 }
@@ -191,10 +199,13 @@ fn build_quadrant(terrain: &Terrain, quadrant: &TerrainQuadrant) -> Option<(Mesh
 struct QuadrantSample {
     /// Position relative to the cell centre.
     position: [f32; 3],
+
     /// Unit normal in Bevy space.
     normal: [f32; 3],
+
     /// Tiled texture coordinate.
     uv: [f32; 2],
+
     /// Vertex colour.
     color: [f32; 4],
 }

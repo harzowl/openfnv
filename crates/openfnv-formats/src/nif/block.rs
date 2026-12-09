@@ -8,33 +8,40 @@ pub enum BlockType {
         /// Which node subclass.
         kind: NodeKind,
     },
+
     /// A renderable geometry node.
     Shape {
         /// Which shape subclass.
         kind: ShapeKind,
     },
+
     /// Geometry data referenced by a shape.
     ShapeData {
         /// Which data subclass.
         kind: ShapeDataKind,
     },
+
     /// A material or shader property.
     Material {
         /// Which material subclass.
         kind: MaterialKind,
     },
+
     /// A texture or texture-set block.
     Texture {
         /// Which texture subclass.
         kind: TextureKind,
     },
+
     /// A small render-state property.
     State {
         /// Which state subclass.
         kind: StateKind,
     },
+
     /// A Havok or collision block, kept raw for the collision reader.
     Collision,
+
     /// Any other block type, skipped by its size.
     Other,
 }
@@ -148,20 +155,28 @@ fn is_collision(name: &str) -> bool {
 pub enum NodeKind {
     /// `NiNode`.
     Node,
+
     /// `BSFadeNode`.
     FadeNode,
+
     /// `BSMultiBoundNode`.
     MultiBoundNode,
+
     /// `BSOrderedNode`.
     OrderedNode,
+
     /// `BSTreeNode`.
     TreeNode,
+
     /// `BSLeafAnimNode`.
     LeafAnimNode,
+
     /// `NiBillboardNode`.
     BillboardNode,
+
     /// `NiSwitchNode`.
     SwitchNode,
+
     /// `NiLODNode`.
     LodNode,
 }
@@ -171,8 +186,10 @@ pub enum NodeKind {
 pub enum ShapeKind {
     /// `NiTriShape`.
     TriShape,
+
     /// `NiTriStrips`.
     TriStrips,
+
     /// `BSSegmentedTriShape`.
     SegmentedTriShape,
 }
@@ -182,6 +199,7 @@ pub enum ShapeKind {
 pub enum ShapeDataKind {
     /// `NiTriShapeData`.
     TriShapeData,
+
     /// `NiTriStripsData`.
     TriStripsData,
 }
@@ -191,10 +209,13 @@ pub enum ShapeDataKind {
 pub enum MaterialKind {
     /// `NiMaterialProperty`.
     MaterialProperty,
+
     /// `NiTexturingProperty`.
     TexturingProperty,
+
     /// `BSShaderPPLightingProperty`.
     ShaderPpLighting,
+
     /// `BSShaderNoLightingProperty`.
     ShaderNoLighting,
 }
@@ -204,6 +225,7 @@ pub enum MaterialKind {
 pub enum TextureKind {
     /// `NiSourceTexture`.
     SourceTexture,
+
     /// `BSShaderTextureSet`.
     ShaderTextureSet,
 }
@@ -213,16 +235,22 @@ pub enum TextureKind {
 pub enum StateKind {
     /// `NiAlphaProperty`.
     Alpha,
+
     /// `NiStencilProperty`.
     Stencil,
+
     /// `NiCullingProperty`.
     Culling,
+
     /// `NiSpecularProperty`.
     Specular,
+
     /// `NiShadeProperty`.
     Shade,
+
     /// `NiZBufferProperty`.
     ZBuffer,
+
     /// `NiWireframeProperty`.
     Wireframe,
 }
@@ -240,6 +268,7 @@ pub(crate) struct BlockTypeIndex {
 impl BlockTypeIndex {
     /// Bit 15: the block has no loader and is skipped.
     const SKIP_FLAG: u16 = 0x8000;
+
     /// Bits 0 through 14: the type-name table index.
     const INDEX_MASK: u16 = 0x7FFF;
 

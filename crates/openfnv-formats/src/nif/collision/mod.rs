@@ -48,6 +48,7 @@ pub(crate) fn open_block(table: &BlockTable, id: BlockId) -> Option<Cursor<'_>> 
 pub struct NifCollision {
     /// Exported static collision bodies in block order.
     pub bodies: Vec<CollisionBody>,
+
     /// Recoverable collision problems.
     pub warnings: Vec<CollisionWarning>,
 }

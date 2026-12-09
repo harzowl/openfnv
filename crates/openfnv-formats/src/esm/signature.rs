@@ -11,68 +11,100 @@ pub struct Signature {
 impl Signature {
     /// The plugin header record.
     pub const TES4: Self = Self::new(*b"TES4");
+
     /// A group header.
     pub const GRUP: Self = Self::new(*b"GRUP");
+
     /// A worldspace record.
     pub const WRLD: Self = Self::new(*b"WRLD");
+
     /// A cell record.
     pub const CELL: Self = Self::new(*b"CELL");
+
     /// A landscape record.
     pub const LAND: Self = Self::new(*b"LAND");
+
     /// A placed reference record.
     pub const REFR: Self = Self::new(*b"REFR");
+
     /// A static model record.
     pub const STAT: Self = Self::new(*b"STAT");
+
     /// A movable static record.
     pub const MSTT: Self = Self::new(*b"MSTT");
+
     /// A static collection record.
     pub const SCOL: Self = Self::new(*b"SCOL");
+
     /// A landscape texture record.
     pub const LTEX: Self = Self::new(*b"LTEX");
+
     /// A texture set record.
     pub const TXST: Self = Self::new(*b"TXST");
+
     /// The editor identifier subrecord.
     pub const EDID: Self = Self::new(*b"EDID");
+
     /// The model path subrecord.
     pub const MODL: Self = Self::new(*b"MODL");
+
     /// The base object subrecord.
     pub const NAME: Self = Self::new(*b"NAME");
+
     /// The placement data subrecord.
     pub const DATA: Self = Self::new(*b"DATA");
+
     /// The scale subrecord.
     pub const XSCL: Self = Self::new(*b"XSCL");
+
     /// The enable-parent subrecord.
     pub const XESP: Self = Self::new(*b"XESP");
+
     /// The exterior cell grid subrecord.
     pub const XCLC: Self = Self::new(*b"XCLC");
+
     /// The height-map subrecord.
     pub const VHGT: Self = Self::new(*b"VHGT");
+
     /// The normal-map subrecord.
     pub const VNML: Self = Self::new(*b"VNML");
+
     /// The vertex-colour subrecord.
     pub const VCLR: Self = Self::new(*b"VCLR");
+
     /// The base landscape texture subrecord.
     pub const BTXT: Self = Self::new(*b"BTXT");
+
     /// The additional landscape texture subrecord.
     pub const ATXT: Self = Self::new(*b"ATXT");
+
     /// The per-vertex alpha-weight subrecord.
     pub const VTXT: Self = Self::new(*b"VTXT");
+
     /// The landscape texture set reference subrecord.
     pub const TNAM: Self = Self::new(*b"TNAM");
+
     /// The static collection part subrecord.
     pub const ONAM: Self = Self::new(*b"ONAM");
+
     /// The first texture-set image subrecord.
     pub const TX00: Self = Self::new(*b"TX00");
+
     /// The second texture-set image subrecord.
     pub const TX01: Self = Self::new(*b"TX01");
+
     /// The author subrecord.
     pub const CNAM: Self = Self::new(*b"CNAM");
+
     /// The description subrecord.
     pub const SNAM: Self = Self::new(*b"SNAM");
+
     /// The master filename subrecord.
     pub const MAST: Self = Self::new(*b"MAST");
+
     /// The plugin header data subrecord.
     pub const HEDR: Self = Self::new(*b"HEDR");
+
     /// The subrecord that carries an extended size.
     pub const XXXX: Self = Self::new(*b"XXXX");
 
@@ -125,18 +157,25 @@ pub struct RecordFlags {
 impl RecordFlags {
     /// The `TES4` record marks the file as a master.
     pub const MASTER: u32 = 0x0000_0001;
+
     /// The record is deleted.
     pub const DELETED: u32 = 0x0000_0020;
+
     /// The `TES4` record marks the file as localized.
     pub const LOCALIZED: u32 = 0x0000_0080;
+
     /// The reference is persistent.
     pub const PERSISTENT: u32 = 0x0000_0400;
+
     /// The reference starts disabled.
     pub const INITIALLY_DISABLED: u32 = 0x0000_0800;
+
     /// The record is ignored.
     pub const IGNORED: u32 = 0x0000_1000;
+
     /// The reference is visible when distant.
     pub const VISIBLE_WHEN_DISTANT: u32 = 0x0000_8000;
+
     /// The record data is zlib-compressed.
     pub const COMPRESSED: u32 = 0x0004_0000;
 

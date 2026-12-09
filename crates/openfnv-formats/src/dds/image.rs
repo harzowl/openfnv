@@ -11,8 +11,10 @@ use crate::dds::header::{DdsHeader, FILE_HEADER_BYTES};
 pub struct DdsLevel {
     /// Level width in pixels.
     pub width: u32,
+
     /// Level height in pixels.
     pub height: u32,
+
     /// Packed source bytes for this level.
     pub data: Vec<u8>,
 }
@@ -22,8 +24,10 @@ pub struct DdsLevel {
 pub struct DecodedLevel {
     /// Level width in pixels.
     pub width: u32,
+
     /// Level height in pixels.
     pub height: u32,
+
     /// RGBA8 pixels, four bytes per pixel, in row-major order.
     pub data: Vec<u8>,
 }
@@ -37,16 +41,20 @@ pub struct DecodedLevel {
 pub struct DdsImage {
     /// Base-level width in pixels.
     pub width: u32,
+
     /// Base-level height in pixels.
     pub height: u32,
+
     /// Source layout.
     pub format: DdsFormat,
+
     /// Whether the source format carries alpha by design.
     ///
     /// BC2, BC3, and uncompressed layouts with an alpha mask are `true`. BC1's
     /// optional one-bit alpha is not counted; a caller that needs it must use
     /// the material's alpha flags or inspect the decoded pixels.
     pub has_alpha: bool,
+
     /// Mip levels, largest first.
     pub levels: Vec<DdsLevel>,
 }

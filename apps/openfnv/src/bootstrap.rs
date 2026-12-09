@@ -18,6 +18,7 @@ const ARCHIVE_EXTENSION: &str = "bsa";
 pub struct GameData {
     /// The validated base-master load order.
     pub load_order: Arc<LoadOrder>,
+
     /// Loose files plus the data directory's archives.
     pub source: Arc<AssetSource>,
 }

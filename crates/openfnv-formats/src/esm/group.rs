@@ -10,24 +10,34 @@ use super::signature::Signature;
 pub enum GroupKind {
     /// A top-level group; the label is a record signature.
     TopLevel,
+
     /// Children of a worldspace; the label is a `WRLD` FormID.
     WorldChildren,
+
     /// An interior cell block.
     InteriorCellBlock,
+
     /// An interior cell sub-block.
     InteriorSubBlock,
+
     /// An exterior cell block.
     ExteriorCellBlock,
+
     /// An exterior cell sub-block.
     ExteriorSubBlock,
+
     /// The container for one cell's children.
     CellChildren,
+
     /// Children of a dialogue topic.
     TopicChildren,
+
     /// A cell's persistent children.
     CellPersistentChildren,
+
     /// A cell's temporary children.
     CellTemporaryChildren,
+
     /// A cell's visible-distant children.
     CellVisibleDistantChildren,
 }
@@ -35,24 +45,34 @@ pub enum GroupKind {
 impl GroupKind {
     /// Top-level type group.
     const TOP_LEVEL: i32 = 0;
+
     /// World children group.
     const WORLD_CHILDREN: i32 = 1;
+
     /// Interior cell block group.
     const INTERIOR_CELL_BLOCK: i32 = 2;
+
     /// Interior cell sub-block group.
     const INTERIOR_SUB_BLOCK: i32 = 3;
+
     /// Exterior cell block group.
     const EXTERIOR_CELL_BLOCK: i32 = 4;
+
     /// Exterior cell sub-block group.
     const EXTERIOR_SUB_BLOCK: i32 = 5;
+
     /// Cell children container.
     const CELL_CHILDREN: i32 = 6;
+
     /// Topic children group.
     const TOPIC_CHILDREN: i32 = 7;
+
     /// Cell persistent children group.
     const CELL_PERSISTENT_CHILDREN: i32 = 8;
+
     /// Cell temporary children group.
     const CELL_TEMPORARY_CHILDREN: i32 = 9;
+
     /// Cell visible-distant children group.
     const CELL_VISIBLE_DISTANT_CHILDREN: i32 = 10;
 
@@ -83,23 +103,28 @@ pub enum GroupLabel {
         /// The record type the group holds.
         signature: Signature,
     },
+
     /// A FormID, used by world, cell, and topic child groups.
     FormId {
         /// The parent record's file-local FormID.
         form_id: FormId,
     },
+
     /// An exterior cell block or sub-block coordinate pair.
     Grid {
         /// The X coordinate.
         x: i32,
+
         /// The Y coordinate.
         y: i32,
     },
+
     /// An interior cell block number.
     InteriorBlock {
         /// The block number.
         index: i32,
     },
+
     /// An interior cell sub-block number.
     InteriorSubBlock {
         /// The sub-block number.
@@ -148,14 +173,19 @@ impl GroupLabel {
 pub struct Group {
     /// The group type.
     pub kind: GroupKind,
+
     /// The typed label.
     pub label: GroupLabel,
+
     /// Byte offset of the group header.
     pub offset: usize,
+
     /// Size of the group including its header.
     pub size: u32,
+
     /// Nesting depth, with top-level groups at zero.
     pub depth: usize,
+
     /// Index of the parent group, or `None` for a top-level group.
     pub parent: Option<usize>,
 }

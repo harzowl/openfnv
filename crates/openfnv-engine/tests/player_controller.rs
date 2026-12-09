@@ -188,6 +188,7 @@ fn character_steps_onto_a_low_ledge() {
 struct Obstacle {
     /// Box centre in game units.
     center: Vec3,
+
     /// Box half extents in game units.
     half_extents: Vec3,
 }

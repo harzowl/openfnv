@@ -19,10 +19,13 @@ use super::{
 pub struct ConvertedEntity {
     /// The NIF object name, kept for debugging.
     pub name: String,
+
     /// The local transform in Bevy space.
     pub transform: Transform,
+
     /// Render data when this entity is a shape.
     pub mesh: Option<ConvertedMesh>,
+
     /// Child entities in file order.
     pub children: Vec<ConvertedEntity>,
 }
@@ -32,8 +35,10 @@ pub struct ConvertedEntity {
 pub struct ConvertedMesh {
     /// The shared GPU mesh.
     pub mesh: Handle<Mesh>,
+
     /// The shared material and its preserved surface state.
     pub material: ConvertedMaterial,
+
     /// Converted bounds in Bevy space.
     pub bounds: Aabb3d,
 }
@@ -102,18 +107,25 @@ impl AssetConversion {
 struct NifContext<'a> {
     /// Shared conversion caches.
     conversion: &'a mut AssetConversion,
+
     /// Asset path of the file being converted.
     path: &'a AssetPath,
+
     /// The scene being converted.
     scene: &'a NifScene,
+
     /// Source for textures referenced by materials.
     source: &'a AssetSource,
+
     /// Mesh assets.
     meshes: &'a mut Assets<Mesh>,
+
     /// Material assets.
     materials: &'a mut Assets<StandardMaterial>,
+
     /// Image assets.
     images: &'a mut Assets<Image>,
+
     /// Blocks already emitted, which stops cycles.
     visited: BTreeSet<BlockId>,
 }

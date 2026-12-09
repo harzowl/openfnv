@@ -100,6 +100,7 @@ const BC3_FOUR_STEP_DIVISOR: u16 = 5;
 struct AlphaWeight {
     /// Weight of the first endpoint.
     first: u16,
+
     /// Weight of the second endpoint.
     second: u16,
 }
@@ -134,10 +135,13 @@ const BC3_FOUR_STEP_WEIGHTS: [AlphaWeight; 4] = [
 pub(crate) struct Rgba {
     /// Red channel.
     pub(crate) red: u8,
+
     /// Green channel.
     pub(crate) green: u8,
+
     /// Blue channel.
     pub(crate) blue: u8,
+
     /// Alpha channel.
     pub(crate) alpha: u8,
 }
@@ -176,6 +180,7 @@ impl Rgba {
 struct Bc23Block {
     /// Explicit or interpolated alpha bytes.
     alpha: [u8; BC1_BLOCK_BYTES],
+
     /// BC1 colour bytes.
     color: [u8; BC1_BLOCK_BYTES],
 }
@@ -204,6 +209,7 @@ pub(crate) fn decode_bc1_block(block: &[u8]) -> [Rgba; BLOCK_PIXELS] {
 enum AlphaMode {
     /// BC2's explicit four-bit nibbles.
     Explicit,
+
     /// BC3's interpolated eight-bit ramp.
     Interpolated,
 }
