@@ -1,5 +1,6 @@
 //! Terrain cells to four Bevy quadrant meshes and landscape materials.
 
+use openfnv_formats::nif::Vector3;
 use openfnv_formats::terrain::{
     CELL_HALF_SIZE, CELL_SIZE, GridPoint, QUADRANT_SAMPLE_SIDE, QUADRANT_STRIDE, Quadrant,
     SAMPLE_SPACING, Terrain, TerrainQuadrant,
@@ -7,7 +8,7 @@ use openfnv_formats::terrain::{
 
 use super::bevy_prelude::*;
 use super::image::TextureUse;
-use super::{AssetConversion, LandscapeTextures, bounds_from_positions};
+use super::{AssetConversion, LandscapeTextures, bounds_from_positions, to_bevy};
 
 /// Number of times one landscape texture repeats across a cell edge.
 const LANDSCAPE_TILES_PER_CELL: f32 = 1.0;
@@ -206,10 +207,20 @@ fn quadrant_sample(terrain: &Terrain, point: GridPoint) -> Option<QuadrantSample
     let local_x = cell_x - CELL_HALF_SIZE;
     let local_y = cell_y - CELL_HALF_SIZE;
     let tile = LANDSCAPE_TILES_PER_CELL / CELL_SIZE;
+    let position = to_bevy(Vector3 {
+        x: local_x,
+        y: local_y,
+        z: height,
+    });
+    let normal = to_bevy(Vector3 {
+        x: normal.x,
+        y: normal.y,
+        z: normal.z,
+    });
 
     Some(QuadrantSample {
-        position: [local_x, height, -local_y],
-        normal: [normal.x, normal.z, -normal.y],
+        position: [position.x, position.y, position.z],
+        normal: [normal.x, normal.y, normal.z],
         uv: [cell_x * tile, cell_y * tile],
         color: [color.red, color.green, color.blue, color.alpha],
     })

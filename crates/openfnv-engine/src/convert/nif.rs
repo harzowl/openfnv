@@ -3,13 +3,16 @@
 use std::collections::BTreeSet;
 
 use openfnv_formats::nif::{
-    BlockId, Color as NifColor, MeshId, NifMesh, NifNode, NifScene, NifShape, Tangent,
-    Transform as NifTransform, Vector2, Vector3,
+    BlockId, Color as NifColor, MeshId, NifMesh, NifNode, NifScene, NifShape, Tangent, Vector2,
+    Vector3,
 };
 
 use super::bevy_prelude::*;
 use super::material::ConvertedMaterial;
-use super::{AssetConversion, CachedMesh, MaterialCacheKey, MeshCacheKey, bounds_from_positions};
+use super::{
+    AssetConversion, CachedMesh, MaterialCacheKey, MeshCacheKey, bounds_from_positions, to_bevy,
+    to_bevy_transform,
+};
 
 /// One converted scene entity: a node, a shape, or both.
 #[derive(Debug, Clone)]
@@ -141,7 +144,7 @@ impl NifContext<'_> {
 
         ConvertedEntity {
             name: node.name.clone(),
-            transform: convert_transform(node.local_transform),
+            transform: to_bevy_transform(node.local_transform),
             mesh: None,
             children,
         }
@@ -153,7 +156,7 @@ impl NifContext<'_> {
 
         ConvertedEntity {
             name: shape.name.clone(),
-            transform: convert_transform(shape.local_transform),
+            transform: to_bevy_transform(shape.local_transform),
             mesh,
             children: Vec::new(),
         }
@@ -228,7 +231,7 @@ fn position_attribute(source: &NifMesh) -> Vec<[f32; 3]> {
         .positions
         .iter()
         .map(|position| {
-            let position = vector(*position);
+            let position = to_bevy(*position);
 
             [position.x, position.y, position.z]
         })
@@ -242,7 +245,7 @@ fn insert_normals(mesh: &mut Mesh, source: &NifMesh) {
             .normals
             .iter()
             .map(|normal| {
-                let normal = vector(*normal);
+                let normal = to_bevy(*normal);
 
                 [normal.x, normal.y, normal.z]
             })
@@ -309,7 +312,7 @@ fn tangent_attribute(source: &NifMesh) -> Option<Vec<[f32; 4]>> {
 
         let normal = source.normals[index];
         let handedness = handedness(normal, *authored);
-        let tangent = vector(tangent);
+        let tangent = to_bevy(tangent);
 
         tangents.push([tangent.x, tangent.y, tangent.z, handedness]);
     }
@@ -335,33 +338,6 @@ fn generate_tangents(mesh: &mut Mesh, needed: bool) {
     if let Err(error) = mesh.generate_tangents() {
         warn!(%error, "tangents could not be generated");
     }
-}
-
-/// Converts a NIF transform into Bevy space.
-///
-/// Translation and every vertex use `(x, y, z) -> (x, z, -y)`. The rotation is
-/// conjugated by the same basis change, which for this axis swap means taking
-/// the NIF columns in `x, z, -y` order.
-fn convert_transform(transform: NifTransform) -> Transform {
-    let rotation = transform.rotation;
-    let first = vector(rotation.first);
-    let second = vector(rotation.third);
-    let third = -vector(rotation.second);
-    let rotation = Quat::from_mat3(&Mat3::from_cols(first, second, third));
-
-    Transform {
-        translation: vector(transform.translation),
-        rotation,
-        scale: Vec3::splat(transform.scale),
-    }
-}
-
-/// Applies the one NIF-to-Bevy basis change.
-///
-/// NIF is Z-up and Bevy is Y-up. The swap has determinant one, so triangle
-/// winding is preserved and no index flip is needed.
-fn vector(value: Vector3) -> Vec3 {
-    Vec3::new(value.x, value.z, -value.y)
 }
 
 /// Converts a NIF UV. The V direction is kept as authored.
