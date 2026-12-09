@@ -20,6 +20,7 @@ pub fn material_property_body(builder: &mut NifBuilder, alpha: f32) -> Vec<u8> {
 /// Builds a `BSShaderPPLightingProperty` body.
 pub fn shader_pp_body(builder: &mut NifBuilder, texture_set: u32) -> Vec<u8> {
     let mut bytes = property_prefix(builder);
+    bytes.extend_from_slice(&1u16.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&0x8000_0001u32.to_le_bytes());
     bytes.extend_from_slice(&0x0000_0021u32.to_le_bytes());
@@ -37,6 +38,7 @@ pub fn shader_pp_body(builder: &mut NifBuilder, texture_set: u32) -> Vec<u8> {
 /// Builds a `BSShaderNoLightingProperty` body.
 pub fn no_lighting_body(builder: &mut NifBuilder, path: &str) -> Vec<u8> {
     let mut bytes = property_prefix(builder);
+    bytes.extend_from_slice(&1u16.to_le_bytes());
     bytes.extend_from_slice(&33u32.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
