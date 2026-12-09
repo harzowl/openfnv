@@ -126,6 +126,8 @@ impl Check {
                         self.items(path, items);
                     }
                 }
+                syn::Item::Struct(item) => self.struct_fields(path, item),
+                syn::Item::Enum(item) => self.enum_fields(path, item),
                 _ => {}
             }
         }
@@ -151,6 +153,28 @@ impl Check {
                 line,
                 format!("function {} nests {nesting} braces", function.sig.ident),
             );
+        }
+    }
+
+    fn struct_fields(&mut self, path: &Path, item: &syn::ItemStruct) {
+        if matches!(&item.fields, syn::Fields::Unnamed(_)) {
+            self.fail(
+                path,
+                item.span().start().line,
+                format!("{} has unnamed fields", item.ident),
+            );
+        }
+    }
+
+    fn enum_fields(&mut self, path: &Path, item: &syn::ItemEnum) {
+        for variant in &item.variants {
+            if matches!(&variant.fields, syn::Fields::Unnamed(_)) {
+                self.fail(
+                    path,
+                    variant.span().start().line,
+                    format!("{} has unnamed fields", variant.ident),
+                );
+            }
         }
     }
 

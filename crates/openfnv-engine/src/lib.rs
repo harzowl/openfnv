@@ -8,7 +8,10 @@ use bevy::prelude::*;
 
 /// The game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]
-pub struct DataDirectory(pub PathBuf);
+pub struct DataDirectory {
+    /// The directory path.
+    pub path: PathBuf,
+}
 
 /// Registers engine-level systems.
 pub struct EnginePlugin;
@@ -20,5 +23,5 @@ impl Plugin for EnginePlugin {
 }
 
 fn log_ready(data_dir: Res<DataDirectory>) {
-    info!(path = %data_dir.0.display(), "engine ready");
+    info!(path = %data_dir.path.display(), "engine ready");
 }

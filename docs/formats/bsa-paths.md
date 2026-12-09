@@ -290,7 +290,10 @@ Suggested shape:
 
 ```rust
 /// A canonical, root-relative asset path.
-pub struct AssetPath(/* lower-case, backslash-separated */);
+pub struct AssetPath {
+    /// Lower-case, backslash-separated.
+    raw: String,
+}
 
 impl AssetPath {
     pub fn parse(input: &str) -> Result<Self, PathError>;
