@@ -45,6 +45,11 @@ pub struct Player {
     pub speed: f32,
     /// Capsule centre in game units.
     pub position: Vec3,
+    /// TEMPORARY debug power: fly freely without collision or gravity.
+    ///
+    /// Toggled by the app's debug input. Remove or replace it with a
+    /// developer console command; see issue #118.
+    pub flying: bool,
 }
 
 /// Registers the player spawn, movement, look, and camera systems.
@@ -89,6 +94,7 @@ fn spawn_player(
             pitch: 0.0,
             speed: config.walk_speed,
             position: spawn.position,
+            flying: false,
         },
         Transform::from_translation(eye),
     ));
