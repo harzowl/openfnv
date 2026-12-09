@@ -95,6 +95,7 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
         openfnv_engine::EnginePlugin,
         openfnv_game::GamePlugin,
         crate::input::PlayerInputPlugin,
+        crate::save::SavePlugin,
         openfnv_engine::RenderShellPlugin,
         openfnv_engine::PhysicsPlugin,
     ));

@@ -102,7 +102,7 @@ const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0";
 
 /// Control hints shown while the F4 overlay is visible.
-const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
+const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
 
 /// Registers the windowed render shell.
 pub struct RenderShellPlugin;
