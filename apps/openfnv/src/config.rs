@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use openfnv_game::CellTarget;
 use serde::Deserialize;
 
 /// Where the data directory came from.
@@ -23,11 +24,22 @@ pub struct RuntimeConfig {
     pub data_dir: PathBuf,
     /// Which source supplied it.
     pub source: ConfigSource,
+    /// The exterior cell to load.
+    pub target: CellTarget,
 }
 
 #[derive(Debug, Deserialize)]
 struct FileConfig {
     data_dir: PathBuf,
+    #[serde(default)]
+    target: TargetConfig,
+}
+
+/// The optional `[target]` table in `openfnv.toml`.
+#[derive(Debug, Default, Deserialize)]
+struct TargetConfig {
+    worldspace: Option<String>,
+    cell: Option<String>,
 }
 
 const ENV_DATA_DIR: &str = "OPENFNV_DATA_DIR";
@@ -39,6 +51,7 @@ pub fn resolve(flag: Option<PathBuf>) -> Result<RuntimeConfig> {
         return Ok(RuntimeConfig {
             data_dir,
             source: ConfigSource::Flag,
+            target: CellTarget::default(),
         });
     }
 
@@ -46,6 +59,7 @@ pub fn resolve(flag: Option<PathBuf>) -> Result<RuntimeConfig> {
         return Ok(RuntimeConfig {
             data_dir: PathBuf::from(value),
             source: ConfigSource::Environment,
+            target: CellTarget::default(),
         });
     }
 
@@ -59,11 +73,47 @@ pub fn resolve(flag: Option<PathBuf>) -> Result<RuntimeConfig> {
         return Ok(RuntimeConfig {
             data_dir: config.data_dir,
             source: ConfigSource::File,
+            target: target(config.target),
         });
     }
 
     Ok(RuntimeConfig {
         data_dir: PathBuf::from("data"),
         source: ConfigSource::Default,
+        target: CellTarget::default(),
     })
+}
+
+/// Applies the documented cell defaults to an optional `[target]` table.
+fn target(config: TargetConfig) -> CellTarget {
+    let defaults = CellTarget::default();
+
+    CellTarget {
+        worldspace: config.worldspace.unwrap_or(defaults.worldspace),
+        cell: config.cell.unwrap_or(defaults.cell),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_defaults_to_goodsprings() {
+        let config: FileConfig = toml::from_str("data_dir = \"data\"\n").expect("config parses");
+
+        assert_eq!(target(config.target), CellTarget::default());
+    }
+
+    #[test]
+    fn target_reads_the_optional_table() {
+        let config: FileConfig = toml::from_str(
+            "data_dir = \"data\"\n[target]\nworldspace = \"WastelandNV\"\ncell = \"Goodsprings\"\n",
+        )
+        .expect("config parses");
+        let target = target(config.target);
+
+        assert_eq!(target.worldspace, "WastelandNV");
+        assert_eq!(target.cell, "Goodsprings");
+    }
 }

@@ -3834,6 +3834,7 @@ dependencies = [
  "bevy",
  "clap",
  "openfnv-engine",
+ "openfnv-formats",
  "openfnv-game",
  "serde",
  "toml",
@@ -3868,6 +3869,7 @@ dependencies = [
  "bevy",
  "openfnv-engine",
  "openfnv-formats",
+ "tracing",
 ]
 
 [[package]]
