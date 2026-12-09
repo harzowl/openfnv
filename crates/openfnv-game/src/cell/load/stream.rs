@@ -10,8 +10,9 @@ use tracing::{info, warn};
 
 use super::super::query;
 use super::super::target::CellCoord;
+use super::cell::load_cell;
 use super::ring;
-use super::{AssetWorld, CellInput, CellOutput, LoadSources, load_cell};
+use super::{AssetWorld, CellInput, CellOutput, LoadSources};
 use crate::Player;
 
 /// One cell's spawned entities and colliders.
@@ -169,6 +170,7 @@ fn plan(loaded: impl IntoIterator<Item = CellCoord>, center: CellCoord) -> RingP
 }
 
 /// Adds entering cells and removes leaving cells.
+#[tracing::instrument(level = "debug", skip_all, fields(x = center.x, y = center.y))]
 fn stream_ring(
     commands: &mut Commands,
     sources: &LoadSources<'_>,

@@ -133,9 +133,8 @@ or replacement in issue #118.
 - `F3` still shows collider wireframes and `F4` still shows the overlay.
 - `F4` also lists the controls and the current vsync state.
 - `F5` toggles between monitor-refresh vsync (the default) and unlocked presentation.
-- `F12` saves the current window as a PNG under
-  `Pictures/openfnv-screenshots` in the user's home directory and logs the
-  path.
+- `F12` saves the current window as a PNG under `screenshots` in the OpenFNV
+  data directory and logs the path.
 
 ## Acceptance
 

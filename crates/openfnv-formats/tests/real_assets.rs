@@ -1,4 +1,4 @@
-//! Retail-data checks. They run only when `OPENFNV_DATA_DIR` is set.
+//! Retail-data checks. They run only when `OPENFNV_GAME_DATA_DIR` is set.
 //!
 //! The path is environment-local and never committed.
 
@@ -17,7 +17,7 @@ const EMPTY_ROOT_FILE: &str = "dummy.dds";
 
 #[test]
 fn retail_meshes_and_textures_resolve() {
-    let Ok(root) = std::env::var("OPENFNV_DATA_DIR") else {
+    let Ok(root) = std::env::var("OPENFNV_GAME_DATA_DIR") else {
         return;
     };
     let root = Path::new(&root);

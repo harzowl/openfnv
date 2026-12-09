@@ -61,7 +61,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path smoke-data | Out-Null
-          ./target/release/openfnv.exe doctor --data-dir smoke-data
+          New-Item -ItemType Directory -Force -Path smoke-app-data | Out-Null
+          ./target/release/openfnv.exe doctor --game-data-dir smoke-data --data-dir smoke-app-data
 
       - uses: actions/upload-artifact@v4
         with:

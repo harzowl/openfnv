@@ -1,4 +1,4 @@
-# openfnv
+# OpenFNV
 
 An original reimplementation of Fallout: New Vegas in Rust and Bevy.
 
@@ -32,11 +32,25 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Check a data directory:
+Check a game-data directory:
 
 ```sh
-cargo run -p openfnv -- doctor --data-dir /path/to/Data
+cargo run -p openfnv -- doctor --game-data-dir /path/to/Data
 ```
+
+OpenFNV keeps its own writable data in the platform data directory
+(`$XDG_DATA_HOME/OpenFNV`, `$HOME/.local/share/OpenFNV`, or
+`%LOCALAPPDATA%\OpenFNV`). Override it with `--data-dir` or
+`OPENFNV_DATA_DIR`. Logs, screenshots, and trace reports go there.
+
+Write a Trace Event Format report:
+
+```sh
+cargo run -p openfnv -- run --game-data-dir /path/to/Data --trace
+```
+
+The report is written to `traces/OpenFNV-<timestamp>.json` using the standard
+Trace Event Format, so any compatible viewer can load it.
 
 ## Docs
 

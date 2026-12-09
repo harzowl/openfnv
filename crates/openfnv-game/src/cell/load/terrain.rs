@@ -13,6 +13,7 @@ use super::super::target::CellCoord;
 use super::{AssetWorld, CellOutput};
 
 /// Resolves landscape textures and parses the cell's `LAND` record.
+#[tracing::instrument(level = "debug", skip_all, fields(x = coord.x, y = coord.y))]
 pub(super) fn load_landscape(
     plugin: &EsmPlugin,
     order: &LoadOrder,
@@ -62,6 +63,7 @@ pub(super) fn parse_terrain(landscape: &Landscape) -> Option<Terrain> {
 }
 
 /// Converts and spawns the four terrain quadrants at the cell centre.
+#[tracing::instrument(level = "debug", skip_all, fields(x = coord.x, y = coord.y))]
 pub(super) fn spawn_terrain(
     commands: &mut Commands,
     output: &mut CellOutput,
