@@ -1,10 +1,6 @@
 # ESM/ESP container and record structure
 
-## Question
-
-What is the exact binary layout of the plugin container and its records, including the file header, record headers, flags, FormIDs, compression, group nesting, masters, and localized strings?
-
-## Answer
+## Overview
 
 A plugin is a little-endian, tightly packed tree of records and groups. There is no global index, no padding between items, and no checksum. The first record is the plugin header; everything after it is either a record or a `GRUP` group. All size fields are unsigned and must be bounds-checked against the remaining file.
 
@@ -230,7 +226,7 @@ No writing, saving, ESL/light-master handling, or localized string-table support
 - Localized flag set but the matching string tables are absent. Fail with the expected table name.
 - Header record itself marked compressed. Not expected in Fallout 3/New Vegas; reject rather than guessing.
 
-## Uncertainties
+## Open questions
 
 - Public sources disagree on whether Fallout 3/New Vegas ever set the localized flag. The shipped content we target is inline text and the original engine's Fallout 3/New Vegas loaders read it inline. Treat localized plugins as a separate, deferred path until real localized data is available to test.
 - `HEDR` version values vary between Fallout 3-era files, New Vegas files, and patched/updated masters. The safe rule is to read the float, log it, and warn above `1.34` rather than branch on an exact value.

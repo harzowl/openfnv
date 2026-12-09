@@ -2,11 +2,7 @@
 
 Research ticket #5. Static exterior meshes only.
 
-## Question
-
-Which NIF blocks describe static geometry, transforms, materials, textures, and shader flags, and which can be ignored for the slice?
-
-## Answer
+## Overview
 
 A Fallout: New Vegas mesh is a block table with a scene-graph tree on top. The tree is made of `NiNode` and its Bethesda subclasses. The leaves are `NiTriShape` or `NiTriStrips` blocks, each pointing at a geometry-data block (`NiTriShapeData` or `NiTriStripsData`) that holds vertices, normals, optional tangents, optional vertex colors, UVs and triangle indices. Transforms live on every node and shape: a translation, a 3×3 rotation and a uniform scale, composed down the tree.
 
@@ -318,7 +314,7 @@ Texture paths are archive-relative. Normalise separators, resolve case-insensiti
 - Case and separator differences in texture paths. Resolve through the archive index.
 - A shape with collision but no render data, or vice versa. Handle independently.
 
-## Uncertainties
+## Open questions
 
 - Winding convention. Public format documentation calls counter-clockwise the standard face order, so start by keeping index order. A single snapshot with a known cube settles it.
 - UV V direction. The format describes OpenGL-style UVs, but DDS authoring and the original renderer may already agree with Bevy. Verify with a textured quad before adding a flip.

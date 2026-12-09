@@ -1,10 +1,6 @@
 # NIF collision blocks
 
-## Question
-
-Which NIF collision blocks describe static world collision, how are shapes and transforms encoded, and what maps cleanly to a character controller?
-
-## Answer
+## Overview
 
 Static world collision is a small part of the NIF collision vocabulary. The usable chain is:
 
@@ -288,7 +284,7 @@ Reproducible checks that should exist:
 - Linked group and no-collision flags: honor `no collision`; linked-group semantics can be deferred.
 - Terrain versus NIF: do not expect landscape collision in the NIF. A missing NIF collider under an exterior cell is normal; the LAND heightfield supplies the ground.
 
-## Uncertainties
+## Open questions
 
 - The exact compressed-vertex encoding in `hkPackedNiTriStripsData` for Fallout: New Vegas assets. The format documentation warns that compressed vertices may use a non-IEEE packing. This needs a data check before the parser claims support.
 - The precise triangle-to-sub-shape mapping for packed meshes. The block stores global triangle and vertex arrays plus per-sub-shape vertex counts; the assignment rule should be validated on real assets.
