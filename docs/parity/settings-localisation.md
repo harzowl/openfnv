@@ -418,9 +418,6 @@ invert_y = false
 [[plugins]]                    # order is load order
 name = "FalloutNV.esm"
 enabled = true
-
-[gmst.overrides]
-fMoveRunMult = 4.0
 ```
 
 Schema rules:
@@ -430,7 +427,7 @@ Schema rules:
 - Unknown TOML keys warn once and are ignored; they are not preserved as an opaque compatibility map.
 - Defaults come from the original's resolved value for the same option, established by documentation and oracle checks, or from an explicit OpenFNV default where the option is ours.
 - Plugins are an ordered list. Activation provenance from `plugins.txt`, `.nam` or force-load keys is not stored in the player's settings.
-- GMST overrides are a named table. GMST strings come from the install, never from the repository.
+- GMST values come from the original data: engine defaults, then the winning record by load order. Player settings do not persist GMST overrides; `setgs` stays a session console command. GMST strings come from the install, never from the repository.
 - Debug settings are hidden unless debug options are enabled; test-cell modes are never enabled implicitly.
 - Localisation configuration is deferred. Language choice stays a setting, but encoding, font and voice wiring are not part of the current schema and get no `[localisation]` block yet.
 

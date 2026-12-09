@@ -16,7 +16,7 @@ Parity is about observable behaviour, not about preserving the original's config
 - The original INI files are a reference source. They tell us which options exist, their defaults, their precedence and their consumers. We reproduce the effects, not the files.
 - OpenFNV does not read or write `Fallout.ini`, `FalloutPrefs.ini` or `FalloutCustom.ini` as its configuration, and INI file fidelity is not an acceptance requirement.
 - Every original option that changes observable behaviour is carried as a TOML setting. Options whose only consumer is the original launcher, installer or editor are documented but need not be exposed.
-- Plugin activation and GMST overrides are structured TOML sections, not mirrored INI keys. Localisation configuration is deferred until that surface is mapped; when it lands it will also be structured TOML.
+- Plugin activation is a structured TOML section, not a mirrored INI key. GMST values come from the original data, and persistent player-facing GMST overrides are not part of the settings schema. Localisation configuration is deferred until that surface is mapped; when it lands it will also be structured TOML.
 - The data audit reports the original values it finds as evidence. Importing them to seed a TOML file is optional tooling, not a parity deliverable.
 - Console and script functions that read or set an INI key remain an observable part of the original game. If base-game content depends on them, they act on the session settings view; they still never write the original files.
 
