@@ -38,6 +38,16 @@ Check a game-data directory:
 cargo run -p openfnv -- doctor --game-data-dir /path/to/Data
 ```
 
+Audit the retail plugins and archives:
+
+```sh
+cargo run -p openfnv -- data-audit --game-data-dir /path/to/Data
+```
+
+The audit prints plugin, record, signature, GMST and archive counts. Names are
+file names only; no directory paths are reported. It exits non-zero if a plugin
+cannot be read.
+
 OpenFNV keeps its own writable data in the platform data directory
 (`$XDG_DATA_HOME/OpenFNV`, `$HOME/.local/share/OpenFNV`, or
 `%LOCALAPPDATA%\OpenFNV`). Override it with `--data-dir` or
