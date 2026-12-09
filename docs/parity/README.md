@@ -23,7 +23,7 @@ Use one of these on every claim that matters:
 ## Rules
 
 - Never copy another implementation's code, identifiers, comments, structure or assets. Read decompilation and sibling projects for behaviour leads only.
-- No original assets, copied code, decompiler identifiers, absolute reference paths or retail data paths.
+- No original assets, copied code, decompiler identifiers in product code, absolute reference paths or retail data paths. Research notes may cite relative unit/function names to locate a lead; those names never enter product code.
 - One home per fact. Link instead of copying.
 - Parity beats convenience. Do not record an invented fallback, neutral colour or placement change as accepted behaviour.
 - A missing fact is a gap, not a licence to guess.
