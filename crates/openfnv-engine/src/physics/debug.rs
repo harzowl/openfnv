@@ -1,7 +1,7 @@
 //! Collider wireframes for the `F3` debug view.
 
 use bevy::prelude::*;
-use rapier3d::prelude::{Aabb, Pose};
+use rapier3d::prelude::{Aabb, Pose, TypedShape};
 
 use super::{CollisionLayer, GamePhysics};
 use crate::render::DebugToggles;
@@ -21,6 +21,15 @@ pub(super) fn collider_gizmos_enabled(toggles: Res<DebugToggles>) -> bool {
 pub(super) fn draw_collider_aabbs(physics: Res<GamePhysics>, mut gizmos: Gizmos) {
     for (_, collider) in physics.world.colliders.iter() {
         if collider.collision_groups().memberships != CollisionLayer::World.membership() {
+            continue;
+        }
+
+        // The landscape is one cell-sized heightfield; its AABB is not an
+        // object and would cover the whole debug view.
+        if matches!(
+            collider.shape().as_typed_shape(),
+            TypedShape::HeightField(_)
+        ) {
             continue;
         }
 
