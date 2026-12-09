@@ -3,6 +3,7 @@
 - [Formats](formats/) — what the data files contain.
 - [ADRs](adr/) — settled architecture decisions.
 - [Target cell](design/target-cell.md) — the slice's exterior cell and acceptance steps.
+- [Offscreen fixture render](design/fixture-render.md) — the visual test harness.
 - [Nix](nix.md) — optional dev shell for Nix users.
 - [Glossary](../GLOSSARY.md)
 
