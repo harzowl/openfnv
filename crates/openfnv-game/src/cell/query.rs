@@ -1,6 +1,6 @@
 //! Plugin-tree traversal for one exterior cell.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use openfnv_engine::LandscapeTextures;
 use openfnv_formats::FormId;
@@ -121,6 +121,32 @@ pub(crate) fn find_cell_at(
     Ok(selected)
 }
 
+/// An exterior-cell lookup built once per worldspace.
+pub(crate) struct CellIndex {
+    cells: BTreeMap<CellCoord, LocatedCell>,
+}
+
+impl CellIndex {
+    /// Builds the grid index from the plugin's exterior cells.
+    pub(crate) fn build(
+        plugin: &Plugin,
+        worldspace: Option<&Worldspace>,
+    ) -> Result<Self, FormatError> {
+        let mut cells = BTreeMap::new();
+        visit_cells(plugin, worldspace, |located| {
+            cells.entry(located.coord).or_insert(located);
+            false
+        })?;
+
+        Ok(Self { cells })
+    }
+
+    /// Returns the cell at one grid coordinate.
+    pub(crate) fn find(&self, coord: CellCoord) -> Option<LocatedCell> {
+        self.cells.get(&coord).cloned()
+    }
+}
+
 /// Visits exterior cells under a worldspace, stopping when `visit` returns true.
 fn visit_cells(
     plugin: &Plugin,
@@ -186,6 +212,42 @@ pub(crate) fn cell_records(plugin: &Plugin, cell: FormId) -> Vec<RecordInfo> {
         .collect()
 }
 
+/// Builds every cell's record list in one pass over the plugin records.
+pub(crate) fn build_cell_records(plugin: &Plugin) -> HashMap<FormId, Vec<RecordInfo>> {
+    let mut by_cell: HashMap<FormId, Vec<RecordInfo>> = HashMap::new();
+    for info in plugin.records() {
+        if let Some(cell) = cell_ancestor(plugin.groups(), info.group) {
+            by_cell.entry(cell).or_default().push(*info);
+        }
+    }
+    by_cell
+}
+
+/// Returns the nearest containing cell FormID for a group.
+fn cell_ancestor(groups: &[Group], mut index: Option<usize>) -> Option<FormId> {
+    while let Some(current) = index {
+        let group = &groups[current];
+        if is_cell_child_kind(group.kind)
+            && let GroupLabel::FormId { form_id } = group.label
+        {
+            return Some(form_id);
+        }
+        index = group.parent;
+    }
+
+    None
+}
+
+/// Returns whether a cell child group belongs to one of the cell record sets.
+fn is_cell_child_kind(kind: GroupKind) -> bool {
+    matches!(
+        kind,
+        GroupKind::CellChildren
+            | GroupKind::CellPersistentChildren
+            | GroupKind::CellTemporaryChildren
+    )
+}
+
 /// Returns the first landscape record FormID among cell children.
 pub(crate) fn find_landscape_form(records: &[RecordInfo]) -> Option<FormId> {
     records
@@ -194,24 +256,17 @@ pub(crate) fn find_landscape_form(records: &[RecordInfo]) -> Option<FormId> {
         .map(|info| info.form_id)
 }
 
-/// Parses every reference under a cell, logging and skipping malformed ones.
-pub(crate) fn collect_references(plugin: &Plugin, records: &[RecordInfo]) -> Vec<Reference> {
-    let mut references = Vec::new();
+/// Parses one cell reference, logging and skipping a malformed record.
+pub(crate) fn parse_reference(plugin: &Plugin, info: &RecordInfo) -> Option<Reference> {
+    match plugin.record(info.form_id) {
+        Ok(Some(Record::Reference { reference })) => Some(reference),
+        Ok(_) => None,
+        Err(error) => {
+            warn!(form_id = ?info.form_id, %error, "cell reference could not be parsed");
 
-    for info in records
-        .iter()
-        .filter(|info| info.signature == Signature::REFR)
-    {
-        match plugin.record(info.form_id) {
-            Ok(Some(Record::Reference { reference })) => references.push(reference),
-            Ok(_) => {}
-            Err(error) => {
-                warn!(form_id = ?info.form_id, %error, "cell reference could not be parsed");
-            }
+            None
         }
     }
-
-    references
 }
 
 /// Resolves the `LTEX`/`TXST` landscape textures used by a cell.
@@ -367,14 +422,8 @@ fn is_under(groups: &[Group], mut index: Option<usize>, ancestor: usize) -> bool
 
 /// Returns whether a group is one of a cell's child-group kinds.
 fn is_cell_child_group(group: &Group, cell: FormId) -> bool {
-    let kind = matches!(
-        group.kind,
-        GroupKind::CellChildren
-            | GroupKind::CellPersistentChildren
-            | GroupKind::CellTemporaryChildren
-    );
-
-    kind && matches!(group.label, GroupLabel::FormId { form_id } if form_id == cell)
+    is_cell_child_kind(group.kind)
+        && matches!(group.label, GroupLabel::FormId { form_id } if form_id == cell)
 }
 
 /// Resolves one `LTEX` through its `TXST` to a base image path.

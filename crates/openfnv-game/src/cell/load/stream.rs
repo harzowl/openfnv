@@ -1,6 +1,8 @@
 //! Moving the bounded cell ring with the player.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
 use openfnv_engine::{CellOverlay, ColliderHandle};
@@ -10,10 +12,13 @@ use tracing::{info, warn};
 
 use super::super::query;
 use super::super::target::CellCoord;
-use super::cell::load_cell;
+use super::cell::{PendingCell, prepare_cell};
 use super::ring;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources};
 use crate::Player;
+
+/// Main-thread time allowed for incremental cell spawning per frame.
+const SPAWN_BUDGET: Duration = Duration::from_millis(6);
 
 /// One cell's spawned entities and colliders.
 pub(super) struct LoadedCell {
@@ -39,6 +44,12 @@ pub(super) struct CellRingState {
     /// Loaded cells by coordinate.
     pub(super) loaded: BTreeMap<CellCoord, LoadedCell>,
 
+    /// Cells waiting for or receiving incremental spawning.
+    pub(super) pending: BTreeMap<CellCoord, PendingCell>,
+
+    /// Exterior cell lookup by grid coordinate.
+    pub(super) cells: Option<Arc<query::CellIndex>>,
+
     /// Root of references that outlive their cell.
     pub(super) persistent_root: Option<Entity>,
 
@@ -63,13 +74,16 @@ pub(super) fn persistent_root(commands: &mut Commands, state: &mut CellRingState
 /// One ring update's add/remove counts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct RingDelta {
-    /// Cells added.
-    loaded: usize,
+    /// Cells queued for loading.
+    queued: usize,
 
     /// Cells removed.
     unloaded: usize,
 
-    /// Cells still loaded.
+    /// Cells still queued or partially loaded.
+    pending: usize,
+
+    /// Cells loaded or pending.
     cells: usize,
 }
 
@@ -77,8 +91,13 @@ struct RingDelta {
 pub(super) fn find_ring_cell(
     plugin: &EsmPlugin,
     worldspace: Option<&Worldspace>,
+    index: Option<&query::CellIndex>,
     coord: CellCoord,
 ) -> Option<query::LocatedCell> {
+    if let Some(cell) = index.and_then(|index| index.find(coord)) {
+        return Some(cell);
+    }
+
     match query::find_cell_at(plugin, worldspace, coord) {
         Ok(cell) => cell,
         Err(error) => {
@@ -89,7 +108,7 @@ pub(super) fn find_ring_cell(
     }
 }
 
-/// Moves the ring when the player crosses into another cell.
+/// Moves the ring and advances any pending cell loads.
 pub(super) fn stream_cell_ring(
     mut commands: Commands,
     input: CellInput,
@@ -103,7 +122,7 @@ pub(super) fn stream_cell_ring(
         return;
     };
     let center = CellCoord::from_world(player.position);
-    if state.center == Some(center) {
+    if state.center == Some(center) && state.pending.is_empty() {
         return;
     }
 
@@ -113,37 +132,50 @@ pub(super) fn stream_cell_ring(
     let Some(plugin) = order.order.plugins().first() else {
         return;
     };
-    let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
     let sources = LoadSources {
         plugin,
         order: &order.order,
         source: source.source.as_ref(),
     };
-    let delta = stream_ring(
-        &mut commands,
-        &sources,
-        &mut state,
-        center,
-        worldspace.as_ref(),
-        &mut output,
-        &mut assets,
-    );
 
-    if let Some(overlay) = overlay.as_deref_mut()
-        && let Some(cell) = state.loaded.get(&center)
-    {
-        let name = cell.editor_id.as_deref().unwrap_or("<unnamed>");
-        overlay.label = Some(format!("{name} ({}, {})", center.x, center.y));
+    if state.center != Some(center) {
+        let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
+        let index = state.cells.clone();
+        stream_ring(
+            &mut commands,
+            &sources,
+            &mut state,
+            center,
+            worldspace.as_ref(),
+            index.as_deref(),
+            &mut output,
+        );
     }
 
-    info!(
-        x = center.x,
-        y = center.y,
-        loaded = delta.loaded,
-        unloaded = delta.unloaded,
-        cells = delta.cells,
-        "moved the cell ring"
-    );
+    if !state.pending.is_empty() {
+        pump_pending(
+            &mut commands,
+            &sources,
+            &mut state,
+            &mut output,
+            &mut assets,
+        );
+    }
+
+    if let Some(overlay) = overlay.as_deref_mut()
+        && let Some(name) = cell_label(&state, center)
+    {
+        overlay.label = Some(format!("{name} ({}, {})", center.x, center.y));
+    }
+}
+
+/// Returns the current or pending cell's editor ID.
+fn cell_label(state: &CellRingState, coord: CellCoord) -> Option<&str> {
+    state
+        .loaded
+        .get(&coord)
+        .and_then(|cell| cell.editor_id.as_deref())
+        .or_else(|| state.pending.get(&coord).and_then(PendingCell::editor_id))
 }
 
 /// The cells a ring move adds and removes.
@@ -169,7 +201,7 @@ fn plan(loaded: impl IntoIterator<Item = CellCoord>, center: CellCoord) -> RingP
     RingPlan { entering, leaving }
 }
 
-/// Adds entering cells and removes leaving cells.
+/// Queues entering cells and removes leaving cells.
 #[tracing::instrument(level = "debug", skip_all, fields(x = center.x, y = center.y))]
 fn stream_ring(
     commands: &mut Commands,
@@ -177,11 +209,16 @@ fn stream_ring(
     state: &mut CellRingState,
     center: CellCoord,
     worldspace: Option<&Worldspace>,
+    index: Option<&query::CellIndex>,
     output: &mut CellOutput,
-    assets: &mut AssetWorld,
 ) -> RingDelta {
-    let plan = plan(state.loaded.keys().copied(), center);
-    let persistent_root = persistent_root(commands, state);
+    let occupied = state
+        .loaded
+        .keys()
+        .chain(state.pending.keys())
+        .copied()
+        .collect::<Vec<_>>();
+    let plan = plan(occupied, center);
     let mut unloaded = 0;
 
     for coord in plan.leaving {
@@ -189,37 +226,111 @@ fn stream_ring(
             unload_cell(commands, output, &state.loaded, cell);
             unloaded += 1;
         }
+        if let Some(cell) = state.pending.remove(&coord) {
+            unload_pending(commands, output, &state.loaded, cell);
+            unloaded += 1;
+        }
     }
 
-    let mut loaded = 0;
+    let mut queued = 0;
     for coord in plan.entering {
-        if state.loaded.contains_key(&coord) {
+        if state.loaded.contains_key(&coord) || state.pending.contains_key(&coord) {
             continue;
         }
 
-        let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, coord) else {
+        let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, index, coord) else {
             continue;
         };
 
-        let (_, _, cell) = load_cell(
-            commands,
-            sources,
-            &neighbour,
-            output,
-            assets,
-            persistent_root,
-            &mut state.persistent,
-        );
-        state.loaded.insert(coord, cell);
-        loaded += 1;
+        state
+            .pending
+            .insert(coord, PendingCell::Waiting { cell: neighbour });
+        queued += 1;
     }
 
     state.center = Some(center);
-
-    RingDelta {
-        loaded,
+    let delta = RingDelta {
+        queued,
         unloaded,
-        cells: state.loaded.len(),
+        pending: state.pending.len(),
+        cells: state.loaded.len() + state.pending.len(),
+    };
+    log_ring_move(center, delta);
+
+    delta
+}
+
+/// Logs one ring move and its queue state.
+fn log_ring_move(center: CellCoord, delta: RingDelta) {
+    info!(
+        x = center.x,
+        y = center.y,
+        queued = delta.queued,
+        unloaded = delta.unloaded,
+        pending = delta.pending,
+        cells = delta.cells,
+        "moved the cell ring"
+    );
+}
+
+/// Advances queued cells until the frame budget is used.
+#[tracing::instrument(level = "debug", skip_all)]
+fn pump_pending(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    state: &mut CellRingState,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+) {
+    let persistent_root = persistent_root(commands, state);
+    let started = Instant::now();
+
+    while started.elapsed() < SPAWN_BUDGET {
+        let Some(coord) = state.pending.keys().next().copied() else {
+            break;
+        };
+        let Some(pending) = state.pending.remove(&coord) else {
+            break;
+        };
+        let mut cell = match pending {
+            PendingCell::Waiting { cell } => {
+                let (_, cell) =
+                    prepare_cell(commands, sources, &cell, persistent_root, output, assets);
+                cell
+            }
+            PendingCell::Spawning { cell } => cell,
+        };
+        let worked =
+            cell.spawn_next_reference(commands, sources, output, assets, &mut state.persistent);
+
+        if cell.done() {
+            let (counts, loaded) = cell.finish();
+            info!(
+                x = coord.x,
+                y = coord.y,
+                static_references = counts.static_references,
+                colliders = counts.colliders,
+                "finished cell load"
+            );
+            state.loaded.insert(coord, loaded);
+        } else {
+            state.pending.insert(coord, PendingCell::Spawning { cell });
+            if !worked {
+                break;
+            }
+        }
+    }
+}
+
+/// Despawns a queued cell when it leaves before finishing.
+fn unload_pending(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    remaining: &BTreeMap<CellCoord, LoadedCell>,
+    pending: PendingCell,
+) {
+    if let Some(cell) = pending.into_loaded() {
+        unload_cell(commands, output, remaining, cell);
     }
 }
 

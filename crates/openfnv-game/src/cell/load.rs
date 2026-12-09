@@ -1,5 +1,7 @@
 //! The startup system that loads and spawns the target cell.
 
+use std::sync::Arc;
+
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
@@ -17,8 +19,8 @@ mod ring;
 mod stream;
 mod terrain;
 
-use cell::load_cell;
-use model::CellCounts;
+use cell::{CellRecordCache, load_cell};
+use model::{CellCounts, NifCache};
 use ring::RingCounts;
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
@@ -36,6 +38,8 @@ impl Plugin for CellLoaderPlugin {
         app.init_resource::<CellTarget>()
             .init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>()
+            .init_resource::<NifCache>()
+            .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
             .add_systems(
                 PreStartup,
@@ -70,6 +74,12 @@ struct CellOutput<'w> {
 
     /// Resolved `LTEX` paths for terrain materials.
     textures: ResMut<'w, LandscapeTextures>,
+
+    /// Parsed NIF files shared by placed instances.
+    nif: ResMut<'w, NifCache>,
+
+    /// Cached record lists keyed by cell.
+    records: ResMut<'w, CellRecordCache>,
 
     /// Static collision world.
     physics: ResMut<'w, GamePhysics>,
@@ -115,15 +125,12 @@ fn load_target_cell(
 ) {
     let (Some(order), Some(source)) = (input.order.as_deref(), input.source.as_deref()) else {
         warn!("cell loader needs a plugin load order and an asset source");
-
         return;
     };
     let Some(plugin) = order.order.plugins().first() else {
         warn!("cell loader has an empty load order");
-
         return;
     };
-
     let Some(cell) = locate_cell(plugin, &input.target) else {
         return;
     };
@@ -135,12 +142,17 @@ fn load_target_cell(
             None
         }
     };
+    let index = cell_index(plugin, worldspace.as_ref());
     let sources = LoadSources {
         plugin,
         order: &order.order,
         source: source.source.as_ref(),
     };
-    let mut state = CellRingState::default();
+    output.records.build(plugin);
+    let mut state = CellRingState {
+        cells: index,
+        ..CellRingState::default()
+    };
     let (target_terrain, target_counts, ring) = load_ring(
         &mut commands,
         &sources,
@@ -151,7 +163,6 @@ fn load_target_cell(
         &mut state,
     );
     commands.insert_resource(state);
-
     info!(
         textures = output.textures.len(),
         "landscape textures resolved"
@@ -164,6 +175,21 @@ fn load_target_cell(
         target_counts,
         ring,
     );
+}
+
+/// Builds a worldspace cell index, logging a failure.
+fn cell_index(
+    plugin: &EsmPlugin,
+    worldspace: Option<&Worldspace>,
+) -> Option<Arc<query::CellIndex>> {
+    match query::CellIndex::build(plugin, worldspace) {
+        Ok(index) => Some(Arc::new(index)),
+        Err(error) => {
+            warn!(%error, "cell grid index failed for the cell ring");
+
+            None
+        }
+    }
 }
 
 /// Loads every cell in the bounded ring and returns the target cell's state.
@@ -181,13 +207,15 @@ fn load_ring(
     assets: &mut AssetWorld,
     state: &mut CellRingState,
 ) -> (Option<Terrain>, CellCounts, RingCounts) {
+    let index = state.cells.clone();
     let mut target_terrain = None;
     let mut target_counts = CellCounts::default();
     let mut ring = RingCounts::default();
     let persistent_root = stream::persistent_root(commands, state);
 
     for coord in ring::coords(target.coord, ring::RADIUS) {
-        let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, coord) else {
+        let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, index.as_deref(), coord)
+        else {
             continue;
         };
 

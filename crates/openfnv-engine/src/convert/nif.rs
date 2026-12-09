@@ -92,7 +92,8 @@ impl AssetConversion {
             return cached.clone();
         }
 
-        let (mesh, bounds) = build_mesh(source, normal_map);
+        let (mesh, bounds) = tracing::debug_span!("build_mesh", model = %key.path)
+            .in_scope(|| build_mesh(source, normal_map));
         let cached = CachedMesh {
             handle: meshes.add(mesh),
             bounds,

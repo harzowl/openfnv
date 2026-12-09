@@ -1,18 +1,72 @@
 //! Static model selection, conversion, and collision.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::{RecordInfo, Reference};
+use openfnv_formats::esm::Reference;
 use openfnv_formats::nif::NifFile;
 use tracing::warn;
 
-use super::super::query;
 use super::super::static_models::{PlacedModel, reference_models};
 use super::{AssetWorld, CellOutput, LoadSources};
+
+/// Parsed NIF files reused by every placed instance of the same model.
+#[derive(Resource, Default)]
+pub(super) struct NifCache {
+    files: HashMap<AssetPath, Arc<NifFile>>,
+}
+
+impl NifCache {
+    /// Returns an open NIF, parsing it the first time this path is requested.
+    #[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
+    fn open_model(
+        &mut self,
+        source: &AssetSource,
+        model: &PlacedModel,
+    ) -> Option<(AssetPath, Arc<NifFile>)> {
+        let path = match AssetPath::model(&model.path) {
+            Ok(path) => path,
+            Err(error) => {
+                warn!(model = model.path.as_str(), %error, "static model path is invalid");
+
+                return None;
+            }
+        };
+
+        if let Some(file) = self.files.get(&path) {
+            return Some((path.clone(), Arc::clone(file)));
+        }
+
+        let bytes = match source.open(&path) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => {
+                warn!(model = %path, "static model is missing");
+
+                return None;
+            }
+            Err(error) => {
+                warn!(model = %path, %error, "static model could not be read");
+
+                return None;
+            }
+        };
+        let file = match NifFile::parse(bytes.to_vec()) {
+            Ok(file) => Arc::new(file),
+            Err(error) => {
+                warn!(model = %path, %error, "static model could not be parsed");
+
+                return None;
+            }
+        };
+        self.files.insert(path.clone(), Arc::clone(&file));
+
+        Some((path, file))
+    }
+}
 
 /// Which references one spawn pass owns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,15 +85,12 @@ impl ReferenceFilter {
     }
 }
 
-/// The cell records and ownership one spawn pass covers.
-pub(super) struct ReferencePass<'a> {
+/// Plugin data and ownership for one reference.
+pub(super) struct ReferenceSpawn<'a> {
     /// Plugin data for the cell.
     pub(super) sources: &'a LoadSources<'a>,
 
-    /// The cell's records.
-    pub(super) records: &'a [RecordInfo],
-
-    /// Which references the pass spawns.
+    /// Which references this pass accepts.
     pub(super) filter: ReferenceFilter,
 
     /// Parent for the spawned roots.
@@ -56,49 +107,49 @@ pub(super) struct CellCounts {
     pub(super) colliders: usize,
 }
 
-/// Converts and spawns every static model selected from the cell references.
-pub(super) fn spawn_references(
+/// Converts and spawns the static models selected from one reference.
+#[tracing::instrument(level = "debug", skip_all, fields(reference = ?reference.form_id))]
+pub(super) fn spawn_reference(
     commands: &mut Commands,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
+    reference: &Reference,
     colliders: &mut Vec<ColliderHandle>,
     persistent_seen: &mut BTreeSet<FormId>,
-    pass: ReferencePass<'_>,
+    spawn: ReferenceSpawn<'_>,
 ) -> CellCounts {
-    let mut counts = CellCounts::default();
-    let references = query::collect_references(pass.sources.plugin, pass.records);
+    if !spawn.filter.accepts(reference) {
+        return CellCounts::default();
+    }
+    if spawn.filter == ReferenceFilter::Persistent && persistent_seen.contains(&reference.form_id) {
+        return CellCounts::default();
+    }
 
-    for reference in references {
-        if !pass.filter.accepts(&reference) {
-            continue;
-        }
-        if pass.filter == ReferenceFilter::Persistent
-            && persistent_seen.contains(&reference.form_id)
-        {
-            continue;
-        }
+    let models = tracing::debug_span!("select_models")
+        .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
+    if models.is_empty() {
+        return CellCounts::default();
+    }
 
-        let models = reference_models(pass.sources.order, pass.sources.plugin, &reference);
-        if models.is_empty() {
-            continue;
-        }
+    if spawn.filter == ReferenceFilter::Persistent {
+        persistent_seen.insert(reference.form_id);
+    }
 
-        if pass.filter == ReferenceFilter::Persistent {
-            persistent_seen.insert(reference.form_id);
-        }
-        counts.static_references += 1;
-        for model in &models {
-            counts.colliders += spawn_model(
-                commands,
-                pass.sources.source,
-                output,
-                assets,
-                model,
-                pass.parent,
-                colliders,
-            )
-            .unwrap_or(0);
-        }
+    let mut counts = CellCounts {
+        static_references: 1,
+        colliders: 0,
+    };
+    for model in &models {
+        counts.colliders += spawn_model(
+            commands,
+            spawn.sources.source,
+            output,
+            assets,
+            model,
+            spawn.parent,
+            colliders,
+        )
+        .unwrap_or(0);
     }
 
     counts
@@ -115,7 +166,7 @@ fn spawn_model(
     parent: Entity,
     colliders: &mut Vec<ColliderHandle>,
 ) -> Option<usize> {
-    let (path, nif) = open_model(source, model)?;
+    let (path, nif) = output.nif.open_model(source, model)?;
     let converted = tracing::debug_span!("convert_nif", model = %path).in_scope(|| {
         output.conversion.convert_nif(
             &path,
@@ -150,42 +201,6 @@ fn spawn_model(
             Some(0)
         }
     }
-}
-
-/// Reads and parses one placed model.
-#[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
-fn open_model(source: &AssetSource, model: &PlacedModel) -> Option<(AssetPath, NifFile)> {
-    let path = match AssetPath::model(&model.path) {
-        Ok(path) => path,
-        Err(error) => {
-            warn!(model = model.path.as_str(), %error, "static model path is invalid");
-
-            return None;
-        }
-    };
-    let bytes = match source.open(&path) {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => {
-            warn!(model = %path, "static model is missing");
-
-            return None;
-        }
-        Err(error) => {
-            warn!(model = %path, %error, "static model could not be read");
-
-            return None;
-        }
-    };
-    let nif = match NifFile::parse(bytes.to_vec()) {
-        Ok(nif) => nif,
-        Err(error) => {
-            warn!(model = %path, %error, "static model could not be parsed");
-
-            return None;
-        }
-    };
-
-    Some((path, nif))
 }
 
 #[cfg(test)]
