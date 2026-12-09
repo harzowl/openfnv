@@ -10,6 +10,8 @@ use openfnv_formats::asset::{AssetPath, AssetSource};
 const ROCK_MODEL: &str = "landscape\\nv_rocks\\nvn_rockcanyon14.nif";
 /// A texture path as stored in a NIF, already relative to `Data`.
 const ROCK_TEXTURE: &str = "textures\\landscape\\nv_rocks\\NV_RockFormations_01_D.dds";
+/// A root-level, zero-size placeholder from the invalidation archive.
+const EMPTY_ROOT_FILE: &str = "dummy.dds";
 
 #[test]
 fn retail_meshes_and_textures_resolve() {
@@ -30,6 +32,19 @@ fn retail_meshes_and_textures_resolve() {
 
         assert!(!bytes.is_empty(), "empty {raw}");
     }
+
+    let empty = AssetPath::parse(EMPTY_ROOT_FILE).expect("root path");
+    assert!(
+        source.exists(&empty),
+        "zero-size root file should be indexed"
+    );
+    assert!(
+        source
+            .open(&empty)
+            .expect("open root file")
+            .is_some_and(|bytes| bytes.is_empty()),
+        "root file should resolve to an empty payload"
+    );
 }
 
 fn archives(dir: &Path) -> Vec<PathBuf> {
