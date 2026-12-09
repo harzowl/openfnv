@@ -10,7 +10,7 @@ Architecture decisions are easy to lose. Code shows what was built, not why, and
 
 ## Decision
 
-Record every decision that changes a boundary, a dependency, or a long-lived structure as a short ADR in `docs/agents/adr/`.
+Record every decision that changes a boundary, a dependency, or a long-lived structure as a short ADR in `docs/adr/`.
 
 An ADR has a number, a title, a status, and three sections: context, decision, consequences. Keep it short. Supersede an ADR with a new one instead of rewriting history.
 

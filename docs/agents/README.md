@@ -1,14 +1,11 @@
 # Agent notes
 
-This folder is for agent-facing notes that are worth committing: stable context that helps an agent work on the repository.
+This folder is the agent-only layer. It points at the shared docs; it does not duplicate them.
 
-It is not a scratch pad. Local, uncommitted working memory belongs in `.scratch/`, which is gitignored.
+- Rules: [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- Docs index: [../README.md](../README.md)
+- Format facts: [../formats/](../formats/)
+- Decisions: [../adr/](../adr/)
+- Local working memory: `.scratch/` at the repo root, gitignored.
 
-Rules live in [CONTRIBUTING.md](../../CONTRIBUTING.md). Do not copy them here.
-
-## Architecture decisions
-
-- [0001: Record architecture decisions](adr/0001-record-architecture-decisions.md)
-- [0002: Plugin record model](adr/0002-plugin-record-model.md)
-- [0003: Asset source and path contract](adr/0003-asset-source.md)
-- [0004: World and cell model](adr/0004-world-and-cell-model.md)
+Add a note here only when it helps agents and would be noise for humans. If humans need it, move it into `docs/`.
