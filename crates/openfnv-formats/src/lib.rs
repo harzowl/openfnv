@@ -13,6 +13,12 @@
 pub struct FormId(u32);
 
 impl FormId {
+    /// Shift that moves the plugin index into the low byte.
+    const PLUGIN_INDEX_SHIFT: u32 = 24;
+
+    /// Mask for the object ID in the low 24 bits.
+    const OBJECT_ID_MASK: u32 = 0x00FF_FFFF;
+
     /// Wraps a raw 32-bit value.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
@@ -28,13 +34,13 @@ impl FormId {
     /// Returns the plugin index stored in the high byte.
     #[must_use]
     pub const fn plugin_index(self) -> u8 {
-        (self.0 >> 24) as u8
+        (self.0 >> Self::PLUGIN_INDEX_SHIFT) as u8
     }
 
     /// Returns the object ID stored in the low 24 bits.
     #[must_use]
     pub const fn object_id(self) -> u32 {
-        self.0 & 0x00FF_FFFF
+        self.0 & Self::OBJECT_ID_MASK
     }
 }
 
