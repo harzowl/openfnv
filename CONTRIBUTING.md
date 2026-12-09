@@ -59,6 +59,16 @@ Every rule, list, and constant has one canonical home. Everything else links to 
 
 Two copies drift. One source cannot.
 
+## Writing
+
+Docs are written for someone who wants to do a thing.
+
+- Say it once. Do not restate the previous sentence or summarize the paragraph.
+- Cut words that do not change the meaning: simply, just, actually, optional.
+- Prefer concrete nouns and verbs. "The flake pins Rust 1.95" beats "The flake is a nice way to get Rust".
+- One idea per sentence. If a sentence can go without losing information, delete it.
+- No filler openers: "It's worth noting", "In other words", "Note that".
+
 ## Hooks
 
 Enable the tracked hooks once per clone:

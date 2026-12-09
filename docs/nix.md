@@ -1,6 +1,6 @@
 # Nix
 
-The flake is optional. It gives Linux developers the Rust toolchain, the C compiler, the quality tools, and the Linux libraries Bevy rendering needs.
+The flake gives Linux developers the Rust toolchain, the C compiler, the quality tools, and the Linux libraries Bevy rendering needs.
 
 ```sh
 nix develop
