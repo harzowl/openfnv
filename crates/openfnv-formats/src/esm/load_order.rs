@@ -9,8 +9,6 @@ use super::plugin::Plugin;
 
 /// The largest load order the high byte of a FormID can address.
 const MAX_PLUGINS: usize = 255;
-/// Shift that moves a load-order index into the high byte.
-const PLUGIN_INDEX_SHIFT: u32 = 24;
 
 /// A FormID whose high byte is a load-order index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -106,13 +104,14 @@ impl LoadOrder {
             });
         };
 
-        let index = u32::try_from(owner_position).map_err(|_| FormatError::UnresolvableFormId {
-            form_id,
-            plugin: plugin.name().to_owned(),
-        })?;
-        let raw = (index << PLUGIN_INDEX_SHIFT) | form_id.object_id();
+        let plugin_index =
+            u8::try_from(owner_position).map_err(|_| FormatError::UnresolvableFormId {
+                form_id,
+                plugin: plugin.name().to_owned(),
+            })?;
+        let resolved = FormId::from_parts(plugin_index, form_id.object_id());
 
-        Ok(ResolvedFormId::from_raw(raw))
+        Ok(ResolvedFormId::from_raw(resolved.raw()))
     }
 
     /// Finds the load-order position of one of a plugin's masters.
