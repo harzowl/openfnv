@@ -10,6 +10,17 @@
 
 Do not push to `main`. A PR is merged when the issue is done, not while work is still open.
 
+## Labels
+
+Only these labels exist:
+
+- `type:bug`, `type:enhancement`, `type:parity`
+- `scope:documentation`, `scope:build`, `scope:formats`, `scope:engine`, `scope:render`, `scope:physics`, `scope:game`, `scope:input`, `scope:assets`, `scope:cli`
+
+Use a type label where it applies and at least one scope label. Do not invent labels.
+
+Agents create issues the same way humans do: the same form, title rules, and labels. There is no AI-only label or format.
+
 ## Branches
 
 Types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `research`, `style`, `test`.

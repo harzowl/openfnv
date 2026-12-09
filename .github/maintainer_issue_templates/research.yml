@@ -1,8 +1,10 @@
 name: Research
 description: A question about a format, behaviour, or dependency that blocks a decision.
-labels:
-  - "type:research"
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `scope:` label after creating the issue.
   - type: textarea
     id: question
     attributes:

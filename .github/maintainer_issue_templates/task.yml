@@ -1,8 +1,10 @@
 name: Task
 description: Internal work that is not a bug or a player-facing feature.
-labels:
-  - "type:task"
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `scope:` label after creating the issue.
   - type: textarea
     id: outcome
     attributes:
