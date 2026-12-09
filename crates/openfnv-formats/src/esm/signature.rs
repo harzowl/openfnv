@@ -45,6 +45,126 @@ impl Signature {
     /// A game-setting record.
     pub const GMST: Self = Self::new(*b"GMST");
 
+    /// A weapon record.
+    pub const WEAP: Self = Self::new(*b"WEAP");
+
+    /// An armor record.
+    pub const ARMO: Self = Self::new(*b"ARMO");
+
+    /// An armor addon record.
+    pub const ARMA: Self = Self::new(*b"ARMA");
+
+    /// An ammunition record.
+    pub const AMMO: Self = Self::new(*b"AMMO");
+
+    /// A projectile record.
+    pub const PROJ: Self = Self::new(*b"PROJ");
+
+    /// An explosion record.
+    pub const EXPL: Self = Self::new(*b"EXPL");
+
+    /// A magic effect record.
+    pub const MGEF: Self = Self::new(*b"MGEF");
+
+    /// A spell record.
+    pub const SPEL: Self = Self::new(*b"SPEL");
+
+    /// A perk record.
+    pub const PERK: Self = Self::new(*b"PERK");
+
+    /// A combat style record.
+    pub const CSTY: Self = Self::new(*b"CSTY");
+
+    /// A container record.
+    pub const CONT: Self = Self::new(*b"CONT");
+
+    /// A leveled item list.
+    pub const LVLI: Self = Self::new(*b"LVLI");
+
+    /// A leveled NPC list.
+    pub const LVLN: Self = Self::new(*b"LVLN");
+
+    /// A leveled creature list.
+    pub const LVLC: Self = Self::new(*b"LVLC");
+
+    /// A recipe record.
+    pub const RCPE: Self = Self::new(*b"RCPE");
+
+    /// A recipe category record.
+    pub const RCCT: Self = Self::new(*b"RCCT");
+
+    /// An item mod record.
+    pub const IMOD: Self = Self::new(*b"IMOD");
+
+    /// A form list.
+    pub const FLST: Self = Self::new(*b"FLST");
+
+    /// An ingredient record.
+    pub const INGR: Self = Self::new(*b"INGR");
+
+    /// An ingestible record.
+    pub const ALCH: Self = Self::new(*b"ALCH");
+
+    /// A book record.
+    pub const BOOK: Self = Self::new(*b"BOOK");
+
+    /// A miscellaneous item record.
+    pub const MISC: Self = Self::new(*b"MISC");
+
+    /// A key record.
+    pub const KEYM: Self = Self::new(*b"KEYM");
+
+    /// A note record.
+    pub const NOTE: Self = Self::new(*b"NOTE");
+
+    /// A quest record.
+    pub const QUST: Self = Self::new(*b"QUST");
+
+    /// A dialogue topic record.
+    pub const DIAL: Self = Self::new(*b"DIAL");
+
+    /// A dialogue info record.
+    pub const INFO: Self = Self::new(*b"INFO");
+
+    /// A challenge record.
+    pub const CHAL: Self = Self::new(*b"CHAL");
+
+    /// A scene record.
+    pub const SCEN: Self = Self::new(*b"SCEN");
+
+    /// A script record.
+    pub const SCPT: Self = Self::new(*b"SCPT");
+
+    /// A sound record.
+    pub const SOUN: Self = Self::new(*b"SOUN");
+
+    /// A music track record.
+    pub const MUSC: Self = Self::new(*b"MUSC");
+
+    /// A media set record.
+    pub const MSET: Self = Self::new(*b"MSET");
+
+    /// An impact record.
+    pub const IPCT: Self = Self::new(*b"IPCT");
+
+    /// An impact data set record.
+    pub const IPDS: Self = Self::new(*b"IPDS");
+
+    /// An acoustic space record.
+    pub const ASPC: Self = Self::new(*b"ASPC");
+
+    /// A talking activator record.
+    pub const TACT: Self = Self::new(*b"TACT");
+
+    /// A voice type record.
+    pub const VTYP: Self = Self::new(*b"VTYP");
+
+    /// A region record.
+    pub const REGN: Self = Self::new(*b"REGN");
+
+    /// A weather record.
+    pub const WTHR: Self = Self::new(*b"WTHR");
+
     /// The editor identifier subrecord.
     pub const EDID: Self = Self::new(*b"EDID");
 

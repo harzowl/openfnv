@@ -276,9 +276,9 @@ fn bad_archive_is_logged_and_skipped() {
     assert_eq!(open_bytes(&source, &path), b"still works");
 }
 
-#[test]
-fn list_merges_loose_files_and_archive_names() {
-    let temp = TempDir::new("list");
+/// Builds a textures root with one loose and one archived nested file.
+fn textures_fixture(label: &str) -> (TempDir, PathBuf, AssetPath) {
+    let temp = TempDir::new(label);
     let archive = archive_path(&temp, "textures.bsa");
     let dir = parse("textures");
 
@@ -291,6 +291,13 @@ fn list_merges_loose_files_and_archive_names() {
             .file("textures\\nested", "inner.dds", b"inner"),
     );
 
+    (temp, archive, dir)
+}
+
+#[test]
+fn list_merges_loose_files_and_archive_names() {
+    let (temp, archive, dir) = textures_fixture("list");
+
     let source = AssetSource::new(temp.path(), vec![archive], false);
     let listed = source.list(&dir).expect("list textures");
 
@@ -299,6 +306,24 @@ fn list_merges_loose_files_and_archive_names() {
         vec![
             parse("textures\\archived.dds"),
             parse("textures\\loose.dds")
+        ]
+    );
+}
+
+#[test]
+fn list_recursive_includes_nested_loose_and_archive_files() {
+    let (temp, archive, dir) = textures_fixture("list-recursive");
+
+    let source = AssetSource::new(temp.path(), vec![archive], false);
+    let listed = source.list_recursive(&dir).expect("list textures");
+
+    assert_eq!(
+        listed,
+        vec![
+            parse("textures\\archived.dds"),
+            parse("textures\\loose.dds"),
+            parse("textures\\nested\\deep.dds"),
+            parse("textures\\nested\\inner.dds")
         ]
     );
 }

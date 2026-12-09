@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use openfnv_formats::asset::AssetSource;
+use openfnv_formats::asset::{AssetPath, AssetSource};
 use openfnv_formats::esm::{LoadOrder, Plugin, Signature};
 use tracing::info;
 
@@ -15,6 +15,64 @@ const BASE_MASTER: &str = "FalloutNV.esm";
 /// Archive extension, compared case-insensitively.
 const ARCHIVE_EXTENSION: &str = "bsa";
 
+/// Record signatures counted as combat and magic.
+const COMBAT_SIGNATURES: &[Signature] = &[
+    Signature::WEAP,
+    Signature::ARMO,
+    Signature::AMMO,
+    Signature::PROJ,
+    Signature::EXPL,
+    Signature::MGEF,
+    Signature::SPEL,
+    Signature::PERK,
+    Signature::CSTY,
+];
+
+/// Record signatures counted as items, containers and crafting.
+const ITEM_SIGNATURES: &[Signature] = &[
+    Signature::WEAP,
+    Signature::ARMO,
+    Signature::ARMA,
+    Signature::AMMO,
+    Signature::CONT,
+    Signature::LVLI,
+    Signature::LVLN,
+    Signature::LVLC,
+    Signature::RCPE,
+    Signature::RCCT,
+    Signature::IMOD,
+    Signature::FLST,
+    Signature::INGR,
+    Signature::ALCH,
+    Signature::BOOK,
+    Signature::MISC,
+    Signature::KEYM,
+    Signature::NOTE,
+];
+
+/// Record signatures counted as quests and dialogue.
+const QUEST_SIGNATURES: &[Signature] = &[
+    Signature::QUST,
+    Signature::DIAL,
+    Signature::INFO,
+    Signature::CHAL,
+    Signature::SCEN,
+];
+
+/// Record signatures counted as audio.
+const AUDIO_SIGNATURES: &[Signature] = &[
+    Signature::SOUN,
+    Signature::MUSC,
+    Signature::MSET,
+    Signature::IPCT,
+    Signature::IPDS,
+    Signature::ASPC,
+    Signature::TACT,
+    Signature::VTYP,
+    Signature::REGN,
+    Signature::WTHR,
+];
+
 /// The plugin order and asset source shared by the running app.
 pub struct GameData {
     /// The validated base-master load order.
@@ -22,6 +80,38 @@ pub struct GameData {
 
     /// Loose files plus the data directory's archives.
     pub source: Arc<AssetSource>,
+}
+
+/// Coverage counts for the gameplay contract areas.
+///
+/// Areas overlap where a record belongs to more than one domain (a weapon is
+/// both a combat record and an item), so the counts are per area, not a
+/// partition of all records.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ContentCoverage {
+    /// Weapon, ammunition, projectile, explosion, magic, perk and combat-style records.
+    pub combat: usize,
+
+    /// Armor, container, leveled-list, recipe, mod and item records.
+    pub items: usize,
+
+    /// Quest, dialogue, challenge and scene records.
+    pub quests: usize,
+
+    /// Script records.
+    pub scripts: usize,
+
+    /// Sound, music, media, impact, acoustic, voice-type, region and weather records.
+    pub audio: usize,
+
+    /// Menu XML assets.
+    pub menu_xml: usize,
+
+    /// Voice audio assets.
+    pub voice_files: usize,
+
+    /// Lip-sync assets.
+    pub lip_files: usize,
 }
 
 /// One plugin's summary for the data audit.
@@ -41,6 +131,9 @@ pub struct PluginAudit {
 
     /// Indexed game-setting records.
     pub gmst_records: usize,
+
+    /// Gameplay-area coverage in this plugin.
+    pub content: ContentCoverage,
 }
 
 /// A deterministic audit of the retail data directory.
@@ -57,6 +150,9 @@ pub struct DataAuditReport {
 
     /// Game-setting records across every parsed plugin.
     pub gmst_records: usize,
+
+    /// Gameplay-area coverage across every parsed plugin and archive.
+    pub content: ContentCoverage,
 
     /// Plugins that could not be read or parsed.
     pub failures: Vec<String>,
@@ -77,12 +173,33 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
     let archives = find_archives(data_dir)?;
     let mut plugin_paths = find_plugins(data_dir)?;
     plugin_paths.sort_by_key(|path| file_name(path).to_ascii_lowercase());
+    let archive_count = archives.len();
+    let source = AssetSource::new(data_dir, archives, true);
     let mut report = DataAuditReport {
-        archives: archives.len(),
+        archives: archive_count,
         ..DataAuditReport::default()
     };
+    if source.archive_count() != archive_count {
+        report.failures.push(format!(
+            "archives: {} of {archive_count} readable",
+            source.archive_count()
+        ));
+    }
+    audit_assets(&source, &mut report);
     let mut signatures = BTreeSet::new();
+    audit_plugins(plugin_paths, &mut report, &mut signatures);
 
+    report.signatures = signatures.len();
+
+    Ok(report)
+}
+
+/// Parses every plugin and adds its coverage to the report.
+fn audit_plugins(
+    plugin_paths: Vec<PathBuf>,
+    report: &mut DataAuditReport,
+    signatures: &mut BTreeSet<Signature>,
+) {
     for path in plugin_paths {
         let name = file_name(&path);
         let plugin = std::fs::read(&path)
@@ -98,6 +215,7 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
         };
         let mut plugin_signatures = BTreeSet::new();
         let mut gmst_records = 0;
+        let mut content = ContentCoverage::default();
 
         for info in plugin.records() {
             plugin_signatures.insert(info.signature);
@@ -105,19 +223,81 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
             if info.signature == Signature::GMST {
                 gmst_records += 1;
             }
+            count_signature(info.signature, &mut content);
         }
         report.gmst_records += gmst_records;
+        add_coverage(&mut report.content, content);
         report.plugins.push(PluginAudit {
             name,
             records: plugin.records().len(),
             signatures: plugin_signatures.len(),
             localized: plugin.header().flags.is_localized(),
             gmst_records,
+            content,
         });
     }
-    report.signatures = signatures.len();
+}
 
-    Ok(report)
+/// Counts the asset classes that the Phase 3 contract needs.
+fn audit_assets(source: &AssetSource, report: &mut DataAuditReport) {
+    match count_assets(source, "menus", &["xml"]) {
+        Ok(count) => report.content.menu_xml = count,
+        Err(error) => report.failures.push(error),
+    }
+    match count_assets(source, r"sound\voice", &["ogg", "wav", "fuz"]) {
+        Ok(count) => report.content.voice_files = count,
+        Err(error) => report.failures.push(error),
+    }
+    match count_assets(source, r"sound\voice", &["lip"]) {
+        Ok(count) => report.content.lip_files = count,
+        Err(error) => report.failures.push(error),
+    }
+}
+
+/// Counts files under one asset root with the given extensions.
+fn count_assets(source: &AssetSource, root: &str, extensions: &[&str]) -> Result<usize, String> {
+    let dir = AssetPath::parse(root).map_err(|error| format!("asset root {root}: {error}"))?;
+    let paths = source
+        .list_recursive(&dir)
+        .map_err(|error| format!("list {root}: {error}"))?;
+
+    Ok(paths
+        .iter()
+        .filter(|path| {
+            let name = path.as_str();
+            extensions
+                .iter()
+                .any(|extension| name.ends_with(&format!(".{extension}")))
+        })
+        .count())
+}
+
+/// Adds one plugin's coverage to the report totals.
+fn add_coverage(total: &mut ContentCoverage, plugin: ContentCoverage) {
+    total.combat += plugin.combat;
+    total.items += plugin.items;
+    total.quests += plugin.quests;
+    total.scripts += plugin.scripts;
+    total.audio += plugin.audio;
+}
+
+/// Classifies one record into the gameplay coverage areas it belongs to.
+fn count_signature(signature: Signature, content: &mut ContentCoverage) {
+    if COMBAT_SIGNATURES.contains(&signature) {
+        content.combat += 1;
+    }
+    if ITEM_SIGNATURES.contains(&signature) {
+        content.items += 1;
+    }
+    if QUEST_SIGNATURES.contains(&signature) {
+        content.quests += 1;
+    }
+    if signature == Signature::SCPT {
+        content.scripts += 1;
+    }
+    if AUDIO_SIGNATURES.contains(&signature) {
+        content.audio += 1;
+    }
 }
 
 /// Opens the base master and builds the archive-backed asset source.
@@ -257,6 +437,23 @@ mod tests {
         assert!(report.plugins.is_empty());
         assert_eq!(report.archives, 0);
         assert_eq!(report.signatures, 0);
+        assert_eq!(report.content, ContentCoverage::default());
+    }
+
+    #[test]
+    fn signatures_are_counted_in_their_coverage_areas() {
+        let mut content = ContentCoverage::default();
+
+        count_signature(Signature::WEAP, &mut content);
+        count_signature(Signature::QUST, &mut content);
+        count_signature(Signature::SCPT, &mut content);
+        count_signature(Signature::SOUN, &mut content);
+
+        assert_eq!(content.combat, 1);
+        assert_eq!(content.items, 1);
+        assert_eq!(content.quests, 1);
+        assert_eq!(content.scripts, 1);
+        assert_eq!(content.audio, 1);
     }
 
     #[test]
