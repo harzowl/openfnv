@@ -1,6 +1,5 @@
 name: Task
 description: Internal work that is not a bug or a player-facing feature.
-title: "[Task]: "
 labels:
   - "type:task"
 body:
