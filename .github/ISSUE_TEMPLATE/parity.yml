@@ -1,17 +1,17 @@
-name: Missing feature
-description: The original game has a behaviour that this project does not implement yet.
-title: "[Missing feature]: "
+name: Parity gap
+description: The original game does something this project does not implement yet.
+title: "[Parity]: "
 labels:
-  - "type:missing-feature"
+  - "type:parity"
 body:
   - type: markdown
     attributes:
       value: |
-        Use this for parity gaps, not new ideas. New ideas go in the enhancement form.
+        Use this for work that closes the gap with the original game. New ideas that go beyond it go in the enhancement form.
   - type: textarea
     id: feature
     attributes:
-      label: What is missing?
+      label: What is out of parity?
       description: Name the system or behaviour and where it shows up.
     validations:
       required: true
