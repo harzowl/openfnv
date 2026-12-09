@@ -1,12 +1,6 @@
 # DDS textures and material references
 
-## Question
-
-Which DDS formats and texture conventions does the base game use, and how do
-materials reference them? Cover colour, normal and alpha maps, sRGB handling,
-mipmaps, and the minimal decode path needed for the first playable slice.
-
-## Answer
+## Overview
 
 Base-game art is stored as DDS. The bulk of it is DXT1 (BC1) for opaque colour
 and normal maps without gloss, and DXT5 (BC3) for colour with smooth alpha and
@@ -340,7 +334,7 @@ pub enum TextureUse {
   static.
 - **Slot 6**: rare. `TXST` has no field for it. Do not fail if it is absent.
 
-## Uncertainties
+## Open questions
 
 - Exact format counts per archive were not gathered in this pass because the
   game data directory was not available. The accepted set comes from the

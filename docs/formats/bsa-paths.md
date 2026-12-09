@@ -1,11 +1,6 @@
 # BSA archives and virtual path resolution
 
-## Question
-
-How are BSA archives structured, and how should asset paths resolve between
-archives and loose files?
-
-## Answer
+## Overview
 
 A BSA is a single file with a fixed header, an array of folder records, the file
 records for each folder, optional name tables, and then the raw file data. The
@@ -389,7 +384,7 @@ is needed.
 - Texture paths that arrive with a leading `textures\`: normalise consistently
   so the same file is not looked up twice under two keys.
 
-## Uncertainties
+## Open questions
 
 - Whether bit 31 of the size word is always a secondary-archive marker or is
   also used for embedded names in some builds. Masking it is safe either way.
