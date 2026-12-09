@@ -30,6 +30,19 @@ impl FormId {
         Self { raw }
     }
 
+    /// Builds a FormID from a plugin index and an object ID.
+    ///
+    /// The plugin index fills the high byte and the object ID is masked to the
+    /// low 24 bits.
+    #[must_use]
+    pub const fn from_parts(plugin_index: u8, object_id: u32) -> Self {
+        let plugin = (plugin_index as u32) << Self::PLUGIN_INDEX_SHIFT;
+
+        Self {
+            raw: plugin | (object_id & Self::OBJECT_ID_MASK),
+        }
+    }
+
     /// Returns the raw value.
     #[must_use]
     pub const fn raw(self) -> u32 {
@@ -60,5 +73,14 @@ mod tests {
         assert_eq!(id.plugin_index(), 0xAB);
         assert_eq!(id.object_id(), 0x12_3456);
         assert_eq!(id.raw(), 0xAB12_3456);
+    }
+
+    #[test]
+    fn builds_from_parts() {
+        let id = FormId::from_parts(0xAB, 0xFF12_3456);
+
+        assert_eq!(id.raw(), 0xAB12_3456);
+        assert_eq!(id.plugin_index(), 0xAB);
+        assert_eq!(id.object_id(), 0x12_3456);
     }
 }
