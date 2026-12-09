@@ -1,0 +1,43 @@
+# openfnv
+
+An original reimplementation of Fallout: New Vegas in Rust and Bevy.
+
+It runs from a game-data directory you already own. No game assets are in this repository.
+
+## Status
+
+Early. The data formats are documented and the workspace, checks, and docs are in place.
+
+## Use
+
+On NixOS, enter the dev shell for a C toolchain:
+
+```sh
+nix-shell
+```
+
+Enable the tracked hooks once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Run the checks:
+
+```sh
+cargo xtask check
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+Check a data directory:
+
+```sh
+cargo run -p openfnv -- doctor --data-dir /path/to/Data
+```
+
+## Docs
+
+- [Contributing](CONTRIBUTING.md)
+- [Docs index](docs/README.md)
+- [Glossary](GLOSSARY.md)

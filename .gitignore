@@ -25,3 +25,7 @@ rustc-ice-*.txt
 
 # Local working notes
 .scratch/
+
+# Local runtime output
+logs/
+openfnv.toml

@@ -1,0 +1,69 @@
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use serde::Deserialize;
+
+/// Where the data directory came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigSource {
+    /// The `--data-dir` flag.
+    Flag,
+    /// The `OPENFNV_DATA_DIR` environment variable.
+    Environment,
+    /// `openfnv.toml` in the current directory.
+    File,
+    /// The built-in default.
+    Default,
+}
+
+/// Runtime configuration after precedence is applied.
+#[derive(Debug, Clone)]
+pub struct RuntimeConfig {
+    /// The resolved game-data directory.
+    pub data_dir: PathBuf,
+    /// Which source supplied it.
+    pub source: ConfigSource,
+}
+
+#[derive(Debug, Deserialize)]
+struct FileConfig {
+    data_dir: PathBuf,
+}
+
+const ENV_DATA_DIR: &str = "OPENFNV_DATA_DIR";
+const CONFIG_FILE: &str = "openfnv.toml";
+
+/// Resolves the data directory: flag, then environment, then config file, then default.
+pub fn resolve(flag: Option<PathBuf>) -> Result<RuntimeConfig> {
+    if let Some(data_dir) = flag {
+        return Ok(RuntimeConfig {
+            data_dir,
+            source: ConfigSource::Flag,
+        });
+    }
+
+    if let Some(value) = std::env::var_os(ENV_DATA_DIR) {
+        return Ok(RuntimeConfig {
+            data_dir: PathBuf::from(value),
+            source: ConfigSource::Environment,
+        });
+    }
+
+    let path = Path::new(CONFIG_FILE);
+    if path.exists() {
+        let text =
+            std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+        let config: FileConfig =
+            toml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+
+        return Ok(RuntimeConfig {
+            data_dir: config.data_dir,
+            source: ConfigSource::File,
+        });
+    }
+
+    Ok(RuntimeConfig {
+        data_dir: PathBuf::from("data"),
+        source: ConfigSource::Default,
+    })
+}

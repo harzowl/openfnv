@@ -1,0 +1,26 @@
+[package]
+name = "openfnv"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "openfnv"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bevy.workspace = true
+clap.workspace = true
+openfnv-engine.workspace = true
+openfnv-game.workspace = true
+serde.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

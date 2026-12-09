@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "apps/openfnv",
+    "crates/openfnv-engine",
+    "crates/openfnv-formats",
+    "crates/openfnv-game",
+    "xtask",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/harzowl/openfnv"
+
+[workspace.dependencies]
+openfnv-engine = { version = "0.1.0", path = "crates/openfnv-engine" }
+openfnv-formats = { version = "0.1.0", path = "crates/openfnv-formats" }
+openfnv-game = { version = "0.1.0", path = "crates/openfnv-game" }
+
+anyhow = "1.0"
+bevy = { version = "0.19.1", default-features = false, features = ["std", "bevy_log"] }
+clap = { version = "4.5", features = ["derive"] }
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+quote = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+syn = { version = "2.0", features = ["full"] }
+thiserror = "2.0"
+toml = "0.8"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "deny"
