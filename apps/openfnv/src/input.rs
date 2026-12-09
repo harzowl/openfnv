@@ -3,6 +3,7 @@
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use openfnv_engine::GamePhysics;
 use openfnv_game::{LookIntent, MoveIntent, Player, PlayerSet};
 
 /// Mouse look sensitivity in radians per physical pixel.
@@ -15,8 +16,33 @@ impl Plugin for PlayerInputPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (grab_cursor, read_player_input).before(PlayerSet::Look),
+            (grab_cursor, read_player_input, toggle_debug_flight).before(PlayerSet::Look),
         );
+    }
+}
+
+/// TEMPORARY debug power: `V` toggles collision-free flight.
+///
+/// Turning flight off teleports the capsule to the current position so the
+/// character controller resumes at the right place. See issue #118.
+fn toggle_debug_flight(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut physics: ResMut<GamePhysics>,
+    mut players: Query<&mut Player>,
+) {
+    if !keys.just_pressed(KeyCode::KeyV) {
+        return;
+    }
+
+    for mut player in &mut players {
+        player.flying = !player.flying;
+
+        if player.flying {
+            player.grounded = false;
+            player.vertical_velocity = 0.0;
+        } else {
+            physics.teleport_character(player.body, player.collider, player.position);
+        }
     }
 }
 
@@ -51,6 +77,9 @@ fn read_player_input(
     let active = window.single().is_ok_and(|window| window.focused);
     if !active {
         intent.direction = Vec2::ZERO;
+        intent.forward = 0.0;
+        intent.right = 0.0;
+        intent.up = 0.0;
         intent.jump = false;
         intent.run = false;
         look.yaw_delta = 0.0;
@@ -59,21 +88,23 @@ fn read_player_input(
         return;
     }
 
+    let forward_pressed = keys.pressed(KeyCode::KeyW);
+    let back_pressed = keys.pressed(KeyCode::KeyS);
+    let right_pressed = keys.pressed(KeyCode::KeyD);
+    let left_pressed = keys.pressed(KeyCode::KeyA);
+    let down_pressed = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+
     // Movement is in world XZ, so WASD follows the yaw the player sees.
     let yaw = players.single().map_or(0.0, |player| player.yaw);
     let forward = Vec2::new(-yaw.sin(), -yaw.cos());
     let right = Vec2::new(yaw.cos(), -yaw.sin());
-    let direction = axis(
-        keys.pressed(KeyCode::KeyW),
-        keys.pressed(KeyCode::KeyS),
-        forward,
-    ) + axis(
-        keys.pressed(KeyCode::KeyD),
-        keys.pressed(KeyCode::KeyA),
-        right,
-    );
+    let direction =
+        axis(forward_pressed, back_pressed, forward) + axis(right_pressed, left_pressed, right);
 
     intent.direction = direction.normalize_or_zero();
+    intent.forward = axis_value(forward_pressed, back_pressed);
+    intent.right = axis_value(right_pressed, left_pressed);
+    intent.up = axis_value(keys.pressed(KeyCode::Space), down_pressed);
     intent.jump = keys.just_pressed(KeyCode::Space);
     intent.run = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
     look.yaw_delta = -mouse.delta.x * MOUSE_SENSITIVITY;
@@ -87,4 +118,13 @@ fn axis(positive: bool, negative: bool, direction: Vec2) -> Vec2 {
     }
 
     if positive { direction } else { -direction }
+}
+
+/// Returns `1`, `-1`, or `0` for one axis.
+fn axis_value(positive: bool, negative: bool) -> f32 {
+    match (positive, negative) {
+        (true, false) => 1.0,
+        (false, true) => -1.0,
+        _ => 0.0,
+    }
 }

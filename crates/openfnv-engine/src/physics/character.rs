@@ -123,6 +123,29 @@ impl GamePhysics {
 
         Some(Vec3::new(translation.x, translation.y, translation.z))
     }
+
+    /// Moves the character capsule to `position` without sweeping it.
+    ///
+    /// Used when a debug mode bypasses the controller and must resync the
+    /// physics pose before normal movement resumes.
+    pub fn teleport_character(
+        &mut self,
+        body: CharacterBody,
+        collider: CharacterCollider,
+        position: Vec3,
+    ) -> bool {
+        let translation = rapier_vector(position);
+        let Some(rapier_body) = self.world.bodies.get_mut(body.raw) else {
+            return false;
+        };
+        rapier_body.set_translation(translation, true);
+
+        if let Some(rapier_collider) = self.world.colliders.get_mut(collider.raw) {
+            rapier_collider.set_translation(translation);
+        }
+
+        true
+    }
 }
 
 /// Resolves one desired translation through Rapier's character controller.
