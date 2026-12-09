@@ -10,7 +10,7 @@ OpenFNV is a clean-room implementation. The local decompilation only shortens th
 
 1. **Original game observation** — the oracle. Behaviour, state, timing, images and audio from the retail game win over any reconstruction.
 2. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
-3. **Local decompilation reference** — a hint that can shorten the search for how something was done. Treat it as a lead, not authority and not a solution. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
+3. **Local decompilation reference** — a hint that shortens the search. It may be consulted for game-data facts such as form types, FormIDs and record relationships, and for behaviour leads to verify. It is not authority, not a solution, and not implementation guidance. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
 4. **Hypothesis** — a stated guess that still needs a source or an oracle check.
 
 ## Provenance tags
@@ -24,7 +24,9 @@ Use one of these on every claim that matters:
 
 ## Rules
 
-- This is a clean-room implementation: never copy another implementation's code, identifiers, comments, structure or assets. Read decompilation and sibling projects for behaviour hints only, then write an independent solution.
+- This is a clean-room implementation: never copy another implementation's code, decompiler-generated code identifiers, comments, structure or assets.
+- Allowed decompilation use: look up game-data facts such as form types, FormIDs, signatures and record relationships, and find behaviour leads to verify.
+- Not allowed: use decompilation as implementation guidance, design, acceptance evidence, or a source of code or structure. Write independent code.
 - No original assets, copied code, decompiler identifiers in product code, absolute reference paths or retail data paths. Research notes may cite relative unit/function names to locate a lead; those names never enter product code.
 - One home per fact. Link instead of copying.
 - Parity beats convenience. Do not record an invented fallback, neutral colour or placement change as accepted behaviour.
