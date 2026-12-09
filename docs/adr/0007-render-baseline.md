@@ -1,0 +1,25 @@
+# 0007: Render baseline for the slice
+
+## Status
+
+Accepted.
+
+## Context
+
+The slice renders one exterior cell: terrain, static meshes, and textures, with a first-person camera. The project has no original assets and needs deterministic offscreen snapshots on Linux software Vulkan. Exact frame parity with the original is out of scope.
+
+## Decision
+
+- The windowed app uses Bevy's `DefaultPlugins` with `LogPlugin` disabled; the app owns logging. The headless path disables `WinitPlugin`, so offscreen renders and tests run without a window.
+- The window is 1280x720 by default, resizable, with vsync. The CLI keeps its current data-directory resolution.
+- The camera is first-person at the player's eye height. FOV is 75 degrees, near 4 game units, far 16384. Tonemapping is AgX, which needs the `tonemapping_luts` feature. `Msaa` is off so snapshots are deterministic.
+- Distance fog is linear from 3000 to 6000 game units and uses the sky colour. It hides the edge of the single loaded cell.
+- Lighting is one directional sun with shadows plus ambient fill. Shadows use four cascades, a 2048 map, and a 4096 maximum distance. The sky is a flat `ClearColor` matching the fog. Weather, clouds, skyboxes, and time of day are out for now.
+- NIF materials map to `StandardMaterial`. Colour, glow, and environment textures are sRGB; normal, gloss, height, and mask textures are linear. DDS decodes to RGBA8 for the slice. The original shader flags stay in the IR for a later custom material.
+- Terrain is four quadrant meshes, one base landscape texture each. Alpha layers wait.
+- Assets load through the synchronous `AssetSource` and are added directly to `Assets<Mesh>`, `Assets<Image>`, and `Assets<StandardMaterial>`. The Bevy `AssetReader` adapter remains future work.
+- `F3` toggles collider gizmos from ADR 0006. `F4` toggles a Bevy UI overlay with FPS, position, cell, and collider count. The overlay updates at a low rate.
+
+## Consequences
+
+One camera and one look keep the slice comparable across runs. Snapshots are deterministic with MSAA off. The flat sky and fixed light are provisional; weather, skyboxes, and closer material parity are later work.
