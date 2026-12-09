@@ -85,3 +85,10 @@ The pre-push hook rejects pushes to `main` and branch names that do not match th
 ## Tests
 
 Logic, 3D, and visuals need reproducible checks, not vibes.
+
+## Warnings
+
+A warning or error is either fixed or tracked. "Pre-existing" is not a reason to leave it.
+
+- If a warning is real but out of scope for the current change, open an issue with the command, the output, and the suspected cause, then link it.
+- Do not suppress a warning to make a check pass.
