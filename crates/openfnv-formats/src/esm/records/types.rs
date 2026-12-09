@@ -10,8 +10,10 @@ use super::super::signature::RecordFlags;
 pub struct Vector3 {
     /// The X component.
     pub x: f32,
+
     /// The Y component.
     pub y: f32,
+
     /// The Z component, up in Gamebryo coordinates.
     pub z: f32,
 }
@@ -21,6 +23,7 @@ pub struct Vector3 {
 pub struct ReferencePlacement {
     /// Position in world or cell space.
     pub position: Vector3,
+
     /// Rotation in radians.
     pub rotation: Vector3,
 }
@@ -30,6 +33,7 @@ pub struct ReferencePlacement {
 pub struct CollectionPartPlacement {
     /// Position relative to the collection origin.
     pub position: Vector3,
+
     /// Rotation when the record stores one.
     pub rotation: Option<Vector3>,
 }
@@ -39,6 +43,7 @@ pub struct CollectionPartPlacement {
 pub struct EnableParent {
     /// The parent reference.
     pub form_id: FormId,
+
     /// The raw enable flags.
     pub flags: u8,
 }
@@ -48,10 +53,13 @@ pub struct EnableParent {
 pub struct Worldspace {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The first byte of the `DATA` flags field.
     pub data_flags: Option<u8>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 }
@@ -61,12 +69,16 @@ pub struct Worldspace {
 pub struct Cell {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The exterior grid coordinates when `XCLC` is present.
     pub grid: Option<CellGrid>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
+
     /// The `DATA` flags byte.
     pub data_flags: Option<u8>,
 }
@@ -87,8 +99,10 @@ const CELL_INTERIOR: u8 = 0x0000_0001;
 pub struct CellGrid {
     /// Grid X.
     pub x: i32,
+
     /// Grid Y.
     pub y: i32,
+
     /// The low four bits hide individual landscape quadrants.
     pub hidden_quadrants: u32,
 }
@@ -102,8 +116,10 @@ pub struct LandscapeData {
 impl LandscapeData {
     /// The presence bit for height and normal data.
     const HEIGHTS: u32 = 0x0000_0001;
+
     /// The presence bit for vertex colours.
     const COLORS: u32 = 0x0000_0002;
+
     /// The presence bit for texture layers.
     const TEXTURES: u32 = 0x0000_0004;
 
@@ -143,18 +159,25 @@ impl LandscapeData {
 pub struct Landscape {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The `DATA` presence field.
     pub data: LandscapeData,
+
     /// Raw `VHGT` bytes; height decoding belongs to the terrain parser.
     pub vertex_heights: Option<Vec<u8>>,
+
     /// Raw `VNML` bytes; normal decoding belongs to the terrain parser.
     pub vertex_normals: Option<Vec<u8>>,
+
     /// Raw `VCLR` bytes; colour decoding belongs to the terrain parser.
     pub vertex_colors: Option<Vec<u8>>,
+
     /// The `BTXT` base layers.
     pub base_textures: Vec<LandscapeLayer>,
+
     /// The `ATXT` alpha layers with the `VTXT` weights that follow each one.
     pub alpha_layers: Vec<LandscapeAlphaLayer>,
 }
@@ -164,8 +187,10 @@ pub struct Landscape {
 pub struct LandscapeLayer {
     /// The `LTEX` record that supplies the texture.
     pub texture: FormId,
+
     /// The quadrant the layer belongs to.
     pub quadrant: u8,
+
     /// The layer number.
     pub layer: i16,
 }
@@ -175,6 +200,7 @@ pub struct LandscapeLayer {
 pub struct LandscapeAlphaLayer {
     /// The `ATXT` header.
     pub texture: LandscapeLayer,
+
     /// Raw `VTXT` bytes that followed this header, when present.
     pub vertex_weights: Option<Vec<u8>>,
 }
@@ -184,14 +210,19 @@ pub struct LandscapeAlphaLayer {
 pub struct Reference {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The base object this reference places.
     pub base: Option<FormId>,
+
     /// Position and rotation from `DATA`.
     pub placement: Option<ReferencePlacement>,
+
     /// Uniform scale from `XSCL`.
     pub scale: Option<f32>,
+
     /// The enable parent from `XESP`.
     pub enable_parent: Option<EnableParent>,
 }
@@ -201,10 +232,13 @@ pub struct Reference {
 pub struct Static {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The model path from `MODL`.
     pub model: Option<GameString>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 }
@@ -214,12 +248,16 @@ pub struct Static {
 pub struct MovableStatic {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The first byte of the `DATA` behaviour field.
     pub data_flags: Option<u8>,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
+
     /// The model path from `MODL`.
     pub model: Option<GameString>,
 }
@@ -229,10 +267,13 @@ pub struct MovableStatic {
 pub struct StaticCollection {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The parts, in file order.
     pub parts: Vec<StaticCollectionPart>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 }
@@ -242,6 +283,7 @@ pub struct StaticCollection {
 pub struct StaticCollectionPart {
     /// The base `STAT` FormID.
     pub form_id: FormId,
+
     /// The part's local placement.
     pub placement: CollectionPartPlacement,
 }
@@ -251,10 +293,13 @@ pub struct StaticCollectionPart {
 pub struct LandscapeTexture {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The `TXST` texture set referenced by `TNAM`.
     pub texture_set: Option<FormId>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 }
@@ -264,12 +309,16 @@ pub struct LandscapeTexture {
 pub struct TextureSet {
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The base image path from `TX00`.
     pub base_image: Option<GameString>,
+
     /// The normal or specular image path from `TX01`.
     pub normal_map: Option<GameString>,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 }

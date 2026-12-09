@@ -31,20 +31,28 @@ impl Default for PlayerSpawn {
 pub struct Player {
     /// Kinematic body handle.
     pub body: CharacterBody,
+
     /// Capsule collider handle.
     pub collider: CharacterCollider,
+
     /// Vertical velocity in game units per second.
     pub vertical_velocity: f32,
+
     /// Whether the capsule touched the ground on the last fixed tick.
     pub grounded: bool,
+
     /// Yaw around world Y, in radians.
     pub yaw: f32,
+
     /// Pitch around the local X axis, in radians.
     pub pitch: f32,
+
     /// Current horizontal speed in game units per second.
     pub speed: f32,
+
     /// Capsule centre in game units.
     pub position: Vec3,
+
     /// TEMPORARY debug power: fly freely without collision or gravity.
     ///
     /// Toggled by the app's debug input. Remove or replace it with a

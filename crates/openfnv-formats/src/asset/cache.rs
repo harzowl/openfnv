@@ -7,6 +7,7 @@ use crate::asset::path::AssetPath;
 struct CacheEntry {
     /// Shared file contents.
     bytes: Arc<[u8]>,
+
     /// Size charged against the budget.
     weight: usize,
 }
@@ -15,10 +16,13 @@ struct CacheEntry {
 pub(crate) struct ArcCache {
     /// Cached entries keyed by canonical path.
     entries: HashMap<AssetPath, CacheEntry>,
+
     /// Access order, oldest first.
     order: VecDeque<AssetPath>,
+
     /// Bytes currently charged against the budget.
     used_bytes: usize,
+
     /// Maximum bytes that may be retained.
     budget_bytes: usize,
 }

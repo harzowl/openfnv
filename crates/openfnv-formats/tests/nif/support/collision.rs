@@ -60,16 +60,22 @@ const MOPP_DATA_BYTES: usize = 4;
 pub struct BodyFixture {
     /// Packed Havok filter.
     pub filter: u32,
+
     /// Body-local translation, used by `bhkRigidBodyT`.
     pub translation: [f32; 3],
+
     /// Havok quaternion stored as x, y, z, w.
     pub rotation: [f32; 4],
+
     /// Body mass.
     pub mass: f32,
+
     /// Body friction.
     pub friction: f32,
+
     /// Body restitution.
     pub restitution: f32,
+
     /// Havok motion-system byte.
     pub motion: u8,
 }

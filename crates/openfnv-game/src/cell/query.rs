@@ -17,8 +17,10 @@ use super::target::{CellCoord, CellTarget, FALLBACK_CELL, FALLBACK_WORLDSPACE};
 pub(crate) struct LocatedCell {
     /// The cell's file-local FormID.
     pub(crate) form_id: FormId,
+
     /// The cell editor ID, when present.
     pub(crate) editor_id: Option<String>,
+
     /// The exterior grid coordinate.
     pub(crate) coord: CellCoord,
 }

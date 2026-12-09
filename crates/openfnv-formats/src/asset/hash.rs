@@ -50,12 +50,16 @@ const EXTENSION_ADP: u8 = 5;
 struct ArchiveHash {
     /// Last character of the hashed string.
     last: u8,
+
     /// Second-to-last character of the hashed string.
     last2: u8,
+
     /// Length of the hashed string before the extension.
     length: u8,
+
     /// First character of the hashed string.
     first: u8,
+
     /// Rolling hash over the middle of the string plus the extension.
     crc: u32,
 }

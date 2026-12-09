@@ -19,8 +19,10 @@ const MAX_SHAPE_DEPTH: usize = 64;
 pub(crate) struct ParsedShape {
     /// Parsed geometry.
     pub(crate) shape: CollisionShape,
+
     /// Filter attached to this shape node.
     pub(crate) filter: CollisionFilter,
+
     /// Havok material attached to this shape node.
     pub(crate) material: u32,
 }

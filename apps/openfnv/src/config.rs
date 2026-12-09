@@ -9,10 +9,13 @@ use serde::Deserialize;
 pub enum ConfigSource {
     /// The `--data-dir` flag.
     Flag,
+
     /// The `OPENFNV_DATA_DIR` environment variable.
     Environment,
+
     /// `openfnv.toml` in the current directory.
     File,
+
     /// The built-in default.
     Default,
 }
@@ -22,8 +25,10 @@ pub enum ConfigSource {
 pub struct RuntimeConfig {
     /// The resolved game-data directory.
     pub data_dir: PathBuf,
+
     /// Which source supplied it.
     pub source: ConfigSource,
+
     /// The exterior cell to load.
     pub target: CellTarget,
 }

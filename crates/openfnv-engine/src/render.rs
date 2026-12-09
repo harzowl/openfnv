@@ -124,8 +124,10 @@ pub struct CellOverlay {
 pub struct DebugToggles {
     /// `F3`: collider gizmos, drawn by the physics stage.
     pub collider_gizmos: bool,
+
     /// `F4`: the FPS and camera-position overlay.
     pub stats_overlay: bool,
+
     /// `F5`: whether the window waits for the monitor refresh.
     pub vsync: bool,
 }
@@ -320,6 +322,7 @@ fn sync_overlay_visibility(
 struct OverlayWorld<'w> {
     /// The physics world, when the physics plugin is present.
     physics: Option<Res<'w, GamePhysics>>,
+
     /// The loaded cell label, when the cell loader ran.
     cell: Option<Res<'w, CellOverlay>>,
 }

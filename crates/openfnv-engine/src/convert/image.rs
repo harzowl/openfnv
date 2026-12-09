@@ -16,16 +16,22 @@ use super::{AssetConversion, TextureCacheKey};
 pub enum TextureUse {
     /// Base/diffuse colour, authored in sRGB.
     Colour,
+
     /// Tangent-space normals with gloss in alpha, authored linear.
     NormalGloss,
+
     /// Glow/emissive colour, authored in sRGB.
     Glow,
+
     /// Height or parallax data, authored linear.
     Height,
+
     /// Environment cube map, authored in sRGB.
     Environment,
+
     /// Environment reflection mask, authored linear.
     EnvironmentMask,
+
     /// Specular mask, authored linear.
     Specular,
 }

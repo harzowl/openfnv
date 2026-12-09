@@ -32,6 +32,7 @@ pub enum NifError {
     UnsupportedVersion {
         /// The version word from the header.
         version: u32,
+
         /// Byte offset of the version word.
         offset: usize,
     },
@@ -41,6 +42,7 @@ pub enum NifError {
     UnsupportedEndian {
         /// The endian flag from the header.
         endian: u8,
+
         /// Byte offset of the endian flag.
         offset: usize,
     },
@@ -50,6 +52,7 @@ pub enum NifError {
     UnsupportedUserVersion {
         /// The user version from the header.
         version: u32,
+
         /// Byte offset of the user version.
         offset: usize,
     },
@@ -59,6 +62,7 @@ pub enum NifError {
     UnsupportedBsVersion {
         /// The BS version from the header.
         version: u32,
+
         /// Byte offset of the BS version.
         offset: usize,
     },
@@ -68,8 +72,10 @@ pub enum NifError {
     BlockTypeIndexOutOfRange {
         /// The masked type index.
         index: u16,
+
         /// Number of names in the type table.
         count: usize,
+
         /// Byte offset of the type index.
         offset: usize,
     },
@@ -79,8 +85,10 @@ pub enum NifError {
     BlockOverrun {
         /// The block that overflowed.
         block: BlockId,
+
         /// Byte offset of the block body.
         offset: usize,
+
         /// The claimed body size.
         size: u32,
     },
@@ -90,6 +98,7 @@ pub enum NifError {
     StringOverrun {
         /// Byte offset of the string length.
         offset: usize,
+
         /// The claimed string length.
         size: u32,
     },
@@ -109,8 +118,10 @@ pub enum NifWarning {
     UnknownBlock {
         /// The skipped block.
         block: BlockId,
+
         /// The class name from the header table.
         type_name: String,
+
         /// Byte offset of the block body.
         offset: usize,
     },
@@ -119,8 +130,10 @@ pub enum NifWarning {
     InvalidReference {
         /// The block that contains the reference.
         source: BlockId,
+
         /// The referenced block index.
         reference: BlockId,
+
         /// Byte offset of the block body.
         offset: usize,
     },
@@ -129,6 +142,7 @@ pub enum NifWarning {
     MissingShapeData {
         /// The shape block.
         shape: BlockId,
+
         /// Byte offset of the shape body.
         offset: usize,
     },
@@ -137,8 +151,10 @@ pub enum NifWarning {
     InvalidShapeData {
         /// The shape block.
         shape: BlockId,
+
         /// The referenced data block.
         data: BlockId,
+
         /// Byte offset of the shape body.
         offset: usize,
     },
@@ -147,6 +163,7 @@ pub enum NifWarning {
     EmptyGeometry {
         /// The shape block.
         shape: BlockId,
+
         /// The referenced data block.
         data: BlockId,
     },
@@ -155,6 +172,7 @@ pub enum NifWarning {
     InvalidRoot {
         /// The referenced block index.
         reference: BlockId,
+
         /// Byte offset of the footer.
         offset: usize,
     },

@@ -26,6 +26,7 @@ const OFFSET_MASK: u32 = !OFFSET_SECONDARY_ARCHIVE;
 struct FolderRecord {
     /// Hash of the canonical folder path.
     hash: u64,
+
     /// Number of file records in its block.
     file_count: u32,
 }
@@ -34,6 +35,7 @@ struct FolderRecord {
 pub(crate) struct ParsedFolder {
     /// Hash of the canonical folder path.
     pub(crate) hash: u64,
+
     /// Lower-case folder path when names are present.
     pub(crate) name: Option<String>,
 }
@@ -42,12 +44,16 @@ pub(crate) struct ParsedFolder {
 pub(crate) struct ParsedFile {
     /// Index into the parsed folder list.
     pub(crate) folder_index: usize,
+
     /// Hash of the root file name.
     pub(crate) hash: u64,
+
     /// Offset of the payload after any embedded-name prefix.
     pub(crate) payload_offset: u64,
+
     /// On-disk payload length, including the compressed-size word.
     pub(crate) payload_size: u32,
+
     /// Whether the payload is zlib-compressed.
     pub(crate) compressed: bool,
 }
@@ -56,10 +62,13 @@ pub(crate) struct ParsedFile {
 pub(crate) struct ParsedArchive {
     /// Header fields.
     pub(crate) header: BsaHeader,
+
     /// Folder records in archive order.
     pub(crate) folders: Vec<ParsedFolder>,
+
     /// File records in archive order.
     pub(crate) files: Vec<ParsedFile>,
+
     /// Root file names in archive order, empty when omitted.
     pub(crate) file_names: Vec<String>,
 }

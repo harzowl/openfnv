@@ -12,11 +12,8 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
-/// Maximum lines in one source file.
-///
-/// Blank lines between documented items count, so the limit leaves room for
-/// the spacing rule without forcing constant-heavy files into tiny modules.
-const MAX_FILE_LINES: usize = 450;
+/// Maximum non-blank lines in one source file.
+const MAX_FILE_LINES: usize = 400;
 
 /// Maximum lines in one function.
 const MAX_FUNCTION_LINES: usize = 60;
@@ -92,9 +89,13 @@ impl Check {
             return;
         };
 
-        let lines = text.lines().count();
+        let lines = text.lines().filter(|line| !line.trim().is_empty()).count();
         if lines > MAX_FILE_LINES {
-            self.fail(path, 1, format!("{lines} lines, limit {MAX_FILE_LINES}"));
+            self.fail(
+                path,
+                1,
+                format!("{lines} non-blank lines, limit {MAX_FILE_LINES}"),
+            );
         }
 
         if is_crate_root(path) && !text.contains("#![deny(unsafe_code)]") {
@@ -123,13 +124,13 @@ impl Check {
         self.doc_comment_spacing(path, &text);
     }
 
-    /// Requires a blank line before a top-level doc comment that starts a new
-    /// item, so it cannot read as part of the previous item.
+    /// Requires a blank line before a doc comment that starts a new item or
+    /// field, so it cannot read as part of the previous one.
     fn doc_comment_spacing(&mut self, path: &Path, text: &str) {
         let lines: Vec<&str> = text.lines().collect();
 
         for (index, line) in lines.iter().enumerate() {
-            if !line.starts_with("///") {
+            if !line.trim_start().starts_with("///") {
                 continue;
             }
 
@@ -137,18 +138,18 @@ impl Check {
                 continue;
             };
 
-            let same_block = previous.starts_with("///")
-                || previous.starts_with("//!")
-                || previous.starts_with("#[")
-                || previous.starts_with("#![")
-                || previous.trim().is_empty();
+            let opened_here = previous.trim_end().ends_with('{')
+                || previous.trim_end().ends_with('(')
+                || previous.trim_end().ends_with('[');
+            let same_block = previous.trim().is_empty()
+                || previous.trim_start().starts_with("///")
+                || previous.trim_start().starts_with("//!")
+                || previous.trim_start().starts_with("#[")
+                || previous.trim_start().starts_with("#![")
+                || opened_here;
 
             if !same_block {
-                self.fail(
-                    path,
-                    index + 1,
-                    "put a blank line before this top-level doc comment",
-                );
+                self.fail(path, index + 1, "put a blank line before this doc comment");
             }
         }
     }
@@ -359,24 +360,38 @@ fn max_brace_depth(stream: TokenStream) -> usize {
 mod tests {
     use super::*;
 
-    #[test]
-    fn doc_comment_spacing_flags_a_new_top_level_item() {
+    fn spacing_failures(text: &str) -> Vec<String> {
         let mut check = Check::default();
-        let text = "const FIRST: u32 = 1;\n/// Second.\nconst SECOND: u32 = 2;\n";
-
         check.doc_comment_spacing(Path::new("sample.rs"), text);
 
-        assert_eq!(check.failures.len(), 1);
-        assert!(check.failures[0].contains("blank line"));
+        check.failures
     }
 
     #[test]
-    fn doc_comment_spacing_allows_groups_and_attributes() {
-        let mut check = Check::default();
-        let text = "const FIRST: u32 = 1;\n\n/// Second.\nconst SECOND: u32 = 2;\n\n#[derive(Debug)]\n/// Third.\nstruct Third;\n";
+    fn doc_comment_spacing_flags_a_new_top_level_item() {
+        let text = "const FIRST: u32 = 1;\n/// Second.\nconst SECOND: u32 = 2;\n";
 
-        check.doc_comment_spacing(Path::new("sample.rs"), text);
+        assert_eq!(spacing_failures(text).len(), 1);
+    }
 
-        assert!(check.failures.is_empty());
+    #[test]
+    fn doc_comment_spacing_flags_a_struct_field() {
+        let text = "struct Sample {\n    first: u32,\n    /// Second.\n    second: u32,\n}\n";
+
+        assert_eq!(spacing_failures(text).len(), 1);
+    }
+
+    #[test]
+    fn doc_comment_spacing_flags_an_enum_variant() {
+        let text = "enum Sample {\n    First,\n    /// Second.\n    Second,\n}\n";
+
+        assert_eq!(spacing_failures(text).len(), 1);
+    }
+
+    #[test]
+    fn doc_comment_spacing_allows_groups_attributes_and_openers() {
+        let text = "const FIRST: u32 = 1;\n\n/// Second.\nconst SECOND: u32 = 2;\n\n#[derive(Debug)]\n/// Third.\nstruct Third;\n\nstruct Sample {\n    /// First.\n    first: u32,\n\n    /// Second.\n    second: u32,\n}\n";
+
+        assert!(spacing_failures(text).is_empty());
     }
 }

@@ -2,12 +2,16 @@
 pub(crate) struct FileSpec {
     /// Lower-case folder path.
     pub(crate) folder: String,
+
     /// Lower-case root file name.
     pub(crate) name: String,
+
     /// Uncompressed contents.
     pub(crate) data: Vec<u8>,
+
     /// Whether this file is compressed.
     pub(crate) compressed: bool,
+
     /// Write a hash that does not match the name.
     pub(crate) corrupt_hash: bool,
 }
@@ -16,16 +20,22 @@ pub(crate) struct FileSpec {
 pub(crate) struct ArchiveSpec {
     /// Container version.
     pub(crate) version: u32,
+
     /// Include folder names.
     pub(crate) folder_names: bool,
+
     /// Include file names.
     pub(crate) file_names: bool,
+
     /// Compress files by default.
     pub(crate) compress_default: bool,
+
     /// Prefix data blocks with the full path.
     pub(crate) embedded_names: bool,
+
     /// Mark the archive as Xbox 360.
     pub(crate) xbox: bool,
+
     /// Files in insertion order.
     pub(crate) files: Vec<FileSpec>,
 }

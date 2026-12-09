@@ -49,10 +49,13 @@ const RESERVED_WORDS: usize = 11;
 pub struct Masks {
     /// Red channel mask.
     pub red: u32,
+
     /// Green channel mask.
     pub green: u32,
+
     /// Blue channel mask.
     pub blue: u32,
+
     /// Alpha channel mask; zero for layouts without alpha.
     pub alpha: u32,
 }
