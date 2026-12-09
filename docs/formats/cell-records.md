@@ -66,7 +66,7 @@ The group header is 24 bytes and the record header is 24 bytes. A group label is
 - `BTXT` / `ATXT`: 8-byte headers of `LTEX` FormID, quadrant byte, one unused byte, layer int16. `BTXT` is the base layer, `ATXT` an alpha layer.
 - `VTXT`: an array of 8-byte entries: position uint16, two unused bytes, opacity float32. The engine divides opacity by 100 when it is above 1.0. Skip until alpha layers are in scope.
 
-`REFR` / `DATA` is 24 bytes: three floats of position and three floats of rotation. `XSCL` is one float. `XESP` is a FormID, a flags byte and three unused bytes.
+`REFR` / `DATA` is 24 bytes: three floats of position and three floats of rotation, in radians. The original composes the rotation with `FromEulerAnglesZXY(z, x, y)`: Z * X * Y order with clockwise axis matrices. Apply that before the shared Z-up to Y-up axis seam. `XSCL` is one float. `XESP` is a FormID, a flags byte and three unused bytes.
 
 `LTEX` / `TNAM` is a FormID of the texture set. `TXST` / `TX00` to `TX05` are strings. `STAT` / `MODL` is a string.
 
