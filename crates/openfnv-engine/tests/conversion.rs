@@ -2,6 +2,8 @@
 
 mod support;
 
+use bevy::image::{ImageAddressMode, ImageSampler};
+use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use openfnv_engine::{AssetConversion, LandscapeTextures, TextureUse, image_from_dds};
@@ -135,6 +137,20 @@ fn dds_slots_choose_srgb_or_linear() {
 }
 
 #[test]
+fn dds_images_repeat_uvs() {
+    let image = synthetic_image();
+
+    let converted = image_from_dds(&image, TextureUse::Colour).expect("image converts");
+    let ImageSampler::Descriptor(descriptor) = converted.sampler else {
+        panic!("DDS images should set an explicit sampler");
+    };
+
+    assert_eq!(descriptor.address_mode_u, ImageAddressMode::Repeat);
+    assert_eq!(descriptor.address_mode_v, ImageAddressMode::Repeat);
+    assert_eq!(descriptor.address_mode_w, ImageAddressMode::Repeat);
+}
+
+#[test]
 fn terrain_builds_four_quadrants_and_shares_textures() {
     let data = TempData::new();
     data.write(TERRAIN_TEXTURE, &checker_dds(16));
@@ -172,6 +188,15 @@ fn terrain_builds_four_quadrants_and_shares_textures() {
         mesh.indices().expect("quadrant has indices").len(),
         QUADRANT_INDICES
     );
+
+    let uvs = mesh
+        .attribute(Mesh::ATTRIBUTE_UV_0)
+        .expect("quadrant has uvs");
+    let VertexAttributeValues::Float32x2(values) = uvs else {
+        panic!("quadrant uvs should be two floats");
+    };
+    let max = values.iter().flatten().copied().fold(f32::MIN, f32::max);
+    assert!(max > 1.0, "landscape uvs should tile, max was {max}");
 }
 
 fn two_references(

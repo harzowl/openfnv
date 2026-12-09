@@ -1,6 +1,7 @@
 //! DDS images to Bevy images with slot-aware colour spaces.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use openfnv_formats::asset::{AssetPath, AssetSource};
@@ -125,6 +126,15 @@ pub fn image_from_dds(image: &DdsImage, use_kind: TextureUse) -> Option<Image> {
     );
     converted.data = Some(data);
     converted.texture_descriptor.mip_level_count = u32::try_from(levels.len()).ok()?;
+
+    // NIF UVs routinely leave [0, 1] and expect tiling; the engine default
+    // clamps, which smears the edge texels across the surface.
+    converted.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        address_mode_w: ImageAddressMode::Repeat,
+        ..ImageSamplerDescriptor::linear()
+    });
 
     Some(converted)
 }
