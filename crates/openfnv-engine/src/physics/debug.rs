@@ -1,9 +1,9 @@
-//! Collider AABB gizmos for the `F3` debug view.
+//! Collider wireframes for the `F3` debug view.
 
-use bevy::math::bounding::Aabb3d;
 use bevy::prelude::*;
+use rapier3d::prelude::{Aabb, Pose};
 
-use super::GamePhysics;
+use super::{CollisionLayer, GamePhysics};
 use crate::render::DebugToggles;
 
 /// Wireframe colour for static collider bounds.
@@ -14,15 +14,60 @@ pub(super) fn collider_gizmos_enabled(toggles: Res<DebugToggles>) -> bool {
     toggles.collider_gizmos
 }
 
-/// Draws one AABB per collider in world space.
+/// Draws one oriented box per static-world collider.
+///
+/// The local AABB is transformed by the collider's world pose so the box
+/// follows the object's rotation on every axis. The player layer is skipped.
 pub(super) fn draw_collider_aabbs(physics: Res<GamePhysics>, mut gizmos: Gizmos) {
     for (_, collider) in physics.world.colliders.iter() {
-        let bounds = collider.compute_aabb();
-        let aabb = Aabb3d::from_min_max(
-            Vec3A::new(bounds.mins.x, bounds.mins.y, bounds.mins.z),
-            Vec3A::new(bounds.maxs.x, bounds.maxs.y, bounds.maxs.z),
+        if collider.collision_groups().memberships != CollisionLayer::World.membership() {
+            continue;
+        }
+
+        let local = collider.shape().compute_aabb(&Pose::IDENTITY);
+        let transform = oriented_box(local, collider.position());
+
+        gizmos.cube(transform, COLLIDER_GIZMO_COLOR);
+    }
+}
+
+fn oriented_box(local: Aabb, pose: &Pose) -> Transform {
+    let half = (local.maxs - local.mins) * 0.5;
+    let local_center = (local.mins + local.maxs) * 0.5;
+    let center = pose.transform_point(local_center);
+    let rotation = pose.rotation;
+
+    Transform {
+        translation: Vec3::new(center.x, center.y, center.z),
+        rotation: Quat::from_xyzw(rotation.x, rotation.y, rotation.z, rotation.w),
+        scale: Vec3::new(half.x * 2.0, half.y * 2.0, half.z * 2.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rapier3d::prelude::{Rotation, Vector};
+
+    #[test]
+    fn oriented_box_follows_the_collider_rotation() {
+        let local = Aabb {
+            mins: Vector::new(0.0, 0.0, 0.0),
+            maxs: Vector::new(2.0, 2.0, 2.0),
+        };
+        let quarter = std::f32::consts::FRAC_PI_4;
+        let pose = Pose::from_parts(
+            Vector::new(10.0, 20.0, 30.0),
+            Rotation::from_xyzw(0.0, 0.0, quarter.sin(), quarter.cos()),
         );
 
-        gizmos.aabb_3d(aabb, Transform::IDENTITY, COLLIDER_GIZMO_COLOR);
+        let transform = oriented_box(local, &pose);
+
+        // The local centre (1, 1, 1) rotates 90 degrees about Z to (-1, 1, 1).
+        assert!((transform.translation.x - 9.0).abs() < 1.0e-4);
+        assert!((transform.translation.y - 21.0).abs() < 1.0e-4);
+        assert!((transform.translation.z - 31.0).abs() < 1.0e-4);
+        assert!((transform.scale - Vec3::splat(2.0)).length() < 1.0e-4);
+        assert!((transform.rotation.z - quarter.sin()).abs() < 1.0e-4);
     }
 }
