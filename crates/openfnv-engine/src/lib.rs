@@ -7,12 +7,16 @@ use std::path::PathBuf;
 use bevy::prelude::*;
 
 pub mod convert;
+mod physics;
 mod render;
 
 pub use convert::{
     AssetConversion, AssetSourceResource, ConversionPlugin, ConvertedEntity, ConvertedMaterial,
     ConvertedMesh, ConvertedNif, ConvertedQuadrant, ConvertedTerrain, LandscapeTextures,
     SurfaceState, TextureUse, image_from_dds, to_bevy, to_bevy_transform,
+};
+pub use physics::{
+    CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig, PhysicsPlugin, terrain_collider,
 };
 pub use render::{DebugToggles, RenderShellPlugin};
 

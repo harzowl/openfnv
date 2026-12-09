@@ -42,6 +42,7 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
         openfnv_engine::EnginePlugin,
         openfnv_game::GamePlugin,
         openfnv_engine::RenderShellPlugin,
+        openfnv_engine::PhysicsPlugin,
     ));
     app.insert_resource(openfnv_engine::DataDirectory {
         path: config.data_dir,
