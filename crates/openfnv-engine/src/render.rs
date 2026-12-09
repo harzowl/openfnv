@@ -10,6 +10,9 @@ use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 
 use crate::physics::GamePhysics;
 
+mod screenshot;
+use screenshot::screenshot_on_f12;
+
 /// The initial window title.
 const WINDOW_TITLE: &str = "openfnv";
 /// The initial window width in physical pixels.
@@ -128,7 +131,12 @@ impl Plugin for RenderShellPlugin {
         .add_systems(Startup, (setup_scene, spawn_overlay))
         .add_systems(
             Update,
-            (toggle_debug_views, sync_overlay_visibility, refresh_overlay),
+            (
+                toggle_debug_views,
+                sync_overlay_visibility,
+                refresh_overlay,
+                screenshot_on_f12,
+            ),
         );
     }
 }

@@ -44,6 +44,7 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "bevy_ui",
     "bevy_ui_render",
     "default_font",
+    "png",
     "x11",
     "wayland",
 ] }
