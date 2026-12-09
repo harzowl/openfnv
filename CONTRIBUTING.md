@@ -63,10 +63,10 @@ Two copies drift. One source cannot.
 
 Docs are written for someone who wants to do a thing.
 
-- Say it once. Do not restate the previous sentence or summarize the paragraph.
-- Cut words that do not change the meaning: simply, just, actually, optional.
+- No filler sentences. If a sentence can go without losing information, delete it.
+- Say it once. Do not restate the previous sentence.
 - Prefer concrete nouns and verbs. "The flake pins Rust 1.95" beats "The flake is a nice way to get Rust".
-- One idea per sentence. If a sentence can go without losing information, delete it.
+- One idea per sentence.
 - No filler openers: "It's worth noting", "In other words", "Note that".
 
 ## Hooks
