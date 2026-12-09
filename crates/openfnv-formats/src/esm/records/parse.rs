@@ -59,11 +59,24 @@ impl<'a> RecordData<'a> {
             .fields
             .u32(Signature::DATA)?
             .map_or(LandscapeData::default(), LandscapeData::from_raw);
-        let base_textures = self
-            .fields
-            .all(Signature::BTXT)
-            .map(landscape_layer)
-            .collect::<Result<Vec<_>>>()?;
+        let mut base_textures = Vec::new();
+        let mut alpha_layers: Vec<LandscapeAlphaLayer> = Vec::new();
+
+        for field in self.fields.iter() {
+            match field.signature {
+                Signature::BTXT => base_textures.push(landscape_layer(field)?),
+                Signature::ATXT => alpha_layers.push(LandscapeAlphaLayer {
+                    texture: landscape_layer(field)?,
+                    vertex_weights: None,
+                }),
+                Signature::VTXT => {
+                    if let Some(layer) = alpha_layers.last_mut() {
+                        append_weights(layer, field);
+                    }
+                }
+                _ => {}
+            }
+        }
 
         Ok(Landscape {
             form_id: self.form_id,
@@ -71,7 +84,9 @@ impl<'a> RecordData<'a> {
             data,
             vertex_heights: self.first_bytes(Signature::VHGT),
             vertex_normals: self.first_bytes(Signature::VNML),
+            vertex_colors: self.first_bytes(Signature::VCLR),
             base_textures,
+            alpha_layers,
         })
     }
 
@@ -242,4 +257,13 @@ fn landscape_layer(field: &RawSubrecord<'_>) -> Result<LandscapeLayer> {
         quadrant: field.u8_at(4)?,
         layer: field.i16_at(6)?,
     })
+}
+
+/// Appends a `VTXT` payload to the alpha layer it follows.
+fn append_weights(layer: &mut LandscapeAlphaLayer, field: &RawSubrecord<'_>) {
+    if let Some(raw) = &mut layer.vertex_weights {
+        raw.extend_from_slice(field.data);
+    } else {
+        layer.vertex_weights = Some(field.data.to_vec());
+    }
 }
