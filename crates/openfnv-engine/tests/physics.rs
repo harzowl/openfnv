@@ -30,6 +30,8 @@ const TIMESTEP_TOLERANCE: f32 = 1.0e-6;
 
 /// A body-level Havok layer number that passes the static world filter.
 const WORLD_LAYER: u32 = 1;
+/// Game units per Havok unit for NIF collision dimensions and offsets.
+const HAVOK_SCALE: f32 = 7.0;
 
 #[test]
 fn terrain_heightfield_matches_the_cell_grid() {
@@ -116,9 +118,12 @@ fn nif_transforms_use_the_render_axis_seam() {
     let collider = &physics.world.colliders[handles[0]];
     let parent = collider.parent().expect("collider belongs to a fixed body");
     let body = &physics.world.bodies[parent];
-    let expected = to_bevy_transform(transform).translation;
+    let expected = to_bevy_transform(transform).translation * HAVOK_SCALE;
 
-    assert_eq!(body.translation(), Vector::new(1.0, 3.0, -2.0) * 100.0);
+    assert_eq!(
+        body.translation(),
+        Vector::new(1.0, 3.0, -2.0) * 100.0 * HAVOK_SCALE
+    );
     assert_eq!(
         body.translation(),
         Vector::new(expected.x, expected.y, expected.z)
@@ -145,7 +150,10 @@ fn compound_parts_keep_their_local_transforms() {
     let (physics, handles) = add_nif(&collision);
     let collider = &physics.world.colliders[handles[0]];
 
-    assert_eq!(collider.translation(), Vector::new(1.0, 3.0, -2.0));
+    assert_eq!(
+        collider.translation(),
+        Vector::new(1.0, 3.0, -2.0) * HAVOK_SCALE
+    );
 }
 
 #[test]

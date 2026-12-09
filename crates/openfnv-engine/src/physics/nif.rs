@@ -13,6 +13,11 @@ use crate::convert::{to_bevy, to_bevy_transform};
 
 /// Factor that turns a length or endpoint sum into a half length or midpoint.
 const HALF: f32 = 0.5;
+/// Game units per Havok unit for collision translation and shape sizes.
+///
+/// Render NIF geometry is authored in game units, but the Havok collision
+/// body offsets and shape dimensions are in Havok units.
+const HAVOK_SCALE: f32 = 7.0;
 
 /// One flattened collider shape and its transform relative to its body.
 struct ShapePart<'a> {
@@ -49,9 +54,13 @@ pub(super) fn insert_body(
     placement: Transform,
 ) -> Vec<ColliderHandle> {
     // The render conversion and this path share the same axis seam and
-    // transform helper; the body keeps the converted rotation, while scale is
-    // baked into the geometry because Rapier bodies have no scale.
-    let world = placement.mul_transform(to_bevy_transform(body.transform));
+    // transform helper. The body keeps the converted rotation; Havok
+    // translation and shape sizes are converted to game units here, and the
+    // scale is baked into the geometry because Rapier bodies have no scale.
+    let mut body_transform = to_bevy_transform(body.transform);
+    body_transform.translation *= HAVOK_SCALE;
+    let mut world = placement.mul_transform(body_transform);
+    world.scale = placement.scale * HAVOK_SCALE;
     let mut parts = Vec::new();
     collect_parts(&body.shape, Transform::IDENTITY, body.filter, &mut parts);
     let builders: Vec<ColliderBuilder> = parts
@@ -301,4 +310,49 @@ fn rapier_point(value: Vec3) -> Vector {
 /// Converts a Bevy rotation into Rapier's rotation type.
 fn rapier_rotation(value: Quat) -> Rotation {
     Rotation::from_xyzw(value.x, value.y, value.z, value.w)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::physics::PhysicsConfig;
+    use openfnv_formats::nif::{BlockId, CollisionMotion, NifCollision, Transform as NifTransform};
+
+    #[test]
+    fn havok_units_are_scaled_to_game_units() {
+        let body = CollisionBody {
+            collision_object: BlockId::from_raw(0),
+            body: BlockId::from_raw(1),
+            target: None,
+            transform: NifTransform {
+                translation: NifVector3::new(0.0, 0.0, 1.0),
+                ..NifTransform::IDENTITY
+            },
+            shape: CollisionShape::Cuboid {
+                half_extents: NifVector3::new(1.0, 1.0, 1.0),
+            },
+            filter: CollisionFilter::from_raw(1),
+            motion: CollisionMotion::Fixed,
+            mass: 0.0,
+            friction: 0.5,
+            restitution: 0.1,
+        };
+        let collision = NifCollision {
+            bodies: vec![body],
+            warnings: Vec::new(),
+        };
+        let mut physics = GamePhysics::new(&PhysicsConfig::default());
+        let handles = physics.add_nif_collision(&collision, Transform::IDENTITY);
+
+        assert_eq!(handles.len(), 1);
+        let collider = physics.world.colliders.get(handles[0]).expect("collider");
+        let aabb = collider.compute_aabb();
+        let extent = aabb.maxs - aabb.mins;
+        let centre = (aabb.mins + aabb.maxs) * 0.5;
+
+        assert!((extent.x - 14.0).abs() < 1.0e-3);
+        assert!((extent.y - 14.0).abs() < 1.0e-3);
+        assert!((extent.z - 14.0).abs() < 1.0e-3);
+        assert!((centre.y - 7.0).abs() < 1.0e-3);
+    }
 }
