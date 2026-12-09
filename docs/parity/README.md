@@ -37,7 +37,8 @@ Use one of these on every claim that matters:
 
 - [Acceptance](acceptance.md) — oracle, scenarios, comparisons and tolerances.
 - [Runtime](runtime.md) — bootstrap, main loop, schedules, determinism and timers.
-- Data and formats — pending Phase 1.
+- [Settings and localisation](settings-localisation.md) — INIs, presets, registry, plugin activation, GMST and the shipped-language surface.
+- Data and formats — other pages pending Phase 1.
 - World and streaming — pending Phase 1.
 - Rendering and effects — pending Phase 2.
 - Physics and collision — pending Phase 2.
