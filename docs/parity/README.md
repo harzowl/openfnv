@@ -4,11 +4,13 @@ The shared index and source ledger for the Fallout: New Vegas parity effort. The
 
 This folder records facts and settled decisions. It is not a scratch pad and not a second issue tracker.
 
+OpenFNV is a clean-room implementation. The local decompilation only shortens the search for a solution: it is a hint for what to investigate, never the solution itself. We design and write independent code.
+
 ## Source hierarchy
 
 1. **Original game observation** — the oracle. Behaviour, state, timing, images and audio from the retail game win over any reconstruction.
 2. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
-3. **Local decompilation reference** — an information aid for finding how something was done. Treat it as a lead, not authority. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
+3. **Local decompilation reference** — a hint that can shorten the search for how something was done. Treat it as a lead, not authority and not a solution. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
 4. **Hypothesis** — a stated guess that still needs a source or an oracle check.
 
 ## Provenance tags
@@ -22,7 +24,7 @@ Use one of these on every claim that matters:
 
 ## Rules
 
-- Never copy another implementation's code, identifiers, comments, structure or assets. Read decompilation and sibling projects for behaviour leads only.
+- This is a clean-room implementation: never copy another implementation's code, identifiers, comments, structure or assets. Read decompilation and sibling projects for behaviour hints only, then write an independent solution.
 - No original assets, copied code, decompiler identifiers in product code, absolute reference paths or retail data paths. Research notes may cite relative unit/function names to locate a lead; those names never enter product code.
 - One home per fact. Link instead of copying.
 - Parity beats convenience. Do not record an invented fallback, neutral colour or placement change as accepted behaviour.
