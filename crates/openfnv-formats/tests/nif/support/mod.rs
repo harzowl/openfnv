@@ -1,11 +1,18 @@
 //! Synthetic NIF header and object builders shared by the tests.
 
+mod collision;
 mod mesh;
 mod properties;
 
+pub use collision::{
+    BodyFixture, add_collision_object, add_inactive_collision_object, add_phantom_object,
+    body_body, box_shape_body, capsule_shape_body, convex_list_shape_body, convex_vertices_body,
+    cylinder_shape_body, list_shape_body, mopp_body, packed_data_body, packed_shape_body,
+    sphere_shape_body, strip_shape_body, transform_shape_body,
+};
 pub use mesh::{
     add_shape, add_shape_data, add_shape_using_data, add_strip_shape, bare_triangle_fixture,
-    quad_fixture, square_fixture, triangle_fixture,
+    quad_fixture, square_fixture, strip_data_body, triangle_fixture,
 };
 pub use properties::{
     alpha_body, material_property_body, no_lighting_body, shader_pp_body, source_texture_body,

@@ -3,13 +3,15 @@
 //! The reader has three layers. [`BlockTable`] keeps the header tables and the
 //! raw body of every block, including collision bodies that it does not parse.
 //! The scene builder turns the supported render blocks into a Bevy-free
-//! [`NifScene`]. [`NifFile`] wires both together and keeps the table reachable.
+//! [`NifScene`]. [`collision`] reads the static collision chain from the same
+//! raw bodies. [`NifFile`] wires them together and keeps the table reachable.
 //!
 //! Version checks happen before any block body is read. Unknown block types and
 //! reference damage become [`NifWarning`]s; malformed structure returns a
 //! [`NifError`] with a byte offset.
 
 mod block;
+pub mod collision;
 mod error;
 mod header;
 mod math;
@@ -20,6 +22,10 @@ mod types;
 
 pub use block::{
     BlockType, MaterialKind, NodeKind, ShapeDataKind, ShapeKind, StateKind, TextureKind,
+};
+pub use collision::{
+    CollisionBody, CollisionFilter, CollisionMotion, CollisionPart, CollisionShape,
+    CollisionWarning, NifCollision, SkipReason, Triangle,
 };
 pub use error::{NifError, NifWarning, Result};
 pub use header::NifHeader;
@@ -71,5 +77,10 @@ impl NifFile {
     #[must_use]
     pub const fn scene(&self) -> &NifScene {
         &self.scene
+    }
+
+    /// Parses the static collision chain from the table and scene.
+    pub fn collision(&self) -> Result<NifCollision> {
+        NifCollision::parse(&self.table, &self.scene)
     }
 }
