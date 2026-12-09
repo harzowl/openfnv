@@ -1,0 +1,53 @@
+# Parity knowledge base
+
+The shared index and source ledger for the Fallout: New Vegas parity effort. The map is **Fallout: New Vegas full parity plan** (#167); its phases and decision tickets live on the issue tracker.
+
+This folder records facts and settled decisions. It is not a scratch pad and not a second issue tracker.
+
+OpenFNV is a clean-room implementation. The local decompilation only shortens the search for a solution: it is a hint for what to investigate, never the solution itself. We design and write independent code.
+
+## Source hierarchy
+
+1. **Original game observation** — the oracle. Behaviour, state, timing, images and audio from the retail game win over any reconstruction.
+2. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
+3. **Local decompilation reference** — a hint that shortens the search. It may be consulted for game-data facts such as form types, FormIDs and record relationships, and for behaviour leads to verify. It is not authority, not a solution, and not implementation guidance. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
+4. **Hypothesis** — a stated guess that still needs a source or an oracle check.
+
+## Provenance tags
+
+Use one of these on every claim that matters:
+
+- `[documented]` — owned by a public format/API/editor source.
+- `[observed]` — reproduced in the original game.
+- `[decomp]` — a lead from the local decompilation reference; not yet confirmed by the oracle or public docs.
+- `[hypothesis]` — unverified and tracked.
+
+## Rules
+
+- This is a clean-room implementation: never copy another implementation's code, decompiler-generated code identifiers, comments, structure or assets.
+- Allowed decompilation use: look up game-data facts such as form types, FormIDs, signatures and record relationships, and find behaviour leads to verify.
+- Not allowed: use decompilation as implementation guidance, design, acceptance evidence, or a source of code or structure. Write independent code.
+- No original assets, copied code, decompiler identifiers in product code, absolute reference paths or retail data paths. Research notes may cite relative unit/function names to locate a lead; those names never enter product code.
+- One home per fact. Link instead of copying.
+- Parity beats convenience. Do not record an invented fallback, neutral colour or placement change as accepted behaviour.
+- A missing fact is a gap, not a licence to guess.
+- Update the index and the owning page when a ticket resolves.
+
+## Index
+
+- [Acceptance](acceptance.md) — oracle, scenarios, comparisons and tolerances.
+- [Runtime](runtime.md) — bootstrap, main loop, schedules, determinism and timers.
+- Data and formats — pending Phase 1.
+- World and streaming — pending Phase 1.
+- Rendering and effects — pending Phase 2.
+- Physics and collision — pending Phase 2.
+- Actors and animation — pending Phase 2.
+- AI and navmesh — pending Phase 2.
+- Combat and magic — pending Phase 3.
+- Items and crafting — pending Phase 3.
+- Quests, dialogue and conditions — pending Phase 3.
+- Scripting and console — pending Phase 3.
+- UI and input — pending Phase 3.
+- Audio and voice — pending Phase 3.
+- Save model — pending Phase 4.
+- Platform and performance — pending Phase 4.
