@@ -92,8 +92,14 @@ const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 /// Debug overlay text colour.
 const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
 
+/// Degrees in one full rotation.
+const DEGREES_PER_TURN: f32 = 360.0;
+
+/// Angles below this magnitude display as zero instead of negative zero.
+const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
+
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  cell --  colliders 0";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0";
 
 /// Control hints shown while the F4 overlay is visible.
 const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
@@ -327,6 +333,55 @@ struct OverlayWorld<'w> {
     cell: Option<Res<'w, CellOverlay>>,
 }
 
+/// The two view angles the player can change, in degrees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ViewAngles {
+    /// Yaw around world Y, normalized to `0..360`.
+    yaw: f32,
+
+    /// Pitch around the local X axis.
+    pitch: f32,
+}
+
+impl ViewAngles {
+    /// Extracts yaw and pitch from a camera rotation, ignoring roll.
+    fn from_rotation(rotation: Quat) -> Self {
+        let (yaw, pitch, _roll) = rotation.to_euler(EulerRot::YXZ);
+
+        Self {
+            yaw: yaw.to_degrees().rem_euclid(DEGREES_PER_TURN),
+            pitch: clean_angle(pitch.to_degrees()),
+        }
+    }
+}
+
+/// Converts a near-zero angle to positive zero for display.
+fn clean_angle(degrees: f32) -> f32 {
+    if degrees.abs() < ANGLE_ZERO_EPSILON_DEGREES {
+        0.0
+    } else {
+        degrees
+    }
+}
+
+/// Formats the F4 overlay text.
+fn overlay_label(
+    fps: f64,
+    position: Vec3,
+    rotation: Quat,
+    cell: &str,
+    colliders: usize,
+    vsync: bool,
+) -> String {
+    let angles = ViewAngles::from_rotation(rotation);
+    let vsync = if vsync { "on" } else { "off" };
+
+    format!(
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  vsync {vsync}\n{OVERLAY_HINTS}",
+        position.x, position.y, position.z, angles.yaw, angles.pitch
+    )
+}
+
 fn refresh_overlay(
     time: Res<Time>,
     diagnostics: Res<DiagnosticsStore>,
@@ -362,15 +417,10 @@ fn refresh_overlay(
     let fps = diagnostics
         .get(&FrameTimeDiagnosticsPlugin::FPS)
         .and_then(|diagnostic| diagnostic.smoothed());
-    let vsync = if toggles.vsync { "on" } else { "off" };
+    let rotation = camera.rotation();
     let label = fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
-        |fps| {
-            format!(
-                "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  cell {cell}  colliders {colliders}  vsync {vsync}\n{OVERLAY_HINTS}",
-                position.x, position.y, position.z
-            )
-        },
+        |fps| overlay_label(fps, position, rotation, cell, colliders, toggles.vsync),
     );
 
     for mut text in &mut text {
@@ -395,3 +445,6 @@ impl Default for OverlayRefresh {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
