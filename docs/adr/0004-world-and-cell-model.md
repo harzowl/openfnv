@@ -6,7 +6,7 @@ Accepted.
 
 ## Context
 
-The slice loads one exterior cell. The renderer, physics, and cell loader all need the same units, origin, and terrain alignment, or objects float and seams split.
+The slice loads a 5x5 ring of exterior cells around the target. The renderer, physics, and cell loader all need the same units, origin, and terrain alignment, or objects float and seams split.
 
 The format docs fix the numbers: 4096 units per cell, a 33x33 height grid at 128-unit spacing, and Z-up Gamebryo coordinates.
 
@@ -30,9 +30,9 @@ The next slices grow to a ring of loaded cells. The types and the index have to 
 - Exterior reference positions are absolute world coordinates. Interior reference positions are cell-local. The loader normalises both to `WorldPosition` in the cell's space; the slice only sees exterior.
 - `WorldGrid` indexes `CellCoord -> CellId` per worldspace, built once. Lookup is O(1); there is no per-frame scan.
 - Terrain sample `(0,0)` is the cell's south-west corner. Samples are 128 units apart, 33x33, and the last row and column are shared with the neighbour. Height is `trunc(base + cumulative delta) * 8`. Terrain vertices are cell-local; the entity is placed at the cell origin.
-- The slice loads one cell with `CellLoader::load`, once. No streaming, no distant terrain, and no unload during play.
-- Later, the loaded set is the 5x5 exterior ring around the player, matching the original's default `uGridsToLoad=5`. It changes only when the player crosses a cell boundary. `LoadedCells` handles add and remove; persistent references are handled separately. The same types carry it.
+- The loader loads the 5x5 exterior ring around the target cell once, matching the original's default `uGridsToLoad=5`. Each cell contributes its `LAND` terrain and its static references. The coordinate set is bounded; no unload during play.
+- Moving the ring with the player is future work. It changes only when the player crosses a cell boundary; `LoadedCells` handles add and remove, and persistent references are handled separately. The same types carry it.
 
 ## Consequences
 
-One unit system, one origin rule, and one conversion point. Cell lookups are O(1). The slice uses a one-cell set; growing to a 5x5 ring is a policy change, not a new model.
+One unit system, one origin rule, and one conversion point. Cell lookups are O(1). The 5x5 ring is a bounded set; moving it with the player is a policy change, not a new model.

@@ -65,8 +65,69 @@ pub(crate) fn find_cell(
     target: &CellTarget,
     worldspace: Option<&Worldspace>,
 ) -> Result<Option<LocatedCell>, FormatError> {
-    let anchors = worldspace.and_then(|worldspace| world_child_groups(plugin, worldspace.form_id));
+    let mut selected = None;
     let mut grid_match = None;
+
+    visit_cells(plugin, worldspace, |located| {
+        if located.editor_id.as_deref() == Some(target.cell.as_str()) {
+            selected = Some(located);
+
+            return true;
+        }
+
+        if target.is_default() && located.coord == CellCoord::TARGET {
+            grid_match = Some(located);
+        }
+
+        false
+    })?;
+
+    if selected.is_some() {
+        return Ok(selected);
+    }
+
+    if grid_match.is_some() {
+        return Ok(grid_match);
+    }
+
+    if !target.is_default() {
+        return Ok(None);
+    }
+
+    fallback_cell(plugin)
+}
+
+/// Finds an exterior cell at one grid coordinate in a worldspace.
+///
+/// Cells outside the worldspace's child groups, interior cells, and cells with
+/// no grid are skipped. A missing coordinate is not an error.
+pub(crate) fn find_cell_at(
+    plugin: &Plugin,
+    worldspace: Option<&Worldspace>,
+    coord: CellCoord,
+) -> Result<Option<LocatedCell>, FormatError> {
+    let mut selected = None;
+
+    visit_cells(plugin, worldspace, |located| {
+        if located.coord == coord {
+            selected = Some(located);
+
+            return true;
+        }
+
+        false
+    })?;
+
+    Ok(selected)
+}
+
+/// Visits exterior cells under a worldspace, stopping when `visit` returns true.
+fn visit_cells(
+    plugin: &Plugin,
+    worldspace: Option<&Worldspace>,
+    mut visit: impl FnMut(LocatedCell) -> bool,
+) -> Result<(), FormatError> {
+    let anchors = worldspace.and_then(|worldspace| world_child_groups(plugin, worldspace.form_id));
 
     for info in plugin
         .records()
@@ -87,26 +148,13 @@ pub(crate) fn find_cell(
         let Some(grid) = cell.grid else {
             continue;
         };
-        let coord = CellCoord::new(grid.x, grid.y);
 
-        if cell.editor_id.as_deref() == Some(target.cell.as_str()) {
-            return Ok(Some(located(cell, coord)));
-        }
-
-        if target.is_default() && coord == CellCoord::TARGET {
-            grid_match = Some(located(cell, coord));
+        if visit(located(cell, CellCoord::new(grid.x, grid.y))) {
+            return Ok(());
         }
     }
 
-    if grid_match.is_some() {
-        return Ok(grid_match);
-    }
-
-    if !target.is_default() {
-        return Ok(None);
-    }
-
-    fallback_cell(plugin)
+    Ok(())
 }
 
 /// Returns the records under a cell's persistent, temporary, and child groups.
