@@ -41,10 +41,10 @@ Use one of these on every claim that matters:
 - [Formats and DLC](formats-dlc.md) — records, archives, load order, asset formats and official content mounting.
 - [World and streaming](world.md) — grid, reference lifetime, terrain seams, LOD, canopy, water, weather, sky and regions.
 - [Content inventory](content-inventory.md) — base-game and DLC content counts and verification matrix.
-- Rendering and effects — pending Phase 2.
-- Physics and collision — pending Phase 2.
-- Actors and animation — pending Phase 2.
-- AI and navmesh — pending Phase 2.
+- [Rendering and effects](rendering.md) — scene graph, materials, shaders, image spaces, decals, particles, shadows, SpeedTree, FaceGen, water, sky, LOD and post-processing.
+- [Physics and collision](physics.md) — Havok shapes and layers, character control, projectiles, explosions, raycasts, islands and the Rapier mapping.
+- [Actors and animation](actors-animation.md) — actor state, actor values, process levels, skeletons, locomotion, idles, furniture, first person, FaceGen, head tracking and death/ragdoll.
+- [AI and navmesh](ai-navmesh.md) — packages and selection, detection, combat, navmesh records, path building and process ordering.
 - Combat and magic — pending Phase 3.
 - Items and crafting — pending Phase 3.
 - Quests, dialogue and conditions — pending Phase 3.
