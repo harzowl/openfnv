@@ -7,8 +7,8 @@ This folder records facts and settled decisions. It is not a scratch pad and not
 ## Source hierarchy
 
 1. **Original game observation** — the oracle. Behaviour, state, timing, images and audio from the retail game win over any reconstruction.
-2. **Local decompilation reference** — primary source for engine and gameplay behaviour. Cite units and functions by relative names. Never commit its absolute path, copied code or generated names as facts.
-3. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
+2. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
+3. **Local decompilation reference** — an information aid for finding how something was done. Treat it as a lead, not authority. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
 4. **NVForever** — secondary implementation observation only. It is buggy and contains non-original features. Never copy its workarounds.
 5. **Hypothesis** — a stated guess that still needs a source or an oracle check.
 
@@ -24,6 +24,7 @@ Use one of these on every claim that matters:
 
 ## Rules
 
+- Never copy another implementation's code, identifiers, comments, structure or assets. Read decompilation and sibling projects for behaviour leads only.
 - No original assets, copied code, decompiler identifiers, absolute reference paths or retail data paths.
 - One home per fact. Link instead of copying.
 - Parity beats convenience. Do not record an invented fallback, neutral colour or placement change as accepted behaviour.
