@@ -8,6 +8,8 @@ No retail runtime trace or animation capture was made for this page. Ordering, t
 
 Record layouts live in [Formats and DLC](formats-dlc.md) and [docs/formats/](../formats/). The cell, reference lifetime and reset rules live in [World](world.md). Frame order and process-list cadence live in [Runtime](runtime.md). The acceptance oracle and state schema live in [Acceptance](acceptance.md). This page links to those homes instead of restating them.
 
+Settled Phase 2 choices live in [ADR 0009](../adr/0009-engine-parity-contract.md); the open decisions below remain research gaps.
+
 ## Sources and tags
 
 - `[documented]` — owned by GECK, fopdoc, the FaceGen SDK, xEdit save definitions or a public format spec.

@@ -6,6 +6,8 @@ The local decompilation is an information aid for finding how something was done
 
 No retail runtime trace was made for this page. Ordering, constants and behaviours that came from the decompilation are hypotheses with a named probe. A documented default is a fact about the setting, not an observation of what the running game does with it.
 
+Settled Phase 2 choices live in [ADR 0009](../adr/0009-engine-parity-contract.md); the open decisions below remain research gaps.
+
 ## Sources and tags
 
 - `[documented]` — owned by GECK, fopdoc, the NIF schema, the FaceGen SDK, SpeedTree documentation, Microsoft Direct3D documentation, or a public engine reference.
