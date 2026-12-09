@@ -3,7 +3,6 @@
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::ecs::system::SystemParam;
-use bevy::light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
@@ -42,12 +41,6 @@ const FOG_END: f32 = 6000.0;
 const SUN_ILLUMINANCE: f32 = 10_000.0;
 /// Sun rotation as XYZ Euler angles, in degrees.
 const SUN_EULER_DEGREES: Vec3 = Vec3::new(-42.0, -23.0, 0.0);
-/// Edge length of each shadow cascade map, in pixels.
-const SHADOW_MAP_SIZE: usize = 2048;
-/// Number of shadow cascades.
-const SHADOW_CASCADES: usize = 4;
-/// Furthest distance that receives shadows, in game units.
-const SHADOW_MAX_DISTANCE: f32 = 4096.0;
 
 /// Ambient fill colour.
 const AMBIENT_COLOR: Color = Color::srgb(0.5, 0.6, 0.8);
@@ -122,9 +115,6 @@ impl Plugin for RenderShellPlugin {
         )
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
         .insert_resource(ClearColor(SKY_COLOR))
-        .insert_resource(DirectionalLightShadowMap {
-            size: SHADOW_MAP_SIZE,
-        })
         .init_resource::<DebugToggles>()
         .init_resource::<CellOverlay>()
         .init_resource::<OverlayRefresh>()
@@ -225,20 +215,12 @@ fn spawn_camera(commands: &mut Commands) {
 }
 
 fn spawn_sun(commands: &mut Commands) {
-    let cascades = CascadeShadowConfigBuilder {
-        num_cascades: SHADOW_CASCADES,
-        maximum_distance: SHADOW_MAX_DISTANCE,
-        ..default()
-    }
-    .build();
-
     commands.spawn((
         DirectionalLight {
             illuminance: SUN_ILLUMINANCE,
-            shadow_maps_enabled: true,
+            shadow_maps_enabled: false,
             ..default()
         },
-        cascades,
         Transform::from_rotation(sun_rotation()),
     ));
 }
