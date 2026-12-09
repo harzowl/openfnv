@@ -9,8 +9,7 @@ This folder records facts and settled decisions. It is not a scratch pad and not
 1. **Original game observation** — the oracle. Behaviour, state, timing, images and audio from the retail game win over any reconstruction.
 2. **GECK and public format documentation** — primary for on-disk formats, records, settings and editor semantics.
 3. **Local decompilation reference** — an information aid for finding how something was done. Treat it as a lead, not authority. Its codebase cleanliness and structure can be inaccurate or assumed. Confirm every claim against the oracle or public docs.
-4. **NVForever** — a secondary discovery reference: useful for finding scenarios and subsystem coverage, but not an authority. Verify against the oracle and public docs; do not copy its code or adopt non-original features.
-5. **Hypothesis** — a stated guess that still needs a source or an oracle check.
+4. **Hypothesis** — a stated guess that still needs a source or an oracle check.
 
 ## Provenance tags
 
@@ -18,8 +17,7 @@ Use one of these on every claim that matters:
 
 - `[documented]` — owned by a public format/API/editor source.
 - `[observed]` — reproduced in the original game.
-- `[decomp]` — established from the local decompilation reference.
-- `[nvforever]` — observed in NVForever; useful as a lead, never as authority.
+- `[decomp]` — a lead from the local decompilation reference; not yet confirmed by the oracle or public docs.
 - `[hypothesis]` — unverified and tracked.
 
 ## Rules
