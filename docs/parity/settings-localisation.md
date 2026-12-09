@@ -415,12 +415,6 @@ time_multiplier = 1.0
 mouse_sensitivity = 0.002
 invert_y = false
 
-[localisation]
-encoding = "windows-1252"     # derived from language, overridable
-font_1 = "..."
-font_2 = "..."
-font_3 = "..."
-
 [[plugins]]                    # order is load order
 name = "FalloutNV.esm"
 enabled = true
@@ -438,6 +432,7 @@ Schema rules:
 - Plugins are an ordered list. Activation provenance from `plugins.txt`, `.nam` or force-load keys is not stored in the player's settings.
 - GMST overrides are a named table. GMST strings come from the install, never from the repository.
 - Debug settings are hidden unless debug options are enabled; test-cell modes are never enabled implicitly.
+- Localisation configuration is deferred. Language choice stays a setting, but encoding, font and voice wiring are not part of the current schema and get no `[localisation]` block yet.
 
 ### 4.3 Optional import
 
@@ -473,7 +468,7 @@ The audit output is evidence, not a fixture. Fixtures use synthetic files; origi
 
 ## 5. Open decisions
 
-INI file fidelity is settled by [ADR 0008](../adr/0008-settings-are-toml.md): our settings are TOML and the original INI files are reference only. The remaining decisions are about which original options we carry, how our TOML is organised, and the non-INI data surfaces.
+INI file fidelity is settled by [ADR 0008](../adr/0008-settings-are-toml.md): our settings are TOML and the original INI files are reference only. The remaining decisions are about which original options we carry, how our TOML is organised, and the non-INI data surfaces. Encoding, language scope, Japanese encoding, fonts, glyph fallback and voice are recorded here but deferred; no localisation settings ship yet.
 
 1. **Typed coverage.** Which original options get named TOML fields, and which are documented but not exposed? Proposal: every option that changes observable behaviour gets a field; launcher, installer and editor knobs are documented only.
 2. **Config home.** Extend `openfnv.toml`, or start a per-profile `settings.toml` now? Proposal: extend `openfnv.toml`; split when profiles land.
