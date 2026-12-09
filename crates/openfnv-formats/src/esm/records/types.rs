@@ -104,6 +104,8 @@ impl LandscapeData {
     const HEIGHTS: u32 = 0x0000_0001;
     /// The presence bit for vertex colours.
     const COLORS: u32 = 0x0000_0002;
+    /// The presence bit for texture layers.
+    const TEXTURES: u32 = 0x0000_0004;
 
     /// Wraps the raw presence field.
     #[must_use]
@@ -128,6 +130,12 @@ impl LandscapeData {
     pub const fn has_colors(self) -> bool {
         self.raw & Self::COLORS != 0
     }
+
+    /// Returns whether texture layers are present.
+    #[must_use]
+    pub const fn has_textures(self) -> bool {
+        self.raw & Self::TEXTURES != 0
+    }
 }
 
 /// A `LAND` record.
@@ -143,8 +151,12 @@ pub struct Landscape {
     pub vertex_heights: Option<Vec<u8>>,
     /// Raw `VNML` bytes; normal decoding belongs to the terrain parser.
     pub vertex_normals: Option<Vec<u8>>,
+    /// Raw `VCLR` bytes; colour decoding belongs to the terrain parser.
+    pub vertex_colors: Option<Vec<u8>>,
     /// The `BTXT` base layers.
     pub base_textures: Vec<LandscapeLayer>,
+    /// The `ATXT` alpha layers with the `VTXT` weights that follow each one.
+    pub alpha_layers: Vec<LandscapeAlphaLayer>,
 }
 
 /// One `BTXT` base landscape layer.
@@ -156,6 +168,15 @@ pub struct LandscapeLayer {
     pub quadrant: u8,
     /// The layer number.
     pub layer: i16,
+}
+
+/// One `ATXT` alpha layer and its raw `VTXT` payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LandscapeAlphaLayer {
+    /// The `ATXT` header.
+    pub texture: LandscapeLayer,
+    /// Raw `VTXT` bytes that followed this header, when present.
+    pub vertex_weights: Option<Vec<u8>>,
 }
 
 /// A `REFR` record.

@@ -26,8 +26,9 @@ pub use group::{Group, GroupKind, GroupLabel};
 pub use load_order::{LoadOrder, ResolvedFormId};
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
-    Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeData,
-    LandscapeLayer, LandscapeTexture, MovableStatic, Record, Reference, ReferencePlacement, Static,
-    StaticCollection, StaticCollectionPart, TextureSet, Vector3, Worldspace,
+    Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeAlphaLayer,
+    LandscapeData, LandscapeLayer, LandscapeTexture, MovableStatic, Record, Reference,
+    ReferencePlacement, Static, StaticCollection, StaticCollectionPart, TextureSet, Vector3,
+    Worldspace,
 };
 pub use signature::{RecordFlags, Signature};
