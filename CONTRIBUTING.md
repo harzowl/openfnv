@@ -26,7 +26,7 @@ Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cl
 
 - Rust and Bevy.
 - No duplicated logic. Shared helpers live in a crate, not copied into callers.
-- Comments only when a senior developer would ask why.
+- Comment non-obvious logic: format quirks, bit tricks, parity rules, and anything a senior developer would have to reverse-engineer. Do not restate the code.
 - Blank lines separate ideas and nested blocks.
 - No original game assets. No copied code or identifiers.
 - Dependencies must be GPLv3-compatible.
