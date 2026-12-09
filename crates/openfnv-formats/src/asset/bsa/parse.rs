@@ -155,10 +155,11 @@ fn read_folder_name(
     }
 
     // The length byte counts the trailing NUL, so a size of one is an empty
-    // folder name and a size of zero cannot be terminated.
+    // folder name. Retail archives also use a zero byte for a root-level
+    // folder; the header still counts its terminator, so accept it as empty.
     let size = u32::from(read_u8(reader, path)?);
     if size == 0 {
-        return Err(invalid(path, "zero-length folder name record"));
+        return Ok(Some(String::new()));
     }
 
     let mut bytes = vec![0u8; size as usize];
@@ -201,18 +202,45 @@ fn read_file_name_table(
     let mut bytes = vec![0u8; header.file_name_bytes as usize];
     read_exact(reader, path, &mut bytes)?;
 
-    let mut names = Vec::new();
+    split_file_names(path, &bytes, header.file_count)?
+        .into_iter()
+        .map(|name| normalize_name(path, name))
+        .collect()
+}
+
+/// Splits a file-name table into exactly `count` NUL-terminated names.
+///
+/// Retail archives can pad the table with extra NUL bytes after the last
+/// name, so only zero padding is allowed past the declared count.
+fn split_file_names<'a>(
+    path: &Path,
+    bytes: &'a [u8],
+    count: u32,
+) -> Result<Vec<&'a [u8]>, AssetError> {
+    let mut names = Vec::with_capacity(count as usize);
     let mut start = 0usize;
 
-    for (index, byte) in bytes.iter().enumerate() {
-        if *byte == 0 {
-            names.push(normalize_name(path, &bytes[start..index])?);
-            start = index.saturating_add(1);
-        }
+    for _ in 0..count {
+        let remaining = bytes.get(start..).unwrap_or_default();
+        let Some(length) = remaining.iter().position(|byte| *byte == 0) else {
+            return Err(invalid(path, "file name table is truncated"));
+        };
+
+        let end = start.saturating_add(length);
+        names.push(&bytes[start..end]);
+        start = end.saturating_add(1);
     }
 
-    if names.len() != header.file_count as usize {
-        return Err(invalid(path, "file name count does not match records"));
+    if bytes
+        .get(start..)
+        .unwrap_or_default()
+        .iter()
+        .any(|byte| *byte != 0)
+    {
+        return Err(invalid(
+            path,
+            "file name table has data after the last name",
+        ));
     }
 
     Ok(names)
@@ -288,4 +316,65 @@ fn normalize_name(path: &Path, bytes: &[u8]) -> Result<String, AssetError> {
     let text = std::str::from_utf8(bytes).map_err(|_| invalid(path, "name is not UTF-8"))?;
 
     Ok(text.replace('/', "\\").to_ascii_lowercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use super::*;
+
+    const ARCHIVE: &str = "synthetic.bsa";
+
+    fn folder_header() -> BsaHeader {
+        BsaHeader {
+            version: 0x68,
+            archive_flags: 0x1,
+            content_flags: 0,
+            folder_count: 1,
+            file_count: 1,
+            folder_name_bytes: 1,
+            file_name_bytes: 0,
+        }
+    }
+
+    #[test]
+    fn empty_folder_name_is_accepted() {
+        let mut input = Cursor::new(vec![0u8]);
+
+        let name = read_folder_name(&mut input, Path::new(ARCHIVE), &folder_header())
+            .expect("empty folder name");
+
+        assert_eq!(name.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn file_names_stop_at_the_declared_count() {
+        let bytes = b"first.dds\0second.dds\0\0\0";
+
+        let names = split_file_names(Path::new(ARCHIVE), bytes, 2).expect("split names");
+
+        assert_eq!(
+            names,
+            vec![b"first.dds".as_slice(), b"second.dds".as_slice()]
+        );
+    }
+
+    #[test]
+    fn file_names_reject_data_past_the_padding() {
+        let bytes = b"first.dds\0extra";
+
+        let error = split_file_names(Path::new(ARCHIVE), bytes, 1).expect_err("extra data");
+
+        assert!(error.to_string().contains("after the last name"));
+    }
+
+    #[test]
+    fn file_names_reject_a_truncated_table() {
+        let bytes = b"first.dds";
+
+        let error = split_file_names(Path::new(ARCHIVE), bytes, 1).expect_err("truncated");
+
+        assert!(error.to_string().contains("truncated"));
+    }
 }

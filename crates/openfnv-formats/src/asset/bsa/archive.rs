@@ -178,11 +178,8 @@ fn build_entries(path: &Path, parsed: &ParsedArchive) -> HashMap<PathKey, Vec<Ar
             continue;
         }
 
-        if file.payload_size == 0 {
-            tracing::warn!(archive = %path.display(), "skipping zero-size file record");
-            continue;
-        }
-
+        // An uncompressed zero-size record is a valid empty file. A compressed
+        // one still needs its four-byte size word.
         if file.compressed && file.payload_size < COMPRESSED_SIZE_BYTES {
             tracing::warn!(archive = %path.display(), "skipping compressed record without a size word");
             continue;
