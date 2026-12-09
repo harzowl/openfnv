@@ -105,7 +105,12 @@ fn read_player_input(
     intent.forward = axis_value(forward_pressed, back_pressed);
     intent.right = axis_value(right_pressed, left_pressed);
     intent.up = axis_value(keys.pressed(KeyCode::Space), down_pressed);
-    intent.jump = keys.just_pressed(KeyCode::Space);
+    // Jump is a request, not a held state. Set it on the press and leave it for
+    // the next fixed tick to consume. Assigning `just_pressed` every frame
+    // drops the request on a frame that runs no fixed tick.
+    if keys.just_pressed(KeyCode::Space) {
+        intent.jump = true;
+    }
     intent.run = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
     look.yaw_delta = -mouse.delta.x * MOUSE_SENSITIVITY;
     look.pitch_delta = -mouse.delta.y * MOUSE_SENSITIVITY;
@@ -126,5 +131,47 @@ fn axis_value(positive: bool, negative: bool) -> f32 {
         (true, false) => 1.0,
         (false, true) => -1.0,
         _ => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_systems(Update, read_player_input)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<MoveIntent>()
+            .init_resource::<LookIntent>();
+
+        app.world_mut().spawn((
+            Window {
+                focused: true,
+                ..Window::default()
+            },
+            PrimaryWindow,
+        ));
+        app
+    }
+
+    #[test]
+    fn jump_request_survives_a_frame_without_a_fixed_tick() {
+        let mut app = input_app();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Space);
+
+        app.update();
+        assert!(app.world().resource::<MoveIntent>().jump);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .clear_just_pressed(KeyCode::Space);
+        app.update();
+
+        assert!(app.world().resource::<MoveIntent>().jump);
     }
 }
