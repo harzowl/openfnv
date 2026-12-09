@@ -6,7 +6,7 @@ use openfnv_formats::esm::{
     LoadOrder, Plugin, RecordFlags, Reference, ReferencePlacement, Vector3,
 };
 
-use super::query::{LocatedCell, find_cell, find_worldspace};
+use super::query::{LocatedCell, find_cell, find_cell_at, find_worldspace};
 use super::spawn_point::spawn_position;
 use super::static_models::reference_models;
 use super::target::{CellCoord, CellTarget, FALLBACK_CELL};
@@ -27,9 +27,9 @@ struct SyntheticCell<'a> {
     y: i32,
 }
 
-#[test]
-fn finds_the_cell_by_editor_id() {
-    let plugin = world_plugin(&[
+/// Builds a synthetic worldspace with the target and its east neighbour.
+fn two_cells() -> Plugin {
+    world_plugin(&[
         SyntheticCell {
             id: 0x0002_0000,
             editor_id: "Goodsprings",
@@ -42,7 +42,12 @@ fn finds_the_cell_by_editor_id() {
             x: -17,
             y: 0,
         },
-    ]);
+    ])
+}
+
+#[test]
+fn finds_the_cell_by_editor_id() {
+    let plugin = two_cells();
     let cell = target_cell(&plugin);
 
     assert_eq!(cell.editor_id.as_deref(), Some("Goodsprings"));
@@ -74,6 +79,20 @@ fn falls_back_to_the_target_form_id() {
     let cell = target_cell(&plugin);
 
     assert_eq!(cell.form_id, FALLBACK_CELL);
+}
+
+#[test]
+fn finds_a_neighbour_by_grid() {
+    let plugin = two_cells();
+    let worldspace = find_worldspace(&plugin, &CellTarget::default())
+        .expect("worldspace lookup succeeds")
+        .expect("worldspace exists");
+    let cell = find_cell_at(&plugin, Some(&worldspace), CellCoord::new(-17, 0))
+        .expect("cell lookup succeeds")
+        .expect("neighbour exists");
+
+    assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
+    assert_eq!(cell.coord, CellCoord::new(-17, 0));
 }
 
 #[test]

@@ -3,20 +3,26 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
-    AssetConversion, AssetSourceResource, CellOverlay, ConvertedTerrain, GamePhysics,
-    LandscapeTextures, RenderPlaceholder, spawn_converted_nif, to_bevy,
+    AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
+    RenderPlaceholder, spawn_converted_nif,
 };
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, Record, RecordInfo};
-use openfnv_formats::nif::{NifFile, Vector3 as NifVector3};
+use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
+use openfnv_formats::nif::NifFile;
 use openfnv_formats::terrain::Terrain;
 use tracing::{info, warn};
+
+mod ring;
+mod terrain;
+
+use ring::RingCounts;
+use terrain::{load_landscape, parse_terrain, spawn_terrain};
 
 use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::place_spawn;
 use super::static_models::{PlacedModel, reference_models};
-use super::target::{CellCoord, CellTarget};
+use super::target::CellTarget;
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -67,6 +73,18 @@ struct CellOutput<'w> {
     movement: Res<'w, MovementConfig>,
 }
 
+/// Plugin data shared by the ring loader.
+struct LoadSources<'a> {
+    /// The base plugin.
+    plugin: &'a EsmPlugin,
+
+    /// The validated load order.
+    order: &'a LoadOrder,
+
+    /// The synchronous asset source.
+    source: &'a AssetSource,
+}
+
 /// Bevy asset collections the conversion writes into.
 #[derive(SystemParam)]
 struct AssetWorld<'w> {
@@ -101,49 +119,128 @@ fn load_target_cell(
     let Some(cell) = locate_cell(plugin, &input.target) else {
         return;
     };
-    let records = query::cell_records(plugin, cell.form_id);
-    let landscape = load_landscape(plugin, &order.order, &records, &mut output.textures);
+    let worldspace = match query::find_worldspace(plugin, &input.target) {
+        Ok(worldspace) => worldspace,
+        Err(error) => {
+            warn!(%error, "worldspace lookup failed for the cell ring");
+
+            None
+        }
+    };
+    let sources = LoadSources {
+        plugin,
+        order: &order.order,
+        source: source.source.as_ref(),
+    };
+    let (target_terrain, target_counts, ring) = load_ring(
+        &mut commands,
+        &sources,
+        &cell,
+        worldspace.as_ref(),
+        &mut output,
+        &mut assets,
+    );
+
+    info!(
+        textures = output.textures.len(),
+        "landscape textures resolved"
+    );
+    finish_cell(
+        &mut commands,
+        &mut output,
+        &target_terrain,
+        &cell,
+        target_counts,
+        ring,
+    );
+}
+
+/// Loads every cell in the bounded ring and returns the target cell's state.
+fn load_ring(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    target: &query::LocatedCell,
+    worldspace: Option<&Worldspace>,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+) -> (Option<Terrain>, CellCounts, RingCounts) {
+    let mut target_terrain = None;
+    let mut target_counts = CellCounts::default();
+    let mut ring = RingCounts::default();
+
+    for coord in ring::coords(target.coord, ring::RADIUS) {
+        let neighbour = match query::find_cell_at(sources.plugin, worldspace, coord) {
+            Ok(cell) => cell,
+            Err(error) => {
+                warn!(x = coord.x, y = coord.y, %error, "cell lookup failed in the ring");
+
+                continue;
+            }
+        };
+        let Some(neighbour) = neighbour else {
+            continue;
+        };
+
+        let (terrain, counts) = load_cell(commands, sources, &neighbour, output, assets);
+        ring.cells += 1;
+        ring.static_references += counts.static_references;
+        ring.colliders += counts.colliders;
+
+        if coord == target.coord {
+            target_terrain = terrain;
+            target_counts = counts;
+        }
+    }
+
+    (target_terrain, target_counts, ring)
+}
+
+/// Loads one cell's terrain and static references.
+fn load_cell(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    cell: &query::LocatedCell,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+) -> (Option<Terrain>, CellCounts) {
+    let records = query::cell_records(sources.plugin, cell.form_id);
+    let landscape = load_landscape(
+        sources.plugin,
+        sources.order,
+        &records,
+        &mut output.textures,
+        cell.coord,
+    );
     let terrain = landscape.as_ref().and_then(parse_terrain);
-    let source: &AssetSource = source.source.as_ref();
 
     if let Some(terrain) = &terrain {
         spawn_terrain(
-            &mut commands,
-            &mut output,
-            &mut assets,
-            source,
+            commands,
+            output,
+            assets,
+            sources.source,
             terrain,
             cell.coord,
         );
     }
 
-    let counts = spawn_references(
-        &mut commands,
-        plugin,
-        &order.order,
-        source,
-        &records,
-        &mut output,
-        &mut assets,
-    );
+    let counts = spawn_references(commands, sources, &records, output, assets);
 
-    finish_cell(&mut commands, &mut output, &terrain, &cell, counts);
+    (terrain, counts)
 }
 
 /// Converts and spawns every static model selected from the cell references.
 fn spawn_references(
     commands: &mut Commands,
-    plugin: &EsmPlugin,
-    order: &LoadOrder,
-    source: &AssetSource,
+    sources: &LoadSources<'_>,
     records: &[RecordInfo],
     output: &mut CellOutput,
     assets: &mut AssetWorld,
 ) -> CellCounts {
     let mut counts = CellCounts::default();
 
-    for reference in query::collect_references(plugin, records) {
-        let models = reference_models(order, plugin, &reference);
+    for reference in query::collect_references(sources.plugin, records) {
+        let models = reference_models(sources.order, sources.plugin, &reference);
         if models.is_empty() {
             continue;
         }
@@ -152,7 +249,7 @@ fn spawn_references(
         for model in &models {
             counts.colliders += spawn_model(
                 commands,
-                source,
+                sources.source,
                 &mut output.conversion,
                 &mut output.physics,
                 assets,
@@ -182,6 +279,7 @@ fn finish_cell(
     terrain: &Option<Terrain>,
     cell: &query::LocatedCell,
     counts: CellCounts,
+    ring: RingCounts,
 ) {
     place_spawn(&mut output.spawn, &output.movement, terrain, cell.coord);
     describe_cell(commands, cell);
@@ -191,7 +289,10 @@ fn finish_cell(
         y = cell.coord.y,
         static_references = counts.static_references,
         colliders = counts.colliders,
-        "loaded target cell"
+        ring_cells = ring.cells,
+        ring_static_references = ring.static_references,
+        ring_colliders = ring.colliders,
+        "loaded target cell and ring"
     );
 }
 
@@ -221,97 +322,6 @@ fn locate_cell(plugin: &EsmPlugin, target: &CellTarget) -> Option<query::Located
     }
 
     cell
-}
-
-/// Resolves landscape textures and parses the cell's `LAND` record.
-fn load_landscape(
-    plugin: &EsmPlugin,
-    order: &LoadOrder,
-    records: &[RecordInfo],
-    textures: &mut LandscapeTextures,
-) -> Option<Landscape> {
-    let Some(form_id) = query::find_landscape_form(records) else {
-        warn!("target cell has no landscape record");
-        return None;
-    };
-    let landscape = match plugin.record(form_id) {
-        Ok(Some(Record::Landscape { landscape })) => landscape,
-        Ok(_) => {
-            warn!(form_id = ?form_id, "landscape record is missing");
-
-            return None;
-        }
-        Err(error) => {
-            warn!(form_id = ?form_id, %error, "landscape record could not be parsed");
-
-            return None;
-        }
-    };
-    let loaded = query::load_landscape_textures(plugin, order, &landscape, textures);
-    info!(textures = loaded, "landscape textures resolved");
-
-    Some(landscape)
-}
-
-/// Decodes a typed landscape record, logging a failure.
-fn parse_terrain(landscape: &Landscape) -> Option<Terrain> {
-    match Terrain::from_landscape(landscape) {
-        Ok(terrain) => Some(terrain),
-        Err(error) => {
-            warn!(%error, "landscape could not be decoded");
-
-            None
-        }
-    }
-}
-
-/// Converts and spawns the four terrain quadrants at the cell centre.
-fn spawn_terrain(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    source: &AssetSource,
-    terrain: &Terrain,
-    coord: CellCoord,
-) {
-    if output
-        .physics
-        .add_terrain(terrain, coord.origin())
-        .is_none()
-    {
-        warn!("terrain has no height data for collision");
-    }
-
-    let converted = output.conversion.convert_terrain(
-        terrain,
-        &output.textures,
-        source,
-        &mut assets.meshes,
-        &mut assets.materials,
-        &mut assets.images,
-    );
-    let centre = coord.centre();
-    let translation = to_bevy(NifVector3::new(centre.x, centre.y, 0.0));
-    let root = commands
-        .spawn((
-            Transform::from_translation(translation),
-            Visibility::Inherited,
-        ))
-        .id();
-
-    spawn_quadrants(commands, &converted, root);
-}
-
-/// Spawns each converted terrain quadrant under the cell terrain root.
-fn spawn_quadrants(commands: &mut Commands, converted: &ConvertedTerrain, root: Entity) {
-    for quadrant in &converted.quadrants {
-        commands.spawn((
-            Mesh3d(quadrant.mesh.clone()),
-            MeshMaterial3d(quadrant.material.clone()),
-            Transform::default(),
-            ChildOf(root),
-        ));
-    }
 }
 
 /// Loads one NIF, converts its render tree, and adds its collision bodies.
