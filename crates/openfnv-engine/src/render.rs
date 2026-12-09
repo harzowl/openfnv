@@ -10,7 +10,9 @@ use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 use crate::physics::GamePhysics;
 
 mod screenshot;
+mod vsync;
 use screenshot::screenshot_on_f12;
+use vsync::toggle_vsync;
 
 /// The initial window title.
 const WINDOW_TITLE: &str = "openfnv";
@@ -72,6 +74,8 @@ const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
 /// Debug overlay text before the first measurement.
 const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  cell --  colliders 0";
+/// Control hints shown while the F4 overlay is visible.
+const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
 
 /// Registers the windowed render shell.
 pub struct RenderShellPlugin;
@@ -95,12 +99,24 @@ pub struct CellOverlay {
 }
 
 /// Debug views that can be toggled at runtime.
-#[derive(Debug, Clone, Copy, Default, Resource)]
+#[derive(Debug, Clone, Copy, Resource)]
 pub struct DebugToggles {
     /// `F3`: collider gizmos, drawn by the physics stage.
     pub collider_gizmos: bool,
     /// `F4`: the FPS and camera-position overlay.
     pub stats_overlay: bool,
+    /// `F5`: whether the window waits for the monitor refresh.
+    pub vsync: bool,
+}
+
+impl Default for DebugToggles {
+    fn default() -> Self {
+        Self {
+            collider_gizmos: false,
+            stats_overlay: false,
+            vsync: true,
+        }
+    }
 }
 
 impl Plugin for RenderShellPlugin {
@@ -123,6 +139,7 @@ impl Plugin for RenderShellPlugin {
             Update,
             (
                 toggle_debug_views,
+                toggle_vsync,
                 sync_overlay_visibility,
                 refresh_overlay,
                 screenshot_on_f12,
@@ -321,11 +338,12 @@ fn refresh_overlay(
     let fps = diagnostics
         .get(&FrameTimeDiagnosticsPlugin::FPS)
         .and_then(|diagnostic| diagnostic.smoothed());
+    let vsync = if toggles.vsync { "on" } else { "off" };
     let label = fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
         |fps| {
             format!(
-                "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  cell {cell}  colliders {colliders}",
+                "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  cell {cell}  colliders {colliders}  vsync {vsync}\n{OVERLAY_HINTS}",
                 position.x, position.y, position.z
             )
         },
