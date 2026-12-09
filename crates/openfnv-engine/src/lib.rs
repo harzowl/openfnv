@@ -18,8 +18,8 @@ pub use convert::{
 };
 pub use physics::{
     CharacterBody, CharacterCollider, CharacterControllerSettings, CharacterHandles,
-    CharacterMovement, CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig, PhysicsPlugin,
-    PhysicsSet, move_character, terrain_collider,
+    CharacterMovement, ColliderHandle, CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig,
+    PhysicsPlugin, PhysicsSet, move_character, terrain_collider,
 };
 pub use render::{
     CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin,
