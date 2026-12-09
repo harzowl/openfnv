@@ -8,6 +8,7 @@
 pub mod asset;
 pub mod dds;
 pub mod esm;
+pub mod nif;
 pub mod terrain;
 
 /// A 32-bit form identifier.
