@@ -31,6 +31,23 @@ Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cl
 - No original game assets. No copied code or identifiers.
 - Dependencies must be GPLv3-compatible.
 
+## Naming
+
+Name things by the game concept they represent. A struct should read the same in our code and in a design discussion.
+
+- No decompiler-style identifiers: numeric suffixes, offset-derived names, or `Unk`/`FUN`/`sub_` patterns.
+- No names copied from an external reconstruction. If a name only makes sense next to a disassembly, rename it.
+- Format vocabulary stays at the parser boundary. Inside and above it, use domain types.
+- Prefer the term a player or designer would use, then the term the format uses.
+
+## Rust
+
+- Model closed sets as enums and handle them with `match`. Do not pass strings or raw integers through the codebase.
+- Newtypes for IDs, units, and indices that could be swapped silently.
+- `Result` with typed errors at boundaries. No panics for bad input.
+- Borrow instead of cloning. Take `&str` rather than `String` in APIs.
+- Keep `unsafe` out unless there is no alternative, and isolate what remains.
+
 ## Hooks
 
 Enable the tracked hooks once per clone:
