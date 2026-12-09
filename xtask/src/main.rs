@@ -94,6 +94,14 @@ impl Check {
             self.fail(path, 1, "crate root is missing #![deny(unsafe_code)]");
         }
 
+        if contains_clippy_suppression(&text) {
+            self.fail(
+                path,
+                1,
+                "clippy allows and expects are forbidden; fix the code",
+            );
+        }
+
         let Ok(parsed) = syn::parse_file(&text) else {
             self.fail(path, 1, "could not parse Rust source");
             return;
@@ -279,6 +287,13 @@ fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
             TokenTree::Literal(literal) => out.push(flat(literal.to_string(), line, false)),
         }
     }
+}
+
+fn contains_clippy_suppression(text: &str) -> bool {
+    let allow = concat!("allow(clippy", "::");
+    let expect = concat!("expect(clippy", "::");
+
+    text.contains(allow) || text.contains(expect)
 }
 
 fn contains_unsafe(stream: TokenStream) -> bool {

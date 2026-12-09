@@ -46,6 +46,7 @@ Name things by the game concept they represent. A struct should read the same in
 - Newtypes for IDs, units, and indices that could be swapped silently.
 - Name every structure. Every field has a name, including single-field newtypes (`pub struct FormId { raw: u32 }`). No tuple structs, no tuple enum variants, and no anonymous tuples in public APIs or stored data. A local tuple is fine when a name adds nothing.
 - No magic numbers inline. Name masks, limits, and bit flags in a `const` with a doc comment, or wrap them in a newtype with named accessors. Constants inline, so there is no runtime cost.
+- No `#[allow(clippy::...)]` or `#[expect(clippy::...)]`. If clippy complains, fix the code. `xtask check` rejects both.
 - `Result` with typed errors at boundaries. No panics for bad input.
 - Borrow instead of cloning. Take `&str` rather than `String` in APIs.
 - `unsafe` only when it buys a measured speed or memory win that safe code cannot. Put `#[allow(unsafe_code)]` and a `// SAFETY:` comment on the item. Crate roots use `#![deny(unsafe_code)]`.
