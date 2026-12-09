@@ -164,6 +164,12 @@ For Bevy, tag the sRGB group with an sRGB texture format and the linear group
 with an UNORM format. Do not tag normal maps as sRGB; doing so bends the normals
 and produces visibly wrong lighting. Do not gamma-correct alpha.
 
+### Sampler addressing
+
+NIF UVs routinely leave `[0, 1]` and expect the texture to tile. Use repeat
+addressing on every axis; the engine default clamps, which smears the edge texel
+rows and columns across the surface. The slice sets repeat for U, V, and W.
+
 This is the correct modern interpretation of the data, but it is not a
 byte-for-byte reproduction of the original gamma-space lighting. If exact
 parity of the original's contrast and highlight response matters later, add a

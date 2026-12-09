@@ -185,7 +185,8 @@ later.
 
 No UVs are stored. The engine derives them per quadrant from a global landscape
 tiling multiplier. Any reasonable tiling works for a first render, but matching the
-original needs that setting.
+original needs that setting. The slice uses one tile per 512 game units, eight
+across a 4096-unit cell edge.
 
 ## Minimal subrecord set
 
