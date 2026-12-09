@@ -46,7 +46,7 @@ Name things by the game concept they represent. A struct should read the same in
 - Newtypes for IDs, units, and indices that could be swapped silently.
 - `Result` with typed errors at boundaries. No panics for bad input.
 - Borrow instead of cloning. Take `&str` rather than `String` in APIs.
-- Keep `unsafe` out unless there is no alternative, and isolate what remains.
+- No `unsafe`. Every crate root carries `#![forbid(unsafe_code)]`.
 
 ## Hooks
 
