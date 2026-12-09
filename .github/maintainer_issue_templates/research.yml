@@ -1,6 +1,5 @@
 name: Research
 description: A question about a format, behaviour, or dependency that blocks a decision.
-title: "[Research]: "
 labels:
   - "type:research"
 body:

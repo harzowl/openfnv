@@ -1,6 +1,5 @@
 name: Enhancement
 description: An improvement that goes beyond the original game.
-title: "[Enhancement]: "
 labels:
   - "type:enhancement"
 body:
