@@ -5,6 +5,8 @@
 //! This crate does not depend on the engine. Callers get plain data types and
 //! typed errors, and decide what to do with them.
 
+pub mod asset;
+
 /// A 32-bit form identifier.
 ///
 /// The high byte selects the plugin in the load order. The low 24 bits are the

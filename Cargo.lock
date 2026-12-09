@@ -2763,6 +2763,11 @@ dependencies = [
 [[package]]
 name = "openfnv-formats"
 version = "0.1.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+ "tracing",
+]
 
 [[package]]
 name = "openfnv-game"
