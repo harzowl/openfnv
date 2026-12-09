@@ -3866,6 +3866,7 @@ name = "openfnv-game"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "openfnv-engine",
  "openfnv-formats",
 ]
 

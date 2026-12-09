@@ -77,6 +77,13 @@ const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --";
 /// Registers the windowed render shell.
 pub struct RenderShellPlugin;
 
+/// Marks the render shell camera that the player adopts as its first-person view.
+///
+/// The render shell keeps the projection, fog, and tonemapping. The player only
+/// supplies the eye transform, so the camera is reparented rather than rebuilt.
+#[derive(Debug, Clone, Copy, Default, Component)]
+pub struct FirstPersonCamera;
+
 /// Debug views that can be toggled at runtime.
 #[derive(Debug, Clone, Copy, Default, Resource)]
 pub struct DebugToggles {
@@ -162,6 +169,7 @@ fn spawn_camera(commands: &mut Commands) {
     commands.spawn((
         Camera3d::default(),
         Camera::default(),
+        FirstPersonCamera,
         Msaa::Off,
         Tonemapping::AcesFitted,
         Projection::Perspective(PerspectiveProjection {
