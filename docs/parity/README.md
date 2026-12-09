@@ -45,11 +45,11 @@ Use one of these on every claim that matters:
 - [Physics and collision](physics.md) — Havok shapes and layers, character control, projectiles, explosions, raycasts, islands and the Rapier mapping.
 - [Actors and animation](actors-animation.md) — actor state, actor values, process levels, skeletons, locomotion, idles, furniture, first person, FaceGen, head tracking and death/ragdoll.
 - [AI and navmesh](ai-navmesh.md) — packages and selection, detection, combat, navmesh records, path building and process ordering.
-- Combat and magic — pending Phase 3.
-- Items and crafting — pending Phase 3.
-- Quests, dialogue and conditions — pending Phase 3.
-- Scripting and console — pending Phase 3.
-- UI and input — pending Phase 3.
-- Audio and voice — pending Phase 3.
+- [Combat and magic](combat.md) — damage, armour, condition, criticals, spread, projectiles, explosions, melee, active effects, VATS and difficulty.
+- [Items and crafting](items.md) — item forms, stacks, ownership, containers, barter, leveled lists, recipes, repair and weapon mods.
+- [Quests and dialogue](quests-dialogue.md) — stages, objectives, conditions, topics/infos/responses, conversation state, challenges and achievements.
+- [Scripting and console](scripting.md) — script units, scopes, event blocks, the command table, condition functions, VM, compiler and console.
+- [UI and input](ui-input.md) — XML tiles, menu classes and stack, HUD, Pip-Boy, menus, minigames, notifications and bindings.
+- [Audio and voice](audio.md) — mix buses, attenuation, loops, impacts, region and weather sound, media sets, voice, lip sync and radio.
 - Save model — pending Phase 4.
 - Platform and performance — pending Phase 4.
