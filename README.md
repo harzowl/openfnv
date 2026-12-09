@@ -14,7 +14,7 @@ Early. The data formats are documented and the workspace, checks, and docs are i
 - A C toolchain (`cc`) for linking.
 - `cargo-nextest`, `cargo-deny`, and `cargo-mutants` for the full checks.
 
-Nix users can get all of this from the flake in [docs/nix.md](docs/nix.md). Nix is optional.
+Nix users can get all of this from the flake: [docs/nix.md](docs/nix.md).
 
 ## Use
 
