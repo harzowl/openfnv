@@ -38,7 +38,9 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
 
     let mut app = bevy::app::App::new();
     app.add_plugins((openfnv_engine::EnginePlugin, openfnv_game::GamePlugin));
-    app.insert_resource(openfnv_engine::DataDirectory(config.data_dir));
+    app.insert_resource(openfnv_engine::DataDirectory {
+        path: config.data_dir,
+    });
     app.update();
 
     Ok(ExitCode::SUCCESS)
