@@ -1,0 +1,53 @@
+#![forbid(unsafe_code)]
+
+//! Parsers for the game's data files.
+//!
+//! This crate does not depend on the engine. Callers get plain data types and
+//! typed errors, and decide what to do with them.
+
+/// A 32-bit form identifier.
+///
+/// The high byte selects the plugin in the load order. The low 24 bits are the
+/// object ID inside that plugin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FormId(u32);
+
+impl FormId {
+    /// Wraps a raw 32-bit value.
+    #[must_use]
+    pub const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    /// Returns the raw value.
+    #[must_use]
+    pub const fn raw(self) -> u32 {
+        self.0
+    }
+
+    /// Returns the plugin index stored in the high byte.
+    #[must_use]
+    pub const fn plugin_index(self) -> u8 {
+        (self.0 >> 24) as u8
+    }
+
+    /// Returns the object ID stored in the low 24 bits.
+    #[must_use]
+    pub const fn object_id(self) -> u32 {
+        self.0 & 0x00FF_FFFF
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FormId;
+
+    #[test]
+    fn splits_the_high_byte() {
+        let id = FormId::from_raw(0xAB12_3456);
+
+        assert_eq!(id.plugin_index(), 0xAB);
+        assert_eq!(id.object_id(), 0x12_3456);
+        assert_eq!(id.raw(), 0xAB12_3456);
+    }
+}
