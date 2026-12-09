@@ -1,6 +1,5 @@
 name: Parity gap
 description: The original game does something this project does not implement yet.
-title: "[Parity]: "
 labels:
   - "type:parity"
 body:
