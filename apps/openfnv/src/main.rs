@@ -8,6 +8,7 @@ mod commands;
 mod config;
 mod input;
 mod logging;
+mod save;
 
 use std::process::ExitCode;
 
