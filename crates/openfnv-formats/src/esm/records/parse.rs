@@ -1,0 +1,245 @@
+//! Typed parsers for the supported record signatures.
+
+use crate::FormId;
+
+use super::super::error::Result;
+use super::super::game_string::GameString;
+use super::super::signature::{RecordFlags, Signature};
+use super::super::subrecords::RawSubrecord;
+use super::fields::FieldSet;
+use super::types::*;
+
+/// The fields plus the header values shared by every typed record.
+pub(super) struct RecordData<'a> {
+    fields: FieldSet<'a>,
+    form_id: FormId,
+    flags: RecordFlags,
+}
+
+impl<'a> RecordData<'a> {
+    /// Bundles a parsed field set with its record header values.
+    pub(super) const fn new(fields: FieldSet<'a>, form_id: FormId, flags: RecordFlags) -> Self {
+        Self {
+            fields,
+            form_id,
+            flags,
+        }
+    }
+
+    /// Parses a `WRLD` record.
+    pub(super) fn worldspace(self) -> Result<Worldspace> {
+        Ok(Worldspace {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            data_flags: self.fields.u8(Signature::DATA)?,
+        })
+    }
+
+    /// Parses a `CELL` record.
+    pub(super) fn cell(self) -> Result<Cell> {
+        let grid = self
+            .fields
+            .first(Signature::XCLC)
+            .map(cell_grid)
+            .transpose()?;
+
+        Ok(Cell {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            data_flags: self.fields.u8(Signature::DATA)?,
+            grid,
+        })
+    }
+
+    /// Parses a `LAND` record.
+    pub(super) fn landscape(self) -> Result<Landscape> {
+        let data = self
+            .fields
+            .u32(Signature::DATA)?
+            .map_or(LandscapeData::default(), LandscapeData::from_raw);
+        let base_textures = self
+            .fields
+            .all(Signature::BTXT)
+            .map(landscape_layer)
+            .collect::<Result<Vec<_>>>()?;
+
+        Ok(Landscape {
+            form_id: self.form_id,
+            flags: self.flags,
+            data,
+            vertex_heights: self.first_bytes(Signature::VHGT),
+            vertex_normals: self.first_bytes(Signature::VNML),
+            base_textures,
+        })
+    }
+
+    /// Parses a `REFR` record.
+    pub(super) fn reference(self) -> Result<Reference> {
+        let placement = self
+            .fields
+            .first(Signature::DATA)
+            .map(reference_placement)
+            .transpose()?;
+        let scale = self
+            .fields
+            .first(Signature::XSCL)
+            .map(|field| field.f32_at(0))
+            .transpose()?;
+        let enable_parent = self
+            .fields
+            .first(Signature::XESP)
+            .map(enable_parent)
+            .transpose()?;
+
+        Ok(Reference {
+            form_id: self.form_id,
+            flags: self.flags,
+            base: self.fields.form_id(Signature::NAME)?,
+            placement,
+            scale,
+            enable_parent,
+        })
+    }
+
+    /// Parses a `STAT` record.
+    pub(super) fn static_record(self) -> Result<Static> {
+        Ok(Static {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            model: self.model(),
+        })
+    }
+
+    /// Parses an `MSTT` record.
+    pub(super) fn movable_static(self) -> Result<MovableStatic> {
+        Ok(MovableStatic {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            model: self.model(),
+            data_flags: self.fields.u8(Signature::DATA)?,
+        })
+    }
+
+    /// Parses an `SCOL` record.
+    pub(super) fn static_collection(self) -> Result<StaticCollection> {
+        let mut parts = Vec::new();
+        let mut pending = None;
+
+        for field in self.fields.iter() {
+            if field.signature == Signature::ONAM {
+                pending = Some(field.form_id()?);
+            } else if field.signature == Signature::DATA
+                && let Some(form_id) = pending.take()
+            {
+                parts.push(StaticCollectionPart {
+                    form_id,
+                    placement: collection_placement(field)?,
+                });
+            }
+        }
+
+        Ok(StaticCollection {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            parts,
+        })
+    }
+
+    /// Parses an `LTEX` record.
+    pub(super) fn landscape_texture(self) -> Result<LandscapeTexture> {
+        Ok(LandscapeTexture {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            texture_set: self.fields.form_id(Signature::TNAM)?,
+        })
+    }
+
+    /// Parses a `TXST` record.
+    pub(super) fn texture_set(self) -> Result<TextureSet> {
+        Ok(TextureSet {
+            form_id: self.form_id,
+            flags: self.flags,
+            editor_id: self.editor_id(),
+            base_image: self.fields.string(Signature::TX00),
+            normal_map: self.fields.string(Signature::TX01),
+        })
+    }
+
+    /// Returns the editor identifier when present.
+    fn editor_id(&self) -> Option<GameString> {
+        self.fields.string(Signature::EDID)
+    }
+
+    /// Returns the model path when present.
+    fn model(&self) -> Option<GameString> {
+        self.fields.string(Signature::MODL)
+    }
+
+    /// Copies the first matching field's bytes.
+    fn first_bytes(&self, signature: Signature) -> Option<Vec<u8>> {
+        self.fields
+            .first(signature)
+            .map(|field| field.data.to_vec())
+    }
+}
+
+/// Reads the 12-byte `XCLC` payload.
+fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
+    Ok(CellGrid {
+        x: field.i32_at(0)?,
+        y: field.i32_at(4)?,
+        hidden_quadrants: field.u32_at(8)?,
+    })
+}
+
+/// Reads three floats from a field at a byte offset.
+fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
+    Ok(Vector3 {
+        x: field.f32_at(offset)?,
+        y: field.f32_at(offset + 4)?,
+        z: field.f32_at(offset + 8)?,
+    })
+}
+
+/// Reads the 24-byte `REFR` placement payload.
+fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
+    Ok(ReferencePlacement {
+        position: vector3(field, 0)?,
+        rotation: vector3(field, 12)?,
+    })
+}
+
+/// Reads a collection part, where the rotation may be absent.
+fn collection_placement(field: &RawSubrecord<'_>) -> Result<CollectionPartPlacement> {
+    let position = vector3(field, 0)?;
+    let rotation = if field.data.len() >= 24 {
+        Some(vector3(field, 12)?)
+    } else {
+        None
+    };
+
+    Ok(CollectionPartPlacement { position, rotation })
+}
+
+/// Reads the eight-byte `XESP` payload.
+fn enable_parent(field: &RawSubrecord<'_>) -> Result<EnableParent> {
+    Ok(EnableParent {
+        form_id: field.form_id()?,
+        flags: field.u8_at(4)?,
+    })
+}
+
+/// Reads one eight-byte `BTXT` layer.
+fn landscape_layer(field: &RawSubrecord<'_>) -> Result<LandscapeLayer> {
+    Ok(LandscapeLayer {
+        texture: field.form_id()?,
+        quadrant: field.u8_at(4)?,
+        layer: field.i16_at(6)?,
+    })
+}

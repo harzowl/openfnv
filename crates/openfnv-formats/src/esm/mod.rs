@@ -1,0 +1,33 @@
+//! ESM/ESP container and record model.
+//!
+//! [`Plugin`] owns the file bytes and builds an index of groups and record
+//! headers in one pass. Callers look records up by file-local [`crate::FormId`]
+//! and receive an owned [`Record`]. [`LoadOrder`] validates masters and
+//! converts those IDs to load-order-local [`ResolvedFormId`] values.
+//!
+//! The reader covers the first slice: `WRLD`, `CELL`, `LAND`, `REFR`, `STAT`,
+//! `MSTT`, `SCOL`, `LTEX`, and `TXST`. Other signatures are indexed but not
+//! parsed, so they can be skipped without desynchronising the stream.
+
+mod bytes;
+mod compression;
+mod error;
+mod game_string;
+mod group;
+mod load_order;
+mod plugin;
+mod records;
+mod signature;
+mod subrecords;
+
+pub use error::{FormatError, Result};
+pub use game_string::GameString;
+pub use group::{Group, GroupKind, GroupLabel};
+pub use load_order::{LoadOrder, ResolvedFormId};
+pub use plugin::{Plugin, PluginHeader, RecordInfo};
+pub use records::{
+    Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeData,
+    LandscapeLayer, LandscapeTexture, MovableStatic, Record, Reference, ReferencePlacement, Static,
+    StaticCollection, StaticCollectionPart, TextureSet, Vector3, Worldspace,
+};
+pub use signature::{RecordFlags, Signature};

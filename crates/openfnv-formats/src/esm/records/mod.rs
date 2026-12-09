@@ -1,0 +1,106 @@
+//! Typed records exposed by the first slice.
+
+mod fields;
+mod parse;
+mod types;
+
+use crate::FormId;
+
+use super::error::Result;
+use super::signature::{RecordFlags, Signature};
+pub(crate) use fields::FieldSet;
+use parse::RecordData;
+
+pub use types::*;
+
+/// A parsed record from the slice.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Record {
+    /// A `WRLD` worldspace.
+    Worldspace {
+        /// The parsed worldspace.
+        worldspace: Worldspace,
+    },
+    /// A `CELL` cell.
+    Cell {
+        /// The parsed cell.
+        cell: Cell,
+    },
+    /// A `LAND` landscape.
+    Landscape {
+        /// The parsed landscape.
+        landscape: Landscape,
+    },
+    /// A `REFR` placed reference.
+    Reference {
+        /// The parsed reference.
+        reference: Reference,
+    },
+    /// A `STAT` static model.
+    Static {
+        /// The parsed static.
+        static_record: Static,
+    },
+    /// An `MSTT` movable static.
+    MovableStatic {
+        /// The parsed movable static.
+        movable_static: MovableStatic,
+    },
+    /// An `SCOL` static collection.
+    StaticCollection {
+        /// The parsed collection.
+        static_collection: StaticCollection,
+    },
+    /// An `LTEX` landscape texture.
+    LandscapeTexture {
+        /// The parsed landscape texture.
+        landscape_texture: LandscapeTexture,
+    },
+    /// A `TXST` texture set.
+    TextureSet {
+        /// The parsed texture set.
+        texture_set: TextureSet,
+    },
+}
+
+/// Parses a record from its signature and fields.
+///
+/// Unknown signatures return `None` so the container can skip them quietly.
+pub(super) fn parse(
+    signature: Signature,
+    form_id: FormId,
+    flags: RecordFlags,
+    fields: FieldSet<'_>,
+) -> Result<Option<Record>> {
+    let data = RecordData::new(fields, form_id, flags);
+    let record = match signature {
+        Signature::WRLD => Record::Worldspace {
+            worldspace: data.worldspace()?,
+        },
+        Signature::CELL => Record::Cell { cell: data.cell()? },
+        Signature::LAND => Record::Landscape {
+            landscape: data.landscape()?,
+        },
+        Signature::REFR => Record::Reference {
+            reference: data.reference()?,
+        },
+        Signature::STAT => Record::Static {
+            static_record: data.static_record()?,
+        },
+        Signature::MSTT => Record::MovableStatic {
+            movable_static: data.movable_static()?,
+        },
+        Signature::SCOL => Record::StaticCollection {
+            static_collection: data.static_collection()?,
+        },
+        Signature::LTEX => Record::LandscapeTexture {
+            landscape_texture: data.landscape_texture()?,
+        },
+        Signature::TXST => Record::TextureSet {
+            texture_set: data.texture_set()?,
+        },
+        _ => return Ok(None),
+    };
+
+    Ok(Some(record))
+}
