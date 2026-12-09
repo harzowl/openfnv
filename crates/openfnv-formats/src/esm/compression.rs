@@ -155,6 +155,7 @@ enum Failure {
         /// The underlying decoder error.
         source: std::io::Error,
     },
+
     /// The stream is valid but produced the wrong number of bytes.
     SizeMismatch {
         /// The number of bytes produced.

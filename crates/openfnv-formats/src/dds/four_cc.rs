@@ -14,14 +14,19 @@ pub struct FourCc {
 impl FourCc {
     /// DXT1, equivalent to BC1.
     pub const DXT1: Self = Self::new(*b"DXT1");
+
     /// DXT2, a premultiplied-alpha variant this reader rejects.
     pub const DXT2: Self = Self::new(*b"DXT2");
+
     /// DXT3, equivalent to BC2.
     pub const DXT3: Self = Self::new(*b"DXT3");
+
     /// DXT4, a premultiplied-alpha variant this reader rejects.
     pub const DXT4: Self = Self::new(*b"DXT4");
+
     /// DXT5, equivalent to BC3.
     pub const DXT5: Self = Self::new(*b"DXT5");
+
     /// DX10, the extended-header variant this reader rejects.
     pub const DX10: Self = Self::new(*b"DX10");
 

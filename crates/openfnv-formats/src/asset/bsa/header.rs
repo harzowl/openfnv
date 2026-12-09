@@ -35,16 +35,22 @@ const FLAG_EMBEDDED_NAMES: u32 = 0x100;
 pub(crate) struct BsaHeader {
     /// Container version.
     pub(crate) version: u32,
+
     /// Archive-wide flags.
     pub(crate) archive_flags: u32,
+
     /// Declared content-type bits.
     pub(crate) content_flags: u16,
+
     /// Number of folder records.
     pub(crate) folder_count: u32,
+
     /// Number of file records.
     pub(crate) file_count: u32,
+
     /// Bytes occupied by folder names, including NUL terminators.
     pub(crate) folder_name_bytes: u32,
+
     /// Bytes occupied by file names, including NUL terminators.
     pub(crate) file_name_bytes: u32,
 }

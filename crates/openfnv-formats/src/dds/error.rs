@@ -11,6 +11,7 @@ pub enum DdsError {
     TruncatedHeader {
         /// Minimum header length.
         needed: usize,
+
         /// Bytes actually available.
         actual: usize,
     },
@@ -34,6 +35,7 @@ pub enum DdsError {
     MissingFlags {
         /// The flags found.
         flags: u32,
+
         /// The required bits that were absent.
         missing: u32,
     },
@@ -43,6 +45,7 @@ pub enum DdsError {
     InvalidDimensions {
         /// Declared width.
         width: u32,
+
         /// Declared height.
         height: u32,
     },
@@ -97,10 +100,13 @@ pub enum DdsError {
     UnsupportedChannelMasks {
         /// Red mask.
         red: u32,
+
         /// Green mask.
         green: u32,
+
         /// Blue mask.
         blue: u32,
+
         /// Alpha mask, zero when the layout has no alpha.
         alpha: u32,
     },
@@ -125,6 +131,7 @@ pub enum DdsError {
     InvalidMipCount {
         /// Count from the header.
         declared: u32,
+
         /// Longest chain the dimensions can produce.
         limit: u32,
     },
@@ -134,8 +141,10 @@ pub enum DdsError {
     TruncatedData {
         /// Zero-based level index.
         level: usize,
+
         /// Bytes needed through the end of the level.
         expected: usize,
+
         /// Bytes available.
         actual: usize,
     },
@@ -145,6 +154,7 @@ pub enum DdsError {
     SizeMismatch {
         /// Bytes implied by the header and dimensions.
         expected: usize,
+
         /// Bytes present after the header.
         actual: usize,
     },
@@ -154,6 +164,7 @@ pub enum DdsError {
     SizeOverflow {
         /// Level width.
         width: u32,
+
         /// Level height.
         height: u32,
     },

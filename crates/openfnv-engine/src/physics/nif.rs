@@ -24,8 +24,10 @@ const HAVOK_SCALE: f32 = 7.0;
 struct ShapePart<'a> {
     /// Geometry in NIF space.
     shape: &'a CollisionShape,
+
     /// Part transform in Bevy space, including compound nesting.
     transform: Transform,
+
     /// Havok filter kept for later actor and trigger masks.
     filter: CollisionFilter,
 }
@@ -34,6 +36,7 @@ struct ShapePart<'a> {
 struct BuiltCollider {
     /// The Rapier collider before its final pose is applied.
     builder: ColliderBuilder,
+
     /// Offset from the part origin, used by segment-based cylinders.
     offset: Transform,
 }

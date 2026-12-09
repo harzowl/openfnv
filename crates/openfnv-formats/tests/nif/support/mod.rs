@@ -23,8 +23,10 @@ pub use properties::{
 pub struct TestTransform {
     /// Translation vector.
     pub translation: [f32; 3],
+
     /// Nine rotation floats in file order.
     pub rotation: [f32; 9],
+
     /// Uniform scale.
     pub scale: f32,
 }

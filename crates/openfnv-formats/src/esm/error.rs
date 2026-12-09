@@ -32,6 +32,7 @@ pub enum FormatError {
     RecordOverrun {
         /// Byte offset of the record header.
         offset: usize,
+
         /// The claimed data size.
         size: u32,
     },
@@ -41,6 +42,7 @@ pub enum FormatError {
     GroupTooSmall {
         /// Byte offset of the group header.
         offset: usize,
+
         /// The claimed group size.
         size: u32,
     },
@@ -50,6 +52,7 @@ pub enum FormatError {
     GroupOverrun {
         /// Byte offset of the group header.
         offset: usize,
+
         /// The claimed group size.
         size: u32,
     },
@@ -59,6 +62,7 @@ pub enum FormatError {
     GroupDepthExceeded {
         /// Byte offset of the group that exceeded the limit.
         offset: usize,
+
         /// The nesting limit.
         limit: usize,
     },
@@ -68,6 +72,7 @@ pub enum FormatError {
     UnknownGroupType {
         /// Byte offset of the group header.
         offset: usize,
+
         /// The raw group type.
         kind: i32,
     },
@@ -96,8 +101,10 @@ pub enum FormatError {
     DecompressedSizeTooLarge {
         /// Byte offset of the record header.
         offset: usize,
+
         /// The declared decompressed size.
         size: u32,
+
         /// The reader's cap.
         limit: usize,
     },
@@ -107,8 +114,10 @@ pub enum FormatError {
     DecompressedSizeMismatch {
         /// Byte offset of the record header.
         offset: usize,
+
         /// The declared decompressed size.
         expected: u32,
+
         /// The size actually produced.
         actual: usize,
     },
@@ -118,6 +127,7 @@ pub enum FormatError {
     BadCompression {
         /// Byte offset of the record header.
         offset: usize,
+
         /// The underlying inflate error.
         #[source]
         source: std::io::Error,
@@ -135,6 +145,7 @@ pub enum FormatError {
     SubrecordOverrun {
         /// Byte offset of the subrecord header.
         offset: usize,
+
         /// The subrecord signature.
         signature: Signature,
     },
@@ -144,6 +155,7 @@ pub enum FormatError {
     InvalidExtendedSize {
         /// Byte offset of the `XXXX` header.
         offset: usize,
+
         /// The declared size of the `XXXX` data.
         size: u16,
     },
@@ -153,10 +165,13 @@ pub enum FormatError {
     FieldTooShort {
         /// Byte offset of the subrecord header.
         offset: usize,
+
         /// The subrecord signature.
         signature: Signature,
+
         /// The minimum size required.
         expected: usize,
+
         /// The actual size.
         actual: usize,
     },
@@ -187,6 +202,7 @@ pub enum FormatError {
     TooManyPlugins {
         /// The number supplied.
         count: usize,
+
         /// The maximum.
         limit: usize,
     },
@@ -203,6 +219,7 @@ pub enum FormatError {
     UnresolvableFormId {
         /// The file-local ID.
         form_id: crate::FormId,
+
         /// The plugin that contains it.
         plugin: String,
     },

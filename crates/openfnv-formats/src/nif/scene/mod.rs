@@ -220,10 +220,13 @@ fn walk_scene(
 struct WalkContext<'a, 'b> {
     /// The block table.
     table: &'a BlockTable,
+
     /// Material resolver.
     resolver: &'a mut MaterialResolver<'b>,
+
     /// Accumulated warnings.
     warnings: &'a mut Vec<NifWarning>,
+
     /// Blocks already visited to stop cycles and shared references.
     visited: &'a mut BTreeSet<BlockId>,
 }

@@ -19,6 +19,7 @@ const COMPRESSED_SIZE_BYTES: u32 = 4;
 struct PathKey {
     /// Hash of the folder path.
     folder: u64,
+
     /// Hash of the root file name.
     file: u64,
 }
@@ -28,12 +29,16 @@ struct PathKey {
 pub(crate) struct ArchiveEntry {
     /// Lower-case folder name when the archive stores names.
     folder_name: Option<String>,
+
     /// Lower-case root file name when the archive stores names.
     file_name: Option<String>,
+
     /// Offset of the payload after any embedded-name prefix.
     payload_offset: u64,
+
     /// On-disk payload length, including the compressed-size word.
     payload_size: u32,
+
     /// Whether the payload is zlib-compressed.
     compressed: bool,
 }
@@ -62,8 +67,10 @@ impl ArchiveEntry {
 pub(crate) struct BsaArchive {
     /// Archive location for diagnostics and reads.
     path: PathBuf,
+
     /// Header fields retained for lookups.
     header: BsaHeader,
+
     /// One index for the whole archive, keyed by the two hashes.
     entries: HashMap<PathKey, Vec<ArchiveEntry>>,
 }

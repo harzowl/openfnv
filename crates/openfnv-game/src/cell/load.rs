@@ -40,8 +40,10 @@ impl Plugin for CellLoaderPlugin {
 struct CellInput<'w> {
     /// The configured worldspace and cell editor IDs.
     target: Res<'w, CellTarget>,
+
     /// The validated plugin load order.
     order: Option<Res<'w, PluginLoadOrder>>,
+
     /// The synchronous asset source.
     source: Option<Res<'w, AssetSourceResource>>,
 }
@@ -51,12 +53,16 @@ struct CellInput<'w> {
 struct CellOutput<'w> {
     /// Shared mesh, material, and image conversion caches.
     conversion: ResMut<'w, AssetConversion>,
+
     /// Resolved `LTEX` paths for terrain materials.
     textures: ResMut<'w, LandscapeTextures>,
+
     /// Static collision world.
     physics: ResMut<'w, GamePhysics>,
+
     /// Where the player capsule spawns.
     spawn: ResMut<'w, PlayerSpawn>,
+
     /// Capsule dimensions used by the spawn height.
     movement: Res<'w, MovementConfig>,
 }
@@ -66,8 +72,10 @@ struct CellOutput<'w> {
 struct AssetWorld<'w> {
     /// Mesh assets.
     meshes: ResMut<'w, Assets<Mesh>>,
+
     /// Material assets.
     materials: ResMut<'w, Assets<StandardMaterial>>,
+
     /// Image assets.
     images: ResMut<'w, Assets<Image>>,
 }
@@ -162,6 +170,7 @@ fn spawn_references(
 struct CellCounts {
     /// Visible static references selected from the cell.
     static_references: usize,
+
     /// Rapier colliders added for static models.
     colliders: usize,
 }

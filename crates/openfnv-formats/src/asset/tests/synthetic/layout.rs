@@ -37,6 +37,7 @@ const SIZE_COMPRESSION_TOGGLE: u32 = 0x4000_0000;
 struct FolderGroup {
     /// Lower-case folder path.
     name: String,
+
     /// Indices into [`ArchiveSpec::files`], sorted by file hash.
     files: Vec<usize>,
 }
@@ -45,8 +46,10 @@ struct FolderGroup {
 struct Placement {
     /// Hash written into the file record.
     hash: u64,
+
     /// On-disk payload bytes, including embedded names and compression headers.
     stored_size: u32,
+
     /// Absolute offset of the payload.
     data_offset: u32,
 }

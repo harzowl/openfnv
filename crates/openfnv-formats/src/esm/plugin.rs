@@ -59,16 +59,22 @@ const HEDR_NEXT_OBJECT_ID_OFFSET: usize = 8;
 pub struct PluginHeader {
     /// The file flags, which are the header record's flags.
     pub flags: RecordFlags,
+
     /// The `HEDR` version.
     pub version: f32,
+
     /// The record and group count from `HEDR`.
     pub record_count: u32,
+
     /// The next free object ID from `HEDR`.
     pub next_object_id: u32,
+
     /// The optional `CNAM` author.
     pub author: Option<GameString>,
+
     /// The optional `SNAM` description.
     pub description: Option<GameString>,
+
     /// The ordered `MAST` filenames.
     pub masters: Vec<GameString>,
 }
@@ -86,22 +92,31 @@ impl PluginHeader {
 pub struct RecordInfo {
     /// The record signature.
     pub signature: Signature,
+
     /// The file-local FormID.
     pub form_id: FormId,
+
     /// The raw record flags.
     pub flags: RecordFlags,
+
     /// The revision value.
     pub revision: u32,
+
     /// The form version.
     pub form_version: u16,
+
     /// The trailing per-record unknown value.
     pub unknown: u16,
+
     /// Byte offset of the record header.
     pub offset: usize,
+
     /// Byte offset of the record data.
     pub data_offset: usize,
+
     /// The stored data size, including any compression prefix.
     pub data_size: u32,
+
     /// Index of the enclosing group, or `None` at top level.
     pub group: Option<usize>,
 }

@@ -16,10 +16,13 @@ use crate::MovementConfig;
 struct SyntheticCell<'a> {
     /// File-local FormID.
     id: u32,
+
     /// Editor ID used for matching.
     editor_id: &'a str,
+
     /// Grid X.
     x: i32,
+
     /// Grid Y.
     y: i32,
 }

@@ -18,6 +18,7 @@ const DEFAULT_REFERENCE_SCALE: f32 = 1.0;
 pub(crate) struct PlacedModel {
     /// The NIF path from the base record.
     pub(crate) path: String,
+
     /// The instance transform in Bevy space.
     pub(crate) transform: Transform,
 }

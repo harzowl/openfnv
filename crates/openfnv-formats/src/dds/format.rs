@@ -44,16 +44,22 @@ const MASK_ALPHA: u32 = 0xFF00_0000;
 pub enum DdsFormat {
     /// BC1, formerly DXT1. Eight bytes per 4x4 block.
     Bc1,
+
     /// BC2, formerly DXT3. Explicit four-bit alpha plus a BC1 colour block.
     Bc2,
+
     /// BC3, formerly DXT5. Interpolated alpha plus a BC1 colour block.
     Bc3,
+
     /// Uncompressed R8G8B8A8 byte order.
     Rgba8,
+
     /// Uncompressed B8G8R8A8 byte order.
     Bgra8,
+
     /// Uncompressed B8G8R8 byte order.
     Bgr8,
+
     /// Uncompressed R8G8B8 byte order.
     Rgb8,
 }
@@ -63,6 +69,7 @@ pub enum DdsFormat {
 pub(crate) struct FormatInfo {
     /// Source layout.
     pub(crate) format: DdsFormat,
+
     /// Whether alpha is meaningful for the source.
     pub(crate) has_alpha: bool,
 }

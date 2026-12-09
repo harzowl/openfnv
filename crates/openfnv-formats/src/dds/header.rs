@@ -69,6 +69,7 @@ pub(crate) const PIXEL_FLAG_RGB: u32 = 0x40;
 enum ByteOrder {
     /// Normal DDS file order.
     Little,
+
     /// Byte-swapped header from a big-endian writer.
     Big,
 }
@@ -78,16 +79,22 @@ enum ByteOrder {
 pub(crate) struct PixelFormat {
     /// Pixel-format flags.
     pub(crate) flags: u32,
+
     /// FourCC, zero when the format is uncompressed.
     pub(crate) four_cc: FourCc,
+
     /// Bits per pixel for uncompressed layouts.
     pub(crate) bits_per_pixel: u32,
+
     /// Red channel mask.
     pub(crate) red_mask: u32,
+
     /// Green channel mask.
     pub(crate) green_mask: u32,
+
     /// Blue channel mask.
     pub(crate) blue_mask: u32,
+
     /// Alpha channel mask, zero when absent.
     pub(crate) alpha_mask: u32,
 }
@@ -127,12 +134,16 @@ impl PixelFormat {
 pub(crate) struct DdsHeader {
     /// Base-level width.
     pub(crate) width: u32,
+
     /// Base-level height.
     pub(crate) height: u32,
+
     /// Declared mip count, used only when caps advertise a chain.
     pub(crate) mip_count: u32,
+
     /// Resource caps.
     pub(crate) caps: u32,
+
     /// Pixel format.
     pub(crate) pixel_format: PixelFormat,
 }
@@ -244,8 +255,10 @@ fn detect_order(magic: [u8; MAGIC_BYTES]) -> Result<ByteOrder, DdsError> {
 struct HeaderReader<'a> {
     /// Header bytes after the magic.
     bytes: &'a [u8],
+
     /// Next unread byte.
     position: usize,
+
     /// Numeric byte order.
     order: ByteOrder,
 }

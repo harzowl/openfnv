@@ -223,14 +223,19 @@ fn assert_timestep(app: &App, hz: f32) {
 struct ShapeCounts {
     /// Triangle meshes.
     trimesh: usize,
+
     /// Convex polyhedra.
     convex: usize,
+
     /// Boxes.
     cuboid: usize,
+
     /// Spheres.
     ball: usize,
+
     /// Capsules.
     capsule: usize,
+
     /// Cylinders.
     cylinder: usize,
 }

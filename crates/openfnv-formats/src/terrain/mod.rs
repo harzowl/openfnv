@@ -29,12 +29,16 @@ use crate::esm::{Landscape, LandscapeData, LandscapeLayer, Plugin, Record, Signa
 pub struct Terrain {
     /// The `DATA` presence flags from the source record.
     pub data: LandscapeData,
+
     /// The reconstructed heights, when the height flag is set and `VHGT` exists.
     pub heights: Option<HeightGrid>,
+
     /// The decoded normals, when `VNML` exists.
     pub normals: Option<NormalGrid>,
+
     /// The decoded colours, when the colour flag is set and `VCLR` exists.
     pub colors: Option<ColorGrid>,
+
     /// The base and alpha layers for each quadrant, in quadrant order.
     pub quadrants: [TerrainQuadrant; QUADRANT_COUNT],
 }
@@ -144,8 +148,10 @@ impl Terrain {
 pub struct TerrainVertex {
     /// Cell-local position; the entity is placed at the cell origin.
     pub position: Vector3,
+
     /// The unit normal, straight up when the record has none.
     pub normal: Vector3,
+
     /// The vertex colour, white when the record has none.
     pub color: TerrainColor,
 }
@@ -155,8 +161,10 @@ pub struct TerrainVertex {
 pub struct TerrainQuadrant {
     /// Which quarter of the cell this patch covers.
     pub quadrant: Quadrant,
+
     /// The `BTXT` base texture, when present.
     pub base_texture: Option<LandscapeLayer>,
+
     /// The `ATXT` additional layers in file order.
     pub alpha_layers: Vec<TerrainAlphaLayer>,
 }
@@ -166,6 +174,7 @@ pub struct TerrainQuadrant {
 pub struct TerrainAlphaLayer {
     /// The `ATXT` header.
     pub texture: LandscapeLayer,
+
     /// The decoded `VTXT` entries. Missing vertices have zero weight.
     pub weights: Vec<VertexWeight>,
 }
@@ -175,6 +184,7 @@ pub struct TerrainAlphaLayer {
 pub struct VertexWeight {
     /// Position in the quadrant's 17x17 grid.
     pub position: u16,
+
     /// The layer weight, normally 0..1.
     pub weight: f32,
 }

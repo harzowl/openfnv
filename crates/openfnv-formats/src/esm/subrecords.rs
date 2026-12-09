@@ -15,8 +15,10 @@ const EXTENDED_SIZE_LENGTH: usize = 4;
 pub(crate) struct RawSubrecord<'a> {
     /// The subrecord signature.
     pub signature: Signature,
+
     /// The subrecord payload.
     pub data: &'a [u8],
+
     /// Absolute byte offset of the subrecord header.
     pub offset: usize,
 }

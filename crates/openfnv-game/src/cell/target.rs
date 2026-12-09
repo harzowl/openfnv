@@ -21,6 +21,7 @@ pub const FALLBACK_CELL: FormId = FormId::from_raw(0x000D_AEBB);
 pub struct CellTarget {
     /// Worldspace editor ID, such as `WastelandNV`.
     pub worldspace: String,
+
     /// Cell editor ID, such as `Goodsprings`.
     pub cell: String,
 }
@@ -58,6 +59,7 @@ impl CellTarget {
 pub struct CellCoord {
     /// Grid X.
     pub x: i32,
+
     /// Grid Y.
     pub y: i32,
 }

@@ -37,8 +37,10 @@ const DEFAULT_SNAP_DISTANCE: f32 = 16.0;
 pub struct CharacterControllerSettings {
     /// Maximum obstacle height the capsule steps over, in game units.
     pub step_height: f32,
+
     /// Distance over which the capsule snaps down to the ground, in game units.
     pub snap_distance: f32,
+
     /// Maximum climbable slope and the angle where sliding starts, in radians.
     pub slope_limit: f32,
 }
@@ -72,6 +74,7 @@ pub struct CharacterCollider {
 pub struct CharacterHandles {
     /// The kinematic body the game moves.
     pub body: CharacterBody,
+
     /// The capsule collider used by the character controller.
     pub collider: CharacterCollider,
 }
@@ -81,6 +84,7 @@ pub struct CharacterHandles {
 pub struct CharacterMovement {
     /// Translation to apply, after sliding and stepping.
     pub translation: Vec3,
+
     /// Whether the capsule touched the ground.
     pub grounded: bool,
 }

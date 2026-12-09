@@ -34,21 +34,27 @@ pub enum PathError {
     /// The input was empty after normalisation.
     #[error("asset path is empty")]
     Empty,
+
     /// The input started with a separator or a drive prefix.
     #[error("asset path is absolute")]
     Absolute,
+
     /// A parent-directory segment would escape the data directory.
     #[error("asset path contains a parent-directory segment")]
     ParentDirectory,
+
     /// A current-directory segment is not canonical.
     #[error("asset path contains a current-directory segment")]
     CurrentDirectory,
+
     /// Two separators produced an empty segment.
     #[error("asset path contains an empty segment")]
     EmptySegment,
+
     /// The input contained a NUL byte.
     #[error("asset path contains a NUL byte")]
     NulByte,
+
     /// A colon can only appear in a rejected drive prefix.
     #[error("asset path contains a colon")]
     Colon,

@@ -44,30 +44,41 @@ const DEFAULT_EYE_HEIGHT: f32 = 160.0;
 pub struct MovementConfig {
     /// Horizontal speed at a walk, in game units per second.
     pub walk_speed: f32,
+
     /// Horizontal speed while running, in game units per second.
     pub run_speed: f32,
+
     /// TEMPORARY debug power: free-flight speed in game units per second.
     ///
     /// See issue #118 for removal or replacement.
     pub fly_speed: f32,
+
     /// TEMPORARY debug power: boosted free-flight speed in game units per second.
     ///
     /// See issue #118 for removal or replacement.
     pub fly_boost_speed: f32,
+
     /// Upward speed applied when jumping, in game units per second.
     pub jump_speed: f32,
+
     /// Downward acceleration, in game units per second squared.
     pub gravity: f32,
+
     /// Capsule radius in game units.
     pub capsule_radius: f32,
+
     /// Capsule cylindrical half height, excluding the end caps.
     pub capsule_half_height: f32,
+
     /// Eye height above the capsule's feet, in game units.
     pub eye_height: f32,
+
     /// Maximum obstacle height the capsule steps over, in game units.
     pub step_height: f32,
+
     /// Distance over which the capsule snaps to the ground, in game units.
     pub snap_distance: f32,
+
     /// Maximum climbable slope, in degrees.
     pub slope_limit_degrees: f32,
 }
@@ -119,14 +130,19 @@ impl MovementConfig {
 pub struct MoveIntent {
     /// Horizontal direction in world XZ; the mover normalises it.
     pub direction: Vec2,
+
     /// Local forward input, `1` for forward and `-1` for back.
     pub forward: f32,
+
     /// Local right input, `1` for right and `-1` for left.
     pub right: f32,
+
     /// Vertical input, `1` for up and `-1` for down.
     pub up: f32,
+
     /// Whether a jump was requested on the next fixed tick.
     pub jump: bool,
+
     /// Whether the player held the run key.
     pub run: bool,
 }

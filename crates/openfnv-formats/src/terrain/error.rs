@@ -16,8 +16,10 @@ pub enum TerrainError {
     BadSubrecordSize {
         /// The subrecord signature.
         signature: Signature,
+
         /// The required length.
         expected: usize,
+
         /// The length found in the record.
         actual: usize,
     },
@@ -27,6 +29,7 @@ pub enum TerrainError {
     BadVertexWeightSize {
         /// The length found in the record.
         actual: usize,
+
         /// The length of one weight entry.
         entry: usize,
     },
@@ -36,6 +39,7 @@ pub enum TerrainError {
     InvalidQuadrant {
         /// The raw quadrant byte.
         quadrant: u8,
+
         /// The highest valid quadrant index.
         max: u8,
     },
@@ -45,6 +49,7 @@ pub enum TerrainError {
     InvalidLayer {
         /// The raw layer index.
         layer: i16,
+
         /// The highest valid layer index.
         max: i16,
     },
@@ -54,6 +59,7 @@ pub enum TerrainError {
     InvalidWeightPosition {
         /// The raw vertex position.
         position: u16,
+
         /// The number of samples in one quadrant.
         limit: usize,
     },
@@ -63,6 +69,7 @@ pub enum TerrainError {
     NotLandscape {
         /// The record's file-local FormID.
         form_id: FormId,
+
         /// The record signature found instead.
         signature: Signature,
     },

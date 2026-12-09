@@ -89,14 +89,19 @@ impl MaterialId {
 pub struct NifScene {
     /// Footer roots in file order.
     pub roots: Vec<BlockId>,
+
     /// Group nodes keyed by block ID.
     pub nodes: BTreeMap<BlockId, NifNode>,
+
     /// Renderable shapes keyed by block ID.
     pub shapes: BTreeMap<BlockId, NifShape>,
+
     /// Geometry data keyed by shared mesh ID.
     pub meshes: BTreeMap<MeshId, NifMesh>,
+
     /// Resolved materials keyed by shared material ID.
     pub materials: BTreeMap<MaterialId, NifMaterial>,
+
     /// Per-block and per-shape problems that did not stop the parse.
     pub warnings: Vec<NifWarning>,
 }
@@ -106,12 +111,16 @@ pub struct NifScene {
 pub struct NifNode {
     /// The NIF object name, or an empty string when the name is absent.
     pub name: String,
+
     /// The transform stored on this node.
     pub local_transform: Transform,
+
     /// The transform composed from this node and its ancestors.
     pub world_transform: Transform,
+
     /// Child node or shape blocks in file order.
     pub children: Vec<BlockId>,
+
     /// Attached property blocks in file order.
     pub properties: Vec<BlockId>,
 }
@@ -121,16 +130,22 @@ pub struct NifNode {
 pub struct NifShape {
     /// The NIF object name, or an empty string when the name is absent.
     pub name: String,
+
     /// The transform stored on this shape.
     pub local_transform: Transform,
+
     /// The transform composed from this shape and its ancestors.
     pub world_transform: Transform,
+
     /// Geometry data, absent when the reference is missing or damaged.
     pub mesh: Option<MeshId>,
+
     /// Resolved material, absent when the shape has no shading properties.
     pub material: Option<MaterialId>,
+
     /// Attached property blocks in file order.
     pub properties: Vec<BlockId>,
+
     /// Whether the shape was authored with vertex colours.
     pub has_vertex_colors: bool,
 }
@@ -140,16 +155,22 @@ pub struct NifShape {
 pub struct NifMesh {
     /// Vertex positions in object space.
     pub positions: Vec<Vector3>,
+
     /// Per-vertex normals, either authored or computed.
     pub normals: Vec<Vector3>,
+
     /// Authored tangents and bitangents, empty when absent.
     pub tangents: Vec<Tangent>,
+
     /// First texture-coordinate set, empty when absent.
     pub uvs: Vec<Vector2>,
+
     /// Optional vertex colours.
     pub colors: Vec<Color>,
+
     /// Triangle indices widened to 32 bits.
     pub indices: Vec<u32>,
+
     /// Recomputed axis-aligned bounds.
     pub bounds: Aabb,
 }
@@ -159,44 +180,64 @@ pub struct NifMesh {
 pub struct NifMaterial {
     /// Diffuse/base texture path.
     pub base_texture: Option<String>,
+
     /// Normal/gloss texture path.
     pub normal_texture: Option<String>,
+
     /// Glow texture path.
     pub glow_texture: Option<String>,
+
     /// Height/parallax texture path.
     pub height_texture: Option<String>,
+
     /// Environment texture path.
     pub environment_texture: Option<String>,
+
     /// Environment mask texture path.
     pub environment_mask_texture: Option<String>,
+
     /// Specular colour from `NiMaterialProperty`.
     pub specular_color: Vector3,
+
     /// Emissive colour from `NiMaterialProperty`.
     pub emissive_color: Vector3,
+
     /// Glossiness from `NiMaterialProperty`.
     pub glossiness: f32,
+
     /// Material alpha from `NiMaterialProperty`.
     pub alpha: f32,
+
     /// Emissive multiplier from `NiMaterialProperty`.
     pub emissive_multiplier: f32,
+
     /// First shader flag word.
     pub shader_flags: u32,
+
     /// Second shader flag word.
     pub shader_flags_2: u32,
+
     /// Whether the material is unlit.
     pub unlit: bool,
+
     /// Whether vertex colours are enabled by the shader.
     pub vertex_colors: bool,
+
     /// Alpha blending and testing state.
     pub alpha_state: AlphaState,
+
     /// Stencil and two-sided state.
     pub stencil_state: StencilState,
+
     /// Depth test and write state.
     pub depth_state: DepthState,
+
     /// Back-face culling mode.
     pub cull_mode: CullMode,
+
     /// Smooth or hard shading.
     pub shade_mode: ShadeMode,
+
     /// Whether specular response is enabled.
     pub specular_enabled: bool,
 }
