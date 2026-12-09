@@ -4,6 +4,8 @@ Research ticket #171. An inventory of every configuration surface the original F
 
 This page made no retail capture. `[documented]` means a public source states the fact; a community wiki is documentation of retail behaviour, not an oracle check. `[hypothesis]` marks anything still unverified. Where the original's bootstrap order is cited, the source is the local decompilation as recorded in [Runtime](runtime.md); that is a lead, not authority. No original asset or code is copied here.
 
+**Settled decision:** OpenFNV settings are TOML, not INI ([ADR 0008](../adr/0008-settings-are-toml.md)). This page inventories the original INI surface as a reference for options, defaults, precedence and consumers. OpenFNV does not read or write the original INI files as its configuration, and INI file fidelity is not a parity requirement.
+
 ## Source hierarchy for this page
 
 - `[documented: GECK]` — GECK wiki pages on INI settings, settings, game settings, facial animation and the console.
@@ -60,7 +62,7 @@ Steam Cloud can carry a `falloutprefs.ini` in the app's remote storage in additi
 
 ### 1.3 Parsing rules
 
-These rules decide whether a migrated value is read the same way as the original.
+These rules describe how the original reads its files. OpenFNV does not reproduce the INI format; they matter for understanding the original's effective values and for reading reference data, not for our own settings parser.
 
 - The file is line based. A section starts with `[name]`; a value is `key=value`; `;` starts a comment that runs to end of line, including after a value. `[documented: Fallout Wiki, Fallout.ini]`
 - Only the first section with a given name is read; a later duplicate section is ignored. `[documented: Fallout Wiki, Fallout.ini]`
@@ -159,7 +161,7 @@ The shipped template has 44 sections and about 720 keys, counted from a public c
 
 In the tables, "—" means the section is absent from the shipped template but is still read by the engine.
 
-The inventory below groups every section by the subsystem that consumes it. Class A means the value is observable and parity depends on it. Class B means it steers loading, paths or startup and must be honoured even if the effect is indirect. Class C means store and round-trip, but no runtime consumer is known; debug and editor knobs live here.
+The inventory below groups every section by the subsystem that consumes it. Class A means the value is observable and parity depends on it. Class B means it steers loading, paths or startup and must be honoured even if the effect is indirect. Class C means no runtime consumer is known; debug and editor knobs live here. Class A and B options become TOML settings; class C is documented only unless a consumer is found.
 
 The page lists every section, and every setting that has a documented consumer or a parity hazard. The remaining keys are enumerated by the data audit from the player's files rather than transcribed here: one home for the values, and no drift between a table and the real template.
 
@@ -370,14 +372,17 @@ The original has no runtime language switch. `[hypothesis]` A language change is
 
 The Epic release keeps saves under `Documents\My Games\FalloutNV_Epic\Saves`. `[documented: PCGamingWiki]` Community tooling reports its plugin list under `%LOCALAPPDATA%\FalloutNV_Epic`. `[documented: community report]` `[hypothesis]` Whether its INIs also move to an `_Epic` folder. The Bethesda.net build uses recompiled executables; the Microsoft Store build is documented only as a store listing. `[documented: PCGamingWiki]` The settings schema is the same; the folder differs.
 
-## 4. TOML mapping and migration
+## 4. OpenFNV TOML settings
+
+The original INI surface is a reference, not our file format ([ADR 0008](../adr/0008-settings-are-toml.md)). The TOML schema is ours: typed, documented and versioned with OpenFNV.
 
 ### 4.1 Goals
 
-- One typed home for every value OpenFNV acts on; unknown keys preserved, not dropped.
-- Explicit precedence, so a migrated profile reproduces the original's resolved value, not the file that happened to be read last.
-- No game data in the repository: original INI values, GMST tables, strings and fonts are read from the player's install.
-- A one-way migration. OpenFNV reads the original files; it does not write them back. This keeps the original install reproducible and avoids fighting the launcher.
+- One typed home for every value OpenFNV acts on.
+- Clear names and types rather than the original's `b`/`i`/`f`/`s` prefixes and section layout.
+- Explicit precedence, so a resolved value is reproducible.
+- No game data in the repository: GMST tables, strings and fonts are read from the player's install.
+- The original files are read only as a reference or as an optional seed, never written.
 
 ### 4.2 Proposed shape
 
@@ -385,8 +390,7 @@ Extend `openfnv.toml` rather than adding a second config file. The existing top-
 
 ```toml
 [settings]
-# Resolved from the original files at migration time.
-language = "english"          # sLanguage token, lower-case in our schema
+language = "english"
 difficulty = 2
 subtitles = { general = false, dialogue = true }
 
@@ -394,9 +398,8 @@ subtitles = { general = false, dialogue = true }
 width = 1920
 height = 1080
 fullscreen = true
-vsync = true                  # iPresentInterval, from Fallout.ini
+vsync = true
 adapter = 0
-device = "..."                # sD3DDevice, diagnostic only
 
 [settings.audio]
 master = 1.0
@@ -412,72 +415,54 @@ time_multiplier = 1.0
 mouse_sensitivity = 0.002
 invert_y = false
 
-[settings.unknown]
-# Opaque round-trip of everything not modelled.
-"General.bUseMyGamesDirectory" = "1"
-
 [localisation]
 encoding = "windows-1252"     # derived from language, overridable
-voice_archive = "Fallout - Voices1.bsa"
 font_1 = "..."
 font_2 = "..."
 font_3 = "..."
-font_4 = "..."
-font_5 = "..."
-font_6 = "..."
-font_7 = "..."
-font_8 = "..."
-font_9 = "..."
 
 [[plugins]]                    # order is load order
 name = "FalloutNV.esm"
 enabled = true
-source = "stestfile"          # stestfile | nam | plugins_txt | none
 
 [gmst.overrides]
 fMoveRunMult = 4.0
-
-[gmst.strings]
-# Only when a translated GMST set is installed, never committed.
 ```
 
-Rules for the mapping:
+Schema rules:
 
-- `b` → `bool`. Accept `0`/`1` and any non-zero integer as true; preserve the source text in `[settings.unknown]` when it was not `0`/`1`.
-- `i` → `i32`, `u` → `u32`, `f` → `f32`.
-- `r` → a named `Colour` type with four 0–255 components; three-component values get alpha 255.
-- `s`/`S` → `String`, with paths and plugin names kept verbatim, not normalised.
-- Section names with spaces and keys with spaces are legal; the TOML key is quoted. The flat `[settings.unknown]` map keeps `"Section.Key"` so a future typed field can be added without a migration.
-- A key that appears in both `Fallout.ini` and `FalloutPrefs.ini` resolves to the prefs value, except `iPresentInterval` and `iRadialBlurLevel`, which resolve from `Fallout.ini`. The losing value is not stored.
-- A duplicate section or key is a migration warning. The resolver takes the first section and, provisionally, the first key.
-- `[Fonts]` paths and `[Voice]` extensions map to `[localisation]`; the rest of the font/voice machinery derives from the install.
-- `[Launcher]` keys are not migrated. They belong to the launcher, not the game.
-- Debug sections are migrated only when `--include-debug` is passed; `[TestAllCells]` is never enabled implicitly.
+- Settings use native TOML types. There are no original prefixes and no mirrored `[Section]` names.
+- Values keep the original's units and semantics, because those are what the game acts on. A friendlier unit is a separate presentation concern.
+- Unknown TOML keys warn once and are ignored; they are not preserved as an opaque compatibility map.
+- Defaults come from the original's resolved value for the same option, established by documentation and oracle checks, or from an explicit OpenFNV default where the option is ours.
+- Plugins are an ordered list. Activation provenance from `plugins.txt`, `.nam` or force-load keys is not stored in the player's settings.
+- GMST overrides are a named table. GMST strings come from the install, never from the repository.
+- Debug settings are hidden unless debug options are enabled; test-cell modes are never enabled implicitly.
 
-### 4.3 Migration order
+### 4.3 Optional import
 
-`openfnv settings migrate` should:
+An optional `openfnv settings import` may seed a TOML file from the original files:
 
-1. Locate the install. On Windows, read `Installed Path` from the 32-bit registry view (fall back to `Wow6432Node`). Accept `--game-dir` and `OPENFNV_GAME_DATA_DIR` as explicit overrides.
-2. Locate the user folder. Prefer the My Games path; if `bUseMyGamesDirectory=0`, use the install directory. Try the `_Epic` folder as well, for the Epic build.
-3. Read `Fallout.ini`, then `FalloutPrefs.ini`, applying precedence. Do not read the template or presets as if they were user files; use them only to report keys the user never set and to fill a profile created with `--from-defaults`.
-4. Resolve `sLanguage`, then the plugins: `.nam` force-loads, `STestFile1..10`, `plugins.txt`. Record the source of each enabled plugin.
-5. Detect the localisation pattern: translated masters, `_lang.esp` files, string tables, voice archives and fonts that are present. Record what is missing, because a language the data does not support is a configuration error, not a silent fallback.
-6. Write `openfnv.toml` and report every key that fell into `[settings.unknown]`, every precedence conflict and every unresolved name.
-7. Re-read the written TOML and verify that the resolved values match the original resolution. This is the migration test.
+1. Locate the install and the user folder.
+2. Read `Fallout.ini`, then `FalloutPrefs.ini`, applying the original precedence.
+3. Resolve `sLanguage` and report the plugins the original would activate.
+4. Write typed values that the schema models and report every reference key it could not map.
+5. Re-read the written TOML and report the resolved values.
 
-### 4.4 What is not migrated
+This is a convenience for players, not a parity test and not required to run OpenFNV.
 
-- `Installed Path`, `sD3DDevice`, `uVideoDeviceIdentifierPart*`, `iAdapter`: machine state. The install is located again on each machine.
-- Steam Cloud copies: the local resolved profile is the input.
+### 4.4 What is not imported
+
+- `Installed Path`, `sD3DDevice`, `uVideoDeviceIdentifierPart*`, `iAdapter`: machine state; the install is located again on each machine.
+- Steam Cloud copies: the local resolved values are the input.
 - `GECKCustom.ini` and `GECKPrefs.ini`: editor state.
 - `Fallout_default.ini` and the quality presets: generation inputs, not profile state.
 - `[LANGUAGE]` and `[CopyProtectionStrings]`: no runtime consumer.
-- Any value whose only consumer is the launcher.
+- Any value whose only consumer is the original launcher.
 
-### 4.5 Data audit
+### 4.5 Reference data audit
 
-`openfnv data-audit` (#196) is the right place to enumerate the unmodelled remainder:
+`openfnv data-audit` (#196) is the right place to enumerate the reference surface:
 
 - the union of INI sections and keys across the template, the user files and every preset;
 - the GMST table with type, default source (executable or plugin) and winning record;
@@ -488,24 +473,24 @@ The audit output is evidence, not a fixture. Fixtures use synthetic files; origi
 
 ## 5. Open decisions
 
-1. **Typed coverage.** Which keys get named fields in `Settings` and which stay opaque? Proposal: every class A and B key gets a field; class C stays opaque. The line needs an owner.
+INI file fidelity is settled by [ADR 0008](../adr/0008-settings-are-toml.md): our settings are TOML and the original INI files are reference only. The remaining decisions are about which original options we carry, how our TOML is organised, and the non-INI data surfaces.
+
+1. **Typed coverage.** Which original options get named TOML fields, and which are documented but not exposed? Proposal: every option that changes observable behaviour gets a field; launcher, installer and editor knobs are documented only.
 2. **Config home.** Extend `openfnv.toml`, or start a per-profile `settings.toml` now? Proposal: extend `openfnv.toml`; split when profiles land.
 3. **GMST defaults.** The engine table is in the executable and the translated strings can be in plugins. Do we extract at runtime from the player's executable, generate a table from the GECK, or ship our own UI strings for our UI? Shipping the original strings is redistribution; a runtime extraction is a new dependency. This is the largest open decision.
-4. **Encoding.** Decode to UTF-8 with a per-language code page and keep bad bytes, or keep raw bytes and decode at render time? Proposal: decode at the boundary, keep the raw form for rewrite.
+4. **Encoding.** TOML is UTF-8; game strings still need a per-language code page. Decode to UTF-8 at the boundary and keep the raw form, or keep raw bytes and decode at render time?
 5. **Language scope.** Support the eight PC languages, or also the console-only Japanese data if a player supplies it? Voice and fonts make the second expensive.
 6. **Japanese encoding.** 932 (Shift-JIS) or UTF-8 for a PC Japanese dataset? xEdit 4 uses UTF-8 for modern games, but New Vegas data predates that. Needs an oracle sample.
-7. **`FalloutCustom.ini`.** Emulate it as a real override layer, or treat it as a mod-provided file? GECK attributes it to JIP LN; the decompilation read order reports a custom INI. Needs one behaviour decision.
-8. **Runtime setters.** Implement `SetINISetting`/`SetGameSetting` as session-only, matching the console, or persist them? Parity says session-only.
-9. **Launcher parity.** Reimplement the launcher (device detection, presets, Data Files, language) or replace it with a TOML editor plus a data audit? The original's launcher is part of the first-run experience but not the simulation.
-10. **Plugin activation.** Reproduce timestamp load order, or use `plugins.txt` order as modern managers do? Reproducing timestamps is faithful and hostile; a compatibility mode may be needed.
-11. **`.nam`.** Honour force-load markers, or normalise everything through `plugins.txt` and warn when a `.nam` is present? Honouring them matches retail and explains why a shipped DLC cannot be unticked.
-12. **Language plugins.** Auto-detect `_lang.esp` and place it directly after its master, or require the user to order it? The original force-loads the plugin but still leaves position to load order.
-13. **Fonts.** Read the original `.fnt` atlases, or render text with our own font system and use the original only for measurements? Reading the original is closer to parity but couples us to the bitmap format.
-14. **Glyph fallback.** Which fallback, and is it recorded as a deliberate divergence? A missing Cyrillic glyph must not become a silent box.
-15. **Voice.** Play the original Ogg and use the original `.lip`, or synthesise lips? The `.lip` format and the 24 kHz Ogg are both needed for parity.
-16. **Interface strings outside data.** Do we resolve main-menu/system strings from GMSTs, interface files, or executable strings? Needs an oracle diff of a localised install against English.
-17. **Store variants.** Support the `_Epic` folder and the Bethesda.net recompiled executables, or scope to Steam/GOG?
-18. **Steam Cloud.** Treat a cloud-restored prefs file as an input, or ignore cloud state?
+7. **Console and script INI functions.** `GetINISetting`/`SetINISetting` are observable original commands. Do any base-game scripts use them, and if so do they read a session view of our settings or report the original values? Needs a data check; they never write the original files.
+8. **Launcher.** Is the original launcher in parity scope, or does OpenFNV start directly from TOML with a data audit for first-run checks? Proposal: no launcher parity.
+9. **Plugin activation.** Our TOML order is authoritative. Does an importer read `plugins.txt` and `.nam` for convenience, and do we reproduce the original's timestamp ordering when importing? Proposal: read them for import, do not reproduce timestamp order at runtime.
+10. **Language plugins.** Auto-detect `_lang.esp` and place it directly after its master, or require the user to order it?
+11. **Fonts.** Read the original `.fnt` atlases, or render text with our own font system and use the original only for measurements? Reading the original is closer to parity but couples us to the bitmap format.
+12. **Glyph fallback.** Which fallback, and is it recorded as a deliberate divergence? A missing Cyrillic glyph must not become a silent box.
+13. **Voice.** Play the original Ogg and use the original `.lip`, or synthesise lips? The `.lip` format and the 24 kHz Ogg are both needed for parity.
+14. **Interface strings outside data.** Do we resolve main-menu/system strings from GMSTs, interface files, or executable strings? Needs an oracle diff of a localised install against English.
+15. **Store variants.** Support the `_Epic` folder and the Bethesda.net recompiled executables, or scope to Steam/GOG?
+16. **Steam Cloud.** Out of scope unless it changes an input we read. Proposal: ignore cloud state; the local install and our TOML are the inputs.
 
 ## Sources
 
