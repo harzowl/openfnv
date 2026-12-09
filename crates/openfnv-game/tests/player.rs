@@ -10,28 +10,40 @@ use openfnv_game::{GamePlugin, MoveIntent, MovementConfig, Player, PlayerSpawn};
 
 /// The fixed timestep used by the physics plugin, in seconds.
 const FIXED_DT: f32 = 1.0 / 60.0;
+
 /// Ticks used to settle the capsule onto the ground.
 const SETTLE_TICKS: usize = 120;
+
 /// Ticks spent measuring one horizontal speed.
 const SPEED_TICKS: usize = 60;
+
 /// Walk speed used by the config check, in game units per second.
 const WALK_SPEED: f32 = 120.0;
+
 /// Run speed used by the config check, in game units per second.
 const RUN_SPEED: f32 = 360.0;
+
 /// Absolute tolerance for the measured walk distance, in game units.
 const WALK_TOLERANCE: f32 = 6.0;
+
 /// Relative tolerance for the measured run distance.
 const RUN_TOLERANCE: f32 = 0.05;
+
 /// Ticks allowed for a jump to reach the ground again.
 const JUMP_TICKS: usize = 180;
+
 /// The smallest accepted jump peak above the resting height, in game units.
 const MIN_JUMP_RISE: f32 = 20.0;
+
 /// Landing tolerance against the resting height, in game units.
 const LANDING_TOLERANCE: f32 = 4.0;
+
 /// The flat ground's centre, in game units.
 const GROUND_CENTER: Vec3 = Vec3::new(0.0, -250.0, 0.0);
+
 /// The flat ground's half extents, in game units.
 const GROUND_HALF_EXTENTS: Vec3 = Vec3::new(4000.0, 250.0, 4000.0);
+
 /// Capsule centre at spawn, above the ground, in game units.
 const SPAWN_CENTRE: Vec3 = Vec3::new(0.0, 200.0, 0.0);
 

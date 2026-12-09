@@ -9,10 +9,13 @@ use super::{ParsedShape, parse_child, shape_reference, skip, with_cursor};
 
 /// Bytes after a transform shape's child reference.
 const TRANSFORM_UNUSED_BYTES: usize = 8;
+
 /// Size of a `bhkWorldObjCInfoProperty`.
 const WORLD_PROPERTY_BYTES: usize = 12;
+
 /// A list shape stores a child-shape and a child-filter property.
 const LIST_PROPERTY_PAIR: usize = 2;
+
 /// Bytes after a convex-list child reference array.
 const CONVEX_LIST_UNUSED_BYTES: usize = 8;
 

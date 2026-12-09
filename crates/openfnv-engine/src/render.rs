@@ -16,64 +16,85 @@ use vsync::toggle_vsync;
 
 /// The initial window title.
 const WINDOW_TITLE: &str = "openfnv";
+
 /// The initial window width in physical pixels.
 const WINDOW_WIDTH: u32 = 1280;
+
 /// The initial window height in physical pixels.
 const WINDOW_HEIGHT: u32 = 720;
 
 /// Vertical field of view, in degrees.
 const CAMERA_FOV_DEGREES: f32 = 75.0;
+
 /// Distance to the near clip plane, in game units.
 const CAMERA_NEAR: f32 = 4.0;
+
 /// Distance to the far clip plane, in game units.
 const CAMERA_FAR: f32 = 16_384.0;
+
 /// Placeholder camera position, in game units.
 const CAMERA_POSITION: Vec3 = Vec3::new(0.0, 320.0, 640.0);
+
 /// Placeholder camera look-at point, in game units.
 const CAMERA_TARGET: Vec3 = Vec3::new(0.0, 96.0, 0.0);
 
 /// Flat sky colour. Fog uses the same colour so the ground fades into the sky.
 const SKY_COLOR: Color = Color::srgb(0.55, 0.68, 0.82);
+
 /// Distance where the linear fog starts, in game units.
 const FOG_START: f32 = 3000.0;
+
 /// Distance where the linear fog is fully opaque, in game units.
 const FOG_END: f32 = 6000.0;
 
 /// Sun illuminance in lux.
 const SUN_ILLUMINANCE: f32 = 10_000.0;
+
 /// Sun rotation as XYZ Euler angles, in degrees.
 const SUN_EULER_DEGREES: Vec3 = Vec3::new(-42.0, -23.0, 0.0);
 
 /// Ambient fill colour.
 const AMBIENT_COLOR: Color = Color::srgb(0.5, 0.6, 0.8);
+
 /// Ambient fill brightness in candela per square metre.
 const AMBIENT_BRIGHTNESS: f32 = 120.0;
 
 /// Edge length of the placeholder ground plane, in game units.
 const GROUND_SIZE: f32 = 12_000.0;
+
 /// Placeholder ground colour.
 const GROUND_COLOR: Color = Color::srgb(0.33, 0.39, 0.27);
+
 /// Edge length of the placeholder cube, in game units.
 const CUBE_SIZE: f32 = 256.0;
+
 /// Placeholder cube colour.
 const CUBE_COLOR: Color = Color::srgb(0.78, 0.35, 0.18);
+
 /// Placeholder cube centre, sitting on the ground plane.
 const CUBE_CENTER: Vec3 = Vec3::new(0.0, CUBE_SIZE / 2.0, 0.0);
 
 /// Debug overlay font size, in logical pixels.
 const OVERLAY_FONT_SIZE: f32 = 16.0;
+
 /// Debug overlay distance from the window corner, in logical pixels.
 const OVERLAY_MARGIN_PX: f32 = 12.0;
+
 /// Debug overlay inner padding, in logical pixels.
 const OVERLAY_PADDING_PX: f32 = 8.0;
+
 /// How often the debug overlay refreshes, in seconds.
 const OVERLAY_REFRESH_SECONDS: f32 = 0.25;
+
 /// Debug overlay background colour.
 const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
+
 /// Debug overlay text colour.
 const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
+
 /// Debug overlay text before the first measurement.
 const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  cell --  colliders 0";
+
 /// Control hints shown while the F4 overlay is visible.
 const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
 

@@ -16,6 +16,7 @@ use openfnv_formats::terrain::{Quadrant, Terrain};
 
 /// Bytes in a DDS magic plus fixed header.
 pub const DDS_HEADER_BYTES: usize = 128;
+
 /// Bytes in one RGBA8 pixel.
 pub const RGBA_BYTES: usize = 4;
 
@@ -36,8 +37,10 @@ const DDS_RESERVED_WORDS: usize = 11;
 
 /// The checker cell size used by the fixture texture.
 const CHECKER_CELL: u32 = 8;
+
 /// The bright checker value.
 const CHECKER_LIGHT: u8 = 220;
+
 /// The dark checker value.
 const CHECKER_DARK: u8 = 40;
 
@@ -142,10 +145,13 @@ fn push_u32(bytes: &mut Vec<u8>, value: u32) {
 
 /// The height base used by the flat terrain fixture.
 const TERRAIN_VHGT_BASE: f32 = 0.0;
+
 /// The number of samples in the 33x33 height grid.
 const TERRAIN_GRID_SAMPLES: usize = 33 * 33;
+
 /// The unused trailing bytes in `VHGT`.
 const TERRAIN_PADDING_BYTES: usize = 3;
+
 /// `DATA` flags for heights plus texture layers.
 const TERRAIN_DATA_FLAGS: u32 = 0x1 | 0x4;
 

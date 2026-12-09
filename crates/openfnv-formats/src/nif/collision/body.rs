@@ -10,22 +10,31 @@ use super::types::{CollisionBody, CollisionMotion, CollisionWarning, SkipReason}
 /// Bytes in `bhkWorldObject` after the collision filter: an unknown int, the
 /// broad-phase type with padding, and the property record.
 const WORLD_OBJECT_INFO_BYTES: usize = 20;
+
 /// Collision response, an unused byte, and the contact-callback delay.
 const RESPONSE_INFO_BYTES: usize = 4;
+
 /// Unused shorts after the copied collision filter.
 const UNUSED_SHORTS_BYTES: usize = 12;
+
 /// Size of a vector4.
 const VECTOR4_BYTES: usize = 16;
+
 /// Linear and angular velocity are stored as two vector4 values.
 const VELOCITY_VECTORS: usize = 2;
+
 /// Size of a Havok 4x3 inertia tensor.
 const INERTIA_TENSOR_BYTES: usize = 48;
+
 /// Size of the center-of-mass vector4.
 const CENTER_BYTES: usize = 16;
+
 /// Trailing unused bytes in the creation info.
 const CREATION_TRAILING_BYTES: usize = 12;
+
 /// Size of one constraint reference.
 const CONSTRAINT_REFERENCE_BYTES: usize = 4;
+
 /// Body mass treated as zero.
 const ZERO_MASS_TOLERANCE: f32 = f32::EPSILON;
 

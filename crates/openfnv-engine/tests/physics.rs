@@ -17,19 +17,25 @@ use rapier3d::prelude::{ColliderHandle, Group, Shape, TypedShape, Vector};
 
 /// The cell origin used by the terrain fixture.
 const CELL_ORIGIN: Vec2 = Vec2::new(0.0, 0.0);
+
 /// The cell centre in Bevy space for a cell at the origin.
 const CELL_CENTRE: Vec3 = Vec3::new(2048.0, 0.0, -2048.0);
+
 /// One height unit in the `LAND` format, in world units.
 const HEIGHT_UNIT: f32 = 8.0;
+
 /// Number of sample intervals along one cell edge.
 const GRID_INTERVALS: f32 = 32.0;
+
 /// The top of the synthetic ramp, in world units.
 const RAMP_TOP: f32 = GRID_INTERVALS * HEIGHT_UNIT;
+
 /// Floating-point tolerance for converted timesteps.
 const TIMESTEP_TOLERANCE: f32 = 1.0e-6;
 
 /// A body-level Havok layer number that passes the static world filter.
 const WORLD_LAYER: u32 = 1;
+
 /// Game units per Havok unit for NIF collision dimensions and offsets.
 const HAVOK_SCALE: f32 = 7.0;
 

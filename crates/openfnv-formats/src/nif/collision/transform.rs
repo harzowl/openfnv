@@ -6,12 +6,16 @@ use super::super::reader::Cursor;
 
 /// Difference allowed between the axis scales of a uniform transform.
 const SCALE_TOLERANCE: f32 = 0.000_1;
+
 /// Difference allowed between rotation column dot products.
 const ORTHOGONAL_TOLERANCE: f32 = 0.000_1;
+
 /// Bytes in a vector3.
 const VECTOR3_BYTES: usize = 12;
+
 /// Bytes in a Havok vector4.
 const VECTOR4_BYTES: usize = 16;
+
 /// Bytes after a vector's XYZ components in a Havok vector4.
 const VECTOR4_TAIL_BYTES: usize = VECTOR4_BYTES - VECTOR3_BYTES;
 

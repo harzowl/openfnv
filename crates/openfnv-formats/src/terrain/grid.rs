@@ -30,18 +30,25 @@ pub const VCLR_LENGTH: usize = SAMPLE_COUNT * COLOR_COMPONENT_LENGTH;
 
 /// The four-byte float at the start of `VHGT`.
 const VHGT_BASE_LENGTH: usize = 4;
+
 /// The three unused bytes at the end of `VHGT`.
 const VHGT_PADDING_LENGTH: usize = 3;
+
 /// The number of signed bytes in one normal.
 const NORMAL_COMPONENT_LENGTH: usize = 3;
+
 /// The number of unsigned bytes in one colour.
 const COLOR_COMPONENT_LENGTH: usize = 3;
+
 /// The divisor that maps a signed normal byte to -1..1.
 const NORMAL_SCALE: f32 = 127.0;
+
 /// The divisor that maps an unsigned colour byte to 0..1.
 const COLOR_SCALE: f32 = 255.0;
+
 /// Height deltas and the base are stored in units of eight world units.
 const HEIGHT_SCALE: f32 = 8.0;
+
 /// Vertex colours are opaque.
 const FULL_ALPHA: f32 = 1.0;
 

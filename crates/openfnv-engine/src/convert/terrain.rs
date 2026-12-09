@@ -12,8 +12,10 @@ use super::{AssetConversion, LandscapeTextures, bounds_from_positions, to_bevy};
 
 /// Number of times one landscape texture repeats across a cell edge.
 const LANDSCAPE_TILES_PER_CELL: f32 = 1.0;
+
 /// Triangle count per quadrant square.
 const SQUARE_INDICES: usize = 6;
+
 /// Quadrant row and column limit, in sample intervals.
 const QUADRANT_INTERVALS: u32 = QUADRANT_STRIDE as u32;
 

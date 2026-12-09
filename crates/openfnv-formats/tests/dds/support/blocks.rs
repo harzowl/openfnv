@@ -4,8 +4,10 @@ use super::builder::{DdsBuilder, Masks};
 
 /// All six cube-face bits.
 const CUBE_FACE_ALL: u32 = 0xFC00;
+
 /// Bits per BC3 alpha selector.
 const ALPHA_INDEX_BITS: u32 = 3;
+
 /// Mask for one BC3 alpha selector.
 const ALPHA_INDEX_MASK: u8 = 0x7;
 

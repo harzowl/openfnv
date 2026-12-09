@@ -8,8 +8,10 @@ use super::super::types::NifMesh;
 
 /// Bit 0: the BS geometry data carries one UV set.
 const BS_DATA_FLAG_HAS_UV: u16 = 0x0001;
+
 /// Bit 12: tangents and bitangents follow the normals.
 const BS_DATA_FLAG_HAS_TANGENTS: u16 = 0x1000;
+
 /// Number of vertices in one triangle.
 const TRIANGLE_POINTS: usize = 3;
 

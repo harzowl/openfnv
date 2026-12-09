@@ -6,11 +6,13 @@ use openfnv_formats::terrain::{CELL_HALF_SIZE, CELL_SIZE};
 
 /// Default worldspace editor ID.
 pub const DEFAULT_WORLDSPACE: &str = "WastelandNV";
+
 /// Default cell editor ID.
 pub const DEFAULT_CELL: &str = "Goodsprings";
 
 /// File-local FormID of the default worldspace in the base master.
 pub const FALLBACK_WORLDSPACE: FormId = FormId::from_raw(0x000D_A726);
+
 /// File-local FormID of the default cell in the base master.
 pub const FALLBACK_CELL: FormId = FormId::from_raw(0x000D_AEBB);
 
