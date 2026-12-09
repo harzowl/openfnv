@@ -1,0 +1,38 @@
+# 0004: World and cell model
+
+## Status
+
+Accepted.
+
+## Context
+
+The slice loads one exterior cell. The renderer, physics, and cell loader all need the same units, origin, and terrain alignment, or objects float and seams split.
+
+The format docs fix the numbers: 4096 units per cell, a 33x33 height grid at 128-unit spacing, and Z-up Gamebryo coordinates.
+
+The next slices grow to a ring of loaded cells. The types and the index have to make that a set update, not a rewrite.
+
+## Decision
+
+- The world unit is the game unit. One unit is about 1.43 cm. That is documentation, not a conversion.
+- Data and game code work in Z-up game space. The engine converts to Bevy's Y-up once, at the seam: `(x, y, z) -> (x, z, -y)`.
+- Positions use named types, not tuples:
+
+  ```rust
+  pub struct WorldPosition { pub x: f32, pub y: f32, pub z: f32 }
+  pub struct EulerAngles { pub x: f32, pub y: f32, pub z: f32 }
+  pub struct CellCoord { pub x: i32, pub y: i32 }
+  ```
+
+  Rotations are radians, Euler XYZ, matching the original orientation matrix.
+- A cell's origin is `(coord.x * 4096, coord.y * 4096)` and it owns `[origin, origin + 4096)` on each axis. Negative coordinates use floor division.
+- `CellSpace` is an enum: `Exterior { coord: CellCoord }` or `Interior { form_id: FormId }`. `CellId { worldspace: FormId, space: CellSpace }` identifies a cell. The slice supports exterior only; the loader returns `Unsupported` for an interior.
+- Exterior reference positions are absolute world coordinates. Interior reference positions are cell-local. The loader normalises both to `WorldPosition` in the cell's space; the slice only sees exterior.
+- `WorldGrid` indexes `CellCoord -> CellId` per worldspace, built once. Lookup is O(1); there is no per-frame scan.
+- Terrain sample `(0,0)` is the cell's south-west corner. Samples are 128 units apart, 33x33, and the last row and column are shared with the neighbour. Height is `trunc(base + cumulative delta) * 8`. Terrain vertices are cell-local; the entity is placed at the cell origin.
+- The slice loads one cell with `CellLoader::load`, once. No streaming, no distant terrain, and no unload during play.
+- Later, the loaded set is the 5x5 exterior ring around the player, matching the original's default `uGridsToLoad=5`. It changes only when the player crosses a cell boundary. `LoadedCells` handles add and remove; persistent references are handled separately. The same types carry it.
+
+## Consequences
+
+One unit system, one origin rule, and one conversion point. Cell lookups are O(1). The slice uses a one-cell set; growing to a 5x5 ring is a policy change, not a new model.
