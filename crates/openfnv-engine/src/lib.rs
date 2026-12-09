@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 //! Engine plugins: windowing, rendering, physics, and shared platform setup.
 
