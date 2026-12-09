@@ -111,6 +111,11 @@ impl LandscapeTextures {
         self.paths.get(&texture).map(String::as_str)
     }
 
+    /// Removes one resolved landscape texture.
+    pub fn remove(&mut self, texture: FormId) {
+        self.paths.remove(&texture);
+    }
+
     /// Returns the number of resolved landscape textures.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -265,5 +270,18 @@ mod tests {
         let direction = rotation * Vec3::NEG_Z;
 
         assert!((direction - Vec3::NEG_Y).length() < 1.0e-5);
+    }
+
+    #[test]
+    fn landscape_texture_remove_clears_the_entry() {
+        let texture = FormId::from_parts(0, 1);
+        let mut textures = LandscapeTextures::default();
+        textures.insert(texture, "textures/landscape/dirt.dds");
+
+        assert_eq!(textures.len(), 1);
+        textures.remove(texture);
+
+        assert!(textures.is_empty());
+        assert!(textures.path(texture).is_none());
     }
 }

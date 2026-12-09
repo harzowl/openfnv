@@ -1,6 +1,6 @@
 //! The configured target cell and exterior grid coordinates.
 
-use bevy::prelude::{Resource, Vec2};
+use bevy::prelude::{Resource, Vec2, Vec3};
 use openfnv_formats::FormId;
 use openfnv_formats::terrain::{CELL_HALF_SIZE, CELL_SIZE};
 
@@ -55,7 +55,7 @@ impl CellTarget {
 }
 
 /// An exterior cell's grid coordinate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CellCoord {
     /// Grid X.
     pub x: i32,
@@ -88,6 +88,18 @@ impl CellCoord {
     #[must_use]
     pub fn centre(self) -> Vec2 {
         self.origin() + Vec2::splat(CELL_HALF_SIZE)
+    }
+
+    /// Returns the exterior cell containing a Bevy-space point.
+    ///
+    /// Bevy X is game X and Bevy Z is negative game Y, so the two axes use
+    /// opposite signs before the floor.
+    #[must_use]
+    pub fn from_world(position: Vec3) -> Self {
+        let x = (position.x / CELL_SIZE).floor() as i32;
+        let y = (-position.z / CELL_SIZE).floor() as i32;
+
+        Self::new(x, y)
     }
 }
 

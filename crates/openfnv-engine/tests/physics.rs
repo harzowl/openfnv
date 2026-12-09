@@ -196,6 +196,21 @@ fn physics_plugin_applies_and_rebuilds_the_fixed_step() {
     assert_timestep(&app, 120.0);
 }
 
+#[test]
+fn removing_cell_colliders_removes_their_bodies() {
+    let collision = synthetic_collision();
+    let mut physics = GamePhysics::default();
+    let handles = physics.add_nif_collision(&collision, Transform::IDENTITY);
+
+    assert!(!handles.is_empty());
+    assert!(physics.world.bodies.iter().count() > 0);
+
+    physics.remove_colliders(&handles);
+
+    assert_eq!(physics.world.colliders.iter().count(), 0);
+    assert_eq!(physics.world.bodies.iter().count(), 0);
+}
+
 /// Adds a synthetic collision at the identity placement.
 fn add_nif(collision: &NifCollision) -> (GamePhysics, Vec<ColliderHandle>) {
     let mut physics = GamePhysics::default();

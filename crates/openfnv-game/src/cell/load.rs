@@ -1,28 +1,33 @@
 //! The startup system that loads and spawns the target cell.
 
+use std::collections::BTreeSet;
+
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
-    AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
-    RenderPlaceholder, spawn_converted_nif,
+    AssetConversion, AssetSourceResource, CellOverlay, ColliderHandle, GamePhysics,
+    LandscapeTextures, RenderPlaceholder,
 };
-use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
-use openfnv_formats::nif::NifFile;
+use openfnv_formats::FormId;
+use openfnv_formats::asset::AssetSource;
+use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
 use openfnv_formats::terrain::Terrain;
 use tracing::{info, warn};
 
+mod model;
 mod ring;
+mod stream;
 mod terrain;
 
+use model::{CellCounts, ReferenceFilter, ReferencePass, spawn_references};
 use ring::RingCounts;
+use stream::{CellRingState, LoadedCell, find_ring_cell, stream_cell_ring};
 use terrain::{load_landscape, parse_terrain, spawn_terrain};
 
 use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::place_spawn;
-use super::static_models::{PlacedModel, reference_models};
-use super::target::CellTarget;
+use super::target::{CellCoord, CellTarget};
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -33,9 +38,14 @@ impl Plugin for CellLoaderPlugin {
         app.init_resource::<CellTarget>()
             .init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>()
+            .init_resource::<CellRingState>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
+            )
+            .add_systems(
+                Update,
+                stream_cell_ring.run_if(super::render_assets_available),
             )
             .add_systems(PostStartup, remove_placeholders_after_load);
     }
@@ -132,6 +142,7 @@ fn load_target_cell(
         order: &order.order,
         source: source.source.as_ref(),
     };
+    let mut state = CellRingState::default();
     let (target_terrain, target_counts, ring) = load_ring(
         &mut commands,
         &sources,
@@ -139,7 +150,9 @@ fn load_target_cell(
         worldspace.as_ref(),
         &mut output,
         &mut assets,
+        &mut state,
     );
+    commands.insert_resource(state);
 
     info!(
         textures = output.textures.len(),
@@ -163,25 +176,28 @@ fn load_ring(
     worldspace: Option<&Worldspace>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
+    state: &mut CellRingState,
 ) -> (Option<Terrain>, CellCounts, RingCounts) {
     let mut target_terrain = None;
     let mut target_counts = CellCounts::default();
     let mut ring = RingCounts::default();
+    let persistent_root = stream::persistent_root(commands, state);
 
     for coord in ring::coords(target.coord, ring::RADIUS) {
-        let neighbour = match query::find_cell_at(sources.plugin, worldspace, coord) {
-            Ok(cell) => cell,
-            Err(error) => {
-                warn!(x = coord.x, y = coord.y, %error, "cell lookup failed in the ring");
-
-                continue;
-            }
-        };
-        let Some(neighbour) = neighbour else {
+        let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, coord) else {
             continue;
         };
 
-        let (terrain, counts) = load_cell(commands, sources, &neighbour, output, assets);
+        let (terrain, counts, loaded) = load_cell(
+            commands,
+            sources,
+            &neighbour,
+            output,
+            assets,
+            persistent_root,
+            &mut state.persistent,
+        );
+        state.loaded.insert(coord, loaded);
         ring.cells += 1;
         ring.static_references += counts.static_references;
         ring.colliders += counts.colliders;
@@ -191,6 +207,8 @@ fn load_ring(
             target_counts = counts;
         }
     }
+
+    state.center = Some(target.coord);
 
     (target_terrain, target_counts, ring)
 }
@@ -202,7 +220,12 @@ fn load_cell(
     cell: &query::LocatedCell,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-) -> (Option<Terrain>, CellCounts) {
+    persistent_root: Entity,
+    persistent_seen: &mut BTreeSet<FormId>,
+) -> (Option<Terrain>, CellCounts, LoadedCell) {
+    let root = commands
+        .spawn((Transform::default(), Visibility::Inherited))
+        .id();
     let records = query::cell_records(sources.plugin, cell.form_id);
     let landscape = load_landscape(
         sources.plugin,
@@ -212,64 +235,122 @@ fn load_cell(
         cell.coord,
     );
     let terrain = landscape.as_ref().and_then(parse_terrain);
+    let textures = landscape
+        .as_ref()
+        .map(landscape_textures)
+        .unwrap_or_default();
+    let mut colliders: Vec<ColliderHandle> = spawn_cell_terrain(
+        commands,
+        output,
+        assets,
+        sources.source,
+        terrain.as_ref(),
+        cell.coord,
+        root,
+    )
+    .into_iter()
+    .collect();
+    let roots = CellRoots {
+        temporary: root,
+        persistent: persistent_root,
+    };
+    let (counts, mut reference_colliders) = spawn_cell_references(
+        commands,
+        sources,
+        &records,
+        output,
+        assets,
+        roots,
+        persistent_seen,
+    );
+    colliders.append(&mut reference_colliders);
+    let loaded = LoadedCell {
+        root,
+        colliders,
+        textures,
+        editor_id: cell.editor_id.clone(),
+    };
 
-    if let Some(terrain) = &terrain {
-        spawn_terrain(
-            commands,
-            output,
-            assets,
-            sources.source,
-            terrain,
-            cell.coord,
-        );
-    }
-
-    let counts = spawn_references(commands, sources, &records, output, assets);
-
-    (terrain, counts)
+    (terrain, counts, loaded)
 }
 
-/// Converts and spawns every static model selected from the cell references.
-fn spawn_references(
+/// Spawns a cell's terrain and returns its collider.
+fn spawn_cell_terrain(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    source: &AssetSource,
+    terrain: Option<&Terrain>,
+    coord: CellCoord,
+    root: Entity,
+) -> Option<ColliderHandle> {
+    let terrain = terrain?;
+
+    spawn_terrain(commands, output, assets, source, terrain, coord, root)
+}
+
+/// The temporary and persistent roots for one cell's references.
+struct CellRoots {
+    /// Parent of references unloaded with the cell.
+    temporary: Entity,
+
+    /// Parent of references that outlive the cell.
+    persistent: Entity,
+}
+
+/// Spawns both reference passes and returns the temporary colliders.
+fn spawn_cell_references(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     records: &[RecordInfo],
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-) -> CellCounts {
-    let mut counts = CellCounts::default();
+    roots: CellRoots,
+    persistent_seen: &mut BTreeSet<FormId>,
+) -> (CellCounts, Vec<ColliderHandle>) {
+    let mut colliders = Vec::new();
+    let mut counts = spawn_references(
+        commands,
+        output,
+        assets,
+        &mut colliders,
+        persistent_seen,
+        ReferencePass {
+            sources,
+            records,
+            filter: ReferenceFilter::Temporary,
+            parent: roots.temporary,
+        },
+    );
+    let mut persistent_colliders = Vec::new();
+    let persistent = spawn_references(
+        commands,
+        output,
+        assets,
+        &mut persistent_colliders,
+        persistent_seen,
+        ReferencePass {
+            sources,
+            records,
+            filter: ReferenceFilter::Persistent,
+            parent: roots.persistent,
+        },
+    );
+    counts.static_references += persistent.static_references;
+    counts.colliders += persistent.colliders;
 
-    for reference in query::collect_references(sources.plugin, records) {
-        let models = reference_models(sources.order, sources.plugin, &reference);
-        if models.is_empty() {
-            continue;
-        }
-
-        counts.static_references += 1;
-        for model in &models {
-            counts.colliders += spawn_model(
-                commands,
-                sources.source,
-                &mut output.conversion,
-                &mut output.physics,
-                assets,
-                model,
-            )
-            .unwrap_or(0);
-        }
-    }
-
-    counts
+    (counts, colliders)
 }
 
-/// Counts produced by one cell load.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct CellCounts {
-    /// Visible static references selected from the cell.
-    static_references: usize,
+/// Collects the landscape texture FormIDs one cell uses.
+fn landscape_textures(landscape: &Landscape) -> BTreeSet<FormId> {
+    let base = landscape.base_textures.iter().map(|layer| layer.texture);
+    let alpha = landscape
+        .alpha_layers
+        .iter()
+        .map(|layer| layer.texture.texture);
 
-    /// Rapier colliders added for static models.
-    colliders: usize,
+    base.chain(alpha).collect()
 }
 
 /// Places the player, removes placeholders, and publishes the cell label.
@@ -322,64 +403,6 @@ fn locate_cell(plugin: &EsmPlugin, target: &CellTarget) -> Option<query::Located
     }
 
     cell
-}
-
-/// Loads one NIF, converts its render tree, and adds its collision bodies.
-fn spawn_model(
-    commands: &mut Commands,
-    source: &AssetSource,
-    conversion: &mut AssetConversion,
-    physics: &mut GamePhysics,
-    assets: &mut AssetWorld,
-    model: &PlacedModel,
-) -> Option<usize> {
-    let path = match AssetPath::model(&model.path) {
-        Ok(path) => path,
-        Err(error) => {
-            warn!(model = model.path.as_str(), %error, "static model path is invalid");
-
-            return None;
-        }
-    };
-    let bytes = match source.open(&path) {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => {
-            warn!(model = %path, "static model is missing");
-
-            return None;
-        }
-        Err(error) => {
-            warn!(model = %path, %error, "static model could not be read");
-
-            return None;
-        }
-    };
-    let nif = match NifFile::parse(bytes.to_vec()) {
-        Ok(nif) => nif,
-        Err(error) => {
-            warn!(model = %path, %error, "static model could not be parsed");
-
-            return None;
-        }
-    };
-    let converted = conversion.convert_nif(
-        &path,
-        nif.scene(),
-        source,
-        &mut assets.meshes,
-        &mut assets.materials,
-        &mut assets.images,
-    );
-    spawn_converted_nif(commands, &converted, model.transform);
-
-    match nif.collision() {
-        Ok(collision) => Some(physics.add_nif_collision(&collision, model.transform).len()),
-        Err(error) => {
-            warn!(model = %path, %error, "static collision could not be parsed");
-
-            Some(0)
-        }
-    }
 }
 
 /// Removes the render shell's placeholder ground and cube after a cell loads.
