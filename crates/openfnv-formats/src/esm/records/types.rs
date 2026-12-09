@@ -1,0 +1,254 @@
+//! Typed record and field values exposed by the first slice.
+
+use crate::FormId;
+
+use super::super::game_string::GameString;
+use super::super::signature::RecordFlags;
+
+/// A three-component game-space vector.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vector3 {
+    /// The X component.
+    pub x: f32,
+    /// The Y component.
+    pub y: f32,
+    /// The Z component, up in Gamebryo coordinates.
+    pub z: f32,
+}
+
+/// A reference's position and rotation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReferencePlacement {
+    /// Position in world or cell space.
+    pub position: Vector3,
+    /// Rotation in radians.
+    pub rotation: Vector3,
+}
+
+/// A static-collection part's local placement.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CollectionPartPlacement {
+    /// Position relative to the collection origin.
+    pub position: Vector3,
+    /// Rotation when the record stores one.
+    pub rotation: Option<Vector3>,
+}
+
+/// A reference's enable parent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnableParent {
+    /// The parent reference.
+    pub form_id: FormId,
+    /// The raw enable flags.
+    pub flags: u8,
+}
+
+/// A `WRLD` record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Worldspace {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The first byte of the `DATA` flags field.
+    pub data_flags: Option<u8>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+}
+
+/// A `CELL` record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cell {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The exterior grid coordinates when `XCLC` is present.
+    pub grid: Option<CellGrid>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+    /// The `DATA` flags byte.
+    pub data_flags: Option<u8>,
+}
+
+impl Cell {
+    /// Returns whether `DATA` bit 0 marks the cell as interior.
+    #[must_use]
+    pub fn is_interior(&self) -> Option<bool> {
+        self.data_flags.map(|flags| flags & CELL_INTERIOR != 0)
+    }
+}
+
+/// The `CELL` data flag that marks an interior cell.
+const CELL_INTERIOR: u8 = 0x0000_0001;
+
+/// An exterior cell's grid coordinates and hidden-quadrant flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellGrid {
+    /// Grid X.
+    pub x: i32,
+    /// Grid Y.
+    pub y: i32,
+    /// The low four bits hide individual landscape quadrants.
+    pub hidden_quadrants: u32,
+}
+
+/// The `LAND` presence flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LandscapeData {
+    raw: u32,
+}
+
+impl LandscapeData {
+    /// The presence bit for height and normal data.
+    const HEIGHTS: u32 = 0x0000_0001;
+    /// The presence bit for vertex colours.
+    const COLORS: u32 = 0x0000_0002;
+
+    /// Wraps the raw presence field.
+    #[must_use]
+    pub const fn from_raw(raw: u32) -> Self {
+        Self { raw }
+    }
+
+    /// Returns the raw presence field.
+    #[must_use]
+    pub const fn raw(self) -> u32 {
+        self.raw
+    }
+
+    /// Returns whether height and normal data are present.
+    #[must_use]
+    pub const fn has_heights(self) -> bool {
+        self.raw & Self::HEIGHTS != 0
+    }
+
+    /// Returns whether vertex colours are present.
+    #[must_use]
+    pub const fn has_colors(self) -> bool {
+        self.raw & Self::COLORS != 0
+    }
+}
+
+/// A `LAND` record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Landscape {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The `DATA` presence field.
+    pub data: LandscapeData,
+    /// Raw `VHGT` bytes; height decoding belongs to the terrain parser.
+    pub vertex_heights: Option<Vec<u8>>,
+    /// Raw `VNML` bytes; normal decoding belongs to the terrain parser.
+    pub vertex_normals: Option<Vec<u8>>,
+    /// The `BTXT` base layers.
+    pub base_textures: Vec<LandscapeLayer>,
+}
+
+/// One `BTXT` base landscape layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LandscapeLayer {
+    /// The `LTEX` record that supplies the texture.
+    pub texture: FormId,
+    /// The quadrant the layer belongs to.
+    pub quadrant: u8,
+    /// The layer number.
+    pub layer: i16,
+}
+
+/// A `REFR` record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reference {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The base object this reference places.
+    pub base: Option<FormId>,
+    /// Position and rotation from `DATA`.
+    pub placement: Option<ReferencePlacement>,
+    /// Uniform scale from `XSCL`.
+    pub scale: Option<f32>,
+    /// The enable parent from `XESP`.
+    pub enable_parent: Option<EnableParent>,
+}
+
+/// A `STAT` record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Static {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The model path from `MODL`.
+    pub model: Option<GameString>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+}
+
+/// An `MSTT` record, treated as a static mesh.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MovableStatic {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The first byte of the `DATA` behaviour field.
+    pub data_flags: Option<u8>,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+    /// The model path from `MODL`.
+    pub model: Option<GameString>,
+}
+
+/// A `SCOL` record: a list of static placements.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StaticCollection {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The parts, in file order.
+    pub parts: Vec<StaticCollectionPart>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+}
+
+/// One static placed by a collection.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StaticCollectionPart {
+    /// The base `STAT` FormID.
+    pub form_id: FormId,
+    /// The part's local placement.
+    pub placement: CollectionPartPlacement,
+}
+
+/// An `LTEX` record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LandscapeTexture {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The `TXST` texture set referenced by `TNAM`.
+    pub texture_set: Option<FormId>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+}
+
+/// A `TXST` record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureSet {
+    /// The file-local FormID.
+    pub form_id: FormId,
+    /// The base image path from `TX00`.
+    pub base_image: Option<GameString>,
+    /// The normal or specular image path from `TX01`.
+    pub normal_map: Option<GameString>,
+    /// The raw record flags.
+    pub flags: RecordFlags,
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+}
