@@ -131,6 +131,8 @@ or replacement in issue #118.
 - Toggling flight off teleports the physics capsule to the current position so
   normal movement resumes cleanly.
 - `F3` still shows collider wireframes and `F4` still shows the overlay.
+- `F4` also lists the controls and the current vsync state.
+- `F5` toggles between monitor-refresh vsync (the default) and unlocked presentation.
 - `F12` saves the current window as a PNG under
   `Pictures/openfnv-screenshots` in the user's home directory and logs the
   path.
