@@ -46,6 +46,44 @@ fn single_source(
 }
 
 #[test]
+fn model_paths_add_the_meshes_directory_once() {
+    let expected = parse("meshes\\landscape\\nv_rocks\\nvn_rockcanyon14.nif");
+
+    assert_eq!(
+        AssetPath::model("landscape\\nv_rocks\\nvn_rockcanyon14.nif").expect("model path"),
+        expected
+    );
+    assert_eq!(
+        AssetPath::model("Landscape/NV_Rocks/NVN_RockCanyon14.NIF").expect("model path"),
+        expected
+    );
+    assert_eq!(
+        AssetPath::model("meshes\\landscape\\nv_rocks\\nvn_rockcanyon14.nif")
+            .expect("prefixed model path"),
+        expected
+    );
+}
+
+#[test]
+fn texture_paths_add_the_textures_directory_once() {
+    let expected = parse("textures\\landscape\\nv_rocks\\rock01.dds");
+
+    assert_eq!(
+        AssetPath::texture("landscape\\nv_rocks\\rock01.dds").expect("texture path"),
+        expected
+    );
+    assert_eq!(
+        AssetPath::texture("Textures/Landscape/NV_Rocks/Rock01.DDS").expect("texture path"),
+        expected
+    );
+    assert_eq!(
+        AssetPath::texture("textures\\landscape\\nv_rocks\\rock01.dds")
+            .expect("prefixed texture path"),
+        expected
+    );
+}
+
+#[test]
 fn normalises_case_separators_and_data_prefix() {
     let canonical = parse("textures\\effects\\foo.dds");
 

@@ -314,10 +314,10 @@ fn spawn_model(
     assets: &mut AssetWorld,
     model: &PlacedModel,
 ) -> Option<usize> {
-    let path = match AssetPath::parse(&model.path) {
+    let path = match AssetPath::model(&model.path) {
         Ok(path) => path,
         Err(error) => {
-            warn!(model = model.path.as_str(), %error, "static model path is not canonical");
+            warn!(model = model.path.as_str(), %error, "static model path is invalid");
 
             return None;
         }

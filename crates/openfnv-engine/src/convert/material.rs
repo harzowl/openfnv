@@ -152,10 +152,10 @@ impl AssetConversion {
         images: &mut Assets<Image>,
     ) -> Option<Handle<Image>> {
         let path = path?;
-        let path = match AssetPath::parse(path) {
+        let path = match AssetPath::texture(path) {
             Ok(path) => path,
             Err(error) => {
-                warn!(texture = path, %error, "texture path is not canonical");
+                warn!(texture = path, %error, "texture path is invalid");
                 return None;
             }
         };
