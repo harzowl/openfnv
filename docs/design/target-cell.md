@@ -141,9 +141,9 @@ or replacement in issue #118.
 
 1. `cargo xtask check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass.
 2. `openfnv doctor` resolves the data directory and the plugin count.
-3. The slice runs with worldspace `WastelandNV` and cell `Goodsprings`.
-4. Terrain renders from the four `LAND` quadrants with the textures above.
-5. The 130 static references render; missing or unsupported models are logged, not fatal.
+3. The slice runs with worldspace `WastelandNV`, cell `Goodsprings`, and the surrounding 5x5 ring.
+4. Terrain renders from the four `LAND` quadrants per cell with the textures above.
+5. The 130 target-cell static references render, plus the neighbouring cells in the ring; missing or unsupported models are logged, not fatal.
 6. The player can walk, look, jump, and collide with terrain and buildings. No falling through the world.
 7. `F3` shows collider wireframes; `F4` shows position, cell, and collider count.
 8. An offscreen snapshot of the cell from a fixed camera matches the render baseline.
@@ -153,5 +153,6 @@ or replacement in issue #118.
 
 - No NPCs, items, interaction, scripts, or audio.
 - No weather, skybox, or time of day.
-- No distant LOD or cell ring; fog hides the single-cell edge.
+- No distant LOD. The 5x5 ring covers nearby cells and fog hides its outer edge.
+- The 5x5 ring is loaded once and does not move with the player yet.
 - NIF materials use the `StandardMaterial` approximation from ADR 0005.

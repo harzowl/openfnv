@@ -110,6 +110,18 @@ impl LandscapeTextures {
     pub fn path(&self, texture: FormId) -> Option<&str> {
         self.paths.get(&texture).map(String::as_str)
     }
+
+    /// Returns the number of resolved landscape textures.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.paths.len()
+    }
+
+    /// Returns whether no landscape texture has been resolved.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
 }
 
 /// Caches converted meshes, materials, and images.
