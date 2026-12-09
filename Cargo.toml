@@ -47,6 +47,8 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "png",
     "x11",
     "wayland",
+    "debug",
+    "trace",
 ] }
 clap = { version = "4.5", features = ["derive"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
@@ -59,6 +61,7 @@ thiserror = "2.0"
 toml = "0.8"
 tracing = "0.1"
 tracing-appender = "0.2"
+tracing-chrome = "0.7"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [workspace.lints.rust]

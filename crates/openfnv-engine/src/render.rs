@@ -15,7 +15,7 @@ use screenshot::screenshot_on_f12;
 use vsync::toggle_vsync;
 
 /// The initial window title.
-const WINDOW_TITLE: &str = "openfnv";
+const WINDOW_TITLE: &str = "OpenFNV";
 
 /// The initial window width in physical pixels.
 const WINDOW_WIDTH: u32 = 1280;

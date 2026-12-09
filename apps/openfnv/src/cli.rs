@@ -4,11 +4,24 @@ use clap::{Parser, Subcommand};
 
 /// Command-line arguments.
 #[derive(Debug, Parser)]
-#[command(version, about = "Run Fallout: New Vegas from your own game data")]
+#[command(
+    name = "OpenFNV",
+    bin_name = "OpenFNV",
+    version,
+    about = "Run Fallout: New Vegas from your own game data"
+)]
 pub struct Cli {
-    /// Game data directory. Overrides OPENFNV_DATA_DIR and openfnv.toml.
+    /// OpenFNV data directory for logs, traces, and screenshots.
     #[arg(long, global = true, value_name = "DIR")]
     pub data_dir: Option<PathBuf>,
+
+    /// Fallout: New Vegas game data directory.
+    #[arg(long, global = true, value_name = "DIR")]
+    pub game_data_dir: Option<PathBuf>,
+
+    /// Write a Trace Event Format report under the data directory.
+    #[arg(long, global = true)]
+    pub trace: bool,
 
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -17,7 +30,7 @@ pub struct Cli {
 /// A top-level command.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Check the resolved data directory without starting the engine.
+    /// Check the resolved data and game-data directories without starting the engine.
     Doctor,
 
     /// Start the engine.

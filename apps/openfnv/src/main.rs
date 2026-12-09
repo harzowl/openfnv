@@ -17,7 +17,7 @@ fn main() -> ExitCode {
     match try_main() {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("openfnv: {error:#}");
+            eprintln!("OpenFNV: {error:#}");
             ExitCode::FAILURE
         }
     }
@@ -27,10 +27,13 @@ fn try_main() -> anyhow::Result<ExitCode> {
     logging::install_panic_hook();
 
     let cli = cli::Cli::parse();
-    let _guard = logging::init()?;
+    let command = cli.command.unwrap_or(cli::Command::Run);
+    let config = config::resolve(cli.data_dir, cli.game_data_dir)?;
+    let trace = cli.trace && matches!(&command, cli::Command::Run);
+    let _guards = logging::init(&config.data_dir, trace)?;
 
-    match cli.command.unwrap_or(cli::Command::Run) {
-        cli::Command::Doctor => commands::doctor(cli.data_dir),
-        cli::Command::Run => commands::run(cli.data_dir),
+    match command {
+        cli::Command::Doctor => commands::doctor(config),
+        cli::Command::Run => commands::run(config),
     }
 }

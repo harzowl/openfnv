@@ -8,20 +8,27 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 
-/// Screenshot directory under the user's home.
-const SCREENSHOT_DIRECTORY: &str = "Pictures/openfnv-screenshots";
+use crate::OpenFnvDataDirectory;
+
+/// Screenshot directory under the user's home when no OpenFNV data directory is set.
+const FALLBACK_SCREENSHOT_DIRECTORY: &str = "Pictures/OpenFNV-screenshots";
 
 /// Saves the current window when `F12` is pressed.
 pub(super) fn screenshot_on_f12(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
+    data: Option<Res<OpenFnvDataDirectory>>,
     mut index: Local<u32>,
 ) {
     if !keys.just_pressed(KeyCode::F12) {
         return;
     }
 
-    let path = screenshot_path(&screenshot_home(), unix_timestamp(), *index);
+    let path = screenshot_path(
+        &screenshot_directory(data.as_deref()),
+        unix_timestamp(),
+        *index,
+    );
     *index = index.saturating_add(1);
 
     if let Some(directory) = path.parent()
@@ -38,6 +45,14 @@ pub(super) fn screenshot_on_f12(
         .observe(save_to_disk(path));
 }
 
+/// Returns the screenshot directory from the OpenFNV data directory or home.
+fn screenshot_directory(data: Option<&OpenFnvDataDirectory>) -> PathBuf {
+    data.map_or_else(
+        || screenshot_home().join(FALLBACK_SCREENSHOT_DIRECTORY),
+        |data| data.path.join("screenshots"),
+    )
+}
+
 /// Returns the user's home directory, with a relative fallback.
 fn screenshot_home() -> PathBuf {
     std::env::var_os("USERPROFILE")
@@ -52,10 +67,9 @@ fn unix_timestamp() -> u64 {
         .map_or(0, |duration| duration.as_secs())
 }
 
-/// Builds a unique screenshot path under `home`.
-fn screenshot_path(home: &Path, timestamp: u64, index: u32) -> PathBuf {
-    home.join(SCREENSHOT_DIRECTORY)
-        .join(format!("openfnv-{timestamp}-{index}.png"))
+/// Builds a unique screenshot path under `directory`.
+fn screenshot_path(directory: &Path, timestamp: u64, index: u32) -> PathBuf {
+    directory.join(format!("OpenFNV-{timestamp}-{index}.png"))
 }
 
 #[cfg(test)]
@@ -63,12 +77,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn screenshot_path_uses_the_home_directory() {
-        let path = screenshot_path(Path::new("/home/user"), 123, 4);
+    fn screenshot_path_uses_the_data_directory() {
+        let path = screenshot_path(Path::new("/data/OpenFNV/screenshots"), 123, 4);
 
         assert_eq!(
             path,
-            Path::new("/home/user/Pictures/openfnv-screenshots/openfnv-123-4.png")
+            Path::new("/data/OpenFNV/screenshots/OpenFNV-123-4.png")
         );
     }
 }

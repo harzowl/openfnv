@@ -1,33 +1,31 @@
 //! The startup system that loads and spawns the target cell.
 
-use std::collections::BTreeSet;
-
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
-    AssetConversion, AssetSourceResource, CellOverlay, ColliderHandle, GamePhysics,
-    LandscapeTextures, RenderPlaceholder,
+    AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
+    RenderPlaceholder,
 };
-use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
-use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
+use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
 use openfnv_formats::terrain::Terrain;
 use tracing::{info, warn};
 
+mod cell;
 mod model;
 mod ring;
 mod stream;
 mod terrain;
 
-use model::{CellCounts, ReferenceFilter, ReferencePass, spawn_references};
+use cell::load_cell;
+use model::CellCounts;
 use ring::RingCounts;
-use stream::{CellRingState, LoadedCell, find_ring_cell, stream_cell_ring};
-use terrain::{load_landscape, parse_terrain, spawn_terrain};
+use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
 use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::place_spawn;
-use super::target::{CellCoord, CellTarget};
+use super::target::CellTarget;
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -169,6 +167,11 @@ fn load_target_cell(
 }
 
 /// Loads every cell in the bounded ring and returns the target cell's state.
+#[tracing::instrument(
+    level = "debug",
+    skip_all,
+    fields(x = target.coord.x, y = target.coord.y)
+)]
 fn load_ring(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
@@ -211,146 +214,6 @@ fn load_ring(
     state.center = Some(target.coord);
 
     (target_terrain, target_counts, ring)
-}
-
-/// Loads one cell's terrain and static references.
-fn load_cell(
-    commands: &mut Commands,
-    sources: &LoadSources<'_>,
-    cell: &query::LocatedCell,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    persistent_root: Entity,
-    persistent_seen: &mut BTreeSet<FormId>,
-) -> (Option<Terrain>, CellCounts, LoadedCell) {
-    let root = commands
-        .spawn((Transform::default(), Visibility::Inherited))
-        .id();
-    let records = query::cell_records(sources.plugin, cell.form_id);
-    let landscape = load_landscape(
-        sources.plugin,
-        sources.order,
-        &records,
-        &mut output.textures,
-        cell.coord,
-    );
-    let terrain = landscape.as_ref().and_then(parse_terrain);
-    let textures = landscape
-        .as_ref()
-        .map(landscape_textures)
-        .unwrap_or_default();
-    let mut colliders: Vec<ColliderHandle> = spawn_cell_terrain(
-        commands,
-        output,
-        assets,
-        sources.source,
-        terrain.as_ref(),
-        cell.coord,
-        root,
-    )
-    .into_iter()
-    .collect();
-    let roots = CellRoots {
-        temporary: root,
-        persistent: persistent_root,
-    };
-    let (counts, mut reference_colliders) = spawn_cell_references(
-        commands,
-        sources,
-        &records,
-        output,
-        assets,
-        roots,
-        persistent_seen,
-    );
-    colliders.append(&mut reference_colliders);
-    let loaded = LoadedCell {
-        root,
-        colliders,
-        textures,
-        editor_id: cell.editor_id.clone(),
-    };
-
-    (terrain, counts, loaded)
-}
-
-/// Spawns a cell's terrain and returns its collider.
-fn spawn_cell_terrain(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    source: &AssetSource,
-    terrain: Option<&Terrain>,
-    coord: CellCoord,
-    root: Entity,
-) -> Option<ColliderHandle> {
-    let terrain = terrain?;
-
-    spawn_terrain(commands, output, assets, source, terrain, coord, root)
-}
-
-/// The temporary and persistent roots for one cell's references.
-struct CellRoots {
-    /// Parent of references unloaded with the cell.
-    temporary: Entity,
-
-    /// Parent of references that outlive the cell.
-    persistent: Entity,
-}
-
-/// Spawns both reference passes and returns the temporary colliders.
-fn spawn_cell_references(
-    commands: &mut Commands,
-    sources: &LoadSources<'_>,
-    records: &[RecordInfo],
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    roots: CellRoots,
-    persistent_seen: &mut BTreeSet<FormId>,
-) -> (CellCounts, Vec<ColliderHandle>) {
-    let mut colliders = Vec::new();
-    let mut counts = spawn_references(
-        commands,
-        output,
-        assets,
-        &mut colliders,
-        persistent_seen,
-        ReferencePass {
-            sources,
-            records,
-            filter: ReferenceFilter::Temporary,
-            parent: roots.temporary,
-        },
-    );
-    let mut persistent_colliders = Vec::new();
-    let persistent = spawn_references(
-        commands,
-        output,
-        assets,
-        &mut persistent_colliders,
-        persistent_seen,
-        ReferencePass {
-            sources,
-            records,
-            filter: ReferenceFilter::Persistent,
-            parent: roots.persistent,
-        },
-    );
-    counts.static_references += persistent.static_references;
-    counts.colliders += persistent.colliders;
-
-    (counts, colliders)
-}
-
-/// Collects the landscape texture FormIDs one cell uses.
-fn landscape_textures(landscape: &Landscape) -> BTreeSet<FormId> {
-    let base = landscape.base_textures.iter().map(|layer| layer.texture);
-    let alpha = landscape
-        .alpha_layers
-        .iter()
-        .map(|layer| layer.texture.texture);
-
-    base.chain(alpha).collect()
 }
 
 /// Places the player, removes placeholders, and publishes the cell label.

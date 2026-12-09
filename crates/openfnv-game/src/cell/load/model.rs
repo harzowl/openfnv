@@ -105,6 +105,7 @@ pub(super) fn spawn_references(
 }
 
 /// Loads one NIF, converts its render tree, and adds its collision bodies.
+#[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
 fn spawn_model(
     commands: &mut Commands,
     source: &AssetSource,
@@ -115,20 +116,25 @@ fn spawn_model(
     colliders: &mut Vec<ColliderHandle>,
 ) -> Option<usize> {
     let (path, nif) = open_model(source, model)?;
-    let converted = output.conversion.convert_nif(
-        &path,
-        nif.scene(),
-        source,
-        &mut assets.meshes,
-        &mut assets.materials,
-        &mut assets.images,
-    );
+    let converted = tracing::debug_span!("convert_nif", model = %path).in_scope(|| {
+        output.conversion.convert_nif(
+            &path,
+            nif.scene(),
+            source,
+            &mut assets.meshes,
+            &mut assets.materials,
+            &mut assets.images,
+        )
+    });
     let roots = spawn_converted_nif(commands, &converted, model.transform);
     for root in roots {
         commands.entity(root).insert(ChildOf(parent));
     }
 
-    match nif.collision() {
+    let collision =
+        tracing::debug_span!("nif_collision", model = %path).in_scope(|| nif.collision());
+
+    match collision {
         Ok(collision) => {
             let handles = output
                 .physics
@@ -147,6 +153,7 @@ fn spawn_model(
 }
 
 /// Reads and parses one placed model.
+#[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
 fn open_model(source: &AssetSource, model: &PlacedModel) -> Option<(AssetPath, NifFile)> {
     let path = match AssetPath::model(&model.path) {
         Ok(path) => path,

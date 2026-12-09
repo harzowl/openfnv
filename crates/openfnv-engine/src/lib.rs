@@ -25,9 +25,16 @@ pub use render::{
     CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin,
 };
 
-/// The game-data directory resolved at startup.
+/// The Fallout: New Vegas game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]
-pub struct DataDirectory {
+pub struct GameDataDirectory {
+    /// The directory path.
+    pub path: PathBuf,
+}
+
+/// The OpenFNV-owned data directory for logs, profiles, and screenshots.
+#[derive(Debug, Clone, Resource)]
+pub struct OpenFnvDataDirectory {
     /// The directory path.
     pub path: PathBuf,
 }
@@ -41,6 +48,10 @@ impl Plugin for EnginePlugin {
     }
 }
 
-fn log_ready(data_dir: Res<DataDirectory>) {
-    info!(path = %data_dir.path.display(), "engine ready");
+fn log_ready(game_data: Res<GameDataDirectory>, data: Res<OpenFnvDataDirectory>) {
+    info!(
+        game_data = %game_data.path.display(),
+        data = %data.path.display(),
+        "engine ready"
+    );
 }
