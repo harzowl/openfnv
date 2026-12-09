@@ -39,7 +39,7 @@ Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cl
 - No duplicated logic. Shared helpers live in a crate, not copied into callers.
 - Comment non-obvious logic: format quirks, bit tricks, parity rules, and anything a senior developer would have to reverse-engineer. Do not restate the code.
 - Blank lines separate ideas and nested blocks.
-- Put a blank line before a doc comment that starts a new item, field, or section. A doc comment immediately after another item reads as part of that item. `xtask check` enforces this for every doc comment; the first field or variant after `{` is exempt.
+- Put a blank line before a doc comment or outer attribute that starts a new item, field, or section. It otherwise reads as part of the previous item. `xtask check` enforces this for every doc comment and `#[...]` attribute; the first field or variant after `{` is exempt.
 - No original game assets. No copied code or identifiers.
 - Dependencies must be GPLv3-compatible.
 
