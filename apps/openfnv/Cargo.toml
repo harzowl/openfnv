@@ -15,6 +15,7 @@ anyhow.workspace = true
 bevy.workspace = true
 clap.workspace = true
 openfnv-engine.workspace = true
+openfnv-formats.workspace = true
 openfnv-game.workspace = true
 serde.workspace = true
 toml.workspace = true

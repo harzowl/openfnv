@@ -5,10 +5,14 @@
 use bevy::prelude::*;
 
 mod camera;
+mod cell;
 mod movement;
 mod player;
 
 pub use camera::{LookIntent, PlayerSet};
+pub use cell::{
+    CellCoord, CellLoaderPlugin, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE, PluginLoadOrder,
+};
 pub use movement::{MoveIntent, MovementConfig};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
 
@@ -17,7 +21,7 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(PlayerPlugin)
+        app.add_plugins((PlayerPlugin, CellLoaderPlugin))
             .add_systems(Startup, log_ready);
     }
 }

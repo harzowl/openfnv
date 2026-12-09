@@ -13,14 +13,17 @@ mod render;
 pub use convert::{
     AssetConversion, AssetSourceResource, ConversionPlugin, ConvertedEntity, ConvertedMaterial,
     ConvertedMesh, ConvertedNif, ConvertedQuadrant, ConvertedTerrain, LandscapeTextures,
-    SurfaceState, TextureUse, image_from_dds, to_bevy, to_bevy_transform,
+    SurfaceState, TextureUse, image_from_dds, spawn_converted_nif, to_bevy, to_bevy_euler_rotation,
+    to_bevy_rotation, to_bevy_transform,
 };
 pub use physics::{
     CharacterBody, CharacterCollider, CharacterControllerSettings, CharacterHandles,
     CharacterMovement, CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig, PhysicsPlugin,
     PhysicsSet, move_character, terrain_collider,
 };
-pub use render::{DebugToggles, FirstPersonCamera, RenderShellPlugin};
+pub use render::{
+    CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin,
+};
 
 /// The game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]
