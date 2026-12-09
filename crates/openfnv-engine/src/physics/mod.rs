@@ -8,10 +8,13 @@ mod debug;
 mod nif;
 mod terrain;
 
+use std::collections::HashSet;
+
 use bevy::prelude::*;
+pub use rapier3d::prelude::ColliderHandle;
 use rapier3d::prelude::{
-    Collider, ColliderBuilder, ColliderHandle, Group, InteractionGroups, InteractionTestMode,
-    PhysicsWorld, Vector,
+    Collider, ColliderBuilder, Group, InteractionGroups, InteractionTestMode, PhysicsWorld,
+    RigidBodyHandle, Vector,
 };
 
 use openfnv_formats::nif::NifCollision;
@@ -120,6 +123,42 @@ impl GamePhysics {
             .iter()
             .flat_map(|body| nif::insert_body(self, body, placement))
             .collect()
+    }
+
+    /// Removes static colliders and any fixed bodies that own them.
+    ///
+    /// Terrain colliders are standalone; NIF colliders share one fixed body
+    /// each. Removing a body also removes its attached colliders, so the
+    /// remaining handles are checked before the final pass.
+    pub fn remove_colliders(&mut self, handles: &[ColliderHandle]) {
+        let bodies: HashSet<RigidBodyHandle> = handles
+            .iter()
+            .filter_map(|handle| self.world.colliders.get(*handle)?.parent())
+            .collect();
+
+        for body in bodies {
+            self.world.bodies.remove(
+                body,
+                &mut self.world.islands,
+                &mut self.world.colliders,
+                &mut self.world.impulse_joints,
+                &mut self.world.multibody_joints,
+                &mut self.world.soft_bodies,
+                true,
+            );
+        }
+
+        for handle in handles {
+            if self.world.colliders.contains(*handle) {
+                self.world.colliders.remove(
+                    *handle,
+                    &mut self.world.islands,
+                    &mut self.world.bodies,
+                    &mut self.world.soft_bodies,
+                    true,
+                );
+            }
+        }
     }
 }
 

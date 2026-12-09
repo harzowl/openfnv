@@ -220,4 +220,10 @@ impl RecordFlags {
     pub const fn is_localized(self) -> bool {
         self.contains(Self::LOCALIZED)
     }
+
+    /// Returns whether the reference outlives its cell unloading.
+    #[must_use]
+    pub const fn is_persistent(self) -> bool {
+        self.contains(Self::PERSISTENT)
+    }
 }

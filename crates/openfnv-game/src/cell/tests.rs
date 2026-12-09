@@ -5,6 +5,7 @@ use openfnv_formats::FormId;
 use openfnv_formats::esm::{
     LoadOrder, Plugin, RecordFlags, Reference, ReferencePlacement, Vector3,
 };
+use openfnv_formats::terrain::CELL_SIZE;
 
 use super::query::{LocatedCell, find_cell, find_cell_at, find_worldspace};
 use super::spawn_point::spawn_position;
@@ -93,6 +94,22 @@ fn finds_a_neighbour_by_grid() {
 
     assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
     assert_eq!(cell.coord, CellCoord::new(-17, 0));
+}
+
+#[test]
+fn world_points_map_to_their_cells() {
+    let centre = CellCoord::TARGET.centre();
+    let point = Vec3::new(centre.x, 0.0, -centre.y);
+
+    assert_eq!(CellCoord::from_world(point), CellCoord::TARGET);
+    assert_eq!(
+        CellCoord::from_world(point + Vec3::X * CELL_SIZE),
+        CellCoord::new(-17, 0)
+    );
+    assert_eq!(
+        CellCoord::from_world(point + Vec3::Z * CELL_SIZE),
+        CellCoord::new(-18, -1)
+    );
 }
 
 #[test]

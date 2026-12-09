@@ -1,7 +1,7 @@
 //! Landscape texture loading and terrain spawning for one cell.
 
 use bevy::prelude::*;
-use openfnv_engine::{ConvertedTerrain, LandscapeTextures, to_bevy};
+use openfnv_engine::{ColliderHandle, ConvertedTerrain, LandscapeTextures, to_bevy};
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, Record, RecordInfo};
 use openfnv_formats::nif::Vector3 as NifVector3;
@@ -69,12 +69,10 @@ pub(super) fn spawn_terrain(
     source: &AssetSource,
     terrain: &Terrain,
     coord: CellCoord,
-) {
-    if output
-        .physics
-        .add_terrain(terrain, coord.origin())
-        .is_none()
-    {
+    parent: Entity,
+) -> Option<ColliderHandle> {
+    let collider = output.physics.add_terrain(terrain, coord.origin());
+    if collider.is_none() {
         warn!("terrain has no height data for collision");
     }
 
@@ -95,7 +93,10 @@ pub(super) fn spawn_terrain(
         ))
         .id();
 
+    commands.entity(root).insert(ChildOf(parent));
     spawn_quadrants(commands, &converted, root);
+
+    collider
 }
 
 /// Spawns each converted terrain quadrant under the cell terrain root.
