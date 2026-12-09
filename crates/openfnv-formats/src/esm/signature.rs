@@ -42,6 +42,9 @@ impl Signature {
     /// A texture set record.
     pub const TXST: Self = Self::new(*b"TXST");
 
+    /// A game-setting record.
+    pub const GMST: Self = Self::new(*b"GMST");
+
     /// The editor identifier subrecord.
     pub const EDID: Self = Self::new(*b"EDID");
 
