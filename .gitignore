@@ -28,4 +28,10 @@ rustc-ice-*.txt
 
 # Local runtime output
 logs/
+traces/
+screenshots/
 openfnv.toml
+
+# Python developer tools
+__pycache__/
+*.pyc
