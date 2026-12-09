@@ -8,13 +8,15 @@ It runs from a game-data directory you already own. No game assets are in this r
 
 Early. The data formats are documented and the workspace, checks, and docs are in place.
 
+## Requirements
+
+- Rust 1.95 or newer.
+- A C toolchain (`cc`) for linking.
+- `cargo-nextest`, `cargo-deny`, and `cargo-mutants` for the full checks.
+
+Nix users can get all of this from the flake in [docs/nix.md](docs/nix.md). Nix is optional.
+
 ## Use
-
-On NixOS, enter the dev shell for a C toolchain:
-
-```sh
-nix-shell
-```
 
 Enable the tracked hooks once per clone:
 
