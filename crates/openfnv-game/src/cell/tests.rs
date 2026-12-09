@@ -3,11 +3,13 @@
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
-    LoadOrder, Plugin, RecordFlags, Reference, ReferencePlacement, Vector3,
+    LoadOrder, Plugin, RecordFlags, Reference, ReferencePlacement, Signature, Vector3,
 };
 use openfnv_formats::terrain::CELL_SIZE;
 
-use super::query::{LocatedCell, find_cell, find_cell_at, find_worldspace};
+use super::query::{
+    CellIndex, LocatedCell, build_cell_records, find_cell, find_cell_at, find_worldspace,
+};
 use super::spawn_point::spawn_position;
 use super::static_models::reference_models;
 use super::target::{CellCoord, CellTarget, FALLBACK_CELL};
@@ -94,6 +96,34 @@ fn finds_a_neighbour_by_grid() {
 
     assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
     assert_eq!(cell.coord, CellCoord::new(-17, 0));
+}
+
+#[test]
+fn cell_index_finds_neighbours_without_a_scan() {
+    let plugin = two_cells();
+    let worldspace = find_worldspace(&plugin, &CellTarget::default())
+        .expect("worldspace lookup succeeds")
+        .expect("worldspace exists");
+    let index = CellIndex::build(&plugin, Some(&worldspace)).expect("index builds");
+
+    let cell = index
+        .find(CellCoord::new(-17, 0))
+        .expect("indexed neighbour exists");
+
+    assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
+    assert!(index.find(CellCoord::new(0, 0)).is_none());
+}
+
+#[test]
+fn record_index_assigns_children_to_their_cell() {
+    let plugin = two_cells();
+    let records = build_cell_records(&plugin);
+    let target = records
+        .get(&FormId::from_raw(0x0002_0000))
+        .expect("target cell has children");
+
+    assert!(target.iter().any(|info| info.signature == Signature::STAT));
+    assert_eq!(records.len(), 2);
 }
 
 #[test]
@@ -209,12 +239,17 @@ fn world_plugin(cells: &[SyntheticCell<'_>]) -> Plugin {
     let worldspace = record(*b"WRLD", world_id, &sub(*b"EDID", b"WastelandNV\0"));
     let mut cell_bytes = Vec::new();
 
-    for cell in cells {
+    for (index, cell) in cells.iter().enumerate() {
         let mut data = sub(*b"DATA", &[0]);
         data.extend(sub(*b"EDID", format!("{}\0", cell.editor_id).as_bytes()));
         data.extend(sub(*b"XCLC", &grid(cell.x, cell.y)));
+        let child = record(
+            *b"STAT",
+            0x0000_0A00 + u32::try_from(index).expect("test cell index fits"),
+            &sub(*b"MODL", b"meshes\\child.nif\0"),
+        );
         cell_bytes.extend(record(*b"CELL", cell.id, &data));
-        cell_bytes.extend(group(6, cell.id, &[]));
+        cell_bytes.extend(group(6, cell.id, &child));
     }
 
     let sub_block = group(5, grid_label(-18, 0), &cell_bytes);

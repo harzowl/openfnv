@@ -5,7 +5,7 @@ use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::dds::DdsImage;
+use openfnv_formats::dds::{DdsFormat, DdsImage};
 
 use super::{AssetConversion, TextureCacheKey};
 
@@ -67,7 +67,9 @@ impl AssetConversion {
             return Some(handle.clone());
         }
 
-        let bytes = match source.open(path) {
+        let bytes =
+            tracing::debug_span!("read_texture", path = %path).in_scope(|| source.open(path));
+        let bytes = match bytes {
             Ok(Some(bytes)) => bytes,
             Ok(None) => {
                 warn!(path = %path, "texture is missing");
@@ -79,7 +81,9 @@ impl AssetConversion {
             }
         };
 
-        let image = match DdsImage::parse(&bytes) {
+        let image =
+            tracing::debug_span!("parse_dds", path = %path).in_scope(|| DdsImage::parse(&bytes));
+        let image = match image {
             Ok(image) => image,
             Err(error) => {
                 warn!(path = %path, %error, "texture is not a supported DDS");
@@ -87,7 +91,13 @@ impl AssetConversion {
             }
         };
 
-        let handle = images.add(image_from_dds(&image, use_kind)?);
+        let converted = tracing::debug_span!(
+            "upload_image",
+            path = %path,
+            use_kind = ?use_kind
+        )
+        .in_scope(|| image_from_dds(&image, use_kind));
+        let handle = images.add(converted?);
         self.textures.insert(key, handle.clone());
 
         Some(handle)
@@ -100,23 +110,11 @@ impl AssetConversion {
 /// colour slots as sRGB and data slots as linear; alpha is never converted.
 #[must_use]
 pub fn image_from_dds(image: &DdsImage, use_kind: TextureUse) -> Option<Image> {
-    let levels = image.decode_rgba8();
-    let base = levels.first()?;
-    let mut data = Vec::new();
-
-    for level in &levels {
-        data.extend_from_slice(&level.data);
-    }
-
+    let (format, data, mip_levels) = image_data(image, use_kind)?;
     let extent = Extent3d {
-        width: base.width,
-        height: base.height,
+        width: image.width,
+        height: image.height,
         depth_or_array_layers: 1,
-    };
-    let format = if use_kind.is_srgb() {
-        TextureFormat::Rgba8UnormSrgb
-    } else {
-        TextureFormat::Rgba8Unorm
     };
     let mut converted = Image::new_uninit(
         extent,
@@ -125,7 +123,7 @@ pub fn image_from_dds(image: &DdsImage, use_kind: TextureUse) -> Option<Image> {
         RenderAssetUsages::default(),
     );
     converted.data = Some(data);
-    converted.texture_descriptor.mip_level_count = u32::try_from(levels.len()).ok()?;
+    converted.texture_descriptor.mip_level_count = mip_levels;
 
     // NIF UVs routinely leave [0, 1] and expect tiling; the engine default
     // clamps, which smears the edge texels across the surface.
@@ -137,4 +135,92 @@ pub fn image_from_dds(image: &DdsImage, use_kind: TextureUse) -> Option<Image> {
     });
 
     Some(converted)
+}
+
+/// Returns the upload format, bytes, and mip count for one image.
+fn image_data(image: &DdsImage, use_kind: TextureUse) -> Option<(TextureFormat, Vec<u8>, u32)> {
+    if let Some(format) = direct_format(image, use_kind) {
+        let data = concat_levels(image.levels.iter().map(|level| level.data.as_slice()));
+        let mip_levels = u32::try_from(image.levels.len()).ok()?;
+
+        return Some((format, data, mip_levels));
+    }
+
+    let levels = tracing::debug_span!("decode_dds", format = ?image.format)
+        .in_scope(|| image.decode_rgba8());
+    let data = concat_levels(levels.iter().map(|level| level.data.as_slice()));
+    let format = if use_kind.is_srgb() {
+        TextureFormat::Rgba8UnormSrgb
+    } else {
+        TextureFormat::Rgba8Unorm
+    };
+    let mip_levels = u32::try_from(levels.len()).ok()?;
+
+    Some((format, data, mip_levels))
+}
+
+/// Concatenates mip levels into one tightly packed upload buffer.
+fn concat_levels<'a>(levels: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
+    let levels: Vec<&[u8]> = levels.collect();
+    let total = levels.iter().map(|level| level.len()).sum();
+    let mut data = Vec::with_capacity(total);
+
+    for level in levels {
+        data.extend_from_slice(level);
+    }
+
+    data
+}
+
+/// Returns the GPU format when the stored bytes can be uploaded unchanged.
+fn direct_format(image: &DdsImage, use_kind: TextureUse) -> Option<TextureFormat> {
+    let compressed = matches!(
+        image.format,
+        DdsFormat::Bc1 | DdsFormat::Bc2 | DdsFormat::Bc3
+    );
+    if compressed && (!image.width.is_multiple_of(4) || !image.height.is_multiple_of(4)) {
+        return None;
+    }
+
+    let srgb = use_kind.is_srgb();
+    let direct = match image.format {
+        DdsFormat::Bc1 => {
+            if srgb {
+                TextureFormat::Bc1RgbaUnormSrgb
+            } else {
+                TextureFormat::Bc1RgbaUnorm
+            }
+        }
+        DdsFormat::Bc2 => {
+            if srgb {
+                TextureFormat::Bc2RgbaUnormSrgb
+            } else {
+                TextureFormat::Bc2RgbaUnorm
+            }
+        }
+        DdsFormat::Bc3 => {
+            if srgb {
+                TextureFormat::Bc3RgbaUnormSrgb
+            } else {
+                TextureFormat::Bc3RgbaUnorm
+            }
+        }
+        DdsFormat::Rgba8 => {
+            if srgb {
+                TextureFormat::Rgba8UnormSrgb
+            } else {
+                TextureFormat::Rgba8Unorm
+            }
+        }
+        DdsFormat::Bgra8 => {
+            if srgb {
+                TextureFormat::Bgra8UnormSrgb
+            } else {
+                TextureFormat::Bgra8Unorm
+            }
+        }
+        DdsFormat::Bgr8 | DdsFormat::Rgb8 => return None,
+    };
+
+    Some(direct)
 }

@@ -52,6 +52,15 @@ cargo run -p openfnv -- run --game-data-dir /path/to/Data --trace
 The report is written to `traces/OpenFNV-<timestamp>.json` using the standard
 Trace Event Format, so any compatible viewer can load it.
 
+For a terminal summary, use the developer script:
+
+```sh
+python3 tools/trace_report.py traces/OpenFNV-<timestamp>.json
+python3 tools/trace_report.py traces/OpenFNV-<timestamp>.json --after 20
+python3 tools/trace_report.py traces/OpenFNV-<timestamp>.json --frames
+python3 tools/trace_report.py traces/OpenFNV-<timestamp>.json --span spawn_model
+```
+
 ## Docs
 
 - [Contributing](CONTRIBUTING.md)

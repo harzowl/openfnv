@@ -235,28 +235,22 @@ use, or the upload must happen twice with the correct formats.
    16. The block count is `max(1, ceil(width / 4)) * max(1, ceil(height / 4))`.
    Each subsequent level halves the dimensions with a floor of one. For
    uncompressed formats use the row pitch derived from the bit depth.
-5. Decode to RGBA8:
-   - **BC1**: two RGB565 endpoints, four interpolated colours, 2-bit indices per
-     pixel. Implement the three-colour plus transparent mode for the case where
-     the first endpoint is not greater than the second.
-   - **BC2**: eight bytes of explicit 4-bit alpha followed by a BC1 colour
-     block. The colour block always uses the four-colour mode.
-   - **BC3**: eight bytes of interpolated alpha (two endpoints and 3-bit
-     indices) followed by a BC1 colour block, again in four-colour mode.
-   - **Uncompressed**: extract each channel through its mask and shift, expand
-     to eight bits, and force alpha to 255 when there is no alpha mask.
-6. Keep every decoded mip level. Do not regenerate the chain.
-7. Hand the result to the engine with a use tag. The engine chooses an sRGB
-   format for colour/glow/environment and a linear format for normal/gloss,
-   height, and environment mask. Alpha stays linear.
+5. Keep every stored mip level. Do not regenerate the chain.
+6. Hand the result to the engine with a use tag. When the stored bytes can be
+   uploaded unchanged, use a matching GPU format:
+   - **BC1/BC2/BC3** upload the compressed blocks as `Bc*RgbaUnormSrgb` or
+     `Bc*RgbaUnorm`, so the GPU decodes them.
+   - **RGBA8/BGRA8** upload with the matching byte order and colour space.
+   - **RGB8/BGR8** fall back to CPU RGBA8 because WebGPU has no 24-bit format.
+     Decode the BC layouts to RGBA8 only when the dimensions are not block
+     aligned or a caller explicitly asks for decoded pixels.
+7. The engine chooses an sRGB format for colour/glow/environment and a linear
+   format for normal/gloss, height, and environment mask. Alpha stays linear.
 8. Cache by `(normalised path, use)`.
 
-On PC the original renderer could hand the compressed blocks straight to D3D9,
-so the GPU did the block decode. Decoding to RGBA8 on the CPU is our portability
-choice and is the simplest path for the slice. If memory or upload cost becomes a
-problem, the formats crate can return the original BC1/BC3 blocks and the engine
-can upload them as compressed GPU textures; the material contract does not
-change.
+The original renderer handed compressed blocks straight to D3D9, so the GPU did
+the block decode. Uploading BC blocks directly keeps that path and avoids the
+CPU decode cost.
 
 A neutral shape for the formats crate, which must stay Bevy-free:
 
