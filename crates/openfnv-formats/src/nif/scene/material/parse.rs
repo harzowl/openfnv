@@ -231,6 +231,9 @@ pub(crate) fn no_lighting(cursor: &mut Cursor<'_>) -> Result<NoLightingData> {
 /// Reads the `BSShaderProperty` and clamp-mode fields shared by both shaders.
 fn read_shader_prefix(cursor: &mut Cursor<'_>) -> Result<(u32, u32)> {
     read_object_net(cursor)?;
+    // `BSShaderProperty` inherits `NiShadeProperty`, whose flags word sits
+    // between the object metadata and the shader fields.
+    let _shade_flags = cursor.read_u16()?;
     let _shader_type = cursor.read_u32()?;
     let flags = cursor.read_u32()?;
     let flags_2 = cursor.read_u32()?;
