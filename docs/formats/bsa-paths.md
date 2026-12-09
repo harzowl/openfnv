@@ -114,11 +114,18 @@ and removes the need to trust the archive's sort order. I would do the map.
 
 If flag `0x1` is set, the folder name table is `folderCount` entries, each a
 one-byte length followed by that many bytes. The bytes are lower-case and use
-backslashes, with no trailing separator.
+backslashes, with no trailing separator. The length counts the trailing NUL. A
+zero length is valid retail data for a root-level folder; treat it as an empty
+name, not as a corrupt record.
 
 If flag `0x2` is set, the file name table is one run of NUL-terminated names,
 lower-case, in the same folder/file order as the records. It stores only the
-root file name, never the folder path.
+root file name, never the folder path. Read exactly `fileCount` names; retail
+archives may pad the rest of the table with NUL bytes, but any other trailing
+data is malformed.
+
+An uncompressed file record with a zero size word is a valid empty file. Only
+compressed records need the four-byte uncompressed-size word.
 
 Name tables are diagnostic and enumeration data. Lookup must work even when
 they are absent, because the hashes are all that is required to find a record.
