@@ -1,0 +1,53 @@
+name: Task
+description: Internal work that is not a bug or a player-facing feature.
+title: "[Task]: "
+labels:
+  - "type:task"
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What needs to happen?
+      description: Describe the end state, not the steps.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now?
+      description: What does this unblock or protect?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Concrete checks a reviewer can run.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - formats
+        - engine
+        - render
+        - physics
+        - game
+        - input
+        - assets
+        - cli
+        - docs
+        - ci
+        - deps
+        - xtask
+        - repo
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+    validations:
+      required: false

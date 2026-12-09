@@ -1,0 +1,70 @@
+name: Missing feature
+description: The original game has a behaviour that this project does not implement yet.
+title: "[Missing feature]: "
+labels:
+  - "type:missing-feature"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for parity gaps, not new ideas. New ideas go in the enhancement form.
+  - type: textarea
+    id: feature
+    attributes:
+      label: What is missing?
+      description: Name the system or behaviour and where it shows up.
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: How does the original game handle it?
+      description: Describe the behaviour, inputs, outputs, and edge cases you know about. No game files.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What does this project do instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reach it
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: false
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: Commit hash or release version.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: data
+    attributes:
+      label: Game data
+      description: Base game, official DLC, or mod setup. Do not attach game files.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues.
+          required: true

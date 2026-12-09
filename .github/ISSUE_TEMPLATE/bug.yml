@@ -1,0 +1,77 @@
+name: Bug report
+description: Something is broken or behaves differently from the original game.
+title: "[Bug]: "
+labels:
+  - "type:bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep it concrete. One bug per report.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: The shortest description that still makes sense.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen?
+      description: If the original game does something specific here, describe it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start from a clean boot or a save.
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: Commit hash or release version.
+      placeholder: "abc1234"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: data
+    attributes:
+      label: Game data
+      description: Base game, official DLC, or mod setup. Do not attach game files.
+      placeholder: "Base game only"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or trace
+      description: Paste the relevant lines. Redact local paths if needed.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: I can reproduce this on the latest build.
+          required: true

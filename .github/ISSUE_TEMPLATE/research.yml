@@ -1,0 +1,40 @@
+name: Research
+description: A question about a format, behaviour, or dependency that blocks a decision.
+title: "[Research]: "
+labels:
+  - "type:research"
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What question needs an answer?
+      description: One question. If it has parts, list them.
+    validations:
+      required: true
+  - type: textarea
+    id: unblocks
+    attributes:
+      label: What decision does this unblock?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Where should the answer come from?
+      description: Public docs, observed behaviour, or a small experiment. No decompiled code.
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: Leave empty until the research is done.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: This is a question, not a request to implement something.
+          required: true
