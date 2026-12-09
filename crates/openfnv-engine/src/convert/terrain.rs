@@ -11,7 +11,10 @@ use super::image::TextureUse;
 use super::{AssetConversion, LandscapeTextures, bounds_from_positions, to_bevy};
 
 /// Number of times one landscape texture repeats across a cell edge.
-const LANDSCAPE_TILES_PER_CELL: f32 = 1.0;
+///
+/// One tile per 512 game units; a single tile per 4096-unit cell is visibly
+/// stretched.
+const LANDSCAPE_TILES_PER_CELL: f32 = 8.0;
 
 /// Triangle count per quadrant square.
 const SQUARE_INDICES: usize = 6;
