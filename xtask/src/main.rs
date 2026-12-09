@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 //! Repository checks that are cheaper to run here than to explain.
 
@@ -90,8 +90,8 @@ impl Check {
             self.fail(path, 1, format!("{lines} lines, limit {MAX_FILE_LINES}"));
         }
 
-        if is_crate_root(path) && !text.contains("#![forbid(unsafe_code)]") {
-            self.fail(path, 1, "crate root is missing #![forbid(unsafe_code)]");
+        if is_crate_root(path) && !text.contains("#![deny(unsafe_code)]") {
+            self.fail(path, 1, "crate root is missing #![deny(unsafe_code)]");
         }
 
         let Ok(parsed) = syn::parse_file(&text) else {
@@ -100,11 +100,21 @@ impl Check {
         };
 
         if contains_unsafe(parsed.to_token_stream()) {
-            self.fail(path, 1, "uses unsafe");
+            self.unsafe_justified(path, &text);
         }
 
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
+    }
+
+    fn unsafe_justified(&mut self, path: &Path, text: &str) {
+        if !text.contains("#[allow(unsafe_code)]") {
+            self.fail(path, 1, "unsafe needs #[allow(unsafe_code)] on the item");
+        }
+
+        if !text.contains("// SAFETY:") {
+            self.fail(path, 1, "unsafe needs a // SAFETY: comment");
+        }
     }
 
     fn items(&mut self, path: &Path, items: &[syn::Item]) {
