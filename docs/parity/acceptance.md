@@ -6,7 +6,7 @@ OpenFNV targets the base game and the official DLCs. Third-party mods and origin
 
 Acceptance judges OpenFNV against the original game. It does not judge OpenFNV against another reconstruction, and it never uses OpenFNV's own output as the expected value.
 
-The local decompilation is an information aid for finding how something was done, not authority. Its codebase cleanliness and structure can be inaccurate or assumed. Use it to get close, confirm against the retail oracle and public documentation, and never copy its code, identifiers, comments, structure, or assets. Treat every decompilation claim as a hypothesis until confirmed.
+The local decompilation is an information aid for finding how something was done, not authority. It may be consulted for game-data facts such as form types and FormIDs. Its codebase cleanliness and structure can be inaccurate or assumed. Use it to get close, confirm against the retail oracle and public documentation, and never copy its code, decompiler-generated code identifiers, comments, structure, or assets. Treat every decompilation claim as a hypothesis until confirmed.
 
 **Parity claim.** A parity claim is observational equivalence over a recorded scenario matrix. Let `R` be a retail run with plugin set `P`, settings `S`, environment `E`, and input trace `I`. Let `C` be an OpenFNV run with the same `P`, `S`, and `I`, and a recorded environment. For every scenario `s` and observable channel `c`, compare the projection `πc(R(s))` with `πc(C(s))` under the equivalence `τ` declared by `s`. OpenFNV is at parity for the matrix when every comparison passes and no known difference is unexpired.
 
@@ -20,7 +20,7 @@ The evidence hierarchy is strict:
 
 1. **Retail runtime.** The recorded retail game is the primary authority for observable behaviour, values, ordering, and timing.
 2. **Public documentation.** GECK, console, format, and platform documentation are authoritative where they own the fact. Public format rules plus independent readers are the authority for file bytes.
-3. **Decompilation lead.** The local decompilation is an information aid for finding how something was done, not authority. Its codebase cleanliness and structure can be inaccurate or assumed. It can suggest a behaviour or scenario to test, but it is never evidence. Use it to get close, then confirm against the retail oracle or public documentation. Never copy its code, identifiers, comments, structure, or assets.
+3. **Decompilation lead.** The local decompilation is an information aid for finding how something was done, not authority. It may be consulted for game-data facts such as form types and FormIDs, and it can suggest a behaviour or scenario to test, but it is never evidence or implementation guidance. Its codebase cleanliness and structure can be inaccurate or assumed. Use it to get close, then confirm against the retail oracle or public documentation. Never copy its code, decompiler-generated code identifiers, comments, structure, or assets.
 4. **Secondary discovery.** A sibling reconstruction can suggest a scenario or a pitfall. It is never an authority.
 5. **Hypothesis.** Anything not confirmed by 1 or 2 is a hypothesis. It stays out of the expected-value path until confirmed. A hypothesis that cannot be confirmed is dropped, not promoted.
 
@@ -509,7 +509,7 @@ Useful pitfalls seen there, as secondary observations only. Treat every one as a
 
 ### Decompilation leads
 
-Paths are relative to the decompilation root. These are leads for scenario design only. They do not establish ordering, state, or timing. Confirm any claim with the retail runtime or public documentation, or record it as a hypothesis. Never copy decompiled code, identifiers, comments, structure, or assets.
+Paths are relative to the decompilation root. These are leads for scenario design only. They do not establish ordering, state, or timing. Confirm any claim with the retail runtime or public documentation, or record it as a hypothesis. Never copy decompiled code, decompiler-generated code identifiers, comments, structure, or assets.
 
 - `src/fallout/misc/main.cpp`: `MainLoop::Main_OnIdle`, `TESMain_PostSwapProcess`, `Main_OnIdle_UpdateProcessLists`.
 - `src/fallout_shared/tes.cpp`: `TES::RunScripts` (enabled quests, cell or grid, player).
