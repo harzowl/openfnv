@@ -14,6 +14,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
   check:
@@ -32,8 +35,36 @@ jobs:
         with:
           tool: cargo-deny,cargo-nextest
 
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
+
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo run --quiet --package xtask -- check
       - run: cargo deny check
       - run: cargo nextest run --workspace
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo build --release --locked -p openfnv
+
+      - name: Start smoke test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke-data | Out-Null
+          ./target/release/openfnv.exe doctor --data-dir smoke-data
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openfnv-windows-x86_64
+          path: target/release/openfnv.exe
+          if-no-files-found: error
