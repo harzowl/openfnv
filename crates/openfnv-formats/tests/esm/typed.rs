@@ -1,0 +1,176 @@
+use openfnv_formats::FormId;
+use openfnv_formats::esm::{CellGrid, Plugin, Record};
+
+use crate::support as builder;
+
+#[test]
+fn parses_cell_grid_data() {
+    let plane = [
+        (-18i32).to_le_bytes(),
+        0i32.to_le_bytes(),
+        1u32.to_le_bytes(),
+    ]
+    .concat();
+    let data = builder::sub(*b"DATA", &[0]);
+    let xclc = builder::sub(*b"XCLC", &plane);
+    let cell = builder::record(*b"CELL", 0, 0x0010_0000, &[data, xclc].concat());
+    let plugin = plugin_with(&cell);
+
+    let Record::Cell { cell } = lookup(&plugin, 0x0010_0000) else {
+        panic!("expected a CELL record");
+    };
+
+    assert_eq!(cell.is_interior(), Some(false));
+    assert_eq!(
+        cell.grid,
+        Some(CellGrid {
+            x: -18,
+            y: 0,
+            hidden_quadrants: 1
+        })
+    );
+}
+
+#[test]
+fn parses_a_reference() {
+    let base: u32 = 0x0000_0100;
+    let parent: u32 = 0x0000_0200;
+    let placement = builder::floats(&[1.0, 2.0, 3.0, 0.1, 0.2, 0.3]);
+    let enable_parent = [parent.to_le_bytes(), [4u8, 0, 0, 0]].concat();
+    let data = [
+        builder::sub(*b"NAME", &base.to_le_bytes()),
+        builder::sub(*b"DATA", &placement),
+        builder::sub(*b"XSCL", &2.5f32.to_le_bytes()),
+        builder::sub(*b"XESP", &enable_parent),
+    ]
+    .concat();
+    let reference = builder::record(*b"REFR", 0, 0x0011_0000, &data);
+    let plugin = plugin_with(&reference);
+
+    let Record::Reference { reference } = lookup(&plugin, 0x0011_0000) else {
+        panic!("expected a REFR record");
+    };
+
+    assert_eq!(reference.base, Some(FormId::from_raw(base)));
+    assert_eq!(reference.scale, Some(2.5));
+    assert_eq!(
+        reference.placement.map(|placement| placement.position.x),
+        Some(1.0)
+    );
+    assert_eq!(
+        reference.enable_parent.map(|parent| parent.form_id),
+        Some(FormId::from_raw(parent))
+    );
+}
+
+#[test]
+fn parses_landscape_layers() {
+    let layer: u32 = 0x0000_0300;
+    let mut btxt = layer.to_le_bytes().to_vec();
+    btxt.push(2);
+    btxt.push(0);
+    btxt.extend_from_slice(&0i16.to_le_bytes());
+    let data = [
+        builder::sub(*b"DATA", &3u32.to_le_bytes()),
+        builder::sub(*b"VHGT", &[1, 2, 3]),
+        builder::sub(*b"VNML", &[4, 5, 6]),
+        builder::sub(*b"BTXT", &btxt),
+    ]
+    .concat();
+    let landscape = builder::record(*b"LAND", 0, 0x0012_0000, &data);
+    let plugin = plugin_with(&landscape);
+
+    let Record::Landscape { landscape } = lookup(&plugin, 0x0012_0000) else {
+        panic!("expected a LAND record");
+    };
+
+    assert!(landscape.data.has_heights());
+    assert!(landscape.data.has_colors());
+    assert_eq!(
+        landscape.vertex_heights.as_deref(),
+        Some([1, 2, 3].as_slice())
+    );
+    assert_eq!(landscape.base_textures.len(), 1);
+    assert_eq!(landscape.base_textures[0].texture, FormId::from_raw(layer));
+    assert_eq!(landscape.base_textures[0].quadrant, 2);
+}
+
+#[test]
+fn parses_texture_records() {
+    let texture_set: u32 = 0x0000_0400;
+    let ltex = builder::record(
+        *b"LTEX",
+        0,
+        0x0013_0000,
+        &builder::sub(*b"TNAM", &texture_set.to_le_bytes()),
+    );
+    let images = [
+        builder::sub(*b"TX00", b"textures\\rock.dds\0"),
+        builder::sub(*b"TX01", b"textures\\rock_n.dds\0"),
+    ]
+    .concat();
+    let txst = builder::record(*b"TXST", 0, 0x0014_0000, &images);
+    let plugin = plugin_with(&[ltex, txst].concat());
+
+    let Record::LandscapeTexture {
+        landscape_texture: texture,
+    } = lookup(&plugin, 0x0013_0000)
+    else {
+        panic!("expected an LTEX record");
+    };
+    let Record::TextureSet {
+        texture_set: images,
+    } = lookup(&plugin, 0x0014_0000)
+    else {
+        panic!("expected a TXST record");
+    };
+
+    assert_eq!(texture.texture_set, Some(FormId::from_raw(texture_set)));
+    assert_eq!(
+        images.base_image.as_ref().map(|text| text.as_str()),
+        Some("textures\\rock.dds")
+    );
+    assert_eq!(
+        images.normal_map.as_ref().map(|text| text.as_str()),
+        Some("textures\\rock_n.dds")
+    );
+}
+
+#[test]
+fn parses_a_static_collection() {
+    let stat: u32 = 0x0000_0500;
+    let placement = builder::floats(&[1.0, 2.0, 3.0, 0.0, 0.0, 0.0]);
+    let data = [
+        builder::sub(*b"ONAM", &stat.to_le_bytes()),
+        builder::sub(*b"DATA", &placement),
+    ]
+    .concat();
+    let collection = builder::record(*b"SCOL", 0, 0x0015_0000, &data);
+    let plugin = plugin_with(&collection);
+
+    let Record::StaticCollection {
+        static_collection: collection,
+    } = lookup(&plugin, 0x0015_0000)
+    else {
+        panic!("expected an SCOL record");
+    };
+
+    assert_eq!(collection.parts.len(), 1);
+    assert_eq!(collection.parts[0].form_id, FormId::from_raw(stat));
+    assert_eq!(collection.parts[0].placement.position.z, 3.0);
+}
+
+/// Opens a plugin with the given top-level records.
+fn plugin_with(records: &[u8]) -> Plugin {
+    let bytes = builder::header(1.34, 0, &[], records);
+
+    Plugin::open("Base.esm", bytes).expect("synthetic plugin should parse")
+}
+
+/// Looks up a record and unwraps it.
+fn lookup(plugin: &Plugin, form_id: u32) -> Record {
+    plugin
+        .record(FormId::from_raw(form_id))
+        .expect("record should parse")
+        .expect("record should exist")
+}
