@@ -6,6 +6,7 @@
 //! typed errors, and decide what to do with them.
 
 pub mod asset;
+pub mod dds;
 pub mod esm;
 
 /// A 32-bit form identifier.
