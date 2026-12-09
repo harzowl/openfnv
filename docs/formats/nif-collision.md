@@ -224,7 +224,9 @@ NIF collision only covers placed objects. Exterior landscape collision comes fro
 
 ### Units and coordinates
 
-Collision data is in the same NIF coordinate frame as render geometry. The original engine copies NIF rotations and translations into Havok without a separate collision-axis conversion. The render and collision pipelines should share one project-wide coordinate conversion and one unit scale; do not add a collision-only axis swap or scale.
+Collision data is in the same NIF coordinate frame as render geometry, but the rigid-body offsets and shape dimensions are stored in Havok units. Render geometry is authored in game units. Apply the 7 game-units-per-Havok-unit scale when building colliders, then use the shared axis seam; do not add a collision-only axis swap.
+
+Example: a fence whose render bounds are about 265 × 147 game units has collision bounds of about 36 × 21 Havok units, which become 252 × 147 game units after the scale. Body translations follow the same rule: a stored offset of one Havok unit is seven game units.
 
 ## What to ignore
 
