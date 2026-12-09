@@ -1,6 +1,7 @@
 //! Loading one exterior cell's terrain and references.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, LandscapeTextures};
@@ -11,10 +12,172 @@ use openfnv_formats::terrain::Terrain;
 
 use super::super::query;
 use super::super::target::CellCoord;
-use super::model::{CellCounts, ReferenceFilter, ReferencePass, spawn_references};
+use super::model::{CellCounts, ReferenceFilter, ReferenceSpawn, spawn_reference};
 use super::stream::LoadedCell;
 use super::terrain::{load_landscape, parse_terrain, spawn_terrain};
 use super::{AssetWorld, CellOutput, LoadSources};
+
+/// Parsed cell record lists reused when a cell re-enters the ring.
+#[derive(Resource, Default)]
+pub(super) struct CellRecordCache {
+    by_cell: HashMap<FormId, Arc<[RecordInfo]>>,
+}
+
+impl CellRecordCache {
+    /// Builds every cell's record list in one pass.
+    pub(super) fn build(&mut self, plugin: &EsmPlugin) {
+        self.by_cell = query::build_cell_records(plugin)
+            .into_iter()
+            .map(|(cell, records)| (cell, Arc::from(records)))
+            .collect();
+    }
+
+    /// Returns a cell's record list, scanning the plugin on a cache miss.
+    #[tracing::instrument(level = "debug", skip_all, fields(cell = ?form_id))]
+    fn records(&mut self, plugin: &EsmPlugin, form_id: FormId) -> Arc<[RecordInfo]> {
+        if let Some(records) = self.by_cell.get(&form_id) {
+            return Arc::clone(records);
+        }
+
+        let records: Arc<[RecordInfo]> = query::cell_records(plugin, form_id).into();
+        self.by_cell.insert(form_id, Arc::clone(&records));
+
+        records
+    }
+}
+
+/// A cell that is queued or partially spawned.
+pub(super) enum PendingCell {
+    /// The cell is located but has no entities yet.
+    Waiting {
+        /// The located cell.
+        cell: query::LocatedCell,
+    },
+
+    /// Terrain is spawned and references are being processed.
+    Spawning {
+        /// The incremental spawn state.
+        cell: SpawningCell,
+    },
+}
+
+impl PendingCell {
+    /// Returns the editor ID for the overlay.
+    pub(super) fn editor_id(&self) -> Option<&str> {
+        match self {
+            Self::Waiting { cell } => cell.editor_id.as_deref(),
+            Self::Spawning { cell } => cell.editor_id.as_deref(),
+        }
+    }
+
+    /// Returns the loaded cell when entities exist, or `None` while waiting.
+    pub(super) fn into_loaded(self) -> Option<LoadedCell> {
+        match self {
+            Self::Waiting { .. } => None,
+            Self::Spawning { cell } => Some(cell.finish().1),
+        }
+    }
+}
+
+/// One cell's incremental spawn state.
+pub(super) struct SpawningCell {
+    /// Root entity for terrain and temporary references.
+    pub(super) root: Entity,
+
+    /// Temporary colliders spawned so far.
+    pub(super) colliders: Vec<ColliderHandle>,
+
+    /// Landscape textures this cell contributed.
+    pub(super) textures: BTreeSet<FormId>,
+
+    /// Editor ID for the overlay.
+    pub(super) editor_id: Option<String>,
+
+    /// Records still to visit.
+    records: Arc<[RecordInfo]>,
+
+    /// Next record index.
+    next: usize,
+
+    /// Counts produced so far.
+    counts: CellCounts,
+
+    /// Parent for persistent references.
+    persistent_root: Entity,
+}
+
+impl SpawningCell {
+    /// Spawns at most one reference and returns whether work was available.
+    pub(super) fn spawn_next_reference(
+        &mut self,
+        commands: &mut Commands,
+        sources: &LoadSources<'_>,
+        output: &mut CellOutput,
+        assets: &mut AssetWorld,
+        persistent_seen: &mut BTreeSet<FormId>,
+    ) -> bool {
+        while let Some(info) = self.records.get(self.next).copied() {
+            self.next += 1;
+            let Some(reference) = query::parse_reference(sources.plugin, &info) else {
+                continue;
+            };
+            let persistent = reference.flags.is_persistent();
+            let filter = if persistent {
+                ReferenceFilter::Persistent
+            } else {
+                ReferenceFilter::Temporary
+            };
+            let parent = if persistent {
+                self.persistent_root
+            } else {
+                self.root
+            };
+            let spawn = ReferenceSpawn {
+                sources,
+                filter,
+                parent,
+            };
+            let mut ignored = Vec::new();
+            let colliders = if persistent {
+                &mut ignored
+            } else {
+                &mut self.colliders
+            };
+            let counts = spawn_reference(
+                commands,
+                output,
+                assets,
+                &reference,
+                colliders,
+                persistent_seen,
+                spawn,
+            );
+            self.counts.static_references += counts.static_references;
+            self.counts.colliders += counts.colliders;
+
+            return true;
+        }
+
+        false
+    }
+
+    /// Returns whether every record has been visited.
+    pub(super) fn done(&self) -> bool {
+        self.next >= self.records.len()
+    }
+
+    /// Finishes the cell and returns its counts and loaded state.
+    pub(super) fn finish(self) -> (CellCounts, LoadedCell) {
+        let loaded = LoadedCell {
+            root: self.root,
+            colliders: self.colliders,
+            textures: self.textures,
+            editor_id: self.editor_id,
+        };
+
+        (self.counts, loaded)
+    }
+}
 
 /// Loads one cell's terrain and static references.
 #[tracing::instrument(
@@ -31,10 +194,34 @@ pub(super) fn load_cell(
     persistent_root: Entity,
     persistent_seen: &mut BTreeSet<FormId>,
 ) -> (Option<Terrain>, CellCounts, LoadedCell) {
+    let (terrain, mut pending) =
+        prepare_cell(commands, sources, cell, persistent_root, output, assets);
+
+    while pending.spawn_next_reference(commands, sources, output, assets, persistent_seen) {}
+
+    let (counts, loaded) = pending.finish();
+
+    (terrain, counts, loaded)
+}
+
+/// Creates a cell's root, terrain, and record list without spawning its models.
+#[tracing::instrument(
+    level = "debug",
+    skip_all,
+    fields(x = cell.coord.x, y = cell.coord.y)
+)]
+pub(super) fn prepare_cell(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    cell: &query::LocatedCell,
+    persistent_root: Entity,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+) -> (Option<Terrain>, SpawningCell) {
     let root = commands
         .spawn((Transform::default(), Visibility::Inherited))
         .id();
-    let records = query::cell_records(sources.plugin, cell.form_id);
+    let records = output.records.records(sources.plugin, cell.form_id);
     let (terrain, textures) = load_cell_landscape(
         sources.plugin,
         sources.order,
@@ -42,7 +229,7 @@ pub(super) fn load_cell(
         &mut output.textures,
         cell.coord,
     );
-    let mut colliders: Vec<ColliderHandle> = spawn_cell_terrain(
+    let colliders = spawn_cell_terrain(
         commands,
         output,
         assets,
@@ -53,28 +240,18 @@ pub(super) fn load_cell(
     )
     .into_iter()
     .collect();
-    let roots = CellRoots {
-        temporary: root,
-        persistent: persistent_root,
-    };
-    let (counts, mut reference_colliders) = spawn_cell_references(
-        commands,
-        sources,
-        &records,
-        output,
-        assets,
-        roots,
-        persistent_seen,
-    );
-    colliders.append(&mut reference_colliders);
-    let loaded = LoadedCell {
+    let pending = SpawningCell {
         root,
         colliders,
         textures,
         editor_id: cell.editor_id.clone(),
+        records,
+        next: 0,
+        counts: CellCounts::default(),
+        persistent_root,
     };
 
-    (terrain, counts, loaded)
+    (terrain, pending)
 }
 
 /// Loads a cell's landscape, terrain, and texture set.
@@ -108,59 +285,6 @@ fn spawn_cell_terrain(
     let terrain = terrain?;
 
     spawn_terrain(commands, output, assets, source, terrain, coord, root)
-}
-
-/// The temporary and persistent roots for one cell's references.
-struct CellRoots {
-    /// Parent of references unloaded with the cell.
-    temporary: Entity,
-
-    /// Parent of references that outlive the cell.
-    persistent: Entity,
-}
-
-/// Spawns both reference passes and returns the temporary colliders.
-fn spawn_cell_references(
-    commands: &mut Commands,
-    sources: &LoadSources<'_>,
-    records: &[RecordInfo],
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    roots: CellRoots,
-    persistent_seen: &mut BTreeSet<FormId>,
-) -> (CellCounts, Vec<ColliderHandle>) {
-    let mut colliders = Vec::new();
-    let mut counts = spawn_references(
-        commands,
-        output,
-        assets,
-        &mut colliders,
-        persistent_seen,
-        ReferencePass {
-            sources,
-            records,
-            filter: ReferenceFilter::Temporary,
-            parent: roots.temporary,
-        },
-    );
-    let mut persistent_colliders = Vec::new();
-    let persistent = spawn_references(
-        commands,
-        output,
-        assets,
-        &mut persistent_colliders,
-        persistent_seen,
-        ReferencePass {
-            sources,
-            records,
-            filter: ReferenceFilter::Persistent,
-            parent: roots.persistent,
-        },
-    );
-    counts.static_references += persistent.static_references;
-    counts.colliders += persistent.colliders;
-
-    (counts, colliders)
 }
 
 /// Collects the landscape texture FormIDs one cell uses.

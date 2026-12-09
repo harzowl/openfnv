@@ -76,7 +76,8 @@ impl AssetConversion {
             return converted.clone();
         }
 
-        let converted = self.build_material(material, source, images, materials);
+        let converted = tracing::debug_span!("build_material", path = %key.path)
+            .in_scope(|| self.build_material(material, source, images, materials));
         self.materials.insert(key, converted.clone());
 
         converted

@@ -137,6 +137,35 @@ fn dds_slots_choose_srgb_or_linear() {
 }
 
 #[test]
+fn compressed_images_upload_the_stored_blocks() {
+    let block = vec![0x5A; 8];
+    let image = DdsImage {
+        width: 4,
+        height: 4,
+        format: DdsFormat::Bc1,
+        has_alpha: false,
+        levels: vec![DdsLevel {
+            width: 4,
+            height: 4,
+            data: block.clone(),
+        }],
+    };
+
+    let colour = image_from_dds(&image, TextureUse::Colour).expect("colour image");
+    let normal = image_from_dds(&image, TextureUse::NormalGloss).expect("normal image");
+
+    assert_eq!(
+        colour.texture_descriptor.format,
+        TextureFormat::Bc1RgbaUnormSrgb
+    );
+    assert_eq!(
+        normal.texture_descriptor.format,
+        TextureFormat::Bc1RgbaUnorm
+    );
+    assert_eq!(colour.data.as_deref(), Some(block.as_slice()));
+}
+
+#[test]
 fn dds_images_repeat_uvs() {
     let image = synthetic_image();
 
