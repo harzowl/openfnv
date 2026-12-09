@@ -3,13 +3,15 @@
 //! Physics runs in Bevy space. Terrain and NIF data are converted once, at the
 //! same axis seam as rendering, so collision and rendering cannot drift apart.
 
+mod character;
 mod debug;
 mod nif;
 mod terrain;
 
 use bevy::prelude::*;
 use rapier3d::prelude::{
-    Collider, ColliderHandle, Group, InteractionGroups, InteractionTestMode, PhysicsWorld,
+    Collider, ColliderBuilder, ColliderHandle, Group, InteractionGroups, InteractionTestMode,
+    PhysicsWorld, Vector,
 };
 
 use openfnv_formats::nif::NifCollision;
@@ -17,7 +19,20 @@ use openfnv_formats::terrain::Terrain;
 
 use crate::render::DebugToggles;
 
+pub use character::{
+    CharacterBody, CharacterCollider, CharacterControllerSettings, CharacterHandles,
+    CharacterMovement, move_character,
+};
 pub use terrain::terrain_collider;
+
+/// Ordered phases of one fixed physics tick.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PhysicsSet {
+    /// Character movement resolves against the world from the last step.
+    Movement,
+    /// Rapier advances the world.
+    Step,
+}
 
 /// The fixed physics rate used when no [`PhysicsConfig`] is inserted.
 pub const DEFAULT_HZ: f32 = 60.0;
@@ -63,6 +78,19 @@ impl GamePhysics {
     /// Inserts one static collider and returns its handle.
     pub fn insert_collider(&mut self, collider: Collider) -> ColliderHandle {
         self.world.colliders.insert(collider)
+    }
+
+    /// Adds a static box collider on the world layer.
+    ///
+    /// This is the placeholder ground and the test world until the cell loader
+    /// supplies terrain and NIF collision.
+    pub fn add_static_cuboid(&mut self, center: Vec3, half_extents: Vec3) {
+        let collider = ColliderBuilder::cuboid(half_extents.x, half_extents.y, half_extents.z)
+            .translation(Vector::new(center.x, center.y, center.z))
+            .collision_groups(CollisionLayer::World.interaction_groups())
+            .build();
+
+        self.insert_collider(collider);
     }
 
     /// Adds a terrain heightfield centred on the cell.
@@ -149,8 +177,9 @@ impl Plugin for PhysicsPlugin {
         let config = *app.world().resource::<PhysicsConfig>();
         app.insert_resource(GamePhysics::new(&config))
             .insert_resource(Time::<Fixed>::from_hz(f64::from(config.hz)))
+            .configure_sets(FixedUpdate, PhysicsSet::Movement.before(PhysicsSet::Step))
             .add_systems(PreUpdate, apply_physics_config)
-            .add_systems(FixedUpdate, step_physics)
+            .add_systems(FixedUpdate, step_physics.in_set(PhysicsSet::Step))
             .add_systems(
                 Update,
                 debug::draw_collider_aabbs.run_if(debug::collider_gizmos_enabled),
