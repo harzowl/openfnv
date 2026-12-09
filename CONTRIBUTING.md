@@ -48,6 +48,17 @@ Name things by the game concept they represent. A struct should read the same in
 - Borrow instead of cloning. Take `&str` rather than `String` in APIs.
 - No `unsafe`. Every crate root carries `#![forbid(unsafe_code)]`.
 
+## One home per fact
+
+Every rule, list, and constant has one canonical home. Everything else links to it or derives from it.
+
+- Do not copy a rule into several docs. Link the canonical section.
+- Do not copy a list into code and config. Generate one from the other.
+- Do not duplicate an enum or constant across crates. Define it once and re-export.
+- If a check can enforce a rule, enforce it once in `xtask check` or CI instead of restating it in prose.
+
+Two copies drift. One source cannot.
+
 ## Hooks
 
 Enable the tracked hooks once per clone:
