@@ -8,8 +8,10 @@ use crate::support as builder;
 
 /// The FormID every terrain fixture uses.
 pub const FORM_ID: u32 = 0x0012_0000;
+
 /// The `LTEX` FormID in fixture base layers.
 pub const BASE_TEXTURE: u32 = 0x0000_0300;
+
 /// The `LTEX` FormID in fixture alpha layers.
 pub const ALPHA_TEXTURE: u32 = 0x0000_0400;
 

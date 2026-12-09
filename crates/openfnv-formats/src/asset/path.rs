@@ -3,20 +3,28 @@ use std::path::PathBuf;
 
 /// Separator used by the virtual asset namespace.
 const PATH_SEPARATOR: char = '\\';
+
 /// String form of [`PATH_SEPARATOR`] for joins and replacements.
 const PATH_SEPARATOR_TEXT: &str = "\\";
+
 /// Alternative separator accepted from callers and folded to [`PATH_SEPARATOR`].
 const FOREIGN_SEPARATOR: char = '/';
+
 /// Prefix removed once so callers can pass paths rooted at the data directory.
 const DATA_PREFIX: &str = "data\\";
+
 /// Directory that ESM `MODL` paths are relative to.
 const MODEL_PREFIX: &str = "meshes\\";
+
 /// Directory that `TXST` texture paths are relative to.
 const TEXTURE_PREFIX: &str = "textures\\";
+
 /// A drive letter is two characters, for example `C:`.
 const DRIVE_PREFIX_LEN: usize = 2;
+
 /// Index of the colon in a drive prefix.
 const DRIVE_PREFIX_COLON_INDEX: usize = 1;
+
 /// ASCII range check for the drive letter.
 const DRIVE_PREFIX_LETTER: usize = 0;
 

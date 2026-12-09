@@ -12,8 +12,10 @@ use flate2::read::ZlibEncoder;
 
 /// The `TES4` header record length.
 const HEADER_LENGTH: usize = 24;
+
 /// The subrecord header length.
 const SUBRECORD_LENGTH: usize = 6;
+
 /// The group header length.
 const GROUP_LENGTH: usize = 24;
 
@@ -154,5 +156,6 @@ pub fn weight(position: u16, weight: f32) -> Vec<u8> {
 
 /// The three unused trailing bytes of a `VHGT` payload.
 const VHGT_PADDING: &[u8] = &[0, 0, 0];
+
 /// The two unused bytes after the position in a `VTXT` entry.
 const WEIGHT_RESERVED: &[u8] = &[0, 0];

@@ -19,6 +19,7 @@ pub use path::{AssetPath, PathError};
 
 /// One mebibyte in bytes.
 const MIB: usize = 1024 * 1024;
+
 /// Default cache budget: 256 MiB.
 pub const DEFAULT_CACHE_BUDGET: usize = 256 * MIB;
 

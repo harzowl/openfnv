@@ -2,32 +2,43 @@ use crate::asset::path::AssetPath;
 
 /// Bethesda's rolling hash multiplier.
 const HASH_MULTIPLIER: u32 = 0x1003F;
+
 /// A name needs more than this many bytes before the rolling hash starts.
 const PREFIX_LENGTH: usize = 3;
+
 /// A file stem this long produces a zero hash and cannot be looked up.
 const MAX_STEM_BYTES: usize = 260;
+
 /// A file extension this long (including the dot) produces a zero hash.
 const MAX_EXTENSION_BYTES: usize = 16;
 
 /// Mask for the extension-index adjustment to the first prefix byte.
 const EXTENSION_FIRST_MASK: u8 = 0xFC;
+
 /// Step applied to the first prefix byte for the extension index.
 const EXTENSION_FIRST_STEP: u8 = 32;
+
 /// Mask for the extension-index adjustment to the last prefix byte.
 const EXTENSION_LAST_MASK: u8 = 0xFE;
+
 /// Shift applied to the last prefix byte for the extension index.
 const EXTENSION_LAST_SHIFT: u32 = 6;
+
 /// Shift applied to the second-to-last prefix byte for the extension index.
 const EXTENSION_LAST2_SHIFT: u32 = 7;
 
 /// Extension index for `.nif`.
 const EXTENSION_NIF: u8 = 1;
+
 /// Extension index for `.kf`.
 const EXTENSION_KF: u8 = 2;
+
 /// Extension index for `.dds`.
 const EXTENSION_DDS: u8 = 3;
+
 /// Extension index for `.wav`.
 const EXTENSION_WAV: u8 = 4;
+
 /// Extension index for `.adp`.
 const EXTENSION_ADP: u8 = 5;
 

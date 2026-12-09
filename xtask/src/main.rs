@@ -13,13 +13,20 @@ use quote::ToTokens;
 use syn::spanned::Spanned;
 
 /// Maximum lines in one source file.
-const MAX_FILE_LINES: usize = 400;
+///
+/// Blank lines between documented items count, so the limit leaves room for
+/// the spacing rule without forcing constant-heavy files into tiny modules.
+const MAX_FILE_LINES: usize = 450;
+
 /// Maximum lines in one function.
 const MAX_FUNCTION_LINES: usize = 60;
+
 /// Maximum brace nesting inside one function.
 const MAX_NESTING: usize = 4;
+
 /// Token window treated as a duplicate.
 const DUPLICATE_RUN: usize = 40;
+
 /// Identifier tokens a duplicate window must contain.
 const MIN_IDENTIFIERS: usize = 8;
 
@@ -113,6 +120,37 @@ impl Check {
 
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
+        self.doc_comment_spacing(path, &text);
+    }
+
+    /// Requires a blank line before a top-level doc comment that starts a new
+    /// item, so it cannot read as part of the previous item.
+    fn doc_comment_spacing(&mut self, path: &Path, text: &str) {
+        let lines: Vec<&str> = text.lines().collect();
+
+        for (index, line) in lines.iter().enumerate() {
+            if !line.starts_with("///") {
+                continue;
+            }
+
+            let Some(previous) = index.checked_sub(1).and_then(|i| lines.get(i)) else {
+                continue;
+            };
+
+            let same_block = previous.starts_with("///")
+                || previous.starts_with("//!")
+                || previous.starts_with("#[")
+                || previous.starts_with("#![")
+                || previous.trim().is_empty();
+
+            if !same_block {
+                self.fail(
+                    path,
+                    index + 1,
+                    "put a blank line before this top-level doc comment",
+                );
+            }
+        }
     }
 
     fn unsafe_justified(&mut self, path: &Path, text: &str) {
@@ -315,4 +353,30 @@ fn max_brace_depth(stream: TokenStream) -> usize {
     }
 
     max
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doc_comment_spacing_flags_a_new_top_level_item() {
+        let mut check = Check::default();
+        let text = "const FIRST: u32 = 1;\n/// Second.\nconst SECOND: u32 = 2;\n";
+
+        check.doc_comment_spacing(Path::new("sample.rs"), text);
+
+        assert_eq!(check.failures.len(), 1);
+        assert!(check.failures[0].contains("blank line"));
+    }
+
+    #[test]
+    fn doc_comment_spacing_allows_groups_and_attributes() {
+        let mut check = Check::default();
+        let text = "const FIRST: u32 = 1;\n\n/// Second.\nconst SECOND: u32 = 2;\n\n#[derive(Debug)]\n/// Third.\nstruct Third;\n";
+
+        check.doc_comment_spacing(Path::new("sample.rs"), text);
+
+        assert!(check.failures.is_empty());
+    }
 }

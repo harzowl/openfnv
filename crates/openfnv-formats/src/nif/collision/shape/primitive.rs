@@ -7,14 +7,19 @@ use super::{ParsedShape, with_cursor};
 
 /// Bytes in a Havok vector4.
 const VECTOR4_BYTES: usize = 16;
+
 /// Size of a `bhkWorldObjCInfoProperty`.
 const WORLD_PROPERTY_BYTES: usize = 12;
+
 /// A convex shape stores vertex and normal properties.
 const CONVEX_PROPERTY_PAIR: usize = 2;
+
 /// Bytes after a convex shape's material and radius.
 const CONVEX_UNUSED_BYTES: usize = 8;
+
 /// Bytes after a cylinder's material and radius.
 const CYLINDER_UNUSED_BYTES: usize = 8;
+
 /// Trailing unused bytes on a cylinder shape.
 const CYLINDER_TRAILING_BYTES: usize = 12;
 

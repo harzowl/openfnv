@@ -9,23 +9,31 @@ use super::{ParsedMaterialData, PropertySet};
 
 /// Diffuse/base texture slot.
 const SLOT_DIFFUSE: usize = 0;
+
 /// Normal/gloss texture slot.
 const SLOT_NORMAL: usize = 1;
+
 /// Glow texture slot.
 const SLOT_GLOW: usize = 2;
+
 /// Height/parallax texture slot.
 const SLOT_HEIGHT: usize = 3;
+
 /// Environment texture slot.
 const SLOT_ENVIRONMENT: usize = 4;
+
 /// Environment mask texture slot.
 const SLOT_ENVIRONMENT_MASK: usize = 5;
 
 /// Shader flag bit 0: specular response is enabled.
 const F3SF1_SPECULAR: u32 = 0x0000_0001;
+
 /// Shader flag bit 31: depth test is enabled.
 const F3SF1_ZBUFFER_TEST: u32 = 0x8000_0000;
+
 /// Shader flag 2 bit 0: depth write is enabled.
 const F3SF2_ZBUFFER_WRITE: u32 = 0x0000_0001;
+
 /// Shader flag 2 bit 5: vertex colours are enabled.
 const F3SF2_VERTEX_COLORS: u32 = 0x0000_0020;
 

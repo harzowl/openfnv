@@ -8,8 +8,10 @@ use openfnv_formats::asset::{AssetPath, AssetSource};
 
 /// A static model path as stored in an ESM, relative to `Data\Meshes`.
 const ROCK_MODEL: &str = "landscape\\nv_rocks\\nvn_rockcanyon14.nif";
+
 /// A texture path as stored in a NIF, already relative to `Data`.
 const ROCK_TEXTURE: &str = "textures\\landscape\\nv_rocks\\NV_RockFormations_01_D.dds";
+
 /// A root-level, zero-size placeholder from the invalidation archive.
 const EMPTY_ROOT_FILE: &str = "dummy.dds";
 

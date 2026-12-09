@@ -4,25 +4,34 @@ use crate::dds::header::PixelFormat;
 
 /// Edge length of one BC block in pixels.
 pub(crate) const BLOCK_EDGE: usize = 4;
+
 /// Bytes in one BC1 block.
 pub(crate) const BC1_BLOCK_BYTES: usize = 8;
+
 /// Bytes in one BC2 or BC3 block.
 pub(crate) const BC23_BLOCK_BYTES: usize = 16;
+
 /// Bytes in one RGBA8 pixel.
 pub(crate) const RGBA8_BYTES: usize = 4;
+
 /// Bytes in one RGB8 pixel.
 pub(crate) const RGB8_BYTES: usize = 3;
 
 /// Red channel in the low byte of a 32-bit word.
 const MASK_RGBA_RED: u32 = 0x0000_00FF;
+
 /// Green channel in the second byte of both common 32-bit layouts.
 const MASK_GREEN: u32 = 0x0000_FF00;
+
 /// Blue channel in the third byte of a 32-bit word.
 const MASK_RGBA_BLUE: u32 = 0x00FF_0000;
+
 /// Red channel in the third byte of a 32-bit word.
 const MASK_BGRA_RED: u32 = 0x00FF_0000;
+
 /// Blue channel in the low byte of a 32-bit word.
 const MASK_BGRA_BLUE: u32 = 0x0000_00FF;
+
 /// Alpha channel in the high byte of a 32-bit word.
 const MASK_ALPHA: u32 = 0xFF00_0000;
 

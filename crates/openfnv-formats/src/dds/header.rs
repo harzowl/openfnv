@@ -3,49 +3,64 @@ use crate::dds::four_cc::FourCc;
 
 /// Bytes occupied by the magic plus the fixed header.
 pub(crate) const FILE_HEADER_BYTES: usize = 128;
+
 /// `dwSize` of the fixed header, excluding the magic.
 const HEADER_STRUCT_BYTES: u32 = 124;
+
 /// `dwSize` of the pixel-format block.
 const PIXEL_FORMAT_BYTES: u32 = 32;
+
 /// Width of a numeric header field.
 const WORD_BYTES: usize = 4;
+
 /// Magic width.
 const MAGIC_BYTES: usize = 4;
+
 /// Reserved `dwReserved1` words between the level fields and pixel format.
 const RESERVED_WORDS: usize = 11;
 
 /// Magic in little-endian file order.
 const MAGIC: [u8; MAGIC_BYTES] = *b"DDS ";
+
 /// Magic after a byte swap, as written by big-endian tools.
 const MAGIC_SWAPPED: [u8; MAGIC_BYTES] = *b" SDD";
 
 /// The file has caps.
 const FLAG_CAPS: u32 = 0x1;
+
 /// The file declares a height.
 const FLAG_HEIGHT: u32 = 0x2;
+
 /// The file declares a width.
 const FLAG_WIDTH: u32 = 0x4;
+
 /// The file carries a pixel format.
 const FLAG_PIXEL_FORMAT: u32 = 0x1000;
+
 /// Flags the reader requires before trusting the dimensions and format.
 const REQUIRED_FLAGS: u32 = FLAG_CAPS | FLAG_HEIGHT | FLAG_WIDTH | FLAG_PIXEL_FORMAT;
 
 /// Caps advertises a complex resource, such as a cube map or mip chain.
 const CAPS_COMPLEX: u32 = 0x8;
+
 /// Caps advertises a texture.
 const CAPS_TEXTURE: u32 = 0x1000;
+
 /// Caps advertises mip levels.
 const CAPS_MIPMAP: u32 = 0x40_0000;
 
 /// Caps2 marks a volume texture.
 const CAPS2_VOLUME: u32 = 0x20_0000;
+
 /// Caps2 marks a cube map.
 const CAPS2_CUBEMAP: u32 = 0x200;
+
 /// All six cube-face bits together.
 const CUBE_FACE_MASK: u32 = 0xFC00;
 
 /// Pixel format carries a FourCC instead of channel masks.
 pub(crate) const PIXEL_FLAG_FOUR_CC: u32 = 0x4;
+
 /// Pixel format carries uncompressed RGB channel masks.
 pub(crate) const PIXEL_FLAG_RGB: u32 = 0x40;
 

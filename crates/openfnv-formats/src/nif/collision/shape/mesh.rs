@@ -9,28 +9,40 @@ use super::{ParsedShape, open_or_skip, shape_reference, skip, with_cursor};
 
 /// Bytes in one packed triangle record: three indices plus weld info.
 const PACKED_TRIANGLE_BYTES: usize = 8;
+
 /// Bytes in the three indices of a packed triangle.
 const PACKED_INDEX_BYTES: usize = 6;
+
 /// Bytes in a packed sub-shape record.
 const PACKED_SUB_SHAPE_BYTES: usize = 12;
+
 /// Bytes skipped after a packed shape's user data.
 const PACKED_UNUSED_BYTES: usize = 4;
+
 /// Bytes skipped in a strip shape before its grow-by field.
 const STRIP_UNUSED_BYTES: usize = 20;
+
 /// Sign bit of an IEEE binary16 value.
 const HALF_SIGN: u16 = 0x8000;
+
 /// Exponent field mask of an IEEE binary16 value.
 const HALF_EXPONENT_MASK: u16 = 0x7c00;
+
 /// Shift of the exponent field in an IEEE binary16 value.
 const HALF_EXPONENT_SHIFT: u16 = 10;
+
 /// Mantissa mask of an IEEE binary16 value.
 const HALF_MANTISSA_MASK: u16 = 0x03ff;
+
 /// All exponent bits set, marking infinity or NaN.
 const HALF_EXPONENT_MAX: u16 = 0x1f;
+
 /// Bias subtracted from the binary16 exponent.
 const HALF_EXPONENT_BIAS: i32 = 15;
+
 /// Scale that turns a binary16 mantissa into a fraction.
 const HALF_MANTISSA_SCALE: f32 = 1.0 / 1024.0;
+
 /// Scale for subnormal binary16 values.
 const HALF_SUBNORMAL_SCALE: f32 = 1.0 / 16_777_216.0;
 

@@ -11,8 +11,10 @@ use super::{AssetConversion, MaterialCacheKey};
 
 /// The highest glossiness value in the Gamebryo scale.
 const MAX_GLOSSINESS: f32 = 100.0;
+
 /// The alpha threshold is stored as a byte.
 const ALPHA_THRESHOLD_MAX: f32 = 255.0;
+
 /// Shader flag 2 bit 19 marks premultiplied alpha.
 const SHADER_FLAG_2_PREMULTIPLIED_ALPHA: u32 = 0x0008_0000;
 

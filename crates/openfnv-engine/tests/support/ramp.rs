@@ -6,16 +6,22 @@ use openfnv_formats::terrain::Terrain;
 
 /// The number of samples along one edge of the height grid.
 const GRID_SIDE: usize = 33;
+
 /// The number of samples in the height grid.
 const SAMPLE_COUNT: usize = GRID_SIDE * GRID_SIDE;
+
 /// The unused trailing bytes in `VHGT`.
 const PADDING_BYTES: usize = 3;
+
 /// The base height of the ramp.
 const BASE_HEIGHT: f32 = 0.0;
+
 /// The height step added at the start of each row.
 const ROW_STEP: u8 = 1;
+
 /// The first row that has a previous row to accumulate from.
 const FIRST_ROW: usize = 1;
+
 /// The `DATA` flag for a cell with heights.
 const HEIGHT_FLAG: u32 = 0x1;
 

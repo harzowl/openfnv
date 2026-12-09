@@ -2,69 +2,97 @@ use crate::dds::format::{BC1_BLOCK_BYTES, BC23_BLOCK_BYTES, BLOCK_EDGE};
 
 /// Pixels in one 4x4 block.
 pub(crate) const BLOCK_PIXELS: usize = BLOCK_EDGE * BLOCK_EDGE;
+
 /// Entries in a BC1 colour palette.
 const BC1_PALETTE_LEN: usize = 4;
+
 /// Entries in a BC3 alpha palette.
 const BC3_PALETTE_LEN: usize = 8;
+
 /// Bits used by one BC1 selector.
 const BC1_INDEX_BITS: u32 = 2;
+
 /// Mask for one BC1 selector.
 const BC1_INDEX_MASK: u32 = 0x3;
+
 /// Weight of the nearest endpoint in the BC1 two-thirds mix.
 const BC1_NEAR_WEIGHT: u16 = 2;
+
 /// Weight of the farthest endpoint in the BC1 two-thirds mix.
 const BC1_FAR_WEIGHT: u16 = 1;
+
 /// Divisor for the BC1 two-thirds mix.
 const BC1_THIRD_DIVISOR: u16 = 3;
+
 /// Weight of each endpoint in the BC1 half mix.
 const BC1_HALF_WEIGHT: u16 = 1;
+
 /// Divisor for the BC1 half mix.
 const BC1_HALF_DIVISOR: u16 = 2;
 
 /// Red field shift in RGB565.
 const RED_SHIFT: u32 = 11;
+
 /// Green field shift in RGB565.
 const GREEN_SHIFT: u32 = 5;
+
 /// Red field mask in RGB565.
 const RED_MASK: u16 = 0x1F;
+
 /// Green field mask in RGB565.
 const GREEN_MASK: u16 = 0x3F;
+
 /// Blue field mask in RGB565.
 const BLUE_MASK: u16 = 0x1F;
+
 /// Left shift that places five bits at the top of a byte.
 const FIVE_BIT_SHIFT: u16 = 3;
+
 /// Right shift that repeats the top bits of a five-bit value.
 const FIVE_BIT_REPLICATE: u16 = 2;
+
 /// Left shift that places six bits at the top of a byte.
 const SIX_BIT_SHIFT: u16 = 2;
+
 /// Right shift that repeats the top bits of a six-bit value.
 const SIX_BIT_REPLICATE: u16 = 4;
 
 /// Nibbles packed per byte in a BC2 alpha plane.
 const BC2_NIBBLES_PER_BYTE: usize = 2;
+
 /// Bits in one BC2 alpha nibble.
 const BC2_NIBBLE_BITS: u32 = 4;
+
 /// Mask for one BC2 alpha nibble.
 const BC2_ALPHA_MASK: u8 = 0xF;
+
 /// Scale that expands a nibble to a byte by repeating it.
 const BC2_ALPHA_SCALE: u8 = 17;
 
 /// First interpolated slot in a BC3 alpha palette.
 const BC3_ALPHA_INTERPOLATED_START: usize = 2;
+
 /// Slot that is zero in the four-step BC3 alpha mode.
 const BC3_ALPHA_TRANSPARENT_INDEX: usize = 6;
+
 /// Slot that is opaque in the four-step BC3 alpha mode.
 const BC3_ALPHA_OPAQUE_INDEX: usize = 7;
+
 /// Bits used by one BC3 alpha selector.
 const BC3_ALPHA_INDEX_BITS: u32 = 3;
+
 /// Mask for one BC3 alpha selector.
 const BC3_ALPHA_INDEX_MASK: u64 = 0x7;
+
 /// Bytes holding the two BC3 alpha endpoints.
 const BC3_ALPHA_ENDPOINT_BYTES: usize = 2;
+
 /// Width of the packed BC3 alpha index word.
 const U64_BYTES: usize = 8;
+
 /// Divisor for the six-step BC3 alpha mix.
 const BC3_SIX_STEP_DIVISOR: u16 = 7;
+
 /// Divisor for the four-step BC3 alpha mix.
 const BC3_FOUR_STEP_DIVISOR: u16 = 5;
 

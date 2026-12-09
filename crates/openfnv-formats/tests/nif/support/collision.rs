@@ -4,38 +4,55 @@ use super::{NifBuilder, write_floats};
 
 /// The active collision-object flag.
 const ACTIVE_FLAGS: u16 = 0x0081;
+
 /// Bytes in `bhkWorldObject` after the collision filter.
 const WORLD_OBJECT_INFO_BYTES: usize = 20;
+
 /// Collision response, an unused byte, and the contact-callback delay.
 const RESPONSE_INFO_BYTES: usize = 4;
+
 /// Unused shorts after the copied collision filter.
 const UNUSED_SHORTS_BYTES: usize = 12;
+
 /// Movement fields that the parser ignores.
 const MOVEMENT_BYTES: usize = 32;
+
 /// Havok 4x3 inertia tensor.
 const INERTIA_TENSOR_BYTES: usize = 48;
+
 /// Center-of-mass vector4.
 const CENTER_BYTES: usize = 16;
+
 /// Creation-info trailing bytes.
 const CREATION_TRAILING_BYTES: usize = 12;
+
 /// Unused bytes on a box shape.
 const BOX_UNUSED_BYTES: usize = 8;
+
 /// Unused bytes on a capsule shape.
 const CAPSULE_UNUSED_BYTES: usize = 8;
+
 /// Unused bytes on a cylinder shape.
 const CYLINDER_UNUSED_BYTES: usize = 8;
+
 /// Trailing unused bytes on a cylinder shape.
 const CYLINDER_TRAILING_BYTES: usize = 12;
+
 /// Size of a world-object info property.
 const WORLD_PROPERTY_BYTES: usize = 12;
+
 /// Unused bytes on a transform shape.
 const TRANSFORM_UNUSED_BYTES: usize = 8;
+
 /// Unused bytes before a strip shape's grow-by value.
 const STRIP_UNUSED_BYTES: usize = 20;
+
 /// Bytes after a packed shape's user data.
 const PACKED_UNUSED_BYTES: usize = 4;
+
 /// MOPP unused prefix.
 const MOPP_UNUSED_BYTES: usize = 12;
+
 /// MOPP payload size.
 const MOPP_DATA_BYTES: usize = 4;
 

@@ -10,6 +10,7 @@ use tracing::info;
 
 /// The base-game master filename.
 const BASE_MASTER: &str = "FalloutNV.esm";
+
 /// Archive extension, compared case-insensitively.
 const ARCHIVE_EXTENSION: &str = "bsa";
 

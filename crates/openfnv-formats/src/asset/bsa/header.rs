@@ -6,21 +6,28 @@ use crate::asset::io::{read_array, read_u16, read_u32};
 
 /// ASCII `BSA\0`, little-endian.
 const SIGNATURE: [u8; 4] = *b"BSA\0";
+
 /// Fixed header size and the only valid folder-record offset.
 pub(crate) const HEADER_SIZE: u32 = 0x24;
+
 /// Newest container version this reader accepts.
 const MAX_VERSION: u32 = 0x68;
+
 /// Oldest version whose embedded-name flag is meaningful.
 const EMBEDDED_NAMES_VERSION: u32 = 0x68;
 
 /// Folder names are present.
 const FLAG_FOLDER_NAMES: u32 = 0x1;
+
 /// File names are present.
 const FLAG_FILE_NAMES: u32 = 0x2;
+
 /// Files are compressed unless a record toggles the bit off.
 const FLAG_COMPRESSED: u32 = 0x4;
+
 /// Numbers and hashes are byte-swapped.
 const FLAG_XBOX: u32 = 0x40;
+
 /// Data blocks begin with the full path as a length-prefixed string.
 const FLAG_EMBEDDED_NAMES: u32 = 0x100;
 

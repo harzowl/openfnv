@@ -11,18 +11,25 @@ use super::spec::{ArchiveSpec, FileSpec};
 
 /// Header size for the 0x67/0x68 layout.
 const HEADER_SIZE: usize = 0x24;
+
 /// One folder or file record.
 const RECORD_SIZE: usize = 16;
+
 /// Archive-wide folder-name flag.
 const FLAG_FOLDER_NAMES: u32 = 0x1;
+
 /// Archive-wide file-name flag.
 const FLAG_FILE_NAMES: u32 = 0x2;
+
 /// Archive-wide compressed-by-default flag.
 const FLAG_COMPRESSED: u32 = 0x4;
+
 /// Archive-wide Xbox 360 flag.
 const FLAG_XBOX: u32 = 0x40;
+
 /// Archive-wide embedded-name flag.
 const FLAG_EMBEDDED_NAMES: u32 = 0x100;
+
 /// Per-record compression toggle.
 const SIZE_COMPRESSION_TOGGLE: u32 = 0x4000_0000;
 

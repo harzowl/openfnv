@@ -6,6 +6,7 @@ use super::signature::Signature;
 
 /// The six bytes of a subrecord header.
 const HEADER_LENGTH: usize = 6;
+
 /// The four-byte size carried by an `XXXX` subrecord.
 const EXTENDED_SIZE_LENGTH: usize = 4;
 
