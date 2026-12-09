@@ -36,6 +36,7 @@ pub struct RuntimeConfig {
 #[derive(Debug, Deserialize)]
 struct FileConfig {
     data_dir: PathBuf,
+
     #[serde(default)]
     target: TargetConfig,
 }

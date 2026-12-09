@@ -124,13 +124,14 @@ impl Check {
         self.doc_comment_spacing(path, &text);
     }
 
-    /// Requires a blank line before a doc comment that starts a new item or
-    /// field, so it cannot read as part of the previous one.
+    /// Requires a blank line before a doc comment or attribute that starts a
+    /// new item or field, so it cannot read as part of the previous one.
     fn doc_comment_spacing(&mut self, path: &Path, text: &str) {
         let lines: Vec<&str> = text.lines().collect();
 
         for (index, line) in lines.iter().enumerate() {
-            if !line.trim_start().starts_with("///") {
+            let trimmed = line.trim_start();
+            if !trimmed.starts_with("///") && !trimmed.starts_with("#[") {
                 continue;
             }
 
@@ -149,7 +150,11 @@ impl Check {
                 || opened_here;
 
             if !same_block {
-                self.fail(path, index + 1, "put a blank line before this doc comment");
+                self.fail(
+                    path,
+                    index + 1,
+                    "put a blank line before this doc comment or attribute",
+                );
             }
         }
     }
@@ -389,8 +394,15 @@ mod tests {
     }
 
     #[test]
+    fn doc_comment_spacing_flags_a_field_attribute() {
+        let text = "struct Sample {\n    first: u32,\n    #[serde(default)]\n    second: u32,\n}\n";
+
+        assert_eq!(spacing_failures(text).len(), 1);
+    }
+
+    #[test]
     fn doc_comment_spacing_allows_groups_attributes_and_openers() {
-        let text = "const FIRST: u32 = 1;\n\n/// Second.\nconst SECOND: u32 = 2;\n\n#[derive(Debug)]\n/// Third.\nstruct Third;\n\nstruct Sample {\n    /// First.\n    first: u32,\n\n    /// Second.\n    second: u32,\n}\n";
+        let text = "const FIRST: u32 = 1;\n\n/// Second.\nconst SECOND: u32 = 2;\n\n#[derive(Debug)]\n/// Third.\nstruct Third;\n\nstruct Sample {\n    /// First.\n    first: u32,\n\n    #[serde(default)]\n    /// Second.\n    second: u32,\n\n    #[serde(default)]\n    #[serde(rename = \"third\")]\n    third: u32,\n}\n";
 
         assert!(spacing_failures(text).is_empty());
     }
