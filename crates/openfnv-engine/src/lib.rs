@@ -16,9 +16,11 @@ pub use convert::{
     SurfaceState, TextureUse, image_from_dds, to_bevy, to_bevy_transform,
 };
 pub use physics::{
-    CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig, PhysicsPlugin, terrain_collider,
+    CharacterBody, CharacterCollider, CharacterControllerSettings, CharacterHandles,
+    CharacterMovement, CollisionLayer, DEFAULT_HZ, GamePhysics, PhysicsConfig, PhysicsPlugin,
+    PhysicsSet, move_character, terrain_collider,
 };
-pub use render::{DebugToggles, RenderShellPlugin};
+pub use render::{DebugToggles, FirstPersonCamera, RenderShellPlugin};
 
 /// The game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]

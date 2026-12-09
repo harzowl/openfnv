@@ -41,6 +41,7 @@ pub fn run(flag: Option<PathBuf>) -> Result<ExitCode> {
     app.add_plugins((
         openfnv_engine::EnginePlugin,
         openfnv_game::GamePlugin,
+        crate::input::PlayerInputPlugin,
         openfnv_engine::RenderShellPlugin,
         openfnv_engine::PhysicsPlugin,
     ));
