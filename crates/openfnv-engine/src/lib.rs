@@ -6,6 +6,10 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 
+mod render;
+
+pub use render::{DebugToggles, RenderShellPlugin};
+
 /// The game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]
 pub struct DataDirectory {
