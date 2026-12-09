@@ -8,6 +8,8 @@ No retail runtime trace was made for this page. Every `[decomp lead]` is a hypot
 
 Frame order, process-list tiers and the AI thread pipeline are owned by [Runtime](runtime.md#process-lists). Cell grouping, reference lifetime and navmesh record ownership are owned by [World](world.md) and [Formats and DLC](formats-dlc.md). Collision, actor movers and the physics step are owned by [Physics](physics.md) (#175). This page records only the AI-side facts and the consequences for parity.
 
+Settled Phase 2 choices live in [ADR 0009](../adr/0009-engine-parity-contract.md); the open decisions below remain research gaps.
+
 ## Sources and tags
 
 - `[documented]` — owned by GECK, fopdoc, the Fallout Wiki or a public format spec.

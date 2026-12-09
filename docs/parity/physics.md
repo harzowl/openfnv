@@ -6,6 +6,8 @@ No retail runtime capture was made for this page, and no `[observed]` claim is a
 
 The general acceptance model, tolerance ladder and evidence rules live in [Acceptance](acceptance.md). The frame clock, random service and 32-bit hazards live in [Runtime](runtime.md). Water height precedence, exterior origin shifting and cell streaming live in [World](world.md). Static NIF collision parsing and shape composition live in [NIF collision](../formats/nif-collision.md). This page links those facts instead of repeating them.
 
+Settled Phase 2 choices live in [ADR 0009](../adr/0009-engine-parity-contract.md); the open decisions below remain research gaps.
+
 ## Source and tags
 
 - `[documented]` — owned by GECK, fopdoc, `nif.xml`, public Havok SDK/API documentation, Rapier documentation, or a public Fallout Wiki page.
