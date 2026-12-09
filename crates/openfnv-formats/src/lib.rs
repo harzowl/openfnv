@@ -10,7 +10,9 @@
 /// The high byte selects the plugin in the load order. The low 24 bits are the
 /// object ID inside that plugin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FormId(u32);
+pub struct FormId {
+    raw: u32,
+}
 
 impl FormId {
     /// Shift that moves the plugin index into the low byte.
@@ -22,25 +24,25 @@ impl FormId {
     /// Wraps a raw 32-bit value.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
-        Self(raw)
+        Self { raw }
     }
 
     /// Returns the raw value.
     #[must_use]
     pub const fn raw(self) -> u32 {
-        self.0
+        self.raw
     }
 
     /// Returns the plugin index stored in the high byte.
     #[must_use]
     pub const fn plugin_index(self) -> u8 {
-        (self.0 >> Self::PLUGIN_INDEX_SHIFT) as u8
+        (self.raw >> Self::PLUGIN_INDEX_SHIFT) as u8
     }
 
     /// Returns the object ID stored in the low 24 bits.
     #[must_use]
     pub const fn object_id(self) -> u32 {
-        self.0 & Self::OBJECT_ID_MASK
+        self.raw & Self::OBJECT_ID_MASK
     }
 }
 
