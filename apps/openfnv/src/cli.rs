@@ -33,6 +33,9 @@ pub enum Command {
     /// Check the resolved data and game-data directories without starting the engine.
     Doctor,
 
+    /// Audit retail plugins, archives, records and settings sources.
+    DataAudit,
+
     /// Start the engine.
     Run,
 }

@@ -34,6 +34,7 @@ fn try_main() -> anyhow::Result<ExitCode> {
 
     match command {
         cli::Command::Doctor => commands::doctor(config),
+        cli::Command::DataAudit => commands::data_audit(config),
         cli::Command::Run => commands::run(config),
     }
 }

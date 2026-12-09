@@ -29,8 +29,38 @@ pub fn doctor(config: RuntimeConfig) -> Result<ExitCode> {
 
     let plugins = count_plugins(&config.game_data_dir)?;
     println!("plugins: {plugins}");
+    let archives = count_archives(&config.game_data_dir)?;
+    println!("archives: {archives}");
 
     Ok(ExitCode::SUCCESS)
+}
+
+/// Audits the retail plugins, archives and settings sources.
+pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
+    let report = bootstrap::audit(&config.game_data_dir)?;
+
+    println!("plugins: {}", report.plugins.len());
+    println!("archives: {}", report.archives);
+    println!("signatures: {}", report.signatures);
+    println!("gmst records: {}", report.gmst_records);
+    println!();
+
+    for plugin in &report.plugins {
+        println!(
+            "{}\trecords={}\tsignatures={}\tlocalized={}\tgmst={}",
+            plugin.name, plugin.records, plugin.signatures, plugin.localized, plugin.gmst_records
+        );
+    }
+
+    for failure in &report.failures {
+        eprintln!("failed: {failure}");
+    }
+
+    if report.is_ok() {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        Ok(ExitCode::FAILURE)
+    }
 }
 
 /// Builds the windowed app and runs it until the window closes.
@@ -79,6 +109,16 @@ fn exit_code(exit: AppExit) -> ExitCode {
 }
 
 fn count_plugins(dir: &Path) -> Result<usize> {
+    count_files(dir, |extension| {
+        extension.eq_ignore_ascii_case("esm") || extension.eq_ignore_ascii_case("esp")
+    })
+}
+
+fn count_archives(dir: &Path) -> Result<usize> {
+    count_files(dir, |extension| extension.eq_ignore_ascii_case("bsa"))
+}
+
+fn count_files(dir: &Path, matches_extension: impl Fn(&str) -> bool) -> Result<usize> {
     let mut count = 0;
 
     for entry in std::fs::read_dir(dir).with_context(|| format!("read {}", dir.display()))? {
@@ -88,7 +128,7 @@ fn count_plugins(dir: &Path) -> Result<usize> {
             .and_then(|value| value.to_str())
             .unwrap_or_default();
 
-        if matches!(extension.to_ascii_lowercase().as_str(), "esm" | "esp") {
+        if matches_extension(extension) {
             count += 1;
         }
     }
