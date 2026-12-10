@@ -335,6 +335,17 @@ pub(crate) fn parse_reference(plugin: &Plugin, info: &RecordInfo) -> Option<Refe
     }
 }
 
+/// Iterates over the placed references in a cell's record list.
+pub(crate) fn placed_references<'a>(
+    plugin: &'a Plugin,
+    records: &'a [RecordInfo],
+) -> impl Iterator<Item = Reference> + 'a {
+    records
+        .iter()
+        .filter(|info| info.signature == Signature::REFR)
+        .filter_map(move |info| parse_reference(plugin, info))
+}
+
 /// Resolves one plugin-local FormID through the load order.
 pub(crate) fn resolve_record<'a>(
     order: &'a LoadOrder,

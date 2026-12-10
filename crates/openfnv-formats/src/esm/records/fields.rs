@@ -81,6 +81,11 @@ impl RawSubrecord<'_> {
         Ok(FormId::from_raw(self.u32()?))
     }
 
+    /// Reads a file-local FormID at a byte position inside the field.
+    pub(crate) fn form_id_at(&self, byte_offset: usize) -> Result<FormId> {
+        Ok(FormId::from_raw(self.u32_at(byte_offset)?))
+    }
+
     /// Returns a bounds-checked byte slice from the field.
     fn read(&self, byte_offset: usize, length: usize) -> Result<&[u8]> {
         let end = byte_offset

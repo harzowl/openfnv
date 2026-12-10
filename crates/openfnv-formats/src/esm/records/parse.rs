@@ -8,6 +8,7 @@ use super::super::signature::{RecordFlags, Signature};
 use super::super::subrecords::RawSubrecord;
 use super::fields::FieldSet;
 use super::types::*;
+use super::water::{PlaceableWater, WaterColor, WaterType};
 
 /// The fields plus the header values shared by every typed record.
 pub(super) struct RecordData<'a> {
@@ -286,6 +287,41 @@ impl<'a> RecordData<'a> {
     /// Returns the model path when present.
     fn model(&self) -> Option<GameString> {
         self.fields.string(Signature::MODL)
+    }
+
+    /// Returns the object bounds when present.
+    fn object_bounds(&self, signature: Signature) -> Result<Option<ObjectBounds>> {
+        self.fields
+            .first(signature)
+            .map(|field| {
+                Ok(ObjectBounds {
+                    min: Vector3 {
+                        x: f32::from(field.i16_at(0)?),
+                        y: f32::from(field.i16_at(2)?),
+                        z: f32::from(field.i16_at(4)?),
+                    },
+                    max: Vector3 {
+                        x: f32::from(field.i16_at(6)?),
+                        y: f32::from(field.i16_at(8)?),
+                        z: f32::from(field.i16_at(10)?),
+                    },
+                })
+            })
+            .transpose()
+    }
+
+    /// Parses a `PWAT` record.
+    pub(super) fn placeable_water(self) -> Result<PlaceableWater> {
+        Ok(PlaceableWater {
+            bounds: self.object_bounds(Signature::OBND)?,
+            form_id: self.form_id,
+            model: self.model(),
+            water_type: self
+                .fields
+                .first(Signature::DNAM)
+                .map(|field| field.form_id_at(4))
+                .transpose()?,
+        })
     }
 
     /// Copies the first matching field's bytes.

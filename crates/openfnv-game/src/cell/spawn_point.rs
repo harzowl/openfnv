@@ -2,7 +2,7 @@
 
 use bevy::prelude::Vec3;
 use openfnv_engine::to_bevy;
-use openfnv_formats::esm::{LoadOrder, Plugin, Record, RecordInfo, Signature};
+use openfnv_formats::esm::{LoadOrder, Plugin, Record, RecordInfo};
 use openfnv_formats::nif::Vector3 as NifVector3;
 use openfnv_formats::terrain::{GRID_SIDE, GridPoint, Terrain};
 
@@ -50,13 +50,7 @@ pub(crate) fn interior_marker(
 ) -> Option<Vec3> {
     let mut fallback = None;
 
-    for info in records
-        .iter()
-        .filter(|info| info.signature == Signature::REFR)
-    {
-        let Some(reference) = query::parse_reference(plugin, info) else {
-            continue;
-        };
+    for reference in query::placed_references(plugin, records) {
         let Some(base) = reference.base else {
             continue;
         };
