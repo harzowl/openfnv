@@ -1,6 +1,6 @@
 //! Keyboard and mouse mapping into the game's movement and look intents.
 
-use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::input::mouse::{AccumulatedMouseMotion, MouseButton};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use openfnv_engine::GamePhysics;
@@ -14,10 +14,31 @@ pub struct PlayerInputPlugin;
 
 impl Plugin for PlayerInputPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<CursorLock>().add_systems(
             Update,
-            (grab_cursor, read_player_input, toggle_debug_flight).before(PlayerSet::Look),
+            (
+                toggle_cursor_lock,
+                grab_cursor,
+                read_player_input,
+                toggle_debug_flight,
+            )
+                .chain()
+                .before(PlayerSet::Look),
         );
+    }
+}
+
+/// Whether the cursor is released for the HUD and overlays.
+#[derive(Resource, Default)]
+struct CursorLock {
+    /// True while the cursor is visible and the mouse can click UI.
+    unlocked: bool,
+}
+
+/// `Middle mouse` releases or recaptures the cursor.
+fn toggle_cursor_lock(mouse: Res<ButtonInput<MouseButton>>, mut lock: ResMut<CursorLock>) {
+    if mouse.just_pressed(MouseButton::Middle) {
+        lock.unlocked = !lock.unlocked;
     }
 }
 
@@ -47,12 +68,15 @@ fn toggle_debug_flight(
 }
 
 /// Grabs and hides the cursor while the primary window has focus.
-fn grab_cursor(mut window: Query<(&Window, &mut CursorOptions), With<PrimaryWindow>>) {
+fn grab_cursor(
+    lock: Res<CursorLock>,
+    mut window: Query<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
+) {
     let Ok((window, mut cursor)) = window.single_mut() else {
         return;
     };
 
-    if !window.focused {
+    if !window.focused || lock.unlocked {
         cursor.visible = true;
         cursor.grab_mode = CursorGrabMode::None;
 
@@ -70,12 +94,13 @@ fn grab_cursor(mut window: Query<(&Window, &mut CursorOptions), With<PrimaryWind
 fn read_player_input(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<AccumulatedMouseMotion>,
+    lock: Res<CursorLock>,
     window: Query<&Window, With<PrimaryWindow>>,
     players: Query<&Player>,
     mut intent: ResMut<MoveIntent>,
     mut look: ResMut<LookIntent>,
 ) {
-    let active = window.single().is_ok_and(|window| window.focused);
+    let active = window.single().is_ok_and(|window| window.focused) && !lock.unlocked;
 
     if !active {
         intent.direction = Vec2::ZERO;
@@ -147,6 +172,7 @@ mod tests {
             .add_systems(Update, read_player_input)
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<CursorLock>()
             .init_resource::<MoveIntent>()
             .init_resource::<LookIntent>();
 

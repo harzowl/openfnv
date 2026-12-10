@@ -227,6 +227,20 @@ pub fn mesh_from_indices(source: &NifMesh, indices: Vec<u32>) -> Mesh {
     mesh
 }
 
+/// Builds a Bevy mesh with a filtered triangle list and hanging skirts.
+///
+/// Neighbouring terrain chunks do not share edge vertices, so each chunk hangs
+/// a vertical skirt from its outer perimeter. The skirt hides the gap where a
+/// coarser chunk meets a finer one.
+#[must_use]
+pub fn mesh_from_indices_with_skirts(source: &NifMesh, indices: Vec<u32>, depth: f32) -> Mesh {
+    let (mut mesh, _bounds) = build_mesh_with_indices(source, indices, false);
+
+    super::skirt::add_skirts(&mut mesh, depth);
+
+    mesh
+}
+
 /// Builds one Bevy mesh from IR geometry and an index subset.
 fn build_mesh_with_indices(
     source: &NifMesh,

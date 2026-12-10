@@ -44,21 +44,48 @@ heights.
 
 The shipped WastelandNV stack has level 4 (`1319` chunks), level 8 (`256`),
 level 16 (`64`) and level 32 (`16`) chunks. The engine selects a quadtree level
-by distance. The current slice loads a level-4 grid around the target plus a
-level-16 layer within three chunks of the player, and hides every LOD cell that
-is loaded in full detail.
+by distance. The current slice uses the reference 64-bit engine's calibrated
+values: a chunk splits while the view is nearer than
+`max(50,000, 1.5 * chunk side)`, which puts level 4 within 50,000 units, level 8
+within 98,304, level 16 within 196,608 and level 32 beyond. Terrain selection reaches 250,000
+units; the camera far plane is 300,000 and the sky dome 280,000 so the far
+chunks are not clipped. Every LOD cell that is loaded in full detail is hidden.
+Neighbouring chunks do not share edge vertices, so each terrain chunk hangs a
+skirt `128 * level` game units deep from every open edge; the skirt hides the
+crack where a coarser chunk meets a finer one and where a chunk is cut open for
+full detail.
+
+## Level changes
+
+A level change requests the new chunks while the old ones stay drawn. New
+chunks spawn with the dither hidden and the old stay fully drawn until every
+queued replacement has spawned, or 0.2 seconds have passed. Then old and new
+crossfade over one second: the old steps from 16/16 pixels drawn to 0, the new
+from 0 to 16/16. The complementary dither patterns keep every pixel covered, so
+the level change has no hole or hard pop. Chunks that become obsolete during a
+crossfade wait for the next one, so a changing selection never cuts a surface
+that is still fading.
+
+Full-detail cells use the same dither. A streamed cell is spawned hidden and
+dithers in over one second; its LOD triangles and object segments stay under it
+until it is fully drawn, so the ground and objects are never missing during the
+hand-over. A cell that leaves the ring re-enters the LOD mask at once and dithers
+out over the LOD that is already beneath it.
 
 ## Object and tree LOD
 
 Object LOD uses
 `Meshes\Landscape\LOD\<world>\Blocks\<world>.level<level>.x<x>.y<y>.nif`.
-High-priority blocks add `.High` before the coordinates. Vanilla WastelandNV
-ships level-4 object blocks only. The block NIF's root node carries the block
-translation `(x * 4096, y * 4096, 0)`; anchoring the chunk at its cell origin
-keeps placement correct whether or not the root translation is present. The
-current slice loads the level-4 blocks inside the near grid and high-priority
-blocks within 64 cells of the player. A high block also gets its matching
-level-4 terrain chunk so it is not left floating.
+High-priority blocks add `.High` before the coordinates. They are not a
+higher-detail variant: `Blocks\<world>.level4.high.x<x>.y<y>.nif` holds only the
+objects that remain visible at long range. The block NIF's root node carries
+the block translation `(x * 4096, y * 4096, 0)`; anchoring the chunk at its cell
+origin keeps placement correct whether or not the root translation is present.
+
+A full block loads when the view is within 125,000 units (about 30 cells) of the
+block square, the game's `fBlockLoadDistance`. A `.High` block is used only when
+the square has no full block file, so it is a fallback rather than a separate
+distance tier.
 
 Tree LOD uses
 `Meshes\Landscape\LOD\<world>\Trees\<world>.level<level>.x<x>.y<y>.DTL` plus a

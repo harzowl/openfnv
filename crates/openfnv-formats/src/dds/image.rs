@@ -106,6 +106,32 @@ impl DdsImage {
             })
             .collect()
     }
+
+    /// Returns the mean alpha across the smallest mip level, in `0..=1`.
+    ///
+    /// The smallest level averages the whole image, so this is a cheap
+    /// estimate of an authored mask held in the alpha channel. Formats
+    /// without alpha return `None`.
+    #[must_use]
+    pub fn alpha_mean(&self) -> Option<f32> {
+        if !self.has_alpha {
+            return None;
+        }
+
+        let level = self.levels.last()?;
+        let decoded = decode_level(self.format, self.has_alpha, level);
+        let count = decoded.len() / 4;
+
+        if count == 0 {
+            return None;
+        }
+
+        let sum: u64 = decoded
+            .chunks_exact(4)
+            .map(|pixel| u64::from(pixel[3]))
+            .sum();
+        Some(sum as f32 / (count as f32 * 255.0))
+    }
 }
 
 /// Slices the payload into one entry per mip level.
