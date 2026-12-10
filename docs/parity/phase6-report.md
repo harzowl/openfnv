@@ -20,7 +20,7 @@ Phase 6 ticket: #260. Approval is still required from the user; this page is the
 - `language: english (windows-1252)`;
 - `language inventory: strings=0 fonts=9 voice=61330 lip=60702 localized_plugins=0 lang_plugins=0`.
 
-`openfnv doctor --full` reports no retail path and includes the plugin-set hash, archive order, language token and settings hash.
+`openfnv doctor --full` reports no retail path and includes the OS, GPU adapter/backend/driver, plugin-set hash, archive order, language token and settings hash.
 
 `openfnv asset inspect --sample` reports:
 
@@ -40,7 +40,7 @@ Phase 6 ticket: #260. Approval is still required from the user; this page is the
 - S10: GMST default extraction is decided by ADR 0012 but not implemented yet.
 - S11: Epic/Microsoft Store variants.
 - S12: base-game scripts calling `GetINISetting`/`SetINISetting`.
-- T3: adapter/backend/driver/VRAM reporting remains open; the CLI does not initialise a GPU backend.
+- VRAM is not exposed by wgpu 29; the report says `vram=not-exposed`.
 
 ## User test
 

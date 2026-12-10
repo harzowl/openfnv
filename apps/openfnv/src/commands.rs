@@ -51,6 +51,11 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
             "archive order: {}",
             crate::archive::archive_order(&config.game_data_dir)?.join(", ")
         );
+        println!("os: {} {}", std::env::consts::OS, std::env::consts::ARCH);
+        match crate::gpu::description() {
+            Ok(gpu) => println!("gpu: {gpu}"),
+            Err(error) => println!("gpu: unavailable ({error})"),
+        }
         print_language(&config)?;
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());

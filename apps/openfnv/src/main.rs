@@ -7,6 +7,7 @@ mod bootstrap;
 mod cli;
 mod commands;
 mod config;
+mod gpu;
 mod input;
 mod language;
 mod logging;
