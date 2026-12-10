@@ -175,7 +175,7 @@ impl Plugin for RenderShellPlugin {
 }
 
 /// Fill light in shadows as a share of the sun.
-const SHADOW_FILL_SHARE: f32 = 0.25;
+const SHADOW_FILL_SHARE: f32 = 0.1;
 
 /// Applies the overlay's shadow switch and shadow fill.
 fn apply_shadows(
@@ -197,7 +197,7 @@ fn apply_shadows(
         sun.shadow_maps_enabled = toggles.shadows;
         sun.illuminance = SUN_ILLUMINANCE
             * if toggles.shadows {
-                1.0 - 0.25 * toggles.shadow_fill
+                1.0 - 0.1 * toggles.shadow_fill
             } else {
                 1.0
             };
