@@ -108,6 +108,9 @@ pub struct Worldspace {
 
     /// The default water height from `DNAM`.
     pub default_water_height: Option<f32>,
+
+    /// The climate from `CNAM`.
+    pub climate: Option<FormId>,
 }
 
 /// A `CELL` record.
