@@ -1,5 +1,5 @@
 use openfnv_formats::FormId;
-use openfnv_formats::esm::{CellGrid, Plugin, Record};
+use openfnv_formats::esm::{CellGrid, Plugin, Record, StaticCollection};
 
 use crate::support as builder;
 
@@ -137,13 +137,41 @@ fn parses_texture_records() {
     );
 }
 
+/// The base record placed by the synthetic collection.
+const COLLECTION_PART: u32 = 0x0000_0500;
+
 #[test]
 fn parses_a_static_collection() {
-    let stat: u32 = 0x0000_0500;
-    let placement = builder::floats(&[1.0, 2.0, 3.0, 0.0, 0.0, 0.0]);
+    let collection = static_collection(&[builder::floats(&[1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0])]);
+
+    assert_eq!(collection.parts.len(), 1);
+    assert_eq!(
+        collection.parts[0].form_id,
+        FormId::from_raw(COLLECTION_PART)
+    );
+    assert_eq!(collection.parts[0].placements.len(), 1);
+    assert_eq!(collection.parts[0].placements[0].position.z, 3.0);
+    assert_eq!(collection.parts[0].placements[0].scale, 1.0);
+}
+
+#[test]
+fn parses_every_static_collection_placement() {
+    let first = builder::floats(&[1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0]);
+    let second = builder::floats(&[4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 2.0]);
+    let collection = static_collection(&[first, second]);
+
+    assert_eq!(collection.parts.len(), 1);
+    assert_eq!(collection.parts[0].placements.len(), 2);
+    assert_eq!(collection.parts[0].placements[0].position.x, 1.0);
+    assert_eq!(collection.parts[0].placements[1].position.x, 4.0);
+    assert_eq!(collection.parts[0].placements[1].scale, 2.0);
+}
+
+/// Parses one synthetic `SCOL` record with the given part placements.
+fn static_collection(placements: &[Vec<u8>]) -> StaticCollection {
     let data = [
-        builder::sub(*b"ONAM", &stat.to_le_bytes()),
-        builder::sub(*b"DATA", &placement),
+        builder::sub(*b"ONAM", &COLLECTION_PART.to_le_bytes()),
+        builder::sub(*b"DATA", &placements.concat()),
     ]
     .concat();
     let collection = builder::record(*b"SCOL", 0, 0x0015_0000, &data);
@@ -156,9 +184,7 @@ fn parses_a_static_collection() {
         panic!("expected an SCOL record");
     };
 
-    assert_eq!(collection.parts.len(), 1);
-    assert_eq!(collection.parts[0].form_id, FormId::from_raw(stat));
-    assert_eq!(collection.parts[0].placement.position.z, 3.0);
+    collection
 }
 
 /// Opens a plugin with the given top-level records.
