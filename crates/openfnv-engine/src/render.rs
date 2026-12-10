@@ -145,6 +145,7 @@ impl Plugin for RenderShellPlugin {
                 .disable::<LogPlugin>(),
         );
         sky::register(app);
+        crate::convert::register_terrain_material(app);
         app.add_plugins(MaterialPlugin::<sky::SkyMaterial>::default())
             .add_plugins(FrameTimeDiagnosticsPlugin::default())
             .insert_resource(ClearColor(SKY_COLOR))

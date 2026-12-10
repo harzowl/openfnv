@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
-use openfnv_engine::{CellOverlay, ColliderHandle};
+use openfnv_engine::CellOverlay;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{Plugin as EsmPlugin, Worldspace};
 use tracing::{info, warn};
@@ -14,6 +14,7 @@ use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, prepare_cell};
 use super::fade::{CellFade, CellLeaving};
+use super::loaded::LoadedCell;
 use super::lod_stream::sources_for;
 use super::overlay::update_overlay;
 use super::ring;
@@ -23,21 +24,6 @@ use crate::Player;
 
 /// Main-thread time allowed for incremental cell spawning per frame.
 const SPAWN_BUDGET: Duration = Duration::from_millis(6);
-
-/// One cell's spawned entities and colliders.
-pub(super) struct LoadedCell {
-    /// Root entity; despawning it removes the cell's terrain and models.
-    pub(super) root: Entity,
-
-    /// Static colliders owned by the cell.
-    pub(super) colliders: Vec<ColliderHandle>,
-
-    /// Landscape textures this cell contributed to the shared table.
-    pub(super) textures: BTreeSet<FormId>,
-
-    /// Editor ID for the overlay.
-    pub(super) editor_id: Option<String>,
-}
 
 /// The bounded set of cells currently loaded around the player.
 #[derive(Resource, Default)]
@@ -421,7 +407,11 @@ fn unload_cell(
         }
     }
 
-    commands.entity(cell.root).insert(CellLeaving { coord });
+    commands.entity(cell.root).insert(CellLeaving {
+        coord,
+        terrain_materials: cell.terrain_materials,
+        terrain_weights: cell.terrain_weights,
+    });
 }
 
 #[cfg(test)]

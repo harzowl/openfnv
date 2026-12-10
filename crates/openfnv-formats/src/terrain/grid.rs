@@ -109,6 +109,17 @@ impl HeightGrid {
         &self.samples
     }
 
+    /// Builds a level grid at one height.
+    ///
+    /// A cell without a `LAND` heightmap still draws at the worldspace's
+    /// default land height, so the fallback is a full 33x33 level patch.
+    #[must_use]
+    pub fn flat(height: f32) -> Self {
+        Self {
+            samples: vec![height; SAMPLE_COUNT],
+        }
+    }
+
     /// Reconstructs the grid from a `VHGT` payload.
     pub(crate) fn parse(data: &[u8]) -> Result<Self> {
         check_size(Signature::VHGT, data, VHGT_LENGTH)?;

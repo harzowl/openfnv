@@ -33,6 +33,9 @@ pub(crate) struct LocatedCell {
 
     /// The cell's `XCWT` water type.
     pub(crate) water_type: Option<FormId>,
+
+    /// The `XCLC` force-hide flags, one bit per terrain quadrant.
+    pub(crate) hidden_quadrants: u32,
 }
 
 /// Finds the target worldspace by editor ID, then by the documented FormID.
@@ -66,10 +69,6 @@ pub(crate) fn find_worldspace(
 }
 
 /// Finds the target exterior cell by editor ID, grid, or documented FormID.
-///
-/// The grid and FormID fallbacks describe the default Goodsprings cell, so a
-/// custom target only accepts an editor-ID match. Cells are matched through
-/// the worldspace's child groups when that group is present.
 pub(crate) fn find_cell(
     plugin: &Plugin,
     target: &CellTarget,
@@ -139,8 +138,8 @@ fn find_interior_cell(
 
 /// Finds an exterior cell at one grid coordinate in a worldspace.
 ///
-/// Cells outside the worldspace's child groups, interior cells, and cells with
-/// no grid are skipped. A missing coordinate is not an error.
+/// Cells outside the worldspace's child groups, interior cells, and cells
+/// without a grid are skipped.
 pub(crate) fn find_cell_at(
     plugin: &Plugin,
     worldspace: Option<&Worldspace>,
@@ -247,8 +246,8 @@ fn visit_cells_where(
 
 /// Returns the records under a cell's persistent, temporary, and child groups.
 ///
-/// `LAND` and `REFR` are not always direct children of the cell-children
-/// group, so the three cell-child group kinds all anchor the same record set.
+/// `LAND` and `REFR` are not always direct children, so all three group kinds
+/// anchor the same record set.
 pub(crate) fn cell_records(plugin: &Plugin, cell: FormId) -> Vec<RecordInfo> {
     let anchors: Vec<usize> = plugin
         .groups()
@@ -402,6 +401,7 @@ pub(crate) use teleport::teleport_destination;
 
 /// Wraps a selected cell with its exterior coordinate or interior space.
 pub(super) fn located(cell: Cell) -> Option<LocatedCell> {
+    let hidden_quadrants = cell.grid.map_or(0, |grid| grid.hidden_quadrants);
     let space = match cell.is_interior() {
         Some(true) => CellSpace::Interior,
         _ => {
@@ -422,6 +422,7 @@ pub(super) fn located(cell: Cell) -> Option<LocatedCell> {
         has_water: cell.has_water(),
         water_height: cell.water_height,
         water_type: cell.water_type,
+        hidden_quadrants,
     })
 }
 

@@ -6,7 +6,9 @@ use bevy::image::{ImageAddressMode, ImageSampler};
 use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
-use openfnv_engine::{AssetConversion, LandscapeTextures, TextureUse, image_from_dds};
+use openfnv_engine::{
+    AssetConversion, LandscapeTextures, TerrainMaterial, TextureUse, image_from_dds,
+};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::dds::{DdsFormat, DdsImage, DdsLevel};
@@ -182,31 +184,14 @@ fn dds_images_repeat_uvs() {
 
 #[test]
 fn terrain_builds_four_quadrants_and_shares_textures() {
-    let data = TempData::new();
-    data.write(TERRAIN_TEXTURE, &checker_dds(16));
-
-    let source = data.source();
-    let terrain = flat_terrain(FormId::from_raw(LANDSCAPE_TEXTURE));
-    let mut textures = LandscapeTextures::default();
-    textures.insert(FormId::from_raw(LANDSCAPE_TEXTURE), TERRAIN_TEXTURE);
-
-    let mut conversion = AssetConversion::default();
-    let mut world = WorldAssets::default();
-
-    let converted = conversion.convert_terrain(
-        &terrain,
-        &textures,
-        &source,
-        &mut world.meshes,
-        &mut world.materials,
-        &mut world.images,
-    );
+    let (converted, world) = convert_flat_terrain(0);
 
     assert_eq!(converted.quadrants.len(), 4);
     assert_eq!(converted.quadrants[0].quadrant, Quadrant::BottomLeft);
+    assert_eq!(converted.quadrants[0].weights.len(), 2);
     assert_eq!(world.meshes.len(), 4);
-    assert_eq!(world.materials.len(), 1);
-    assert_eq!(world.images.len(), 1);
+    assert_eq!(world.terrain_materials.len(), 4);
+    assert_eq!(world.images.len(), 9);
     assert_eq!(
         converted.quadrants[0].bounds.min,
         Vec3A::new(-2048.0, 0.0, 0.0)
@@ -230,6 +215,41 @@ fn terrain_builds_four_quadrants_and_shares_textures() {
     };
     let max = values.iter().flatten().copied().fold(f32::MIN, f32::max);
     assert!(max > 1.0, "landscape uvs should tile, max was {max}");
+}
+
+#[test]
+fn hidden_quadrants_are_not_converted() {
+    let (converted, world) = convert_flat_terrain(Quadrant::BottomLeft.hidden_flag());
+
+    assert_eq!(converted.quadrants.len(), 3);
+    assert_eq!(world.terrain_materials.len(), 3);
+}
+
+/// Converts one textured flat cell with optional hidden quadrants.
+fn convert_flat_terrain(hidden: u32) -> (openfnv_engine::ConvertedTerrain, WorldAssets) {
+    let data = TempData::new();
+    data.write(TERRAIN_TEXTURE, &checker_dds(16));
+
+    let source = data.source();
+    let terrain = flat_terrain(FormId::from_raw(LANDSCAPE_TEXTURE));
+    let mut textures = LandscapeTextures::default();
+    textures.insert(FormId::from_raw(LANDSCAPE_TEXTURE), TERRAIN_TEXTURE);
+
+    let mut conversion = AssetConversion::default();
+    let mut world = WorldAssets::default();
+    let converted = conversion.convert_terrain(
+        &terrain,
+        &textures,
+        &source,
+        hidden,
+        openfnv_engine::TerrainAssets {
+            meshes: &mut world.meshes,
+            materials: &mut world.terrain_materials,
+            images: &mut world.images,
+        },
+    );
+
+    (converted, world)
 }
 
 fn two_references(
@@ -271,6 +291,7 @@ fn convert(
 struct WorldAssets {
     meshes: Assets<Mesh>,
     materials: Assets<StandardMaterial>,
+    terrain_materials: Assets<TerrainMaterial>,
     images: Assets<Image>,
 }
 
