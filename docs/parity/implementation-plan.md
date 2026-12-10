@@ -1409,27 +1409,29 @@ Phase 5 is broken into ordered tickets. Each ticket is small enough to review an
 
 Every decision from a parity page's open-decision, open-question or maintainer-decision section appears below. A question that has no answer is not marked settled.
 
-### Genuine blockers
+### Decision gates
+
+Rows marked settled no longer block. Their phase gates still apply.
 
 | ID | Blocking decision | Why it blocks | Settling action | Phase |
 | --- | --- | --- | --- | --- |
-| B1 | Canonical oracle build, storefront, patch, locale and DLC set. | Every L0-L5 claim is relative to a named oracle. | D1 and a recorded oracle run. | P5 |
-| B2 | Load-order and activation authority, including `.nam` and `sTestFile`. | The compiled order decides FormIDs and override winners. | D2, D3, S9. | P5 |
+| B1 | Canonical oracle build, storefront, patch, locale and DLC set. | Every L0-L5 claim is relative to a named oracle. | **Settled (ADR 0012):** 1.4.0.525, English, ten masters, 22 archive files and a recorded order; D2 confirms the runtime order. | P5 |
+| B2 | Load-order and activation authority, including `.nam` and `sTestFile`. | The compiled order decides FormIDs and override winners. | **Partly settled (ADR 0012):** order recorded; D3 still probes `.nam`/`sTestFile` activation. | P5 |
 | B3 | BSA v104 folder offset and archive priority, including `Update.bsa`. | Archive traversal and asset precedence depend on it. | D8, D9, S7. | P5-P6 |
 | B4 | Record-schema source and localized string-table path. | The parser and the localization matrix depend on it. | D7, D10, DL3. | P5, P16 |
-| B5 | GMST default source and string ownership. | Every UI label and many rules depend on it. | S10 and an approved distribution decision. | P6 |
+| B5 | GMST default source and string ownership. | Every UI label and many rules depend on it. | **Settled (ADR 0012):** extract keys and defaults from the player's executable; ship no original strings. S10 validates. | P6 |
 | B6 | RNG algorithm, seed and stream identity. | Exact combat, loot, AI and dialogue outcomes depend on it. | Runtime probes and an approved lane policy. | P9-P12 |
 | B7 | Physics rate, world scale and layer representation. | Character, collision and every normalized tolerance depend on them. | PH1-PH3 and an ADR-level choice. | P9 |
 | B8 | Character limits, gravity, jump and water model. | Movement parity cannot be claimed without them. | PH1-PH6. | P9 |
-| B9 | SpeedTree and shader-package strategy. | Visual parity and the release claim depend on them. | R2, R15, R20 and an approved strategy. | P8 |
-| B10 | Bink intro strategy. | The only shipped movie is either decoded or a known difference. | A decoder or an accepted known difference. | P8 |
+| B9 | SpeedTree and shader-package strategy. | Visual parity and the release claim depend on them. | **Settled (ADR 0012):** own shaders and substitutes, measured against L4. | P8 |
+| B10 | Bink intro strategy. | The only shipped movie is either decoded or a known difference. | **Settled (ADR 0012):** independent decoder, no licensed runtime, no known-difference exception. | P8 |
 | B11 | FNT, LIP and UI XML reader strategy. | Every menu, subtitle and localization surface depends on them. | U1, AU13, DL6 and an approved reader plan. | P14, P16 |
 | B12 | Dialogue match order, say-once and challenge hooks. | Quest and dialogue parity cannot be claimed without them. | Q5-Q10, Q13. | P13 |
 | B13 | Per-menu pause set, menu stack and console pause. | UI and simulation timing depend on them. | U1-U3. | P14 |
-| B14 | Save policy conflicts and oracle `.fos` policy. | The save design and evidence lane depend on them. | SV7-SV10 and an approved policy. | P15 |
-| B15 | Platform envelope and minimum tier approval. | The release gate and every budget depend on them. | ADR 0011 approval plus release measurements. | P15, P17 |
-| B16 | Language scope and Japanese decision. | The content and localization matrices depend on it. | DL7, DL8 and an approved scope. | P16 |
-| B17 | Substitute versus 1:1 for SpeedTree, FaceGen and custom shaders. | A substitute is a known difference, not parity. | Perceptual-tier proof or an approved release exception. | P8, P17 |
+| B14 | Save policy conflicts and oracle `.fos` policy. | The save design and evidence lane depend on them. | **Settled (ADR 0010):** own format; retail `.fos` is opaque and never opened by OpenFNV. | P15 |
+| B15 | Platform envelope and minimum tier approval. | The release gate and every budget depend on them. | **Settled (ADR 0011):** envelope approved; release measurements remain. | P15, P17 |
+| B16 | Language scope and Japanese decision. | The content and localization matrices depend on it. | **Settled (ADR 0012):** eight PC languages; Japanese console data out unless supplied. | P16 |
+| B17 | Substitute versus 1:1 for SpeedTree, FaceGen and custom shaders. | A substitute is a known difference, not parity. | **Settled (ADR 0012):** substitutes must pass the small L4 tolerance; no blanket exception. | P8, P17 |
 | B18 | Audio canonical device, mix and LIP scope. | Audio acceptance cannot be calibrated without them. | AU1, AU13, AU14 and an approved capture setup. | P14 |
 
 ### Acceptance page
