@@ -2,10 +2,9 @@
 
 use crate::FormId;
 
-use super::super::error::Result;
-use super::super::game_string::GameString;
 use super::super::signature::{RecordFlags, Signature};
 use super::super::subrecords::RawSubrecord;
+use super::super::{error::Result, game_string::GameString};
 use super::fields::FieldSet;
 use super::types::*;
 use super::water::{PlaceableWater, WaterColor, WaterType};

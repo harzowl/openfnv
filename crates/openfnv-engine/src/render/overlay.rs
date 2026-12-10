@@ -127,13 +127,12 @@ fn overlay_label(
     colliders: usize,
     vsync: bool,
     weather: &str,
-    time: &str,
 ) -> String {
     let angles = ViewAngles::from_rotation(rotation);
     let vsync = if vsync { "on" } else { "off" };
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  weather {weather} {time}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -197,6 +196,7 @@ fn overlay_text(
         .weather
         .as_deref()
         .map_or("--", |weather| weather.time.label());
+    let weather = format!("{weather} {weather_time}");
 
     fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
@@ -208,8 +208,7 @@ fn overlay_text(
                 cell,
                 colliders,
                 toggles.vsync,
-                weather,
-                weather_time,
+                &weather,
             )
         },
     )
@@ -277,8 +276,7 @@ mod tests {
             "Goodsprings",
             105,
             true,
-            "NVWastelandClear",
-            "day",
+            "NVWastelandClear day",
         );
 
         assert!(label.contains("rot yaw 90 pitch 0"), "{label}");

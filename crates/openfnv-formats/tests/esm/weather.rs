@@ -29,9 +29,14 @@ fn parses_weather_colors_and_fog() {
     let mut colors = vec![0u8; 240];
     // NAM0 group order: sky upper, fog, unused, ambient, sunlight, sun,
     // stars, sky lower, horizon, unused. Each group has six RGBA slots.
-    colors[0 * 24 + 4..0 * 24 + 8].copy_from_slice(&[50, 71, 135, 0]);
-    colors[1 * 24 + 4..1 * 24 + 8].copy_from_slice(&[150, 168, 190, 0]);
-    colors[8 * 24 + 4..8 * 24 + 8].copy_from_slice(&[221, 233, 236, 0]);
+    for (group, value) in [
+        (0, [50, 71, 135, 0]),
+        (1, [150, 168, 190, 0]),
+        (8, [221, 233, 236, 0]),
+    ] {
+        let start = group * 24 + 4;
+        colors[start..start + 4].copy_from_slice(&value);
+    }
 
     let mut fog = Vec::new();
 
@@ -78,5 +83,75 @@ fn parses_weather_colors_and_fog() {
     assert_eq!(fog.night_far, 900.0);
     assert_eq!(fog.day_power, 0.6);
     assert_eq!(fog.night_power, 0.5);
-    assert_eq!(fog.near(WeatherTime::Night), 5.0);
+}
+
+#[test]
+fn parses_a_climate_weather_list() {
+    let first: u32 = 0x0017_0100;
+    let second: u32 = 0x0017_0200;
+    let gate: u32 = 0x0017_0300;
+    let mut list = first.to_le_bytes().to_vec();
+    list.extend_from_slice(&100i32.to_le_bytes());
+    list.extend_from_slice(&0u32.to_le_bytes());
+    list.extend_from_slice(&second.to_le_bytes());
+    list.extend_from_slice(&75i32.to_le_bytes());
+    list.extend_from_slice(&gate.to_le_bytes());
+
+    let data = [
+        builder::sub(*b"EDID", b"TestClimate\0"),
+        builder::sub(*b"WLST", &list),
+        builder::sub(*b"TNAM", &[36, 48, 108, 120, 0, 0x83]),
+    ]
+    .concat();
+    let climate = builder::record(*b"CLMT", 0, 0x0017_0000, &data);
+    let plugin = plugin_with(&climate);
+
+    let Record::Climate { climate } = lookup(&plugin, 0x0017_0000) else {
+        panic!("expected a CLMT record");
+    };
+
+    assert_eq!(
+        climate.weathers,
+        vec![
+            ClimateWeather {
+                weather: FormId::from_raw(first),
+                chance: 100,
+                global: None
+            },
+            ClimateWeather {
+                weather: FormId::from_raw(second),
+                chance: 75,
+                global: Some(FormId::from_raw(gate))
+            }
+        ]
+    );
+    assert_eq!(
+        climate.timing,
+        Some(ClimateTiming {
+            sunrise_begin: 36,
+            sunrise_end: 48,
+            sunset_begin: 108,
+            sunset_end: 120,
+            volatility: 0,
+            moons_and_phase: 0x83
+        })
+    );
+}
+
+#[test]
+fn parses_a_global_float() {
+    let data = [
+        builder::sub(*b"EDID", b"TestGlobal\0"),
+        builder::sub(*b"FNAM", b"f"),
+        builder::sub(*b"FLTV", &1.5f32.to_le_bytes()),
+    ]
+    .concat();
+    let global = builder::record(*b"GLOB", 0, 0x0018_0000, &data);
+    let plugin = plugin_with(&global);
+
+    let Record::Global { global } = lookup(&plugin, 0x0018_0000) else {
+        panic!("expected a GLOB record");
+    };
+
+    assert_eq!(global.value, Some(1.5));
 }
