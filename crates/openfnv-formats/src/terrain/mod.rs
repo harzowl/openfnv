@@ -54,6 +54,26 @@ impl Terrain {
         decode::decode(landscape)
     }
 
+    /// Builds the flat patch used when a cell has no height data.
+    ///
+    /// The original draws such a cell at the worldspace's default land height
+    /// instead of leaving a hole. The patch has no texture layers, so the
+    /// converter falls back to the default landscape texture.
+    #[must_use]
+    pub fn flat(height: f32) -> Self {
+        Self {
+            data: LandscapeData::default(),
+            heights: Some(HeightGrid::flat(height)),
+            normals: None,
+            colors: None,
+            quadrants: Quadrant::ALL.map(|quadrant| TerrainQuadrant {
+                quadrant,
+                base_texture: None,
+                alpha_layers: Vec::new(),
+            }),
+        }
+    }
+
     /// Looks up and decodes a `LAND` record through the plugin reader.
     ///
     /// Returns `None` when the FormID is absent, and an error when it names a

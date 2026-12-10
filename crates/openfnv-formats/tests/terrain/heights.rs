@@ -105,6 +105,17 @@ fn decodes_and_normalises_signed_normals() {
     assert_eq!(terrain.normal_at(GridPoint::new(1, 1)), UP_NORMAL);
 }
 
+#[test]
+fn flat_patch_fills_every_sample() {
+    let terrain = Terrain::flat(-2500.0);
+
+    assert_eq!(terrain.height_at(GridPoint::new(0, 0)), Some(-2500.0));
+    assert_eq!(
+        terrain.height_at(GridPoint::new(GRID_SIDE - 1, GRID_SIDE - 1)),
+        Some(-2500.0)
+    );
+}
+
 /// Builds a plugin with `VHGT` and optional `VNML`.
 fn decode(base: f32, deltas: &[i8], normals: Option<&[i8]>) -> Terrain {
     let mut subrecords = vec![builder::sub(*b"VHGT", &builder::vhgt(base, deltas))];

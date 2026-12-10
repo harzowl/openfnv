@@ -10,6 +10,7 @@ mod nif;
 mod skirt;
 mod spawn;
 mod terrain;
+mod terrain_material;
 
 /// Imports shared by the conversion submodules.
 mod bevy_prelude {
@@ -38,7 +39,8 @@ pub use nif::{
     ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices, mesh_from_indices_with_skirts,
 };
 pub use spawn::spawn_converted_nif;
-pub use terrain::{ConvertedQuadrant, ConvertedTerrain};
+pub use terrain::{ConvertedQuadrant, ConvertedTerrain, TerrainAssets};
+pub use terrain_material::{TerrainExtension, TerrainMaterial};
 
 /// Identifies one cached mesh by the file that owns it and the geometry block.
 ///
@@ -153,9 +155,6 @@ pub struct AssetConversion {
     /// Mean specular mask per normal map path.
     normal_masks: HashMap<AssetPath, Option<f32>>,
 
-    /// Terrain materials keyed by their base texture path.
-    terrain_materials: HashMap<Option<AssetPath>, Handle<StandardMaterial>>,
-
     /// Neutral material used by shapes without shading properties.
     fallback_material: Option<Handle<StandardMaterial>>,
 }
@@ -165,8 +164,16 @@ pub struct ConversionPlugin;
 
 impl Plugin for ConversionPlugin {
     fn build(&self, app: &mut App) {
+        register_terrain_material(app);
         app.init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>();
+    }
+}
+
+/// Registers the landscape shader and material once.
+pub(crate) fn register_terrain_material(app: &mut App) {
+    if !app.is_plugin_added::<terrain_material::TerrainMaterialPlugin>() {
+        app.add_plugins(terrain_material::TerrainMaterialPlugin);
     }
 }
 
