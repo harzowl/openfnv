@@ -385,12 +385,13 @@ fn reference_teleport(field: &RawSubrecord<'_>) -> Result<ReferenceTeleport> {
     })
 }
 
-/// Reads every placement in an `SCOL` part's `DATA` payload.
-///
-/// Each placement is 28 bytes: position, Euler rotation, scale. Older or
-/// synthetic records may store only the 24-byte position and rotation.
+/// Reads every 28-byte `SCOL` placement, falling back to the 24-byte form.
 fn collection_placements(field: &RawSubrecord<'_>) -> Result<Vec<CollectionPartPlacement>> {
-    let stride = if field.data.len() % 28 == 0 { 28 } else { 24 };
+    let stride = if field.data.len().is_multiple_of(28) {
+        28
+    } else {
+        24
+    };
     let mut placements = Vec::new();
 
     while placements.len() * stride < field.data.len() {

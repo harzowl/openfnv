@@ -20,7 +20,7 @@ mod stream;
 mod terrain;
 mod water;
 
-use cell::{CellRecordCache, load_cell};
+use cell::{CellRecordCache, PersistentRefs, load_cell};
 use model::{CellCounts, NifCache};
 use ring::RingCounts;
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
@@ -260,8 +260,10 @@ fn load_interior(
         None,
         output,
         assets,
-        persistent_root,
-        &mut state.persistent,
+        PersistentRefs {
+            root: persistent_root,
+            seen: &mut state.persistent,
+        },
     );
     state.interior = Some(loaded);
 
@@ -305,8 +307,10 @@ fn load_ring(
             worldspace,
             output,
             assets,
-            persistent_root,
-            &mut state.persistent,
+            PersistentRefs {
+                root: persistent_root,
+                seen: &mut state.persistent,
+            },
         );
         state.loaded.insert(coord, loaded);
         ring.cells += 1;
