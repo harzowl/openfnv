@@ -40,4 +40,4 @@ One unit system, one origin rule, and one conversion point. Cell lookups are O(1
 
 ## Amendments
 
-- Phase 7 distant terrain (#300) widened the full-detail ring from 5x5 (radius 2) to 7x7 (radius 3) so it always contains the level-4 LOD block that owns the target cell. Level-4 terrain chunks fill beyond that block; the block under full detail is skipped.
+- Phase 7 distant terrain (#300) widened the full-detail ring from 5x5 (radius 2) to 9x9 (radius 4) so it always contains the level-4 LOD block that owns the target cell and keeps low-detail object blocks farther from the camera. Level-4 terrain chunks fill beyond that block; the block under full detail is skipped.

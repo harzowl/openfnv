@@ -141,7 +141,7 @@ or replacement in issue #118.
 
 1. `cargo xtask check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass.
 2. `openfnv doctor` resolves the data directory and the plugin count.
-3. The slice runs with worldspace `WastelandNV`, cell `Goodsprings`, and a 7x7 ring that follows the player across cell boundaries.
+3. The slice runs with worldspace `WastelandNV`, cell `Goodsprings`, and a 9x9 ring that follows the player across cell boundaries.
 4. Terrain renders from the four `LAND` quadrants per cell with the textures above.
 5. The 130 target-cell static references render, plus the neighbouring cells in the ring; missing or unsupported models are logged, not fatal.
 6. The player can walk, look, jump, and collide with terrain and buildings. No falling through the world.
