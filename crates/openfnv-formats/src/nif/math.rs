@@ -140,13 +140,16 @@ impl Matrix3 {
         third: Vector3::new(0.0, 0.0, 1.0),
     };
 
-    /// Builds a matrix from the nine floats in file order.
+    /// Builds a matrix from the nine floats in file row order.
+    ///
+    /// The file stores rows; [`Self`] stores columns. Keeping the conversion
+    /// here means every matrix read from a NIF is transposed exactly once.
     #[must_use]
     pub const fn from_file(values: [f32; 9]) -> Self {
         Self {
-            first: Vector3::new(values[0], values[1], values[2]),
-            second: Vector3::new(values[3], values[4], values[5]),
-            third: Vector3::new(values[6], values[7], values[8]),
+            first: Vector3::new(values[0], values[3], values[6]),
+            second: Vector3::new(values[1], values[4], values[7]),
+            third: Vector3::new(values[2], values[5], values[8]),
         }
     }
 
@@ -271,5 +274,24 @@ impl Aabb {
         }
 
         Self { min, max }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_rows_become_columns() {
+        let matrix = Matrix3::from_file([0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0]);
+
+        assert_eq!(
+            matrix.multiply_vector(Vector3::new(1.0, 0.0, 0.0)),
+            Vector3::new(0.0, -1.0, 0.0)
+        );
+        assert_eq!(
+            matrix.multiply_vector(Vector3::new(0.0, 0.0, 1.0)),
+            Vector3::new(1.0, 0.0, 0.0)
+        );
     }
 }
