@@ -31,11 +31,29 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Check the resolved data and game-data directories without starting the engine.
-    Doctor,
+    Doctor {
+        /// Include settings, archive and language details.
+        #[arg(long)]
+        full: bool,
+    },
+
+    /// Inspect or check OpenFNV settings.
+    Settings {
+        /// Settings subcommand.
+        #[command(subcommand)]
+        command: SettingsCommand,
+    },
 
     /// Audit retail plugins, archives, records and settings sources.
     DataAudit,
 
     /// Start the engine.
     Run,
+}
+
+/// Settings subcommands.
+#[derive(Debug, Subcommand)]
+pub enum SettingsCommand {
+    /// Print the resolved settings and unknown-key warnings.
+    Check,
 }
