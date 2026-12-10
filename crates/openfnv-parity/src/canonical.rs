@@ -5,6 +5,7 @@
 //! subrecords in order. It is not the typed record model; it is the byte-level
 //! evidence used to compare two readers.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
 use flate2::read::ZlibDecoder;
@@ -130,6 +131,34 @@ impl CanonicalDump {
         read_range(bytes, 0, bytes.len(), None, 0, &mut dump)?;
 
         Ok(dump)
+    }
+
+    /// Counts records by signature, including the `TES4` header.
+    #[must_use]
+    pub fn signature_counts(&self) -> BTreeMap<[u8; 4], usize> {
+        let mut counts = BTreeMap::new();
+        for record in &self.records {
+            *counts.entry(record.signature).or_insert(0) += 1;
+        }
+        counts
+    }
+
+    /// Returns the distinct record signatures.
+    #[must_use]
+    pub fn signatures(&self) -> BTreeSet<[u8; 4]> {
+        self.records.iter().map(|record| record.signature).collect()
+    }
+
+    /// Counts subrecords by signature across every record.
+    #[must_use]
+    pub fn subrecord_signature_counts(&self) -> BTreeMap<[u8; 4], usize> {
+        let mut counts = BTreeMap::new();
+        for record in &self.records {
+            for subrecord in &record.subrecords {
+                *counts.entry(subrecord.signature).or_insert(0) += 1;
+            }
+        }
+        counts
     }
 
     /// Returns the canonical digest of the dump.

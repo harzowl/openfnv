@@ -1,5 +1,9 @@
 //! Canonical dump tests.
 
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::PathBuf;
+
 use openfnv_formats::esm::Plugin;
 use openfnv_parity::CanonicalDump;
 
@@ -55,6 +59,7 @@ fn plugin() -> Vec<u8> {
         &[
             sub(*b"EDID", b"WeapNV9mmPistol\\0"),
             sub(*b"DATA", &[1, 2, 3, 4]),
+            sub(*b"ZZZZ", b"unknown"),
         ]
         .concat(),
     );
@@ -73,7 +78,7 @@ fn a_plugin_dumps_groups_and_records_in_file_order() {
     assert_eq!(&dump.records[1].signature, b"WEAP");
     assert_eq!(dump.records[1].form_id, 0x100);
     assert_eq!(dump.records[1].group, Some(0));
-    assert_eq!(dump.records[1].subrecords.len(), 2);
+    assert_eq!(dump.records[1].subrecords.len(), 3);
     assert_eq!(&dump.records[1].subrecords[0].signature, b"EDID");
 }
 
@@ -108,4 +113,49 @@ fn the_existing_plugin_reader_agrees_on_records_and_groups() {
         assert_eq!(canonical.signature, indexed.signature.bytes());
         assert_eq!(canonical.form_id, indexed.form_id.raw());
     }
+}
+
+#[test]
+fn signature_and_subrecord_counts_include_unknown_signatures() {
+    let dump = CanonicalDump::read(&plugin()).expect("dump");
+    let signatures = dump.signature_counts();
+    let subrecords = dump.subrecord_signature_counts();
+
+    assert_eq!(signatures.get(b"TES4"), Some(&1));
+    assert_eq!(signatures.get(b"WEAP"), Some(&1));
+    assert_eq!(subrecords.get(b"ZZZZ"), Some(&1));
+}
+
+#[test]
+#[ignore = "requires a retail install via OPENFNV_GAME_DATA_DIR"]
+fn retail_plugins_cover_the_canonical_signature_set() {
+    let data = std::env::var_os("OPENFNV_GAME_DATA_DIR")
+        .map(PathBuf::from)
+        .expect("OPENFNV_GAME_DATA_DIR");
+    let mut signatures = BTreeSet::new();
+    let mut records = 0usize;
+
+    for entry in fs::read_dir(data).expect("read data directory") {
+        let path = entry.expect("entry").path();
+        let is_plugin = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("esm") || extension.eq_ignore_ascii_case("esp")
+            });
+        if !is_plugin {
+            continue;
+        }
+        let bytes = fs::read(&path).expect("read plugin");
+        let dump = CanonicalDump::read(&bytes).expect("canonical dump");
+        records += dump.records.len().saturating_sub(1);
+        signatures.extend(
+            dump.signatures()
+                .into_iter()
+                .filter(|signature| signature != b"TES4"),
+        );
+    }
+
+    assert_eq!(signatures.len(), 107);
+    assert_eq!(records, 629_788);
 }
