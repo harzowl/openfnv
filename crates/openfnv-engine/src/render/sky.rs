@@ -367,9 +367,11 @@ mod tests {
 
     #[test]
     fn night_fog_uses_the_night_range() {
-        let mut weather = SkyWeather::default();
-        weather.time = WeatherTime::Night;
-        weather.fog_night = (5.0, 900.0);
+        let weather = SkyWeather {
+            time: WeatherTime::Night,
+            fog_night: (5.0, 900.0),
+            ..Default::default()
+        };
 
         assert_eq!(weather.fog_range(), (5.0, 900.0));
     }
