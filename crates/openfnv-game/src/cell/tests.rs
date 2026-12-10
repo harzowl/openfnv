@@ -232,6 +232,17 @@ fn expands_a_static_collection_into_part_models() {
 }
 
 #[test]
+fn selects_models_from_interactive_bases() {
+    let order = LoadOrder::new(vec![static_plugin()]).expect("load order is valid");
+    let plugin = &order.plugins()[0];
+    let door = reference(0x0000_0400, 0, [0.0, 0.0, 0.0]);
+    let chair = reference(0x0000_0401, 0, [0.0, 0.0, 0.0]);
+
+    assert_eq!(reference_models(&order, plugin, &door).len(), 1);
+    assert_eq!(reference_models(&order, plugin, &chair).len(), 1);
+}
+
+#[test]
 fn spawn_height_sits_the_capsule_on_the_centre_sample() {
     let config = MovementConfig::default();
     let ground = 100.0;
@@ -276,7 +287,13 @@ fn static_plugin() -> Plugin {
     ]
     .concat();
     let collection = record(*b"SCOL", 0x0000_0300, &collection_data);
-    let bytes = header(&[rock, crate_model, collection].concat());
+    let door = record(*b"DOOR", 0x0000_0400, &sub(*b"MODL", b"meshes\\door.nif\0"));
+    let chair = record(
+        *b"FURN",
+        0x0000_0401,
+        &sub(*b"MODL", b"meshes\\chair.nif\0"),
+    );
+    let bytes = header(&[rock, crate_model, collection, door, chair].concat());
 
     Plugin::open("Base.esm", bytes).expect("synthetic plugin parses")
 }

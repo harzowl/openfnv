@@ -97,6 +97,9 @@ fn models_from_record(
         Record::StaticCollection { static_collection } => {
             collection_models(order, plugin, static_collection, transform)
         }
+        Record::Model { model_record } => model(model_record.model.as_ref(), transform)
+            .map(|model| vec![model])
+            .unwrap_or_default(),
         _ => {
             debug!("cell reference uses a non-static base record");
             Vec::new()

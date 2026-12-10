@@ -46,6 +46,12 @@ pub enum Record {
         static_record: Static,
     },
 
+    /// A model-bearing base record rendered as a static model.
+    Model {
+        /// The parsed model record.
+        model_record: ModelRecord,
+    },
+
     /// An `MSTT` movable static.
     MovableStatic {
         /// The parsed movable static.
@@ -71,6 +77,26 @@ pub enum Record {
     },
 }
 
+/// Returns whether a signature is a model-bearing base with no richer parser.
+fn is_model_base(signature: Signature) -> bool {
+    matches!(
+        signature,
+        Signature::DOOR
+            | Signature::FURN
+            | Signature::CONT
+            | Signature::ACTI
+            | Signature::TERM
+            | Signature::MISC
+            | Signature::WEAP
+            | Signature::AMMO
+            | Signature::ALCH
+            | Signature::INGR
+            | Signature::KEYM
+            | Signature::BOOK
+            | Signature::NOTE
+    )
+}
+
 /// Parses a record from its signature and fields.
 ///
 /// Unknown signatures return `None` so the container can skip them quietly.
@@ -94,6 +120,9 @@ pub(super) fn parse(
         },
         Signature::STAT => Record::Static {
             static_record: data.static_record()?,
+        },
+        _ if is_model_base(signature) => Record::Model {
+            model_record: data.model_record(signature)?,
         },
         Signature::MSTT => Record::MovableStatic {
             movable_static: data.movable_static()?,

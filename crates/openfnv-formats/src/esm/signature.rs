@@ -75,6 +75,18 @@ impl Signature {
     /// A combat style record.
     pub const CSTY: Self = Self::new(*b"CSTY");
 
+    /// A door record.
+    pub const DOOR: Self = Self::new(*b"DOOR");
+
+    /// A furniture record.
+    pub const FURN: Self = Self::new(*b"FURN");
+
+    /// An activator record.
+    pub const ACTI: Self = Self::new(*b"ACTI");
+
+    /// A terminal record.
+    pub const TERM: Self = Self::new(*b"TERM");
+
     /// A container record.
     pub const CONT: Self = Self::new(*b"CONT");
 
