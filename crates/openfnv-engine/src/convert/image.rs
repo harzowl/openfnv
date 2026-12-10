@@ -107,6 +107,31 @@ impl AssetConversion {
 
         Some(handle)
     }
+
+    /// Returns the mean alpha of a normal map's specular mask.
+    ///
+    /// The alpha channel carries the authored specular strength. The smallest
+    /// mip level already averages the image, so decoding it costs almost
+    /// nothing and gives a stable per-material mask strength.
+    pub(super) fn normal_mask_mean(
+        &mut self,
+        path: &AssetPath,
+        source: &AssetSource,
+    ) -> Option<f32> {
+        if let Some(mean) = self.normal_masks.get(path) {
+            return *mean;
+        }
+
+        let mean = source
+            .open(path)
+            .ok()
+            .flatten()
+            .and_then(|bytes| DdsImage::parse(&bytes).ok())
+            .and_then(|image| image.alpha_mean());
+        self.normal_masks.insert(path.clone(), mean);
+
+        mean
+    }
 }
 
 /// Converts a decoded DDS image to a Bevy image with the right colour space.

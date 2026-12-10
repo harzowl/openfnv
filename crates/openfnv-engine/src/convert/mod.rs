@@ -150,6 +150,9 @@ pub struct AssetConversion {
     /// Texture paths confirmed absent from the mounted data.
     missing_textures: HashSet<AssetPath>,
 
+    /// Mean specular mask per normal map path.
+    normal_masks: HashMap<AssetPath, Option<f32>>,
+
     /// Terrain materials keyed by their base texture path.
     terrain_materials: HashMap<Option<AssetPath>, Handle<StandardMaterial>>,
 

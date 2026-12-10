@@ -15,6 +15,20 @@ const ALPHA_THRESHOLD_MAX: f32 = 255.0;
 /// alpha mask (BC1). This is the median mask of the retail normal maps.
 const UNMASKED_SPECULAR: f32 = 35.0 / 255.0;
 
+/// Highest reflectance for an authored specular mask.
+///
+/// The normal-map mask is applied on top of this, so a mask of 0.5 reaches
+/// about 1% F0 instead of the 4% that a 2.0 reflectance would give. Dry
+/// Mojave rock and plaster carry low masks; without this cap Bevy's GGX lobe
+/// turns them into wet-looking shards under the low sun.
+const MAX_MASKED_REFLECTANCE: f32 = 0.38;
+
+/// Roughness a dry surface gets when its specular mask is nearly empty.
+const DRY_ROUGHNESS: f32 = 0.94;
+
+/// Mask range where authored specular takes over from the dry estimate.
+const DRY_MASK: (f32, f32) = (0.10, 0.85);
+
 /// Shader flag 2 bit 19 marks premultiplied alpha.
 const SHADER_FLAG_2_PREMULTIPLIED_ALPHA: u32 = 0x0008_0000;
 
@@ -106,6 +120,11 @@ impl AssetConversion {
             source,
             images,
         );
+        let mask_mean = material
+            .normal_texture
+            .as_deref()
+            .and_then(|path| AssetPath::texture(path).ok())
+            .and_then(|path| self.normal_mask_mean(&path, source));
         let (reflectance, specular_texture) =
             specular(material, normal_map_texture.as_ref(), images);
         let emissive_texture = self.material_texture(
@@ -123,6 +142,7 @@ impl AssetConversion {
 
         let alpha_mode = alpha_mode(material);
         let cull_mode = cull_mode(material.cull_mode);
+        let mask_mean = specular_texture.as_ref().and(mask_mean);
         let standard = StandardMaterial {
             base_color: Color::linear_rgba(1.0, 1.0, 1.0, material.alpha.clamp(0.0, 1.0)),
             base_color_texture,
@@ -131,7 +151,7 @@ impl AssetConversion {
             emissive: emissive(material),
             depth_map,
             metallic: 0.0,
-            perceptual_roughness: roughness(material.glossiness),
+            perceptual_roughness: roughness(material.glossiness, mask_mean),
             reflectance,
             specular_texture,
             specular_tint: Color::WHITE,
@@ -222,8 +242,18 @@ fn cull_mode(mode: CullMode) -> Option<Face> {
 /// The NIF stores a specular exponent. Beckmann's slope is
 /// `sqrt(2 / (exponent + 2))`, and Bevy's perceptual roughness is the square
 /// root of that slope.
-fn roughness(glossiness: f32) -> f32 {
-    (2.0 / (glossiness.max(0.0) + 2.0)).sqrt().sqrt()
+///
+/// A nearly empty specular mask marks a dry surface: the original's tight
+/// Blinn-Phong glint does not survive a GGX lobe, which spreads a weak mask
+/// into a broad wet sheen. Fold low masks into a rough surface instead.
+fn roughness(glossiness: f32, mask_mean: Option<f32>) -> f32 {
+    let base = (2.0 / (glossiness.max(0.0) + 2.0)).sqrt().sqrt();
+    let Some(mask) = mask_mean else {
+        return base;
+    };
+
+    let blend = smoothstep(DRY_MASK.0, DRY_MASK.1, mask);
+    base.max(DRY_ROUGHNESS + (base - DRY_ROUGHNESS) * blend)
 }
 
 /// Returns the reflectance and optional specular mask for a material.
@@ -249,11 +279,17 @@ fn specular(
         .is_none_or(|image| has_alpha(image.texture_descriptor.format));
 
     if masked {
-        // The texture alpha spans the full reflectance range.
-        (2.0, Some(normal_map.clone()))
+        // The alpha mask scales this, so the cap keeps a full mask subtle.
+        (MAX_MASKED_REFLECTANCE, Some(normal_map.clone()))
     } else {
         (UNMASKED_SPECULAR, None)
     }
+}
+
+/// Hermite interpolation from zero at `edge0` to one at `edge1`.
+fn smoothstep(edge0: f32, edge1: f32, value: f32) -> f32 {
+    let t = ((value - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Returns whether a texture format stores an alpha channel.
@@ -278,8 +314,16 @@ mod tests {
 
     #[test]
     fn glossiness_maps_to_a_blinn_phong_roughness() {
-        assert!((roughness(10.0) - 0.639).abs() < 0.001);
-        assert!((roughness(50.0) - 0.443).abs() < 0.001);
+        assert!((roughness(10.0, None) - 0.639).abs() < 0.001);
+        assert!((roughness(50.0, None) - 0.443).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_nearly_empty_specular_mask_reads_as_dry() {
+        // A canyon rock: gloss 67 with a mean mask of 0.09.
+        assert!((roughness(67.0, Some(0.09)) - DRY_ROUGHNESS).abs() < 0.001);
+        // A well-authored mask keeps the exponent's highlight size.
+        assert!((roughness(50.0, Some(0.9)) - roughness(50.0, None)).abs() < 0.001);
     }
 
     #[test]
