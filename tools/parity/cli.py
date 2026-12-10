@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+from .canonical import CanonicalError
 from .coverage import coverage
 from .l0 import L0Error, L0Input, compare_l0, run_l0_scenario
 from .schemas import SCENARIO_SCHEMA
