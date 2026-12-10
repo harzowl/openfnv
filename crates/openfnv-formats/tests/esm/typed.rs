@@ -1,9 +1,10 @@
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
-    Cell, CellGrid, ObjectBounds, Plugin, Record, StaticCollection, Vector3, WaterColor,
+    Cell, CellGrid, ObjectBounds, Record, StaticCollection, Vector3, WaterColor,
 };
 
 use crate::support as builder;
+use crate::support::{lookup, plugin_with};
 
 /// Builds one exterior cell whose `XCLC` payload is `grid`.
 fn cell_with_grid(grid: &[u8], form_id: u32) -> Cell {
@@ -224,21 +225,6 @@ fn static_collection(placements: &[Vec<u8>]) -> StaticCollection {
     };
 
     collection
-}
-
-/// Opens a plugin with the given top-level records.
-fn plugin_with(records: &[u8]) -> Plugin {
-    let bytes = builder::header(1.34, 0, &[], records);
-
-    Plugin::open("Base.esm", bytes).expect("synthetic plugin should parse")
-}
-
-/// Looks up a record and unwraps it.
-fn lookup(plugin: &Plugin, form_id: u32) -> Record {
-    plugin
-        .record(FormId::from_raw(form_id))
-        .expect("record should parse")
-        .expect("record should exist")
 }
 
 #[test]

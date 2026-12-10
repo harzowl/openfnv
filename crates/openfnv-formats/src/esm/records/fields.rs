@@ -86,6 +86,16 @@ impl RawSubrecord<'_> {
         Ok(FormId::from_raw(self.u32_at(byte_offset)?))
     }
 
+    /// Reads four RGBA bytes at a byte position inside the field.
+    pub(crate) fn rgba_at(&self, byte_offset: usize) -> Result<[u8; 4]> {
+        Ok([
+            self.u8_at(byte_offset)?,
+            self.u8_at(byte_offset + 1)?,
+            self.u8_at(byte_offset + 2)?,
+            self.u8_at(byte_offset + 3)?,
+        ])
+    }
+
     /// Returns a bounds-checked byte slice from the field.
     fn read(&self, byte_offset: usize, length: usize) -> Result<&[u8]> {
         let end = byte_offset
