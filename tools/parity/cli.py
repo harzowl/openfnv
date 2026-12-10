@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+from .coverage import coverage
 from .l0 import L0Error, L0Input, compare_l0, run_l0_scenario
 from .schemas import SCENARIO_SCHEMA
 
@@ -20,6 +21,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     l0.add_argument("--candidate", type=Path, required=True)
     l0.add_argument("--scenario", type=Path, help="scenario JSON")
     l0.add_argument("--negative-control", action="store_true")
+    cover = commands.add_parser("coverage", help="count plugin structure without a full dump")
+    cover.add_argument("--dir", type=Path, required=True)
     return parser.parse_args(argv)
 
 
@@ -31,8 +34,31 @@ def load_plugins(root: Path) -> list[L0Input]:
     return plugins
 
 
+def coverage_command(root: Path) -> int:
+    total = {"plugins": 0, "records": 0, "groups": 0, "subrecords": 0}
+    signatures: set[bytes] = set()
+    try:
+        for name, path in sorted(
+            (item.name, item) for item in root.iterdir()
+            if item.is_file() and item.suffix.lower() in {".esm", ".esp"}
+        ):
+            result = coverage(path.read_bytes())
+            total["plugins"] += 1
+            total["records"] += result.records
+            total["groups"] += result.groups
+            total["subrecords"] += result.subrecords
+            signatures.update(result.signatures)
+    except (OSError, CanonicalError) as error:
+        print(f"coverage: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({**total, "signatures": len(signatures)}, indent=2, sort_keys=True))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "coverage":
+        return coverage_command(args.dir)
     try:
         oracle = load_plugins(args.oracle)
         candidate = load_plugins(args.candidate)
