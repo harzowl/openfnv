@@ -67,12 +67,17 @@ impl AssetConversion {
             return Some(handle.clone());
         }
 
+        if self.missing_textures.contains(path) {
+            return None;
+        }
+
         let bytes =
             tracing::debug_span!("read_texture", path = %path).in_scope(|| source.open(path));
         let bytes = match bytes {
             Ok(Some(bytes)) => bytes,
             Ok(None) => {
-                warn!(path = %path, "texture is missing");
+                self.missing_textures.insert(path.clone());
+                tracing::debug!(path = %path, "texture is absent; using the fallback material");
                 return None;
             }
             Err(error) => {

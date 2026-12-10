@@ -20,7 +20,7 @@ mod bevy_prelude {
     pub(super) use openfnv_formats::asset::{AssetPath, AssetSource};
 }
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use bevy::math::bounding::Aabb3d;
@@ -143,6 +143,9 @@ pub struct AssetConversion {
 
     /// Images keyed by path and colour-space use.
     textures: HashMap<TextureCacheKey, Handle<Image>>,
+
+    /// Texture paths confirmed absent from the mounted data.
+    missing_textures: HashSet<AssetPath>,
 
     /// Terrain materials keyed by their base texture path.
     terrain_materials: HashMap<Option<AssetPath>, Handle<StandardMaterial>>,
