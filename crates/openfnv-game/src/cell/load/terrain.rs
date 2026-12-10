@@ -127,20 +127,7 @@ pub(crate) fn load_landscape_textures(
     landscape: &Landscape,
     textures: &mut LandscapeTextures,
 ) -> usize {
-    let mut layers = BTreeSet::new();
-
-    for layer in landscape.base_textures.iter().map(|layer| layer.texture) {
-        layers.insert(layer);
-    }
-
-    for layer in landscape
-        .alpha_layers
-        .iter()
-        .map(|layer| layer.texture.texture)
-    {
-        layers.insert(layer);
-    }
-
+    let layers = landscape_layers(landscape);
     let mut loaded = 0;
 
     for texture in layers {
@@ -151,6 +138,25 @@ pub(crate) fn load_landscape_textures(
     }
 
     loaded
+}
+
+/// Returns the non-null landscape texture IDs used by a cell.
+///
+/// FormID 0 is the null layer: the quadrant has no texture assigned, so it is
+/// not a missing `LTEX` record and must not be resolved or warned about.
+fn landscape_layers(landscape: &Landscape) -> BTreeSet<FormId> {
+    landscape
+        .base_textures
+        .iter()
+        .map(|layer| layer.texture)
+        .chain(
+            landscape
+                .alpha_layers
+                .iter()
+                .map(|layer| layer.texture.texture),
+        )
+        .filter(|texture| texture.raw() != 0)
+        .collect()
 }
 
 /// Resolves one `LTEX` through its `TXST` to a base image path.
@@ -194,4 +200,44 @@ fn landscape_texture_path(
         .base_image
         .as_ref()
         .map(|image| image.as_str().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use openfnv_formats::FormId;
+    use openfnv_formats::esm::{
+        Landscape, LandscapeAlphaLayer, LandscapeData, LandscapeLayer, RecordFlags,
+    };
+
+    use super::landscape_layers;
+
+    fn layer(texture: u32) -> LandscapeLayer {
+        LandscapeLayer {
+            texture: FormId::from_raw(texture),
+            quadrant: 0,
+            layer: 0,
+        }
+    }
+
+    #[test]
+    fn null_landscape_layers_are_ignored() {
+        let landscape = Landscape {
+            form_id: FormId::from_raw(1),
+            flags: RecordFlags::default(),
+            data: LandscapeData::from_raw(0),
+            vertex_heights: None,
+            vertex_normals: None,
+            vertex_colors: None,
+            base_textures: vec![layer(0), layer(5)],
+            alpha_layers: vec![LandscapeAlphaLayer {
+                texture: layer(0),
+                vertex_weights: None,
+            }],
+        };
+
+        let layers = landscape_layers(&landscape);
+
+        assert_eq!(layers.len(), 1);
+        assert!(layers.contains(&FormId::from_raw(5)));
+    }
 }
