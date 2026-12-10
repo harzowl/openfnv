@@ -43,7 +43,25 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
             "archive order: {}",
             crate::archive::archive_order(&config.game_data_dir)?.join(", ")
         );
-        println!("language: {}", config.settings.language);
+        let data = bootstrap::open(
+            &config.game_data_dir,
+            config.settings.archives.loose_override,
+        )?;
+        let inventory = crate::language::inventory(&data.source, &config.game_data_dir)?;
+        println!(
+            "language: {} ({})",
+            config.settings.language,
+            crate::language::codepage(&config.settings.language)
+        );
+        println!(
+            "language inventory: strings={} fonts={} voice={} lip={} localized_plugins={} lang_plugins={}",
+            inventory.strings,
+            inventory.fonts,
+            inventory.voice,
+            inventory.lip,
+            inventory.localized_plugins,
+            inventory.language_plugins
+        );
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
         for warning in &config.settings_warnings {

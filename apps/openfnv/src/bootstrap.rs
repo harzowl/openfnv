@@ -257,7 +257,11 @@ fn audit_assets(source: &AssetSource, report: &mut DataAuditReport) {
 }
 
 /// Counts files under one asset root with the given extensions.
-fn count_assets(source: &AssetSource, root: &str, extensions: &[&str]) -> Result<usize, String> {
+pub(crate) fn count_assets(
+    source: &AssetSource,
+    root: &str,
+    extensions: &[&str],
+) -> Result<usize, String> {
     let dir = AssetPath::parse(root).map_err(|error| format!("asset root {root}: {error}"))?;
     let paths = source
         .list_recursive(&dir)
