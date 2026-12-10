@@ -179,14 +179,26 @@ vertex carries six weights, one per additional layer; the base gets the remainde
 by a handful of entries or a full 289-point mask.
 
 Textures are `LTEX` records, which point at a `TXST` texture set, which in turn points
-at the DDS files. If no `BTXT` is present the engine uses a configured default
-landscape texture, so a renderer can start with a flat colour and add texture lookup
-later.
+at the DDS files. If no `BTXT` is present the engine uses its configured default
+landscape texture: the `SDefaultLandDiffuseTexture` setting, shipped as
+`DirtWasteland01.dds`.
 
-No UVs are stored. The engine derives them per quadrant from a global landscape
-tiling multiplier. Any reasonable tiling works for a first render, but matching the
-original needs that setting. The slice uses one tile per 512 game units, eight
-across a 4096-unit cell edge.
+Layers that resolve to the same texture file are merged by summing their weights; a
+layer that resolves to the base texture is folded into the base instead. When the
+six weights at a vertex sum above one, the engine normalises them and the base gets
+zero.
+
+No UVs are stored. The engine derives them per quadrant from the `fLandTextureTilingMult`
+setting:
+
+```
+uv = sample_index / (4 / fLandTextureTilingMult)
+```
+
+The shipped default is `2`, so one 4096-unit cell spans 16 texture repeats, or 256
+game units per tile. The quadrant's outer sample lands on an integer UV, so the
+per-quadrant UV origin does not create a visible seam. `[decomp: L/InitializeStatics]`
+`[documented: GECK, INI Settings]`
 
 ## Minimal subrecord set
 

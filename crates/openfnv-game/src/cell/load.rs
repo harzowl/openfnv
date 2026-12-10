@@ -4,7 +4,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
     AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
-    RenderPlaceholder, SkyWeather,
+    RenderPlaceholder, SkyWeather, TerrainMaterial,
 };
 use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
 use openfnv_formats::{asset::AssetSource, terrain::Terrain};
@@ -12,6 +12,7 @@ use tracing::{info, warn};
 
 mod cell;
 mod fade;
+mod loaded;
 mod lod;
 mod lod_stream;
 mod model;
@@ -142,6 +143,9 @@ struct AssetWorld<'w> {
 
     /// Material assets.
     materials: ResMut<'w, Assets<StandardMaterial>>,
+
+    /// Landscape material assets.
+    terrain_materials: ResMut<'w, Assets<TerrainMaterial>>,
 
     /// Image assets.
     images: ResMut<'w, Assets<Image>>,

@@ -161,30 +161,39 @@ fn spawn_with_conversion(
     textures: &LandscapeTextures,
     source: &AssetSource,
 ) {
-    world.resource_scope::<Assets<Mesh>, _>(|world, mut meshes| {
-        world.resource_scope::<Assets<StandardMaterial>, _>(|world, mut materials| {
-            world.resource_scope::<Assets<Image>, _>(|world, mut images| {
-                let nif = conversion.convert_nif(
-                    path,
-                    nif,
-                    source,
-                    &mut meshes,
-                    &mut materials,
-                    &mut images,
-                );
-                let terrain = conversion.convert_terrain(
-                    terrain,
-                    textures,
-                    source,
-                    &mut meshes,
-                    &mut materials,
-                    &mut images,
-                );
-                spawn_nif(world, &nif);
-                spawn_terrain(world, &terrain);
-            });
-        });
-    });
+    let mut meshes = world
+        .remove_resource::<Assets<Mesh>>()
+        .expect("mesh assets exist");
+    let mut materials = world
+        .remove_resource::<Assets<StandardMaterial>>()
+        .expect("material assets exist");
+    let mut terrain_materials = world
+        .remove_resource::<Assets<openfnv_engine::TerrainMaterial>>()
+        .expect("terrain material assets exist");
+    let mut images = world
+        .remove_resource::<Assets<Image>>()
+        .expect("image assets exist");
+
+    let nif = conversion.convert_nif(path, nif, source, &mut meshes, &mut materials, &mut images);
+    let terrain = conversion.convert_terrain(
+        terrain,
+        textures,
+        source,
+        0,
+        openfnv_engine::TerrainAssets {
+            meshes: &mut meshes,
+            materials: &mut terrain_materials,
+            images: &mut images,
+        },
+    );
+
+    world.insert_resource(meshes);
+    world.insert_resource(materials);
+    world.insert_resource(terrain_materials);
+    world.insert_resource(images);
+
+    spawn_nif(world, &nif);
+    spawn_terrain(world, &terrain);
 }
 
 fn spawn_nif(world: &mut World, nif: &openfnv_engine::ConvertedNif) {

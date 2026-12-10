@@ -4,17 +4,16 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use bevy::prelude::*;
-use openfnv_engine::{ColliderHandle, LandscapeTextures};
+use openfnv_engine::{ColliderHandle, LandscapeTextures, TerrainMaterial};
 use openfnv_formats::FormId;
-use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
 use openfnv_formats::terrain::Terrain;
 
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
+use super::loaded::LoadedCell;
 use super::model::{CellCounts, ReferenceFilter, ReferenceSpawn, spawn_reference};
-use super::stream::LoadedCell;
-use super::terrain::{load_landscape, parse_terrain, spawn_terrain};
+use super::terrain::{TerrainSpawn, load_landscape, parse_terrain, spawn_terrain};
 use super::{AssetWorld, CellOutput, LoadSources};
 
 /// Parsed cell record lists reused when a cell re-enters the ring.
@@ -89,6 +88,12 @@ pub(super) struct SpawningCell {
 
     /// Landscape textures this cell contributed.
     pub(super) textures: BTreeSet<FormId>,
+
+    /// Landscape materials owned by this cell.
+    pub(super) terrain_materials: Vec<Handle<TerrainMaterial>>,
+
+    /// Weight textures owned by this cell's landscape materials.
+    pub(super) terrain_weights: Vec<Handle<Image>>,
 
     /// Editor ID for the overlay.
     pub(super) editor_id: Option<String>,
@@ -189,6 +194,8 @@ impl SpawningCell {
             root: self.root,
             colliders: self.colliders,
             textures: self.textures,
+            terrain_materials: self.terrain_materials,
+            terrain_weights: self.terrain_weights,
             editor_id: self.editor_id,
         };
 
@@ -256,8 +263,18 @@ pub(super) fn prepare_cell(
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
     let records = output.records.records(sources.plugin, cell.form_id);
-    let (terrain, textures, colliders) =
-        prepare_terrain(commands, sources, cell, &records, output, assets, root);
+    let prepared = prepare_terrain(
+        commands,
+        sources,
+        cell,
+        TerrainInput {
+            worldspace,
+            records: &records,
+        },
+        output,
+        assets,
+        root,
+    );
 
     super::water::spawn(
         commands,
@@ -266,7 +283,7 @@ pub(super) fn prepare_cell(
         cell,
         &records,
         super::water::WaterContext {
-            terrain: terrain.as_ref(),
+            terrain: prepared.terrain.as_ref(),
             worldspace,
         },
         root,
@@ -274,8 +291,10 @@ pub(super) fn prepare_cell(
 
     let pending = SpawningCell {
         root,
-        colliders,
-        textures,
+        colliders: prepared.colliders,
+        textures: prepared.textures,
+        terrain_materials: prepared.materials,
+        terrain_weights: prepared.weights,
         editor_id: cell.editor_id.clone(),
         records,
         next: 0,
@@ -283,80 +302,120 @@ pub(super) fn prepare_cell(
         persistent_root,
     };
 
-    (terrain, pending)
+    (prepared.terrain, pending)
 }
+
+/// Inputs for preparing one cell's terrain.
+struct TerrainInput<'a> {
+    /// Worldspace supplying the default land height.
+    worldspace: Option<&'a Worldspace>,
+
+    /// Cell records searched for `LAND`.
+    records: &'a [RecordInfo],
+}
+
+/// Terrain, textures, colliders, and owned assets for one cell.
+struct PreparedTerrain {
+    /// Decoded or default-height terrain.
+    terrain: Option<Terrain>,
+
+    /// Landscape texture FormIDs contributed by the cell.
+    textures: BTreeSet<FormId>,
+
+    /// Terrain collider handle.
+    colliders: Vec<ColliderHandle>,
+
+    /// Landscape materials owned by the cell.
+    materials: Vec<Handle<TerrainMaterial>>,
+
+    /// Weight textures owned by the cell.
+    weights: Vec<Handle<Image>>,
+}
+
+/// Fallback land height when the worldspace has no `DNAM`.
+const DEFAULT_LAND_HEIGHT: f32 = -2048.0;
 
 /// Prepares the cell's terrain and initial collider set.
 fn prepare_terrain(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     cell: &query::LocatedCell,
-    records: &[RecordInfo],
+    input: TerrainInput<'_>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
     root: Entity,
-) -> (
-    Option<Terrain>,
-    BTreeSet<FormId>,
-    Vec<openfnv_engine::ColliderHandle>,
-) {
+) -> PreparedTerrain {
     if let CellSpace::Exterior { coord } = cell.space {
         let (terrain, textures) = load_cell_landscape(
             sources.plugin,
             sources.order,
-            records,
+            input.records,
             &mut output.textures,
             coord,
+            input.worldspace,
         );
-        let colliders = spawn_cell_terrain(
-            commands,
-            output,
-            assets,
-            sources.source,
-            terrain.as_ref(),
-            coord,
-            root,
-        )
-        .into_iter()
-        .collect();
+        let mut materials = Vec::new();
+        let mut weights = Vec::new();
+        let collider = terrain.as_ref().and_then(|terrain| {
+            spawn_terrain(
+                commands,
+                output,
+                assets,
+                sources.source,
+                TerrainSpawn {
+                    terrain,
+                    coord,
+                    hidden_quadrants: cell.hidden_quadrants,
+                    parent: root,
+                    materials: &mut materials,
+                    weights: &mut weights,
+                },
+            )
+        });
+        let colliders = collider.into_iter().collect();
 
-        (terrain, textures, colliders)
+        PreparedTerrain {
+            terrain,
+            textures,
+            colliders,
+            materials,
+            weights,
+        }
     } else {
-        (None, BTreeSet::new(), Vec::new())
+        PreparedTerrain {
+            terrain: None,
+            textures: BTreeSet::new(),
+            colliders: Vec::new(),
+            materials: Vec::new(),
+            weights: Vec::new(),
+        }
     }
 }
 
-/// Loads a cell's landscape, terrain, and texture set.
+/// Loads a cell's landscape and terrain, falling back to a flat patch.
 fn load_cell_landscape(
     plugin: &EsmPlugin,
     order: &LoadOrder,
     records: &[RecordInfo],
     textures: &mut LandscapeTextures,
     coord: CellCoord,
+    worldspace: Option<&Worldspace>,
 ) -> (Option<Terrain>, BTreeSet<FormId>) {
     let landscape = load_landscape(plugin, order, records, textures, coord);
-    let terrain = landscape.as_ref().and_then(parse_terrain);
+    let default_height = worldspace
+        .and_then(|worldspace| worldspace.default_land_height)
+        .unwrap_or(DEFAULT_LAND_HEIGHT);
+    let terrain = landscape
+        .as_ref()
+        .and_then(parse_terrain)
+        .filter(|terrain| terrain.heights.is_some())
+        .or_else(|| Some(Terrain::flat(default_height)));
     let ids = landscape
         .as_ref()
         .map(landscape_textures)
         .unwrap_or_default();
 
     (terrain, ids)
-}
-
-/// Spawns a cell's terrain and returns its collider.
-fn spawn_cell_terrain(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    source: &AssetSource,
-    terrain: Option<&Terrain>,
-    coord: CellCoord,
-    root: Entity,
-) -> Option<ColliderHandle> {
-    let terrain = terrain?;
-
-    spawn_terrain(commands, output, assets, source, terrain, coord, root)
 }
 
 /// Collects the landscape texture FormIDs one cell uses.

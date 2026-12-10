@@ -190,8 +190,10 @@ Three engine-level points belong here:
 - **Each cell is its own mesh.** The engine renders each cell from its own `LAND` data and does not stitch neighbours into one mesh. Shared samples are expected to agree; a mod or hand edit can break that. `[decomp: ECL/LoadCellData]`
 - **Cell-local vertices.** Terrain vertices are relative to the cell centre and the world offset is added back for queries, for float precision. `[decomp: C, land offset accessors]` [ADR 0004](../adr/0004-world-and-cell-model.md) already fixes cell-local terrain with the entity at the cell origin.
 - **Missing height data.** A cell without `LAND` height samples renders at the worldspace default land height. `[decomp: W/SetDefaultLandHeight, W/Load]` The documented field is `DNAM`. `[documented: fopdoc, WRLD]`
+- **Blended layers.** Each quadrant draws its base texture plus up to six `ATXT` layers weighted per vertex. Layers that resolve to the same texture file are merged; a layer identical to the base is folded into it; weights that sum above one are normalised. A quadrant without `BTXT` uses `SDefaultLandDiffuseTexture`, shipped as `DirtWasteland01.dds`. `[decomp: L/InitLandscape, L/MergeSameFileTextures]` `[documented: GECK, INI Settings]`
+- **Hidden quadrants.** The low `XCLC` bits hide individual quadrants. A hidden quadrant is not drawn even when its height samples exist. `[decomp: C/GetHideLand, L/TESObjectLAND_Load]`
 
-**Open:** the slice's terrain texture tiling. The GECK documents `fLandTextureTilingMult` with a default of 2. `[documented: GECK, INI Settings]` The slice currently assumes 512-unit tiles, eight per cell edge. `[hypothesis]` Those cannot both be right for a 4096-unit cell. This needs an oracle measurement and belongs with [Terrain heightmap data](../formats/terrain-land.md).
+Terrain texture tiling is implemented from the engine formula `sample_index / (4 / fLandTextureTilingMult)`. With the shipped default `2`, one cell spans 16 repeats, or 256 game units per tile. An independent oracle measurement of the visible tile repeat is still open under probe W13.
 
 ## Distant terrain and LOD
 

@@ -1,6 +1,8 @@
 //! Dither fades for streamed cells.
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use openfnv_engine::TerrainMaterial;
 
 use super::super::target::CellCoord;
 use super::lod::drawn_range;
@@ -44,6 +46,22 @@ impl CellFade {
 pub(super) struct CellLeaving {
     /// Cell coordinate.
     pub(super) coord: CellCoord,
+
+    /// Landscape materials to release after the fade.
+    pub(super) terrain_materials: Vec<Handle<TerrainMaterial>>,
+
+    /// Weight textures to release after the fade.
+    pub(super) terrain_weights: Vec<Handle<Image>>,
+}
+
+/// Landscape assets released when a cell finishes fading out.
+#[derive(SystemParam)]
+pub(super) struct TerrainCleanup<'w> {
+    /// Landscape materials.
+    materials: ResMut<'w, Assets<TerrainMaterial>>,
+
+    /// Weight textures.
+    images: ResMut<'w, Assets<Image>>,
 }
 
 /// Seconds a streamed cell takes to fade in or out.
@@ -68,6 +86,7 @@ pub(super) fn fade_cells(
     mut commands: Commands,
     time: Res<Time>,
     mut state: ResMut<CellRingState>,
+    mut cleanup: TerrainCleanup,
     mut roots: Query<(Entity, &mut CellFade, Option<&CellLeaving>)>,
     children: Query<&Children>,
     meshes: Query<(), With<Mesh3d>>,
@@ -76,7 +95,8 @@ pub(super) fn fade_cells(
 
     for (entity, mut fade, leaving) in &mut roots {
         if fade.applied.is_none() {
-            if leaving.is_some() {
+            if let Some(leaving) = leaving {
+                release_terrain(leaving, &mut cleanup.materials, &mut cleanup.images);
                 commands.entity(entity).despawn();
 
                 continue;
@@ -100,7 +120,10 @@ pub(super) fn fade_cells(
             fade.applied = Some(step);
         }
 
-        if leaving.is_some() && fade.level <= 0.0 {
+        if let Some(leaving) = leaving
+            && fade.level <= 0.0
+        {
+            release_terrain(leaving, &mut cleanup.materials, &mut cleanup.images);
             commands.entity(entity).despawn();
 
             continue;
@@ -113,6 +136,21 @@ pub(super) fn fade_cells(
 
             commands.entity(entity).remove::<CellFade>();
         }
+    }
+}
+
+/// Releases the landscape assets owned by a departing cell.
+fn release_terrain(
+    leaving: &CellLeaving,
+    materials: &mut Assets<TerrainMaterial>,
+    images: &mut Assets<Image>,
+) {
+    for material in &leaving.terrain_materials {
+        materials.remove(material.id());
+    }
+
+    for image in &leaving.terrain_weights {
+        images.remove(image.id());
     }
 }
 

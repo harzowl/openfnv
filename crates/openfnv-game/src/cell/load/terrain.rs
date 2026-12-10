@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 
 use bevy::prelude::*;
-use openfnv_engine::{ColliderHandle, ConvertedTerrain, LandscapeTextures, to_bevy};
+use openfnv_engine::{
+    ColliderHandle, ConvertedTerrain, LandscapeTextures, TerrainAssets, TerrainMaterial, to_bevy,
+};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, Record, RecordInfo};
@@ -25,7 +27,11 @@ pub(super) fn load_landscape(
     coord: CellCoord,
 ) -> Option<Landscape> {
     let Some(form_id) = query::find_landscape_form(records) else {
-        warn!(x = coord.x, y = coord.y, "cell has no landscape record");
+        debug!(
+            x = coord.x,
+            y = coord.y,
+            "cell has no landscape record; using the worldspace default height"
+        );
 
         return None;
     };
@@ -65,32 +71,56 @@ pub(super) fn parse_terrain(landscape: &Landscape) -> Option<Terrain> {
     }
 }
 
+/// One terrain spawn's placement and owned asset handles.
+pub(super) struct TerrainSpawn<'a> {
+    /// Decoded terrain to convert.
+    pub(super) terrain: &'a Terrain,
+
+    /// Cell coordinate for placement and collision.
+    pub(super) coord: CellCoord,
+
+    /// `XCLC` force-hide flags.
+    pub(super) hidden_quadrants: u32,
+
+    /// Cell root that owns the terrain entities.
+    pub(super) parent: Entity,
+
+    /// Landscape materials created for this cell.
+    pub(super) materials: &'a mut Vec<Handle<TerrainMaterial>>,
+
+    /// Weight textures created for this cell.
+    pub(super) weights: &'a mut Vec<Handle<Image>>,
+}
+
 /// Converts and spawns the four terrain quadrants at the cell centre.
-#[tracing::instrument(level = "debug", skip_all, fields(x = coord.x, y = coord.y))]
+#[tracing::instrument(level = "debug", skip_all, fields(x = spawn.coord.x, y = spawn.coord.y))]
 pub(super) fn spawn_terrain(
     commands: &mut Commands,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
     source: &AssetSource,
-    terrain: &Terrain,
-    coord: CellCoord,
-    parent: Entity,
+    spawn: TerrainSpawn<'_>,
 ) -> Option<ColliderHandle> {
-    let collider = output.physics.add_terrain(terrain, coord.origin());
+    let collider = output
+        .physics
+        .add_terrain(spawn.terrain, spawn.coord.origin());
 
     if collider.is_none() {
         warn!("terrain has no height data for collision");
     }
 
     let converted = output.conversion.convert_terrain(
-        terrain,
+        spawn.terrain,
         &output.textures,
         source,
-        &mut assets.meshes,
-        &mut assets.materials,
-        &mut assets.images,
+        spawn.hidden_quadrants,
+        TerrainAssets {
+            meshes: &mut assets.meshes,
+            materials: &mut assets.terrain_materials,
+            images: &mut assets.images,
+        },
     );
-    let centre = coord.centre();
+    let centre = spawn.coord.centre();
     let translation = to_bevy(NifVector3::new(centre.x, centre.y, 0.0));
     let root = commands
         .spawn((
@@ -99,14 +129,20 @@ pub(super) fn spawn_terrain(
         ))
         .id();
 
-    commands.entity(root).insert(ChildOf(parent));
-    spawn_quadrants(commands, &converted, root);
+    commands.entity(root).insert(ChildOf(spawn.parent));
+    spawn_quadrants(commands, &converted, root, spawn.materials, spawn.weights);
 
     collider
 }
 
 /// Spawns each converted terrain quadrant under the cell terrain root.
-fn spawn_quadrants(commands: &mut Commands, converted: &ConvertedTerrain, root: Entity) {
+fn spawn_quadrants(
+    commands: &mut Commands,
+    converted: &ConvertedTerrain,
+    root: Entity,
+    materials: &mut Vec<Handle<TerrainMaterial>>,
+    weights: &mut Vec<Handle<Image>>,
+) {
     for quadrant in &converted.quadrants {
         commands.spawn((
             Mesh3d(quadrant.mesh.clone()),
@@ -114,6 +150,8 @@ fn spawn_quadrants(commands: &mut Commands, converted: &ConvertedTerrain, root: 
             Transform::default(),
             ChildOf(root),
         ));
+        materials.push(quadrant.material.clone());
+        weights.extend(quadrant.weights.iter().cloned());
     }
 }
 
