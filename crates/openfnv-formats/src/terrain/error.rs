@@ -74,6 +74,13 @@ pub enum TerrainError {
         signature: Signature,
     },
 
+    /// A `DLODSettings` payload is shorter than its fixed header.
+    #[error("DLODSettings is {actual} bytes, expected 24")]
+    BadLodSettingsSize {
+        /// The length found in the file.
+        actual: usize,
+    },
+
     /// The underlying plugin reader failed.
     #[error(transparent)]
     Format {

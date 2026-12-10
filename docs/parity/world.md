@@ -199,7 +199,9 @@ Three engine-level points belong here:
 
 A worldspace has distance terrain only if a LOD settings file exists for it, named after the worldspace and stored under `LODSettings/` relative to the data directory, with the `.DLODSettings` extension. `[decomp: S6/BGSTerrainManager::BGSTerrainManager]` Without the file the worldspace gets no distance terrain of its own, unless it inherits LOD from a parent world. `[decomp]`
 
-The file supplies the LOD tree's level range and the world's cell bounds. From the decompilation's read order, the fields are minimum level, maximum level, root level, south-west cell X/Y, north-east cell X/Y and block level. `[decomp: S6/BGSTerrainManager::BGSTerrainManager]` **Hypothesis.** A sibling engine revision documents a much smaller record with origin, stride and two levels. `[documented: UESP, Skyrim LOD Settings File Format]` The FNV layout above is therefore a decompilation lead only; decode an actual file independently before trusting the order.
+The file supplies the LOD tree's level range and the world's cell bounds. From the decompilation's read order, the fields are minimum level, maximum level, root level, south-west cell X/Y, north-east cell X/Y and block level. `[decomp: S6/BGSTerrainManager::BGSTerrainManager]` The shipped `WastelandNV` file decodes as `4, 32, 128, (-64, -64), (63, 63), 4`, which confirms that order. `[observed: retail DLODSettings]`
+
+**Current slice.** The loader reads the target worldspace's `DLODSettings`, raises the full-detail ring to radius 3 (7x7) so it contains the level-4 block that owns the target cell, then loads a 7 by 7 grid of level-4 terrain chunks around that block, skipping the full-detail block. A level-16 terrain layer within three chunks fills the horizon. Object LOD reuses the near grid and adds high-priority blocks within 64 cells; each high block gets its matching level-4 terrain chunk so it is not left floating. Chunk paths and root translations are in [distant terrain LOD](../formats/lod.md). The near LOD is lowered 8 units so full detail wins; the camera far plane is raised to 150,000 and the sky dome to 140,000 so the horizon is visible. Full-detail cells hide object segments and terrain triangles per cell, as the original does. The chunk layer is reconciled when the player crosses a cell: untouched chunks stay, boundary chunks are refiltered in place and new chunks are queued under a per-frame budget. LOD chunk seams, texture differences, the quadtree split/morph, tree LOD, LOD water and level transitions are later work.
 
 ### Node levels and splitting
 
@@ -467,7 +469,7 @@ Each probe is small and produces one expected value.
 - The `uGridsToLoad` odd/minimum correction is decompilation only. A user-edited even value or a value below 5 needs a retail test. `[hypothesis]`
 - `iHoursToRespawnCell` is documented as 72 for zone respawn. Whether it also gates the change-record purge and the reference reset is a decompilation inference. `[hypothesis]`
 - Which base forms set the visible-distant flag, and when a visible-distant reference is released, is unresolved. `[hypothesis]`
-- The `DLODSettings` field order is a decompilation read order. An independent decode of a shipped file is required before trusting it. `[hypothesis]`
+- The `DLODSettings` field order is confirmed against the shipped `WastelandNV` file. The level-selection, split and morph thresholds are still decompilation hypotheses.
 - Are `fBlockLoadDistance` and `fBlockLoadDistanceLow` a two-ring pair, or two independent overrides? `[hypothesis]`
 - Tree LOD level selection and `uDistantTreeBlockCacheSizePerCell` are not mapped. `[hypothesis]`
 - Water height precedence when placeable water overlaps is inferred, not documented. `[hypothesis]`
