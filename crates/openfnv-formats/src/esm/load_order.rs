@@ -6,6 +6,7 @@ use crate::FormId;
 
 use super::error::{FormatError, Result};
 use super::plugin::Plugin;
+use super::signature::Signature;
 
 /// The largest load order the high byte of a FormID can address.
 const MAX_PLUGINS: usize = 255;
@@ -41,6 +42,48 @@ impl ResolvedFormId {
     #[must_use]
     pub const fn object_id(self) -> u32 {
         self.form_id.object_id()
+    }
+}
+
+/// The winning definition of one load-order FormID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Winner {
+    /// Plugin that contains the winning record.
+    pub plugin: String,
+
+    /// Load-order position of that plugin.
+    pub plugin_index: usize,
+
+    /// Winning record signature.
+    pub signature: Signature,
+
+    /// Load-order FormID.
+    pub form_id: u32,
+}
+
+/// Every record FormID mapped to its last definition in load order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WinnerMap {
+    entries: HashMap<u32, Winner>,
+}
+
+impl WinnerMap {
+    /// Returns the winning definition for a load-order FormID.
+    #[must_use]
+    pub fn get(&self, form_id: u32) -> Option<&Winner> {
+        self.entries.get(&form_id)
+    }
+
+    /// Returns the number of distinct FormIDs.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Returns whether the map is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
     }
 }
 
@@ -112,6 +155,27 @@ impl LoadOrder {
         let resolved = FormId::from_parts(plugin_index, form_id.object_id());
 
         Ok(ResolvedFormId::from_raw(resolved.raw()))
+    }
+
+    /// Builds the winning definition for every record FormID.
+    pub fn winners(&self) -> Result<WinnerMap> {
+        let mut winners = WinnerMap::default();
+        for (plugin_index, plugin) in self.plugins.iter().enumerate() {
+            for info in plugin.records() {
+                let resolved = self.resolve(plugin, info.form_id)?;
+                winners.entries.insert(
+                    resolved.raw(),
+                    Winner {
+                        plugin: plugin.name().to_owned(),
+                        plugin_index,
+                        signature: info.signature,
+                        form_id: resolved.raw(),
+                    },
+                );
+            }
+        }
+
+        Ok(winners)
     }
 
     /// Finds the load-order position of one of a plugin's masters.
