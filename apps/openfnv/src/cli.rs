@@ -19,6 +19,10 @@ pub struct Cli {
     #[arg(long, global = true, value_name = "DIR")]
     pub game_data_dir: Option<PathBuf>,
 
+    /// OpenFNV settings file.
+    #[arg(long, global = true, value_name = "FILE")]
+    pub config: Option<PathBuf>,
+
     /// Write a Trace Event Format report under the data directory.
     #[arg(long, global = true)]
     pub trace: bool,
