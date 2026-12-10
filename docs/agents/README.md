@@ -11,6 +11,7 @@ This folder is the agent-only layer. It points at the shared docs; it does not d
 ## How to work
 
 - When asking a design question, include a concrete code example for each option when one clarifies the choice.
+- Open a PR with auto-merge enabled and continue with the next independent ticket. Do not wait for the check unless the next work depends on it. Batch related tickets into one PR. See [CI](../ci.md).
 - Do not wait on background jobs or CI with `sleep`, `for`, or `until` polling loops. The harness reports background completion automatically; otherwise check once when you are ready to act. Use the time for independent work.
 - Use `tools/trace_report.py` for Trace Event Format reports. Do not paste one-off Python into the shell for trace analysis.
 - A mismatch with the original game is a parity issue. Use `type:parity`, establish the original behaviour from primary sources first, and reproduce it. Do not invent fallbacks, neutral colours, or changed placement to hide the mismatch.
