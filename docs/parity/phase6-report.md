@@ -1,6 +1,6 @@
 # Phase 6 report: settings, archives and asset pipeline
 
-Phase 6 ticket: #260. Approval is still required from the user; this page is the gate package.
+Phase 6 ticket: #260. The user approved this phase on 2026-12-10 after the test list passed; this page is the gate package.
 
 ## What is in place
 
