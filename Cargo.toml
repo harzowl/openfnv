@@ -27,6 +27,7 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "bevy_render",
     "bevy_core_pipeline",
     "bevy_pbr",
+    "pbr_specular_textures",
     "bevy_light",
     "bevy_camera",
     "bevy_image",
