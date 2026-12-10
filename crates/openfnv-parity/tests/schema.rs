@@ -1,48 +1,14 @@
 //! Schema validation and exact comparison tests.
 
-use std::collections::BTreeMap;
-
 use openfnv_parity::{
-    BuildInfo, Capture, EventEnvelope, FileHash, KnownDifference, MANIFEST_SCHEMA, Manifest,
-    Outcome, PluginHash, SCENARIO_SCHEMA, Scenario, SchemaError, Side, StateEnvelope, Tolerance,
-    compare_exact,
+    EventEnvelope, KnownDifference, Manifest, SCENARIO_SCHEMA, Scenario, SchemaError,
+    StateEnvelope, Tolerance, compare_exact,
 };
 use serde_json::json;
 
-fn manifest() -> Manifest {
-    Manifest {
-        schema: MANIFEST_SCHEMA.to_string(),
-        scenario: "fnv/base/l0".to_string(),
-        scenario_hash: format!("sha256:{}", "a".repeat(64)),
-        side: Side::Oracle,
-        oracle_class: openfnv_parity::OracleClass::Runtime,
-        build: BuildInfo {
-            name: "FalloutNV".to_string(),
-            version: "1.4.0.525".to_string(),
-            sha256: format!("sha256:{}", "b".repeat(64)),
-        },
-        plugins: vec![PluginHash {
-            name: "FalloutNV.esm".to_string(),
-            sha256: format!("sha256:{}", "c".repeat(64)),
-        }],
-        settings_hash: format!("sha256:{}", "d".repeat(64)),
-        environment: BTreeMap::new(),
-        capture: Capture {
-            tool: "probe".to_string(),
-            version: "1".to_string(),
-            mode: "clean".to_string(),
-        },
-        inputs_hash: format!("sha256:{}", "e".repeat(64)),
-        started_utc: "2026-12-10T00:00:00Z".to_string(),
-        finished_utc: "2026-12-10T00:00:01Z".to_string(),
-        result: Outcome::Pass,
-        metrics: BTreeMap::new(),
-        files: vec![FileHash {
-            path: "state/0001.json".to_string(),
-            sha256: format!("sha256:{}", "f".repeat(64)),
-        }],
-    }
-}
+mod support;
+
+use support::manifest;
 
 fn scenario_json() -> serde_json::Value {
     json!({
@@ -71,6 +37,10 @@ fn manifest_round_trips_and_validates() {
 #[test]
 fn manifest_rejects_an_absolute_path() {
     let mut value = manifest();
+    value.files.push(openfnv_parity::FileHash {
+        path: "state/0001.json".to_string(),
+        sha256: format!("sha256:{}", "f".repeat(64)),
+    });
     value.files[0].path = "/home/user/save.json".to_string();
 
     assert_eq!(
