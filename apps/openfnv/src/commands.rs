@@ -14,16 +14,24 @@ use crate::config::{ConfigSource, RuntimeConfig};
 
 /// Checks the resolved directories and prints what it found.
 pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
-    println!(
-        "data dir: {} ({})",
-        config.data_dir.display(),
-        source_name(config.data_source)
-    );
-    println!(
-        "game data dir: {} ({})",
-        config.game_data_dir.display(),
-        source_name(config.game_data_source)
-    );
+    if full {
+        println!("data dir: configured ({})", source_name(config.data_source));
+        println!(
+            "game data dir: configured ({})",
+            source_name(config.game_data_source)
+        );
+    } else {
+        println!(
+            "data dir: {} ({})",
+            config.data_dir.display(),
+            source_name(config.data_source)
+        );
+        println!(
+            "game data dir: {} ({})",
+            config.game_data_dir.display(),
+            source_name(config.game_data_source)
+        );
+    }
 
     if !config.game_data_dir.is_dir() {
         eprintln!("not a directory: {}", config.game_data_dir.display());
