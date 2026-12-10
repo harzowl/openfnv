@@ -3,7 +3,7 @@
 use crate::FormId;
 
 use super::super::game_string::GameString;
-use super::super::signature::RecordFlags;
+use super::super::signature::{RecordFlags, Signature};
 
 /// A three-component game-space vector.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -241,6 +241,29 @@ pub struct Static {
 
     /// The editor identifier.
     pub editor_id: Option<GameString>,
+}
+
+/// A model-bearing base record used only for its `MODL` path.
+///
+/// Doors, furniture, containers, activators, terminals and items are rendered
+/// as static models until their interaction systems land. The record keeps the
+/// signature so the caller can distinguish them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelRecord {
+    /// The record signature.
+    pub signature: Signature,
+
+    /// The file-local FormID.
+    pub form_id: FormId,
+
+    /// The raw record flags.
+    pub flags: RecordFlags,
+
+    /// The editor identifier.
+    pub editor_id: Option<GameString>,
+
+    /// The model path from `MODL`.
+    pub model: Option<GameString>,
 }
 
 /// An `MSTT` record, treated as a static mesh.
