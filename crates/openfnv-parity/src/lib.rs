@@ -7,11 +7,13 @@
 //! class or a determinism lane is invalid, and a manifest path must stay
 //! relative to its run directory.
 
+mod canonical;
 mod compare;
 mod envelope;
 mod evidence;
 mod model;
 
+pub use canonical::{CanonicalDump, CanonicalError, GroupDump, RecordDump, SubrecordDump};
 pub use compare::{Difference, compare_exact};
 pub use envelope::{EventEnvelope, StateEnvelope};
 pub use evidence::{EvidenceError, EvidenceFile, EvidenceStore, RunRecord};
