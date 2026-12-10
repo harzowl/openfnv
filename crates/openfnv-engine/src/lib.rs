@@ -22,7 +22,8 @@ pub use physics::{
     PhysicsPlugin, PhysicsSet, move_character, terrain_collider,
 };
 pub use render::{
-    CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin,
+    CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin, SkyPalette,
+    SkyWeather,
 };
 
 /// The Fallout: New Vegas game-data directory resolved at startup.

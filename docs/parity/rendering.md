@@ -653,6 +653,8 @@ The sky is built from NIF objects with `SkyShaderProperty`. The documented objec
 
 A weather record supplies six time-of-day colour sets and the fog, cloud, wind, sun, precipitation and thunder parameters. [World](world.md#weather-sky-and-image-space) owns the field list and the selection and blending rules. The renderer consumes the four cloud layers, the sun colour and glare size, the star colour, and the precipitation fade points. `[documented: fopdoc, WTHR; GECK, Weather]`
 
+**Current slice.** The gradient dome is a per-pixel shader. The original builds the sky from `Meshes\Sky\Atmosphere.nif` plus a `SkyShader` sky quad; `Sky::UpdateColors` fills the ten `SkyColor` slots, `Atmosphere::Update` copies three of them into the shader's `Color0`, `Color1` and `Color2` vertex constants, and the shader also receives the eye position. The original therefore blends three weather colours across the atmosphere mesh's vertices. This slice uses the same three-colour structure (upper, horizon, lower) but evaluates the blend per fragment from the view ray, so a low-poly dome cannot show faceted colour edges. The background clear colour is the weather fog colour, matching `Renderer::SetBackgroundColor(SkyColor[1])`. NIF sky objects, clouds, stars, the sun disc, moons and precipitation are deferred. `[decomp: SKY/Sky::UpdateColors, WAT/Atmosphere::SetAtmosphere, WAT/Atmosphere::Update, SKY/SkyShader::SetupGeometryConstants, SKY/SkyShader::CreateConstantMaps]`
+
 ### Drawing
 
 - The sky is drawn behind the world, usually without depth write. The atmosphere, sun glare, sky dome, clouds, stars and moon mask are separate objects with their own shaders. `[decomp lead: SKY/Sky::Update, Sky::Render, skyobject.cpp]` `[hypothesis]`

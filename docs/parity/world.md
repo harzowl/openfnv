@@ -332,6 +332,10 @@ Weather changes on an hourly cadence. A new weather is chosen when the game hour
 
 Selection uses the override weather if there is one, else the current region's weather list for the player's region, else a random pick from the climate pool, else the default weather. `[decomp: SKY/Sky::UpdateWeather]` `[documented: fopdoc, REGN: RDWT]`
 
+**Current slice.** The loader reads the worldspace `CNAM` climate and picks the first `WLST` entry whose chance is positive and whose optional `GLOB` is non-zero. It does not weight by chance, use the region list, or blend transitions yet. The render side applies the chosen weather's `NAM0` sky-upper, sky-lower, horizon, fog, ambient and sunlight colours to a per-pixel gradient dome, the camera distance fog, the ambient light and the directional sun. `T` cycles the five shipped sky-colour slots so the data can be inspected in-game; this key is a temporary debug power.
+
+`Sky::UpdateFog` in the original computes one day factor from the climate sunrise and sunset boundaries and blends the weather's day and night fog near/far/power linearly with that factor. This slice selects the day or night pair from the active palette instead; continuous hour blending waits for the game clock. `[decomp: SKY/Sky::UpdateFog]`
+
 A weather change keeps the previous weather and blends toward the new one. The blend fraction is elapsed hours divided by the new weather's transition time, clamped at 1. `[decomp: SKY/Sky::UpdateWeather]` `[documented: GECK, Weather]` says Trans Delta is in game hours to complete the transition. `[decomp: WTH/GetWeatherData]` maps the byte to a range. **Hypothesis.** The mapping is linear between two INI settings, one for the maximum and one for the minimum.
 
 ### Weather content
@@ -345,6 +349,8 @@ Six image-space modifiers are attached per weather, one per time of day: sunrise
 ### Time-of-day blending
 
 The sky blends between the weather's six time-of-day colour sets using the climate's day boundaries and the current hour, then applies fog, wind, sun and cloud updates. `[decomp: SKY/Sky::UpdateColors, UpdateFog, UpdateWind]`
+
+`Sky::FillColorBlend` only selects five of the six stored sets. The indices are Sunrise `0`, Day `1`, Sunset `2`, Night `3`, HighNoon `4`; index `5` (`Midnight`) is never chosen. Pre-dawn blends Night and Sunrise, dawn blends Sunrise and Day, the middle of the day blends Day and HighNoon, dusk blends Day and Sunset, and the evening blends Sunset and Night. `[decomp: SKY/Sky::FillColorBlend]`
 
 **Hypothesis.** Blending is a weighted average over at most two adjacent time-of-day sets, with hard cuts at the boundary values. The exact weight curve is not established.
 
