@@ -9,6 +9,8 @@ use std::io::Read;
 
 use flate2::Compression;
 use flate2::read::ZlibEncoder;
+use openfnv_formats::FormId;
+use openfnv_formats::esm::{Plugin, Record};
 
 /// The `TES4` header record length.
 const HEADER_LENGTH: usize = 24;
@@ -160,3 +162,18 @@ const VHGT_PADDING: &[u8] = &[0, 0, 0];
 
 /// The two unused bytes after the position in a `VTXT` entry.
 const WEIGHT_RESERVED: &[u8] = &[0, 0];
+
+/// Opens a synthetic plugin with the given top-level records.
+pub fn plugin_with(records: &[u8]) -> Plugin {
+    let bytes = header(1.34, 0, &[], records);
+
+    Plugin::open("Base.esm", bytes).expect("synthetic plugin should parse")
+}
+
+/// Looks up a record and unwraps it.
+pub fn lookup(plugin: &Plugin, form_id: u32) -> Record {
+    plugin
+        .record(FormId::from_raw(form_id))
+        .expect("record should parse")
+        .expect("record should exist")
+}
