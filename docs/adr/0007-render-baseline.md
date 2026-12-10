@@ -23,3 +23,8 @@ The slice renders one exterior cell: terrain, static meshes, and textures, with 
 ## Consequences
 
 One camera and one look keep the slice comparable across runs. Snapshots are deterministic with MSAA off. The flat sky and fixed light are provisional; weather, skyboxes, and closer material parity are later work.
+
+## Amendments
+
+- Phase 7 weather/sky replaced the flat `ClearColor` with `WTHR`-driven sky, fog, ambient and sunlight palettes (#321). The P7-T9 sky uses a per-pixel three-colour gradient.
+- Phase 7 distant terrain raised the camera far plane to 150,000 and the sky-dome radius to 140,000 so level-4 terrain chunks can reach the horizon (#300). High-priority object LOD blocks get their matching level-4 terrain chunks so they are not left floating; full-detail and near LOD are separated by a provisional 8-unit lowering described in [World](../parity/world.md#distant-terrain-and-lod).

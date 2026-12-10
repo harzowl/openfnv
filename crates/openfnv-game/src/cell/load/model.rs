@@ -23,7 +23,7 @@ pub(super) struct NifCache {
 impl NifCache {
     /// Returns an open NIF, parsing it the first time this path is requested.
     #[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
-    fn open_model(
+    pub(super) fn open_model(
         &mut self,
         source: &AssetSource,
         model: &PlacedModel,

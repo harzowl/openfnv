@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use super::super::block::{BlockType, MaterialKind, StateKind, TextureKind};
+use super::super::block::{BlockType, MaterialKind, ShapeKind, StateKind, TextureKind};
 use super::super::error::{NifWarning, Result};
 use super::super::header::NifHeader;
 use super::super::math::Transform;
 use super::super::reader::Cursor;
 use super::super::table::BlockTable;
-use super::super::types::{BlockId, NifMesh};
+use super::super::types::{BlockId, NifMesh, NifSegment};
 use super::geometry;
 use super::material::{self, ParsedMaterialData};
 use super::object::read_av_object;
@@ -41,6 +41,9 @@ pub(crate) struct ParsedShape {
 
     /// Property references.
     pub(crate) properties: Vec<Option<BlockId>>,
+
+    /// Cell segments for a segmented shape.
+    pub(crate) segments: Vec<NifSegment>,
 }
 
 /// Everything extracted before the scene graph is assembled.
@@ -101,8 +104,8 @@ impl ParsedContents {
                 let node = parse_node(cursor, header.bs_version, table)?;
                 self.nodes.insert(id, node);
             }
-            BlockType::Shape { .. } => {
-                let shape = parse_shape(cursor, header.bs_version, table)?;
+            BlockType::Shape { kind } => {
+                let shape = parse_shape(cursor, header.bs_version, table, kind)?;
                 self.shapes.insert(id, shape);
             }
             BlockType::ShapeData { kind } => {
@@ -227,16 +230,34 @@ fn parse_shape(
     cursor: &mut Cursor<'_>,
     bs_version: u32,
     table: &BlockTable,
+    kind: ShapeKind,
 ) -> Result<ParsedShape> {
     let object = read_av_object(cursor, bs_version)?;
     let data = cursor.read_ref()?;
     let _skin_instance = cursor.read_ref()?;
+    let mut segments = Vec::new();
+
+    if kind == ShapeKind::SegmentedTriShape {
+        // FO3/FNV `MaterialData` is nine bytes for the shipped LOD shapes.
+        cursor.skip(9)?;
+
+        let count = cursor.read_u32()?;
+
+        for _ in 0..count {
+            segments.push(NifSegment {
+                flags: cursor.read_u8()?,
+                start: cursor.read_u32()?,
+                count: cursor.read_u32()?,
+            });
+        }
+    }
 
     Ok(ParsedShape {
         name: object_name(object.name, table),
         transform: object.transform,
         data,
         properties: object.properties,
+        segments,
     })
 }
 

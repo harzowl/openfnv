@@ -13,6 +13,7 @@ use tracing::{info, warn};
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, prepare_cell};
+use super::lod_stream::sources_for;
 use super::ring;
 use super::ring::ring_distance;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources};
@@ -62,6 +63,9 @@ pub(super) struct CellRingState {
 
     /// The loaded interior cell, when the target is interior.
     pub(super) interior: Option<LoadedCell>,
+
+    /// Cell centre of the currently spawned LOD.
+    pub(super) lod_center: Option<CellCoord>,
 }
 
 /// Returns the persistent-reference root, creating it on first use.
@@ -138,14 +142,9 @@ pub(super) fn stream_cell_ring(
         return;
     }
 
-    let (Some(order), Some(source)) = (input.order.as_deref(), input.source.as_deref()) else {
+    let Some((sources, worldspace, _)) = sources_for(&input) else {
         return;
     };
-    let Some(plugin) = order.order.plugins().first() else {
-        return;
-    };
-    let sources = LoadSources::new(plugin, &order.order, source.source.as_ref());
-    let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
 
     if state.center != Some(center) {
         let index = state.cells.clone();
@@ -436,7 +435,7 @@ mod tests {
     fn first_plan_fills_the_whole_ring() {
         let plan = plan([], target());
 
-        assert_eq!(plan.entering.len(), 25);
+        assert_eq!(plan.entering.len(), 49);
         assert!(plan.leaving.is_empty());
     }
 
@@ -445,10 +444,10 @@ mod tests {
         let filled = plan([], target()).entering;
         let moved = plan(filled, CellCoord::new(-17, 0));
 
-        assert_eq!(moved.leaving.len(), 5);
-        assert!(moved.leaving.iter().all(|coord| coord.x == -20));
-        assert_eq!(moved.entering.len(), 5);
-        assert!(moved.entering.iter().all(|coord| coord.x == -15));
+        assert_eq!(moved.leaving.len(), 7);
+        assert!(moved.leaving.iter().all(|coord| coord.x == -21));
+        assert_eq!(moved.entering.len(), 7);
+        assert!(moved.entering.iter().all(|coord| coord.x == -14));
     }
 
     #[test]

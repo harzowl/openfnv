@@ -37,3 +37,7 @@ The next slices grow to a ring of loaded cells. The types and the index have to 
 ## Consequences
 
 One unit system, one origin rule, and one conversion point. Cell lookups are O(1). The 5x5 ring is a bounded set; moving it with the player is a set update, not a new model.
+
+## Amendments
+
+- Phase 7 distant terrain (#300) widened the full-detail ring from 5x5 (radius 2) to 7x7 (radius 3) so it always contains the level-4 LOD block that owns the target cell. Level-4 terrain chunks fill beyond that block; the block under full detail is skipped.

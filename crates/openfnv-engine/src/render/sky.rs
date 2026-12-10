@@ -28,7 +28,7 @@ pub(super) const SKY_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
 );
 
 /// Radius of the gradient sky dome, in game units.
-const SKY_DOME_RADIUS: f32 = 15_000.0;
+const SKY_DOME_RADIUS: f32 = 140_000.0;
 
 /// Elevation where the horizon colour has fully blended into the sky colour.
 const SKY_GRADIENT_HEIGHT: f32 = 0.55;

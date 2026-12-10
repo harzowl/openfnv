@@ -99,6 +99,7 @@ fn insert_shapes(
                 material: None,
                 properties,
                 has_vertex_colors,
+                segments: shape.segments,
             },
         );
     }

@@ -14,6 +14,8 @@ use openfnv_formats::terrain::Terrain;
 use tracing::{info, warn};
 
 mod cell;
+mod lod;
+mod lod_stream;
 mod model;
 mod ring;
 mod stream;
@@ -44,13 +46,16 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
             .init_resource::<SkyWeather>()
+            .init_resource::<lod::LodPending>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
             )
             .add_systems(
                 Update,
-                stream_cell_ring.run_if(super::render_assets_available),
+                (stream_cell_ring, lod_stream::refresh, lod_stream::pump)
+                    .chain()
+                    .run_if(super::render_assets_available),
             )
             .add_systems(PostStartup, remove_placeholders_after_load);
     }
@@ -135,15 +140,7 @@ struct AssetWorld<'w> {
 }
 
 fn ring_sources<'a>(input: &'a CellInput<'_>) -> Option<LoadSources<'a>> {
-    let order = input.order.as_deref()?;
-    let source = input.source.as_deref()?;
-    let plugin = order.order.plugins().first()?;
-
-    Some(LoadSources::new(
-        plugin,
-        &order.order,
-        source.source.as_ref(),
-    ))
+    lod_stream::sources_for(input).map(|(sources, _, _)| sources)
 }
 
 /// Loads the configured cell once, before the player spawns.
@@ -153,6 +150,7 @@ fn load_target_cell(
     mut output: CellOutput,
     mut assets: AssetWorld,
     mut sky: ResMut<SkyWeather>,
+    mut lod_pending: ResMut<lod::LodPending>,
 ) {
     let Some(sources) = ring_sources(&input) else {
         warn!("cell loader needs a plugin load order and an asset source");
@@ -170,17 +168,19 @@ fn load_target_cell(
     let mut state = CellRingState {
         cells: index,
         space: Some(cell.space),
+        lod_center: cell.space.coord(),
         ..CellRingState::default()
     };
     let (target_terrain, target_counts, ring) = load_dispatch(
         &mut commands,
         &sources,
         &cell,
+        &mut state,
         worldspace.as_ref(),
         &mut output,
         &mut assets,
-        &mut state,
     );
+    lod::queue_for_target(sources.source, worldspace.as_ref(), &cell, &mut lod_pending);
     commands.insert_resource(state);
     info!(
         textures = output.textures.len(),
@@ -204,10 +204,10 @@ fn load_dispatch(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     located: &query::LocatedCell,
+    state: &mut CellRingState,
     space: Option<&Worldspace>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-    state: &mut CellRingState,
 ) -> (Option<Terrain>, CellCounts, RingCounts) {
     if located.space.is_interior() {
         load_interior(commands, sources, located, output, assets, state)

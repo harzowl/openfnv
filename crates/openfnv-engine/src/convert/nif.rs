@@ -214,6 +214,25 @@ impl NifContext<'_> {
 
 /// Builds one Bevy mesh from IR geometry.
 fn build_mesh(source: &NifMesh, normal_map: bool) -> (Mesh, Aabb3d) {
+    build_mesh_with_indices(source, source.indices.clone(), normal_map)
+}
+
+/// Builds a Bevy mesh with a filtered triangle list.
+///
+/// The vertex arrays keep their original order; only the index buffer changes.
+#[must_use]
+pub fn mesh_from_indices(source: &NifMesh, indices: Vec<u32>) -> Mesh {
+    let (mesh, _bounds) = build_mesh_with_indices(source, indices, false);
+
+    mesh
+}
+
+/// Builds one Bevy mesh from IR geometry and an index subset.
+fn build_mesh_with_indices(
+    source: &NifMesh,
+    indices: Vec<u32>,
+    normal_map: bool,
+) -> (Mesh, Aabb3d) {
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
@@ -233,7 +252,7 @@ fn build_mesh(source: &NifMesh, normal_map: bool) -> (Mesh, Aabb3d) {
         mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
     }
 
-    mesh.insert_indices(Indices::U32(source.indices.clone()));
+    mesh.insert_indices(Indices::U32(indices));
     generate_tangents(&mut mesh, normal_map && !has_tangents);
 
     (mesh, bounds)

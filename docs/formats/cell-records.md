@@ -10,7 +10,7 @@ Required record types for the slice:
 - `STAT`, `MSTT`, `SCOL`
 - `LTEX`, `TXST`, `WATR`
 
-Ignore for the first slice: `NAVM`/`NAVI`, `TREE`, `GRAS`, `REGN`, `CLMT`, `WTHR`, `LIGH`, interactive props (`DOOR`, `ACTI`, `CONT`, `FURN`, `MISC`, `TERM`, `TACT`, `BOOK`), actors, items, scripts, quests, dialogue, audio, and distant LOD. Also ignore the gameplay-only subrecords on the records listed above.
+Ignore for the first slice: `NAVM`/`NAVI`, `TREE`, `GRAS`, `REGN`, `LIGH`, interactive props (`DOOR`, `ACTI`, `CONT`, `FURN`, `MISC`, `TERM`, `TACT`, `BOOK`), actors, items, scripts, quests, dialogue, audio, and tree LOD. Also ignore the gameplay-only subrecords on the records listed above.
 
 The absolute minimum is `STAT` only. `MSTT` and `SCOL` are recommended in the same pass because they reuse the `STAT` model path; together `STAT`, `MSTT` and `SCOL` account for about 81% of placed references in the base game's main exterior worldspace. `TREE` is another 12% but uses SpeedTree, which is outside this slice. A cell rendered without `MSTT`, `SCOL` and the interactive props has holes, but the terrain and most static geometry still render.
 
@@ -36,7 +36,7 @@ GRUP type 0  "WRLD"
 
 The group header is 24 bytes and the record header is 24 bytes. A group label is a four-byte record signature for type 0, a FormID for types 1, 6, 7, 8, 9 and 10, and packed coordinates for types 2 to 5. For exterior lookup, block key is `cellX >> 5`, `cellY >> 5`; sub-block key is `cellX >> 3`, `cellY >> 3`. A parser can also walk the groups and match `XCLC` instead of computing keys, which is simpler and still fast enough for one cell.
 
-`LAND` is a cell child, but do not assume it is directly under group 6. The original engine accepts cell-child records in groups 6, 8 and 9, so scan all three for `LAND` and `REFR`. Group 10 (visible distant children) and the `TLOD` record are LOD-only and can be skipped.
+`LAND` is a cell child, but do not assume it is directly under group 6. The original engine accepts cell-child records in groups 6, 8 and 9, so scan all three for `LAND` and `REFR`. Group 10 (visible distant children) and the `TLOD` record are object-LOD inputs; see [distant terrain LOD](lod.md).
 
 ## Required data
 
@@ -83,7 +83,7 @@ The group header is 24 bytes and the record header is 24 bytes. A group label is
 | Water | `WATR`, `PWAT`, `XCLW`, `XCWT` | Placed `PWAT` quads are the visible surfaces in interiors and in exterior pools, sized from `OBND`, `XSCL` and `DATA`, and coloured by the `WATR` named in `DNAM`. Exterior automatic water still uses a simple grid-square plane at the resolved water height. Reflections, refraction, fog, waves and the final shader are later. |
 | Environment | `CLMT`, `WTHR`, `REGN`, `IMGS`, `IMAD`, `LGTM` | Sky, weather, regions, image spaces and lighting templates are presentation systems. Use a fixed sun, ambient and fog value for the first render. |
 | Navigation | `NAVM`, `NAVI` | Navmesh is for AI movement and later collision queries. Rendering does not need it, and player collision comes from terrain and mesh colliders. |
-| Distant LOD | `TLOD`, `OFST`, group type 10 | The slice loads one cell, not a ring of cells or its distant landscape. |
+| Distant LOD | `TLOD`, `OFST`, group type 10 | Terrain and object LOD, settings files and chunk naming are covered by [distant terrain LOD](lod.md). Tree LOD is later. |
 | Gameplay and story | `NPC_`, `CREA`, `LVLC`, `LVLN`, `LVLI`, `QUST`, `DIAL`, `INFO`, `PACK`, `IDLE`, `SCPT`, `PERK`, `GMST`, `GLOB`, `FACT`, `CLAS`, `RACE` | Actors, AI, quests, dialogue, perks and scripts have no bearing on the static render. |
 | Items and inventory | `ARMO`, `ARMA`, `WEAP`, `AMMO`, `ALCH`, `INGR`, `KEYM`, `NOTE`, `COBJ`, `FLST` | They only appear as interactive references in a cell and are skipped with the props. |
 | Audio and UI | `SOUN`, `MUSC`, `MESG`, `LSCR`, `MICN`, `IMOD` | No audio or interface in the slice. |

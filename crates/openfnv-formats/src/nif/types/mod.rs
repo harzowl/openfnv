@@ -125,6 +125,19 @@ pub struct NifNode {
     pub properties: Vec<BlockId>,
 }
 
+/// One cell segment of a `BSSegmentedTriShape`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NifSegment {
+    /// Segment flags.
+    pub flags: u8,
+
+    /// First index in the triangle index buffer.
+    pub start: u32,
+
+    /// Triangle count.
+    pub count: u32,
+}
+
 /// A renderable geometry node.
 #[derive(Debug, Clone)]
 pub struct NifShape {
@@ -148,6 +161,9 @@ pub struct NifShape {
 
     /// Whether the shape was authored with vertex colours.
     pub has_vertex_colors: bool,
+
+    /// Cell segments for a `BSSegmentedTriShape`, empty otherwise.
+    pub segments: Vec<NifSegment>,
 }
 
 /// Expanded triangle geometry for one data block.

@@ -33,7 +33,8 @@ pub use math::{Aabb, Color, Matrix3, Tangent, Transform, Vector2, Vector3};
 pub use table::{BlockTable, RawBlock};
 pub use types::{
     AlphaFunction, AlphaMode, AlphaState, BlockId, CompareFunction, CullMode, DepthState, DrawMode,
-    MaterialId, MeshId, NifMaterial, NifMesh, NifNode, NifScene, NifShape, ShadeMode, StencilState,
+    MaterialId, MeshId, NifMaterial, NifMesh, NifNode, NifScene, NifSegment, NifShape, ShadeMode,
+    StencilState,
 };
 
 /// A parsed NIF together with its reusable block table.
