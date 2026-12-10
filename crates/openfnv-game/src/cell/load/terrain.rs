@@ -1,14 +1,17 @@
 //! Landscape texture loading and terrain spawning for one cell.
 
+use std::collections::BTreeSet;
+
 use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, ConvertedTerrain, LandscapeTextures, to_bevy};
+use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, Record, RecordInfo};
 use openfnv_formats::nif::Vector3 as NifVector3;
 use openfnv_formats::terrain::Terrain;
 use tracing::{debug, warn};
 
-use super::super::query;
+use super::super::query::{self, resolve_record};
 use super::super::target::CellCoord;
 use super::{AssetWorld, CellOutput};
 
@@ -39,7 +42,7 @@ pub(super) fn load_landscape(
             return None;
         }
     };
-    let loaded = query::load_landscape_textures(plugin, order, &landscape, textures);
+    let loaded = load_landscape_textures(plugin, order, &landscape, textures);
     debug!(
         x = coord.x,
         y = coord.y,
@@ -112,4 +115,83 @@ fn spawn_quadrants(commands: &mut Commands, converted: &ConvertedTerrain, root: 
             ChildOf(root),
         ));
     }
+}
+
+/// Resolves the `LTEX`/`TXST` landscape textures used by a cell.
+///
+/// Returns the number of paths inserted into the converter's table. Missing
+/// records are logged and skipped so one bad texture cannot stop the cell.
+pub(crate) fn load_landscape_textures(
+    plugin: &EsmPlugin,
+    order: &LoadOrder,
+    landscape: &Landscape,
+    textures: &mut LandscapeTextures,
+) -> usize {
+    let mut layers = BTreeSet::new();
+
+    for layer in landscape.base_textures.iter().map(|layer| layer.texture) {
+        layers.insert(layer);
+    }
+
+    for layer in landscape
+        .alpha_layers
+        .iter()
+        .map(|layer| layer.texture.texture)
+    {
+        layers.insert(layer);
+    }
+
+    let mut loaded = 0;
+
+    for texture in layers {
+        if let Some(path) = landscape_texture_path(plugin, order, texture) {
+            textures.insert(texture, path);
+            loaded += 1;
+        }
+    }
+
+    loaded
+}
+
+/// Resolves one `LTEX` through its `TXST` to a base image path.
+fn landscape_texture_path(
+    plugin: &EsmPlugin,
+    order: &LoadOrder,
+    texture: FormId,
+) -> Option<String> {
+    let (ltex_plugin, ltex_id) = resolve_record(order, plugin, texture)?;
+    let ltex = match ltex_plugin.record(ltex_id) {
+        Ok(Some(Record::LandscapeTexture {
+            landscape_texture: ltex,
+        })) => ltex,
+        Ok(_) => {
+            warn!(form_id = ?texture, "landscape texture record is missing");
+            return None;
+        }
+        Err(error) => {
+            warn!(form_id = ?texture, %error, "landscape texture record could not be parsed");
+            return None;
+        }
+    };
+    let Some(texture_set) = ltex.texture_set else {
+        warn!(form_id = ?texture, "landscape texture has no texture set");
+        return None;
+    };
+    let (txst_plugin, txst_id) = resolve_record(order, ltex_plugin, texture_set)?;
+    let texture_set = match txst_plugin.record(txst_id) {
+        Ok(Some(Record::TextureSet { texture_set })) => texture_set,
+        Ok(_) => {
+            warn!(form_id = ?texture_set, "texture set record is missing");
+            return None;
+        }
+        Err(error) => {
+            warn!(form_id = ?texture_set, %error, "texture set record could not be parsed");
+            return None;
+        }
+    };
+
+    texture_set
+        .base_image
+        .as_ref()
+        .map(|image| image.as_str().to_string())
 }

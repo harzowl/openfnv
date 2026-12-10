@@ -15,7 +15,7 @@ use bevy::prelude::*;
 use openfnv_formats::esm::LoadOrder;
 
 pub use load::CellLoaderPlugin;
-pub use target::{CellCoord, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE};
+pub use target::{CellCoord, CellSpace, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE};
 
 /// The validated plugin load order built by the app at startup.
 ///

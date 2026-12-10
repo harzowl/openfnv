@@ -10,10 +10,10 @@ use openfnv_formats::terrain::CELL_SIZE;
 use super::query::{
     CellIndex, LocatedCell, build_cell_records, find_cell, find_cell_at, find_worldspace,
 };
-use super::spawn_point::spawn_position;
+use super::spawn_point::{place_interior_spawn, spawn_position};
 use super::static_models::reference_models;
-use super::target::{CellCoord, CellTarget, FALLBACK_CELL};
-use crate::MovementConfig;
+use super::target::{CellCoord, CellSpace, CellTarget, FALLBACK_CELL};
+use crate::{MovementConfig, PlayerSpawn};
 
 /// A cell placed in the synthetic worldspace.
 struct SyntheticCell<'a> {
@@ -54,7 +54,12 @@ fn finds_the_cell_by_editor_id() {
     let cell = target_cell(&plugin);
 
     assert_eq!(cell.editor_id.as_deref(), Some("Goodsprings"));
-    assert_eq!(cell.coord, CellCoord::TARGET);
+    assert_eq!(
+        cell.space,
+        CellSpace::Exterior {
+            coord: CellCoord::TARGET
+        }
+    );
 }
 
 #[test]
@@ -68,7 +73,12 @@ fn falls_back_to_the_target_grid() {
     let cell = target_cell(&plugin);
 
     assert_eq!(cell.editor_id.as_deref(), Some("GridOnly"));
-    assert_eq!(cell.coord, CellCoord::TARGET);
+    assert_eq!(
+        cell.space,
+        CellSpace::Exterior {
+            coord: CellCoord::TARGET
+        }
+    );
 }
 
 #[test]
@@ -95,7 +105,12 @@ fn finds_a_neighbour_by_grid() {
         .expect("neighbour exists");
 
     assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
-    assert_eq!(cell.coord, CellCoord::new(-17, 0));
+    assert_eq!(
+        cell.space,
+        CellSpace::Exterior {
+            coord: CellCoord::new(-17, 0)
+        }
+    );
 }
 
 #[test]
@@ -112,6 +127,39 @@ fn cell_index_finds_neighbours_without_a_scan() {
 
     assert_eq!(cell.editor_id.as_deref(), Some("Neighbour"));
     assert!(index.find(CellCoord::new(0, 0)).is_none());
+}
+
+#[test]
+fn finds_an_interior_cell_by_editor_id() {
+    let plugin = interior_plugin();
+    let target = CellTarget::new("WastelandNV", "GSProspectorSaloonInterior");
+    let worldspace = find_worldspace(&plugin, &target)
+        .expect("worldspace lookup succeeds")
+        .expect("worldspace exists");
+    let cell = find_cell(&plugin, &target, Some(&worldspace))
+        .expect("cell lookup succeeds")
+        .expect("interior cell exists");
+
+    assert_eq!(
+        cell.editor_id.as_deref(),
+        Some("GSProspectorSaloonInterior")
+    );
+    assert_eq!(cell.space, CellSpace::Interior);
+}
+
+#[test]
+fn interior_spawn_starts_at_the_cell_origin() {
+    let movement = MovementConfig::default();
+    let mut spawn = PlayerSpawn::default();
+
+    place_interior_spawn(&mut spawn, &movement);
+
+    assert_eq!(spawn.position.x, 0.0);
+    assert_eq!(spawn.position.z, 0.0);
+    assert_eq!(
+        spawn.position.y,
+        movement.capsule_radius + movement.capsule_half_height
+    );
 }
 
 #[test]
@@ -259,6 +307,26 @@ fn world_plugin(cells: &[SyntheticCell<'_>]) -> Plugin {
     let top = group(0, label(*b"WRLD"), &[worldspace, children].concat());
 
     Plugin::open("Base.esm", header(&top)).expect("synthetic worldspace parses")
+}
+
+/// Builds a worldspace with one interior cell under the interior group path.
+fn interior_plugin() -> Plugin {
+    let world_id = 0x0001_0000;
+    let worldspace = record(*b"WRLD", world_id, &sub(*b"EDID", b"WastelandNV\0"));
+    let cell_id = 0x0002_0000;
+    let mut data = sub(*b"DATA", &[1]);
+    data.extend(sub(*b"EDID", b"GSProspectorSaloonInterior\0"));
+
+    let cell = record(*b"CELL", cell_id, &data);
+    let child = record(
+        *b"STAT",
+        0x0000_0A00,
+        &sub(*b"MODL", b"meshes\\chair.nif\0"),
+    );
+    let interior = group(2, 0, &[cell, group(6, cell_id, &child)].concat());
+    let top = group(0, label(*b"CELL"), &[worldspace, interior].concat());
+
+    Plugin::open("Base.esm", header(&top)).expect("synthetic interior parses")
 }
 
 /// Builds one reference value for selection tests.
