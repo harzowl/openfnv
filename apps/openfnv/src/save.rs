@@ -104,6 +104,12 @@ fn load(
         warn!("quickload: no OpenFNV data directory");
         return;
     };
+
+    if !path.exists() {
+        info!("quickload: no quicksave");
+        return;
+    }
+
     let state = match std::fs::read(&path)
         .with_context(|| "read quicksave")
         .and_then(|bytes| decode(&bytes))
