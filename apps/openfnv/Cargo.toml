@@ -24,6 +24,8 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-chrome.workspace = true
 tracing-subscriber.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
 
 [lints]
 workspace = true
