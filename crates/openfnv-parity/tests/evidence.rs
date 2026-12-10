@@ -1,8 +1,6 @@
 //! Evidence-store tests.
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
 
 mod support;
 
@@ -88,7 +86,7 @@ fn a_parent_run_id_is_rejected() {
 fn private_files_go_to_the_private_root() {
     let public = TempDir::new().expect("temp");
     let private = TempDir::new().expect("temp");
-    let store = EvidenceStore::new(&public.path()).with_private_root(private.path());
+    let store = EvidenceStore::new(public.path()).with_private_root(private.path());
     let files = vec![
         EvidenceFile::public("state/0001.json", b"state".to_vec()),
         EvidenceFile::private("audio/0001.wav", b"riff".to_vec()),
