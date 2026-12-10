@@ -172,6 +172,7 @@ mod tests {
             .add_systems(Update, read_player_input)
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<CursorLock>()
             .init_resource::<MoveIntent>()
             .init_resource::<LookIntent>();
 
