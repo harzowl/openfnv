@@ -196,6 +196,15 @@ impl SpawningCell {
     }
 }
 
+/// The parent and dedup set used while spawning persistent references.
+pub(super) struct PersistentRefs<'a> {
+    /// Parent entity for persistent references.
+    pub(super) root: Entity,
+
+    /// Persistent references already spawned.
+    pub(super) seen: &'a mut BTreeSet<FormId>,
+}
+
 /// Loads one cell's terrain and static references.
 #[tracing::instrument(
     level = "debug",
@@ -209,20 +218,19 @@ pub(super) fn load_cell(
     worldspace: Option<&Worldspace>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-    persistent_root: Entity,
-    persistent_seen: &mut BTreeSet<FormId>,
+    persistent: PersistentRefs<'_>,
 ) -> (Option<Terrain>, CellCounts, LoadedCell) {
     let (terrain, mut pending) = prepare_cell(
         commands,
         sources,
         cell,
         worldspace,
-        persistent_root,
+        persistent.root,
         output,
         assets,
     );
 
-    while pending.spawn_next_reference(commands, sources, output, assets, persistent_seen) {}
+    while pending.spawn_next_reference(commands, sources, output, assets, persistent.seen) {}
 
     let (counts, loaded) = pending.finish();
 
@@ -257,8 +265,10 @@ pub(super) fn prepare_cell(
         sources,
         cell,
         &records,
-        terrain.as_ref(),
-        worldspace,
+        super::water::WaterContext {
+            terrain: terrain.as_ref(),
+            worldspace,
+        },
         root,
     );
 
