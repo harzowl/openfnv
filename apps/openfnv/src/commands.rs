@@ -111,6 +111,7 @@ pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> 
             );
             println!("input.invert_y = {}", config.settings.input.invert_y);
             println!("settings hash: {}", config.settings.hash());
+
             for warning in &config.settings_warnings {
                 eprintln!("warning: {warning}");
             }
