@@ -11,7 +11,7 @@ use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo
 use openfnv_formats::terrain::Terrain;
 
 use super::super::query;
-use super::super::target::CellCoord;
+use super::super::target::{CellCoord, CellSpace};
 use super::model::{CellCounts, ReferenceFilter, ReferenceSpawn, spawn_reference};
 use super::stream::LoadedCell;
 use super::terrain::{load_landscape, parse_terrain, spawn_terrain};
@@ -184,7 +184,7 @@ impl SpawningCell {
 #[tracing::instrument(
     level = "debug",
     skip_all,
-    fields(x = cell.coord.x, y = cell.coord.y)
+    fields(space = ?cell.space)
 )]
 pub(super) fn load_cell(
     commands: &mut Commands,
@@ -209,7 +209,7 @@ pub(super) fn load_cell(
 #[tracing::instrument(
     level = "debug",
     skip_all,
-    fields(x = cell.coord.x, y = cell.coord.y)
+    fields(space = ?cell.space)
 )]
 pub(super) fn prepare_cell(
     commands: &mut Commands,
@@ -223,24 +223,32 @@ pub(super) fn prepare_cell(
         .spawn((Transform::default(), Visibility::Inherited))
         .id();
     let records = output.records.records(sources.plugin, cell.form_id);
-    let (terrain, textures) = load_cell_landscape(
-        sources.plugin,
-        sources.order,
-        &records,
-        &mut output.textures,
-        cell.coord,
-    );
-    let colliders = spawn_cell_terrain(
-        commands,
-        output,
-        assets,
-        sources.source,
-        terrain.as_ref(),
-        cell.coord,
-        root,
-    )
-    .into_iter()
-    .collect();
+    let (terrain, textures, colliders) = match cell.space {
+        CellSpace::Exterior { coord } => {
+            let (terrain, textures) = load_cell_landscape(
+                sources.plugin,
+                sources.order,
+                &records,
+                &mut output.textures,
+                coord,
+            );
+            let colliders = spawn_cell_terrain(
+                commands,
+                output,
+                assets,
+                sources.source,
+                terrain.as_ref(),
+                coord,
+                root,
+            )
+            .into_iter()
+            .collect();
+
+            (terrain, textures, colliders)
+        }
+        CellSpace::Interior => (None, BTreeSet::new(), Vec::new()),
+    };
+
     let pending = SpawningCell {
         root,
         colliders,

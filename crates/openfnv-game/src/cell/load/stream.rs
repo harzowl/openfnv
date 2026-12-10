@@ -11,7 +11,7 @@ use openfnv_formats::esm::{Plugin as EsmPlugin, Worldspace};
 use tracing::{info, warn};
 
 use super::super::query;
-use super::super::target::CellCoord;
+use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, prepare_cell};
 use super::ring;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources};
@@ -38,6 +38,9 @@ pub(super) struct LoadedCell {
 /// The bounded set of cells currently loaded around the player.
 #[derive(Resource, Default)]
 pub(super) struct CellRingState {
+    /// Whether the loaded target is an exterior or interior cell.
+    pub(super) space: Option<CellSpace>,
+
     /// Cell the ring is centred on.
     pub(super) center: Option<CellCoord>,
 
@@ -55,6 +58,9 @@ pub(super) struct CellRingState {
 
     /// Persistent reference FormIDs already spawned.
     pub(super) persistent: BTreeSet<FormId>,
+
+    /// The loaded interior cell, when the target is interior.
+    pub(super) interior: Option<LoadedCell>,
 }
 
 /// Returns the persistent-reference root, creating it on first use.
@@ -118,6 +124,10 @@ pub(super) fn stream_cell_ring(
     mut overlay: Option<ResMut<CellOverlay>>,
     players: Query<&Player>,
 ) {
+    if state.space.is_some_and(CellSpace::is_interior) {
+        return;
+    }
+
     let Ok(player) = players.single() else {
         return;
     };
@@ -161,8 +171,13 @@ pub(super) fn stream_cell_ring(
         &mut assets,
     );
 
-    if let Some(overlay) = overlay.as_deref_mut()
-        && let Some(name) = cell_label(&state, center)
+    update_overlay(overlay.as_deref_mut(), &state, center);
+}
+
+/// Shows the centre cell's editor ID in the overlay.
+fn update_overlay(overlay: Option<&mut CellOverlay>, state: &CellRingState, center: CellCoord) {
+    if let Some(overlay) = overlay
+        && let Some(name) = cell_label(state, center)
     {
         overlay.label = Some(format!("{name} ({}, {})", center.x, center.y));
     }
