@@ -1,22 +1,12 @@
 //! Water resolution and placement tests.
 
-use std::path::PathBuf;
-
-use openfnv_formats::esm::{LoadOrder, Plugin, Record, Signature};
+use openfnv_formats::esm::{LoadOrder, Record, Signature};
 
 use super::super::super::query;
 use super::super::super::target::CellSpace;
 use super::super::super::target::CellTarget;
+use super::super::retail_order;
 use super::*;
-
-/// Opens the retail base master when the data directory is configured.
-fn retail_order() -> Option<LoadOrder> {
-    let directory = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
-    let bytes = std::fs::read(PathBuf::from(directory).join("FalloutNV.esm")).ok()?;
-    let plugin = Plugin::open("FalloutNV.esm", bytes).ok()?;
-
-    LoadOrder::new(vec![plugin]).ok()
-}
 
 /// Opens the retail master and finds a `WastelandNV` cell by editor ID.
 fn retail_cell(name: &str) -> Option<(LoadOrder, Worldspace, LocatedCell)> {
