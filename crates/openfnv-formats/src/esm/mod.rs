@@ -23,7 +23,7 @@ mod subrecords;
 pub use error::{FormatError, Result};
 pub use game_string::GameString;
 pub use group::{Group, GroupKind, GroupLabel};
-pub use load_order::{LoadOrder, ResolvedFormId};
+pub use load_order::{FormIdPolicy, LoadOrder, ResolvedFormId, Winner, WinnerMap};
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
     Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeAlphaLayer,
