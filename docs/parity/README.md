@@ -54,3 +54,4 @@ Use one of these on every claim that matters:
 - [Save model](save-model.md) — the own-format `.ofsave` container, state deltas, identity, atomic writes, slots, migration and equivalence testing.
 - [Platform and performance](platform.md) — the Linux/Windows 64-bit envelope, hardware tiers, frame and memory budgets, display, controllers, crash handling and 64-bit limits.
 - [Implementation plan](implementation-plan.md) — the ordered implementation phases, tickets, oracle probes, acceptance mapping and definition of done.
+- [Phase 5 report](phase5-report.md) — the data-core and parity-harness gate package.
