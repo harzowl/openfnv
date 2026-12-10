@@ -27,7 +27,7 @@ pub fn install_panic_hook() {
 }
 
 /// Starts console and file logging, plus an optional trace report.
-pub fn init(data_dir: &Path, trace: bool) -> Result<LoggingGuards> {
+pub fn init(data_dir: &Path, trace: bool, quiet: bool) -> Result<LoggingGuards> {
     let log_dir = data_dir.join("logs");
     std::fs::create_dir_all(&log_dir).with_context(|| format!("create {}", log_dir.display()))?;
 
@@ -56,7 +56,7 @@ pub fn init(data_dir: &Path, trace: bool) -> Result<LoggingGuards> {
     });
 
     tracing_subscriber::registry()
-        .with(filter(trace))
+        .with(filter(trace, quiet))
         .with(console)
         .with(file)
         .with(trace_layer)
@@ -95,9 +95,13 @@ where
 }
 
 /// Returns the filter, enabling Bevy and game spans when tracing.
-fn filter(trace: bool) -> EnvFilter {
+fn filter(trace: bool, quiet: bool) -> EnvFilter {
     if let Ok(filter) = EnvFilter::try_from_default_env() {
         return filter;
+    }
+
+    if quiet {
+        return EnvFilter::new("error");
     }
 
     if trace {
