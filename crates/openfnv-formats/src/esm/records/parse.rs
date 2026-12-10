@@ -298,10 +298,17 @@ impl<'a> RecordData<'a> {
 
 /// Reads the 12-byte `XCLC` payload.
 fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
+    // Shipped cells can store the grid words without the optional quadrant word.
+    let hidden_quadrants = if field.data.len() >= 12 {
+        field.u32_at(8)?
+    } else {
+        0
+    };
+
     Ok(CellGrid {
         x: field.i32_at(0)?,
         y: field.i32_at(4)?,
-        hidden_quadrants: field.u32_at(8)?,
+        hidden_quadrants,
     })
 }
 
