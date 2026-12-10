@@ -67,6 +67,10 @@ pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> 
     match command {
         crate::cli::SettingsCommand::Check => {
             println!("settings source: {}", source_name(config.settings_source));
+            match &config.settings_path {
+                Some(path) => println!("settings file: {}", path.display()),
+                None => println!("settings file: none"),
+            }
             println!("display.width = {}", config.settings.display.width);
             println!("display.height = {}", config.settings.display.height);
             println!(
