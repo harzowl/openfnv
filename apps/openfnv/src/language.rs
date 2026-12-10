@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use anyhow::{Result, anyhow};
-use openfnv_formats::asset::{AssetPath, AssetSource};
+use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::Plugin;
 
 /// Returns the Windows codepage for a shipped language token.
