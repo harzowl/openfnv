@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use openfnv_game::CellTarget;
@@ -49,6 +49,9 @@ pub struct RuntimeConfig {
 
     /// Unknown settings keys.
     pub settings_warnings: Vec<String>,
+
+    /// The settings file that was read, if any.
+    pub settings_path: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -80,17 +83,23 @@ struct Inputs {
     data_env: Option<PathBuf>,
     game_env: Option<PathBuf>,
     file: Option<FileConfig>,
+    settings_path: Option<PathBuf>,
 }
 
 const ENV_DATA_DIR: &str = "OPENFNV_DATA_DIR";
 const ENV_GAME_DATA_DIR: &str = "OPENFNV_GAME_DATA_DIR";
-const CONFIG_FILE: &str = "openfnv.toml";
+const CONFIG_FILE_NAME: &str = "openfnv.toml";
+const ENV_CONFIG: &str = "OPENFNV_CONFIG";
 const APP_DIRECTORY: &str = "OpenFNV";
 const DEFAULT_GAME_DATA_DIR: &str = "data";
 
 /// Resolves both directories: flag, then environment, then config file, then default.
-pub fn resolve(data_flag: Option<PathBuf>, game_flag: Option<PathBuf>) -> Result<RuntimeConfig> {
-    let file = read_file()?;
+pub fn resolve(
+    data_flag: Option<PathBuf>,
+    game_flag: Option<PathBuf>,
+    config_flag: Option<PathBuf>,
+) -> Result<RuntimeConfig> {
+    let (file, settings_path) = read_file(config_flag)?;
 
     Ok(resolve_from(Inputs {
         data_flag,
@@ -98,20 +107,71 @@ pub fn resolve(data_flag: Option<PathBuf>, game_flag: Option<PathBuf>) -> Result
         data_env: env_path(ENV_DATA_DIR),
         game_env: env_path(ENV_GAME_DATA_DIR),
         file,
+        settings_path,
     }))
 }
 
-/// Reads `openfnv.toml` when it exists.
-fn read_file() -> Result<Option<FileConfig>> {
-    let path = Path::new(CONFIG_FILE);
+/// Reads the platform settings file when it exists.
+fn read_file(flag: Option<PathBuf>) -> Result<(Option<FileConfig>, Option<PathBuf>)> {
+    let path = config_path(flag, env_path(ENV_CONFIG), default_config_file());
+    let Some(path) = path else {
+        return Ok((None, None));
+    };
     if !path.exists() {
-        return Ok(None);
+        return Ok((None, None));
     }
 
-    let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
     let config = toml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
 
-    Ok(Some(config))
+    Ok((Some(config), Some(path)))
+}
+
+/// Returns the explicit flag, environment path or platform default.
+fn config_path(
+    flag: Option<PathBuf>,
+    environment: Option<PathBuf>,
+    default: Option<PathBuf>,
+) -> Option<PathBuf> {
+    flag.or(environment).or(default)
+}
+
+/// Returns the platform config file.
+fn default_config_file() -> Option<PathBuf> {
+    default_config_file_from(
+        std::env::var_os("XDG_CONFIG_HOME"),
+        std::env::var_os("HOME"),
+        std::env::var_os("APPDATA"),
+    )
+}
+
+/// Applies the platform config order to the supplied environment values.
+fn default_config_file_from(
+    xdg_config_home: Option<OsString>,
+    home: Option<OsString>,
+    app_data: Option<OsString>,
+) -> Option<PathBuf> {
+    if cfg!(windows) {
+        return app_data.map(|app| {
+            PathBuf::from(app)
+                .join(APP_DIRECTORY)
+                .join(CONFIG_FILE_NAME)
+        });
+    }
+    if let Some(xdg) = xdg_config_home {
+        return Some(
+            PathBuf::from(xdg)
+                .join(APP_DIRECTORY)
+                .join(CONFIG_FILE_NAME),
+        );
+    }
+    home.map(|home| {
+        PathBuf::from(home)
+            .join(".config")
+            .join(APP_DIRECTORY)
+            .join(CONFIG_FILE_NAME)
+    })
 }
 
 /// Applies precedence to already-gathered values.
@@ -146,6 +206,7 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
             ConfigSource::Default
         },
         settings_warnings,
+        settings_path: inputs.settings_path,
     }
 }
 
@@ -229,6 +290,7 @@ mod tests {
             data_env: None,
             game_env: None,
             file: None,
+            settings_path: None,
         }
     }
 
@@ -269,6 +331,7 @@ mod tests {
             data_env: Some(PathBuf::from("env-data")),
             game_env: Some(PathBuf::from("env-game")),
             file: Some(file_config()),
+            settings_path: None,
         });
 
         assert_eq!(config.data_dir, PathBuf::from("flag-data"));
@@ -317,5 +380,32 @@ mod tests {
 
         assert_eq!(xdg, PathBuf::from("/xdg/OpenFNV"));
         assert_eq!(home, PathBuf::from("/home/user/.local/share/OpenFNV"));
+    }
+
+    #[test]
+    fn config_path_prefers_flag_then_environment() {
+        let path = config_path(
+            Some(PathBuf::from("flag.toml")),
+            Some(PathBuf::from("env.toml")),
+            Some(PathBuf::from("default.toml")),
+        );
+
+        assert_eq!(path, Some(PathBuf::from("flag.toml")));
+    }
+
+    #[test]
+    fn default_config_uses_xdg_then_home() {
+        let xdg = default_config_file_from(
+            Some(OsString::from("/xdg")),
+            Some(OsString::from("/home/user")),
+            None,
+        );
+        assert_eq!(xdg, Some(PathBuf::from("/xdg/OpenFNV/openfnv.toml")));
+
+        let home = default_config_file_from(None, Some(OsString::from("/home/user")), None);
+        assert_eq!(
+            home,
+            Some(PathBuf::from("/home/user/.config/OpenFNV/openfnv.toml"))
+        );
     }
 }

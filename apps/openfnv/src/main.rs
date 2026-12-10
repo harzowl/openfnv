@@ -32,7 +32,7 @@ fn try_main() -> anyhow::Result<ExitCode> {
 
     let cli = cli::Cli::parse();
     let command = cli.command.unwrap_or(cli::Command::Run);
-    let config = config::resolve(cli.data_dir, cli.game_data_dir)?;
+    let config = config::resolve(cli.data_dir, cli.game_data_dir, cli.config)?;
     let trace = cli.trace && matches!(&command, cli::Command::Run);
     let _guards = logging::init(&config.data_dir, trace)?;
 

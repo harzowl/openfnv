@@ -49,6 +49,15 @@ gameplay coverage for combat, items, quests, scripts, audio, menu XML, voice and
 lip assets. Names are file names only; no directory paths are reported. It exits
 non-zero if a plugin or archive cannot be read.
 
+OpenFNV settings live in `openfnv.toml` under the platform config directory:
+`$XDG_CONFIG_HOME/OpenFNV` (or `$HOME/.config/OpenFNV`) on Linux, and
+`%APPDATA%\OpenFNV` on Windows. Override the file with `--config` or
+`OPENFNV_CONFIG`. Check the resolved values with:
+
+```sh
+cargo run -p openfnv -- settings check
+```
+
 OpenFNV keeps its own writable data in the platform data directory
 (`$XDG_DATA_HOME/OpenFNV`, `$HOME/.local/share/OpenFNV`, or
 `%LOCALAPPDATA%\OpenFNV`). Override it with `--data-dir` or
