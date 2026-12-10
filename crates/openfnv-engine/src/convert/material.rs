@@ -1,26 +1,19 @@
 //! NIF materials to Bevy `StandardMaterial` values.
 
 use bevy::prelude::*;
-use bevy::render::render_resource::Face;
+use bevy::render::render_resource::{Face, TextureFormat};
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::nif::Vector3 as NifVector3;
 use openfnv_formats::nif::{AlphaMode as NifAlphaMode, CullMode, NifMaterial};
 
 use super::image::TextureUse;
 use super::{AssetConversion, MaterialCacheKey};
 
-/// The highest glossiness value in the Gamebryo scale.
-const MAX_GLOSSINESS: f32 = 100.0;
-
 /// The alpha threshold is stored as a byte.
 const ALPHA_THRESHOLD_MAX: f32 = 255.0;
 
-/// Highest reflectance passed to Bevy.
-///
-/// Bevy maps 0.5 to about 4% F0, the normal dielectric response. The NIF
-/// specular colour is a strength, not a mirror reflectance; feeding a white
-/// colour straight in gives 16% and makes flat roofs look wet.
-const MAX_REFLECTANCE: f32 = 0.5;
+/// Reflectance when the shader enables specular but its normal map has no
+/// alpha mask (BC1). This is the median mask of the retail normal maps.
+const UNMASKED_SPECULAR: f32 = 35.0 / 255.0;
 
 /// Shader flag 2 bit 19 marks premultiplied alpha.
 const SHADER_FLAG_2_PREMULTIPLIED_ALPHA: u32 = 0x0008_0000;
@@ -113,6 +106,8 @@ impl AssetConversion {
             source,
             images,
         );
+        let (reflectance, specular_texture) =
+            specular(material, normal_map_texture.as_ref(), images);
         let emissive_texture = self.material_texture(
             material.glow_texture.as_deref(),
             TextureUse::Glow,
@@ -137,8 +132,9 @@ impl AssetConversion {
             depth_map,
             metallic: 0.0,
             perceptual_roughness: roughness(material.glossiness),
-            reflectance: reflectance(material),
-            specular_tint: color(material.specular_color),
+            reflectance,
+            specular_texture,
+            specular_tint: Color::WHITE,
             alpha_mode,
             cull_mode,
             double_sided: cull_mode.is_none(),
@@ -221,25 +217,51 @@ fn cull_mode(mode: CullMode) -> Option<Face> {
     }
 }
 
-/// Approximates metallic-roughness roughness from the glossiness value.
+/// Converts a Blinn-Phong gloss exponent to Bevy perceptual roughness.
+///
+/// The NIF stores a specular exponent. Beckmann's slope is
+/// `sqrt(2 / (exponent + 2))`, and Bevy's perceptual roughness is the square
+/// root of that slope.
 fn roughness(glossiness: f32) -> f32 {
-    1.0 - (glossiness / MAX_GLOSSINESS).clamp(0.0, 1.0)
+    (2.0 / (glossiness.max(0.0) + 2.0)).sqrt().sqrt()
 }
 
-/// Approximates reflectance from the specular colour and enable flag.
-fn reflectance(material: &NifMaterial) -> f32 {
+/// Returns the reflectance and optional specular mask for a material.
+///
+/// The shader's Specular flag enables the response. The strength comes from
+/// the normal map's alpha channel, which the game stores as a specular mask.
+/// A BC1 normal map has no alpha and uses the median mask instead.
+fn specular(
+    material: &NifMaterial,
+    normal_map: Option<&Handle<Image>>,
+    images: &Assets<Image>,
+) -> (f32, Option<Handle<Image>>) {
     if !material.specular_enabled {
-        return 0.0;
+        return (0.0, None);
     }
 
-    let colour = material.specular_color;
+    let Some(normal_map) = normal_map else {
+        return (0.3, None);
+    };
 
-    MAX_REFLECTANCE * ((colour.x + colour.y + colour.z) / 3.0).clamp(0.0, 1.0)
+    let masked = images
+        .get(normal_map)
+        .is_none_or(|image| has_alpha(image.texture_descriptor.format));
+
+    if masked {
+        // The texture alpha spans the full reflectance range.
+        (2.0, Some(normal_map.clone()))
+    } else {
+        (UNMASKED_SPECULAR, None)
+    }
 }
 
-/// Converts an IR colour to a Bevy colour.
-fn color(colour: NifVector3) -> Color {
-    Color::linear_rgba(colour.x, colour.y, colour.z, 1.0)
+/// Returns whether a texture format stores an alpha channel.
+fn has_alpha(format: TextureFormat) -> bool {
+    !matches!(
+        format,
+        TextureFormat::Bc1RgbaUnorm | TextureFormat::Bc1RgbaUnormSrgb
+    )
 }
 
 /// Multiplies the emissive colour by its material multiplier.
@@ -248,4 +270,23 @@ fn emissive(material: &NifMaterial) -> LinearRgba {
     let scale = material.emissive_multiplier;
 
     LinearRgba::rgb(colour.x * scale, colour.y * scale, colour.z * scale)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glossiness_maps_to_a_blinn_phong_roughness() {
+        assert!((roughness(10.0) - 0.639).abs() < 0.001);
+        assert!((roughness(50.0) - 0.443).abs() < 0.001);
+    }
+
+    #[test]
+    fn bc1_normal_maps_have_no_specular_mask() {
+        assert!(!has_alpha(TextureFormat::Bc1RgbaUnorm));
+        assert!(!has_alpha(TextureFormat::Bc1RgbaUnormSrgb));
+        assert!(has_alpha(TextureFormat::Bc3RgbaUnorm));
+        assert!(has_alpha(TextureFormat::Rgba8Unorm));
+    }
 }
