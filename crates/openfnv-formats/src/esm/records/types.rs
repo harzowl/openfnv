@@ -18,6 +18,28 @@ pub struct Vector3 {
     pub z: f32,
 }
 
+/// An `OBND` object-bounds box in game units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ObjectBounds {
+    /// The minimum corner.
+    pub min: Vector3,
+
+    /// The maximum corner.
+    pub max: Vector3,
+}
+
+impl ObjectBounds {
+    /// Returns the box size on each axis.
+    #[must_use]
+    pub fn size(&self) -> Vector3 {
+        Vector3 {
+            x: self.max.x - self.min.x,
+            y: self.max.y - self.min.y,
+            z: self.max.z - self.min.z,
+        }
+    }
+}
+
 /// A reference's position and rotation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReferencePlacement {
@@ -161,105 +183,6 @@ pub struct CellGrid {
 
     /// The low four bits hide individual landscape quadrants.
     pub hidden_quadrants: u32,
-}
-
-/// An RGBA colour from a water record.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WaterColor {
-    /// Red channel.
-    pub red: u8,
-
-    /// Green channel.
-    pub green: u8,
-
-    /// Blue channel.
-    pub blue: u8,
-
-    /// Alpha channel.
-    pub alpha: u8,
-}
-
-impl WaterColor {
-    /// The fallback shallow colour.
-    pub const DEFAULT_SHALLOW: Self = Self {
-        red: 40,
-        green: 80,
-        blue: 120,
-        alpha: 255,
-    };
-
-    /// The fallback deep colour.
-    pub const DEFAULT_DEEP: Self = Self {
-        red: 20,
-        green: 48,
-        blue: 80,
-        alpha: 255,
-    };
-
-    /// The fallback reflection colour.
-    pub const DEFAULT_REFLECTION: Self = Self {
-        red: 16,
-        green: 32,
-        blue: 48,
-        alpha: 255,
-    };
-}
-
-/// A `WATR` water type.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WaterType {
-    /// The file-local FormID.
-    pub form_id: FormId,
-
-    /// The editor identifier.
-    pub editor_id: Option<GameString>,
-
-    /// The opacity byte from `ANAM`.
-    pub opacity: u8,
-
-    /// The flags byte from `FNAM`.
-    pub flags: u8,
-
-    /// The damage per second from `DATA`.
-    pub damage: u16,
-
-    /// The shallow colour.
-    pub shallow: WaterColor,
-
-    /// The deep colour.
-    pub deep: WaterColor,
-
-    /// The reflection colour.
-    pub reflection: WaterColor,
-
-    /// Above-water fog near distance.
-    pub fog_near: f32,
-
-    /// Above-water fog far distance.
-    pub fog_far: f32,
-
-    /// Above-water fog amount.
-    pub fog_amount: f32,
-}
-
-impl WaterType {
-    /// Returns the fallback water type used when no `WATR` resolves.
-    #[must_use]
-    pub fn fallback() -> Self {
-        Self {
-            form_id: FormId::from_raw(0),
-            editor_id: None,
-            opacity: 128,
-            flags: 0,
-            damage: 0,
-            shallow: WaterColor::DEFAULT_SHALLOW,
-            deep: WaterColor::DEFAULT_DEEP,
-            reflection: WaterColor::DEFAULT_REFLECTION,
-            fog_near: 0.0,
-            fog_far: 0.0,
-            fog_amount: 0.0,
-        }
-    }
 }
 
 /// The `LAND` presence flags.

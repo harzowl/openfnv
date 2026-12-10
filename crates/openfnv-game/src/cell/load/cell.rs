@@ -256,6 +256,7 @@ pub(super) fn prepare_cell(
         assets,
         sources,
         cell,
+        &records,
         terrain.as_ref(),
         worldspace,
         root,

@@ -1,5 +1,7 @@
 use openfnv_formats::FormId;
-use openfnv_formats::esm::{Cell, CellGrid, Plugin, Record, StaticCollection, WaterColor};
+use openfnv_formats::esm::{
+    Cell, CellGrid, ObjectBounds, Plugin, Record, StaticCollection, Vector3, WaterColor,
+};
 
 use crate::support as builder;
 
@@ -280,6 +282,55 @@ fn parses_a_water_type() {
     assert_eq!(water_type.fog_near, 100.0);
     assert_eq!(water_type.fog_far, 200.0);
     assert_eq!(water_type.fog_amount, 0.5);
+}
+
+#[test]
+fn parses_placeable_water() {
+    let water: u32 = 0x0014_0100;
+    let bounds = [
+        (-256i16).to_le_bytes(),
+        (-512i16).to_le_bytes(),
+        0i16.to_le_bytes(),
+        256i16.to_le_bytes(),
+        512i16.to_le_bytes(),
+        0i16.to_le_bytes(),
+    ]
+    .concat();
+    let mut dnam = 0x1003_0703u32.to_le_bytes().to_vec();
+    dnam.extend_from_slice(&water.to_le_bytes());
+
+    let data = [
+        builder::sub(*b"EDID", b"TestWaterQuad\0"),
+        builder::sub(*b"OBND", &bounds),
+        builder::sub(*b"MODL", b"water\\p1x2.nif\0"),
+        builder::sub(*b"DNAM", &dnam),
+    ]
+    .concat();
+    let record = builder::record(*b"PWAT", 0, 0x0014_0000, &data);
+    let plugin = plugin_with(&record);
+
+    let Record::PlaceableWater { placeable_water } = lookup(&plugin, 0x0014_0000) else {
+        panic!("expected a PWAT record");
+    };
+
+    assert_eq!(placeable_water.form_id, FormId::from_raw(0x0014_0000));
+    assert_eq!(placeable_water.model.as_deref(), Some("water\\p1x2.nif"));
+    assert_eq!(placeable_water.water_type, Some(FormId::from_raw(water)));
+    assert_eq!(
+        placeable_water.bounds,
+        Some(ObjectBounds {
+            min: Vector3 {
+                x: -256.0,
+                y: -512.0,
+                z: 0.0
+            },
+            max: Vector3 {
+                x: 256.0,
+                y: 512.0,
+                z: 0.0
+            },
+        })
+    );
 }
 
 #[test]

@@ -45,6 +45,9 @@ impl Signature {
     /// A water type record.
     pub const WATR: Self = Self::new(*b"WATR");
 
+    /// A placeable-water record.
+    pub const PWAT: Self = Self::new(*b"PWAT");
+
     /// A game-setting record.
     pub const GMST: Self = Self::new(*b"GMST");
 
@@ -185,6 +188,9 @@ impl Signature {
 
     /// The model path subrecord.
     pub const MODL: Self = Self::new(*b"MODL");
+
+    /// The object-bounds subrecord.
+    pub const OBND: Self = Self::new(*b"OBND");
 
     /// The base object subrecord.
     pub const NAME: Self = Self::new(*b"NAME");

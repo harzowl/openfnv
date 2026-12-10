@@ -271,6 +271,12 @@ The water plane for a position is resolved in this order:
 
 **Hypothesis.** The maximum, not the nearest, wins when placeable water overlaps. The decompilation compares each containing reference's height and keeps the larger.
 
+### Placed water
+
+The visible water mesh in an interior is a placed `PWAT` reference, not a whole-cell plane at `XCLW`. Each `PWAT` base has an `OBND` quad, a water mesh and a `DNAM` water type. A reference draws that quad at its `DATA` position and rotation, with the `OBND` X/Y extent multiplied by `XSCL` and the quad centre shifted by the scaled, rotated `OBND` centre. The cell `XCLW` height answers water-height queries and gates automatic water, but it does not by itself generate an interior surface. `[decomp: W/AddPlaceableWater, C/GetWaterHeight]` `[documented: fopdoc, PWAT]`
+
+**Hypothesis.** The `Has Water` flag still gates placed water in interiors: an interior without the flag draws no water even when it contains `PWAT` references. Exterior placed water is drawn independently of the cell flag.
+
 ### Type
 
 The water type is the cell's `XCWT`, else the worldspace's `NAM2`, else the parent worldspace's when the parent-use flag is set, else a built-in default. `[decomp: C/GetWaterType, W/GetWaterType]` `[documented: fopdoc, CELL/WRLD]`
