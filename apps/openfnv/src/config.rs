@@ -90,7 +90,7 @@ const ENV_DATA_DIR: &str = "OPENFNV_DATA_DIR";
 const ENV_GAME_DATA_DIR: &str = "OPENFNV_GAME_DATA_DIR";
 const CONFIG_FILE_NAME: &str = "openfnv.toml";
 const ENV_CONFIG: &str = "OPENFNV_CONFIG";
-const APP_DIRECTORY: &str = "OpenFNV";
+const APP_DIRECTORY: &str = "openfnv";
 const DEFAULT_GAME_DATA_DIR: &str = "data";
 
 /// Resolves both directories: flag, then environment, then config file, then default.
@@ -139,11 +139,7 @@ fn config_path(
 
 /// Returns the platform config file.
 fn default_config_file() -> Option<PathBuf> {
-    default_config_file_from(
-        std::env::var_os("XDG_CONFIG_HOME"),
-        std::env::var_os("HOME"),
-        std::env::var_os("APPDATA"),
-    )
+    default_config_file_from(env_os("XDG_CONFIG_HOME"), env_os("HOME"), env_os("APPDATA"))
 }
 
 /// Applies the platform config order to the supplied environment values.
@@ -153,20 +149,20 @@ fn default_config_file_from(
     app_data: Option<OsString>,
 ) -> Option<PathBuf> {
     if cfg!(windows) {
-        return app_data.map(|app| {
+        return app_data.filter(|value| !value.is_empty()).map(|app| {
             PathBuf::from(app)
                 .join(APP_DIRECTORY)
                 .join(CONFIG_FILE_NAME)
         });
     }
-    if let Some(xdg) = xdg_config_home {
+    if let Some(xdg) = xdg_config_home.filter(|value| !value.is_empty()) {
         return Some(
             PathBuf::from(xdg)
                 .join(APP_DIRECTORY)
                 .join(CONFIG_FILE_NAME),
         );
     }
-    home.map(|home| {
+    home.filter(|value| !value.is_empty()).map(|home| {
         PathBuf::from(home)
             .join(".config")
             .join(APP_DIRECTORY)
@@ -232,15 +228,20 @@ fn pick(
 
 /// Reads a path from an environment variable when it is set.
 fn env_path(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).map(PathBuf::from)
+    env_os(name).map(PathBuf::from)
+}
+
+/// Reads a non-empty environment value.
+fn env_os(name: &str) -> Option<OsString> {
+    std::env::var_os(name).filter(|value| !value.is_empty())
 }
 
 /// Returns the platform data directory for OpenFNV.
 fn default_data_dir() -> PathBuf {
     data_dir_from(
-        std::env::var_os("XDG_DATA_HOME"),
-        std::env::var_os("HOME"),
-        std::env::var_os("LOCALAPPDATA"),
+        env_os("XDG_DATA_HOME"),
+        env_os("HOME"),
+        env_os("LOCALAPPDATA"),
     )
 }
 
@@ -378,8 +379,8 @@ mod tests {
         );
         let home = data_dir_from(None, Some(OsString::from("/home/user")), None);
 
-        assert_eq!(xdg, PathBuf::from("/xdg/OpenFNV"));
-        assert_eq!(home, PathBuf::from("/home/user/.local/share/OpenFNV"));
+        assert_eq!(xdg, PathBuf::from("/xdg/openfnv"));
+        assert_eq!(home, PathBuf::from("/home/user/.local/share/openfnv"));
     }
 
     #[test]
@@ -400,12 +401,26 @@ mod tests {
             Some(OsString::from("/home/user")),
             None,
         );
-        assert_eq!(xdg, Some(PathBuf::from("/xdg/OpenFNV/openfnv.toml")));
+        assert_eq!(xdg, Some(PathBuf::from("/xdg/openfnv/openfnv.toml")));
 
         let home = default_config_file_from(None, Some(OsString::from("/home/user")), None);
         assert_eq!(
             home,
-            Some(PathBuf::from("/home/user/.config/OpenFNV/openfnv.toml"))
+            Some(PathBuf::from("/home/user/.config/openfnv/openfnv.toml"))
+        );
+    }
+
+    #[test]
+    fn an_empty_xdg_config_home_falls_back_to_home() {
+        let path = default_config_file_from(
+            Some(OsString::new()),
+            Some(OsString::from("/home/user")),
+            None,
+        );
+
+        assert_eq!(
+            path,
+            Some(PathBuf::from("/home/user/.config/openfnv/openfnv.toml"))
         );
     }
 }

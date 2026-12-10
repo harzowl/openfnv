@@ -50,8 +50,8 @@ lip assets. Names are file names only; no directory paths are reported. It exits
 non-zero if a plugin or archive cannot be read.
 
 OpenFNV settings live in `openfnv.toml` under the platform config directory:
-`$XDG_CONFIG_HOME/OpenFNV` (or `$HOME/.config/OpenFNV`) on Linux, and
-`%APPDATA%\OpenFNV` on Windows. Override the file with `--config` or
+`$XDG_CONFIG_HOME/openfnv` (or `$HOME/.config/openfnv`) on Linux, and
+`%APPDATA%\openfnv` on Windows. Override the file with `--config` or
 `OPENFNV_CONFIG`. Check the resolved values with:
 
 ```sh
@@ -59,8 +59,8 @@ cargo run -p openfnv -- settings check
 ```
 
 OpenFNV keeps its own writable data in the platform data directory
-(`$XDG_DATA_HOME/OpenFNV`, `$HOME/.local/share/OpenFNV`, or
-`%LOCALAPPDATA%\OpenFNV`). Override it with `--data-dir` or
+(`$XDG_DATA_HOME/openfnv`, `$HOME/.local/share/openfnv`, or
+`%LOCALAPPDATA%\openfnv`). Override it with `--data-dir` or
 `OPENFNV_DATA_DIR`. Logs, screenshots, and trace reports go there.
 
 Write a Trace Event Format report:
