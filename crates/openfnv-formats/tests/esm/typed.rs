@@ -1,7 +1,21 @@
 use openfnv_formats::FormId;
-use openfnv_formats::esm::{CellGrid, Plugin, Record, StaticCollection, WaterColor};
+use openfnv_formats::esm::{Cell, CellGrid, Plugin, Record, StaticCollection, WaterColor};
 
 use crate::support as builder;
+
+/// Builds one exterior cell whose `XCLC` payload is `grid`.
+fn cell_with_grid(grid: &[u8], form_id: u32) -> Cell {
+    let data = builder::sub(*b"DATA", &[0]);
+    let xclc = builder::sub(*b"XCLC", grid);
+    let record = builder::record(*b"CELL", 0, form_id, &[data, xclc].concat());
+    let plugin = plugin_with(&record);
+
+    let Record::Cell { cell } = lookup(&plugin, form_id) else {
+        panic!("expected a CELL record");
+    };
+
+    cell
+}
 
 #[test]
 fn parses_cell_grid_data() {
@@ -11,14 +25,7 @@ fn parses_cell_grid_data() {
         1u32.to_le_bytes(),
     ]
     .concat();
-    let data = builder::sub(*b"DATA", &[0]);
-    let xclc = builder::sub(*b"XCLC", &plane);
-    let cell = builder::record(*b"CELL", 0, 0x0010_0000, &[data, xclc].concat());
-    let plugin = plugin_with(&cell);
-
-    let Record::Cell { cell } = lookup(&plugin, 0x0010_0000) else {
-        panic!("expected a CELL record");
-    };
+    let cell = cell_with_grid(&plane, 0x0010_0000);
 
     assert_eq!(cell.is_interior(), Some(false));
     assert_eq!(
@@ -27,6 +34,21 @@ fn parses_cell_grid_data() {
             x: -18,
             y: 0,
             hidden_quadrants: 1
+        })
+    );
+}
+
+#[test]
+fn parses_a_cell_grid_without_hidden_quadrants() {
+    let plane = [(-18i32).to_le_bytes(), 4i32.to_le_bytes()].concat();
+    let cell = cell_with_grid(&plane, 0x0010_0001);
+
+    assert_eq!(
+        cell.grid,
+        Some(CellGrid {
+            x: -18,
+            y: 4,
+            hidden_quadrants: 0
         })
     );
 }

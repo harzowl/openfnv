@@ -57,7 +57,7 @@ The group header is 24 bytes and the record header is 24 bytes. A group label is
 
 ## Per-subrecord detail
 
-`CELL` / `XCLC` is 12 bytes: grid X (int32), grid Y (int32), flags (uint32). The low four flag bits force-hide land quadrants 1 to 4. Cell grid units are 4096 world units.
+`CELL` / `XCLC` is normally 12 bytes: grid X (int32), grid Y (int32), flags (uint32). Some shipped cells store only the two grid words; treat the missing flags as zero. The low four flag bits force-hide land quadrants 1 to 4. Cell grid units are 4096 world units.
 
 `LAND` is a 33x33 field split into four 17x17 quadrants:
 
