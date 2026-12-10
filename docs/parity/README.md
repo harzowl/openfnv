@@ -55,3 +55,4 @@ Use one of these on every claim that matters:
 - [Platform and performance](platform.md) — the Linux/Windows 64-bit envelope, hardware tiers, frame and memory budgets, display, controllers, crash handling and 64-bit limits.
 - [Implementation plan](implementation-plan.md) — the ordered implementation phases, tickets, oracle probes, acceptance mapping and definition of done.
 - [Phase 5 report](phase5-report.md) — the data-core and parity-harness gate package.
+- [Phase 6 report](phase6-report.md) — the settings, archive and asset-pipeline gate package.
