@@ -2,10 +2,12 @@
 
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
+use bevy::light::CascadeShadowConfigBuilder;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 
+mod controls;
 mod overlay;
 mod screenshot;
 mod sky;
@@ -30,7 +32,7 @@ const CAMERA_FOV_DEGREES: f32 = 75.0;
 const CAMERA_NEAR: f32 = 4.0;
 
 /// Distance to the far clip plane, in game units.
-const CAMERA_FAR: f32 = 150_000.0;
+const CAMERA_FAR: f32 = 300_000.0;
 
 /// Placeholder camera position, in game units.
 const CAMERA_POSITION: Vec3 = Vec3::new(0.0, 320.0, 640.0);
@@ -49,6 +51,9 @@ const FOG_END: f32 = 6000.0;
 
 /// Sun illuminance in lux.
 const SUN_ILLUMINANCE: f32 = 10_000.0;
+
+/// Distance the sun's shadow cascades reach, in game units.
+const SHADOW_DISTANCE: f32 = 8_000.0;
 
 /// Sun rotation as XYZ Euler angles, in degrees.
 const SUN_EULER_DEGREES: Vec3 = Vec3::new(-42.0, -23.0, 0.0);
@@ -109,6 +114,12 @@ pub struct DebugToggles {
 
     /// `F5`: whether the window waits for the monitor refresh.
     pub vsync: bool,
+
+    /// Whether the sun casts drop and self shadows.
+    pub shadows: bool,
+
+    /// Fill light in shadows, 0 darkest to 1 brightest.
+    pub shadow_fill: f32,
 }
 
 impl Default for DebugToggles {
@@ -117,6 +128,8 @@ impl Default for DebugToggles {
             collider_gizmos: false,
             stats_overlay: false,
             vsync: true,
+            shadows: false,
+            shadow_fill: 1.0,
         }
     }
 }
@@ -139,7 +152,10 @@ impl Plugin for RenderShellPlugin {
             .init_resource::<CellOverlay>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
-            .add_systems(Startup, (setup_scene, overlay::spawn))
+            .add_systems(
+                Startup,
+                (setup_scene, overlay::spawn, controls::spawn_controls),
+            )
             .add_systems(
                 Update,
                 (
@@ -147,11 +163,44 @@ impl Plugin for RenderShellPlugin {
                     toggle_vsync,
                     sky::cycle_time,
                     overlay::sync_visibility,
+                    controls::shadows,
+                    controls::time,
                     overlay::refresh,
+                    apply_shadows,
                     screenshot_on_f12,
                 ),
             )
             .add_systems(PostUpdate, (sky::follow_camera, sky::apply));
+    }
+}
+
+/// Fill light in shadows as a share of the sun.
+const SHADOW_FILL_SHARE: f32 = 0.25;
+
+/// Applies the overlay's shadow switch and shadow fill.
+fn apply_shadows(
+    toggles: Res<DebugToggles>,
+    mut suns: Query<&mut DirectionalLight, With<sky::SunLight>>,
+    mut ambient: Query<&mut AmbientLight, With<FirstPersonCamera>>,
+) {
+    let fill = if toggles.shadows {
+        SUN_ILLUMINANCE * SHADOW_FILL_SHARE * toggles.shadow_fill
+    } else {
+        0.0
+    };
+
+    for mut light in &mut ambient {
+        light.brightness = AMBIENT_BRIGHTNESS + fill;
+    }
+
+    for mut sun in &mut suns {
+        sun.shadow_maps_enabled = toggles.shadows;
+        sun.illuminance = SUN_ILLUMINANCE
+            * if toggles.shadows {
+                1.0 - 0.25 * toggles.shadow_fill
+            } else {
+                1.0
+            };
     }
 }
 
@@ -258,6 +307,14 @@ fn spawn_sun(commands: &mut Commands) {
             ..default()
         },
         Transform::from_rotation(sun_rotation()),
+        CascadeShadowConfigBuilder {
+            num_cascades: 4,
+            minimum_distance: 0.1,
+            maximum_distance: SHADOW_DISTANCE,
+            first_cascade_far_bound: SHADOW_DISTANCE / 4.0,
+            overlap_proportion: 0.2,
+        }
+        .build(),
         sky::SunLight,
     ));
 }

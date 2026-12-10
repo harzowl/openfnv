@@ -28,7 +28,7 @@ pub(super) const SKY_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
 );
 
 /// Radius of the gradient sky dome, in game units.
-const SKY_DOME_RADIUS: f32 = 140_000.0;
+const SKY_DOME_RADIUS: f32 = 280_000.0;
 
 /// Elevation where the horizon colour has fully blended into the sky colour.
 const SKY_GRADIENT_HEIGHT: f32 = 0.55;
@@ -105,6 +105,9 @@ pub struct SkyWeather {
     /// The active time-of-day slot.
     pub time: WeatherTime,
 
+    /// Time of day in hours, `0..24`.
+    pub hour: f32,
+
     /// The weather Editor ID for the overlay and logs.
     pub label: Option<String>,
 
@@ -119,6 +122,7 @@ impl Default for SkyWeather {
             fog_day: (3000.0, 6000.0),
             fog_night: (1500.0, 4000.0),
             time: WeatherTime::Day,
+            hour: 9.0,
             label: None,
             climate: None,
         }
@@ -218,6 +222,8 @@ pub(super) fn spawn(
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(material.clone()),
         Transform::from_scale(Vec3::splat(SKY_DOME_RADIUS)),
+        bevy::light::NotShadowCaster,
+        bevy::light::NotShadowReceiver,
         SkyDome { material },
     ));
 }
@@ -369,6 +375,7 @@ mod tests {
     fn night_fog_uses_the_night_range() {
         let weather = SkyWeather {
             time: WeatherTime::Night,
+            hour: 22.0,
             fog_night: (5.0, 900.0),
             ..Default::default()
         };
