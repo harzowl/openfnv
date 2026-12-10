@@ -228,6 +228,25 @@ pub struct Reference {
 
     /// The enable parent from `XESP`.
     pub enable_parent: Option<EnableParent>,
+
+    /// The teleport destination from `XTEL`.
+    pub teleport: Option<ReferenceTeleport>,
+}
+
+/// A reference's teleport destination.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReferenceTeleport {
+    /// The destination door reference in the source plugin's FormID space.
+    pub door: FormId,
+
+    /// Arrival position in the destination cell.
+    pub position: Vector3,
+
+    /// Arrival rotation in radians.
+    pub rotation: Vector3,
+
+    /// Teleport flags.
+    pub flags: u32,
 }
 
 /// A `STAT` record.

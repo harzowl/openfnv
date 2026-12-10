@@ -195,6 +195,9 @@ impl Signature {
     /// The enable-parent subrecord.
     pub const XESP: Self = Self::new(*b"XESP");
 
+    /// The teleport-destination subrecord.
+    pub const XTEL: Self = Self::new(*b"XTEL");
+
     /// The exterior cell grid subrecord.
     pub const XCLC: Self = Self::new(*b"XCLC");
 

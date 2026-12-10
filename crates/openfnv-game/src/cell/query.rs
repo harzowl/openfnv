@@ -1,5 +1,7 @@
 //! Plugin-tree traversal for one exterior cell.
 
+mod teleport;
+
 use std::collections::{BTreeMap, HashMap};
 
 use openfnv_formats::FormId;
@@ -376,8 +378,10 @@ fn fallback_cell(plugin: &Plugin) -> Result<Option<LocatedCell>, FormatError> {
     Ok(located(cell))
 }
 
+pub(crate) use teleport::teleport_destination;
+
 /// Wraps a selected cell with its exterior coordinate or interior space.
-fn located(cell: Cell) -> Option<LocatedCell> {
+pub(super) fn located(cell: Cell) -> Option<LocatedCell> {
     let space = match cell.is_interior() {
         Some(true) => CellSpace::Interior,
         _ => {

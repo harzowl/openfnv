@@ -107,6 +107,11 @@ impl<'a> RecordData<'a> {
             .first(Signature::XESP)
             .map(enable_parent)
             .transpose()?;
+        let teleport = self
+            .fields
+            .first(Signature::XTEL)
+            .map(reference_teleport)
+            .transpose()?;
 
         Ok(Reference {
             form_id: self.form_id,
@@ -115,6 +120,7 @@ impl<'a> RecordData<'a> {
             placement,
             scale,
             enable_parent,
+            teleport,
         })
     }
 
@@ -238,6 +244,16 @@ fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     Ok(ReferencePlacement {
         position: vector3(field, 0)?,
         rotation: vector3(field, 12)?,
+    })
+}
+
+/// Reads the 32-byte `XTEL` teleport payload.
+fn reference_teleport(field: &RawSubrecord<'_>) -> Result<ReferenceTeleport> {
+    Ok(ReferenceTeleport {
+        door: field.form_id()?,
+        position: vector3(field, 4)?,
+        rotation: vector3(field, 16)?,
+        flags: field.u32_at(28)?,
     })
 }
 

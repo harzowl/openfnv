@@ -222,6 +222,7 @@ mod tests {
             placement: None,
             scale: None,
             enable_parent: None,
+            teleport: None,
         }
     }
 

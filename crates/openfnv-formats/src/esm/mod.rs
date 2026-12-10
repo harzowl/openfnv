@@ -28,7 +28,7 @@ pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
     Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeAlphaLayer,
     LandscapeData, LandscapeLayer, LandscapeTexture, MovableStatic, Record, Reference,
-    ReferencePlacement, Static, StaticCollection, StaticCollectionPart, TextureSet, Vector3,
-    Worldspace,
+    ReferencePlacement, ReferenceTeleport, Static, StaticCollection, StaticCollectionPart,
+    TextureSet, Vector3, Worldspace,
 };
 pub use signature::{RecordFlags, Signature};
