@@ -64,6 +64,7 @@ pub(super) fn transform(
         let material = cursor.read_u32()?;
         let _radius = cursor.read_f32()?;
         cursor.skip(TRANSFORM_UNUSED_BYTES)?;
+
         let local = read_matrix44(cursor)?;
 
         Ok(Some(TransformHeader {
@@ -130,6 +131,7 @@ fn plain_list(
         let children = read_references(reader)?;
         let surface = reader.read_u32()?;
         reader.skip(WORLD_PROPERTY_BYTES * LIST_PROPERTY_PAIR)?;
+
         let filters = read_filters(reader)?;
 
         Ok(Some(ListHeader {
@@ -168,6 +170,7 @@ fn convex_list(
         let _radius = reader.read_f32()?;
         reader.skip(CONVEX_LIST_UNUSED_BYTES)?;
         reader.skip(WORLD_PROPERTY_BYTES)?;
+
         let _use_cached_aabb = reader.read_u8()?;
         let _closest_point_distance = reader.read_f32()?;
 

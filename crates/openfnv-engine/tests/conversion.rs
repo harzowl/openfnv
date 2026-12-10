@@ -87,6 +87,7 @@ fn tangents_are_generated_only_for_normal_maps() {
 fn repeated_texture_path_reuses_one_image() {
     let data = TempData::new();
     data.write(BASE_TEXTURE, &checker_dds(16));
+
     let scene = nif_scene(Some(BASE_TEXTURE.to_string()), None);
     let (world, first, second) = two_references(&scene, &data);
     let first_texture = world
@@ -183,10 +184,12 @@ fn dds_images_repeat_uvs() {
 fn terrain_builds_four_quadrants_and_shares_textures() {
     let data = TempData::new();
     data.write(TERRAIN_TEXTURE, &checker_dds(16));
+
     let source = data.source();
     let terrain = flat_terrain(FormId::from_raw(LANDSCAPE_TEXTURE));
     let mut textures = LandscapeTextures::default();
     textures.insert(FormId::from_raw(LANDSCAPE_TEXTURE), TERRAIN_TEXTURE);
+
     let mut conversion = AssetConversion::default();
     let mut world = WorldAssets::default();
 
@@ -208,6 +211,7 @@ fn terrain_builds_four_quadrants_and_shares_textures() {
         converted.quadrants[0].bounds.min,
         Vec3A::new(-2048.0, 0.0, 0.0)
     );
+
     let mesh = world
         .meshes
         .get(&converted.quadrants[0].mesh)

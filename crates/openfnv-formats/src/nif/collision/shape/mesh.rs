@@ -61,8 +61,10 @@ pub(super) fn packed(
     let Some(header) = with_cursor(table, warnings, id, |cursor| {
         let _user_data = cursor.read_u32()?;
         cursor.skip(PACKED_UNUSED_BYTES)?;
+
         let _radius = cursor.read_f32()?;
         cursor.skip(PACKED_UNUSED_BYTES)?;
+
         let scale = read_uniform_scale(cursor)?;
         let _radius_copy = cursor.read_f32()?;
         let _scale_copy = read_uniform_scale(cursor)?;
@@ -221,6 +223,7 @@ fn read_strip_header(reader: &mut Cursor<'_>) -> Result<StripHeader> {
     let material = reader.read_u32()?;
     let _shell_radius = reader.read_f32()?;
     reader.skip(STRIP_UNUSED_BYTES)?;
+
     let _grow_by = reader.read_u32()?;
     let scale = read_uniform_scale(reader)?;
     let strip_count = reader.read_u32()? as usize;

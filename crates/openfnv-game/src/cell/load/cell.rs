@@ -118,6 +118,7 @@ impl SpawningCell {
     ) -> bool {
         while let Some(info) = self.records.get(self.next).copied() {
             self.next += 1;
+
             let Some(reference) = query::parse_reference(sources.plugin, &info) else {
                 continue;
             };

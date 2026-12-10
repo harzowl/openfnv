@@ -136,6 +136,7 @@ pub fn add_strip_shape(
 pub fn shape_data_body(fixture: &MeshFixture) -> Vec<u8> {
     let mut bytes = geometry_prefix(fixture);
     bytes.extend_from_slice(&(fixture.triangles.len() as u16).to_le_bytes());
+
     let points = fixture.triangles.len() as u32 * 3;
     bytes.extend_from_slice(&points.to_le_bytes());
     bytes.push(1);

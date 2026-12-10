@@ -170,9 +170,11 @@ fn read_info(cursor: &mut Cursor<'_>) -> Result<RigidBodyInfo> {
     cursor.skip(WORLD_OBJECT_INFO_BYTES)?;
 
     cursor.skip(RESPONSE_INFO_BYTES)?;
+
     let _unknown = cursor.read_u32()?;
     let copied_filter = CollisionFilter::from_raw(cursor.read_u32()?);
     cursor.skip(UNUSED_SHORTS_BYTES)?;
+
     let translation = read_vector4(cursor)?;
     let rotation = read_rotation(cursor)?;
     cursor.skip(VECTOR4_BYTES * VELOCITY_VECTORS)?;
@@ -195,6 +197,7 @@ fn read_info(cursor: &mut Cursor<'_>) -> Result<RigidBodyInfo> {
 
     let constraint_count = cursor.read_u32()? as usize;
     cursor.skip(constraint_count * CONSTRAINT_REFERENCE_BYTES)?;
+
     let _body_flags = cursor.read_u32()?;
 
     Ok(RigidBodyInfo {

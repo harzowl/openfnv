@@ -112,6 +112,7 @@ fn decode_quadrants(landscape: &Landscape) -> Result<[TerrainQuadrant; QUADRANT_
     for layer in &landscape.alpha_layers {
         let quadrant = quadrant(layer.texture.quadrant)?;
         check_layer(layer.texture.layer)?;
+
         let weights = decode_weights(layer.vertex_weights.as_deref())?;
         quadrants[quadrant.index()]
             .alpha_layers

@@ -243,6 +243,7 @@ fn world_plugin(cells: &[SyntheticCell<'_>]) -> Plugin {
         let mut data = sub(*b"DATA", &[0]);
         data.extend(sub(*b"EDID", format!("{}\0", cell.editor_id).as_bytes()));
         data.extend(sub(*b"XCLC", &grid(cell.x, cell.y)));
+
         let child = record(
             *b"STAT",
             0x0000_0A00 + u32::try_from(index).expect("test cell index fits"),
@@ -333,6 +334,7 @@ fn header(children: &[u8]) -> Vec<u8> {
     hedr.extend(1.34f32.to_le_bytes());
     hedr.extend(0u32.to_le_bytes());
     hedr.extend(0u32.to_le_bytes());
+
     let mut bytes = record(*b"TES4", 0, &sub(*b"HEDR", &hedr));
     bytes.extend(children);
     bytes

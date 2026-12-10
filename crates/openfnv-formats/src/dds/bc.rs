@@ -323,6 +323,7 @@ fn decode_bc3_alpha(block: &[u8]) -> [u8; BLOCK_PIXELS] {
     let mut packed_bytes = [0u8; U64_BYTES];
     packed_bytes[..BC1_BLOCK_BYTES - BC3_ALPHA_ENDPOINT_BYTES]
         .copy_from_slice(&bytes[BC3_ALPHA_ENDPOINT_BYTES..]);
+
     let packed = u64::from_le_bytes(packed_bytes);
     let mut alphas = [u8::MAX; BLOCK_PIXELS];
 

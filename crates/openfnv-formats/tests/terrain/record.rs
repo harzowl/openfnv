@@ -43,6 +43,7 @@ fn rejects_a_bad_vhgt_size() {
 fn rejects_a_bad_vtxt_size() {
     let mut subrecords = fixtures::alpha(0, 0, &[]);
     subrecords.push(builder::sub(*b"VTXT", &[0u8; 7]));
+
     let record = fixtures::land(TEXTURES, &subrecords);
 
     assert!(matches!(

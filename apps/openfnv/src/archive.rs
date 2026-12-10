@@ -80,12 +80,14 @@ pub fn archive_order(data_dir: &Path) -> Result<Vec<String>> {
 pub fn plugin_set_hash(data_dir: &Path) -> Result<String> {
     let mut paths = find_plugins(data_dir)?;
     paths.sort_by_key(|path| file_name(path).to_ascii_lowercase());
+
     let mut hasher = Sha256::new();
 
     for path in paths {
         let name = file_name(&path);
         hasher.update((name.len() as u64).to_le_bytes());
         hasher.update(name.as_bytes());
+
         let mut file = std::fs::File::open(&path).with_context(|| format!("hash {name}"))?;
         let mut buffer = [0u8; 64 * 1024];
 

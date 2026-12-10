@@ -115,12 +115,14 @@ fn nif_collision_builds_one_collider_per_shape() {
 fn nif_transforms_use_the_render_axis_seam() {
     let mut collision = synthetic_collision();
     collision.bodies.truncate(1);
+
     let transform = NifTransform {
         translation: Vector3::new(100.0, 200.0, 300.0),
         rotation: Matrix3::IDENTITY,
         scale: 1.0,
     };
     collision.bodies[0].transform = transform;
+
     let (physics, handles) = add_nif(&collision);
     let collider = &physics.world.colliders[handles[0]];
     let parent = collider.parent().expect("collider belongs to a fixed body");
@@ -154,6 +156,7 @@ fn compound_parts_keep_their_local_transforms() {
                 material: 0,
             }],
         }));
+
     let (physics, handles) = add_nif(&collision);
     let collider = &physics.world.colliders[handles[0]];
 

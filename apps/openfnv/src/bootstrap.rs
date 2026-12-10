@@ -175,6 +175,7 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
     let archives = find_archives(data_dir)?;
     let mut plugin_paths = find_plugins(data_dir)?;
     plugin_paths.sort_by_key(|path| file_name(path).to_ascii_lowercase());
+
     let archive_count = archives.len();
     let source = AssetSource::new(data_dir, archives, true);
     let mut report = DataAuditReport {
@@ -190,6 +191,7 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
     }
 
     audit_assets(&source, &mut report);
+
     let mut signatures = BTreeSet::new();
     audit_plugins(plugin_paths, &mut report, &mut signatures);
 

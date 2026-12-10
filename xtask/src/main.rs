@@ -129,7 +129,7 @@ impl Check {
 
     /// Requires blank lines around a statement-level `match` block.
     fn block_spacing(&mut self, path: &Path, file: &syn::File) {
-        let mut visitor = MatchSpacing {
+        let mut visitor = StatementSpacing {
             failures: Vec::new(),
         };
         visitor.visit_file(file);
@@ -353,11 +353,11 @@ fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
     }
 }
 
-struct MatchSpacing {
+struct StatementSpacing {
     failures: Vec<(usize, String)>,
 }
 
-impl<'ast> Visit<'ast> for MatchSpacing {
+impl<'ast> Visit<'ast> for StatementSpacing {
     fn visit_block(&mut self, block: &'ast syn::Block) {
         for pair in block.stmts.windows(2) {
             let [previous, next] = pair else {
@@ -378,6 +378,13 @@ impl<'ast> Visit<'ast> for MatchSpacing {
                 self.failures.push((
                     previous_end + 1,
                     "put a blank line after this block".to_string(),
+                ));
+            } else if matches!(next, syn::Stmt::Local(_))
+                && !matches!(previous, syn::Stmt::Local(_))
+            {
+                self.failures.push((
+                    next_start,
+                    "put a blank line before this let statement".to_string(),
                 ));
             }
         }

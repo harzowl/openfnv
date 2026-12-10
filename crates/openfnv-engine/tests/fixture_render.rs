@@ -116,6 +116,7 @@ fn build_app() -> App {
 fn scene(app: &mut App) {
     let data = TempData::new();
     data.write(FIXTURE_TEXTURE, &checker_dds(FIXTURE_TEXTURE_SIDE));
+
     let source = data.source();
     let target = target_image(app);
 
