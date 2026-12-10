@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use openfnv_formats::asset::{AssetPath, AssetSource};
 use openfnv_formats::esm::{LoadOrder, Plugin, Signature};
+use openfnv_parity::{FingerprintEntry, content_fingerprint, sha256_bytes, sha256_file};
 use tracing::info;
 
 /// The base-game master filename.
@@ -154,6 +155,15 @@ pub struct DataAuditReport {
     /// Gameplay-area coverage across every parsed plugin and archive.
     pub content: ContentCoverage,
 
+    /// Content archives excluding the archive-invalidation marker.
+    pub content_archives: usize,
+
+    /// Archive-invalidation markers found.
+    pub invalidation_markers: usize,
+
+    /// Deterministic fingerprint over every plugin and archive.
+    pub fingerprint: String,
+
     /// Plugins that could not be read or parsed.
     pub failures: Vec<String>,
 }
@@ -174,9 +184,26 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
     let mut plugin_paths = find_plugins(data_dir)?;
     plugin_paths.sort_by_key(|path| file_name(path).to_ascii_lowercase());
     let archive_count = archives.len();
+    let mut fingerprint = Vec::with_capacity(archive_count);
+    let mut content_archives = 0;
+    let mut invalidation_markers = 0;
+    for path in &archives {
+        let name = file_name(path);
+        let is_marker = name.to_ascii_lowercase().contains("invalidation")
+            || path.metadata().is_ok_and(|meta| meta.len() == 83);
+        if is_marker {
+            invalidation_markers += 1;
+        } else {
+            content_archives += 1;
+        }
+        let sha256 = sha256_file(path).with_context(|| format!("hash {name}"))?;
+        fingerprint.push(FingerprintEntry { name, sha256 });
+    }
     let source = AssetSource::new(data_dir, archives, true);
     let mut report = DataAuditReport {
         archives: archive_count,
+        content_archives,
+        invalidation_markers,
         ..DataAuditReport::default()
     };
     if source.archive_count() != archive_count {
@@ -187,9 +214,10 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
     }
     audit_assets(&source, &mut report);
     let mut signatures = BTreeSet::new();
-    audit_plugins(plugin_paths, &mut report, &mut signatures);
+    audit_plugins(plugin_paths, &mut report, &mut signatures, &mut fingerprint);
 
     report.signatures = signatures.len();
+    report.fingerprint = content_fingerprint(&fingerprint);
 
     Ok(report)
 }
@@ -199,12 +227,19 @@ fn audit_plugins(
     plugin_paths: Vec<PathBuf>,
     report: &mut DataAuditReport,
     signatures: &mut BTreeSet<Signature>,
+    fingerprint: &mut Vec<FingerprintEntry>,
 ) {
     for path in plugin_paths {
         let name = file_name(&path);
         let plugin = std::fs::read(&path)
             .context("read plugin")
-            .and_then(|bytes| Plugin::open(name.clone(), bytes).context("parse plugin"));
+            .and_then(|bytes| {
+                fingerprint.push(FingerprintEntry {
+                    name: name.clone(),
+                    sha256: sha256_bytes(&bytes),
+                });
+                Plugin::open(name.clone(), bytes).context("parse plugin")
+            });
 
         let plugin = match plugin {
             Ok(plugin) => plugin,
@@ -397,75 +432,4 @@ fn has_extension(path: &Path, extension: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    use super::*;
-
-    struct TempDir {
-        path: PathBuf,
-    }
-
-    impl TempDir {
-        fn new(label: &str) -> Self {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|duration| duration.as_nanos())
-                .unwrap_or_default();
-            let path = std::env::temp_dir().join(format!(
-                "openfnv-audit-{}-{label}-{nanos}",
-                std::process::id()
-            ));
-            std::fs::create_dir_all(&path).expect("create temporary directory");
-            Self { path }
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.path);
-        }
-    }
-
-    #[test]
-    fn audit_reports_an_empty_directory() {
-        let directory = TempDir::new("empty");
-
-        let report = audit(&directory.path).expect("audit empty directory");
-
-        assert!(report.is_ok());
-        assert!(report.plugins.is_empty());
-        assert_eq!(report.archives, 0);
-        assert_eq!(report.signatures, 0);
-        assert_eq!(report.content, ContentCoverage::default());
-    }
-
-    #[test]
-    fn signatures_are_counted_in_their_coverage_areas() {
-        let mut content = ContentCoverage::default();
-
-        count_signature(Signature::WEAP, &mut content);
-        count_signature(Signature::QUST, &mut content);
-        count_signature(Signature::SCPT, &mut content);
-        count_signature(Signature::SOUN, &mut content);
-
-        assert_eq!(content.combat, 1);
-        assert_eq!(content.items, 1);
-        assert_eq!(content.quests, 1);
-        assert_eq!(content.scripts, 1);
-        assert_eq!(content.audio, 1);
-    }
-
-    #[test]
-    fn find_plugins_is_case_insensitive_and_sorted() {
-        let directory = TempDir::new("plugins");
-        for name in ["b.ESP", "A.esm", "notes.txt", "archive.bsa"] {
-            std::fs::write(directory.path.join(name), b"").expect("write test file");
-        }
-
-        let plugins = find_plugins(&directory.path).expect("find plugins");
-        let names: Vec<_> = plugins.iter().map(|path| file_name(path)).collect();
-
-        assert_eq!(names, ["A.esm", "b.ESP"]);
-    }
-}
+mod tests;

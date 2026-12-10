@@ -19,6 +19,7 @@ repository = "https://github.com/harzowl/openfnv"
 openfnv-engine = { version = "0.1.0", path = "crates/openfnv-engine" }
 openfnv-formats = { version = "0.1.0", path = "crates/openfnv-formats" }
 openfnv-game = { version = "0.1.0", path = "crates/openfnv-game" }
+openfnv-parity = { version = "0.1.0", path = "crates/openfnv-parity" }
 
 anyhow = "1.0"
 bevy = { version = "0.19.1", default-features = false, features = [

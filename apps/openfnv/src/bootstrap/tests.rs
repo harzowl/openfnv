@@ -1,0 +1,70 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::*;
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or_default();
+        let path = std::env::temp_dir().join(format!(
+            "openfnv-audit-{}-{label}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&path).expect("create temporary directory");
+        Self { path }
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+#[test]
+fn audit_reports_an_empty_directory() {
+    let directory = TempDir::new("empty");
+
+    let report = audit(&directory.path).expect("audit empty directory");
+
+    assert!(report.is_ok());
+    assert!(report.plugins.is_empty());
+    assert_eq!(report.archives, 0);
+    assert_eq!(report.signatures, 0);
+    assert_eq!(report.content, ContentCoverage::default());
+}
+
+#[test]
+fn signatures_are_counted_in_their_coverage_areas() {
+    let mut content = ContentCoverage::default();
+
+    count_signature(Signature::WEAP, &mut content);
+    count_signature(Signature::QUST, &mut content);
+    count_signature(Signature::SCPT, &mut content);
+    count_signature(Signature::SOUN, &mut content);
+
+    assert_eq!(content.combat, 1);
+    assert_eq!(content.items, 1);
+    assert_eq!(content.quests, 1);
+    assert_eq!(content.scripts, 1);
+    assert_eq!(content.audio, 1);
+}
+
+#[test]
+fn find_plugins_is_case_insensitive_and_sorted() {
+    let directory = TempDir::new("plugins");
+    for name in ["b.ESP", "A.esm", "notes.txt", "archive.bsa"] {
+        std::fs::write(directory.path.join(name), b"").expect("write test file");
+    }
+
+    let plugins = find_plugins(&directory.path).expect("find plugins");
+    let names: Vec<_> = plugins.iter().map(|path| file_name(path)).collect();
+
+    assert_eq!(names, ["A.esm", "b.ESP"]);
+}

@@ -17,6 +17,7 @@ clap.workspace = true
 openfnv-engine.workspace = true
 openfnv-formats.workspace = true
 openfnv-game.workspace = true
+openfnv-parity.workspace = true
 serde.workspace = true
 toml.workspace = true
 tracing.workspace = true

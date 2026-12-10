@@ -41,6 +41,9 @@ pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
 
     println!("plugins: {}", report.plugins.len());
     println!("archives: {}", report.archives);
+    println!("content archives: {}", report.content_archives);
+    println!("invalidation markers: {}", report.invalidation_markers);
+    println!("fingerprint: {}", report.fingerprint);
     println!("signatures: {}", report.signatures);
     println!("gmst records: {}", report.gmst_records);
     println!("combat records: {}", report.content.combat);

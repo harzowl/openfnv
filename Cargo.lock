@@ -3944,6 +3944,7 @@ dependencies = [
  "openfnv-engine",
  "openfnv-formats",
  "openfnv-game",
+ "openfnv-parity",
  "serde",
  "toml",
  "tracing",

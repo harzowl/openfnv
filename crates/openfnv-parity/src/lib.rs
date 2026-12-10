@@ -11,12 +11,14 @@ mod canonical;
 mod compare;
 mod envelope;
 mod evidence;
+mod fingerprint;
 mod model;
 
 pub use canonical::{CanonicalDump, CanonicalError, GroupDump, RecordDump, SubrecordDump};
 pub use compare::{Difference, compare_exact};
 pub use envelope::{EventEnvelope, StateEnvelope};
 pub use evidence::{EvidenceError, EvidenceFile, EvidenceStore, RunRecord};
+pub use fingerprint::{FingerprintEntry, content_fingerprint, sha256_bytes, sha256_file};
 pub use model::{
     BuildInfo, Capture, DeterminismLane, FileHash, KnownDifference, Layer, Manifest, OracleClass,
     Outcome, PluginHash, Scenario, ScenarioStep, SchemaError, Side, Tolerance,
