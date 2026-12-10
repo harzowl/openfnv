@@ -170,6 +170,7 @@ pub fn flat_terrain(texture: FormId) -> Terrain {
     heights.extend_from_slice(&TERRAIN_VHGT_BASE.to_le_bytes());
     heights.extend(std::iter::repeat_n(0u8, TERRAIN_GRID_SAMPLES));
     heights.extend(std::iter::repeat_n(0u8, TERRAIN_PADDING_BYTES));
+
     let base_textures = Quadrant::ALL
         .iter()
         .map(|quadrant| LandscapeLayer {

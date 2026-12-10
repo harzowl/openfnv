@@ -30,6 +30,7 @@ pub fn install_panic_hook() {
 pub fn init(data_dir: &Path, trace: bool) -> Result<LoggingGuards> {
     let log_dir = data_dir.join("logs");
     std::fs::create_dir_all(&log_dir).with_context(|| format!("create {}", log_dir.display()))?;
+
     let trace_file = trace.then(|| trace_path(data_dir));
 
     if let Some(path) = &trace_file

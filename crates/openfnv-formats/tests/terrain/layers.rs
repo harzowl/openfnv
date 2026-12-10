@@ -13,6 +13,7 @@ const TEXTURES: u32 = 0x0000_0004;
 fn groups_base_and_alpha_layers_by_quadrant() {
     let mut subrecords = vec![fixtures::base(1)];
     subrecords.extend(fixtures::alpha(3, 2, &[(5, 50.0), (288, 0.25)]));
+
     let record = fixtures::land(TEXTURES, &subrecords);
     let terrain = fixtures::terrain(&fixtures::plugin(&record));
 
@@ -24,6 +25,7 @@ fn groups_base_and_alpha_layers_by_quadrant() {
             layer: 0,
         })
     );
+
     let layer = &terrain.quadrants[3].alpha_layers[0];
     assert_eq!(
         layer.texture.texture,

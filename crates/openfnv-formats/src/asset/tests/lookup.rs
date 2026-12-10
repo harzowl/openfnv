@@ -367,12 +367,14 @@ fn rejects_unsupported_versions_and_xbox_archives() {
     let temp = TempDir::new("unsupported");
     let mut spec = ArchiveSpec::new().file("textures", "future.dds", b"future");
     spec.version = 0x69;
+
     let future = archive_path(&temp, "future.bsa");
     write(&future, &spec);
 
     let mut xbox_spec = ArchiveSpec::new().file("textures", "xbox.dds", b"xbox");
     xbox_spec.version = 0x68;
     xbox_spec.xbox = true;
+
     let xbox = archive_path(&temp, "xbox.bsa");
     write(&xbox, &xbox_spec);
 

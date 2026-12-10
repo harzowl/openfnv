@@ -28,6 +28,7 @@ pub(crate) fn read_object_net(cursor: &mut Cursor<'_>) -> Result<ObjectNet> {
     let name = cursor.read_string_index()?;
     let extra_count = cursor.read_u32()?;
     cursor.skip(extra_count as usize * 4)?;
+
     let _controller = cursor.read_ref()?;
 
     Ok(ObjectNet { name })

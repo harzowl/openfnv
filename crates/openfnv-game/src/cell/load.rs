@@ -116,6 +116,18 @@ struct AssetWorld<'w> {
     images: ResMut<'w, Assets<Image>>,
 }
 
+fn ring_sources<'a>(input: &'a CellInput<'_>) -> Option<LoadSources<'a>> {
+    let order = input.order.as_deref()?;
+    let source = input.source.as_deref()?;
+    let plugin = order.order.plugins().first()?;
+
+    Some(LoadSources {
+        plugin,
+        order: &order.order,
+        source: source.source.as_ref(),
+    })
+}
+
 /// Loads the configured cell once, before the player spawns.
 fn load_target_cell(
     mut commands: Commands,
@@ -123,18 +135,14 @@ fn load_target_cell(
     mut output: CellOutput,
     mut assets: AssetWorld,
 ) {
-    let (Some(order), Some(source)) = (input.order.as_deref(), input.source.as_deref()) else {
+    let Some(sources) = ring_sources(&input) else {
         warn!("cell loader needs a plugin load order and an asset source");
         return;
     };
-    let Some(plugin) = order.order.plugins().first() else {
-        warn!("cell loader has an empty load order");
+    let Some(cell) = locate_cell(sources.plugin, &input.target) else {
         return;
     };
-    let Some(cell) = locate_cell(plugin, &input.target) else {
-        return;
-    };
-    let worldspace = match query::find_worldspace(plugin, &input.target) {
+    let worldspace = match query::find_worldspace(sources.plugin, &input.target) {
         Ok(worldspace) => worldspace,
         Err(error) => {
             warn!(%error, "worldspace lookup failed for the cell ring");
@@ -142,13 +150,9 @@ fn load_target_cell(
             None
         }
     };
-    let index = cell_index(plugin, worldspace.as_ref());
-    let sources = LoadSources {
-        plugin,
-        order: &order.order,
-        source: source.source.as_ref(),
-    };
-    output.records.build(plugin);
+    let index = cell_index(sources.plugin, worldspace.as_ref());
+    output.records.build(sources.plugin);
+
     let mut state = CellRingState {
         cells: index,
         ..CellRingState::default()

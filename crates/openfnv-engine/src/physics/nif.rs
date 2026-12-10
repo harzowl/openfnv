@@ -63,10 +63,13 @@ pub(super) fn insert_body(
     // scale is baked into the geometry because Rapier bodies have no scale.
     let mut body_transform = to_bevy_transform(body.transform);
     body_transform.translation *= HAVOK_SCALE;
+
     let mut world = placement.mul_transform(body_transform);
     world.scale = placement.scale * HAVOK_SCALE;
+
     let mut parts = Vec::new();
     collect_parts(&body.shape, Transform::IDENTITY, body.filter, &mut parts);
+
     let builders: Vec<ColliderBuilder> = parts
         .into_iter()
         .filter_map(|part| collider_builder(part, body, world))
@@ -354,6 +357,7 @@ mod tests {
         let handles = physics.add_nif_collision(&collision, Transform::IDENTITY);
 
         assert_eq!(handles.len(), 1);
+
         let collider = physics.world.colliders.get(handles[0]).expect("collider");
         let aabb = collider.compute_aabb();
         let extent = aabb.maxs - aabb.mins;

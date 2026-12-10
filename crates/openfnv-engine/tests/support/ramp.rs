@@ -37,6 +37,7 @@ pub fn ramp_terrain() -> Terrain {
     heights.extend_from_slice(&BASE_HEIGHT.to_le_bytes());
     heights.extend_from_slice(&deltas);
     heights.extend(std::iter::repeat_n(0u8, PADDING_BYTES));
+
     let landscape = Landscape {
         form_id: FormId::from_raw(0),
         flags: RecordFlags::from_raw(0),

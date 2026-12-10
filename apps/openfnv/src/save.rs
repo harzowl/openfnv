@@ -203,6 +203,7 @@ fn decode(bytes: &[u8]) -> Result<SaveState> {
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let directory = path.parent().context("save path has no parent")?;
     std::fs::create_dir_all(directory).with_context(|| "create save directory")?;
+
     let temporary = path.with_extension("tmp");
 
     {

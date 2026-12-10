@@ -79,6 +79,7 @@ fn reads_an_extended_subrecord_size() {
     let form_id = 0x0004_0000;
     let mut model = vec![b'A'; 70_000];
     model.push(0);
+
     let stat = builder::record(
         *b"STAT",
         0,
