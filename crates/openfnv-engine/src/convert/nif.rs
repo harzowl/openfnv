@@ -228,6 +228,7 @@ fn build_mesh(source: &NifMesh, normal_map: bool) -> (Mesh, Aabb3d) {
 
     let tangents = tangent_attribute(source);
     let has_tangents = tangents.is_some();
+
     if let Some(tangents) = tangents {
         mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
     }
@@ -317,8 +318,10 @@ fn tangent_attribute(source: &NifMesh) -> Option<Vec<[f32; 4]>> {
     }
 
     let mut tangents = Vec::with_capacity(source.tangents.len());
+
     for (index, authored) in source.tangents.iter().enumerate() {
         let tangent = authored.tangent.normalized();
+
         if tangent.length() <= f32::EPSILON {
             return None;
         }

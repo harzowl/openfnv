@@ -209,6 +209,7 @@ fn walk_scene(
     };
 
     let roots = scene.roots.clone();
+
     for root in roots {
         context.walk(scene, root, Transform::IDENTITY, &properties);
     }
@@ -329,6 +330,7 @@ impl WalkContext<'_, '_> {
         );
 
         let material = self.resolver.resolve(&properties, scene);
+
         if let Some(shape) = scene.shapes.get_mut(&block) {
             shape.material = Some(material);
         }

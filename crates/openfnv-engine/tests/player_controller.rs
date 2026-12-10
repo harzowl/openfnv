@@ -147,6 +147,7 @@ fn character_walks_up_a_ramp() {
     settle(&mut physics, handles);
 
     let start = centre(&physics, handles);
+
     for _ in 0..RAMP_TICKS {
         advance(&mut physics, handles, RAMP_STEP);
     }

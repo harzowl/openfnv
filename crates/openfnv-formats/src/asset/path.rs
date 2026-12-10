@@ -104,6 +104,7 @@ impl AssetPath {
         }
 
         let mut segments = Vec::new();
+
         for segment in relative.split(PATH_SEPARATOR) {
             match segment {
                 "" => return Err(PathError::EmptySegment),

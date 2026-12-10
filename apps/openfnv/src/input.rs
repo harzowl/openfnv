@@ -60,6 +60,7 @@ fn grab_cursor(mut window: Query<(&Window, &mut CursorOptions), With<PrimaryWind
     }
 
     cursor.visible = false;
+
     if cursor.grab_mode == CursorGrabMode::None {
         cursor.grab_mode = CursorGrabMode::Locked;
     }
@@ -75,6 +76,7 @@ fn read_player_input(
     mut look: ResMut<LookIntent>,
 ) {
     let active = window.single().is_ok_and(|window| window.focused);
+
     if !active {
         intent.direction = Vec2::ZERO;
         intent.forward = 0.0;
@@ -111,6 +113,7 @@ fn read_player_input(
     if keys.just_pressed(KeyCode::Space) {
         intent.jump = true;
     }
+
     intent.run = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
     look.yaw_delta = -mouse.delta.x * MOUSE_SENSITIVITY;
     look.pitch_delta = -mouse.delta.y * MOUSE_SENSITIVITY;

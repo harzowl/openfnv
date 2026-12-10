@@ -98,6 +98,7 @@ fn filter(trace: bool) -> EnvFilter {
     if let Ok(filter) = EnvFilter::try_from_default_env() {
         return filter;
     }
+
     if trace {
         return EnvFilter::new(
             "warn,\
@@ -122,6 +123,7 @@ const MAX_TRACE_NAME: usize = 160;
 /// Removes terminal styling and bounds one trace span name.
 fn trace_name(name: &str) -> String {
     let clean = strip_ansi(name);
+
     if clean.chars().count() <= MAX_TRACE_NAME {
         return clean;
     }
@@ -143,13 +145,16 @@ fn strip_ansi(value: &str) -> String {
             if character.is_ascii_alphabetic() {
                 control = false;
             }
+
             continue;
         }
+
         if escaped {
             escaped = false;
             control = character == '[';
             continue;
         }
+
         if character == '\x1b' {
             escaped = true;
             continue;

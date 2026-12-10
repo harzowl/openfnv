@@ -197,6 +197,7 @@ fn convex_list(
 fn read_references(cursor: &mut Cursor<'_>) -> Result<Vec<Option<BlockId>>> {
     let count = cursor.read_u32()? as usize;
     let mut references = Vec::with_capacity(count);
+
     for _ in 0..count {
         references.push(cursor.read_ref()?);
     }
@@ -208,6 +209,7 @@ fn read_references(cursor: &mut Cursor<'_>) -> Result<Vec<Option<BlockId>>> {
 fn read_filters(cursor: &mut Cursor<'_>) -> Result<Vec<u32>> {
     let count = cursor.read_u32()? as usize;
     let mut filters = Vec::with_capacity(count);
+
     for _ in 0..count {
         filters.push(cursor.read_u32()?);
     }

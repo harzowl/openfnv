@@ -96,6 +96,7 @@ pub fn hedr(version: f32, record_count: u32, next_object_id: u32) -> Vec<u8> {
 /// Builds a plugin header record plus arbitrary children.
 pub fn header(version: f32, flags: u32, masters: &[&str], children: &[u8]) -> Vec<u8> {
     let mut data = sub(*b"HEDR", &hedr(version, 0, 0));
+
     for master in masters {
         let mut name = master.as_bytes().to_vec();
         name.push(0);

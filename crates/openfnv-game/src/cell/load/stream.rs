@@ -122,6 +122,7 @@ pub(super) fn stream_cell_ring(
         return;
     };
     let center = CellCoord::from_world(player.position);
+
     if state.center == Some(center) && state.pending.is_empty() {
         return;
     }
@@ -152,15 +153,13 @@ pub(super) fn stream_cell_ring(
         );
     }
 
-    if !state.pending.is_empty() {
-        pump_pending(
-            &mut commands,
-            &sources,
-            &mut state,
-            &mut output,
-            &mut assets,
-        );
-    }
+    pump_if_pending(
+        &mut commands,
+        &sources,
+        &mut state,
+        &mut output,
+        &mut assets,
+    );
 
     if let Some(overlay) = overlay.as_deref_mut()
         && let Some(name) = cell_label(&state, center)
@@ -226,6 +225,7 @@ fn stream_ring(
             unload_cell(commands, output, &state.loaded, cell);
             unloaded += 1;
         }
+
         if let Some(cell) = state.pending.remove(&coord) {
             unload_pending(commands, output, &state.loaded, cell);
             unloaded += 1;
@@ -233,6 +233,7 @@ fn stream_ring(
     }
 
     let mut queued = 0;
+
     for coord in plan.entering {
         if state.loaded.contains_key(&coord) || state.pending.contains_key(&coord) {
             continue;
@@ -275,6 +276,18 @@ fn log_ring_move(center: CellCoord, delta: RingDelta) {
 
 /// Advances queued cells until the frame budget is used.
 #[tracing::instrument(level = "debug", skip_all)]
+fn pump_if_pending(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    state: &mut CellRingState,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+) {
+    if !state.pending.is_empty() {
+        pump_pending(commands, sources, state, output, assets);
+    }
+}
+
 fn pump_pending(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
@@ -315,6 +328,7 @@ fn pump_pending(
             state.loaded.insert(coord, loaded);
         } else {
             state.pending.insert(coord, PendingCell::Spawning { cell });
+
             if !worked {
                 break;
             }

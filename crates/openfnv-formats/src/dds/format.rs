@@ -113,6 +113,7 @@ fn four_cc_format(four_cc: FourCc) -> Result<FormatInfo, DdsError> {
 /// Classifies an uncompressed RGB layout from its bit depth and masks.
 fn uncompressed_format(pixel: &PixelFormat) -> Result<FormatInfo, DdsError> {
     let bits = pixel.bits_per_pixel;
+
     if bits != 24 && bits != 32 {
         return Err(DdsError::UnsupportedBitDepth {
             bits_per_pixel: bits,
@@ -120,6 +121,7 @@ fn uncompressed_format(pixel: &PixelFormat) -> Result<FormatInfo, DdsError> {
     }
 
     let alpha_valid = pixel.alpha_mask == 0 || pixel.alpha_mask == MASK_ALPHA;
+
     if bits == 32 && alpha_valid {
         let has_alpha = pixel.alpha_mask == MASK_ALPHA;
 

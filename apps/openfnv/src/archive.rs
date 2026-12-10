@@ -39,21 +39,26 @@ const ADDON_ARCHIVES: &[&str] = &[
 /// Returns the archive priority and tie-break order.
 pub(crate) fn archive_priority(path: &Path) -> (u8, usize, String) {
     let name = file_name(path).to_ascii_lowercase();
+
     if name == UPDATE_ARCHIVE {
         return (0, 0, name);
     }
+
     if let Some(index) = ADDON_ARCHIVES
         .iter()
         .position(|prefix| name.starts_with(prefix))
     {
         return (1, index, name);
     }
+
     if let Some(index) = BASE_ARCHIVES.iter().position(|base| name == *base) {
         return (2, index, name);
     }
+
     if name == INVALIDATION_ARCHIVE {
         return (4, 0, name);
     }
+
     (3, 0, name)
 }
 
@@ -76,20 +81,25 @@ pub fn plugin_set_hash(data_dir: &Path) -> Result<String> {
     let mut paths = find_plugins(data_dir)?;
     paths.sort_by_key(|path| file_name(path).to_ascii_lowercase());
     let mut hasher = Sha256::new();
+
     for path in paths {
         let name = file_name(&path);
         hasher.update((name.len() as u64).to_le_bytes());
         hasher.update(name.as_bytes());
         let mut file = std::fs::File::open(&path).with_context(|| format!("hash {name}"))?;
         let mut buffer = [0u8; 64 * 1024];
+
         loop {
             let read = std::io::Read::read(&mut file, &mut buffer)
                 .with_context(|| format!("hash {name}"))?;
+
             if read == 0 {
                 break;
             }
+
             hasher.update(&buffer[..read]);
         }
     }
+
     Ok(format!("sha256:{:x}", hasher.finalize()))
 }

@@ -307,6 +307,7 @@ fn remove_placeholders_after_load(
     placeholders: Query<Entity, With<RenderPlaceholder>>,
 ) {
     let loaded = cell.as_deref().is_some_and(|cell| cell.label.is_some());
+
     if !loaded {
         return;
     }

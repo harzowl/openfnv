@@ -106,12 +106,14 @@ fn write_block(
 
     for row in 0..BLOCK_EDGE {
         let y = block_y * BLOCK_EDGE + row;
+
         if y >= height {
             continue;
         }
 
         for column in 0..BLOCK_EDGE {
             let x = block_x * BLOCK_EDGE + column;
+
             if x >= width {
                 continue;
             }

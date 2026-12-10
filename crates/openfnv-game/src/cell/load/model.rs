@@ -121,12 +121,14 @@ pub(super) fn spawn_reference(
     if !spawn.filter.accepts(reference) {
         return CellCounts::default();
     }
+
     if spawn.filter == ReferenceFilter::Persistent && persistent_seen.contains(&reference.form_id) {
         return CellCounts::default();
     }
 
     let models = tracing::debug_span!("select_models")
         .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
+
     if models.is_empty() {
         return CellCounts::default();
     }
@@ -139,6 +141,7 @@ pub(super) fn spawn_reference(
         static_references: 1,
         colliders: 0,
     };
+
     for model in &models {
         counts.colliders += spawn_model(
             commands,
@@ -178,6 +181,7 @@ fn spawn_model(
         )
     });
     let roots = spawn_converted_nif(commands, &converted, model.transform);
+
     for root in roots {
         commands.entity(root).insert(ChildOf(parent));
     }

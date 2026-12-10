@@ -73,6 +73,7 @@ pub fn error(record: &[u8]) -> TerrainError {
 /// Builds the inner subrecord payload of a `LAND` record.
 fn payload(data_flags: u32, subrecords: &[Vec<u8>]) -> Vec<u8> {
     let mut data = builder::sub(*b"DATA", &data_flags.to_le_bytes());
+
     for subrecord in subrecords {
         data.extend_from_slice(subrecord);
     }

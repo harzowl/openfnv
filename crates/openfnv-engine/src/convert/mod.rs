@@ -241,6 +241,7 @@ fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3d {
 
     let mut min = Vec3::from_array(*first);
     let mut max = min;
+
     for position in &positions[1..] {
         let position = Vec3::from_array(*position);
         min = min.min(position);

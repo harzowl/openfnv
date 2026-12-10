@@ -344,6 +344,7 @@ fn index_blocks(
 /// Reads the footer root list.
 fn read_roots(bytes: &[u8], last: Option<&BlockRecord>, fallback: usize) -> Result<Vec<BlockId>> {
     let offset = last.map_or(fallback, |record| record.offset + record.size as usize);
+
     if offset > bytes.len() {
         return Err(NifError::UnexpectedEof { offset });
     }

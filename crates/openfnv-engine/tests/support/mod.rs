@@ -70,9 +70,11 @@ impl TempData {
     /// Writes one archive-relative asset path.
     pub fn write(&self, canonical: &str, bytes: &[u8]) {
         let path = self.root.join(canonical.replace('\\', "/"));
+
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("temporary asset directory");
         }
+
         fs::write(path, bytes).expect("temporary asset file");
     }
 }
@@ -118,9 +120,11 @@ fn dds_rgba(side: u32, pixels: &[u8]) -> Vec<u8> {
     push_u32(&mut bytes, side * RGBA_BYTES as u32);
     push_u32(&mut bytes, 0);
     push_u32(&mut bytes, 1);
+
     for _ in 0..DDS_RESERVED_WORDS {
         push_u32(&mut bytes, 0);
     }
+
     push_u32(&mut bytes, DDS_PIXEL_FORMAT_SIZE);
     push_u32(&mut bytes, DDS_PIXEL_RGB | DDS_PIXEL_ALPHA);
     push_u32(&mut bytes, 0);
@@ -130,9 +134,11 @@ fn dds_rgba(side: u32, pixels: &[u8]) -> Vec<u8> {
     push_u32(&mut bytes, DDS_RGBA_MASK_BLUE);
     push_u32(&mut bytes, DDS_RGBA_MASK_ALPHA);
     push_u32(&mut bytes, DDS_CAPS_TEXTURE | DDS_CAPS_COMPLEX);
+
     for _ in 0..4 {
         push_u32(&mut bytes, 0);
     }
+
     bytes.extend_from_slice(pixels);
 
     bytes

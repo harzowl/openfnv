@@ -192,6 +192,7 @@ impl<'a> MaterialResolver<'a> {
         }
 
         let mut state = DepthState::default();
+
         if has_shader {
             state.test = material.shader_flags & F3SF1_ZBUFFER_TEST != 0;
             state.write = material.shader_flags_2 & F3SF2_ZBUFFER_WRITE != 0;
