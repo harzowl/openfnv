@@ -136,6 +136,7 @@ fn character_walks_up_a_ramp() {
     physics
         .add_terrain(&terrain, Vec2::ZERO)
         .expect("the ramp exposes a heightfield");
+
     let handles = spawn(
         &mut physics,
         Vec3::new(

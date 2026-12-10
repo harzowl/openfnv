@@ -218,9 +218,31 @@ fn stream_ring(
         .copied()
         .collect::<Vec<_>>();
     let plan = plan(occupied, center);
+    let unloaded = unload_leaving(commands, output, state, plan.leaving);
+    let queued = queue_entering(sources, state, worldspace, index, plan.entering);
+
+    state.center = Some(center);
+
+    let delta = RingDelta {
+        queued,
+        unloaded,
+        pending: state.pending.len(),
+        cells: state.loaded.len() + state.pending.len(),
+    };
+    log_ring_move(center, delta);
+
+    delta
+}
+
+fn unload_leaving(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    state: &mut CellRingState,
+    leaving: Vec<CellCoord>,
+) -> usize {
     let mut unloaded = 0;
 
-    for coord in plan.leaving {
+    for coord in leaving {
         if let Some(cell) = state.loaded.remove(&coord) {
             unload_cell(commands, output, &state.loaded, cell);
             unloaded += 1;
@@ -232,9 +254,19 @@ fn stream_ring(
         }
     }
 
+    unloaded
+}
+
+fn queue_entering(
+    sources: &LoadSources<'_>,
+    state: &mut CellRingState,
+    worldspace: Option<&Worldspace>,
+    index: Option<&query::CellIndex>,
+    entering: Vec<CellCoord>,
+) -> usize {
     let mut queued = 0;
 
-    for coord in plan.entering {
+    for coord in entering {
         if state.loaded.contains_key(&coord) || state.pending.contains_key(&coord) {
             continue;
         }
@@ -249,16 +281,7 @@ fn stream_ring(
         queued += 1;
     }
 
-    state.center = Some(center);
-    let delta = RingDelta {
-        queued,
-        unloaded,
-        pending: state.pending.len(),
-        cells: state.loaded.len() + state.pending.len(),
-    };
-    log_ring_move(center, delta);
-
-    delta
+    queued
 }
 
 /// Logs one ring move and its queue state.

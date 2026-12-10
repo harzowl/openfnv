@@ -40,6 +40,7 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
 
     let plugins = count_plugins(&config.game_data_dir)?;
     println!("plugins: {plugins}");
+
     let archives = count_archives(&config.game_data_dir)?;
     println!("archives: {archives}");
 
@@ -283,6 +284,7 @@ fn inspect_dds(source: &AssetSource) -> Result<()> {
         first.height,
         image.levels.len()
     );
+
     let second = source.open(&path)?.context("cache miss")?;
 
     if bytes.as_ref() != second.as_ref() {

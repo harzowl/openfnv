@@ -41,6 +41,7 @@ pub(super) fn box_shape(
         let surface = cursor.read_u32()?;
         let _shell = cursor.read_f32()?;
         cursor.skip(CONVEX_UNUSED_BYTES)?;
+
         let extents = cursor.read_vector3()?;
         let _unused = cursor.read_f32()?;
 
@@ -82,6 +83,7 @@ pub(super) fn capsule(
         let surface = scan.read_u32()?;
         let _shell = scan.read_f32()?;
         scan.skip(CONVEX_UNUSED_BYTES)?;
+
         let point_a = scan.read_vector3()?;
         let first_radius = scan.read_f32()?;
         let point_b = scan.read_vector3()?;
@@ -110,6 +112,7 @@ pub(super) fn cylinder(
         let surface = probe.read_u32()?;
         let _shell = probe.read_f32()?;
         probe.skip(CYLINDER_UNUSED_BYTES)?;
+
         let start = read_vector4(probe)?;
         let end = read_vector4(probe)?;
         let radius = probe.read_f32()?;

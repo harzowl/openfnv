@@ -164,6 +164,7 @@ fn official_content_policy_maps_an_out_of_range_top_byte_to_the_plugin() {
     let order = LoadOrder::new(vec![base, gra]).expect("order");
 
     assert!(order.winners().is_err());
+
     let winners = order
         .winners_with(FormIdPolicy::OfficialContent)
         .expect("official policy");

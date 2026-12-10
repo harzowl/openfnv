@@ -84,6 +84,7 @@ fn warns_on_a_bad_footer_root() {
 fn rejects_a_truncated_block_with_an_offset() {
     let mut builder = NifBuilder::new();
     builder.add("NiMysteryBlock", vec![0u8; 32]);
+
     let mut bytes = builder.build(&[]);
     bytes.truncate(bytes.len() - 12);
 

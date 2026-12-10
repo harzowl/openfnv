@@ -27,6 +27,7 @@ fn retail_meshes_and_textures_resolve() {
         let path = AssetPath::parse(&raw).expect("test path should be canonical");
 
         assert!(source.exists(&path), "missing {raw}");
+
         let bytes = source
             .open(&path)
             .expect("open should not fail")

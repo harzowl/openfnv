@@ -70,6 +70,7 @@ fn parses_landscape_layers() {
     btxt.push(2);
     btxt.push(0);
     btxt.extend_from_slice(&0i16.to_le_bytes());
+
     let data = [
         builder::sub(*b"DATA", &3u32.to_le_bytes()),
         builder::sub(*b"VHGT", &[1, 2, 3]),

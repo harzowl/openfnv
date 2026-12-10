@@ -107,6 +107,7 @@ pub(crate) fn material_property(cursor: &mut Cursor<'_>) -> Result<MaterialPrope
 /// Reads the legacy texturing maps needed by the fallback path.
 pub(crate) fn texturing_property(cursor: &mut Cursor<'_>) -> Result<TextureMaps> {
     read_object_net(cursor)?;
+
     let _flags = cursor.read_u16()?;
     let texture_count = cursor.read_u32()?;
 
@@ -280,10 +281,12 @@ pub(crate) fn texture_set(cursor: &mut Cursor<'_>) -> Result<Vec<String>> {
 /// Reads `NiSourceTexture` and resolves its fixed-string file name.
 pub(crate) fn source_texture(cursor: &mut Cursor<'_>, table: &BlockTable) -> Result<String> {
     read_object_net(cursor)?;
+
     let _use_external = cursor.read_u8()?;
     let file_name = cursor.read_string_index()?;
     let _pixel_data = cursor.read_ref()?;
     cursor.skip(FORMAT_PREFS_BYTES)?;
+
     let _is_static = cursor.read_u8()?;
     let _direct_render = cursor.read_u8()?;
     let _persist_render_data = cursor.read_u8()?;
@@ -294,6 +297,7 @@ pub(crate) fn source_texture(cursor: &mut Cursor<'_>, table: &BlockTable) -> Res
 /// Reads `NiAlphaProperty`.
 pub(crate) fn alpha(cursor: &mut Cursor<'_>) -> Result<AlphaState> {
     read_object_net(cursor)?;
+
     let flags = cursor.read_u16()?;
     let threshold = cursor.read_u8()?;
 
@@ -313,6 +317,7 @@ pub(crate) fn alpha(cursor: &mut Cursor<'_>) -> Result<AlphaState> {
 /// Reads `NiStencilProperty`.
 pub(crate) fn stencil(cursor: &mut Cursor<'_>) -> Result<StencilState> {
     read_object_net(cursor)?;
+
     let flags = cursor.read_u16()?;
     let reference = cursor.read_u32()?;
     let mask = cursor.read_u32()?;
@@ -328,6 +333,7 @@ pub(crate) fn stencil(cursor: &mut Cursor<'_>) -> Result<StencilState> {
 /// Reads `NiZBufferProperty`.
 pub(crate) fn zbuffer(cursor: &mut Cursor<'_>) -> Result<DepthState> {
     read_object_net(cursor)?;
+
     let flags = cursor.read_u16()?;
 
     Ok(DepthState {
@@ -342,6 +348,7 @@ pub(crate) fn zbuffer(cursor: &mut Cursor<'_>) -> Result<DepthState> {
 /// Reads `NiSpecularProperty`.
 pub(crate) fn specular(cursor: &mut Cursor<'_>) -> Result<bool> {
     read_object_net(cursor)?;
+
     let flags = cursor.read_u16()?;
 
     Ok(flags & SPECULAR_ENABLED != 0)
@@ -350,6 +357,7 @@ pub(crate) fn specular(cursor: &mut Cursor<'_>) -> Result<bool> {
 /// Reads `NiShadeProperty`.
 pub(crate) fn shade(cursor: &mut Cursor<'_>) -> Result<ShadeMode> {
     read_object_net(cursor)?;
+
     let flags = cursor.read_u16()?;
 
     Ok(if flags & SHADE_SMOOTH != 0 {
