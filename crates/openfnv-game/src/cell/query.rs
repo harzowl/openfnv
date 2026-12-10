@@ -167,6 +167,7 @@ fn visit_cells(
         let Some(cell) = cell(plugin, info.form_id)? else {
             continue;
         };
+
         if !is_exterior(&cell) {
             continue;
         }
@@ -215,11 +216,13 @@ pub(crate) fn cell_records(plugin: &Plugin, cell: FormId) -> Vec<RecordInfo> {
 /// Builds every cell's record list in one pass over the plugin records.
 pub(crate) fn build_cell_records(plugin: &Plugin) -> HashMap<FormId, Vec<RecordInfo>> {
     let mut by_cell: HashMap<FormId, Vec<RecordInfo>> = HashMap::new();
+
     for info in plugin.records() {
         if let Some(cell) = cell_ancestor(plugin.groups(), info.group) {
             by_cell.entry(cell).or_default().push(*info);
         }
     }
+
     by_cell
 }
 
@@ -227,11 +230,13 @@ pub(crate) fn build_cell_records(plugin: &Plugin) -> HashMap<FormId, Vec<RecordI
 fn cell_ancestor(groups: &[Group], mut index: Option<usize>) -> Option<FormId> {
     while let Some(current) = index {
         let group = &groups[current];
+
         if is_cell_child_kind(group.kind)
             && let GroupLabel::FormId { form_id } = group.label
         {
             return Some(form_id);
         }
+
         index = group.parent;
     }
 
@@ -280,9 +285,11 @@ pub(crate) fn load_landscape_textures(
     textures: &mut LandscapeTextures,
 ) -> usize {
     let mut layers = BTreeSet::new();
+
     for layer in landscape.base_textures.iter().map(|layer| layer.texture) {
         layers.insert(layer);
     }
+
     for layer in landscape
         .alpha_layers
         .iter()
@@ -292,6 +299,7 @@ pub(crate) fn load_landscape_textures(
     }
 
     let mut loaded = 0;
+
     for texture in layers {
         if let Some(path) = landscape_texture_path(plugin, order, texture) {
             textures.insert(texture, path);
@@ -346,9 +354,11 @@ fn fallback_cell(plugin: &Plugin) -> Result<Option<LocatedCell>, FormatError> {
     let Some(cell) = cell(plugin, form_id)? else {
         return Ok(None);
     };
+
     if !is_exterior(&cell) {
         return Ok(None);
     }
+
     let Some(grid) = cell.grid else {
         return Ok(None);
     };

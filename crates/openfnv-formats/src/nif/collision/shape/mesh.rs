@@ -232,6 +232,7 @@ fn read_strip_header(reader: &mut Cursor<'_>) -> Result<StripHeader> {
 
     let filter_count = reader.read_u32()? as usize;
     let mut filters = Vec::new();
+
     for _ in 0..filter_count {
         filters.push(reader.read_u32()?);
     }
@@ -260,6 +261,7 @@ fn expand_strips(
             skip(table, warnings, id, SkipReason::MissingReference);
             continue;
         };
+
         if table.type_name(*data) != Some("NiTriStripsData") {
             skip(table, warnings, id, SkipReason::MissingReference);
             continue;
@@ -331,6 +333,7 @@ fn read_half(cursor: &mut Cursor<'_>) -> Result<f32> {
 /// Raises two to an integer power without a dependency.
 fn power_of_two(exponent: i32) -> f32 {
     let mut value = 1.0f32;
+
     for _ in 0..exponent.unsigned_abs() {
         if exponent >= 0 {
             value *= 2.0;

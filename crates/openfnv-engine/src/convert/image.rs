@@ -178,6 +178,7 @@ fn direct_format(image: &DdsImage, use_kind: TextureUse) -> Option<TextureFormat
         image.format,
         DdsFormat::Bc1 | DdsFormat::Bc2 | DdsFormat::Bc3
     );
+
     if compressed && (!image.width.is_multiple_of(4) || !image.height.is_multiple_of(4)) {
         return None;
     }

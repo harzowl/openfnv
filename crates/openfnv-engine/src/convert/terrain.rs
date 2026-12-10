@@ -126,6 +126,7 @@ impl TerrainContext<'_> {
     /// Returns a cached landscape material for a base texture path.
     fn material(&mut self, path: Option<&AssetPath>) -> Handle<StandardMaterial> {
         let key = path.cloned();
+
         if let Some(handle) = self.conversion.terrain_materials.get(&key) {
             return handle.clone();
         }

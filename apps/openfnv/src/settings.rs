@@ -221,24 +221,31 @@ impl SettingsConfig {
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
         let mut warnings = Vec::new();
+
         for key in self.unknown.keys() {
             warnings.push(format!("unknown settings key `{key}`"));
         }
+
         for key in self.display.unknown.keys() {
             warnings.push(format!("unknown display key `{key}`"));
         }
+
         for key in self.audio.unknown.keys() {
             warnings.push(format!("unknown audio key `{key}`"));
         }
+
         for key in self.gameplay.unknown.keys() {
             warnings.push(format!("unknown gameplay key `{key}`"));
         }
+
         for key in self.input.unknown.keys() {
             warnings.push(format!("unknown input key `{key}`"));
         }
+
         for key in self.archives.unknown.keys() {
             warnings.push(format!("unknown archive key `{key}`"));
         }
+
         warnings
     }
 

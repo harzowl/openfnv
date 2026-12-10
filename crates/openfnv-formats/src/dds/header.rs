@@ -113,6 +113,7 @@ impl PixelFormat {
     /// Reads the fixed pixel-format block.
     fn read(reader: &mut HeaderReader<'_>) -> Result<Self, DdsError> {
         let size = reader.u32()?;
+
         if size != PIXEL_FORMAT_BYTES {
             return Err(DdsError::InvalidPixelFormatSize { size });
         }
@@ -170,6 +171,7 @@ impl DdsHeader {
         let mut reader = HeaderReader::new(body, order);
 
         let size = reader.u32()?;
+
         if size != HEADER_STRUCT_BYTES {
             return Err(DdsError::InvalidHeaderSize { size });
         }
@@ -216,6 +218,7 @@ impl DdsHeader {
         }
 
         let limit = max_level_count(self.width, self.height);
+
         if self.mip_count > limit {
             return Err(DdsError::InvalidMipCount {
                 declared: self.mip_count,
@@ -321,6 +324,7 @@ impl<'a> HeaderReader<'a> {
 /// Rejects a header missing a required flag.
 fn validate_flags(flags: u32) -> Result<(), DdsError> {
     let missing = REQUIRED_FLAGS & !flags;
+
     if missing != 0 {
         return Err(DdsError::MissingFlags { flags, missing });
     }
@@ -360,6 +364,7 @@ fn validate_caps2(caps2: u32) -> Result<(), DdsError> {
     }
 
     let faces = caps2 & CUBE_FACE_MASK;
+
     if faces != CUBE_FACE_MASK {
         return Err(DdsError::IncompleteCubeMap { faces });
     }

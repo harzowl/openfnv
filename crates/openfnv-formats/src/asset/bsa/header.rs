@@ -85,6 +85,7 @@ impl BsaHeader {
 /// Reads and validates the fixed header.
 pub(crate) fn read_header(reader: &mut impl Read, path: &Path) -> Result<BsaHeader, AssetError> {
     let signature = read_array::<4>(reader, path)?;
+
     if signature != SIGNATURE {
         return Err(invalid(path, "bad signature"));
     }

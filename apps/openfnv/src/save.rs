@@ -147,6 +147,7 @@ fn encode(state: &SaveState) -> Result<Vec<u8>> {
 
     bytes.extend_from_slice(MAGIC);
     bytes.extend_from_slice(&VERSION.to_le_bytes());
+
     for value in [
         state.position.x,
         state.position.y,
@@ -156,6 +157,7 @@ fn encode(state: &SaveState) -> Result<Vec<u8>> {
     ] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
+
     bytes.extend_from_slice(&worldspace_len.to_le_bytes());
     bytes.extend_from_slice(worldspace);
     bytes.extend_from_slice(&cell_len.to_le_bytes());
@@ -173,6 +175,7 @@ fn decode(bytes: &[u8]) -> Result<SaveState> {
     }
 
     let version = cursor.u32()?;
+
     if version != VERSION {
         bail!("unsupported save version {version}");
     }

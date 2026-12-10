@@ -181,12 +181,14 @@ pub fn audit(data_dir: &Path) -> Result<DataAuditReport> {
         archives: archive_count,
         ..DataAuditReport::default()
     };
+
     if source.archive_count() != archive_count {
         report.failures.push(format!(
             "archives: {} of {archive_count} readable",
             source.archive_count()
         ));
     }
+
     audit_assets(&source, &mut report);
     let mut signatures = BTreeSet::new();
     audit_plugins(plugin_paths, &mut report, &mut signatures);
@@ -222,11 +224,14 @@ fn audit_plugins(
         for info in plugin.records() {
             plugin_signatures.insert(info.signature);
             signatures.insert(info.signature);
+
             if info.signature == Signature::GMST {
                 gmst_records += 1;
             }
+
             count_signature(info.signature, &mut content);
         }
+
         report.gmst_records += gmst_records;
         add_coverage(&mut report.content, content);
         report.plugins.push(PluginAudit {
@@ -294,15 +299,19 @@ fn count_signature(signature: Signature, content: &mut ContentCoverage) {
     if COMBAT_SIGNATURES.contains(&signature) {
         content.combat += 1;
     }
+
     if ITEM_SIGNATURES.contains(&signature) {
         content.items += 1;
     }
+
     if QUEST_SIGNATURES.contains(&signature) {
         content.quests += 1;
     }
+
     if signature == Signature::SCPT {
         content.scripts += 1;
     }
+
     if AUDIO_SIGNATURES.contains(&signature) {
         content.audio += 1;
     }
@@ -346,6 +355,7 @@ fn find_base_master(data_dir: &Path) -> Result<PathBuf> {
 
     for entry in entries {
         let path = entry?.path();
+
         if is_file_named(&path, BASE_MASTER) {
             return Ok(path);
         }
@@ -376,6 +386,7 @@ fn find_files(data_dir: &Path, matches: impl Fn(&Path) -> bool) -> Result<Vec<Pa
 
     for entry in entries {
         let path = entry?.path();
+
         if path.is_file() && matches(&path) {
             files.push(path);
         }

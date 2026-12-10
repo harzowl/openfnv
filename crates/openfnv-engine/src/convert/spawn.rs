@@ -48,6 +48,7 @@ fn spawn_entity(
     }
 
     let id = entity.id();
+
     for child in &node.children {
         spawn_entity(commands, child, placement, Some(id));
     }

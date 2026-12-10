@@ -87,6 +87,7 @@ fn nif_collision_builds_one_collider_per_shape() {
     assert_eq!(physics.world.bodies.len(), 7);
 
     let mut counts = ShapeCounts::default();
+
     for handle in handles {
         let collider = &physics.world.colliders[handle];
         counts.record(collider.shape());

@@ -58,14 +58,18 @@ pub fn inventory(source: &AssetSource, data_dir: &Path) -> Result<Inventory> {
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
+
         if !(name.ends_with(".esm") || name.ends_with(".esp")) {
             continue;
         }
+
         if name.to_ascii_lowercase().ends_with("_lang.esp") {
             language_plugins += 1;
         }
+
         let bytes = std::fs::read(&path)?;
         let plugin = Plugin::open(name, bytes)?;
+
         if plugin.header().flags.is_localized() {
             localized_plugins += 1;
         }

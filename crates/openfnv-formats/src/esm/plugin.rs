@@ -240,14 +240,17 @@ impl Plugin {
 /// Parses the first `TES4` record and returns the header and the index start.
 fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
     let signature = bytes::signature(bytes, 0)?;
+
     if signature != Signature::TES4 {
         return Err(FormatError::MissingHeader { signature });
     }
 
     let flags = RecordFlags::from_raw(bytes::u32_le(bytes, FLAGS_OFFSET)?);
+
     if flags.is_compressed() {
         return Err(FormatError::CompressedHeader);
     }
+
     if flags.is_localized() {
         return Err(FormatError::UnsupportedLocalized);
     }
@@ -335,6 +338,7 @@ fn index_group(
     }
 
     let size = bytes::u32_le(bytes, offset + SIZE_OFFSET)?;
+
     if size < HEADER_SIZE as u32 {
         return Err(FormatError::GroupTooSmall { offset, size });
     }

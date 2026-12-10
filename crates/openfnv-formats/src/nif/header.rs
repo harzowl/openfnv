@@ -92,12 +92,14 @@ impl HeaderPrefix {
     /// Reads and validates the header through the type-name count.
     pub(crate) fn parse(cursor: &mut Cursor<'_>) -> Result<Self> {
         let line = cursor.read_line()?;
+
         if !line.contains(HEADER_TEXT) {
             return Err(NifError::InvalidHeaderLine { offset: 0 });
         }
 
         let version_offset = cursor.position();
         let version = cursor.read_u32()?;
+
         if version != SUPPORTED_VERSION {
             return Err(NifError::UnsupportedVersion {
                 version,
@@ -107,6 +109,7 @@ impl HeaderPrefix {
 
         let endian_offset = cursor.position();
         let endian = cursor.read_u8()?;
+
         if endian != LITTLE_ENDIAN {
             return Err(NifError::UnsupportedEndian {
                 endian,
@@ -116,6 +119,7 @@ impl HeaderPrefix {
 
         let user_offset = cursor.position();
         let user_version = cursor.read_u32()?;
+
         if user_version != FALLOUT_USER_VERSION {
             return Err(NifError::UnsupportedUserVersion {
                 version: user_version,
@@ -127,6 +131,7 @@ impl HeaderPrefix {
 
         let bs_offset = cursor.position();
         let bs_version = cursor.read_u32()?;
+
         if !(MIN_BS_VERSION..=MAX_BS_VERSION).contains(&bs_version) {
             return Err(NifError::UnsupportedBsVersion {
                 version: bs_version,

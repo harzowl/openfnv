@@ -178,6 +178,7 @@ impl LoadOrder {
     /// Builds the winning definition for every record FormID under a policy.
     pub fn winners_with(&self, policy: FormIdPolicy) -> Result<WinnerMap> {
         let mut winners = WinnerMap::default();
+
         for (plugin_index, plugin) in self.plugins.iter().enumerate() {
             for info in plugin.records() {
                 let form_id = match self.resolve(plugin, info.form_id) {

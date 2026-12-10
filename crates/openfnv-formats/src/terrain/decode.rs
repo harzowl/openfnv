@@ -168,6 +168,7 @@ fn decode_weight(entry: &[u8]) -> Result<VertexWeight> {
         entry[WEIGHT_POSITION_OFFSET],
         entry[WEIGHT_POSITION_OFFSET + 1],
     ]);
+
     if usize::from(position) >= QUADRANT_SAMPLE_COUNT {
         return Err(TerrainError::InvalidWeightPosition {
             position,

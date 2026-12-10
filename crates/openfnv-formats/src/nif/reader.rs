@@ -83,6 +83,7 @@ impl<'a> Cursor<'a> {
     /// Reads the nine floats of a rotation matrix in file order.
     pub(crate) fn read_matrix3(&mut self) -> Result<Matrix3> {
         let mut values = [0.0; 9];
+
         for value in &mut values {
             *value = self.read_f32()?;
         }
@@ -102,6 +103,7 @@ impl<'a> Cursor<'a> {
     /// Reads a block reference, mapping the null sentinel to `None`.
     pub(crate) fn read_ref(&mut self) -> Result<Option<BlockId>> {
         let raw = self.read_u32()?;
+
         if raw == NULL_BLOCK_RAW {
             Ok(None)
         } else {
@@ -112,6 +114,7 @@ impl<'a> Cursor<'a> {
     /// Reads a fixed-string table index, mapping the null sentinel to `None`.
     pub(crate) fn read_string_index(&mut self) -> Result<Option<u32>> {
         let raw = self.read_u32()?;
+
         if raw == NULL_BLOCK_RAW {
             Ok(None)
         } else {

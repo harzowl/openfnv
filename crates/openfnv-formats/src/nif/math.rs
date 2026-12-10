@@ -81,6 +81,7 @@ impl Vector3 {
     #[must_use]
     pub fn normalized(self) -> Self {
         let length = self.length();
+
         if length > f32::EPSILON {
             self.multiply_scalar(1.0 / length)
         } else {

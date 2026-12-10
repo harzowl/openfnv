@@ -74,6 +74,7 @@ pub(super) fn spawn_terrain(
     parent: Entity,
 ) -> Option<ColliderHandle> {
     let collider = output.physics.add_terrain(terrain, coord.origin());
+
     if collider.is_none() {
         warn!("terrain has no height data for collision");
     }

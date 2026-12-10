@@ -108,6 +108,7 @@ fn decodes_and_normalises_signed_normals() {
 /// Builds a plugin with `VHGT` and optional `VNML`.
 fn decode(base: f32, deltas: &[i8], normals: Option<&[i8]>) -> Terrain {
     let mut subrecords = vec![builder::sub(*b"VHGT", &builder::vhgt(base, deltas))];
+
     if let Some(normals) = normals {
         subrecords.push(builder::sub(*b"VNML", &builder::signed_bytes(normals)));
     }

@@ -330,15 +330,19 @@ fn archive_flags(spec: &ArchiveSpec) -> u32 {
     if spec.folder_names {
         flags |= FLAG_FOLDER_NAMES;
     }
+
     if spec.file_names {
         flags |= FLAG_FILE_NAMES;
     }
+
     if spec.compress_default {
         flags |= FLAG_COMPRESSED;
     }
+
     if spec.embedded_names {
         flags |= FLAG_EMBEDDED_NAMES;
     }
+
     if spec.xbox {
         flags |= FLAG_XBOX;
     }
