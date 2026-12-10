@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Phase 2 decisions, 2026-12-09.
+Accepted. Phase 2 decisions, 2026-12-09. Amended by ADR 0012 for substitute tolerance and the Bink decoder.
 
 ## Context
 
