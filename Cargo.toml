@@ -5,6 +5,7 @@ members = [
     "crates/openfnv-engine",
     "crates/openfnv-formats",
     "crates/openfnv-game",
+    "crates/openfnv-parity",
     "xtask",
 ]
 
@@ -56,6 +57,7 @@ proc-macro2 = { version = "1.0", features = ["span-locations"] }
 quote = "1.0"
 rapier3d = "0.36.1"
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 syn = { version = "2.0", features = ["full"] }
 thiserror = "2.0"
 toml = "0.8"
