@@ -2,9 +2,11 @@
 
 use bevy::prelude::Vec3;
 use openfnv_engine::to_bevy;
+use openfnv_formats::esm::{LoadOrder, Plugin, Record, RecordInfo, Signature};
 use openfnv_formats::nif::Vector3 as NifVector3;
 use openfnv_formats::terrain::{GRID_SIDE, GridPoint, Terrain};
 
+use super::query;
 use super::target::CellCoord;
 use crate::{MovementConfig, PlayerSpawn};
 
@@ -26,16 +28,67 @@ pub(crate) fn place_spawn(
     spawn.position = spawn_position(coord, ground, movement);
 }
 
-/// Writes the player spawn at the centre of an interior cell.
+/// Writes the player spawn at an interior marker, or at the cell origin.
 ///
-/// Interior references are placed around the cell origin. The capsule starts
-/// with its bottom on the origin plane and settles onto the floor collider.
-pub(crate) fn place_interior_spawn(spawn: &mut PlayerSpawn, movement: &MovementConfig) {
-    spawn.position = Vec3::new(
-        0.0,
-        movement.capsule_radius + movement.capsule_half_height,
-        0.0,
-    );
+/// Interior cells place their references at arbitrary offsets. A configured
+/// target spawns at the cell's `XMarkerHeading` or `XMarker` when one exists,
+/// which is the anchor the console uses for a teleport.
+pub(crate) fn place_interior_spawn(
+    spawn: &mut PlayerSpawn,
+    movement: &MovementConfig,
+    marker: Option<Vec3>,
+) {
+    let base = marker.unwrap_or(Vec3::ZERO);
+    spawn.position = base + Vec3::Y * (movement.capsule_radius + movement.capsule_half_height);
+}
+
+/// Finds the first interior spawn marker in a cell's reference list.
+pub(crate) fn interior_marker(
+    plugin: &Plugin,
+    order: &LoadOrder,
+    records: &[RecordInfo],
+) -> Option<Vec3> {
+    let mut fallback = None;
+
+    for info in records
+        .iter()
+        .filter(|info| info.signature == Signature::REFR)
+    {
+        let Some(reference) = query::parse_reference(plugin, info) else {
+            continue;
+        };
+        let Some(base) = reference.base else {
+            continue;
+        };
+        let Some(placement) = reference.placement else {
+            continue;
+        };
+        let Some((base_plugin, base_id)) = query::resolve_record(order, plugin, base) else {
+            continue;
+        };
+        let record = match base_plugin.record(base_id) {
+            Ok(Some(record)) => record,
+            _ => continue,
+        };
+        let editor_id = match &record {
+            Record::Static { static_record } => static_record.editor_id.as_deref(),
+            Record::MovableStatic { movable_static } => movable_static.editor_id.as_deref(),
+            _ => None,
+        };
+        let position = to_bevy(NifVector3::new(
+            placement.position.x,
+            placement.position.y,
+            placement.position.z,
+        ));
+
+        match editor_id {
+            Some("XMarkerHeading") => return Some(position),
+            Some("XMarker") => fallback = fallback.or(Some(position)),
+            _ => {}
+        }
+    }
+
+    fallback
 }
 
 /// Returns the terrain height at the sample nearest the cell centre.
