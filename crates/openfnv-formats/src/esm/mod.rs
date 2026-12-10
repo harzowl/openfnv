@@ -26,10 +26,11 @@ pub use group::{Group, GroupKind, GroupLabel};
 pub use load_order::{FormIdPolicy, LoadOrder, ResolvedFormId, Winner, WinnerMap};
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
-    Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeAlphaLayer,
-    LandscapeData, LandscapeLayer, LandscapeTexture, MovableStatic, ObjectBounds,
-    PARENT_USE_WATER_DATA, Record, Reference, ReferencePlacement, ReferenceTeleport, Static,
-    StaticCollection, StaticCollectionPart, TextureSet, Vector3, WRLD_NO_LOD_WATER, WaterColor,
-    WaterType, Worldspace,
+    Cell, CellGrid, Climate, ClimateTiming, ClimateWeather, CollectionPartPlacement, EnableParent,
+    Global, Landscape, LandscapeAlphaLayer, LandscapeData, LandscapeLayer, LandscapeTexture,
+    MovableStatic, ObjectBounds, PARENT_USE_WATER_DATA, Record, Reference, ReferencePlacement,
+    ReferenceTeleport, Static, StaticCollection, StaticCollectionPart, TextureSet, Vector3,
+    WRLD_NO_LOD_WATER, WaterColor, WaterType, Weather, WeatherColor, WeatherColors, WeatherFog,
+    WeatherTime, Worldspace,
 };
 pub use signature::{RecordFlags, Signature};

@@ -6,7 +6,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
     AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
-    RenderPlaceholder,
+    RenderPlaceholder, SkyWeather,
 };
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
@@ -19,6 +19,7 @@ mod ring;
 mod stream;
 mod terrain;
 mod water;
+mod weather;
 
 use cell::{CellRecordCache, PersistentRefs, load_cell};
 use model::{CellCounts, NifCache};
@@ -42,6 +43,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<NifCache>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
+            .init_resource::<SkyWeather>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
@@ -150,6 +152,7 @@ fn load_target_cell(
     input: CellInput,
     mut output: CellOutput,
     mut assets: AssetWorld,
+    mut sky: ResMut<SkyWeather>,
 ) {
     let Some(sources) = ring_sources(&input) else {
         warn!("cell loader needs a plugin load order and an asset source");
@@ -159,6 +162,8 @@ fn load_target_cell(
         return;
     };
     let worldspace = target_worldspace(sources.plugin, &input.target);
+    weather::apply_for_cell(&sources, &cell, worldspace.as_ref(), &mut sky);
+
     let index = cell_index(sources.plugin, worldspace.as_ref());
     output.records.build(sources.plugin);
 
@@ -167,26 +172,15 @@ fn load_target_cell(
         space: Some(cell.space),
         ..CellRingState::default()
     };
-    let (target_terrain, target_counts, ring) = if cell.space.is_interior() {
-        load_interior(
-            &mut commands,
-            &sources,
-            &cell,
-            &mut output,
-            &mut assets,
-            &mut state,
-        )
-    } else {
-        load_ring(
-            &mut commands,
-            &sources,
-            &cell,
-            worldspace.as_ref(),
-            &mut output,
-            &mut assets,
-            &mut state,
-        )
-    };
+    let (target_terrain, target_counts, ring) = load_dispatch(
+        &mut commands,
+        &sources,
+        &cell,
+        worldspace.as_ref(),
+        &mut output,
+        &mut assets,
+        &mut state,
+    );
     commands.insert_resource(state);
     info!(
         textures = output.textures.len(),
@@ -203,6 +197,23 @@ fn load_target_cell(
         ring,
         marker,
     );
+}
+
+/// Loads the target as an interior cell or an exterior ring.
+fn load_dispatch(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    located: &query::LocatedCell,
+    space: Option<&Worldspace>,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    state: &mut CellRingState,
+) -> (Option<Terrain>, CellCounts, RingCounts) {
+    if located.space.is_interior() {
+        load_interior(commands, sources, located, output, assets, state)
+    } else {
+        load_ring(commands, sources, located, space, output, assets, state)
+    }
 }
 
 /// Returns an interior cell's spawn marker, if it has one.
@@ -427,4 +438,14 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
     };
 
     commands.insert_resource(CellOverlay { label: Some(label) });
+}
+
+/// Opens the retail base master when the data directory is configured.
+#[cfg(test)]
+fn retail_order() -> Option<LoadOrder> {
+    let directory = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
+    let bytes = std::fs::read(std::path::PathBuf::from(directory).join("FalloutNV.esm")).ok()?;
+    let plugin = EsmPlugin::open("FalloutNV.esm", bytes).ok()?;
+
+    LoadOrder::new(vec![plugin]).ok()
 }

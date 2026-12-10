@@ -2,19 +2,18 @@
 
 use crate::FormId;
 
-use super::super::error::Result;
-use super::super::game_string::GameString;
 use super::super::signature::{RecordFlags, Signature};
 use super::super::subrecords::RawSubrecord;
+use super::super::{error::Result, game_string::GameString};
 use super::fields::FieldSet;
 use super::types::*;
 use super::water::{PlaceableWater, WaterColor, WaterType};
 
 /// The fields plus the header values shared by every typed record.
 pub(super) struct RecordData<'a> {
-    fields: FieldSet<'a>,
-    form_id: FormId,
-    flags: RecordFlags,
+    pub(super) fields: FieldSet<'a>,
+    pub(super) form_id: FormId,
+    pub(super) flags: RecordFlags,
 }
 
 impl<'a> RecordData<'a> {
@@ -60,6 +59,7 @@ impl<'a> RecordData<'a> {
                 .transpose()?,
             default_land_height,
             default_water_height,
+            climate: self.fields.form_id(Signature::CNAM)?,
         })
     }
 
@@ -280,7 +280,7 @@ impl<'a> RecordData<'a> {
     }
 
     /// Returns the editor identifier when present.
-    fn editor_id(&self) -> Option<GameString> {
+    pub(super) fn editor_id(&self) -> Option<GameString> {
         self.fields.string(Signature::EDID)
     }
 
@@ -359,11 +359,13 @@ fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
 
 /// Reads one RGBA colour from a water visual-data field.
 fn water_color(field: &RawSubrecord<'_>, offset: usize) -> Result<WaterColor> {
+    let [red, green, blue, alpha] = field.rgba_at(offset)?;
+
     Ok(WaterColor {
-        red: field.u8_at(offset)?,
-        green: field.u8_at(offset + 1)?,
-        blue: field.u8_at(offset + 2)?,
-        alpha: field.u8_at(offset + 3)?,
+        red,
+        green,
+        blue,
+        alpha,
     })
 }
 

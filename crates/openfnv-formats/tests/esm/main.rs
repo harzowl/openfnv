@@ -4,6 +4,7 @@ mod container;
 mod load_order;
 mod robustness;
 mod typed;
+mod weather;
 
 #[path = "../support/mod.rs"]
 mod support;

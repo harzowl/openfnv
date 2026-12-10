@@ -4,6 +4,7 @@ mod fields;
 mod parse;
 mod types;
 mod water;
+mod weather;
 
 use crate::FormId;
 
@@ -14,6 +15,7 @@ use parse::RecordData;
 
 pub use types::*;
 pub use water::*;
+pub use weather::*;
 
 /// A parsed record from the slice.
 #[derive(Debug, Clone, PartialEq)]
@@ -89,6 +91,24 @@ pub enum Record {
         /// The parsed placeable water.
         placeable_water: PlaceableWater,
     },
+
+    /// A `WTHR` weather record.
+    Weather {
+        /// The parsed weather.
+        weather: Weather,
+    },
+
+    /// A `CLMT` climate record.
+    Climate {
+        /// The parsed climate.
+        climate: Climate,
+    },
+
+    /// A `GLOB` game-setting record.
+    Global {
+        /// The parsed global.
+        global: Global,
+    },
 }
 
 /// Returns whether a signature is a model-bearing base with no richer parser.
@@ -155,6 +175,15 @@ pub(super) fn parse(
         },
         Signature::PWAT => Record::PlaceableWater {
             placeable_water: data.placeable_water()?,
+        },
+        Signature::WTHR => Record::Weather {
+            weather: data.weather()?,
+        },
+        Signature::CLMT => Record::Climate {
+            climate: data.climate()?,
+        },
+        Signature::GLOB => Record::Global {
+            global: data.global()?,
         },
         _ => return Ok(None),
     };

@@ -183,6 +183,12 @@ impl Signature {
     /// A weather record.
     pub const WTHR: Self = Self::new(*b"WTHR");
 
+    /// A climate record.
+    pub const CLMT: Self = Self::new(*b"CLMT");
+
+    /// A game-setting record.
+    pub const GLOB: Self = Self::new(*b"GLOB");
+
     /// The editor identifier subrecord.
     pub const EDID: Self = Self::new(*b"EDID");
 
@@ -231,8 +237,17 @@ impl Signature {
     /// The water opacity subrecord.
     pub const ANAM: Self = Self::new(*b"ANAM");
 
-    /// The water flags subrecord.
+    /// The water flags or weather fog-distance subrecord.
     pub const FNAM: Self = Self::new(*b"FNAM");
+
+    /// The weather time-of-day colours subrecord.
+    pub const NAM0: Self = Self::new(*b"NAM0");
+
+    /// The climate weather-list subrecord.
+    pub const WLST: Self = Self::new(*b"WLST");
+
+    /// The game-setting float value subrecord.
+    pub const FLTV: Self = Self::new(*b"FLTV");
 
     /// The water noise-map subrecord.
     pub const NNAM: Self = Self::new(*b"NNAM");
