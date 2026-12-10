@@ -466,14 +466,17 @@ fn require_sha256(field: &'static str, value: &str) -> Result<(), SchemaError> {
 }
 
 fn require_relative_path(field: &'static str, path: &str) -> Result<(), SchemaError> {
-    if path.is_empty()
-        || path.starts_with('/')
-        || path.starts_with('\\')
-        || path.contains(':')
-        || path.split(['/', '\\']).any(|part| part == "..")
-    {
+    if !is_relative_path(path) {
         return Err(SchemaError::Path { field });
     }
 
     Ok(())
+}
+
+pub(crate) fn is_relative_path(path: &str) -> bool {
+    !path.is_empty()
+        && !path.starts_with('/')
+        && !path.starts_with('\\')
+        && !path.contains(':')
+        && !path.split(['/', '\\']).any(|part| part == "..")
 }

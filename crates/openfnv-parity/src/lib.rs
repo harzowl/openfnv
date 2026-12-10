@@ -9,10 +9,12 @@
 
 mod compare;
 mod envelope;
+mod evidence;
 mod model;
 
 pub use compare::{Difference, compare_exact};
 pub use envelope::{EventEnvelope, StateEnvelope};
+pub use evidence::{EvidenceError, EvidenceFile, EvidenceStore, RunRecord};
 pub use model::{
     BuildInfo, Capture, DeterminismLane, FileHash, KnownDifference, Layer, Manifest, OracleClass,
     Outcome, PluginHash, Scenario, ScenarioStep, SchemaError, Side, Tolerance,
