@@ -143,14 +143,10 @@ pub(super) fn stream_cell_ring(
     let Some(plugin) = order.order.plugins().first() else {
         return;
     };
-    let sources = LoadSources {
-        plugin,
-        order: &order.order,
-        source: source.source.as_ref(),
-    };
+    let sources = LoadSources::new(plugin, &order.order, source.source.as_ref());
+    let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
 
     if state.center != Some(center) {
-        let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
         let index = state.cells.clone();
         stream_ring(
             &mut commands,
@@ -164,11 +160,12 @@ pub(super) fn stream_cell_ring(
     }
 
     pump_if_pending(
+        &mut output,
+        &mut assets,
         &mut commands,
         &sources,
         &mut state,
-        &mut output,
-        &mut assets,
+        worldspace.as_ref(),
     );
 
     update_overlay(overlay.as_deref_mut(), &state, center);
@@ -312,17 +309,17 @@ fn log_ring_move(center: CellCoord, delta: RingDelta) {
     );
 }
 
-/// Advances queued cells until the frame budget is used.
-#[tracing::instrument(level = "debug", skip_all)]
+/// Advances queued cells when the ring has pending work.
 fn pump_if_pending(
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     state: &mut CellRingState,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
+    worldspace: Option<&Worldspace>,
 ) {
     if !state.pending.is_empty() {
-        pump_pending(commands, sources, state, output, assets);
+        pump_pending(commands, sources, state, worldspace, output, assets);
     }
 }
 
@@ -330,6 +327,7 @@ fn pump_pending(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     state: &mut CellRingState,
+    worldspace: Option<&Worldspace>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
 ) {
@@ -345,8 +343,15 @@ fn pump_pending(
         };
         let mut cell = match pending {
             PendingCell::Waiting { cell } => {
-                let (_, cell) =
-                    prepare_cell(commands, sources, &cell, persistent_root, output, assets);
+                let (_, cell) = prepare_cell(
+                    commands,
+                    sources,
+                    &cell,
+                    worldspace,
+                    persistent_root,
+                    output,
+                    assets,
+                );
                 cell
             }
             PendingCell::Spawning { cell } => cell,
