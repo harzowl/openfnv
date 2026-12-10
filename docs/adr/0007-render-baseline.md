@@ -27,4 +27,4 @@ One camera and one look keep the slice comparable across runs. Snapshots are det
 ## Amendments
 
 - Phase 7 weather/sky replaced the flat `ClearColor` with `WTHR`-driven sky, fog, ambient and sunlight palettes (#321). The P7-T9 sky uses a per-pixel three-colour gradient.
-- Phase 7 distant terrain raised the camera far plane to 150,000 and the sky-dome radius to 140,000 so level-4 terrain chunks can reach the horizon (#300). High-priority object LOD blocks get their matching level-4 terrain chunks so they are not left floating; full-detail and near LOD are separated by a provisional 8-unit lowering described in [World](../parity/world.md#distant-terrain-and-lod).
+- Phase 7 distant terrain raised the camera far plane to 300,000 and the sky-dome radius to 280,000 so the 250,000-unit terrain quadtree is not clipped (#300). Terrain chunks hang skirts on every open edge and crossfade over one second when their level changes; full-detail and LOD are separated by a provisional 8-unit lowering described in [World](../parity/world.md#distant-terrain-and-lod).
