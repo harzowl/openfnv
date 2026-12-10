@@ -103,6 +103,7 @@ fn quadrants_start_on_the_shared_edges() {
     ];
 
     assert_eq!(quadrants.len(), QUADRANT_COUNT);
+
     for (quadrant, (start, origin)) in quadrants.into_iter().zip(expected) {
         assert_eq!(quadrant.start(), start);
         assert_eq!(quadrant.local_origin(), origin);

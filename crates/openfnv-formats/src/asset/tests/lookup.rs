@@ -17,6 +17,7 @@ fn archive_path(temp: &TempDir, name: &str) -> PathBuf {
 
 fn write_loose(temp: &TempDir, relative: &str, data: &[u8]) {
     let path = temp.path().join(relative);
+
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).expect("create loose directory");
     }

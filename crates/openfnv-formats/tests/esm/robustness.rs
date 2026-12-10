@@ -27,9 +27,11 @@ fn mutated_plugins_do_not_panic() {
     for _ in 0..300 {
         let mut bytes = base.clone();
         let index = next(&mut state) as usize % bytes.len();
+
         if let Some(byte) = bytes.get_mut(index) {
             *byte ^= (next(&mut state) & 0xFF) as u8;
         }
+
         let _ = Plugin::open("Fuzz.esp", bytes);
     }
 }

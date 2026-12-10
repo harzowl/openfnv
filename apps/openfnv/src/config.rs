@@ -117,6 +117,7 @@ fn read_file(flag: Option<PathBuf>) -> Result<(Option<FileConfig>, Option<PathBu
     let Some(path) = path else {
         return Ok((None, None));
     };
+
     if !path.exists() {
         return Ok((None, None));
     }
@@ -155,6 +156,7 @@ fn default_config_file_from(
                 .join(CONFIG_FILE_NAME)
         });
     }
+
     if let Some(xdg) = xdg_config_home.filter(|value| !value.is_empty()) {
         return Some(
             PathBuf::from(xdg)
@@ -162,6 +164,7 @@ fn default_config_file_from(
                 .join(CONFIG_FILE_NAME),
         );
     }
+
     home.filter(|value| !value.is_empty()).map(|home| {
         PathBuf::from(home)
             .join(".config")
@@ -216,9 +219,11 @@ fn pick(
     if let Some(path) = flag {
         return (path, ConfigSource::Flag);
     }
+
     if let Some(path) = environment {
         return (path, ConfigSource::Environment);
     }
+
     if let Some(path) = file {
         return (path, ConfigSource::File);
     }
@@ -259,6 +264,7 @@ fn data_dir_from(
         if let Some(xdg) = xdg_data_home {
             return PathBuf::from(xdg).join(APP_DIRECTORY);
         }
+
         if let Some(home) = home {
             return PathBuf::from(home)
                 .join(".local")

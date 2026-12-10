@@ -125,6 +125,7 @@ fn read_colors(cursor: &mut Cursor<'_>, count: usize, present: bool) -> Result<V
     }
 
     let mut colors = Vec::with_capacity(count);
+
     for _ in 0..count {
         colors.push(cursor.read_color()?);
     }
@@ -139,6 +140,7 @@ fn read_uvs(cursor: &mut Cursor<'_>, count: usize, data_flags: u16) -> Result<Ve
     }
 
     let mut uvs = Vec::with_capacity(count);
+
     for _ in 0..count {
         uvs.push(cursor.read_vector2()?);
     }
@@ -149,6 +151,7 @@ fn read_uvs(cursor: &mut Cursor<'_>, count: usize, data_flags: u16) -> Result<Ve
 /// Reads a vector array.
 fn read_vectors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Vector3>> {
     let mut vectors = Vec::with_capacity(count);
+
     for _ in 0..count {
         vectors.push(cursor.read_vector3()?);
     }
@@ -201,6 +204,7 @@ fn read_strip_list(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u
 /// Reads raw 16-bit vertex points.
 fn read_points(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<u16>> {
     let mut points = Vec::with_capacity(count);
+
     for _ in 0..count {
         points.push(cursor.read_u16()?);
     }
@@ -256,6 +260,7 @@ fn append_triangle(
     }
 
     let vertices = [first, second, third];
+
     if vertices
         .iter()
         .any(|vertex| usize::from(*vertex) >= vertex_count)

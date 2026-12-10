@@ -64,6 +64,7 @@ fn accepts_a_damaged_adler_checksum() {
     let form_id = 0x0030_0000;
     let uncompressed = builder::sub(*b"MODL", b"meshes\\rock.nif\0");
     let mut data = builder::compressed_data(&uncompressed);
+
     if let Some(last) = data.last_mut() {
         *last ^= 0xFF;
     }

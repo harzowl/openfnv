@@ -238,11 +238,13 @@ impl AssetSource {
         out: &mut BTreeSet<AssetPath>,
     ) -> Result<(), AssetError> {
         let root = self.data_dir.join(dir.to_path_buf());
+
         if !root.is_dir() {
             return Ok(());
         }
 
         let mut pending = vec![root];
+
         while let Some(current) = pending.pop() {
             for entry in std::fs::read_dir(&current).map_err(|source| io_error(&current, source))? {
                 let entry = entry.map_err(|source| io_error(&current, source))?;
@@ -255,6 +257,7 @@ impl AssetSource {
                         continue;
                     };
                     let canonical = relative.to_string_lossy().replace('\\', "/");
+
                     if let Ok(asset) = AssetPath::parse(&canonical) {
                         out.insert(asset);
                     }
@@ -332,6 +335,7 @@ impl AssetSource {
             };
 
             let candidate = format!("{}\\{name}", dir.as_str());
+
             if let Ok(path) = AssetPath::parse(&candidate) {
                 out.insert(path);
             }

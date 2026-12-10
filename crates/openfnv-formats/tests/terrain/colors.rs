@@ -50,6 +50,7 @@ fn color_data_is_gated_by_its_flag() {
 fn decode(color_flag: u32, colors: Option<&[u8]>) -> Terrain {
     let heights = builder::sub(*b"VHGT", &builder::vhgt(0.0, &[0; SAMPLE_COUNT]));
     let mut subrecords = vec![heights];
+
     if let Some(colors) = colors {
         subrecords.push(builder::sub(*b"VCLR", colors));
     }

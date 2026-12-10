@@ -272,6 +272,7 @@ fn is_under(path: &AssetPath, dir: &AssetPath) -> bool {
         if &parent == dir {
             return true;
         }
+
         current = parent.parent();
     }
 

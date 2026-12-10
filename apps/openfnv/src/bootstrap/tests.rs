@@ -59,6 +59,7 @@ fn signatures_are_counted_in_their_coverage_areas() {
 #[test]
 fn find_plugins_is_case_insensitive_and_sorted() {
     let directory = TempDir::new("plugins");
+
     for name in ["b.ESP", "A.esm", "notes.txt", "archive.bsa"] {
         std::fs::write(directory.path.join(name), b"").expect("write test file");
     }

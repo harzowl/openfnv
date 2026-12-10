@@ -171,6 +171,7 @@ fn read_folder_name(
     // folder name. Retail archives also use a zero byte for a root-level
     // folder; the header still counts its terminator, so accept it as empty.
     let size = u32::from(read_u8(reader, path)?);
+
     if size == 0 {
         return Ok(Some(String::new()));
     }

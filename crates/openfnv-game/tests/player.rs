@@ -58,6 +58,7 @@ fn movement_config_drives_walk_and_run_speed() {
 
     let start = player(&mut app).position.x;
     set_intent(&mut app, Vec2::X, false);
+
     for _ in 0..SPEED_TICKS {
         tick(&mut app);
     }
@@ -68,6 +69,7 @@ fn movement_config_drives_walk_and_run_speed() {
 
     let run_start = player(&mut app).position.x;
     set_intent(&mut app, Vec2::X, true);
+
     for _ in 0..SPEED_TICKS {
         tick(&mut app);
     }
@@ -92,10 +94,12 @@ fn player_jumps_and_lands_on_flat_ground() {
 
     let mut peak = lifted.position.y;
     let mut landed = lifted;
+
     for _ in 0..JUMP_TICKS {
         tick(&mut app);
         landed = player(&mut app);
         peak = peak.max(landed.position.y);
+
         if landed.grounded {
             break;
         }
@@ -153,6 +157,7 @@ fn app_with(config: MovementConfig, spawn: Vec3) -> App {
     }
 
     app.update();
+
     for _ in 0..SETTLE_TICKS {
         tick(&mut app);
     }

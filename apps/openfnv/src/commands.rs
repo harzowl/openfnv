@@ -42,6 +42,7 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
     println!("plugins: {plugins}");
     let archives = count_archives(&config.game_data_dir)?;
     println!("archives: {archives}");
+
     if full {
         println!(
             "plugin set hash: {}",
@@ -205,6 +206,7 @@ pub fn asset(config: RuntimeConfig, command: crate::cli::AssetCommand) -> Result
                 eprintln!("asset inspect requires --sample");
                 return Ok(ExitCode::FAILURE);
             }
+
             let data = bootstrap::open(
                 &config.game_data_dir,
                 config.settings.archives.loose_override,
@@ -226,6 +228,7 @@ fn inspect_nif(source: &AssetSource) -> Result<()> {
         .take(500)
         .collect();
     let mut sample = None;
+
     for path in paths {
         let bytes = source
             .open(&path)?
@@ -238,14 +241,17 @@ fn inspect_nif(source: &AssetSource) -> Result<()> {
             nif.scene().shapes.len(),
             bodies,
         );
+
         if sample.is_none() {
             sample = Some(entry.clone());
         }
+
         if bodies > 0 {
             sample = Some(entry);
             break;
         }
     }
+
     if let Some((name, nodes, shapes, bodies)) = sample {
         println!("nif {name}: nodes={nodes} shapes={shapes} collision_shapes={bodies}");
     } else {
@@ -278,6 +284,7 @@ fn inspect_dds(source: &AssetSource) -> Result<()> {
         image.levels.len()
     );
     let second = source.open(&path)?.context("cache miss")?;
+
     if bytes.as_ref() != second.as_ref() {
         bail!("cache returned different bytes");
     }

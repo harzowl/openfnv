@@ -188,6 +188,7 @@ fn trimesh(vertices: &[NifVector3], triangles: &[Triangle], scale: Vec3) -> Opti
         .iter()
         .map(|triangle| [triangle.a, triangle.b, triangle.c])
         .collect();
+
     if indices
         .iter()
         .flatten()
@@ -228,6 +229,7 @@ fn convex_hull(vertices: &[NifVector3], scale: Vec3) -> Option<BuiltCollider> {
 /// Builds a box collider from half extents.
 fn cuboid(half_extents: NifVector3, scale: Vec3) -> Option<BuiltCollider> {
     let extents = rapier_vector(half_extents, scale).abs();
+
     if extents.min_element() <= 0.0 {
         return None;
     }
@@ -240,6 +242,7 @@ fn cuboid(half_extents: NifVector3, scale: Vec3) -> Option<BuiltCollider> {
 /// Builds a sphere collider.
 fn sphere(radius: f32, scale: Vec3) -> Option<BuiltCollider> {
     let radius = radius * scale.x;
+
     if radius <= 0.0 {
         return None;
     }
@@ -255,6 +258,7 @@ fn capsule(
     scale: Vec3,
 ) -> Option<BuiltCollider> {
     let radius = radius * scale.x;
+
     if radius <= 0.0 {
         return None;
     }
@@ -279,6 +283,7 @@ fn cylinder(
     let axis = end - start;
     let length = axis.length();
     let radius = radius * scale.x;
+
     if length <= f32::EPSILON || radius <= 0.0 {
         return None;
     }

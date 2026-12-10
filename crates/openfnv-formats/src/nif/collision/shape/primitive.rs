@@ -142,6 +142,7 @@ pub(super) fn convex_vertices(
 
         let vertex_count = look.read_u32()? as usize;
         let mut hull = Vec::with_capacity(vertex_count);
+
         for _ in 0..vertex_count {
             hull.push(read_vector4(look)?);
         }

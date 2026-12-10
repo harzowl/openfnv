@@ -91,6 +91,7 @@ impl Check {
         };
 
         let lines = text.lines().filter(|line| !line.trim().is_empty()).count();
+
         if lines > MAX_FILE_LINES {
             self.fail(
                 path,
@@ -145,6 +146,7 @@ impl Check {
 
         for (index, line) in lines.iter().enumerate() {
             let trimmed = line.trim_start();
+
             if !trimmed.starts_with("///") && !trimmed.starts_with("#[") {
                 continue;
             }
@@ -213,6 +215,7 @@ impl Check {
         }
 
         let nesting = max_brace_depth(function.to_token_stream());
+
         if nesting > MAX_NESTING {
             self.fail(
                 path,
@@ -258,6 +261,7 @@ impl Check {
 
         for window in tokens.windows(DUPLICATE_RUN) {
             let identifiers = window.iter().filter(|token| token.ident).count();
+
             if identifiers < MIN_IDENTIFIERS {
                 continue;
             }
@@ -269,9 +273,11 @@ impl Check {
 
     fn record(&mut self, path: &Path, line: usize, tokens: Vec<String>) {
         let mut hasher = DefaultHasher::new();
+
         for token in &tokens {
             token.hash(&mut hasher);
         }
+
         let hash = hasher.finish();
 
         if self.reported.contains(&hash) {
@@ -361,16 +367,17 @@ impl<'ast> Visit<'ast> for MatchSpacing {
             let next_start = next.span().start().line;
             let no_blank = next_start < previous_end + 2;
 
-            if no_blank && is_match_statement(next) {
-                self.failures.push((
-                    next_start,
-                    "put a blank line before this match block".to_string(),
-                ));
+            if !no_blank {
+                continue;
             }
-            if no_blank && is_match_statement(previous) {
+
+            if is_block_statement(next) {
+                self.failures
+                    .push((next_start, "put a blank line before this block".to_string()));
+            } else if is_block_statement(previous) {
                 self.failures.push((
-                    next_start,
-                    "put a blank line after this match block".to_string(),
+                    previous_end + 1,
+                    "put a blank line after this block".to_string(),
                 ));
             }
         }
@@ -379,8 +386,19 @@ impl<'ast> Visit<'ast> for MatchSpacing {
     }
 }
 
-fn is_match_statement(statement: &syn::Stmt) -> bool {
-    matches!(statement, syn::Stmt::Expr(syn::Expr::Match(_), _))
+fn is_block_statement(statement: &syn::Stmt) -> bool {
+    matches!(
+        statement,
+        syn::Stmt::Expr(
+            syn::Expr::Match(_)
+                | syn::Expr::If(_)
+                | syn::Expr::ForLoop(_)
+                | syn::Expr::While(_)
+                | syn::Expr::Loop(_)
+                | syn::Expr::Block(_),
+            _,
+        )
+    )
 }
 
 fn contains_clippy_suppression(text: &str) -> bool {

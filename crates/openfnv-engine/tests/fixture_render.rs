@@ -317,6 +317,7 @@ fn compare(data: &[u8]) {
         {
             panic!("could not write {}: {error}", path.display());
         }
+
         return;
     }
 

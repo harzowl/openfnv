@@ -293,6 +293,7 @@ pub fn packed_data_body(vertices: &[[f32; 3]], triangles: &[[u16; 3]]) -> Vec<u8
         for index in triangle {
             bytes.extend_from_slice(&index.to_le_bytes());
         }
+
         bytes.extend_from_slice(&0u16.to_le_bytes());
     }
 
@@ -336,6 +337,7 @@ pub fn strip_shape_body(data_blocks: &[u32], filters: &[u32]) -> Vec<u8> {
     }
 
     write_u32(&mut bytes, filters.len() as u32);
+
     for filter in filters {
         write_u32(&mut bytes, *filter);
     }

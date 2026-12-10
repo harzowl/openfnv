@@ -124,6 +124,7 @@ impl Terrain {
         };
 
         let mut vertices = Vec::with_capacity(SAMPLE_COUNT);
+
         for (row, row_heights) in heights.samples().chunks_exact(GRID_SIDE).enumerate() {
             for (column, height) in row_heights.iter().enumerate() {
                 let point = GridPoint::new(row, column);

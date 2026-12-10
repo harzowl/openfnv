@@ -28,6 +28,7 @@ const HEIGHT_FLAG: u32 = 0x1;
 /// Builds a cell that rises one height step per row to the north.
 pub fn ramp_terrain() -> Terrain {
     let mut deltas = vec![0u8; SAMPLE_COUNT];
+
     for row in FIRST_ROW..GRID_SIDE {
         deltas[row * GRID_SIDE] = ROW_STEP;
     }

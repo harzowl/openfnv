@@ -66,6 +66,7 @@ fn rotation_from_quaternion(x: f32, y: f32, z: f32, w: f32) -> Matrix3 {
 /// by [`Transform`], so it is rejected instead of producing a distorted collider.
 pub(crate) fn read_matrix44(cursor: &mut Cursor<'_>) -> Result<Option<Transform>> {
     let mut values = [0.0f32; 16];
+
     for value in &mut values {
         *value = cursor.read_f32()?;
     }

@@ -166,6 +166,7 @@ pub fn strip_data_body(fixture: &MeshFixture, strips: &[Vec<u16>]) -> Vec<u8> {
     }
 
     bytes.push(1);
+
     for strip in strips {
         for point in strip {
             bytes.extend_from_slice(&point.to_le_bytes());
@@ -189,15 +190,19 @@ fn geometry_prefix(fixture: &MeshFixture) -> Vec<u8> {
     let has_uv = fixture.uvs.is_some();
     let has_tangents = fixture.normals.is_some() && fixture.tangents.is_some();
     let mut flags = 0u16;
+
     if has_uv {
         flags |= 0x0001;
     }
+
     if has_tangents {
         flags |= 0x1000;
     }
+
     bytes.extend_from_slice(&flags.to_le_bytes());
 
     bytes.push(u8::from(fixture.normals.is_some()));
+
     if let Some(normals) = &fixture.normals {
         for normal in normals {
             write_floats(&mut bytes, normal);
