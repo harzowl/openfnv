@@ -7,6 +7,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use openfnv_formats::asset::{AssetPath, AssetSource};
 use openfnv_formats::esm::{LoadOrder, Plugin, Signature};
+
+use crate::archive::{archive_priority, is_invalidation_marker};
 use tracing::info;
 
 /// The base-game master filename.
@@ -301,7 +303,7 @@ fn count_signature(signature: Signature, content: &mut ContentCoverage) {
 }
 
 /// Opens the base master and builds the archive-backed asset source.
-pub fn open(data_dir: &Path) -> Result<GameData> {
+pub fn open(data_dir: &Path, loose_override: bool) -> Result<GameData> {
     let plugin_path = find_base_master(data_dir)?;
     let plugin_name = plugin_path
         .file_name()
@@ -312,9 +314,12 @@ pub fn open(data_dir: &Path) -> Result<GameData> {
         std::fs::read(&plugin_path).with_context(|| format!("read {}", plugin_path.display()))?;
     let plugin = Plugin::open(plugin_name, bytes).context("parse the base master")?;
     let load_order = LoadOrder::new(vec![plugin]).context("validate the base master")?;
-    let archives = find_archives(data_dir)?;
+    let archives: Vec<PathBuf> = find_archives(data_dir)?
+        .into_iter()
+        .filter(|path| !is_invalidation_marker(path))
+        .collect();
     let archive_count = archives.len();
-    let source = AssetSource::new(data_dir, archives, true);
+    let source = AssetSource::new(data_dir, archives, loose_override);
 
     info!(
         plugins = load_order.plugins().len(),
@@ -343,13 +348,15 @@ fn find_base_master(data_dir: &Path) -> Result<PathBuf> {
     bail!("{BASE_MASTER} is not in the data directory")
 }
 
-/// Finds BSA archives in a deterministic case-insensitive name order.
-fn find_archives(data_dir: &Path) -> Result<Vec<PathBuf>> {
-    find_files(data_dir, |path| has_extension(path, ARCHIVE_EXTENSION))
+/// Finds BSA archives in mount-priority order.
+pub(crate) fn find_archives(data_dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut archives = find_files(data_dir, |path| has_extension(path, ARCHIVE_EXTENSION))?;
+    archives.sort_by_key(|path| archive_priority(path));
+    Ok(archives)
 }
 
 /// Finds plugin files in deterministic case-insensitive name order.
-fn find_plugins(data_dir: &Path) -> Result<Vec<PathBuf>> {
+pub(crate) fn find_plugins(data_dir: &Path) -> Result<Vec<PathBuf>> {
     find_files(data_dir, |path| {
         has_extension(path, "esm") || has_extension(path, "esp")
     })
@@ -374,7 +381,7 @@ fn find_files(data_dir: &Path, matches: impl Fn(&Path) -> bool) -> Result<Vec<Pa
 }
 
 /// Returns a path's file name without its directory.
-fn file_name(path: &Path) -> String {
+pub(crate) fn file_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
@@ -397,75 +404,4 @@ fn has_extension(path: &Path, extension: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    use super::*;
-
-    struct TempDir {
-        path: PathBuf,
-    }
-
-    impl TempDir {
-        fn new(label: &str) -> Self {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|duration| duration.as_nanos())
-                .unwrap_or_default();
-            let path = std::env::temp_dir().join(format!(
-                "openfnv-audit-{}-{label}-{nanos}",
-                std::process::id()
-            ));
-            std::fs::create_dir_all(&path).expect("create temporary directory");
-            Self { path }
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.path);
-        }
-    }
-
-    #[test]
-    fn audit_reports_an_empty_directory() {
-        let directory = TempDir::new("empty");
-
-        let report = audit(&directory.path).expect("audit empty directory");
-
-        assert!(report.is_ok());
-        assert!(report.plugins.is_empty());
-        assert_eq!(report.archives, 0);
-        assert_eq!(report.signatures, 0);
-        assert_eq!(report.content, ContentCoverage::default());
-    }
-
-    #[test]
-    fn signatures_are_counted_in_their_coverage_areas() {
-        let mut content = ContentCoverage::default();
-
-        count_signature(Signature::WEAP, &mut content);
-        count_signature(Signature::QUST, &mut content);
-        count_signature(Signature::SCPT, &mut content);
-        count_signature(Signature::SOUN, &mut content);
-
-        assert_eq!(content.combat, 1);
-        assert_eq!(content.items, 1);
-        assert_eq!(content.quests, 1);
-        assert_eq!(content.scripts, 1);
-        assert_eq!(content.audio, 1);
-    }
-
-    #[test]
-    fn find_plugins_is_case_insensitive_and_sorted() {
-        let directory = TempDir::new("plugins");
-        for name in ["b.ESP", "A.esm", "notes.txt", "archive.bsa"] {
-            std::fs::write(directory.path.join(name), b"").expect("write test file");
-        }
-
-        let plugins = find_plugins(&directory.path).expect("find plugins");
-        let names: Vec<_> = plugins.iter().map(|path| file_name(path)).collect();
-
-        assert_eq!(names, ["A.esm", "b.ESP"]);
-    }
-}
+mod tests;

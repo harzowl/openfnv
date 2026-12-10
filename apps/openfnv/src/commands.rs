@@ -2,8 +2,11 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use bevy::app::AppExit;
+use openfnv_formats::asset::{AssetPath, AssetSource};
+use openfnv_formats::dds::DdsImage;
+use openfnv_formats::nif::NifFile;
 use tracing::info;
 
 use crate::bootstrap;
@@ -32,6 +35,15 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
     let archives = count_archives(&config.game_data_dir)?;
     println!("archives: {archives}");
     if full {
+        println!(
+            "plugin set hash: {}",
+            crate::archive::plugin_set_hash(&config.game_data_dir)?
+        );
+        println!(
+            "archive order: {}",
+            crate::archive::archive_order(&config.game_data_dir)?.join(", ")
+        );
+        println!("language: {}", config.settings.language);
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
         for warning in &config.settings_warnings {
@@ -131,6 +143,94 @@ pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
     }
 }
 
+/// Inspects a sampled NIF, DDS and collision set.
+pub fn asset(config: RuntimeConfig, command: crate::cli::AssetCommand) -> Result<ExitCode> {
+    match command {
+        crate::cli::AssetCommand::Inspect { sample } => {
+            if !sample {
+                eprintln!("asset inspect requires --sample");
+                return Ok(ExitCode::FAILURE);
+            }
+            let data = bootstrap::open(
+                &config.game_data_dir,
+                config.settings.archives.loose_override,
+            )?;
+            inspect_nif(&data.source)?;
+            inspect_dds(&data.source)?;
+        }
+    }
+
+    Ok(ExitCode::SUCCESS)
+}
+
+fn inspect_nif(source: &AssetSource) -> Result<()> {
+    let meshes = AssetPath::parse("meshes").context("meshes root")?;
+    let paths: Vec<_> = source
+        .list_recursive(&meshes)?
+        .into_iter()
+        .filter(|path| path.as_str().ends_with(".nif"))
+        .take(500)
+        .collect();
+    let mut sample = None;
+    for path in paths {
+        let bytes = source
+            .open(&path)?
+            .with_context(|| format!("read {}", path.as_str()))?;
+        let nif = NifFile::parse(bytes.to_vec())?;
+        let bodies = nif.collision()?.bodies.len();
+        let entry = (
+            path.as_str().to_owned(),
+            nif.scene().nodes.len(),
+            nif.scene().shapes.len(),
+            bodies,
+        );
+        if sample.is_none() {
+            sample = Some(entry.clone());
+        }
+        if bodies > 0 {
+            sample = Some(entry);
+            break;
+        }
+    }
+    if let Some((name, nodes, shapes, bodies)) = sample {
+        println!("nif {name}: nodes={nodes} shapes={shapes} collision_shapes={bodies}");
+    } else {
+        println!("nif: none");
+    }
+
+    Ok(())
+}
+
+fn inspect_dds(source: &AssetSource) -> Result<()> {
+    let textures = AssetPath::parse("textures").context("textures root")?;
+    let Some(path) = source
+        .list_recursive(&textures)?
+        .into_iter()
+        .find(|path| path.as_str().ends_with(".dds"))
+    else {
+        println!("dds: none");
+        return Ok(());
+    };
+    let bytes = source
+        .open(&path)?
+        .with_context(|| format!("read {}", path.as_str()))?;
+    let image = DdsImage::parse(&bytes)?;
+    let first = image.levels.first().context("DDS has no levels")?;
+    println!(
+        "dds {}: {}x{} levels={}",
+        path.as_str(),
+        first.width,
+        first.height,
+        image.levels.len()
+    );
+    let second = source.open(&path)?.context("cache miss")?;
+    if bytes.as_ref() != second.as_ref() {
+        bail!("cache returned different bytes");
+    }
+
+    Ok(())
+}
+
 /// Builds the windowed app and runs it until the window closes.
 pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     info!(
@@ -140,7 +240,10 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
         "starting"
     );
 
-    let data = bootstrap::open(&config.game_data_dir)?;
+    let data = bootstrap::open(
+        &config.game_data_dir,
+        config.settings.archives.loose_override,
+    )?;
     let mut app = bevy::app::App::new();
     app.add_plugins((
         openfnv_engine::EnginePlugin,
