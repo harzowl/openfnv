@@ -6,10 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::{
-    EVENT_SCHEMA, KNOWN_DIFFERENCE_SCHEMA, MANIFEST_SCHEMA, SCENARIO_SCHEMA, STATE_SCHEMA,
-    TOLERANCE_SCHEMA,
-};
+use crate::{KNOWN_DIFFERENCE_SCHEMA, MANIFEST_SCHEMA, SCENARIO_SCHEMA, TOLERANCE_SCHEMA};
 
 /// Acceptance layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
