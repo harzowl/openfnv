@@ -32,6 +32,15 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
     let archives = count_archives(&config.game_data_dir)?;
     println!("archives: {archives}");
     if full {
+        println!(
+            "plugin set hash: {}",
+            crate::archive::plugin_set_hash(&config.game_data_dir)?
+        );
+        println!(
+            "archive order: {}",
+            crate::archive::archive_order(&config.game_data_dir)?.join(", ")
+        );
+        println!("language: {}", config.settings.language);
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
         for warning in &config.settings_warnings {
@@ -140,7 +149,10 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
         "starting"
     );
 
-    let data = bootstrap::open(&config.game_data_dir)?;
+    let data = bootstrap::open(
+        &config.game_data_dir,
+        config.settings.archives.loose_override,
+    )?;
     let mut app = bevy::app::App::new();
     app.add_plugins((
         openfnv_engine::EnginePlugin,

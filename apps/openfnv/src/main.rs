@@ -2,6 +2,7 @@
 
 //! Command-line entry point for the game.
 
+mod archive;
 mod bootstrap;
 mod cli;
 mod commands;
