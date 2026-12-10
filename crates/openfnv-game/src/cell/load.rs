@@ -437,7 +437,10 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
         CellSpace::Interior => format!("{name} (interior)"),
     };
 
-    commands.insert_resource(CellOverlay { label: Some(label) });
+    commands.insert_resource(CellOverlay {
+        label: Some(label),
+        pending_cells: 0,
+    });
 }
 
 /// Opens the retail base master when the data directory is configured.

@@ -18,7 +18,7 @@ The slice renders one exterior cell: terrain, static meshes, and textures, with 
 - NIF materials map to `StandardMaterial`. Colour, glow, and environment textures are sRGB; normal, gloss, height, and mask textures are linear. BC1/2/3 DDS levels upload as compressed GPU textures; RGBA8/BGRA8 upload directly, and only RGB8/BGR8 decode to RGBA8. The original shader flags stay in the IR for a later custom material.
 - Terrain is four quadrant meshes, one base landscape texture each. Alpha layers wait.
 - Assets load through the synchronous `AssetSource` and are added directly to `Assets<Mesh>`, `Assets<Image>`, and `Assets<StandardMaterial>`. The Bevy `AssetReader` adapter remains future work.
-- `F3` toggles collider gizmos from ADR 0006. `F4` toggles a Bevy UI overlay with FPS, position, yaw and pitch, cell, collider count, the vsync state, and the control hints. The overlay updates at a low rate.
+- `F3` toggles collider gizmos from ADR 0006. `F4` toggles a Bevy UI overlay with FPS, position, yaw and pitch, cell, collider count, pending cell count, the vsync state, and the control hints. The overlay updates at a low rate.
 
 ## Consequences
 

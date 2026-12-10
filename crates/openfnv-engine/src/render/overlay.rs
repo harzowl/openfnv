@@ -33,8 +33,7 @@ const DEGREES_PER_TURN: f32 = 360.0;
 const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str =
-    "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0  weather -- --  vsync --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
 const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
@@ -87,6 +86,16 @@ pub(super) struct OverlayWorld<'w> {
     weather: Option<Res<'w, SkyWeather>>,
 }
 
+/// Per-frame counts shown in the overlay.
+#[derive(Debug, Clone, Copy)]
+struct OverlayCounts {
+    /// Physics colliders in the world.
+    colliders: usize,
+
+    /// Cells still queued or partially loaded.
+    pending: usize,
+}
+
 /// The two view angles the player can change, in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct ViewAngles {
@@ -124,15 +133,18 @@ fn overlay_label(
     position: Vec3,
     rotation: Quat,
     cell: &str,
-    colliders: usize,
+    counts: OverlayCounts,
     vsync: bool,
     weather: &str,
 ) -> String {
     let angles = ViewAngles::from_rotation(rotation);
     let vsync = if vsync { "on" } else { "off" };
 
+    let colliders = counts.colliders;
+    let pending = counts.pending;
+
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -179,6 +191,7 @@ fn overlay_text(
         .physics
         .as_ref()
         .map_or(0, |physics| physics.world.colliders.iter().count());
+    let pending = world.cell.as_deref().map_or(0, |cell| cell.pending_cells);
     let cell = world
         .cell
         .as_deref()
@@ -206,7 +219,7 @@ fn overlay_text(
                 position,
                 camera.rotation(),
                 cell,
-                colliders,
+                OverlayCounts { colliders, pending },
                 toggles.vsync,
                 &weather,
             )
@@ -274,13 +287,17 @@ mod tests {
             Vec3::ZERO,
             Quat::from_rotation_y(FRAC_PI_2),
             "Goodsprings",
-            105,
+            OverlayCounts {
+                colliders: 105,
+                pending: 3,
+            },
             true,
             "NVWastelandClear day",
         );
 
         assert!(label.contains("rot yaw 90 pitch 0"), "{label}");
         assert!(label.contains("cell Goodsprings"), "{label}");
+        assert!(label.contains("pending 3"), "{label}");
         assert!(label.contains("weather NVWastelandClear day"), "{label}");
     }
 }
