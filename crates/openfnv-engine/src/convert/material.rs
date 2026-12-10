@@ -15,6 +15,13 @@ const MAX_GLOSSINESS: f32 = 100.0;
 /// The alpha threshold is stored as a byte.
 const ALPHA_THRESHOLD_MAX: f32 = 255.0;
 
+/// Highest reflectance passed to Bevy.
+///
+/// Bevy maps 0.5 to about 4% F0, the normal dielectric response. The NIF
+/// specular colour is a strength, not a mirror reflectance; feeding a white
+/// colour straight in gives 16% and makes flat roofs look wet.
+const MAX_REFLECTANCE: f32 = 0.5;
+
 /// Shader flag 2 bit 19 marks premultiplied alpha.
 const SHADER_FLAG_2_PREMULTIPLIED_ALPHA: u32 = 0x0008_0000;
 
@@ -227,7 +234,7 @@ fn reflectance(material: &NifMaterial) -> f32 {
 
     let colour = material.specular_color;
 
-    ((colour.x + colour.y + colour.z) / 3.0).clamp(0.0, 1.0)
+    MAX_REFLECTANCE * ((colour.x + colour.y + colour.z) / 3.0).clamp(0.0, 1.0)
 }
 
 /// Converts an IR colour to a Bevy colour.
