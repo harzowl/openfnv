@@ -5,6 +5,8 @@ use anyhow::{Context, Result};
 use openfnv_game::CellTarget;
 use serde::Deserialize;
 
+use crate::settings::SettingsConfig;
+
 /// Where a configured directory came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigSource {
@@ -38,6 +40,15 @@ pub struct RuntimeConfig {
 
     /// The exterior cell to load.
     pub target: CellTarget,
+
+    /// Resolved OpenFNV settings.
+    pub settings: SettingsConfig,
+
+    /// Which source supplied the settings file.
+    pub settings_source: ConfigSource,
+
+    /// Unknown settings keys.
+    pub settings_warnings: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -50,6 +61,9 @@ struct FileConfig {
 
     #[serde(default)]
     target: TargetConfig,
+
+    #[serde(default)]
+    settings: SettingsConfig,
 }
 
 /// The optional `[target]` table in `openfnv.toml`.
@@ -102,7 +116,10 @@ fn read_file() -> Result<Option<FileConfig>> {
 
 /// Applies precedence to already-gathered values.
 fn resolve_from(inputs: Inputs) -> RuntimeConfig {
+    let settings_loaded = inputs.file.is_some();
     let file = inputs.file.unwrap_or_default();
+    let settings = file.settings;
+    let settings_warnings = settings.warnings();
     let (data_dir, data_source) = pick(
         inputs.data_flag,
         inputs.data_env,
@@ -122,6 +139,13 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
         game_data_dir,
         game_data_source,
         target: target(file.target),
+        settings,
+        settings_source: if settings_loaded {
+            ConfigSource::File
+        } else {
+            ConfigSource::Default
+        },
+        settings_warnings,
     }
 }
 
@@ -213,6 +237,7 @@ mod tests {
             data_dir: Some(PathBuf::from("file-data")),
             game_data_dir: Some(PathBuf::from("file-game")),
             target: TargetConfig::default(),
+            settings: SettingsConfig::default(),
         }
     }
 

@@ -9,6 +9,7 @@ mod config;
 mod input;
 mod logging;
 mod save;
+mod settings;
 
 use std::process::ExitCode;
 
@@ -34,7 +35,8 @@ fn try_main() -> anyhow::Result<ExitCode> {
     let _guards = logging::init(&config.data_dir, trace)?;
 
     match command {
-        cli::Command::Doctor => commands::doctor(config),
+        cli::Command::Doctor { full } => commands::doctor(config, full),
+        cli::Command::Settings { command } => commands::settings(config, command),
         cli::Command::DataAudit => commands::data_audit(config),
         cli::Command::Run => commands::run(config),
     }
