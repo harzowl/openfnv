@@ -1424,7 +1424,7 @@ Rows marked settled no longer block. Their phase gates still apply.
 | B7 | Physics rate, world scale and layer representation. | Character, collision and every normalized tolerance depend on them. | PH1-PH3 and an ADR-level choice. | P9 |
 | B8 | Character limits, gravity, jump and water model. | Movement parity cannot be claimed without them. | PH1-PH6. | P9 |
 | B9 | SpeedTree and shader-package strategy. | Visual parity and the release claim depend on them. | **Settled (ADR 0012):** own shaders and substitutes, measured against L4. | P8 |
-| B10 | Bink intro strategy. | The only shipped movie is either decoded or a known difference. | **Settled (ADR 0012):** independent decoder, no licensed runtime, no known-difference exception. | P8 |
+| B10 | Bink intro strategy. | The only shipped movie is either decoded or a known difference. | **Settled (ADR 0012):** `infinitier_bik_decoder` behind our own movie boundary, no licensed runtime, no known-difference exception. | P8 |
 | B11 | FNT, LIP and UI XML reader strategy. | Every menu, subtitle and localization surface depends on them. | U1, AU13, DL6 and an approved reader plan. | P14, P16 |
 | B12 | Dialogue match order, say-once and challenge hooks. | Quest and dialogue parity cannot be claimed without them. | Q5-Q10, Q13. | P13 |
 | B13 | Per-menu pause set, menu stack and console pause. | UI and simulation timing depend on them. | U1-U3. | P14 |

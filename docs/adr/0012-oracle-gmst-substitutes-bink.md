@@ -31,8 +31,9 @@ The implementation plan names several decisions that must be settled before Phas
 
 - Own shader implementations target the retail result.
 - SpeedTree and FaceGen use independent substitutes, but they must pass the same small L4 visual tolerance as the original. A substitute is not a blanket known difference.
-- The Bink intro uses an independent decoder. No licensed RAD runtime is used. The intro is not recorded as a known difference.
-- If a substitute or the Bink decoder cannot meet its gate, that area blocks the release claim instead of being silently accepted.
+- The Bink intro uses the GPL-3.0-or-later `infinitier_bik_decoder` crate for Bink 1 video and audio, behind an OpenFNV-owned movie boundary. No licensed RAD runtime is used. The intro is not recorded as a known difference.
+- The crate is a codec dependency, not another game implementation. If it cannot decode the shipped intro correctly, the fallback is our own decoder.
+- If a substitute or the Bink path cannot meet its gate, that area blocks the release claim instead of being silently accepted.
 
 ### Languages
 
