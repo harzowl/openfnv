@@ -1,8 +1,7 @@
 //! The F4 debug overlay: FPS, position, cell, colliders, weather, and time.
 
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
-use bevy::ecs::system::SystemParam;
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::physics::GamePhysics;
 
@@ -12,19 +11,19 @@ use super::{CellOverlay, DebugToggles, SkyWeather};
 const OVERLAY_FONT_SIZE: f32 = 16.0;
 
 /// Debug overlay distance from the window corner, in logical pixels.
-const OVERLAY_MARGIN_PX: f32 = 12.0;
+pub(super) const OVERLAY_MARGIN_PX: f32 = 12.0;
 
 /// Debug overlay inner padding, in logical pixels.
-const OVERLAY_PADDING_PX: f32 = 8.0;
+pub(super) const OVERLAY_PADDING_PX: f32 = 8.0;
 
 /// How often the debug overlay refreshes, in seconds.
 const OVERLAY_REFRESH_SECONDS: f32 = 0.25;
 
 /// Debug overlay background colour.
-const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
+pub(super) const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
 /// Debug overlay text colour.
-const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
+pub(super) const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
 
 /// Degrees in one full rotation.
 const DEGREES_PER_TURN: f32 = 360.0;
