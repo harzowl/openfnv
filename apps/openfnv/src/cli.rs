@@ -47,6 +47,13 @@ pub enum Command {
     /// Audit retail plugins, archives, records and settings sources.
     DataAudit,
 
+    /// Inspect decoded game assets.
+    Asset {
+        /// Asset subcommand.
+        #[command(subcommand)]
+        command: AssetCommand,
+    },
+
     /// Start the engine.
     Run,
 }
@@ -56,4 +63,15 @@ pub enum Command {
 pub enum SettingsCommand {
     /// Print the resolved settings and unknown-key warnings.
     Check,
+}
+
+/// Asset subcommands.
+#[derive(Debug, Subcommand)]
+pub enum AssetCommand {
+    /// Decode a sampled NIF, DDS and collision set.
+    Inspect {
+        /// Use the built-in sample selection.
+        #[arg(long)]
+        sample: bool,
+    },
 }

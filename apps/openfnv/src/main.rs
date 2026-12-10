@@ -39,6 +39,7 @@ fn try_main() -> anyhow::Result<ExitCode> {
         cli::Command::Doctor { full } => commands::doctor(config, full),
         cli::Command::Settings { command } => commands::settings(config, command),
         cli::Command::DataAudit => commands::data_audit(config),
+        cli::Command::Asset { command } => commands::asset(config, command),
         cli::Command::Run => commands::run(config),
     }
 }
