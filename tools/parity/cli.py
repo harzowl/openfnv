@@ -44,10 +44,12 @@ def coverage_command(root: Path) -> int:
         ):
             result = coverage(path.read_bytes())
             total["plugins"] += 1
-            total["records"] += result.records
+            total["records"] += result.records - 1
             total["groups"] += result.groups
             total["subrecords"] += result.subrecords
-            signatures.update(result.signatures)
+            signatures.update(
+                signature for signature in result.signatures if signature != b"TES4"
+            )
     except (OSError, CanonicalError) as error:
         print(f"coverage: {error}", file=sys.stderr)
         return 1
