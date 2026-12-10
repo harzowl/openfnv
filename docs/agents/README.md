@@ -18,3 +18,5 @@ This folder is the agent-only layer. It points at the shared docs; it does not d
 - OpenFNV is clean-room. The local decompilation is a hint that can shorten the search, never the solution. You may look up game-data facts such as form types, FormIDs and record relationships, but never use it as implementation guidance. Its codebase cleanliness and structure can be inaccurate or assumed. Never copy its code, decompiler-generated code identifiers, comments, structure or assets; confirm against the original game/public docs and write independent code.
 
 Add a note here only when it helps agents and would be noise for humans. If humans need it, move it into `docs/`.
+
+- Data-related tools live in `tools/` and are Python with the standard library. Parity harnesses, dataset scans, evidence and fingerprints never go into the Rust workspace or the game binary.

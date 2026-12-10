@@ -43,6 +43,15 @@ Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cl
 - No original game assets. No copied code or identifiers.
 - Dependencies must be GPLv3-compatible.
 
+## Tools
+
+Data-related tools live in `tools/` and are written in Python with the standard library. They are development tools, not part of the game binary.
+
+- Parity harnesses, dataset scans, evidence writers, fingerprints and comparisons go under `tools/`, not into a Rust crate.
+- The game binary keeps only runtime behaviour, including `openfnv data-audit` for game-data access.
+- Tools must be read-only, must not print or commit host paths, and must have runnable tests.
+- Add a Python dependency only when the standard library cannot do the job, and make the licence GPLv3-compatible.
+
 ## Naming
 
 Name things by the game concept they represent. A struct should read the same in our code and in a design discussion.
