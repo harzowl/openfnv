@@ -28,11 +28,37 @@ impl<'a> RecordData<'a> {
 
     /// Parses a `WRLD` record.
     pub(super) fn worldspace(self) -> Result<Worldspace> {
+        let default_land_height = self
+            .fields
+            .first(Signature::DNAM)
+            .map(|field| field.f32_at(0))
+            .transpose()?;
+        let default_water_height = self
+            .fields
+            .first(Signature::DNAM)
+            .map(|field| field.f32_at(4))
+            .transpose()?;
+
         Ok(Worldspace {
             form_id: self.form_id,
             flags: self.flags,
             editor_id: self.editor_id(),
             data_flags: self.fields.u8(Signature::DATA)?,
+            parent: self.fields.form_id(Signature::WNAM)?,
+            parent_flags: self
+                .fields
+                .first(Signature::PNAM)
+                .map(|field| field.u16_at(0))
+                .transpose()?,
+            water_type: self.fields.form_id(Signature::NAM2)?,
+            lod_water_type: self.fields.form_id(Signature::NAM3)?,
+            lod_water_height: self
+                .fields
+                .first(Signature::NAM4)
+                .map(|field| field.f32_at(0))
+                .transpose()?,
+            default_land_height,
+            default_water_height,
         })
     }
 
@@ -50,6 +76,12 @@ impl<'a> RecordData<'a> {
             editor_id: self.editor_id(),
             data_flags: self.fields.u8(Signature::DATA)?,
             grid,
+            water_height: self
+                .fields
+                .first(Signature::XCLW)
+                .map(|field| field.f32_at(0))
+                .transpose()?,
+            water_type: self.fields.form_id(Signature::XCWT)?,
         })
     }
 
@@ -122,6 +154,49 @@ impl<'a> RecordData<'a> {
             enable_parent,
             teleport,
         })
+    }
+
+    /// Parses a `WATR` record.
+    pub(super) fn water_type(self) -> Result<WaterType> {
+        let opacity = self.fields.u8(Signature::ANAM)?.unwrap_or(255);
+        let flags = self.fields.u8(Signature::FNAM)?.unwrap_or(0);
+        let damage = self
+            .fields
+            .first(Signature::DATA)
+            .filter(|field| field.data.len() >= 2)
+            .map(|field| field.u16_at(0))
+            .transpose()?
+            .unwrap_or(0);
+        let mut water = WaterType {
+            form_id: self.form_id,
+            editor_id: self.editor_id(),
+            opacity,
+            flags,
+            damage,
+            shallow: WaterColor::DEFAULT_SHALLOW,
+            deep: WaterColor::DEFAULT_DEEP,
+            reflection: WaterColor::DEFAULT_REFLECTION,
+            fog_near: 0.0,
+            fog_far: 0.0,
+            fog_amount: 0.0,
+        };
+
+        if let Some(field) = self.fields.first(Signature::DNAM)
+            && field.data.len() >= 52
+        {
+            water.shallow = water_color(field, 40)?;
+            water.deep = water_color(field, 44)?;
+            water.reflection = water_color(field, 48)?;
+            water.fog_near = field.f32_at(32)?;
+            water.fog_far = field.f32_at(36)?;
+            water.fog_amount = if field.data.len() >= 136 {
+                field.f32_at(132)?
+            } else {
+                0.0
+            };
+        }
+
+        Ok(water)
     }
 
     /// Parses a `STAT` record.
@@ -236,6 +311,16 @@ fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
         x: field.f32_at(offset)?,
         y: field.f32_at(offset + 4)?,
         z: field.f32_at(offset + 8)?,
+    })
+}
+
+/// Reads one RGBA colour from a water visual-data field.
+fn water_color(field: &RawSubrecord<'_>, offset: usize) -> Result<WaterColor> {
+    Ok(WaterColor {
+        red: field.u8_at(offset)?,
+        green: field.u8_at(offset + 1)?,
+        blue: field.u8_at(offset + 2)?,
+        alpha: field.u8_at(offset + 3)?,
     })
 }
 

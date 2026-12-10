@@ -75,6 +75,12 @@ pub enum Record {
         /// The parsed texture set.
         texture_set: TextureSet,
     },
+
+    /// A `WATR` water type.
+    WaterType {
+        /// The parsed water type.
+        water_type: WaterType,
+    },
 }
 
 /// Returns whether a signature is a model-bearing base with no richer parser.
@@ -135,6 +141,9 @@ pub(super) fn parse(
         },
         Signature::TXST => Record::TextureSet {
             texture_set: data.texture_set()?,
+        },
+        Signature::WATR => Record::WaterType {
+            water_type: data.water_type()?,
         },
         _ => return Ok(None),
     };

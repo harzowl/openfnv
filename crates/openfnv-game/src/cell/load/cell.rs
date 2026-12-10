@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, LandscapeTextures};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::AssetSource;
-use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo};
+use openfnv_formats::esm::{Landscape, LoadOrder, Plugin as EsmPlugin, RecordInfo, Worldspace};
 use openfnv_formats::terrain::Terrain;
 
 use super::super::query;
@@ -206,13 +206,21 @@ pub(super) fn load_cell(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     cell: &query::LocatedCell,
+    worldspace: Option<&Worldspace>,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
     persistent_root: Entity,
     persistent_seen: &mut BTreeSet<FormId>,
 ) -> (Option<Terrain>, CellCounts, LoadedCell) {
-    let (terrain, mut pending) =
-        prepare_cell(commands, sources, cell, persistent_root, output, assets);
+    let (terrain, mut pending) = prepare_cell(
+        commands,
+        sources,
+        cell,
+        worldspace,
+        persistent_root,
+        output,
+        assets,
+    );
 
     while pending.spawn_next_reference(commands, sources, output, assets, persistent_seen) {}
 
@@ -231,6 +239,7 @@ pub(super) fn prepare_cell(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     cell: &query::LocatedCell,
+    worldspace: Option<&Worldspace>,
     persistent_root: Entity,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
@@ -239,31 +248,18 @@ pub(super) fn prepare_cell(
         .spawn((Transform::default(), Visibility::Inherited))
         .id();
     let records = output.records.records(sources.plugin, cell.form_id);
-    let (terrain, textures, colliders) = match cell.space {
-        CellSpace::Exterior { coord } => {
-            let (terrain, textures) = load_cell_landscape(
-                sources.plugin,
-                sources.order,
-                &records,
-                &mut output.textures,
-                coord,
-            );
-            let colliders = spawn_cell_terrain(
-                commands,
-                output,
-                assets,
-                sources.source,
-                terrain.as_ref(),
-                coord,
-                root,
-            )
-            .into_iter()
-            .collect();
+    let (terrain, textures, colliders) =
+        prepare_terrain(commands, sources, cell, &records, output, assets, root);
 
-            (terrain, textures, colliders)
-        }
-        CellSpace::Interior => (None, BTreeSet::new(), Vec::new()),
-    };
+    super::water::spawn(
+        commands,
+        assets,
+        sources,
+        cell,
+        terrain.as_ref(),
+        worldspace,
+        root,
+    );
 
     let pending = SpawningCell {
         root,
@@ -277,6 +273,46 @@ pub(super) fn prepare_cell(
     };
 
     (terrain, pending)
+}
+
+/// Prepares the cell's terrain and initial collider set.
+fn prepare_terrain(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    cell: &query::LocatedCell,
+    records: &[RecordInfo],
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    root: Entity,
+) -> (
+    Option<Terrain>,
+    BTreeSet<FormId>,
+    Vec<openfnv_engine::ColliderHandle>,
+) {
+    if let CellSpace::Exterior { coord } = cell.space {
+        let (terrain, textures) = load_cell_landscape(
+            sources.plugin,
+            sources.order,
+            records,
+            &mut output.textures,
+            coord,
+        );
+        let colliders = spawn_cell_terrain(
+            commands,
+            output,
+            assets,
+            sources.source,
+            terrain.as_ref(),
+            coord,
+            root,
+        )
+        .into_iter()
+        .collect();
+
+        (terrain, textures, colliders)
+    } else {
+        (None, BTreeSet::new(), Vec::new())
+    }
 }
 
 /// Loads a cell's landscape, terrain, and texture set.

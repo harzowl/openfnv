@@ -1,5 +1,5 @@
 use openfnv_formats::FormId;
-use openfnv_formats::esm::{CellGrid, Plugin, Record, StaticCollection};
+use openfnv_formats::esm::{CellGrid, Plugin, Record, StaticCollection, WaterColor};
 
 use crate::support as builder;
 
@@ -215,4 +215,107 @@ fn lookup(plugin: &Plugin, form_id: u32) -> Record {
         .record(FormId::from_raw(form_id))
         .expect("record should parse")
         .expect("record should exist")
+}
+
+#[test]
+fn parses_a_water_type() {
+    let mut visual = vec![0u8; 196];
+    visual[32..36].copy_from_slice(&100.0f32.to_le_bytes());
+    visual[36..40].copy_from_slice(&200.0f32.to_le_bytes());
+    visual[40..44].copy_from_slice(&[1, 2, 3, 4]);
+    visual[44..48].copy_from_slice(&[5, 6, 7, 8]);
+    visual[48..52].copy_from_slice(&[9, 10, 11, 12]);
+    visual[132..136].copy_from_slice(&0.5f32.to_le_bytes());
+
+    let data = [
+        builder::sub(*b"EDID", b"TestWater\0"),
+        builder::sub(*b"ANAM", &[50]),
+        builder::sub(*b"FNAM", &[2]),
+        builder::sub(*b"DATA", &7u16.to_le_bytes()),
+        builder::sub(*b"DNAM", &visual),
+    ]
+    .concat();
+    let water = builder::record(*b"WATR", 0, 0x0012_0000, &data);
+    let plugin = plugin_with(&water);
+
+    let Record::WaterType { water_type } = lookup(&plugin, 0x0012_0000) else {
+        panic!("expected a WATR record");
+    };
+
+    assert_eq!(water_type.editor_id.as_deref(), Some("TestWater"));
+    assert_eq!(water_type.opacity, 50);
+    assert_eq!(water_type.flags, 2);
+    assert_eq!(water_type.damage, 7);
+    assert_eq!(
+        water_type.shallow,
+        WaterColor {
+            red: 1,
+            green: 2,
+            blue: 3,
+            alpha: 4
+        }
+    );
+    assert_eq!(water_type.fog_near, 100.0);
+    assert_eq!(water_type.fog_far, 200.0);
+    assert_eq!(water_type.fog_amount, 0.5);
+}
+
+#[test]
+fn parses_worldspace_water_defaults() {
+    let parent: u32 = 0x0013_0100;
+    let water: u32 = 0x0013_0200;
+    let mut defaults = 1000.0f32.to_le_bytes().to_vec();
+    defaults.extend_from_slice(&(-2300.0f32).to_le_bytes());
+
+    let data = [
+        builder::sub(*b"EDID", b"TestWorld\0"),
+        builder::sub(*b"WNAM", &parent.to_le_bytes()),
+        builder::sub(*b"PNAM", &8u16.to_le_bytes()),
+        builder::sub(*b"NAM2", &water.to_le_bytes()),
+        builder::sub(*b"NAM4", &2750.0f32.to_le_bytes()),
+        builder::sub(*b"DNAM", &defaults),
+    ]
+    .concat();
+    let world = builder::record(*b"WRLD", 0, 0x0013_0000, &data);
+    let plugin = plugin_with(&world);
+
+    let Record::Worldspace { worldspace } = lookup(&plugin, 0x0013_0000) else {
+        panic!("expected a WRLD record");
+    };
+
+    assert_eq!(worldspace.parent, Some(FormId::from_raw(parent)));
+    assert_eq!(worldspace.parent_flags, Some(8));
+    assert_eq!(worldspace.water_type, Some(FormId::from_raw(water)));
+    assert_eq!(worldspace.lod_water_height, Some(2750.0));
+    assert_eq!(worldspace.default_land_height, Some(1000.0));
+    assert_eq!(worldspace.default_water_height, Some(-2300.0));
+}
+
+#[test]
+fn parses_cell_water_fields() {
+    let water: u32 = 0x0014_0100;
+    let grid = [
+        (-18i32).to_le_bytes().as_slice(),
+        7i32.to_le_bytes().as_slice(),
+        0u32.to_le_bytes().as_slice(),
+    ]
+    .concat();
+    let data = [
+        builder::sub(*b"EDID", b"TestCell\0"),
+        builder::sub(*b"DATA", &[2]),
+        builder::sub(*b"XCLC", &grid),
+        builder::sub(*b"XCLW", &2600.0f32.to_le_bytes()),
+        builder::sub(*b"XCWT", &water.to_le_bytes()),
+    ]
+    .concat();
+    let cell = builder::record(*b"CELL", 0, 0x0014_0000, &data);
+    let plugin = plugin_with(&cell);
+
+    let Record::Cell { cell } = lookup(&plugin, 0x0014_0000) else {
+        panic!("expected a CELL record");
+    };
+
+    assert!(cell.has_water());
+    assert_eq!(cell.water_height, Some(2600.0));
+    assert_eq!(cell.water_type, Some(FormId::from_raw(water)));
 }

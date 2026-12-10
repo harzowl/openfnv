@@ -14,7 +14,7 @@ use tracing::warn;
 use super::target::{CellCoord, CellSpace, CellTarget, FALLBACK_CELL, FALLBACK_WORLDSPACE};
 
 /// A cell selected from the plugin tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LocatedCell {
     /// The cell's file-local FormID.
     pub(crate) form_id: FormId,
@@ -24,6 +24,15 @@ pub(crate) struct LocatedCell {
 
     /// The cell's exterior grid coordinate or interior space.
     pub(crate) space: CellSpace,
+
+    /// Whether the cell's `DATA` flags mark it as having water.
+    pub(crate) has_water: bool,
+
+    /// The cell's `XCLW` water height.
+    pub(crate) water_height: Option<f32>,
+
+    /// The cell's `XCWT` water type.
+    pub(crate) water_type: Option<FormId>,
 }
 
 /// Finds the target worldspace by editor ID, then by the documented FormID.
@@ -399,6 +408,9 @@ pub(super) fn located(cell: Cell) -> Option<LocatedCell> {
             .as_ref()
             .map(|editor_id| editor_id.as_str().to_string()),
         space,
+        has_water: cell.has_water(),
+        water_height: cell.water_height,
+        water_type: cell.water_type,
     })
 }
 
