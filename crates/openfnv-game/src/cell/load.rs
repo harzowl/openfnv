@@ -1,23 +1,23 @@
 //! The startup system that loads and spawns the target cell.
 
-use std::sync::Arc;
-
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
     AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
     RenderPlaceholder, SkyWeather,
 };
-use openfnv_formats::asset::AssetSource;
 use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
-use openfnv_formats::terrain::Terrain;
+use openfnv_formats::{asset::AssetSource, terrain::Terrain};
 use tracing::{info, warn};
 
 mod cell;
+mod fade;
 mod lod;
 mod lod_stream;
 mod model;
+mod overlay;
 mod ring;
+mod startup;
 mod stream;
 mod terrain;
 mod water;
@@ -30,7 +30,7 @@ use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
 use super::PluginLoadOrder;
 use super::query;
-use super::spawn_point::{interior_marker, place_interior_spawn, place_spawn};
+use super::spawn_point::{place_interior_spawn, place_spawn};
 use super::target::{CellSpace, CellTarget};
 use crate::{MovementConfig, PlayerSpawn};
 
@@ -47,13 +47,21 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<CellRingState>()
             .init_resource::<SkyWeather>()
             .init_resource::<lod::LodPending>()
+            .init_resource::<lod::LodTransition>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
             )
             .add_systems(
                 Update,
-                (stream_cell_ring, lod_stream::refresh, lod_stream::pump)
+                (
+                    stream_cell_ring,
+                    fade::start_cell_leaving,
+                    fade::fade_cells,
+                    lod_stream::refresh,
+                    lod_stream::pump,
+                    lod_stream::fade_lod,
+                )
                     .chain()
                     .run_if(super::render_assets_available),
             )
@@ -156,38 +164,28 @@ fn load_target_cell(
         warn!("cell loader needs a plugin load order and an asset source");
         return;
     };
-    let Some(cell) = locate_cell(sources.plugin, &input.target) else {
+    let Some(cell) = startup::locate_cell(sources.plugin, &input.target) else {
         return;
     };
-    let worldspace = target_worldspace(sources.plugin, &input.target);
+    let worldspace = startup::target_worldspace(sources.plugin, &input.target);
     weather::apply_for_cell(&sources, &cell, worldspace.as_ref(), &mut sky);
 
-    let index = cell_index(sources.plugin, worldspace.as_ref());
-    output.records.build(sources.plugin);
-
-    let mut state = CellRingState {
-        cells: index,
-        space: Some(cell.space),
-        lod_center: cell.space.coord(),
-        ..CellRingState::default()
-    };
-    let (target_terrain, target_counts, ring) = load_dispatch(
+    let (state, target_terrain, target_counts, ring) = startup::initial_state(
         &mut commands,
         &sources,
         &cell,
-        &mut state,
-        worldspace.as_ref(),
         &mut output,
         &mut assets,
+        worldspace.as_ref(),
+        &mut lod_pending,
     );
-    lod::queue_for_target(sources.source, worldspace.as_ref(), &cell, &mut lod_pending);
     commands.insert_resource(state);
     info!(
         textures = output.textures.len(),
         "landscape textures resolved"
     );
 
-    let marker = interior_spawn_marker(&sources, &cell);
+    let marker = startup::interior_spawn_marker(&sources, &cell);
     finish_cell(
         &mut commands,
         &mut output,
@@ -216,44 +214,6 @@ fn load_dispatch(
     }
 }
 
-/// Returns an interior cell's spawn marker, if it has one.
-fn interior_spawn_marker(sources: &LoadSources<'_>, cell: &query::LocatedCell) -> Option<Vec3> {
-    if !cell.space.is_interior() {
-        return None;
-    }
-
-    let records = query::cell_records(sources.plugin, cell.form_id);
-
-    interior_marker(sources.plugin, sources.order, &records)
-}
-
-/// Finds the target worldspace, logging a failure.
-fn target_worldspace(plugin: &EsmPlugin, target: &CellTarget) -> Option<Worldspace> {
-    match query::find_worldspace(plugin, target) {
-        Ok(worldspace) => worldspace,
-        Err(error) => {
-            warn!(%error, "worldspace lookup failed for the cell ring");
-
-            None
-        }
-    }
-}
-
-/// Builds a worldspace cell index, logging a failure.
-fn cell_index(
-    plugin: &EsmPlugin,
-    worldspace: Option<&Worldspace>,
-) -> Option<Arc<query::CellIndex>> {
-    match query::CellIndex::build(plugin, worldspace) {
-        Ok(index) => Some(Arc::new(index)),
-        Err(error) => {
-            warn!(%error, "cell grid index failed for the cell ring");
-
-            None
-        }
-    }
-}
-
 /// Loads one interior cell and returns its state without a ring.
 fn load_interior(
     commands: &mut Commands,
@@ -263,19 +223,13 @@ fn load_interior(
     assets: &mut AssetWorld,
     state: &mut CellRingState,
 ) -> (Option<Terrain>, CellCounts, RingCounts) {
-    let persistent_root = stream::persistent_root(commands, state);
-    let (terrain, counts, loaded) = load_cell(
-        commands,
-        sources,
-        target,
-        None,
-        output,
-        assets,
-        PersistentRefs {
-            root: persistent_root,
-            seen: &mut state.persistent,
-        },
-    );
+    let persistent = PersistentRefs {
+        root: stream::persistent_root(commands, state),
+        seen: &mut state.persistent,
+    };
+    let (terrain, counts, loaded) =
+        load_cell(commands, sources, target, None, output, assets, persistent);
+    commands.entity(loaded.root).insert(Visibility::Inherited);
     state.interior = Some(loaded);
 
     (terrain, counts, RingCounts::default())
@@ -311,18 +265,14 @@ fn load_ring(
             continue;
         };
 
+        let persistent = PersistentRefs {
+            root: persistent_root,
+            seen: &mut state.persistent,
+        };
         let (terrain, counts, loaded) = load_cell(
-            commands,
-            sources,
-            &neighbour,
-            worldspace,
-            output,
-            assets,
-            PersistentRefs {
-                root: persistent_root,
-                seen: &mut state.persistent,
-            },
+            commands, sources, &neighbour, worldspace, output, assets, persistent,
         );
+        commands.entity(loaded.root).insert(Visibility::Inherited);
         state.loaded.insert(coord, loaded);
         ring.cells += 1;
         ring.static_references += counts.static_references;
@@ -370,34 +320,6 @@ fn finish_cell(
         ring_colliders = ring.colliders,
         "loaded target cell and ring"
     );
-}
-
-/// Finds the worldspace and cell, logging a missing target.
-fn locate_cell(plugin: &EsmPlugin, target: &CellTarget) -> Option<query::LocatedCell> {
-    let worldspace = match query::find_worldspace(plugin, target) {
-        Ok(worldspace) => worldspace,
-        Err(error) => {
-            warn!(%error, "worldspace lookup failed");
-            return None;
-        }
-    };
-    let cell = match query::find_cell(plugin, target, worldspace.as_ref()) {
-        Ok(cell) => cell,
-        Err(error) => {
-            warn!(%error, "cell lookup failed");
-            return None;
-        }
-    };
-
-    if cell.is_none() {
-        warn!(
-            worldspace = target.worldspace.as_str(),
-            cell = target.cell.as_str(),
-            "target cell is not in the load order"
-        );
-    }
-
-    cell
 }
 
 /// Removes the render shell's placeholder ground and cube after a cell loads.

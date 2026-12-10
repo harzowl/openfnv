@@ -1,7 +1,9 @@
 //! Filtering and spawning one LOD mesh.
 
 use bevy::prelude::*;
-use openfnv_engine::{ConvertedEntity, mesh_from_indices, to_bevy, to_bevy_transform};
+use openfnv_engine::{
+    ConvertedEntity, mesh_from_indices, mesh_from_indices_with_skirts, to_bevy, to_bevy_transform,
+};
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::nif::{NifMesh, NifSegment, Vector3 as NifVector3};
 use openfnv_formats::terrain::CELL_SIZE;
@@ -9,7 +11,11 @@ use openfnv_formats::terrain::CELL_SIZE;
 use super::super::super::static_models::PlacedModel;
 use super::super::{AssetWorld, CellOutput};
 use super::Filter;
-use super::types::{LoadedRange, LodChunk, LodKind, LodTerrain};
+use std::sync::Arc;
+
+use super::types::{
+    ChunkMask, DrawnCells, LodChunk, LodFade, LodFadeState, LodKind, LodTerrain, drawn_range,
+};
 
 /// Geometry and material opened from one LOD NIF.
 struct OpenedLod {
@@ -32,15 +38,25 @@ pub(super) fn spawn_lod(
     source: &AssetSource,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-    path: String,
-    extra: Vec3,
-    filter: Filter,
+    request: super::LodRequest,
+    fade_in: bool,
 ) -> bool {
-    let Some(opened) = open_lod(source, output, assets, &path) else {
+    let super::LodRequest {
+        path,
+        extra,
+        filter,
+    } = request;
+    let Some(opened) = open_lod(
+        source,
+        output,
+        assets,
+        &path,
+        filter.kind == LodKind::Object,
+    ) else {
         return false;
     };
-    let indices = filtered_indices(&opened.mesh, &opened.segments, filter);
-    let filtered = mesh_from_indices(&opened.mesh, indices);
+    let indices = filtered_indices(&opened.mesh, &opened.segments, &filter);
+    let filtered = filtered_mesh(&opened.mesh, indices, &filter);
     let (base_x, base_y) = filter.base();
     let origin = NifVector3::new(base_x as f32 * CELL_SIZE, base_y as f32 * CELL_SIZE, 0.0);
     let mut transform = opened.transform;
@@ -48,21 +64,26 @@ pub(super) fn spawn_lod(
     // its cell origin so placement never doubles that translation.
     transform.translation = to_bevy(origin) + extra;
 
-    commands.spawn((
+    let mut entity = commands.spawn((
         Mesh3d(assets.meshes.add(filtered)),
         MeshMaterial3d(opened.material),
         transform,
         LodTerrain,
+        lod_fade(fade_in),
         LodChunk {
             path,
             mesh: opened.mesh,
             segments: opened.segments,
             base: filter.base(),
             level: filter.level(),
-            kind: filter.kind(),
-            loaded: filter.loaded(),
+            kind: filter.kind,
+            loaded: Arc::clone(filter.drawn()),
         },
     ));
+
+    if fade_in {
+        entity.insert(drawn_range(0));
+    }
 
     true
 }
@@ -73,6 +94,7 @@ fn open_lod(
     output: &mut CellOutput,
     assets: &mut AssetWorld,
     path: &str,
+    alpha_test: bool,
 ) -> Option<OpenedLod> {
     let (asset_path, nif) = output.nif.open_model(
         source,
@@ -94,6 +116,11 @@ fn open_lod(
     );
     let material = converted.roots.first().and_then(first_material)?;
 
+    if alpha_test && let Some(mut material) = assets.materials.get_mut(&material) {
+        material.alpha_mode = AlphaMode::Mask(LOD_ALPHA_CUTOFF);
+        material.double_sided = true;
+    }
+
     Some(OpenedLod {
         mesh: mesh.clone(),
         segments: shape.segments.clone(),
@@ -107,25 +134,52 @@ pub(crate) fn rebuild_chunk(
     commands: &mut Commands,
     entity: Entity,
     chunk: &LodChunk,
-    loaded: LoadedRange,
+    loaded: &Arc<DrawnCells>,
     meshes: &mut Assets<Mesh>,
 ) {
-    let filter = match chunk.kind {
-        LodKind::Terrain => Filter::Terrain {
-            base: chunk.base,
-            level: chunk.level,
-            loaded,
-        },
-        LodKind::Object => Filter::Object {
-            base: chunk.base,
-            level: chunk.level,
-            loaded,
-        },
+    let filter = Filter {
+        kind: chunk.kind,
+        mask: ChunkMask::new(chunk.base, chunk.level, loaded),
     };
-    let indices = filtered_indices(&chunk.mesh, &chunk.segments, filter);
-    let filtered = mesh_from_indices(&chunk.mesh, indices);
+    let indices = filtered_indices(&chunk.mesh, &chunk.segments, &filter);
+    let filtered = filtered_mesh(&chunk.mesh, indices, &filter);
 
     commands.entity(entity).insert(Mesh3d(meshes.add(filtered)));
+}
+
+/// Builds the chunk mesh, adding skirts to terrain.
+fn filtered_mesh(mesh: &NifMesh, indices: Vec<u32>, filter: &Filter) -> Mesh {
+    if filter.kind == LodKind::Terrain {
+        mesh_from_indices_with_skirts(mesh, indices, skirt_depth(filter.level()))
+    } else {
+        mesh_from_indices(mesh, indices)
+    }
+}
+
+/// Alpha cutoff for object LOD atlases.
+///
+/// The block meshes have no `NiAlphaProperty`; their atlas cuts towers, trees
+/// and pylons out in the alpha channel.
+const LOD_ALPHA_CUTOFF: f32 = 0.5;
+
+/// The crossfade role of a new chunk.
+fn lod_fade(fade_in: bool) -> LodFade {
+    if fade_in {
+        LodFade {
+            state: LodFadeState::Entering,
+            step: 0,
+        }
+    } else {
+        LodFade {
+            state: LodFadeState::Active,
+            step: 16,
+        }
+    }
+}
+
+/// Terrain skirts hang this deep per cell of chunk side.
+fn skirt_depth(level: i32) -> f32 {
+    128.0 * level as f32
 }
 
 /// Returns the first standard material in a converted entity tree.
@@ -138,14 +192,17 @@ fn first_material(entity: &ConvertedEntity) -> Option<Handle<StandardMaterial>> 
 }
 
 /// Builds the index list that survives the full-detail filter.
-fn filtered_indices(mesh: &NifMesh, segments: &[NifSegment], filter: Filter) -> Vec<u32> {
-    match filter {
-        Filter::Object {
-            base,
-            level,
-            loaded,
-        } => filtered_segments(segments, mesh, base, level, loaded),
-        Filter::Terrain { base, loaded, .. } => filtered_terrain(mesh, base, loaded),
+fn filtered_indices(mesh: &NifMesh, segments: &[NifSegment], filter: &Filter) -> Vec<u32> {
+    if filter.kind == LodKind::Terrain {
+        filtered_terrain(mesh, filter.base(), filter.drawn())
+    } else {
+        filtered_segments(
+            segments,
+            mesh,
+            filter.base(),
+            filter.level(),
+            filter.drawn(),
+        )
     }
 }
 
@@ -155,7 +212,7 @@ fn filtered_segments(
     mesh: &NifMesh,
     base: (i32, i32),
     level: i32,
-    loaded: LoadedRange,
+    drawn: &DrawnCells,
 ) -> Vec<u32> {
     if segments.is_empty() {
         return mesh.indices.clone();
@@ -168,7 +225,7 @@ fn filtered_segments(
         // Segments run along Y first, then X: index = x * level + y.
         let cell = (base.0 + index / level, base.1 + index % level);
 
-        if loaded.contains(cell.0, cell.1) {
+        if drawn.contains(cell.0, cell.1) {
             continue;
         }
 
@@ -185,7 +242,7 @@ fn filtered_segments(
 }
 
 /// Keeps only terrain triangles whose centroid cell is not loaded in full detail.
-fn filtered_terrain(mesh: &NifMesh, base: (i32, i32), loaded: LoadedRange) -> Vec<u32> {
+fn filtered_terrain(mesh: &NifMesh, base: (i32, i32), drawn: &DrawnCells) -> Vec<u32> {
     let mut indices = Vec::new();
 
     for triangle in mesh.indices.chunks_exact(3) {
@@ -197,7 +254,7 @@ fn filtered_terrain(mesh: &NifMesh, base: (i32, i32), loaded: LoadedRange) -> Ve
             base.1 + (centroid.y / CELL_SIZE).floor() as i32,
         );
 
-        if loaded.contains(cell.0, cell.1) {
+        if drawn.contains(cell.0, cell.1) {
             continue;
         }
 
@@ -255,13 +312,8 @@ mod tests {
         }
     }
 
-    fn range() -> LoadedRange {
-        LoadedRange {
-            min_x: 0,
-            max_x: 0,
-            min_y: 0,
-            max_y: 0,
-        }
+    fn range() -> DrawnCells {
+        DrawnCells::new([(0, 0)])
     }
 
     #[test]
@@ -278,14 +330,14 @@ mod tests {
                 count: 1,
             },
         ]);
-        let indices = filtered_segments(&shape.segments, &mesh(), (0, 0), 2, range());
+        let indices = filtered_segments(&shape.segments, &mesh(), (0, 0), 2, &range());
 
         assert_eq!(indices, vec![0, 1, 3]);
     }
 
     #[test]
     fn terrain_filter_drops_loaded_triangles() {
-        let indices = filtered_terrain(&mesh(), (0, 0), range());
+        let indices = filtered_terrain(&mesh(), (0, 0), &range());
 
         assert_eq!(indices, vec![4, 5, 6]);
     }

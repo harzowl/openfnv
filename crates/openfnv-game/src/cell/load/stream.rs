@@ -13,7 +13,9 @@ use tracing::{info, warn};
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, prepare_cell};
+use super::fade::{CellFade, CellLeaving};
 use super::lod_stream::sources_for;
+use super::overlay::update_overlay;
 use super::ring;
 use super::ring::ring_distance;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources};
@@ -66,6 +68,15 @@ pub(super) struct CellRingState {
 
     /// Cell centre of the currently spawned LOD.
     pub(super) lod_center: Option<CellCoord>,
+
+    /// Cells whose full detail is fully drawn.
+    pub(super) drawn: BTreeSet<CellCoord>,
+
+    /// Bumped when `drawn` changes.
+    pub(super) drawn_revision: u64,
+
+    /// Drawn revision the LOD mask was built for.
+    pub(super) lod_drawn_revision: u64,
 }
 
 /// Returns the persistent-reference root, creating it on first use.
@@ -171,24 +182,6 @@ pub(super) fn stream_cell_ring(
     update_overlay(overlay.as_deref_mut(), &state, center);
 }
 
-/// Shows the centre cell's editor ID in the overlay.
-fn update_overlay(overlay: Option<&mut CellOverlay>, state: &CellRingState, center: CellCoord) {
-    if let Some(overlay) = overlay {
-        let name = cell_label(state, center).unwrap_or("unnamed");
-        overlay.label = Some(format!("{name} ({}, {})", center.x, center.y));
-        overlay.pending_cells = state.pending.len();
-    }
-}
-
-/// Returns the current or pending cell's editor ID.
-fn cell_label(state: &CellRingState, coord: CellCoord) -> Option<&str> {
-    state
-        .loaded
-        .get(&coord)
-        .and_then(|cell| cell.editor_id.as_deref())
-        .or_else(|| state.pending.get(&coord).and_then(PendingCell::editor_id))
-}
-
 /// The cells a ring move adds and removes.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct RingPlan {
@@ -256,12 +249,14 @@ fn unload_leaving(
 
     for coord in leaving {
         if let Some(cell) = state.loaded.remove(&coord) {
-            unload_cell(commands, output, &state.loaded, cell);
+            state.drawn.remove(&coord);
+            state.drawn_revision += 1;
+            unload_cell(commands, output, &state.loaded, cell, coord);
             unloaded += 1;
         }
 
         if let Some(cell) = state.pending.remove(&coord) {
-            unload_pending(commands, output, &state.loaded, cell);
+            unload_pending(commands, output, &state.loaded, cell, coord);
             unloaded += 1;
         }
     }
@@ -368,7 +363,11 @@ fn pump_pending(
                 colliders = counts.colliders,
                 "finished cell load"
             );
+            commands
+                .entity(loaded.root)
+                .insert(CellFade::entering(coord));
             state.loaded.insert(coord, loaded);
+            state.drawn_revision += 1;
         } else {
             state.pending.insert(coord, PendingCell::Spawning { cell });
 
@@ -396,9 +395,10 @@ fn unload_pending(
     output: &mut CellOutput,
     remaining: &BTreeMap<CellCoord, LoadedCell>,
     pending: PendingCell,
+    coord: CellCoord,
 ) {
     if let Some(cell) = pending.into_loaded() {
-        unload_cell(commands, output, remaining, cell);
+        unload_cell(commands, output, remaining, cell, coord);
     }
 }
 
@@ -408,8 +408,8 @@ fn unload_cell(
     output: &mut CellOutput,
     remaining: &BTreeMap<CellCoord, LoadedCell>,
     cell: LoadedCell,
+    coord: CellCoord,
 ) {
-    commands.entity(cell.root).despawn();
     output.physics.remove_colliders(&cell.colliders);
 
     for texture in &cell.textures {
@@ -420,6 +420,8 @@ fn unload_cell(
             output.textures.remove(*texture);
         }
     }
+
+    commands.entity(cell.root).insert(CellLeaving { coord });
 }
 
 #[cfg(test)]
@@ -435,7 +437,7 @@ mod tests {
     fn first_plan_fills_the_whole_ring() {
         let plan = plan([], target());
 
-        assert_eq!(plan.entering.len(), 49);
+        assert_eq!(plan.entering.len(), 81);
         assert!(plan.leaving.is_empty());
     }
 
@@ -444,10 +446,10 @@ mod tests {
         let filled = plan([], target()).entering;
         let moved = plan(filled, CellCoord::new(-17, 0));
 
-        assert_eq!(moved.leaving.len(), 7);
-        assert!(moved.leaving.iter().all(|coord| coord.x == -21));
-        assert_eq!(moved.entering.len(), 7);
-        assert!(moved.entering.iter().all(|coord| coord.x == -14));
+        assert_eq!(moved.leaving.len(), 9);
+        assert!(moved.leaving.iter().all(|coord| coord.x == -22));
+        assert_eq!(moved.entering.len(), 9);
+        assert!(moved.entering.iter().all(|coord| coord.x == -13));
     }
 
     #[test]
