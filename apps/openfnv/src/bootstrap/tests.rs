@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::*;
@@ -68,6 +70,34 @@ fn find_plugins_is_case_insensitive_and_sorted() {
     let names: Vec<_> = plugins.iter().map(|path| file_name(path)).collect();
 
     assert_eq!(names, ["A.esm", "b.ESP"]);
+}
+
+#[test]
+fn opens_the_full_official_load_order_from_retail_data() {
+    let Ok(data_dir) = std::env::var("OPENFNV_GAME_DATA_DIR") else {
+        return;
+    };
+
+    let data = open(Path::new(&data_dir), true).expect("open retail data");
+
+    assert_eq!(data.load_order.plugins().len(), 10);
+    assert_eq!(data.load_order.plugins()[0].name(), BASE_MASTER);
+}
+
+#[test]
+fn official_plugins_follow_the_recorded_order_and_skip_missing_packs() {
+    let present: BTreeSet<String> = OFFICIAL_PLUGINS
+        .iter()
+        .filter(|name| **name != "CaravanPack.esm")
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+
+    let ordered = official_plugins(&present);
+
+    assert_eq!(ordered.len(), OFFICIAL_PLUGINS.len() - 1);
+    assert_eq!(ordered[0], BASE_MASTER);
+    assert!(!ordered.contains(&"CaravanPack.esm"));
+    assert_eq!(ordered[1], "GunRunnersArsenal.esm");
 }
 
 #[test]

@@ -14,6 +14,23 @@ use tracing::info;
 /// The base-game master filename.
 const BASE_MASTER: &str = "FalloutNV.esm";
 
+/// The canonical official plugin order recorded in ADR 0012.
+///
+/// The order is content, not filesystem metadata: a Steam install can rewrite
+/// modification times, so timestamps alone do not reproduce the retail order.
+const OFFICIAL_PLUGINS: &[&str] = &[
+    BASE_MASTER,
+    "GunRunnersArsenal.esm",
+    "LonesomeRoad.esm",
+    "OldWorldBlues.esm",
+    "HonestHearts.esm",
+    "DeadMoney.esm",
+    "MercenaryPack.esm",
+    "TribalPack.esm",
+    "CaravanPack.esm",
+    "ClassicPack.esm",
+];
+
 /// Archive extension, compared case-insensitively.
 const ARCHIVE_EXTENSION: &str = "bsa";
 
@@ -319,18 +336,9 @@ fn count_signature(signature: Signature, content: &mut ContentCoverage) {
     }
 }
 
-/// Opens the base master and builds the archive-backed asset source.
+/// Opens the official load order and builds the archive-backed asset source.
 pub fn open(data_dir: &Path, loose_override: bool) -> Result<GameData> {
-    let plugin_path = find_base_master(data_dir)?;
-    let plugin_name = plugin_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .context("base master has a non-Unicode filename")?
-        .to_string();
-    let bytes =
-        std::fs::read(&plugin_path).with_context(|| format!("read {}", plugin_path.display()))?;
-    let plugin = Plugin::open(plugin_name, bytes).context("parse the base master")?;
-    let load_order = LoadOrder::new(vec![plugin]).context("validate the base master")?;
+    let load_order = open_load_order(data_dir)?;
     let archives: Vec<PathBuf> = find_archives(data_dir)?
         .into_iter()
         .filter(|path| !is_invalidation_marker(path))
@@ -350,20 +358,49 @@ pub fn open(data_dir: &Path, loose_override: bool) -> Result<GameData> {
     })
 }
 
-/// Finds `FalloutNV.esm` with a case-insensitive name comparison.
-fn find_base_master(data_dir: &Path) -> Result<PathBuf> {
-    let entries =
-        std::fs::read_dir(data_dir).with_context(|| format!("read {}", data_dir.display()))?;
+/// Loads the official masters in their recorded order.
+///
+/// Other plugins are skipped until runtime activation through `plugins.txt`
+/// is implemented; loading every file in the data directory would turn an
+/// installed-but-disabled mod into content.
+fn open_load_order(data_dir: &Path) -> Result<LoadOrder> {
+    let paths = find_plugins(data_dir)?;
+    let present: BTreeSet<String> = paths
+        .iter()
+        .map(|path| file_name(path).to_ascii_lowercase())
+        .collect();
+    let mut plugins = Vec::new();
 
-    for entry in entries {
-        let path = entry?.path();
-
-        if is_file_named(&path, BASE_MASTER) {
-            return Ok(path);
-        }
+    for name in official_plugins(&present) {
+        let path = paths
+            .iter()
+            .find(|path| file_name(path).eq_ignore_ascii_case(name))
+            .with_context(|| format!("find {name}"))?;
+        let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+        let plugin = Plugin::open(name, bytes).with_context(|| format!("parse {name}"))?;
+        plugins.push(plugin);
     }
 
-    bail!("{BASE_MASTER} is not in the data directory")
+    let load_order = LoadOrder::new(plugins).context("validate the official load order")?;
+
+    if !load_order
+        .plugins()
+        .iter()
+        .any(|plugin| plugin.name().eq_ignore_ascii_case(BASE_MASTER))
+    {
+        bail!("{BASE_MASTER} is not in the data directory");
+    }
+
+    Ok(load_order)
+}
+
+/// Returns the official plugins that are present, in canonical order.
+fn official_plugins(present: &BTreeSet<String>) -> Vec<&'static str> {
+    OFFICIAL_PLUGINS
+        .iter()
+        .copied()
+        .filter(|name| present.contains(&name.to_ascii_lowercase()))
+        .collect()
 }
 
 /// Finds BSA archives in mount-priority order.
@@ -404,15 +441,6 @@ pub(crate) fn file_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
-}
-
-/// Returns whether a path is a file with the requested name, ignoring case.
-fn is_file_named(path: &Path, name: &str) -> bool {
-    path.is_file()
-        && path
-            .file_name()
-            .and_then(|file| file.to_str())
-            .is_some_and(|file| file.eq_ignore_ascii_case(name))
 }
 
 /// Returns whether a path has an extension, ignoring case.
