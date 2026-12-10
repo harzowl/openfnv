@@ -1419,7 +1419,7 @@ Rows marked settled no longer block. Their phase gates still apply.
 | B2 | Load-order and activation authority, including `.nam` and `sTestFile`. | The compiled order decides FormIDs and override winners. | **Partly settled (ADR 0012):** order recorded; D3 still probes `.nam`/`sTestFile` activation. | P5 |
 | B3 | BSA v104 folder offset and archive priority, including `Update.bsa`. | Archive traversal and asset precedence depend on it. | D8, D9, S7. | P5-P6 |
 | B4 | Record-schema source and localized string-table path. | The parser and the localization matrix depend on it. | D7, D10, DL3. | P5, P16 |
-| B5 | GMST default source and string ownership. | Every UI label and many rules depend on it. | **Settled (ADR 0012):** extract keys and defaults from the player's executable; ship no original strings. S10 validates. | P6 |
+| B5 | GMST default source and string ownership. | Every UI label and many rules depend on it. | **Settled (ADR 0012):** GECK table primary, canonical GMST IDs, `s*` strings from the player's install; executable fallback. | P6 |
 | B6 | RNG algorithm, seed and stream identity. | Exact combat, loot, AI and dialogue outcomes depend on it. | Runtime probes and an approved lane policy. | P9-P12 |
 | B7 | Physics rate, world scale and layer representation. | Character, collision and every normalized tolerance depend on them. | PH1-PH3 and an ADR-level choice. | P9 |
 | B8 | Character limits, gravity, jump and water model. | Movement parity cannot be claimed without them. | PH1-PH6. | P9 |

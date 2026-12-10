@@ -20,11 +20,11 @@ The implementation plan names several decisions that must be settled before Phas
 
 ### GMST defaults and strings
 
-- GMST values are resolved from plugin `GMST` records first, then from a private runtime table extracted from the player's `FalloutNV.exe`.
-- The extractor reads the key/default initializers at runtime, including the `s*` strings. It does not ship original strings, does not write them to the repository, and does not require the player to launch the game.
-- The local decompilation's setting initializers locate the key/default pairs for the canonical build. They are leads for the extractor, not code to copy.
-- Extracted values are checked against the plugin records, the public GECK defaults and a small set of oracle probes.
-- A different executable build needs its own locator or is unsupported until one is added.
+- The primary source is the public GECK **Complete List of GameSettings**. The generated table carries every documented setting, its type, default and provenance.
+- Plugin `GMST` records still win over the table. Session `setgs`/script overrides win over both.
+- Canonical GMST Editor IDs are used as-is for lookup, scripts, conditions, console and plugin records. GMSTs do not get snake_case aliases at this stage; internal Rust fields may still use snake_case, but the public key is the original ID.
+- `s*` strings are read from the player's install at runtime. The repository does not vendor original game text.
+- The executable extractor remains a fallback for settings absent from the GECK table and a check for string values. It does not require the player to launch the game.
 - Missing settings fall back to a documented public default only where one exists; otherwise the name is reported unresolved.
 
 ### Substitutes and Bink
@@ -42,4 +42,4 @@ The implementation plan names several decisions that must be settled before Phas
 
 ## Consequences
 
-The oracle has a named build and order. GMST strings come from the player's own executable, so the repository stays free of original text. Substitutes and the Bink decoder carry real gates instead of being excused. The language matrix is the eight PC languages.
+The oracle has a named build and order. GMST defaults come from the public GECK table, and strings come from the player's install, so the repository stays free of original text. Substitutes and the Bink decoder carry real gates instead of being excused. The language matrix is the eight PC languages.
