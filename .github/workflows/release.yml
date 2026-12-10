@@ -1,0 +1,73 @@
+name: Release smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo build --release --locked -p openfnv
+
+      - name: Start smoke test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke-data | Out-Null
+          New-Item -ItemType Directory -Force -Path smoke-app-data | Out-Null
+          ./target/release/openfnv.exe doctor --game-data-dir smoke-data --data-dir smoke-app-data
+          ./target/release/openfnv.exe data-audit --game-data-dir smoke-data --data-dir smoke-app-data
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openfnv-windows-x86_64
+          path: target/release/openfnv.exe
+          if-no-files-found: error
+
+  linux-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
+
+      - run: cargo build --release --locked -p openfnv
+
+      - name: Start smoke test
+        run: |
+          mkdir -p smoke-data smoke-app-data
+          ./target/release/openfnv doctor --game-data-dir smoke-data --data-dir smoke-app-data
+          ./target/release/openfnv data-audit --game-data-dir smoke-data --data-dir smoke-app-data
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openfnv-linux-x86_64
+          path: target/release/openfnv
+          if-no-files-found: error
