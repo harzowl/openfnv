@@ -219,16 +219,16 @@ fn expands_a_static_collection_into_part_models() {
     let order = LoadOrder::new(vec![static_plugin()]).expect("load order is valid");
     let plugin = &order.plugins()[0];
     let collection = reference(0x0000_0300, 0, [0.0, 0.0, 0.0]);
-
     let models = reference_models(&order, plugin, &collection);
 
-    assert_eq!(models.len(), 2);
+    assert_eq!(models.len(), 3);
     assert_eq!(models[0].path, "meshes\\rock.nif");
     assert_eq!(models[1].path, "meshes\\crate.nif");
-    assert_ne!(
-        models[0].transform.translation,
-        models[1].transform.translation
-    );
+    assert_eq!(models[2].path, "meshes\\crate.nif");
+    assert_eq!(models[0].transform.translation, Vec3::new(10.0, 0.0, 0.0));
+    assert_eq!(models[1].transform.translation, Vec3::new(-10.0, 0.0, 0.0));
+    assert_eq!(models[2].transform.translation, Vec3::new(10.0, 0.0, 0.0));
+    assert_eq!(models[2].transform.scale, Vec3::splat(2.0));
 }
 
 #[test]
@@ -283,7 +283,14 @@ fn static_plugin() -> Plugin {
         sub(*b"ONAM", &0x0000_0100u32.to_le_bytes()),
         sub(*b"DATA", &placement(10.0, 0.0, 0.0)),
         sub(*b"ONAM", &0x0000_0101u32.to_le_bytes()),
-        sub(*b"DATA", &placement(-10.0, 0.0, 0.0)),
+        sub(
+            *b"DATA",
+            &[
+                placement(-10.0, 0.0, 0.0),
+                scaled_placement(10.0, 0.0, 0.0, 2.0),
+            ]
+            .concat(),
+        ),
     ]
     .concat();
     let collection = record(*b"SCOL", 0x0000_0300, &collection_data);
@@ -366,12 +373,17 @@ fn reference(base: u32, flags: u32, position: [f32; 3]) -> Reference {
         }),
         scale: Some(1.0),
         enable_parent: None,
+        teleport: None,
     }
 }
 
 /// Packs a reference placement payload.
 fn placement(x: f32, y: f32, z: f32) -> Vec<u8> {
-    [x, y, z, 0.0, 0.0, 0.0]
+    scaled_placement(x, y, z, 1.0)
+}
+
+fn scaled_placement(x: f32, y: f32, z: f32, scale: f32) -> Vec<u8> {
+    [x, y, z, 0.0, 0.0, 0.0, scale]
         .iter()
         .flat_map(|value| value.to_le_bytes())
         .collect()

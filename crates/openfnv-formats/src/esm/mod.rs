@@ -27,8 +27,9 @@ pub use load_order::{FormIdPolicy, LoadOrder, ResolvedFormId, Winner, WinnerMap}
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
     Cell, CellGrid, CollectionPartPlacement, EnableParent, Landscape, LandscapeAlphaLayer,
-    LandscapeData, LandscapeLayer, LandscapeTexture, MovableStatic, Record, Reference,
-    ReferencePlacement, Static, StaticCollection, StaticCollectionPart, TextureSet, Vector3,
-    Worldspace,
+    LandscapeData, LandscapeLayer, LandscapeTexture, MovableStatic, ObjectBounds,
+    PARENT_USE_WATER_DATA, Record, Reference, ReferencePlacement, ReferenceTeleport, Static,
+    StaticCollection, StaticCollectionPart, TextureSet, Vector3, WRLD_NO_LOD_WATER, WaterColor,
+    WaterType, Worldspace,
 };
 pub use signature::{RecordFlags, Signature};

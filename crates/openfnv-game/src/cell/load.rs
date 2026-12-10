@@ -18,8 +18,9 @@ mod model;
 mod ring;
 mod stream;
 mod terrain;
+mod water;
 
-use cell::{CellRecordCache, load_cell};
+use cell::{CellRecordCache, PersistentRefs, load_cell};
 use model::{CellCounts, NifCache};
 use ring::RingCounts;
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
@@ -103,6 +104,21 @@ struct LoadSources<'a> {
     source: &'a AssetSource,
 }
 
+impl<'a> LoadSources<'a> {
+    /// Builds the sources for a normal world cell.
+    pub(super) fn new(
+        plugin: &'a EsmPlugin,
+        order: &'a LoadOrder,
+        source: &'a AssetSource,
+    ) -> Self {
+        Self {
+            plugin,
+            order,
+            source,
+        }
+    }
+}
+
 /// Bevy asset collections the conversion writes into.
 #[derive(SystemParam)]
 struct AssetWorld<'w> {
@@ -121,11 +137,11 @@ fn ring_sources<'a>(input: &'a CellInput<'_>) -> Option<LoadSources<'a>> {
     let source = input.source.as_deref()?;
     let plugin = order.order.plugins().first()?;
 
-    Some(LoadSources {
+    Some(LoadSources::new(
         plugin,
-        order: &order.order,
-        source: source.source.as_ref(),
-    })
+        &order.order,
+        source.source.as_ref(),
+    ))
 }
 
 /// Loads the configured cell once, before the player spawns.
@@ -241,10 +257,13 @@ fn load_interior(
         commands,
         sources,
         target,
+        None,
         output,
         assets,
-        persistent_root,
-        &mut state.persistent,
+        PersistentRefs {
+            root: persistent_root,
+            seen: &mut state.persistent,
+        },
     );
     state.interior = Some(loaded);
 
@@ -285,10 +304,13 @@ fn load_ring(
             commands,
             sources,
             &neighbour,
+            worldspace,
             output,
             assets,
-            persistent_root,
-            &mut state.persistent,
+            PersistentRefs {
+                root: persistent_root,
+                seen: &mut state.persistent,
+            },
         );
         state.loaded.insert(coord, loaded);
         ring.cells += 1;

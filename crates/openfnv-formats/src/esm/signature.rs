@@ -42,6 +42,12 @@ impl Signature {
     /// A texture set record.
     pub const TXST: Self = Self::new(*b"TXST");
 
+    /// A water type record.
+    pub const WATR: Self = Self::new(*b"WATR");
+
+    /// A placeable-water record.
+    pub const PWAT: Self = Self::new(*b"PWAT");
+
     /// A game-setting record.
     pub const GMST: Self = Self::new(*b"GMST");
 
@@ -183,6 +189,9 @@ impl Signature {
     /// The model path subrecord.
     pub const MODL: Self = Self::new(*b"MODL");
 
+    /// The object-bounds subrecord.
+    pub const OBND: Self = Self::new(*b"OBND");
+
     /// The base object subrecord.
     pub const NAME: Self = Self::new(*b"NAME");
 
@@ -194,6 +203,48 @@ impl Signature {
 
     /// The enable-parent subrecord.
     pub const XESP: Self = Self::new(*b"XESP");
+
+    /// The teleport-destination subrecord.
+    pub const XTEL: Self = Self::new(*b"XTEL");
+
+    /// The cell water-height subrecord.
+    pub const XCLW: Self = Self::new(*b"XCLW");
+
+    /// The cell water-type subrecord.
+    pub const XCWT: Self = Self::new(*b"XCWT");
+
+    /// The worldspace water-type subrecord.
+    pub const NAM2: Self = Self::new(*b"NAM2");
+
+    /// The worldspace LOD water-type subrecord.
+    pub const NAM3: Self = Self::new(*b"NAM3");
+
+    /// The worldspace LOD water-height subrecord.
+    pub const NAM4: Self = Self::new(*b"NAM4");
+
+    /// The worldspace parent subrecord.
+    pub const WNAM: Self = Self::new(*b"WNAM");
+
+    /// The worldspace parent flags subrecord.
+    pub const PNAM: Self = Self::new(*b"PNAM");
+
+    /// The water opacity subrecord.
+    pub const ANAM: Self = Self::new(*b"ANAM");
+
+    /// The water flags subrecord.
+    pub const FNAM: Self = Self::new(*b"FNAM");
+
+    /// The water noise-map subrecord.
+    pub const NNAM: Self = Self::new(*b"NNAM");
+
+    /// The water material subrecord.
+    pub const MNAM: Self = Self::new(*b"MNAM");
+
+    /// The water related-types subrecord.
+    pub const GNAM: Self = Self::new(*b"GNAM");
+
+    /// The visual-data subrecord shared by water and worldspace defaults.
+    pub const DNAM: Self = Self::new(*b"DNAM");
 
     /// The exterior cell grid subrecord.
     pub const XCLC: Self = Self::new(*b"XCLC");

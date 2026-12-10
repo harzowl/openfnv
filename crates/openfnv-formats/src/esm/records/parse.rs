@@ -8,6 +8,7 @@ use super::super::signature::{RecordFlags, Signature};
 use super::super::subrecords::RawSubrecord;
 use super::fields::FieldSet;
 use super::types::*;
+use super::water::{PlaceableWater, WaterColor, WaterType};
 
 /// The fields plus the header values shared by every typed record.
 pub(super) struct RecordData<'a> {
@@ -28,11 +29,37 @@ impl<'a> RecordData<'a> {
 
     /// Parses a `WRLD` record.
     pub(super) fn worldspace(self) -> Result<Worldspace> {
+        let default_land_height = self
+            .fields
+            .first(Signature::DNAM)
+            .map(|field| field.f32_at(0))
+            .transpose()?;
+        let default_water_height = self
+            .fields
+            .first(Signature::DNAM)
+            .map(|field| field.f32_at(4))
+            .transpose()?;
+
         Ok(Worldspace {
             form_id: self.form_id,
             flags: self.flags,
             editor_id: self.editor_id(),
             data_flags: self.fields.u8(Signature::DATA)?,
+            parent: self.fields.form_id(Signature::WNAM)?,
+            parent_flags: self
+                .fields
+                .first(Signature::PNAM)
+                .map(|field| field.u16_at(0))
+                .transpose()?,
+            water_type: self.fields.form_id(Signature::NAM2)?,
+            lod_water_type: self.fields.form_id(Signature::NAM3)?,
+            lod_water_height: self
+                .fields
+                .first(Signature::NAM4)
+                .map(|field| field.f32_at(0))
+                .transpose()?,
+            default_land_height,
+            default_water_height,
         })
     }
 
@@ -50,6 +77,12 @@ impl<'a> RecordData<'a> {
             editor_id: self.editor_id(),
             data_flags: self.fields.u8(Signature::DATA)?,
             grid,
+            water_height: self
+                .fields
+                .first(Signature::XCLW)
+                .map(|field| field.f32_at(0))
+                .transpose()?,
+            water_type: self.fields.form_id(Signature::XCWT)?,
         })
     }
 
@@ -107,6 +140,11 @@ impl<'a> RecordData<'a> {
             .first(Signature::XESP)
             .map(enable_parent)
             .transpose()?;
+        let teleport = self
+            .fields
+            .first(Signature::XTEL)
+            .map(reference_teleport)
+            .transpose()?;
 
         Ok(Reference {
             form_id: self.form_id,
@@ -115,7 +153,51 @@ impl<'a> RecordData<'a> {
             placement,
             scale,
             enable_parent,
+            teleport,
         })
+    }
+
+    /// Parses a `WATR` record.
+    pub(super) fn water_type(self) -> Result<WaterType> {
+        let opacity = self.fields.u8(Signature::ANAM)?.unwrap_or(255);
+        let flags = self.fields.u8(Signature::FNAM)?.unwrap_or(0);
+        let damage = self
+            .fields
+            .first(Signature::DATA)
+            .filter(|field| field.data.len() >= 2)
+            .map(|field| field.u16_at(0))
+            .transpose()?
+            .unwrap_or(0);
+        let mut water = WaterType {
+            form_id: self.form_id,
+            editor_id: self.editor_id(),
+            opacity,
+            flags,
+            damage,
+            shallow: WaterColor::DEFAULT_SHALLOW,
+            deep: WaterColor::DEFAULT_DEEP,
+            reflection: WaterColor::DEFAULT_REFLECTION,
+            fog_near: 0.0,
+            fog_far: 0.0,
+            fog_amount: 0.0,
+        };
+
+        if let Some(field) = self.fields.first(Signature::DNAM)
+            && field.data.len() >= 52
+        {
+            water.shallow = water_color(field, 40)?;
+            water.deep = water_color(field, 44)?;
+            water.reflection = water_color(field, 48)?;
+            water.fog_near = field.f32_at(32)?;
+            water.fog_far = field.f32_at(36)?;
+            water.fog_amount = if field.data.len() >= 136 {
+                field.f32_at(132)?
+            } else {
+                0.0
+            };
+        }
+
+        Ok(water)
     }
 
     /// Parses a `STAT` record.
@@ -163,7 +245,7 @@ impl<'a> RecordData<'a> {
             {
                 parts.push(StaticCollectionPart {
                     form_id,
-                    placement: collection_placement(field)?,
+                    placements: collection_placements(field)?,
                 });
             }
         }
@@ -207,6 +289,41 @@ impl<'a> RecordData<'a> {
         self.fields.string(Signature::MODL)
     }
 
+    /// Returns the object bounds when present.
+    fn object_bounds(&self, signature: Signature) -> Result<Option<ObjectBounds>> {
+        self.fields
+            .first(signature)
+            .map(|field| {
+                Ok(ObjectBounds {
+                    min: Vector3 {
+                        x: f32::from(field.i16_at(0)?),
+                        y: f32::from(field.i16_at(2)?),
+                        z: f32::from(field.i16_at(4)?),
+                    },
+                    max: Vector3 {
+                        x: f32::from(field.i16_at(6)?),
+                        y: f32::from(field.i16_at(8)?),
+                        z: f32::from(field.i16_at(10)?),
+                    },
+                })
+            })
+            .transpose()
+    }
+
+    /// Parses a `PWAT` record.
+    pub(super) fn placeable_water(self) -> Result<PlaceableWater> {
+        Ok(PlaceableWater {
+            bounds: self.object_bounds(Signature::OBND)?,
+            form_id: self.form_id,
+            model: self.model(),
+            water_type: self
+                .fields
+                .first(Signature::DNAM)
+                .map(|field| field.form_id_at(4))
+                .transpose()?,
+        })
+    }
+
     /// Copies the first matching field's bytes.
     fn first_bytes(&self, signature: Signature) -> Option<Vec<u8>> {
         self.fields
@@ -217,10 +334,17 @@ impl<'a> RecordData<'a> {
 
 /// Reads the 12-byte `XCLC` payload.
 fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
+    // Shipped cells can store the grid words without the optional quadrant word.
+    let hidden_quadrants = if field.data.len() >= 12 {
+        field.u32_at(8)?
+    } else {
+        0
+    };
+
     Ok(CellGrid {
         x: field.i32_at(0)?,
         y: field.i32_at(4)?,
-        hidden_quadrants: field.u32_at(8)?,
+        hidden_quadrants,
     })
 }
 
@@ -233,6 +357,16 @@ fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
     })
 }
 
+/// Reads one RGBA colour from a water visual-data field.
+fn water_color(field: &RawSubrecord<'_>, offset: usize) -> Result<WaterColor> {
+    Ok(WaterColor {
+        red: field.u8_at(offset)?,
+        green: field.u8_at(offset + 1)?,
+        blue: field.u8_at(offset + 2)?,
+        alpha: field.u8_at(offset + 3)?,
+    })
+}
+
 /// Reads the 24-byte `REFR` placement payload.
 fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     Ok(ReferencePlacement {
@@ -241,16 +375,43 @@ fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     })
 }
 
-/// Reads a collection part, where the rotation may be absent.
-fn collection_placement(field: &RawSubrecord<'_>) -> Result<CollectionPartPlacement> {
-    let position = vector3(field, 0)?;
-    let rotation = if field.data.len() >= 24 {
-        Some(vector3(field, 12)?)
-    } else {
-        None
-    };
+/// Reads the 32-byte `XTEL` teleport payload.
+fn reference_teleport(field: &RawSubrecord<'_>) -> Result<ReferenceTeleport> {
+    Ok(ReferenceTeleport {
+        door: field.form_id()?,
+        position: vector3(field, 4)?,
+        rotation: vector3(field, 16)?,
+        flags: field.u32_at(28)?,
+    })
+}
 
-    Ok(CollectionPartPlacement { position, rotation })
+/// Reads every 28-byte `SCOL` placement, falling back to the 24-byte form.
+fn collection_placements(field: &RawSubrecord<'_>) -> Result<Vec<CollectionPartPlacement>> {
+    let stride = if field.data.len().is_multiple_of(28) {
+        28
+    } else {
+        24
+    };
+    let mut placements = Vec::new();
+
+    while placements.len() * stride < field.data.len() {
+        let offset = placements.len() * stride;
+        let position = vector3(field, offset)?;
+        let rotation = Some(vector3(field, offset + 12)?);
+        let scale = if stride == 28 {
+            field.f32_at(offset + 24)?
+        } else {
+            1.0
+        };
+
+        placements.push(CollectionPartPlacement {
+            position,
+            rotation,
+            scale,
+        });
+    }
+
+    Ok(placements)
 }
 
 /// Reads the eight-byte `XESP` payload.

@@ -3,6 +3,7 @@
 mod fields;
 mod parse;
 mod types;
+mod water;
 
 use crate::FormId;
 
@@ -12,6 +13,7 @@ pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
 pub use types::*;
+pub use water::*;
 
 /// A parsed record from the slice.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,6 +77,18 @@ pub enum Record {
         /// The parsed texture set.
         texture_set: TextureSet,
     },
+
+    /// A `WATR` water type.
+    WaterType {
+        /// The parsed water type.
+        water_type: WaterType,
+    },
+
+    /// A `PWAT` placeable-water record.
+    PlaceableWater {
+        /// The parsed placeable water.
+        placeable_water: PlaceableWater,
+    },
 }
 
 /// Returns whether a signature is a model-bearing base with no richer parser.
@@ -135,6 +149,12 @@ pub(super) fn parse(
         },
         Signature::TXST => Record::TextureSet {
             texture_set: data.texture_set()?,
+        },
+        Signature::WATR => Record::WaterType {
+            water_type: data.water_type()?,
+        },
+        Signature::PWAT => Record::PlaceableWater {
+            placeable_water: data.placeable_water()?,
         },
         _ => return Ok(None),
     };

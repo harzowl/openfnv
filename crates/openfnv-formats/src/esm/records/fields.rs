@@ -46,6 +46,16 @@ impl RawSubrecord<'_> {
         Ok(i16::from_le_bytes(array))
     }
 
+    /// Reads a little-endian `u16` at a byte position inside the field.
+    pub(crate) fn u16_at(&self, byte_offset: usize) -> Result<u16> {
+        let bytes = self
+            .data
+            .get(byte_offset..byte_offset + 2)
+            .ok_or_else(|| self.too_short(byte_offset + 2))?;
+
+        Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+    }
+
     /// Reads a little-endian `u32` from the start of the field.
     pub(crate) fn u32(&self) -> Result<u32> {
         self.u32_at(0)
@@ -69,6 +79,11 @@ impl RawSubrecord<'_> {
     /// Reads a file-local FormID from the start of the field.
     pub(crate) fn form_id(&self) -> Result<FormId> {
         Ok(FormId::from_raw(self.u32()?))
+    }
+
+    /// Reads a file-local FormID at a byte position inside the field.
+    pub(crate) fn form_id_at(&self, byte_offset: usize) -> Result<FormId> {
+        Ok(FormId::from_raw(self.u32_at(byte_offset)?))
     }
 
     /// Returns a bounds-checked byte slice from the field.

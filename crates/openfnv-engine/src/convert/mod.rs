@@ -20,7 +20,7 @@ mod bevy_prelude {
     pub(super) use openfnv_formats::asset::{AssetPath, AssetSource};
 }
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use bevy::math::bounding::Aabb3d;
@@ -144,6 +144,9 @@ pub struct AssetConversion {
     /// Images keyed by path and colour-space use.
     textures: HashMap<TextureCacheKey, Handle<Image>>,
 
+    /// Texture paths confirmed absent from the mounted data.
+    missing_textures: HashSet<AssetPath>,
+
     /// Terrain materials keyed by their base texture path.
     terrain_materials: HashMap<Option<AssetPath>, Handle<StandardMaterial>>,
 
@@ -189,15 +192,13 @@ pub fn to_bevy_rotation(rotation: NifRotation) -> Quat {
 /// Converts an exterior reference's Euler rotation into Bevy space.
 ///
 /// The game stores reference rotations as XYZ Euler angles in radians and
-/// composes them with `FromEulerAnglesZXY(z, x, y)` in a Z * X * Y order.
-/// The reference path applies positive, counter-clockwise angles before the
-/// shared [`to_bevy_rotation`] seam; this is the opposite direction from the
-/// transposed NIF node matrices.
+/// composes them in X * Y * Z order with clockwise axis matrices. This builds
+/// the same matrix before the shared [`to_bevy_rotation`] seam.
 #[must_use]
 pub fn to_bevy_euler_rotation(angles: NifVector3) -> Quat {
-    let (sin_x, cos_x) = angles.x.sin_cos();
-    let (sin_y, cos_y) = angles.y.sin_cos();
-    let (sin_z, cos_z) = angles.z.sin_cos();
+    let (sin_x, cos_x) = (-angles.x).sin_cos();
+    let (sin_y, cos_y) = (-angles.y).sin_cos();
+    let (sin_z, cos_z) = (-angles.z).sin_cos();
     let rotation_x = NifRotation {
         first: NifVector3::new(1.0, 0.0, 0.0),
         second: NifVector3::new(0.0, cos_x, sin_x),
@@ -215,9 +216,9 @@ pub fn to_bevy_euler_rotation(angles: NifVector3) -> Quat {
     };
 
     to_bevy_rotation(
-        rotation_z
-            .multiply_matrix(rotation_x)
-            .multiply_matrix(rotation_y),
+        rotation_x
+            .multiply_matrix(rotation_y)
+            .multiply_matrix(rotation_z),
     )
 }
 
@@ -262,7 +263,7 @@ mod tests {
             to_bevy_euler_rotation(NifVector3::new(0.0, 0.0, std::f32::consts::FRAC_PI_2));
         let direction = rotation * Vec3::X;
 
-        assert!((direction - Vec3::NEG_Z).length() < 1.0e-5);
+        assert!((direction - Vec3::Z).length() < 1.0e-5);
     }
 
     #[test]
@@ -271,7 +272,27 @@ mod tests {
             to_bevy_euler_rotation(NifVector3::new(std::f32::consts::FRAC_PI_2, 0.0, 0.0));
         let direction = rotation * Vec3::NEG_Z;
 
-        assert!((direction - Vec3::Y).length() < 1.0e-5);
+        assert!((direction - Vec3::NEG_Y).length() < 1.0e-5);
+    }
+
+    #[test]
+    fn reference_order_keeps_wall_art_vertical() {
+        let rotation = to_bevy_euler_rotation(NifVector3::new(
+            std::f32::consts::FRAC_PI_2,
+            0.0,
+            std::f32::consts::FRAC_PI_2,
+        ));
+        let normal = rotation * Vec3::Z;
+
+        assert!(normal.y.abs() < 1.0e-5, "{normal:?}");
+    }
+
+    #[test]
+    fn reference_order_keeps_the_cue_horizontal() {
+        let rotation = to_bevy_euler_rotation(NifVector3::new(4.824, -0.559, 4.624));
+        let long_axis = rotation * Vec3::NEG_Z;
+
+        assert!(long_axis.y.abs() < 0.1, "{long_axis:?}");
     }
 
     #[test]
