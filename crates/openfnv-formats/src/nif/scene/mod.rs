@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::block::{BlockType, MaterialKind, StateKind};
 use super::error::{NifWarning, Result};
 use super::header::NifHeader;
-use super::math::Transform;
+use super::math::{Matrix3, Transform};
 use super::table::BlockTable;
 use super::types::{BlockId, MeshId, NifMesh, NifNode, NifScene, NifShape};
 use material::{MaterialResolver, PropertySet};
@@ -53,12 +53,20 @@ fn insert_nodes(
         let children = resolve_references(table, id, node.children, warnings, is_child);
         let properties = resolve_references(table, id, node.properties, warnings, is_property);
 
+        // Root BSFadeNode rotations are bounding/coordinate markers, not
+        // render transforms. Applying them rotates whole room tiles.
+        let mut transform = node.transform;
+
+        if table.roots().contains(&id) && table.type_name(id) == Some("BSFadeNode") {
+            transform.rotation = Matrix3::IDENTITY;
+        }
+
         scene.nodes.insert(
             id,
             NifNode {
                 name: node.name,
-                local_transform: node.transform,
-                world_transform: node.transform,
+                local_transform: transform,
+                world_transform: transform,
                 children,
                 properties,
             },

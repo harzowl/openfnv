@@ -64,7 +64,7 @@ Treat the file as `Vec<Block>` where `Block = { type_name, body }`. Resolve refe
 
 `NiNode` adds a child count, child references, an effect count and effect references. The slice reads children and ignores effects. Bethesda subclasses to accept:
 
-- `BSFadeNode` — plain group node in practice.
+- `BSFadeNode` — group node. Retail room tiles store a 90° yaw on the root `BSFadeNode` that is not part of the rendered transform; applying it rotates whole tiles. Keep the root node's translation and scale, but treat its rotation as identity.
 - `BSMultiBoundNode` — group node plus a bounds ref; use the children.
 - `BSOrderedNode` — group node plus sort bounds; use the children.
 - `BSTreeNode` — tree variant with bone lists; use the children.

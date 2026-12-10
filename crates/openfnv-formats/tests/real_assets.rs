@@ -17,11 +17,9 @@ const EMPTY_ROOT_FILE: &str = "dummy.dds";
 
 #[test]
 fn retail_meshes_and_textures_resolve() {
-    let Ok(root) = std::env::var("OPENFNV_GAME_DATA_DIR") else {
+    let Some(source) = retail_source() else {
         return;
     };
-    let root = Path::new(&root);
-    let source = AssetSource::new(root, archives(root), true);
 
     for raw in [format!("meshes\\{ROCK_MODEL}"), ROCK_TEXTURE.to_string()] {
         let path = AssetPath::parse(&raw).expect("test path should be canonical");
@@ -50,6 +48,14 @@ fn retail_meshes_and_textures_resolve() {
     );
 }
 
+/// Opens the retail asset source when the local data directory is configured.
+fn retail_source() -> Option<AssetSource> {
+    let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
+    let root = PathBuf::from(root);
+
+    Some(AssetSource::new(&root, archives(&root), true))
+}
+
 fn archives(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -68,4 +74,25 @@ fn archives(dir: &Path) -> Vec<PathBuf> {
 
     paths.sort();
     paths
+}
+
+#[test]
+fn fade_node_root_rotation_is_ignored() {
+    let Some(source) = retail_source() else {
+        return;
+    };
+    let path = AssetPath::parse("meshes\\dungeons\\NV_Goodsprings\\NVGSRmWallExSm.NIF")
+        .expect("test path should be canonical");
+    let bytes = source
+        .open(&path)
+        .expect("open should not fail")
+        .expect("entry should exist");
+    let file = openfnv_formats::nif::NifFile::parse(bytes.to_vec()).expect("NIF parses");
+    let root_id = *file.scene().roots.first().expect("NIF has a root");
+    let node = file.scene().nodes.get(&root_id).expect("root is a node");
+
+    assert_eq!(
+        node.local_transform.rotation,
+        openfnv_formats::nif::Matrix3::IDENTITY
+    );
 }
