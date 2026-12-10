@@ -7,6 +7,7 @@
 mod image;
 mod material;
 mod nif;
+mod skirt;
 mod spawn;
 mod terrain;
 
@@ -14,7 +15,7 @@ mod terrain;
 mod bevy_prelude {
     pub(super) use bevy::asset::RenderAssetUsages;
     pub(super) use bevy::math::bounding::Aabb3d;
-    pub(super) use bevy::mesh::Indices;
+    pub(super) use bevy::mesh::{Indices, MeshVertexAttribute, VertexAttributeValues};
     pub(super) use bevy::prelude::*;
     pub(super) use bevy::render::render_resource::PrimitiveTopology;
     pub(super) use openfnv_formats::asset::{AssetPath, AssetSource};
@@ -33,7 +34,9 @@ use openfnv_formats::nif::{
 
 pub use image::{TextureUse, image_from_dds};
 pub use material::{ConvertedMaterial, SurfaceState};
-pub use nif::{ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices};
+pub use nif::{
+    ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices, mesh_from_indices_with_skirts,
+};
 pub use spawn::spawn_converted_nif;
 pub use terrain::{ConvertedQuadrant, ConvertedTerrain};
 
