@@ -246,10 +246,12 @@ fn audit_assets(source: &AssetSource, report: &mut DataAuditReport) {
         Ok(count) => report.content.menu_xml = count,
         Err(error) => report.failures.push(error),
     }
+
     match count_assets(source, r"sound\voice", &["ogg", "wav", "fuz"]) {
         Ok(count) => report.content.voice_files = count,
         Err(error) => report.failures.push(error),
     }
+
     match count_assets(source, r"sound\voice", &["lip"]) {
         Ok(count) => report.content.lip_files = count,
         Err(error) => report.failures.push(error),
