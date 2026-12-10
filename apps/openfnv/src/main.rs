@@ -11,6 +11,7 @@ mod gpu;
 mod input;
 mod language;
 mod logging;
+mod output;
 mod save;
 mod settings;
 
