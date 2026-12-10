@@ -8,6 +8,7 @@ mod cli;
 mod commands;
 mod config;
 mod input;
+mod language;
 mod logging;
 mod save;
 mod settings;
