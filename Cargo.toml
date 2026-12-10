@@ -5,7 +5,6 @@ members = [
     "crates/openfnv-engine",
     "crates/openfnv-formats",
     "crates/openfnv-game",
-    "crates/openfnv-parity",
     "xtask",
 ]
 

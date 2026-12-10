@@ -148,6 +148,8 @@ None beyond the approved planning phases.
 - Acceptance method, state schema and evidence: [Acceptance](acceptance.md#data), [Acceptance](acceptance.md#determinism-and-timing), [Acceptance](acceptance.md#evidence).
 - Source hierarchy and provenance tags: [the parity README](README.md).
 
+The parity harness lives in `tools/parity/` as Python standard-library tools. It is not part of the game binary and no parity crate is added to the Rust workspace.
+
 #### Deliverables
 
 - Versioned manifest, state and event schemas (`openfnv.parity.manifest/1`, `openfnv.parity.state/1`, `openfnv.parity.event/1`) with schema validation and a refusal to run without a determinism lane.
