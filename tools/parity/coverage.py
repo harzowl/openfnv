@@ -52,7 +52,12 @@ def coverage(data: bytes) -> Coverage:
                 body = _decompress(stored, offset) if flags & COMPRESSED else stored
                 records += 1
                 signatures.add(signature)
-                found, found_signatures = _count_subrecords(body)
+                try:
+                    found, found_signatures = _count_subrecords(body)
+                except CanonicalError as error:
+                    raise CanonicalError(
+                        f"record {signature!r} at {offset}: {error}"
+                    ) from error
                 subrecords += found
                 subrecord_signatures.update(found_signatures)
                 offset = record_end
@@ -75,7 +80,7 @@ def _count_subrecords(data: bytes) -> tuple[int, set[bytes]]:
     count = 0
     signatures: set[bytes] = set()
     offset = 0
-    while offset < len(data):
+    while offset + 6 <= len(data):
         signature = _bytes(data, offset, 4)
         size = _u16(data, offset + 4)
         data_offset = offset + 6
