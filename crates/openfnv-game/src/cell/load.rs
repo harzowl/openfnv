@@ -26,7 +26,7 @@ use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
 use super::PluginLoadOrder;
 use super::query;
-use super::spawn_point::{place_interior_spawn, place_spawn};
+use super::spawn_point::{interior_marker, place_interior_spawn, place_spawn};
 use super::target::{CellSpace, CellTarget};
 use crate::{MovementConfig, PlayerSpawn};
 
@@ -176,6 +176,8 @@ fn load_target_cell(
         textures = output.textures.len(),
         "landscape textures resolved"
     );
+
+    let marker = interior_spawn_marker(&sources, &cell);
     finish_cell(
         &mut commands,
         &mut output,
@@ -183,7 +185,19 @@ fn load_target_cell(
         &cell,
         target_counts,
         ring,
+        marker,
     );
+}
+
+/// Returns an interior cell's spawn marker, if it has one.
+fn interior_spawn_marker(sources: &LoadSources<'_>, cell: &query::LocatedCell) -> Option<Vec3> {
+    if !cell.space.is_interior() {
+        return None;
+    }
+
+    let records = query::cell_records(sources.plugin, cell.form_id);
+
+    interior_marker(sources.plugin, sources.order, &records)
 }
 
 /// Finds the target worldspace, logging a failure.
@@ -300,12 +314,13 @@ fn finish_cell(
     cell: &query::LocatedCell,
     counts: CellCounts,
     ring: RingCounts,
+    marker: Option<Vec3>,
 ) {
     match cell.space {
         CellSpace::Exterior { coord } => {
             place_spawn(&mut output.spawn, &output.movement, terrain, coord)
         }
-        CellSpace::Interior => place_interior_spawn(&mut output.spawn, &output.movement),
+        CellSpace::Interior => place_interior_spawn(&mut output.spawn, &output.movement, marker),
     }
 
     describe_cell(commands, cell);

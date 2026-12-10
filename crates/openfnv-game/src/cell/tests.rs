@@ -152,7 +152,7 @@ fn interior_spawn_starts_at_the_cell_origin() {
     let movement = MovementConfig::default();
     let mut spawn = PlayerSpawn::default();
 
-    place_interior_spawn(&mut spawn, &movement);
+    place_interior_spawn(&mut spawn, &movement, None);
 
     assert_eq!(spawn.position.x, 0.0);
     assert_eq!(spawn.position.z, 0.0);
