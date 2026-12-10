@@ -214,13 +214,13 @@ def _read_record(
 
 def _read_subrecords(data: bytes) -> Iterable[SubrecordDump]:
     offset = 0
-    while offset < len(data):
+    while offset + 6 <= len(data):
         signature = _bytes(data, offset, 4)
         size = _u16(data, offset + 4)
         data_offset = offset + 6
         if signature == EXTENDED and size == 4:
             size = _u32(data, offset + 6)
-            data_offset = offset + 12
+            data_offset = offset + 16
             signature = _bytes(data, offset + 10, 4)
         end = data_offset + size
         if end > len(data):
@@ -235,8 +235,12 @@ def _decompress(stored: bytes, offset: int) -> bytes:
     expected = struct.unpack_from("<I", stored)[0]
     try:
         output = zlib.decompress(stored[4:])
-    except zlib.error as error:
-        raise CanonicalError(f"compressed record at {offset} is invalid") from error
+    except zlib.error:
+        # Some shipped records carry a zlib header but no Adler-32 trailer.
+        try:
+            output = zlib.decompress(stored[6:], -15)
+        except zlib.error as error:
+            raise CanonicalError(f"compressed record at {offset} is invalid") from error
     if len(output) != expected:
         raise CanonicalError(f"compressed record at {offset} has the wrong size")
     return output
