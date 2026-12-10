@@ -14,16 +14,24 @@ use crate::config::{ConfigSource, RuntimeConfig};
 
 /// Checks the resolved directories and prints what it found.
 pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
-    println!(
-        "data dir: {} ({})",
-        config.data_dir.display(),
-        source_name(config.data_source)
-    );
-    println!(
-        "game data dir: {} ({})",
-        config.game_data_dir.display(),
-        source_name(config.game_data_source)
-    );
+    if full {
+        println!("data dir: configured ({})", source_name(config.data_source));
+        println!(
+            "game data dir: configured ({})",
+            source_name(config.game_data_source)
+        );
+    } else {
+        println!(
+            "data dir: {} ({})",
+            config.data_dir.display(),
+            source_name(config.data_source)
+        );
+        println!(
+            "game data dir: {} ({})",
+            config.game_data_dir.display(),
+            source_name(config.game_data_source)
+        );
+    }
 
     if !config.game_data_dir.is_dir() {
         eprintln!("not a directory: {}", config.game_data_dir.display());
@@ -43,7 +51,7 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
             "archive order: {}",
             crate::archive::archive_order(&config.game_data_dir)?.join(", ")
         );
-        println!("language: {}", config.settings.language);
+        print_language(&config)?;
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
         for warning in &config.settings_warnings {
@@ -98,6 +106,31 @@ pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> 
     Ok(ExitCode::SUCCESS)
 }
 
+/// Prints the language token and inventory.
+fn print_language(config: &RuntimeConfig) -> Result<()> {
+    let data = bootstrap::open(
+        &config.game_data_dir,
+        config.settings.archives.loose_override,
+    )?;
+    let inventory = crate::language::inventory(&data.source, &config.game_data_dir)?;
+    println!(
+        "language: {} ({})",
+        config.settings.language,
+        crate::language::codepage(&config.settings.language)
+    );
+    println!(
+        "language inventory: strings={} fonts={} voice={} lip={} localized_plugins={} lang_plugins={}",
+        inventory.strings,
+        inventory.fonts,
+        inventory.voice,
+        inventory.lip,
+        inventory.localized_plugins,
+        inventory.language_plugins
+    );
+
+    Ok(())
+}
+
 /// Audits the retail plugins, archives and settings sources.
 pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
     let report = bootstrap::audit(&config.game_data_dir)?;
@@ -114,6 +147,12 @@ pub fn data_audit(config: RuntimeConfig) -> Result<ExitCode> {
     println!("menu xml: {}", report.content.menu_xml);
     println!("voice files: {}", report.content.voice_files);
     println!("lip files: {}", report.content.lip_files);
+    println!("settings hash: {}", config.settings.hash());
+    println!(
+        "archive order: {}",
+        crate::archive::archive_order(&config.game_data_dir)?.join(", ")
+    );
+    print_language(&config)?;
     println!();
 
     for plugin in &report.plugins {
