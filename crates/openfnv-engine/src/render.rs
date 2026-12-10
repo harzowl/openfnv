@@ -1,17 +1,17 @@
 //! The windowed render shell: window, camera, lighting, fog, and debug views.
 
 use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
-use bevy::ecs::system::SystemParam;
+use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 
-use crate::physics::GamePhysics;
-
+mod overlay;
 mod screenshot;
+mod sky;
 mod vsync;
 use screenshot::screenshot_on_f12;
+pub use sky::{SkyPalette, SkyWeather};
 use vsync::toggle_vsync;
 
 /// The initial window title.
@@ -74,36 +74,6 @@ const CUBE_COLOR: Color = Color::srgb(0.78, 0.35, 0.18);
 /// Placeholder cube centre, sitting on the ground plane.
 const CUBE_CENTER: Vec3 = Vec3::new(0.0, CUBE_SIZE / 2.0, 0.0);
 
-/// Debug overlay font size, in logical pixels.
-const OVERLAY_FONT_SIZE: f32 = 16.0;
-
-/// Debug overlay distance from the window corner, in logical pixels.
-const OVERLAY_MARGIN_PX: f32 = 12.0;
-
-/// Debug overlay inner padding, in logical pixels.
-const OVERLAY_PADDING_PX: f32 = 8.0;
-
-/// How often the debug overlay refreshes, in seconds.
-const OVERLAY_REFRESH_SECONDS: f32 = 0.25;
-
-/// Debug overlay background colour.
-const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
-
-/// Debug overlay text colour.
-const OVERLAY_TEXT_COLOR: Color = Color::WHITE;
-
-/// Degrees in one full rotation.
-const DEGREES_PER_TURN: f32 = 360.0;
-
-/// Angles below this magnitude display as zero instead of negative zero.
-const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
-
-/// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0";
-
-/// Control hints shown while the F4 overlay is visible.
-const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
-
 /// Registers the windowed render shell.
 pub struct RenderShellPlugin;
 
@@ -157,23 +127,38 @@ impl Plugin for RenderShellPlugin {
                     ..default()
                 })
                 .disable::<LogPlugin>(),
-        )
-        .add_plugins(FrameTimeDiagnosticsPlugin::default())
-        .insert_resource(ClearColor(SKY_COLOR))
-        .init_resource::<DebugToggles>()
-        .init_resource::<CellOverlay>()
-        .init_resource::<OverlayRefresh>()
-        .add_systems(Startup, (setup_scene, spawn_overlay))
-        .add_systems(
-            Update,
-            (
-                toggle_debug_views,
-                toggle_vsync,
-                sync_overlay_visibility,
-                refresh_overlay,
-                screenshot_on_f12,
-            ),
         );
+        sky::register(app);
+        app.add_plugins(MaterialPlugin::<sky::SkyMaterial>::default())
+            .add_plugins(FrameTimeDiagnosticsPlugin::default())
+            .insert_resource(ClearColor(SKY_COLOR))
+            .init_resource::<DebugToggles>()
+            .init_resource::<CellOverlay>()
+            .init_resource::<SkyWeather>()
+            .init_resource::<overlay::OverlayRefresh>()
+            .add_systems(Startup, (setup_scene, overlay::spawn))
+            .add_systems(
+                Update,
+                (
+                    toggle_debug_views,
+                    toggle_vsync,
+                    sky::cycle_time,
+                    overlay::sync_visibility,
+                    overlay::refresh,
+                    screenshot_on_f12,
+                ),
+            )
+            .add_systems(PostUpdate, (sky::follow_camera, sky::apply));
+    }
+}
+
+fn toggle_debug_views(keys: Res<ButtonInput<KeyCode>>, mut toggles: ResMut<DebugToggles>) {
+    if keys.just_pressed(KeyCode::F3) {
+        toggles.collider_gizmos = !toggles.collider_gizmos;
+    }
+
+    if keys.just_pressed(KeyCode::F4) {
+        toggles.stats_overlay = !toggles.stats_overlay;
     }
 }
 
@@ -191,11 +176,13 @@ fn setup_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut sky_materials: ResMut<Assets<sky::SkyMaterial>>,
 ) {
     spawn_ground(&mut commands, &mut meshes, &mut materials);
     spawn_cube(&mut commands, &mut meshes, &mut materials);
     spawn_camera(&mut commands);
     spawn_sun(&mut commands);
+    sky::spawn(&mut commands, &mut meshes, &mut sky_materials);
 }
 
 fn spawn_ground(
@@ -268,6 +255,7 @@ fn spawn_sun(commands: &mut Commands) {
             ..default()
         },
         Transform::from_rotation(sun_rotation()),
+        sky::SunLight,
     ));
 }
 
@@ -279,172 +267,3 @@ fn sun_rotation() -> Quat {
         SUN_EULER_DEGREES.z.to_radians(),
     )
 }
-
-fn spawn_overlay(mut commands: Commands) {
-    commands.spawn((
-        Text::new(OVERLAY_PLACEHOLDER),
-        TextFont::from_font_size(OVERLAY_FONT_SIZE),
-        TextColor(OVERLAY_TEXT_COLOR),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(OVERLAY_MARGIN_PX),
-            left: Val::Px(OVERLAY_MARGIN_PX),
-            padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
-            ..default()
-        },
-        BackgroundColor(OVERLAY_BACKGROUND),
-        Visibility::Hidden,
-        StatsOverlay,
-    ));
-}
-
-fn toggle_debug_views(keys: Res<ButtonInput<KeyCode>>, mut toggles: ResMut<DebugToggles>) {
-    if keys.just_pressed(KeyCode::F3) {
-        toggles.collider_gizmos = !toggles.collider_gizmos;
-    }
-
-    if keys.just_pressed(KeyCode::F4) {
-        toggles.stats_overlay = !toggles.stats_overlay;
-    }
-}
-
-fn sync_overlay_visibility(
-    toggles: Res<DebugToggles>,
-    mut overlay: Query<&mut Visibility, With<StatsOverlay>>,
-) {
-    let visibility = if toggles.stats_overlay {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-
-    for mut current in &mut overlay {
-        *current = visibility;
-    }
-}
-
-/// World state the overlay reads once per refresh.
-#[derive(SystemParam)]
-struct OverlayWorld<'w> {
-    /// The physics world, when the physics plugin is present.
-    physics: Option<Res<'w, GamePhysics>>,
-
-    /// The loaded cell label, when the cell loader ran.
-    cell: Option<Res<'w, CellOverlay>>,
-}
-
-/// The two view angles the player can change, in degrees.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct ViewAngles {
-    /// Yaw around world Y, normalized to `0..360`.
-    yaw: f32,
-
-    /// Pitch around the local X axis.
-    pitch: f32,
-}
-
-impl ViewAngles {
-    /// Extracts yaw and pitch from a camera rotation, ignoring roll.
-    fn from_rotation(rotation: Quat) -> Self {
-        let (yaw, pitch, _roll) = rotation.to_euler(EulerRot::YXZ);
-
-        Self {
-            yaw: yaw.to_degrees().rem_euclid(DEGREES_PER_TURN),
-            pitch: clean_angle(pitch.to_degrees()),
-        }
-    }
-}
-
-/// Converts a near-zero angle to positive zero for display.
-fn clean_angle(degrees: f32) -> f32 {
-    if degrees.abs() < ANGLE_ZERO_EPSILON_DEGREES {
-        0.0
-    } else {
-        degrees
-    }
-}
-
-/// Formats the F4 overlay text.
-fn overlay_label(
-    fps: f64,
-    position: Vec3,
-    rotation: Quat,
-    cell: &str,
-    colliders: usize,
-    vsync: bool,
-) -> String {
-    let angles = ViewAngles::from_rotation(rotation);
-    let vsync = if vsync { "on" } else { "off" };
-
-    format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  vsync {vsync}\n{OVERLAY_HINTS}",
-        position.x, position.y, position.z, angles.yaw, angles.pitch
-    )
-}
-
-fn refresh_overlay(
-    time: Res<Time>,
-    diagnostics: Res<DiagnosticsStore>,
-    camera: Query<&GlobalTransform, With<Camera3d>>,
-    world: OverlayWorld,
-    toggles: Res<DebugToggles>,
-    mut refresh: ResMut<OverlayRefresh>,
-    mut text: Query<&mut Text, With<StatsOverlay>>,
-) {
-    if !toggles.stats_overlay {
-        return;
-    }
-
-    refresh.timer.tick(time.delta());
-
-    if !refresh.timer.just_finished() {
-        return;
-    }
-
-    let Ok(camera) = camera.single() else {
-        return;
-    };
-
-    let position = camera.translation();
-    let colliders = world
-        .physics
-        .map_or(0, |physics| physics.world.colliders.iter().count());
-    let cell = world
-        .cell
-        .as_deref()
-        .and_then(|cell| cell.label.as_deref())
-        .unwrap_or("--");
-    let fps = diagnostics
-        .get(&FrameTimeDiagnosticsPlugin::FPS)
-        .and_then(|diagnostic| diagnostic.smoothed());
-    let rotation = camera.rotation();
-    let label = fps.map_or_else(
-        || OVERLAY_PLACEHOLDER.to_string(),
-        |fps| overlay_label(fps, position, rotation, cell, colliders, toggles.vsync),
-    );
-
-    for mut text in &mut text {
-        text.0 = label.clone();
-    }
-}
-
-/// Marks the debug overlay entity.
-#[derive(Component)]
-struct StatsOverlay;
-
-/// Throttles the debug overlay refresh.
-#[derive(Resource)]
-struct OverlayRefresh {
-    timer: Timer,
-}
-
-impl Default for OverlayRefresh {
-    fn default() -> Self {
-        Self {
-            timer: Timer::from_seconds(OVERLAY_REFRESH_SECONDS, TimerMode::Repeating),
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests;
