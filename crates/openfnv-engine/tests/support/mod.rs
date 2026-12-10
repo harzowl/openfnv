@@ -231,6 +231,7 @@ pub fn quad_scene(material: NifMaterial, lift: f32) -> NifScene {
         material: Some(material_id),
         properties: Vec::new(),
         has_vertex_colors: false,
+        segments: Vec::new(),
     };
     let mut scene = NifScene::default();
     scene.roots.push(shape_id);

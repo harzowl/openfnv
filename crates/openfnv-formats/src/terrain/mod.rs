@@ -10,6 +10,7 @@
 mod decode;
 mod error;
 mod grid;
+mod lod;
 mod quadrant;
 
 pub use error::{Result, TerrainError};
@@ -17,6 +18,7 @@ pub use grid::{
     CELL_HALF_SIZE, CELL_SIZE, ColorGrid, GRID_SIDE, GridPoint, HeightGrid, NormalGrid,
     SAMPLE_COUNT, SAMPLE_SPACING, TerrainColor, UP_NORMAL, VCLR_LENGTH, VHGT_LENGTH, VNML_LENGTH,
 };
+pub use lod::DlodSettings;
 pub use quadrant::{
     QUADRANT_COUNT, QUADRANT_SAMPLE_COUNT, QUADRANT_SAMPLE_SIDE, QUADRANT_STRIDE, Quadrant,
 };

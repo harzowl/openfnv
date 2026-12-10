@@ -33,7 +33,7 @@ use openfnv_formats::nif::{
 
 pub use image::{TextureUse, image_from_dds};
 pub use material::{ConvertedMaterial, SurfaceState};
-pub use nif::{ConvertedEntity, ConvertedMesh, ConvertedNif};
+pub use nif::{ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices};
 pub use spawn::spawn_converted_nif;
 pub use terrain::{ConvertedQuadrant, ConvertedTerrain};
 

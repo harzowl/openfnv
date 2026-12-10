@@ -30,7 +30,7 @@ const CAMERA_FOV_DEGREES: f32 = 75.0;
 const CAMERA_NEAR: f32 = 4.0;
 
 /// Distance to the far clip plane, in game units.
-const CAMERA_FAR: f32 = 16_384.0;
+const CAMERA_FAR: f32 = 150_000.0;
 
 /// Placeholder camera position, in game units.
 const CAMERA_POSITION: Vec3 = Vec3::new(0.0, 320.0, 640.0);

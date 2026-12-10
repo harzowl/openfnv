@@ -4,9 +4,10 @@ use super::super::target::CellCoord;
 
 /// Radius of the loaded exterior cell ring, in cells.
 ///
-/// A radius of two loads the 5x5 ring around the target. The coordinate set is
-/// bounded; moving the ring with the player is future work.
-pub(super) const RADIUS: i32 = 2;
+/// A radius of three loads the 7x7 ring around the target. The ring always
+/// contains the level-4 LOD block that owns the target cell, so full detail
+/// and distant chunks meet without a hole.
+pub(super) const RADIUS: i32 = 3;
 
 /// Counts summed across the loaded cell ring.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,9 +46,9 @@ mod tests {
     fn ring_is_bounded_and_centred() {
         let ring: Vec<CellCoord> = coords(CellCoord::new(-18, 0), RADIUS).collect();
 
-        assert_eq!(ring.len(), 25);
+        assert_eq!(ring.len(), 49);
         assert!(ring.contains(&CellCoord::new(-18, 0)));
-        assert!(ring.contains(&CellCoord::new(-20, -2)));
-        assert!(ring.contains(&CellCoord::new(-16, 2)));
+        assert!(ring.contains(&CellCoord::new(-21, -3)));
+        assert!(ring.contains(&CellCoord::new(-15, 3)));
     }
 }

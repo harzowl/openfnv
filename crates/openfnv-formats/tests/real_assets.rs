@@ -96,3 +96,49 @@ fn fade_node_root_rotation_is_ignored() {
         openfnv_formats::nif::Matrix3::IDENTITY
     );
 }
+
+#[test]
+fn retail_lod_settings_and_terrain_chunk_resolve() {
+    let Some(source) = retail_source() else {
+        return;
+    };
+    let settings_path =
+        AssetPath::parse("lodsettings\\wastelandnv.dlodsettings").expect("settings path");
+    let settings_bytes = source
+        .open(&settings_path)
+        .expect("settings open")
+        .expect("settings exist");
+    let settings =
+        openfnv_formats::terrain::DlodSettings::parse(&settings_bytes).expect("settings parse");
+
+    assert_eq!(
+        settings,
+        openfnv_formats::terrain::DlodSettings {
+            min_level: 4,
+            max_level: 32,
+            root_level: 128,
+            south_west: (-64, -64),
+            north_east: (63, 63),
+            block_level: 4,
+        }
+    );
+
+    let chunk_path =
+        AssetPath::parse("meshes\\landscape\\lod\\wastelandnv\\wastelandnv.level8.x-24.y0.nif")
+            .expect("chunk path");
+    let chunk_bytes = source
+        .open(&chunk_path)
+        .expect("chunk open")
+        .expect("chunk exist");
+    let file = openfnv_formats::nif::NifFile::parse(chunk_bytes.to_vec()).expect("chunk parse");
+    let scene = file.scene();
+    let root = scene.roots.first().expect("chunk root");
+    let node = scene.nodes.get(root).expect("root node");
+
+    assert!((node.local_transform.translation.x - (-24.0 * 4096.0)).abs() < 0.01);
+
+    let mesh = scene.meshes.values().next().expect("chunk mesh");
+    assert!((mesh.bounds.max.x - 32768.0).abs() < 0.01);
+    assert!((mesh.bounds.max.y - 32768.0).abs() < 0.01);
+    assert!(!mesh.indices.is_empty());
+}
