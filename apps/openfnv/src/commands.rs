@@ -64,9 +64,7 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
 
-        for warning in &config.settings_warnings {
-            eprintln!("warning: {warning}");
-        }
+        crate::output::warnings(&config.settings_warnings);
     }
 
     Ok(ExitCode::SUCCESS)
@@ -114,9 +112,7 @@ pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> 
             println!("input.invert_y = {}", config.settings.input.invert_y);
             println!("settings hash: {}", config.settings.hash());
 
-            for warning in &config.settings_warnings {
-                eprintln!("warning: {warning}");
-            }
+            crate::output::warnings(&config.settings_warnings);
         }
     }
 
