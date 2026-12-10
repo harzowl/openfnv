@@ -52,13 +52,16 @@ pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
             crate::archive::archive_order(&config.game_data_dir)?.join(", ")
         );
         println!("os: {} {}", std::env::consts::OS, std::env::consts::ARCH);
+
         match crate::gpu::description() {
             Ok(gpu) => println!("gpu: {gpu}"),
             Err(error) => println!("gpu: unavailable ({error})"),
         }
+
         print_language(&config)?;
         println!("settings source: {}", source_name(config.settings_source));
         println!("settings hash: {}", config.settings.hash());
+
         for warning in &config.settings_warnings {
             eprintln!("warning: {warning}");
         }
@@ -72,10 +75,12 @@ pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> 
     match command {
         crate::cli::SettingsCommand::Check => {
             println!("settings source: {}", source_name(config.settings_source));
+
             match &config.settings_path {
                 Some(path) => println!("settings file: {}", path.display()),
                 None => println!("settings file: none"),
             }
+
             println!("display.width = {}", config.settings.display.width);
             println!("display.height = {}", config.settings.display.height);
             println!(

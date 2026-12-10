@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
 
 /// Maximum non-blank lines in one source file.
 const MAX_FILE_LINES: usize = 400;
@@ -119,9 +120,22 @@ impl Check {
             self.unsafe_justified(path, &text);
         }
 
+        self.block_spacing(path, &parsed);
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
         self.doc_comment_spacing(path, &text);
+    }
+
+    /// Requires blank lines around a statement-level `match` block.
+    fn block_spacing(&mut self, path: &Path, file: &syn::File) {
+        let mut visitor = MatchSpacing {
+            failures: Vec::new(),
+        };
+        visitor.visit_file(file);
+
+        for (line, message) in visitor.failures {
+            self.fail(path, line, message);
+        }
     }
 
     /// Requires a blank line before a doc comment or attribute that starts a
@@ -331,6 +345,42 @@ fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
             TokenTree::Literal(literal) => out.push(flat(literal.to_string(), line, false)),
         }
     }
+}
+
+struct MatchSpacing {
+    failures: Vec<(usize, String)>,
+}
+
+impl<'ast> Visit<'ast> for MatchSpacing {
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        for pair in block.stmts.windows(2) {
+            let [previous, next] = pair else {
+                continue;
+            };
+            let previous_end = previous.span().end().line;
+            let next_start = next.span().start().line;
+            let no_blank = next_start < previous_end + 2;
+
+            if no_blank && is_match_statement(next) {
+                self.failures.push((
+                    next_start,
+                    "put a blank line before this match block".to_string(),
+                ));
+            }
+            if no_blank && is_match_statement(previous) {
+                self.failures.push((
+                    next_start,
+                    "put a blank line after this match block".to_string(),
+                ));
+            }
+        }
+
+        visit::visit_block(self, block);
+    }
+}
+
+fn is_match_statement(statement: &syn::Stmt) -> bool {
+    matches!(statement, syn::Stmt::Expr(syn::Expr::Match(_), _))
 }
 
 fn contains_clippy_suppression(text: &str) -> bool {
