@@ -136,6 +136,10 @@ The earlier [first playable slice plan](../design/implementation-plan.md) remain
 
 Prove that OpenFNV reads the same bytes, resolves the same forms and has a harness that can fail. This phase creates the L0 foundation every later acceptance claim depends on.
 
+#### Toward the end product
+
+This phase makes every later parity claim checkable against the shipped plugins. Without a byte-exact data core and a harness that can fail, the world, scripts, quests and content work would have no trustworthy denominator.
+
 #### Depends on
 
 None beyond the approved planning phases.
@@ -226,6 +230,10 @@ The exact floor is the [Acceptance tolerance table](acceptance.md#tolerances): n
 
 Resolve every observable setting, mount every archive in the correct order, and provide the asset decoders and cache that later phases consume.
 
+#### Toward the end product
+
+This phase turns the retail install into a resolved, reproducible input: typed settings, the right archives, decoded assets and the right language. Every later phase consumes that resolved view instead of re-reading original configuration.
+
 #### Depends on
 
 P5.
@@ -315,6 +323,10 @@ Expected behaviour, exactly:
 #### Goal
 
 Make the world exist: grid, cell lifetime, terrain, references, reset, regions, water and weather state, sky state and map markers.
+
+#### Toward the end product
+
+This phase gives the engine a world: cells that stream, terrain that joins, references that persist, and water, weather, regions and map state. It is the space every later actor, quest, combat and rendering system populates.
 
 #### Depends on
 
@@ -414,6 +426,10 @@ Position at rest uses the 0.01 game-unit floor; rotation at rest uses 0.0001 rad
 #### Goal
 
 Reproduce the draw path, materials, shaders, post-processing and presentation closely enough to pass the perceptual image tier on the reference scenes, with pixel parity where the pipeline is deterministic.
+
+#### Toward the end product
+
+This phase makes that world look like Fallout: New Vegas: the draw path, materials, shaders, lighting, post-processing and presentation. Visual parity is measured here against fixed reference scenes.
 
 #### Depends on
 
@@ -520,6 +536,10 @@ Feature tolerances are the starter values in [Rendering](rendering.md#visual-par
 
 Reproduce the observable physics result: static collision, character movement, dynamic props, projectiles, explosions, queries, traps, water and ragdolls.
 
+#### Toward the end product
+
+This phase makes the world behave physically: collision, character movement, props, projectiles, ragdolls and queries. It is what makes walking, shooting and picking things up feel like the original rather than a scene viewer.
+
 #### Depends on
 
 P7.
@@ -613,6 +633,10 @@ Exact solver output cannot match Havok. Contact sequences, manifolds, integratio
 
 Implement the base Fallout: New Vegas script language, the condition evaluator and the console. Subsystem commands register into the VM as their owning phase lands.
 
+#### Toward the end product
+
+This phase makes content executable. The script VM, condition evaluator and console are the layer every quest, object and actor behaviour calls into, so later phases implement commands instead of adding a second scripting surface.
+
 #### Depends on
 
 P6. P10 may run in parallel with P7-P9.
@@ -695,6 +719,10 @@ The user runs the script and console test set:
 #### Goal
 
 Make actors exist, behave and move: object model, actor values, process tiers, skeletons, animation, first person, FaceGen, death, packages, detection, combat goals, navmesh and pathing.
+
+#### Toward the end product
+
+This phase fills the world with actors: NPCs, creatures, skeletons, animation, AI, packages, detection and navmesh pathing. It turns a static world into an inhabited one.
 
 #### Depends on
 
@@ -809,6 +837,10 @@ The user plays an actor slice:
 #### Goal
 
 Implement the damage pipeline, VATS, item and inventory state, barter, repair, mods, crafting and leveled lists.
+
+#### Toward the end product
+
+This phase delivers the core gameplay loop: damage, VATS, items, inventory, barter, repair, mods, crafting and leveled lists. It is where the player can fight, loot, trade and build.
 
 #### Depends on
 
@@ -940,6 +972,10 @@ The user runs a combat and item test set:
 
 Implement the quest graph, dialogue matching and conversation rules, challenges, achievements and the quest-facing events that the rest of the game consumes.
 
+#### Toward the end product
+
+This phase delivers the narrative layer: quests, dialogue, challenges and achievements. It is what connects the world, actors and combat into a playable Fallout: New Vegas story.
+
 #### Depends on
 
 P11, P12.
@@ -1035,6 +1071,10 @@ Expected behaviour: quest state, stage high-water, objective state and dialogue 
 #### Goal
 
 Implement the shipped XML interface, every menu and HUD surface, the input pipeline and the full audio path.
+
+#### Toward the end product
+
+This phase delivers the interface, input and audio: every shipped menu, the HUD, controls and the full sound path. It is what makes the engine usable as a game rather than a simulation.
 
 #### Depends on
 
@@ -1147,6 +1187,10 @@ The user plays:
 
 Deliver the own-format save, prove load equivalence, and close the platform envelope, controller path, diagnostics and performance budgets.
 
+#### Toward the end product
+
+This phase makes play continuous and shippable: own-format saves with load equivalence, the platform envelope, controllers, diagnostics and performance budgets.
+
 #### Depends on
 
 P11-P14.
@@ -1240,6 +1284,10 @@ The user runs the save and platform matrix:
 
 Prove every official plugin, add-on, asset and PC language against the same rules, and close the content and localization matrix.
 
+#### Toward the end product
+
+This phase proves the complete retail product: every official plugin, add-on, asset and PC language against the same rules. It closes the content and localisation matrix rather than sampling it.
+
 #### Depends on
 
 P5-P15.
@@ -1324,6 +1372,10 @@ Expected behaviour: every content unit resolves; every quest and dialogue checkp
 #### Goal
 
 Close every open gate, prove the release coverage claim, meet the minimum-tier budgets and ship a reproducible Linux and Windows release.
+
+#### Toward the end product
+
+This phase closes the remaining gates, proves the release coverage claim, meets the budgets and produces reproducible Linux and Windows releases. It is the step from a working engine to a shipped open-source implementation.
 
 #### Depends on
 

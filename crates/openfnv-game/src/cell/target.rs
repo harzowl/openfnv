@@ -54,6 +54,36 @@ impl CellTarget {
     }
 }
 
+/// Where a cell sits in the world.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CellSpace {
+    /// An exterior cell on the worldspace grid.
+    Exterior {
+        /// The exterior grid coordinate.
+        coord: CellCoord,
+    },
+
+    /// An interior cell, addressed by its own record rather than a grid.
+    Interior,
+}
+
+impl CellSpace {
+    /// Returns the exterior grid coordinate, or `None` for an interior.
+    #[must_use]
+    pub const fn coord(self) -> Option<CellCoord> {
+        match self {
+            Self::Exterior { coord } => Some(coord),
+            Self::Interior => None,
+        }
+    }
+
+    /// Returns whether this is an interior cell.
+    #[must_use]
+    pub const fn is_interior(self) -> bool {
+        matches!(self, Self::Interior)
+    }
+}
+
 /// An exterior cell's grid coordinate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CellCoord {

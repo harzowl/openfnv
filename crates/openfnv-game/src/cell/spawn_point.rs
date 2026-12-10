@@ -26,6 +26,18 @@ pub(crate) fn place_spawn(
     spawn.position = spawn_position(coord, ground, movement);
 }
 
+/// Writes the player spawn at the centre of an interior cell.
+///
+/// Interior references are placed around the cell origin. The capsule starts
+/// with its bottom on the origin plane and settles onto the floor collider.
+pub(crate) fn place_interior_spawn(spawn: &mut PlayerSpawn, movement: &MovementConfig) {
+    spawn.position = Vec3::new(
+        0.0,
+        movement.capsule_radius + movement.capsule_half_height,
+        0.0,
+    );
+}
+
 /// Returns the terrain height at the sample nearest the cell centre.
 pub(crate) fn terrain_height(terrain: &Terrain) -> Option<f32> {
     // The 33x33 grid puts sample 16 exactly on the 4096-unit cell centre.

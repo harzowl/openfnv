@@ -26,8 +26,8 @@ use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
 use super::PluginLoadOrder;
 use super::query;
-use super::spawn_point::place_spawn;
-use super::target::CellTarget;
+use super::spawn_point::{place_interior_spawn, place_spawn};
+use super::target::{CellSpace, CellTarget};
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -142,30 +142,35 @@ fn load_target_cell(
     let Some(cell) = locate_cell(sources.plugin, &input.target) else {
         return;
     };
-    let worldspace = match query::find_worldspace(sources.plugin, &input.target) {
-        Ok(worldspace) => worldspace,
-        Err(error) => {
-            warn!(%error, "worldspace lookup failed for the cell ring");
-
-            None
-        }
-    };
+    let worldspace = target_worldspace(sources.plugin, &input.target);
     let index = cell_index(sources.plugin, worldspace.as_ref());
     output.records.build(sources.plugin);
 
     let mut state = CellRingState {
         cells: index,
+        space: Some(cell.space),
         ..CellRingState::default()
     };
-    let (target_terrain, target_counts, ring) = load_ring(
-        &mut commands,
-        &sources,
-        &cell,
-        worldspace.as_ref(),
-        &mut output,
-        &mut assets,
-        &mut state,
-    );
+    let (target_terrain, target_counts, ring) = if cell.space.is_interior() {
+        load_interior(
+            &mut commands,
+            &sources,
+            &cell,
+            &mut output,
+            &mut assets,
+            &mut state,
+        )
+    } else {
+        load_ring(
+            &mut commands,
+            &sources,
+            &cell,
+            worldspace.as_ref(),
+            &mut output,
+            &mut assets,
+            &mut state,
+        )
+    };
     commands.insert_resource(state);
     info!(
         textures = output.textures.len(),
@@ -179,6 +184,18 @@ fn load_target_cell(
         target_counts,
         ring,
     );
+}
+
+/// Finds the target worldspace, logging a failure.
+fn target_worldspace(plugin: &EsmPlugin, target: &CellTarget) -> Option<Worldspace> {
+    match query::find_worldspace(plugin, target) {
+        Ok(worldspace) => worldspace,
+        Err(error) => {
+            warn!(%error, "worldspace lookup failed for the cell ring");
+
+            None
+        }
+    }
 }
 
 /// Builds a worldspace cell index, logging a failure.
@@ -196,11 +213,35 @@ fn cell_index(
     }
 }
 
+/// Loads one interior cell and returns its state without a ring.
+fn load_interior(
+    commands: &mut Commands,
+    sources: &LoadSources<'_>,
+    target: &query::LocatedCell,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    state: &mut CellRingState,
+) -> (Option<Terrain>, CellCounts, RingCounts) {
+    let persistent_root = stream::persistent_root(commands, state);
+    let (terrain, counts, loaded) = load_cell(
+        commands,
+        sources,
+        target,
+        output,
+        assets,
+        persistent_root,
+        &mut state.persistent,
+    );
+    state.interior = Some(loaded);
+
+    (terrain, counts, RingCounts::default())
+}
+
 /// Loads every cell in the bounded ring and returns the target cell's state.
 #[tracing::instrument(
     level = "debug",
     skip_all,
-    fields(x = target.coord.x, y = target.coord.y)
+    fields(x = target.space.coord().map(|coord| coord.x), y = target.space.coord().map(|coord| coord.y))
 )]
 fn load_ring(
     commands: &mut Commands,
@@ -216,8 +257,11 @@ fn load_ring(
     let mut target_counts = CellCounts::default();
     let mut ring = RingCounts::default();
     let persistent_root = stream::persistent_root(commands, state);
+    let Some(target_coord) = target.space.coord() else {
+        return (target_terrain, target_counts, ring);
+    };
 
-    for coord in ring::coords(target.coord, ring::RADIUS) {
+    for coord in ring::coords(target_coord, ring::RADIUS) {
         let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, index.as_deref(), coord)
         else {
             continue;
@@ -237,13 +281,13 @@ fn load_ring(
         ring.static_references += counts.static_references;
         ring.colliders += counts.colliders;
 
-        if coord == target.coord {
+        if coord == target_coord {
             target_terrain = terrain;
             target_counts = counts;
         }
     }
 
-    state.center = Some(target.coord);
+    state.center = Some(target_coord);
 
     (target_terrain, target_counts, ring)
 }
@@ -257,12 +301,20 @@ fn finish_cell(
     counts: CellCounts,
     ring: RingCounts,
 ) {
-    place_spawn(&mut output.spawn, &output.movement, terrain, cell.coord);
+    match cell.space {
+        CellSpace::Exterior { coord } => {
+            place_spawn(&mut output.spawn, &output.movement, terrain, coord)
+        }
+        CellSpace::Interior => place_interior_spawn(&mut output.spawn, &output.movement),
+    }
+
     describe_cell(commands, cell);
+
+    let coord = cell.space.coord();
     info!(
         cell = cell.editor_id.as_deref().unwrap_or("<unnamed>"),
-        x = cell.coord.x,
-        y = cell.coord.y,
+        x = coord.map(|coord| coord.x),
+        y = coord.map(|coord| coord.y),
         static_references = counts.static_references,
         colliders = counts.colliders,
         ring_cells = ring.cells,
@@ -332,7 +384,10 @@ fn remove_placeholders(
 /// Publishes the loaded cell label for the `F4` overlay.
 fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
     let name = cell.editor_id.as_deref().unwrap_or("<unnamed>");
-    let label = format!("{name} ({}, {})", cell.coord.x, cell.coord.y);
+    let label = match cell.space {
+        CellSpace::Exterior { coord } => format!("{name} ({}, {})", coord.x, coord.y),
+        CellSpace::Interior => format!("{name} (interior)"),
+    };
 
     commands.insert_resource(CellOverlay { label: Some(label) });
 }

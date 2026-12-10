@@ -1,16 +1,15 @@
 //! Plugin-tree traversal for one exterior cell.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
-use openfnv_engine::LandscapeTextures;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
-    Cell, FormatError, Group, GroupKind, GroupLabel, Landscape, LoadOrder, Plugin, Record,
-    RecordInfo, Reference, Signature, Worldspace,
+    Cell, FormatError, Group, GroupKind, GroupLabel, LoadOrder, Plugin, Record, RecordInfo,
+    Reference, Signature, Worldspace,
 };
 use tracing::warn;
 
-use super::target::{CellCoord, CellTarget, FALLBACK_CELL, FALLBACK_WORLDSPACE};
+use super::target::{CellCoord, CellSpace, CellTarget, FALLBACK_CELL, FALLBACK_WORLDSPACE};
 
 /// A cell selected from the plugin tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,8 +20,8 @@ pub(crate) struct LocatedCell {
     /// The cell editor ID, when present.
     pub(crate) editor_id: Option<String>,
 
-    /// The exterior grid coordinate.
-    pub(crate) coord: CellCoord,
+    /// The cell's exterior grid coordinate or interior space.
+    pub(crate) space: CellSpace,
 }
 
 /// Finds the target worldspace by editor ID, then by the documented FormID.
@@ -75,7 +74,12 @@ pub(crate) fn find_cell(
             return true;
         }
 
-        if target.is_default() && located.coord == CellCoord::TARGET {
+        if target.is_default()
+            && located.space
+                == (CellSpace::Exterior {
+                    coord: CellCoord::TARGET,
+                })
+        {
             grid_match = Some(located);
         }
 
@@ -90,11 +94,36 @@ pub(crate) fn find_cell(
         return Ok(grid_match);
     }
 
+    if let Some(interior) = find_interior_cell(plugin, target)? {
+        return Ok(Some(interior));
+    }
+
     if !target.is_default() {
         return Ok(None);
     }
 
     fallback_cell(plugin)
+}
+
+/// Finds an interior cell by its editor ID in any part of the plugin.
+fn find_interior_cell(
+    plugin: &Plugin,
+    target: &CellTarget,
+) -> Result<Option<LocatedCell>, FormatError> {
+    let mut selected = None;
+
+    visit_all_cells(plugin, |located| {
+        if located.space.is_interior() && located.editor_id.as_deref() == Some(target.cell.as_str())
+        {
+            selected = Some(located);
+
+            return true;
+        }
+
+        false
+    })?;
+
+    Ok(selected)
 }
 
 /// Finds an exterior cell at one grid coordinate in a worldspace.
@@ -109,7 +138,7 @@ pub(crate) fn find_cell_at(
     let mut selected = None;
 
     visit_cells(plugin, worldspace, |located| {
-        if located.coord == coord {
+        if located.space == (CellSpace::Exterior { coord }) {
             selected = Some(located);
 
             return true;
@@ -134,7 +163,10 @@ impl CellIndex {
     ) -> Result<Self, FormatError> {
         let mut cells = BTreeMap::new();
         visit_cells(plugin, worldspace, |located| {
-            cells.entry(located.coord).or_insert(located);
+            if let CellSpace::Exterior { coord } = located.space {
+                cells.entry(coord).or_insert(located);
+            }
+
             false
         })?;
 
@@ -151,6 +183,24 @@ impl CellIndex {
 fn visit_cells(
     plugin: &Plugin,
     worldspace: Option<&Worldspace>,
+    visit: impl FnMut(LocatedCell) -> bool,
+) -> Result<(), FormatError> {
+    visit_cells_where(plugin, worldspace, false, visit)
+}
+
+/// Visits every cell in the plugin, stopping when `visit` returns true.
+fn visit_all_cells(
+    plugin: &Plugin,
+    visit: impl FnMut(LocatedCell) -> bool,
+) -> Result<(), FormatError> {
+    visit_cells_where(plugin, None, true, visit)
+}
+
+/// Visits cells, optionally including interiors and with an optional world filter.
+fn visit_cells_where(
+    plugin: &Plugin,
+    worldspace: Option<&Worldspace>,
+    include_interior: bool,
     mut visit: impl FnMut(LocatedCell) -> bool,
 ) -> Result<(), FormatError> {
     let anchors = worldspace.and_then(|worldspace| world_child_groups(plugin, worldspace.form_id));
@@ -168,15 +218,15 @@ fn visit_cells(
             continue;
         };
 
-        if !is_exterior(&cell) {
+        if !include_interior && !is_exterior(&cell) {
             continue;
         }
 
-        let Some(grid) = cell.grid else {
+        let Some(located) = located(cell) else {
             continue;
         };
 
-        if visit(located(cell, CellCoord::new(grid.x, grid.y))) {
+        if visit(located) {
             return Ok(());
         }
     }
@@ -274,42 +324,6 @@ pub(crate) fn parse_reference(plugin: &Plugin, info: &RecordInfo) -> Option<Refe
     }
 }
 
-/// Resolves the `LTEX`/`TXST` landscape textures used by a cell.
-///
-/// Returns the number of paths inserted into the converter's table. Missing
-/// records are logged and skipped so one bad texture cannot stop the cell.
-pub(crate) fn load_landscape_textures(
-    plugin: &Plugin,
-    order: &LoadOrder,
-    landscape: &Landscape,
-    textures: &mut LandscapeTextures,
-) -> usize {
-    let mut layers = BTreeSet::new();
-
-    for layer in landscape.base_textures.iter().map(|layer| layer.texture) {
-        layers.insert(layer);
-    }
-
-    for layer in landscape
-        .alpha_layers
-        .iter()
-        .map(|layer| layer.texture.texture)
-    {
-        layers.insert(layer);
-    }
-
-    let mut loaded = 0;
-
-    for texture in layers {
-        if let Some(path) = landscape_texture_path(plugin, order, texture) {
-            textures.insert(texture, path);
-            loaded += 1;
-        }
-    }
-
-    loaded
-}
-
 /// Resolves one plugin-local FormID through the load order.
 pub(crate) fn resolve_record<'a>(
     order: &'a LoadOrder,
@@ -359,23 +373,29 @@ fn fallback_cell(plugin: &Plugin) -> Result<Option<LocatedCell>, FormatError> {
         return Ok(None);
     }
 
-    let Some(grid) = cell.grid else {
-        return Ok(None);
-    };
-
-    Ok(Some(located(cell, CellCoord::new(grid.x, grid.y))))
+    Ok(located(cell))
 }
 
-/// Wraps a selected cell with its grid coordinate.
-fn located(cell: Cell, coord: CellCoord) -> LocatedCell {
-    LocatedCell {
+/// Wraps a selected cell with its exterior coordinate or interior space.
+fn located(cell: Cell) -> Option<LocatedCell> {
+    let space = match cell.is_interior() {
+        Some(true) => CellSpace::Interior,
+        _ => {
+            let grid = cell.grid?;
+            CellSpace::Exterior {
+                coord: CellCoord::new(grid.x, grid.y),
+            }
+        }
+    };
+
+    Some(LocatedCell {
         form_id: cell.form_id,
         editor_id: cell
             .editor_id
             .as_ref()
             .map(|editor_id| editor_id.as_str().to_string()),
-        coord,
-    }
+        space,
+    })
 }
 
 /// Returns whether a cell record is a live exterior.
@@ -434,43 +454,4 @@ fn is_under(groups: &[Group], mut index: Option<usize>, ancestor: usize) -> bool
 fn is_cell_child_group(group: &Group, cell: FormId) -> bool {
     is_cell_child_kind(group.kind)
         && matches!(group.label, GroupLabel::FormId { form_id } if form_id == cell)
-}
-
-/// Resolves one `LTEX` through its `TXST` to a base image path.
-fn landscape_texture_path(plugin: &Plugin, order: &LoadOrder, texture: FormId) -> Option<String> {
-    let (ltex_plugin, ltex_id) = resolve_record(order, plugin, texture)?;
-    let ltex = match ltex_plugin.record(ltex_id) {
-        Ok(Some(Record::LandscapeTexture {
-            landscape_texture: ltex,
-        })) => ltex,
-        Ok(_) => {
-            warn!(form_id = ?texture, "landscape texture record is missing");
-            return None;
-        }
-        Err(error) => {
-            warn!(form_id = ?texture, %error, "landscape texture record could not be parsed");
-            return None;
-        }
-    };
-    let Some(texture_set) = ltex.texture_set else {
-        warn!(form_id = ?texture, "landscape texture has no texture set");
-        return None;
-    };
-    let (txst_plugin, txst_id) = resolve_record(order, ltex_plugin, texture_set)?;
-    let texture_set = match txst_plugin.record(txst_id) {
-        Ok(Some(Record::TextureSet { texture_set })) => texture_set,
-        Ok(_) => {
-            warn!(form_id = ?texture_set, "texture set record is missing");
-            return None;
-        }
-        Err(error) => {
-            warn!(form_id = ?texture_set, %error, "texture set record could not be parsed");
-            return None;
-        }
-    };
-
-    texture_set
-        .base_image
-        .as_ref()
-        .map(|image| image.as_str().to_string())
 }

@@ -1,6 +1,8 @@
 # Contributing
 
-## One issue, one branch, one PR
+## Issues, branches and PRs
+
+Each PR closes one issue and comes from one branch.
 
 1. Pick an issue.
 2. Branch from `main`: `<type>/<issue>-<slug>`, for example `chore/19-repo-workflow`.
@@ -91,6 +93,7 @@ Docs are written for someone who wants to do a thing.
 - Say it once. Do not restate the previous sentence.
 - Prefer concrete nouns and verbs. "The flake pins Rust 1.95" beats "The flake is a nice way to get Rust".
 - One idea per sentence.
+- No slogans or headline fragments. Write the rule as a sentence with a subject and a verb, not a list of nouns.
 - No filler openers: "It's worth noting", "In other words", "Note that".
 
 ## Hooks
