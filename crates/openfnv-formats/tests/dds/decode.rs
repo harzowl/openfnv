@@ -81,6 +81,22 @@ fn decodes_bc3_four_step_alpha() {
 }
 
 #[test]
+fn averages_alpha_for_a_specular_mask() {
+    let payload = [10u8, 20, 30, 40, 50, 60, 70, 80];
+    let bytes = builder::uncompressed_texture(2, 1, 32, RGBA_MASKS, &payload);
+
+    let image = parse(&bytes);
+    assert!((image.alpha_mean().expect("alpha is present") - 60.0 / 255.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_colour_format_has_no_alpha_mean() {
+    let bytes = builder::bc1_texture(0xF800, 0x001F, 0xE4);
+
+    assert_eq!(parse(&bytes).alpha_mean(), None);
+}
+
+#[test]
 fn decodes_uncompressed_rgba8() {
     let payload = [
         10u8, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160,
