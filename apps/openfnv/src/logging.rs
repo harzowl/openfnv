@@ -115,12 +115,19 @@ fn filter(trace: bool, quiet: bool) -> EnvFilter {
              bevy_ecs=trace,\
              bevy_pbr=trace,\
              bevy_render=trace,\
-             bevy_winit=trace",
+             bevy_winit=trace,\
+             calloop::loop_logic=error",
         );
     }
 
-    EnvFilter::new("info")
+    EnvFilter::new(format!("info,{CALLOOP_NOISE}"))
 }
+
+/// calloop reports harmless Wayland events for a source that winit removed.
+///
+/// This is an upstream calloop/winit message, not an OpenFNV state problem.
+/// See <https://github.com/bevyengine/bevy/issues/14904>.
+const CALLOOP_NOISE: &str = "calloop::loop_logic=error";
 
 /// Longest span name kept in the trace report.
 const MAX_TRACE_NAME: usize = 160;
