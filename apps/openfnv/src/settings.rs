@@ -31,9 +31,12 @@ const DEFAULT_DIFFICULTY: u8 = 2;
 const DEFAULT_SENSITIVITY: f32 = 0.002;
 
 /// Resolved OpenFNV settings.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SettingsConfig {
+    /// Language token.
+    pub language: String,
+
     /// Display settings.
     pub display: DisplaySettings,
 
@@ -45,6 +48,9 @@ pub struct SettingsConfig {
 
     /// Input settings.
     pub input: InputSettings,
+
+    /// Archive settings.
+    pub archives: ArchiveSettings,
 
     /// Unknown top-level settings keys.
     #[serde(flatten)]
@@ -175,6 +181,41 @@ impl Default for InputSettings {
     }
 }
 
+impl Default for SettingsConfig {
+    fn default() -> Self {
+        Self {
+            language: "english".to_string(),
+            display: DisplaySettings::default(),
+            audio: AudioSettings::default(),
+            gameplay: GameplaySettings::default(),
+            input: InputSettings::default(),
+            archives: ArchiveSettings::default(),
+            unknown: BTreeMap::new(),
+        }
+    }
+}
+
+/// Archive settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ArchiveSettings {
+    /// Whether a loose file wins over an archive entry.
+    pub loose_override: bool,
+
+    /// Unknown keys.
+    #[serde(flatten)]
+    pub unknown: BTreeMap<String, Value>,
+}
+
+impl Default for ArchiveSettings {
+    fn default() -> Self {
+        Self {
+            loose_override: true,
+            unknown: BTreeMap::new(),
+        }
+    }
+}
+
 impl SettingsConfig {
     /// Returns warnings for unknown keys.
     #[must_use]
@@ -194,6 +235,9 @@ impl SettingsConfig {
         }
         for key in self.input.unknown.keys() {
             warnings.push(format!("unknown input key `{key}`"));
+        }
+        for key in self.archives.unknown.keys() {
+            warnings.push(format!("unknown archive key `{key}`"));
         }
         warnings
     }
