@@ -253,7 +253,7 @@ pub(super) fn prepare_cell(
     assets: &mut AssetWorld,
 ) -> (Option<Terrain>, SpawningCell) {
     let root = commands
-        .spawn((Transform::default(), Visibility::Inherited))
+        .spawn((Transform::default(), Visibility::Hidden))
         .id();
     let records = output.records.records(sources.plugin, cell.form_id);
     let (terrain, textures, colliders) =
