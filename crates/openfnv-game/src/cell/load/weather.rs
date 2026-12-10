@@ -4,7 +4,8 @@ use openfnv_engine::{SkyPalette, SkyWeather};
 use openfnv_formats::esm::{Climate, LoadOrder, Plugin, Record, Weather, WeatherTime, Worldspace};
 use tracing::info;
 
-use super::super::query;
+use super::super::query::{self, LocatedCell};
+use super::LoadSources;
 
 /// Applies the worldspace climate's weather to the render sky.
 pub(super) fn apply(
@@ -52,6 +53,20 @@ pub(super) fn apply(
         glare = weather.sun_glare,
         "worldspace weather resolved"
     );
+}
+
+/// Applies weather for an exterior target cell.
+pub(super) fn apply_for_cell(
+    sources: &LoadSources<'_>,
+    cell: &LocatedCell,
+    worldspace: Option<&Worldspace>,
+    sky: &mut SkyWeather,
+) {
+    if cell.space.is_interior() {
+        return;
+    }
+
+    apply(sources.order, sources.plugin, worldspace, sky);
 }
 
 /// Builds the six render palettes from one weather record.

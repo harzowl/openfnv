@@ -162,7 +162,7 @@ fn load_target_cell(
         return;
     };
     let worldspace = target_worldspace(sources.plugin, &input.target);
-    apply_target_weather(&sources, &cell, worldspace.as_ref(), &mut sky);
+    weather::apply_for_cell(&sources, &cell, worldspace.as_ref(), &mut sky);
 
     let index = cell_index(sources.plugin, worldspace.as_ref());
     output.records.build(sources.plugin);
@@ -214,20 +214,6 @@ fn load_dispatch(
     } else {
         load_ring(commands, sources, located, space, output, assets, state)
     }
-}
-
-/// Applies the target worldspace climate to the render sky.
-fn apply_target_weather(
-    sources: &LoadSources<'_>,
-    cell: &query::LocatedCell,
-    worldspace: Option<&Worldspace>,
-    sky: &mut SkyWeather,
-) {
-    if cell.space.is_interior() {
-        return;
-    }
-
-    weather::apply(sources.order, sources.plugin, worldspace, sky);
 }
 
 /// Returns an interior cell's spawn marker, if it has one.
