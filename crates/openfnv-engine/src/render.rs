@@ -175,19 +175,20 @@ impl Plugin for RenderShellPlugin {
 }
 
 /// Fill light in shadows as a share of the sun.
-const SHADOW_FILL_SHARE: f32 = 0.1;
+const SHADOW_FILL_SHARE: f32 = 0.25;
 
 /// Applies the overlay's shadow switch and shadow fill.
+///
+/// The original game has no dynamic sun shadows on static world objects, and
+/// a face turned away from the sun is lit by the weather's ambient light, not
+/// left black. The fill therefore always applies; the switch only enables the
+/// sun's shadow maps for comparison.
 fn apply_shadows(
     toggles: Res<DebugToggles>,
     mut suns: Query<&mut DirectionalLight, With<sky::SunLight>>,
     mut ambient: Query<&mut AmbientLight, With<FirstPersonCamera>>,
 ) {
-    let fill = if toggles.shadows {
-        SUN_ILLUMINANCE * SHADOW_FILL_SHARE * toggles.shadow_fill
-    } else {
-        0.0
-    };
+    let fill = SUN_ILLUMINANCE * SHADOW_FILL_SHARE * toggles.shadow_fill;
 
     for mut light in &mut ambient {
         light.brightness = AMBIENT_BRIGHTNESS + fill;
@@ -195,12 +196,6 @@ fn apply_shadows(
 
     for mut sun in &mut suns {
         sun.shadow_maps_enabled = toggles.shadows;
-        sun.illuminance = SUN_ILLUMINANCE
-            * if toggles.shadows {
-                1.0 - 0.1 * toggles.shadow_fill
-            } else {
-                1.0
-            };
     }
 }
 
