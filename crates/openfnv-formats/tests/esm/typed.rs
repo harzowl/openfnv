@@ -35,13 +35,21 @@ fn parses_cell_grid_data() {
 fn parses_a_reference() {
     let base: u32 = 0x0000_0100;
     let parent: u32 = 0x0000_0200;
+    let door: u32 = 0x0000_0300;
     let placement = builder::floats(&[1.0, 2.0, 3.0, 0.1, 0.2, 0.3]);
     let enable_parent = [parent.to_le_bytes(), [4u8, 0, 0, 0]].concat();
+    let teleport = [
+        door.to_le_bytes().to_vec(),
+        builder::floats(&[4.0, 5.0, 6.0, 0.4, 0.5, 0.6]),
+        1u32.to_le_bytes().to_vec(),
+    ]
+    .concat();
     let data = [
         builder::sub(*b"NAME", &base.to_le_bytes()),
         builder::sub(*b"DATA", &placement),
         builder::sub(*b"XSCL", &2.5f32.to_le_bytes()),
         builder::sub(*b"XESP", &enable_parent),
+        builder::sub(*b"XTEL", &teleport),
     ]
     .concat();
     let reference = builder::record(*b"REFR", 0, 0x0011_0000, &data);
@@ -61,6 +69,13 @@ fn parses_a_reference() {
         reference.enable_parent.map(|parent| parent.form_id),
         Some(FormId::from_raw(parent))
     );
+
+    let teleport = reference.teleport.expect("XTEL is present");
+
+    assert_eq!(teleport.door, FormId::from_raw(door));
+    assert_eq!(teleport.position.x, 4.0);
+    assert_eq!(teleport.rotation.z, 0.6);
+    assert_eq!(teleport.flags, 1);
 }
 
 #[test]

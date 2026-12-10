@@ -122,6 +122,22 @@ impl SpawningCell {
             let Some(reference) = query::parse_reference(sources.plugin, &info) else {
                 continue;
             };
+
+            if let Some(teleport) = reference.teleport {
+                match query::teleport_destination(sources.order, sources.plugin, &teleport) {
+                    Some(destination) => tracing::info!(
+                        reference = ?reference.form_id,
+                        cell = ?destination.cell.editor_id,
+                        "teleport destination resolved"
+                    ),
+                    None => tracing::warn!(
+                        reference = ?reference.form_id,
+                        door = ?teleport.door,
+                        "teleport destination could not be resolved"
+                    ),
+                }
+            }
+
             let persistent = reference.flags.is_persistent();
             let filter = if persistent {
                 ReferenceFilter::Persistent
