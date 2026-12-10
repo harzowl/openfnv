@@ -132,20 +132,22 @@ fn collection_models(
         let Some(path) = record_model(&record) else {
             continue;
         };
-        let local = Transform {
-            translation: to_bevy(game_vector(part.placement.position)),
-            rotation: part
-                .placement
-                .rotation
-                .map(|rotation| to_bevy_euler_rotation(game_vector(rotation)))
-                .unwrap_or(Quat::IDENTITY),
-            scale: Vec3::ONE,
-        };
 
-        models.push(PlacedModel {
-            path: path.as_str().to_string(),
-            transform: base.mul_transform(local),
-        });
+        for placement in &part.placements {
+            let local = Transform {
+                translation: to_bevy(game_vector(placement.position)),
+                rotation: placement
+                    .rotation
+                    .map(|rotation| to_bevy_euler_rotation(game_vector(rotation)))
+                    .unwrap_or(Quat::IDENTITY),
+                scale: Vec3::splat(placement.scale),
+            };
+
+            models.push(PlacedModel {
+                path: path.as_str().to_string(),
+                transform: base.mul_transform(local),
+            });
+        }
     }
 
     models

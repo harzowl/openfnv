@@ -36,6 +36,9 @@ pub struct CollectionPartPlacement {
 
     /// Rotation when the record stores one.
     pub rotation: Option<Vector3>,
+
+    /// Uniform scale.
+    pub scale: f32,
 }
 
 /// A reference's enable parent.
@@ -302,13 +305,13 @@ pub struct StaticCollection {
 }
 
 /// One static placed by a collection.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StaticCollectionPart {
     /// The base `STAT` FormID.
     pub form_id: FormId,
 
-    /// The part's local placement.
-    pub placement: CollectionPartPlacement,
+    /// Every placement of this part.
+    pub placements: Vec<CollectionPartPlacement>,
 }
 
 /// An `LTEX` record.

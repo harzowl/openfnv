@@ -163,7 +163,7 @@ impl<'a> RecordData<'a> {
             {
                 parts.push(StaticCollectionPart {
                     form_id,
-                    placement: collection_placement(field)?,
+                    placements: collection_placements(field)?,
                 });
             }
         }
@@ -241,16 +241,32 @@ fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     })
 }
 
-/// Reads a collection part, where the rotation may be absent.
-fn collection_placement(field: &RawSubrecord<'_>) -> Result<CollectionPartPlacement> {
-    let position = vector3(field, 0)?;
-    let rotation = if field.data.len() >= 24 {
-        Some(vector3(field, 12)?)
-    } else {
-        None
-    };
+/// Reads every placement in an `SCOL` part's `DATA` payload.
+///
+/// Each placement is 28 bytes: position, Euler rotation, scale. Older or
+/// synthetic records may store only the 24-byte position and rotation.
+fn collection_placements(field: &RawSubrecord<'_>) -> Result<Vec<CollectionPartPlacement>> {
+    let stride = if field.data.len() % 28 == 0 { 28 } else { 24 };
+    let mut placements = Vec::new();
 
-    Ok(CollectionPartPlacement { position, rotation })
+    while placements.len() * stride < field.data.len() {
+        let offset = placements.len() * stride;
+        let position = vector3(field, offset)?;
+        let rotation = Some(vector3(field, offset + 12)?);
+        let scale = if stride == 28 {
+            field.f32_at(offset + 24)?
+        } else {
+            1.0
+        };
+
+        placements.push(CollectionPartPlacement {
+            position,
+            rotation,
+            scale,
+        });
+    }
+
+    Ok(placements)
 }
 
 /// Reads the eight-byte `XESP` payload.
