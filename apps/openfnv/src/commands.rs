@@ -10,7 +10,7 @@ use crate::bootstrap;
 use crate::config::{ConfigSource, RuntimeConfig};
 
 /// Checks the resolved directories and prints what it found.
-pub fn doctor(config: RuntimeConfig) -> Result<ExitCode> {
+pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
     println!(
         "data dir: {} ({})",
         config.data_dir.display(),
@@ -31,6 +31,57 @@ pub fn doctor(config: RuntimeConfig) -> Result<ExitCode> {
     println!("plugins: {plugins}");
     let archives = count_archives(&config.game_data_dir)?;
     println!("archives: {archives}");
+    if full {
+        println!("settings source: {}", source_name(config.settings_source));
+        println!("settings hash: {}", config.settings.hash());
+        for warning in &config.settings_warnings {
+            eprintln!("warning: {warning}");
+        }
+    }
+
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Prints or checks the resolved settings.
+pub fn settings(config: RuntimeConfig, command: crate::cli::SettingsCommand) -> Result<ExitCode> {
+    match command {
+        crate::cli::SettingsCommand::Check => {
+            println!("settings source: {}", source_name(config.settings_source));
+            println!("display.width = {}", config.settings.display.width);
+            println!("display.height = {}", config.settings.display.height);
+            println!(
+                "display.fullscreen = {}",
+                config.settings.display.fullscreen
+            );
+            println!("display.vsync = {}", config.settings.display.vsync);
+            println!("display.adapter = {}", config.settings.display.adapter);
+            println!("audio.master = {}", config.settings.audio.master);
+            println!("audio.music = {}", config.settings.audio.music);
+            println!("audio.effects = {}", config.settings.audio.effects);
+            println!("audio.voice = {}", config.settings.audio.voice);
+            println!(
+                "gameplay.difficulty = {}",
+                config.settings.gameplay.difficulty
+            );
+            println!(
+                "gameplay.fps_clamp = {}",
+                config.settings.gameplay.fps_clamp
+            );
+            println!(
+                "gameplay.time_multiplier = {}",
+                config.settings.gameplay.time_multiplier
+            );
+            println!(
+                "input.mouse_sensitivity = {}",
+                config.settings.input.mouse_sensitivity
+            );
+            println!("input.invert_y = {}", config.settings.input.invert_y);
+            println!("settings hash: {}", config.settings.hash());
+            for warning in &config.settings_warnings {
+                eprintln!("warning: {warning}");
+            }
+        }
+    }
 
     Ok(ExitCode::SUCCESS)
 }
