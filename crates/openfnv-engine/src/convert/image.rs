@@ -9,6 +9,9 @@ use openfnv_formats::dds::{DdsFormat, DdsImage};
 
 use super::{AssetConversion, TextureCacheKey};
 
+/// Shipped `iMaxAnisotropy` default for world textures.
+const MAX_ANISOTROPY: u16 = 8;
+
 /// How a texture is sampled.
 ///
 /// The DDS container has no colour-space flag. The material slot decides
@@ -161,6 +164,7 @@ pub fn image_from_dds(image: &DdsImage, use_kind: TextureUse) -> Option<Image> {
         address_mode_u: ImageAddressMode::Repeat,
         address_mode_v: ImageAddressMode::Repeat,
         address_mode_w: ImageAddressMode::Repeat,
+        anisotropy_clamp: MAX_ANISOTROPY,
         ..ImageSamplerDescriptor::linear()
     });
 
