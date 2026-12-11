@@ -1,7 +1,10 @@
 //! Ray tests shared by interaction and combat.
 
-use bevy::prelude::{Component, GlobalTransform, Vec3};
+use bevy::prelude::{Component, GlobalTransform, Query, Vec3, With};
+use openfnv_engine::{CharacterCollider, FirstPersonCamera};
 use openfnv_formats::esm::ObjectBounds;
+
+use crate::player::Player;
 
 /// A reference's model-space interaction box.
 #[derive(Debug, Clone, Copy, Component)]
@@ -32,6 +35,27 @@ impl InteractionBounds {
 /// Returns the camera's world position and forward direction.
 pub(crate) fn camera_ray(camera: &GlobalTransform) -> (Vec3, Vec3) {
     (camera.translation(), camera.rotation() * Vec3::NEG_Z)
+}
+
+/// Returns the view ray plus the player collider to skip in world casts.
+pub(crate) fn view_ray(
+    camera: &GlobalTransform,
+    player: Option<&Player>,
+) -> (Vec3, Vec3, Option<CharacterCollider>) {
+    let (origin, direction) = camera_ray(camera);
+    let exclude = player.map(|player| player.collider);
+
+    (origin, direction, exclude)
+}
+
+/// Returns the current first-person view ray, or `None` without a camera.
+pub(crate) fn first_person_view(
+    cameras: &Query<&GlobalTransform, With<FirstPersonCamera>>,
+    players: &Query<&Player>,
+) -> Option<(Vec3, Vec3, Option<CharacterCollider>)> {
+    let camera = cameras.single().ok()?;
+
+    Some(view_ray(camera, players.single().ok()))
 }
 
 /// Returns the ray's entry distance into a transformed interaction box.

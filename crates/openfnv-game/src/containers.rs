@@ -3,17 +3,26 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use openfnv_engine::{CellOverlay, CrosshairState, FirstPersonCamera};
+use openfnv_engine::{
+    CellOverlay, CharacterCollider, CrosshairState, FirstPersonCamera, GamePhysics,
+};
 use openfnv_formats::FormId;
 
 use crate::doors::{DoorActivation, DoorEntity};
-use crate::raycast::{InteractionBounds, camera_ray, ray_bounds};
+use crate::player::Player;
+use crate::raycast::{InteractionBounds, first_person_view, ray_bounds};
 
 /// `fActivatePickLength` documented default, in game units.
 const INTERACT_RANGE: f32 = 180.0;
 
 /// `fActivatePickSphereRadius` shipped default, in game units.
 const INTERACT_PADDING: f32 = 16.0;
+
+/// Distance margin that keeps a target's own collision from blocking the pick.
+/// The interaction box is padded beyond the model bounds by
+/// [`INTERACT_PADDING`], so the target's collider sits behind the box entry.
+/// The margin absorbs collider and float differences at the boundary.
+const OCCLUSION_MARGIN: f32 = 1.0;
 
 /// Game hours a detached cell keeps its container contents.
 ///
@@ -316,6 +325,8 @@ fn update_crosshair(
     mut crosshair: Option<ResMut<CrosshairState>>,
     mut target: ResMut<InteractionTarget>,
     cameras: Query<&GlobalTransform, With<FirstPersonCamera>>,
+    players: Query<&Player>,
+    physics: Res<GamePhysics>,
     containers: Query<(
         Entity,
         &GlobalTransform,
@@ -331,13 +342,36 @@ fn update_crosshair(
     target.target = None;
     crosshair.interactable = false;
 
-    let Ok(camera) = cameras.single() else {
+    let Some((origin, direction, exclude)) = first_person_view(&cameras, &players) else {
         return;
     };
-    let (origin, direction) = camera_ray(camera);
-    let mut nearest: Option<(Interactable, f32)> = None;
+    let ray = PickRay {
+        origin,
+        direction,
+        physics: &physics,
+        exclude,
+    };
 
-    for (entity, transform, container, bounds) in &containers {
+    if let Some((interactable, _)) = nearest_interactable(&containers, &doors, &ray) {
+        target.target = Some(interactable);
+        crosshair.interactable = true;
+    }
+}
+
+/// Returns the nearest interaction candidate that is both in range and visible.
+fn nearest_interactable(
+    containers: &Query<(
+        Entity,
+        &GlobalTransform,
+        &ContainerEntity,
+        &InteractionBounds,
+    )>,
+    doors: &Query<(Entity, &GlobalTransform, &InteractionBounds), With<DoorEntity>>,
+    ray: &PickRay<'_>,
+) -> Option<(Interactable, f32)> {
+    let mut nearest = None;
+
+    for (entity, transform, container, bounds) in containers {
         if container.looted || container.items.is_empty() {
             continue;
         }
@@ -345,42 +379,51 @@ fn update_crosshair(
         consider_hit(
             &mut nearest,
             Interactable::Container { entity },
-            origin,
-            direction,
             transform,
             bounds,
+            ray,
         );
     }
 
-    for (entity, transform, bounds) in &doors {
+    for (entity, transform, bounds) in doors {
         consider_hit(
             &mut nearest,
             Interactable::Door { entity },
-            origin,
-            direction,
             transform,
             bounds,
+            ray,
         );
     }
 
-    if let Some((interactable, _)) = nearest {
-        target.target = Some(interactable);
-        crosshair.interactable = true;
-    }
+    nearest
 }
 
-/// Keeps the nearest interaction-box hit within range.
+/// The view ray and world state shared by every interaction candidate.
+struct PickRay<'a> {
+    /// Camera position.
+    origin: Vec3,
+
+    /// Camera forward direction.
+    direction: Vec3,
+
+    /// Static world used for occlusion.
+    physics: &'a GamePhysics,
+
+    /// The player's own collider, skipped by world casts.
+    exclude: Option<CharacterCollider>,
+}
+
+/// Keeps the nearest unoccluded interaction-box hit within range.
 fn consider_hit(
     nearest: &mut Option<(Interactable, f32)>,
     interactable: Interactable,
-    origin: Vec3,
-    direction: Vec3,
     transform: &GlobalTransform,
     bounds: &InteractionBounds,
+    ray: &PickRay<'_>,
 ) {
     let Some(distance) = ray_bounds(
-        origin,
-        direction,
+        ray.origin,
+        ray.direction,
         INTERACT_RANGE,
         transform,
         bounds,
@@ -389,9 +432,38 @@ fn consider_hit(
         return;
     };
 
+    if is_occluded(
+        ray.origin,
+        ray.direction,
+        distance,
+        ray.physics,
+        ray.exclude,
+    ) {
+        return;
+    }
+
     if nearest.is_none_or(|(_, best)| distance < best) {
         *nearest = Some((interactable, distance));
     }
+}
+
+/// Returns whether static world geometry blocks the ray before the box.
+fn is_occluded(
+    origin: Vec3,
+    direction: Vec3,
+    distance: f32,
+    physics: &GamePhysics,
+    exclude: Option<CharacterCollider>,
+) -> bool {
+    let limit = distance - OCCLUSION_MARGIN;
+
+    if limit <= 0.0 {
+        return false;
+    }
+
+    physics
+        .cast_ray(origin, direction, limit, exclude)
+        .is_some()
 }
 
 /// Keeps the overlay inventory count current.
@@ -402,64 +474,4 @@ fn sync_overlay(inventory: Res<PlayerInventory>, mut overlay: Option<ResMut<Cell
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn item(id: u32, count: i32) -> InventoryItem {
-        InventoryItem {
-            item: FormId::from_raw(id),
-            label: format!("item-{id}"),
-            count,
-            kind: InventoryKind::Other,
-        }
-    }
-
-    fn saved() -> (ContainerResetState, FormId) {
-        let id = FormId::from_raw(7);
-        let mut reset = ContainerResetState::default();
-        reset.save(id, Vec::new(), true, 10.0, false);
-
-        (reset, id)
-    }
-
-    #[test]
-    fn saved_container_expires_after_the_interval() {
-        let (mut reset, id) = saved();
-        assert!(reset.take(id, 81.9).is_some());
-
-        let (mut reset, id) = saved();
-        assert!(reset.take(id, 82.0).is_none());
-    }
-
-    #[test]
-    fn never_reset_zones_keep_saved_state() {
-        let id = FormId::from_raw(9);
-        let mut reset = ContainerResetState::default();
-        reset.save(id, Vec::new(), true, 10.0, true);
-
-        assert!(reset.take(id, 10_000.0).is_some());
-    }
-
-    #[test]
-    fn inventory_consumes_one_unit_and_drops_empty_stacks() {
-        let mut inventory = PlayerInventory::default();
-        inventory.add(item(1, 2));
-
-        inventory.consume_one(FormId::from_raw(1));
-        assert_eq!(inventory.nth(0).map(|item| item.count), Some(1));
-
-        inventory.consume_one(FormId::from_raw(1));
-        assert!(inventory.nth(0).is_none());
-    }
-
-    #[test]
-    fn inventory_merges_stacks_and_counts() {
-        let mut inventory = PlayerInventory::default();
-        inventory.add(item(1, 2));
-        inventory.add(item(1, 3));
-        inventory.add(item(2, 1));
-
-        assert_eq!(inventory.total(), 6);
-        assert_eq!(inventory.stacks().count(), 2);
-    }
-}
+mod tests;
