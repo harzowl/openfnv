@@ -9,6 +9,7 @@ use openfnv_engine::{AssetSourceResource, SkyWeather, to_bevy, to_bevy_euler_rot
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{info, warn};
 
+use super::super::CellReloadRequest;
 use super::super::PluginLoadOrder;
 use super::super::query;
 use super::super::target::{CellCoord, CellTarget};
@@ -99,7 +100,8 @@ pub(super) fn activate_doors(
         switch_cell(
             &mut commands,
             &world,
-            &destination,
+            &destination.cell,
+            destination.worldspace.as_ref(),
             &mut scene,
             &mut state,
             &chunks,
@@ -115,11 +117,70 @@ pub(super) fn activate_doors(
     }
 }
 
+/// Reloads the saved target cell and places the player before play resumes.
+pub(super) fn reload_cells(
+    mut requests: MessageReader<CellReloadRequest>,
+    mut commands: Commands,
+    mut scene: TransitionScene,
+    world: TransitionWorld,
+    mut state: TransitionState,
+    mut players: Query<(&mut Player, &mut Transform)>,
+    chunks: Query<Entity, With<lod::LodChunk>>,
+) {
+    for request in requests.read() {
+        let Some(sources) = world.sources() else {
+            return;
+        };
+        let worldspace = super::startup::target_worldspace(sources.plugin, &request.target);
+        let cell = if request.interior {
+            super::startup::locate_cell(sources.plugin, &request.target)
+        } else {
+            worldspace.as_ref().and_then(|worldspace| {
+                query::find_cell_at(
+                    sources.plugin,
+                    Some(worldspace),
+                    CellCoord::from_world(request.position),
+                )
+                .ok()
+                .flatten()
+            })
+        };
+        let Some(cell) = cell else {
+            warn!(cell = %request.target.cell, "saved cell could not be located");
+
+            continue;
+        };
+
+        switch_cell(
+            &mut commands,
+            &world,
+            &cell,
+            worldspace.as_ref(),
+            &mut scene,
+            &mut state,
+            &chunks,
+        );
+        *state.target = request.target.clone();
+        place_at(
+            &mut scene.output,
+            &mut players,
+            request.position,
+            request.yaw,
+            request.pitch,
+        );
+        info!(
+            cell = cell.editor_id.as_deref().unwrap_or("<unnamed>"),
+            "save cell loaded"
+        );
+    }
+}
+
 /// Replaces the loaded cells with the destination and updates world state.
 fn switch_cell(
     commands: &mut Commands,
     world: &TransitionWorld<'_>,
-    destination: &query::TeleportDestination,
+    cell: &query::LocatedCell,
+    worldspace: Option<&openfnv_formats::esm::Worldspace>,
     scene: &mut TransitionScene<'_>,
     state: &mut TransitionState<'_>,
     chunks: &Query<Entity, With<lod::LodChunk>>,
@@ -137,41 +198,46 @@ fn switch_cell(
         chunks,
     );
 
-    let worldspace = destination.worldspace.as_ref();
-    state.state.space = Some(destination.cell.space);
-    state.state.center = destination.cell.space.coord();
+    state.state.space = Some(cell.space);
+    state.state.center = cell.space.coord();
     state.state.radius = world
         .ring
         .radius
         .clamp(super::ring::MIN_RADIUS, super::ring::MAX_RADIUS);
 
-    load_destination(commands, &sources, destination, scene, &mut state.state);
+    load_destination(
+        commands,
+        &sources,
+        worldspace,
+        cell,
+        scene,
+        &mut state.state,
+    );
     state.state.lod_center = None;
-    weather::apply_for_cell(&sources, &destination.cell, worldspace, &mut state.sky);
+    weather::apply_for_cell(&sources, cell, worldspace, &mut state.sky);
     commands.insert_resource(region::RegionCatalog::build(
         sources.order,
         sources.plugin,
         worldspace,
     ));
-    super::describe_cell(commands, &destination.cell);
-    update_target(&mut state.target, destination);
+    super::describe_cell(commands, cell);
+    update_target(&mut state.target, cell, worldspace);
 }
 
 /// Loads the destination as an interior or as a new exterior ring.
 fn load_destination(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
-    destination: &query::TeleportDestination,
+    worldspace: Option<&openfnv_formats::esm::Worldspace>,
+    cell: &query::LocatedCell,
     scene: &mut TransitionScene<'_>,
     state: &mut CellRingState,
 ) {
-    let worldspace = destination.worldspace.as_ref();
-
-    if destination.cell.space.is_interior() {
+    if cell.space.is_interior() {
         super::load_interior(
             commands,
             sources,
-            &destination.cell,
+            cell,
             &mut scene.output,
             &mut scene.assets,
             state,
@@ -184,7 +250,7 @@ fn load_destination(
     super::load_ring(
         commands,
         sources,
-        &destination.cell,
+        cell,
         worldspace,
         &mut scene.output,
         &mut scene.assets,
@@ -269,13 +335,25 @@ fn place_player(
     let (yaw, _, _) = rotation.to_euler(EulerRot::YXZ);
     let position = arrival + Vec3::Y * (movement.capsule_radius + movement.capsule_half_height);
 
+    place_at(output, players, position, yaw, 0.0);
+}
+
+/// Places the capsule and view at an explicit pose.
+fn place_at(
+    output: &mut CellOutput,
+    players: &mut Query<(&mut Player, &mut Transform)>,
+    position: Vec3,
+    yaw: f32,
+    pitch: f32,
+) {
+    let movement = *output.movement;
     let Ok((mut player, mut transform)) = players.single_mut() else {
         return;
     };
 
     player.position = position;
     player.yaw = yaw;
-    player.pitch = 0.0;
+    player.pitch = pitch;
     player.vertical_velocity = 0.0;
     player.grounded = false;
 
@@ -283,23 +361,27 @@ fn place_player(
         .physics
         .teleport_character(player.body, player.collider, position)
     {
-        warn!("player body was missing during a door transition");
+        warn!("player body was missing during a cell transition");
     }
 
     transform.translation = position + Vec3::Y * movement.eye_offset();
-    transform.rotation = Quat::from_rotation_y(yaw);
+    transform.rotation = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
     output.spawn.position = position;
 }
 
 /// Makes the destination cell the current target for later streams.
-fn update_target(target: &mut CellTarget, destination: &query::TeleportDestination) {
-    if let Some(worldspace) = &destination.worldspace
+fn update_target(
+    target: &mut CellTarget,
+    cell: &query::LocatedCell,
+    worldspace: Option<&openfnv_formats::esm::Worldspace>,
+) {
+    if let Some(worldspace) = worldspace
         && let Some(editor_id) = &worldspace.editor_id
     {
         target.worldspace = editor_id.as_str().to_string();
     }
 
-    if let Some(editor_id) = &destination.cell.editor_id {
+    if let Some(editor_id) = &cell.editor_id {
         target.cell.clone_from(editor_id);
     }
 }

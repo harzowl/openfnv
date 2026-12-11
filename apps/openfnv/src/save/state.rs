@@ -1,0 +1,103 @@
+//! The own-format quicksave state.
+
+use bevy::prelude::Vec3;
+use openfnv_formats::FormId;
+use openfnv_game::{DetachedContainer, InventoryItem, MapSnapshot};
+
+/// The loop state carried by a quicksave.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaveState {
+    /// Capsule centre in game units.
+    pub position: Vec3,
+
+    /// Yaw around world Y, in radians.
+    pub yaw: f32,
+
+    /// Pitch around the local X axis, in radians.
+    pub pitch: f32,
+
+    /// Player health.
+    pub health: HealthSave,
+
+    /// Player inventory stacks.
+    pub inventory: Vec<InventoryItem>,
+
+    /// Equipped items.
+    pub equipment: EquipmentSave,
+
+    /// Live container state.
+    pub containers: Vec<ContainerSave>,
+
+    /// Containers saved when their cell detached.
+    pub detached: Vec<DetachedContainer>,
+
+    /// Game clock and weather identity.
+    pub clock: ClockSave,
+
+    /// Seen grids and discovered markers.
+    pub map: MapSnapshot,
+
+    /// Worldspace editor ID.
+    pub worldspace: String,
+
+    /// Cell editor ID.
+    pub cell: String,
+
+    /// Whether the saved cell is an interior.
+    pub interior: bool,
+}
+
+/// Player health values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HealthSave {
+    /// Current health.
+    pub current: f32,
+
+    /// Maximum health.
+    pub max: f32,
+}
+
+/// Equipped item FormIDs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EquipmentSave {
+    /// Equipped weapon.
+    pub weapon: Option<FormId>,
+
+    /// Equipped apparel.
+    pub apparel: Option<FormId>,
+}
+
+/// One live container's saved state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContainerSave {
+    /// The reference FormID.
+    pub reference: FormId,
+
+    /// The display label.
+    pub label: String,
+
+    /// Remaining item stacks.
+    pub items: Vec<InventoryItem>,
+
+    /// Whether the player emptied it.
+    pub looted: bool,
+}
+
+/// Game clock and weather identity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClockSave {
+    /// Absolute game hours since the session started.
+    pub total_hours: f64,
+
+    /// Time of day in hours.
+    pub hour: f32,
+
+    /// Game minutes per real minute.
+    pub timescale: f32,
+
+    /// Weather Editor ID.
+    pub label: Option<String>,
+
+    /// Climate Editor ID.
+    pub climate: Option<String>,
+}

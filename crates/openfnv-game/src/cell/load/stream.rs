@@ -8,6 +8,7 @@ use openfnv_engine::CellOverlay;
 use openfnv_formats::esm::{Plugin as EsmPlugin, Worldspace};
 use tracing::{info, warn};
 
+use super::super::CurrentCell;
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, SpawningCell, prepare_cell};
@@ -120,6 +121,7 @@ pub(super) fn stream_cell_ring(
             index.as_deref(),
             &mut output,
         );
+        set_current_exterior(&mut commands, center);
     }
 
     pump_if_pending(
@@ -132,6 +134,15 @@ pub(super) fn stream_cell_ring(
     );
 
     update_overlay(overlay.as_deref_mut(), &state, center);
+}
+
+/// Publishes the player's current exterior cell after a ring move.
+fn set_current_exterior(commands: &mut Commands, coord: CellCoord) {
+    commands.insert_resource(CurrentCell {
+        space: Some(CellSpace::Exterior { coord }),
+        form_id: None,
+        editor_id: None,
+    });
 }
 
 /// The cells a ring move adds and removes.

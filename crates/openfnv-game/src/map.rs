@@ -67,6 +67,29 @@ impl SeenCell {
     }
 }
 
+/// One cell's saved seen grid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SeenSnapshot {
+    /// Bit words in row-major order.
+    pub bits: [u32; 8],
+
+    /// Number of set samples.
+    pub count: u16,
+
+    /// Whether the cell reached the fully-seen threshold.
+    pub fully_seen: bool,
+}
+
+/// The seen grids and discovered markers carried by a save.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MapSnapshot {
+    /// Seen grids by exterior cell.
+    pub seen: BTreeMap<CellCoord, SeenSnapshot>,
+
+    /// Discovered markers by reference FormID.
+    pub markers: BTreeMap<FormId, String>,
+}
+
 /// Discovered map markers and seen grids.
 #[derive(Debug, Default, Resource)]
 pub struct MapState {
@@ -75,6 +98,47 @@ pub struct MapState {
 }
 
 impl MapState {
+    /// Returns the seen and marker state carried by a save.
+    #[must_use]
+    pub fn snapshot(&self) -> MapSnapshot {
+        MapSnapshot {
+            seen: self
+                .seen
+                .iter()
+                .map(|(coord, cell)| {
+                    (
+                        *coord,
+                        SeenSnapshot {
+                            bits: cell.bits,
+                            count: cell.count,
+                            fully_seen: cell.fully_seen,
+                        },
+                    )
+                })
+                .collect(),
+            markers: self.markers.clone(),
+        }
+    }
+
+    /// Replaces the seen and marker state from a save.
+    pub fn restore(&mut self, snapshot: MapSnapshot) {
+        self.seen = snapshot
+            .seen
+            .into_iter()
+            .map(|(coord, cell)| {
+                (
+                    coord,
+                    SeenCell {
+                        bits: cell.bits,
+                        count: cell.count,
+                        fully_seen: cell.fully_seen,
+                    },
+                )
+            })
+            .collect();
+        self.markers = snapshot.markers;
+    }
+
     /// Returns the current cell's seen summary.
     fn seen_label(&self, coord: CellCoord) -> String {
         let Some(cell) = self.seen.get(&coord) else {
