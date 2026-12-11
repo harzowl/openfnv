@@ -12,6 +12,7 @@ use tracing::{info, warn};
 
 mod actor_anchor;
 mod anchor;
+mod bounds;
 mod cell;
 mod fade;
 mod item;

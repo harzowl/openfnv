@@ -3,10 +3,10 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
-    CellOverlay, ContainerOverlay, CrosshairState, FirstPersonCamera, GamePhysics,
+    CellOverlay, ContainerOverlay, CrosshairState, FirstPersonCamera, GamePhysics, ItemHoverOverlay,
 };
 
-use crate::containers::{ContainerEntity, InventoryItem, InventoryKind, PlayerInventory};
+use crate::containers::{ContainerEntity, InventoryItem, PlayerInventory};
 use crate::doors::{DoorActivation, DoorEntity};
 use crate::pickup::{PickedUpItems, WorldItem};
 use crate::player::Player;
@@ -221,7 +221,7 @@ fn take_item(entity: Entity, world: &mut InteractionWorld<'_, '_>, commands: &mu
         item: item.item,
         label: item.label.clone(),
         count: 1,
-        kind: InventoryKind::Other,
+        kind: item.kind,
         weight: item.weight,
     });
     world.physics.remove_colliders(&item.colliders);
@@ -244,6 +244,7 @@ pub(crate) fn update_crosshair(
     mut crosshair: Option<ResMut<CrosshairState>>,
     mut target: ResMut<InteractionTarget>,
     mut contents: Option<ResMut<ContainerOverlay>>,
+    mut hover: Option<ResMut<ItemHoverOverlay>>,
     world: CrosshairWorld,
 ) {
     let Some(crosshair) = crosshair.as_mut() else {
@@ -276,6 +277,7 @@ pub(crate) fn update_crosshair(
         interactable,
         &world.anchors.containers,
     );
+    update_hover_overlay(hover.as_deref_mut(), interactable, &world.anchors.items);
 }
 
 /// Returns the nearest interaction candidate box hit.
@@ -378,6 +380,30 @@ fn is_occluded(
     physics
         .cast_ray(origin, direction, limit, exclude)
         .is_some()
+}
+
+/// Shows the loose item name only while a pickup is the crosshair target.
+fn update_hover_overlay(
+    overlay: Option<&mut ItemHoverOverlay>,
+    target: Option<Interactable>,
+    items: &Query<(Entity, &GlobalTransform, &InteractionBounds, &WorldItem)>,
+) {
+    let Some(overlay) = overlay else {
+        return;
+    };
+
+    overlay.visible = false;
+    overlay.label.clear();
+
+    let Some(Interactable::Pickup { entity }) = target else {
+        return;
+    };
+    let Ok((_, _, _, item)) = items.get(entity) else {
+        return;
+    };
+
+    overlay.visible = true;
+    overlay.label = item.label.clone();
 }
 
 /// Shows the container contents only while a container is the crosshair target.

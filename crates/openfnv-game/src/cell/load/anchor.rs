@@ -34,17 +34,32 @@ pub(super) fn spawn_reference_anchors(
     container: Option<Container>,
     actor: Option<Creature>,
     item: Option<SpawnedItem>,
+    visual_bounds: Option<InteractionBounds>,
 ) {
     let Some(placement) = reference.placement else {
         return;
     };
 
     if let Some(container) = container {
-        spawn_container_anchor(commands, spawn, reference, placement, &container);
+        spawn_container_anchor(
+            commands,
+            spawn,
+            reference,
+            placement,
+            &container,
+            visual_bounds,
+        );
     }
 
     if let Some(teleport) = reference.teleport {
-        spawn_door_anchor(commands, spawn, reference, placement, teleport);
+        spawn_door_anchor(
+            commands,
+            spawn,
+            reference,
+            placement,
+            teleport,
+            visual_bounds,
+        );
     }
 
     if let Some(creature) = actor {
@@ -52,7 +67,7 @@ pub(super) fn spawn_reference_anchors(
     }
 
     if let Some(item) = item {
-        spawn_pickup_anchor(commands, spawn, reference, placement, item);
+        spawn_pickup_anchor(commands, spawn, reference, placement, item, visual_bounds);
     }
 }
 
@@ -77,6 +92,18 @@ fn spawn_anchor<B: Bundle>(
     }
 }
 
+/// Returns the visual bounds, then the base interaction bounds.
+fn interaction_bounds(
+    spawn: &ReferenceSpawn<'_>,
+    reference: &Reference,
+    visual_bounds: Option<InteractionBounds>,
+) -> Option<InteractionBounds> {
+    visual_bounds.or_else(|| {
+        reference_base_bounds(spawn.sources.order, spawn.sources.plugin, reference)
+            .and_then(InteractionBounds::from_object_bounds)
+    })
+}
+
 /// Spawns the invisible interaction anchor for one load door.
 fn spawn_door_anchor(
     commands: &mut Commands,
@@ -84,11 +111,11 @@ fn spawn_door_anchor(
     reference: &Reference,
     placement: ReferencePlacement,
     teleport: ReferenceTeleport,
+    visual_bounds: Option<InteractionBounds>,
 ) {
     let label = reference_base_label(spawn.sources.order, spawn.sources.plugin, reference)
         .unwrap_or_else(|| "Door".to_string());
-    let bounds = reference_base_bounds(spawn.sources.order, spawn.sources.plugin, reference)
-        .and_then(InteractionBounds::from_object_bounds);
+    let bounds = interaction_bounds(spawn, reference, visual_bounds);
 
     spawn_anchor(
         commands,
@@ -111,6 +138,7 @@ fn spawn_container_anchor(
     reference: &Reference,
     placement: ReferencePlacement,
     container: &Container,
+    visual_bounds: Option<InteractionBounds>,
 ) {
     let label = container
         .full_name
@@ -123,9 +151,11 @@ fn spawn_container_anchor(
         reference.form_id,
         &container.items,
     );
-    let bounds = container
-        .object_bounds
-        .and_then(InteractionBounds::from_object_bounds);
+    let bounds = visual_bounds.or_else(|| {
+        container
+            .object_bounds
+            .and_then(InteractionBounds::from_object_bounds)
+    });
 
     spawn_anchor(
         commands,
@@ -149,9 +179,9 @@ fn spawn_pickup_anchor(
     reference: &Reference,
     placement: ReferencePlacement,
     spawned: SpawnedItem,
+    visual_bounds: Option<InteractionBounds>,
 ) {
-    let bounds = reference_base_bounds(spawn.sources.order, spawn.sources.plugin, reference)
-        .and_then(InteractionBounds::from_object_bounds);
+    let bounds = interaction_bounds(spawn, reference, visual_bounds);
 
     spawn_anchor(
         commands,
@@ -163,6 +193,7 @@ fn spawn_pickup_anchor(
             item: spawned.item.item,
             label: spawned.item.label,
             weight: spawned.item.weight,
+            kind: spawned.item.kind,
             roots: spawned.roots,
             colliders: spawned.colliders,
         },

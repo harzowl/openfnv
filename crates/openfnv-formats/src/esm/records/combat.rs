@@ -23,6 +23,9 @@ pub struct Weapon {
     /// The world model path from `MODL`.
     pub model: Option<GameString>,
 
+    /// The `OBND` object bounds.
+    pub object_bounds: Option<ObjectBounds>,
+
     /// Unit weight from `DATA`, in pounds.
     pub weight: Option<f32>,
 
@@ -101,11 +104,12 @@ impl RecordData<'_> {
             base_damage,
             min_range,
             max_range,
-            weight,
             form_id: self.form_id,
             editor_id: self.editor_id(),
             full_name: self.fields.string(Signature::FULL),
             model: self.model(),
+            weight,
+            object_bounds: self.object_bounds(Signature::OBND)?,
         })
     }
 
