@@ -11,7 +11,7 @@ use crate::cell::{ModelSpawner, PluginLoadOrder, resolve_record};
 use crate::inventory::{Equipment, PlayerHealth};
 use crate::movement::MovementConfig;
 use crate::player::Player;
-use crate::raycast::{camera_ray, ray_sphere};
+use crate::raycast::{first_person_view, ray_sphere};
 use crate::{ActorAnchor, ActorSnapshot, PendingActorStates};
 
 mod actor;
@@ -312,11 +312,9 @@ fn player_attack(
         return;
     }
 
-    let Ok(camera) = cameras.single() else {
+    let Some((origin, direction, exclude)) = first_person_view(&cameras, &players) else {
         return;
     };
-    let (origin, direction) = camera_ray(camera);
-    let exclude = players.single().ok().map(|player| player.collider);
     let Some(entity) = find_target(
         origin,
         direction,
