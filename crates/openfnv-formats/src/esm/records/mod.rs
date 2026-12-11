@@ -1,5 +1,6 @@
 //! Typed records exposed by the first slice.
 
+mod container;
 mod fields;
 mod parse;
 mod region;
@@ -15,6 +16,7 @@ use super::signature::{RecordFlags, Signature};
 pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
+pub use container::*;
 pub use region::*;
 pub use region_shape::*;
 pub use types::*;
@@ -28,6 +30,12 @@ pub enum Record {
     Worldspace {
         /// The parsed worldspace.
         worldspace: Worldspace,
+    },
+
+    /// A `CONT` container base.
+    Container {
+        /// The parsed container.
+        container: Container,
     },
 
     /// A `REGN` region.
@@ -127,7 +135,6 @@ fn is_model_base(signature: Signature) -> bool {
         signature,
         Signature::DOOR
             | Signature::FURN
-            | Signature::CONT
             | Signature::ACTI
             | Signature::TERM
             | Signature::MISC
@@ -156,6 +163,9 @@ pub(super) fn parse(
             worldspace: data.worldspace()?,
         },
         Signature::CELL => Record::Cell { cell: data.cell()? },
+        Signature::CONT => Record::Container {
+            container: data.container()?,
+        },
         Signature::REGN => Record::Region {
             region: data.region()?,
         },
@@ -189,6 +199,13 @@ pub(super) fn parse(
         Signature::PWAT => Record::PlaceableWater {
             placeable_water: data.placeable_water()?,
         },
+        _ => return parse_extra(signature, data),
+    }))
+}
+
+/// Parses the weather and global records after the main record set.
+fn parse_extra(signature: Signature, data: RecordData<'_>) -> Result<Option<Record>> {
+    let record = match signature {
         Signature::WTHR => Record::Weather {
             weather: data.weather()?,
         },
@@ -199,5 +216,7 @@ pub(super) fn parse(
             global: data.global()?,
         },
         _ => return Ok(None),
-    }))
+    };
+
+    Ok(Some(record))
 }

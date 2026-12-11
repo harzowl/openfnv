@@ -32,10 +32,10 @@ const DEGREES_PER_TURN: f32 = 360.0;
 const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  colliders 0  pending 0  weather -- --  vsync --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
-const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
+const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
 
 /// Spawns the hidden debug overlay.
 pub(super) fn spawn(mut commands: Commands) {
@@ -103,6 +103,12 @@ struct OverlayPlace<'a> {
 
     /// The active region label.
     region: &'a str,
+
+    /// The last loot message.
+    loot: &'a str,
+
+    /// The number of carried items.
+    inventory: usize,
 }
 
 /// The two view angles the player can change, in degrees.
@@ -149,13 +155,15 @@ fn overlay_label(
     let angles = ViewAngles::from_rotation(rotation);
     let cell = place.cell;
     let region = place.region;
+    let loot = place.loot;
+    let inventory = place.inventory;
     let vsync = if vsync { "on" } else { "off" };
 
     let colliders = counts.colliders;
     let pending = counts.pending;
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -203,36 +211,11 @@ fn overlay_text(
         .as_ref()
         .map_or(0, |physics| physics.world.colliders.iter().count());
     let pending = world.cell.as_deref().map_or(0, |cell| cell.pending_cells);
-    let cell = world
-        .cell
-        .as_deref()
-        .and_then(|cell| cell.label.as_deref())
-        .unwrap_or("--");
-    let region = world
-        .cell
-        .as_deref()
-        .and_then(|cell| cell.region.as_deref())
-        .unwrap_or("--");
+    let place = place_labels(world);
+    let weather = weather_text(world);
     let fps = diagnostics
         .get(&FrameTimeDiagnosticsPlugin::FPS)
         .and_then(|diagnostic| diagnostic.smoothed());
-    let weather = world
-        .weather
-        .as_deref()
-        .and_then(|weather| weather.label.as_deref())
-        .unwrap_or("--");
-    let weather_time = world
-        .weather
-        .as_deref()
-        .map_or("--", |weather| weather.time.label());
-    let transition = world
-        .weather
-        .as_deref()
-        .and_then(SkyWeather::transition_progress);
-    let weather = transition.map_or_else(
-        || format!("{weather} {weather_time}"),
-        |progress| format!("{weather} {weather_time} {:.0}%", progress * 100.0),
-    );
 
     fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
@@ -241,12 +224,56 @@ fn overlay_text(
                 fps,
                 position,
                 camera.rotation(),
-                OverlayPlace { cell, region },
+                place,
                 OverlayCounts { colliders, pending },
                 toggles.vsync,
                 &weather,
             )
         },
+    )
+}
+
+/// Returns the cell, region, loot and inventory labels.
+fn place_labels<'a>(world: &'a OverlayWorld<'_>) -> OverlayPlace<'a> {
+    OverlayPlace {
+        cell: world
+            .cell
+            .as_deref()
+            .and_then(|cell| cell.label.as_deref())
+            .unwrap_or("--"),
+        region: world
+            .cell
+            .as_deref()
+            .and_then(|cell| cell.region.as_deref())
+            .unwrap_or("--"),
+        loot: world
+            .cell
+            .as_deref()
+            .and_then(|cell| cell.loot.as_deref())
+            .unwrap_or("--"),
+        inventory: world.cell.as_deref().map_or(0, |cell| cell.inventory),
+    }
+}
+
+/// Returns the weather label and transition percentage.
+fn weather_text(world: &OverlayWorld<'_>) -> String {
+    let label = world
+        .weather
+        .as_deref()
+        .and_then(|weather| weather.label.as_deref())
+        .unwrap_or("--");
+    let time = world
+        .weather
+        .as_deref()
+        .map_or("--", |weather| weather.time.label());
+    let transition = world
+        .weather
+        .as_deref()
+        .and_then(SkyWeather::transition_progress);
+
+    transition.map_or_else(
+        || format!("{label} {time}"),
+        |progress| format!("{label} {time} {:.0}%", progress * 100.0),
     )
 }
 
@@ -312,6 +339,8 @@ mod tests {
             OverlayPlace {
                 cell: "Goodsprings",
                 region: "GSWeatherRegion",
+                loot: "Looted 3 from Test",
+                inventory: 7,
             },
             OverlayCounts {
                 colliders: 105,

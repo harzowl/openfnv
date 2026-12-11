@@ -201,6 +201,12 @@ impl Signature {
     /// A record icon or texture path.
     pub const ICON: Self = Self::new(*b"ICON");
 
+    /// A container item entry.
+    pub const CNTO: Self = Self::new(*b"CNTO");
+
+    /// A record full name.
+    pub const FULL: Self = Self::new(*b"FULL");
+
     /// A region map colour.
     pub const RCLR: Self = Self::new(*b"RCLR");
 

@@ -113,6 +113,12 @@ pub struct CellOverlay {
     /// The active region label, or `None` outside every region.
     pub region: Option<String>,
 
+    /// The last loot message.
+    pub loot: Option<String>,
+
+    /// The number of items the player carries.
+    pub inventory: usize,
+
     /// Cells still queued or partially loaded.
     pub pending_cells: usize,
 }
