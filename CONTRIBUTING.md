@@ -43,6 +43,7 @@ Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cl
 - Blank lines separate ideas and nested blocks.
 - Put a blank line before a doc comment or outer attribute that starts a new item, field, or section. It otherwise reads as part of the previous item. `xtask check` enforces this for every doc comment and `#[...]` attribute; the first field or variant after `{` is exempt.
 - No original game assets. No copied code or identifiers.
+- Assumed or hallucinated implementations and values are prohibited. A behaviour or constant needs a source; if none exists, leave the gap visible and open an issue instead of filling it with a plausible guess. Temporary test code or a placeholder value must be named and commented as temporary and must link the issue that removes it.
 - Dependencies must be GPLv3-compatible.
 
 ## Tools
