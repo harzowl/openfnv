@@ -4,6 +4,7 @@
 
 use bevy::prelude::*;
 
+mod actors;
 mod camera;
 mod cell;
 mod combat;
@@ -15,6 +16,7 @@ mod movement;
 mod player;
 mod raycast;
 
+pub(crate) use actors::ActorAnchor;
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
     CellCoord, CellLoaderPlugin, CellReloadRequest, CellRingSettings, CellSpace, CellTarget,

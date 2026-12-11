@@ -71,15 +71,8 @@ pub(super) fn find_creature(plugin: &EsmPlugin, editor_id: &str) -> Option<Creat
     None
 }
 
-/// Spawns the actor entity and its models.
-pub(super) fn spawn_actor(
-    commands: &mut Commands,
-    spawner: &mut ModelSpawner,
-    creature: &Creature,
-    movement: &MovementConfig,
-    ground: Vec3,
-    yaw: f32,
-) -> Option<String> {
+/// Returns the actor components and base scale for a creature.
+fn actor_state(creature: &Creature, movement: &MovementConfig) -> Option<(HostileActor, f32)> {
     let scale = creature.base_scale.unwrap_or(1.0);
     let (hit_center, hit_radius) = hit_shape(creature)?;
     let speed_multiplier = creature
@@ -92,7 +85,6 @@ pub(super) fn spawn_actor(
         .as_ref()
         .or(creature.editor_id.as_ref())
         .map_or_else(|| "Gecko".to_string(), |name| name.as_str().to_string());
-    let actor_name = name.clone();
     let actor = HostileActor {
         name,
         health: f32::from(creature.health),
@@ -105,6 +97,21 @@ pub(super) fn spawn_actor(
         hit_radius,
         dead: false,
     };
+
+    Some((actor, scale))
+}
+
+/// Spawns the actor entity and its models.
+pub(super) fn spawn_actor(
+    commands: &mut Commands,
+    spawner: &mut ModelSpawner,
+    creature: &Creature,
+    movement: &MovementConfig,
+    ground: Vec3,
+    yaw: f32,
+) -> Option<String> {
+    let (actor, scale) = actor_state(creature, movement)?;
+    let actor_name = actor.name.clone();
     let transform = Transform {
         translation: ground,
         rotation: Quat::from_rotation_y(yaw),
@@ -113,14 +120,45 @@ pub(super) fn spawn_actor(
     let entity = commands
         .spawn((actor, transform, Visibility::Inherited))
         .id();
+    spawn_models(commands, spawner, creature, entity);
 
+    Some(actor_name)
+}
+
+/// Attaches combat state and models to a placed reference anchor.
+pub(super) fn attach_actor(
+    commands: &mut Commands,
+    spawner: &mut ModelSpawner,
+    creature: &Creature,
+    movement: &MovementConfig,
+    entity: Entity,
+    transform: &mut Transform,
+) -> bool {
+    let Some((actor, scale)) = actor_state(creature, movement) else {
+        return false;
+    };
+
+    transform.scale *= Vec3::splat(scale);
+    commands
+        .entity(entity)
+        .insert((actor, Visibility::Inherited));
+    spawn_models(commands, spawner, creature, entity);
+
+    true
+}
+
+/// Spawns one creature's model parts under an actor entity.
+fn spawn_models(
+    commands: &mut Commands,
+    spawner: &mut ModelSpawner,
+    creature: &Creature,
+    entity: Entity,
+) {
     for path in creature_models(creature) {
         if !spawner.spawn(commands, &path, entity) {
             warn!(model = %path, "gecko model could not be spawned");
         }
     }
-
-    Some(actor_name)
 }
 
 /// Returns the local hit sphere for a creature.

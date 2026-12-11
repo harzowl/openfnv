@@ -195,7 +195,7 @@ pub(super) fn parse(
         Signature::LAND => Record::Landscape {
             landscape: data.landscape()?,
         },
-        Signature::REFR => Record::Reference {
+        Signature::REFR | Signature::ACHR | Signature::ACRE => Record::Reference {
             reference: data.reference()?,
         },
         Signature::STAT => Record::Static {
