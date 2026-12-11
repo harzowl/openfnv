@@ -135,6 +135,7 @@ fn spawn_debug_gecko(
 fn gecko_ai(
     time: Res<Time>,
     physics: Res<GamePhysics>,
+    movement: Res<MovementConfig>,
     mut health: ResMut<PlayerHealth>,
     mut overlay: Option<ResMut<CellOverlay>>,
     players: Query<&Player>,
@@ -159,8 +160,11 @@ fn gecko_ai(
         let offset = player.position - transform.translation;
         let horizontal = Vec3::new(offset.x, 0.0, offset.z);
         let distance = horizontal.length();
+        // The record's reach starts at the actor origin. Add the target capsule
+        // radius so the hit lands on the body surface rather than its centre.
+        let attack_distance = actor.attack_reach + movement.capsule_radius;
 
-        if distance <= actor.attack_reach {
+        if distance <= attack_distance {
             face(&mut transform, horizontal);
 
             if actor.attack_cooldown <= 0.0 {
@@ -171,7 +175,7 @@ fn gecko_ai(
         }
 
         let direction = horizontal.normalize_or_zero();
-        let step = (actor.speed * delta).min(distance - actor.attack_reach);
+        let step = (actor.speed * delta).min(distance - attack_distance);
         let next = transform.translation + direction * step;
         let ground = ground_height(&physics, next);
         transform.translation = Vec3::new(next.x, ground.y, next.z);
