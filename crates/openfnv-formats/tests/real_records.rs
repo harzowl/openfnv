@@ -83,6 +83,89 @@ fn retail_aid_item_keeps_its_fractional_weight() {
 
     assert_eq!(model_record.full_name.as_deref(), Some("Bighorner Steak"));
     assert_eq!(model_record.weight, Some(0.8));
+
+    let ingestible = model_record.ingestible.expect("steak effects");
+    assert_eq!(ingestible.effects.len(), 4);
+    assert_eq!(ingestible.effects[0].actor_value, 16);
+    assert_eq!(ingestible.effects[0].magnitude, 2);
+    assert_eq!(ingestible.effects[0].duration, 10);
+    assert!(ingestible.effects[0].conditions.is_empty());
+    assert_eq!(ingestible.effects[3].conditions[0].function, 586);
+}
+
+#[test]
+fn retail_restore_health_effect_uses_the_health_actor_value() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0000_014E))
+        .expect("record lookup succeeds")
+        .expect("restore-health effect exists");
+    let Record::MagicEffect { magic_effect } = record else {
+        panic!("expected an MGEF record");
+    };
+
+    assert_eq!(magic_effect.editor_id.as_deref(), Some("RestoreHealth"));
+    assert_eq!(magic_effect.archetype, 0);
+    assert_eq!(magic_effect.actor_value, 16);
+    assert_eq!(magic_effect.flags, 0x70);
+}
+
+#[test]
+fn retail_stimpak_effects_include_the_instant_restore() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0001_5169))
+        .expect("record lookup succeeds")
+        .expect("stimpak exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected an ALCH model record");
+    };
+
+    let ingestible = model_record.ingestible.expect("stimpak effects");
+    assert_eq!(ingestible.flags, 0x05);
+    assert_eq!(ingestible.effects.len(), 4);
+    assert!(
+        ingestible
+            .effects
+            .iter()
+            .any(|effect| effect.magnitude == 30
+                && effect.duration == 0
+                && effect.actor_value == 16)
+    );
+    assert!(
+        ingestible
+            .effects
+            .iter()
+            .any(|effect| effect.magnitude == 5 && effect.duration == 6)
+    );
+    assert!(
+        ingestible
+            .effects
+            .iter()
+            .any(|effect| effect.magnitude == 6 && effect.duration == 6)
+    );
+
+    let instant = ingestible
+        .effects
+        .iter()
+        .find(|effect| effect.magnitude == 30)
+        .expect("instant restore exists");
+    assert!(
+        instant
+            .conditions
+            .iter()
+            .any(|condition| condition.function == 586)
+    );
+    assert!(
+        instant
+            .conditions
+            .iter()
+            .any(|condition| condition.function == 449)
+    );
 }
 
 #[test]
@@ -167,6 +250,7 @@ fn retail_player_npc_has_its_skills() {
 
     assert_eq!(npc.editor_id.as_deref(), Some("Player"));
     assert_eq!(npc.health, 100);
+    assert_eq!(npc.special[2], 5);
     assert_eq!(npc.skills[2], 12);
     assert_eq!(npc.skills[5], 14);
     assert_eq!(npc.skills[9], 25);

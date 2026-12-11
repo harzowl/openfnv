@@ -5,6 +5,7 @@ use crate::FormId;
 use super::super::error::Result as FormatResult;
 use super::super::game_string::GameString;
 use super::super::signature::{RecordFlags, Signature};
+use super::Ingestible;
 use super::fields::FieldSet;
 
 /// A three-component game-space vector.
@@ -403,6 +404,9 @@ pub struct ModelRecord {
 
     /// Damage resistance from `ARMO` `DNAM`, as a fraction.
     pub damage_resistance: Option<f32>,
+
+    /// `ALCH` effect data.
+    pub ingestible: Option<Ingestible>,
 }
 
 /// Returns the unit weight from an item base's data subrecord.

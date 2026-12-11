@@ -5,7 +5,9 @@ mod container;
 mod encounter_zone;
 mod fields;
 mod form_list;
+mod ingestible;
 mod leveled;
+mod magic;
 mod map_marker;
 mod model_base;
 mod npc;
@@ -27,7 +29,9 @@ pub use combat::*;
 pub use container::*;
 pub use encounter_zone::*;
 pub use form_list::*;
+pub use ingestible::*;
 pub use leveled::*;
+pub use magic::*;
 pub use npc::*;
 pub use region::*;
 pub use region_shape::*;
@@ -60,6 +64,12 @@ pub enum Record {
     Creature {
         /// The parsed creature.
         creature: Creature,
+    },
+
+    /// An `MGEF` magic effect.
+    MagicEffect {
+        /// The parsed effect.
+        magic_effect: MagicEffect,
     },
 
     /// An `NPC_` non-player character.
@@ -235,18 +245,6 @@ pub(super) fn parse(
         _ if is_model_base(signature) => Record::Model {
             model_record: data.model_record(signature)?,
         },
-        Signature::MSTT => Record::MovableStatic {
-            movable_static: data.movable_static()?,
-        },
-        Signature::SCOL => Record::StaticCollection {
-            static_collection: data.static_collection()?,
-        },
-        Signature::LTEX => Record::LandscapeTexture {
-            landscape_texture: data.landscape_texture()?,
-        },
-        Signature::TXST => Record::TextureSet {
-            texture_set: data.texture_set()?,
-        },
         Signature::WATR => Record::WaterType {
             water_type: data.water_type()?,
         },
@@ -266,6 +264,21 @@ fn parse_extra(signature: Signature, data: RecordData<'_>) -> Result<Option<Reco
         },
         Signature::LVLI => Record::LeveledItem {
             leveled_item: data.leveled_item()?,
+        },
+        Signature::MGEF => Record::MagicEffect {
+            magic_effect: data.magic_effect()?,
+        },
+        Signature::MSTT => Record::MovableStatic {
+            movable_static: data.movable_static()?,
+        },
+        Signature::SCOL => Record::StaticCollection {
+            static_collection: data.static_collection()?,
+        },
+        Signature::LTEX => Record::LandscapeTexture {
+            landscape_texture: data.landscape_texture()?,
+        },
+        Signature::TXST => Record::TextureSet {
+            texture_set: data.texture_set()?,
         },
         Signature::WTHR => Record::Weather {
             weather: data.weather()?,
