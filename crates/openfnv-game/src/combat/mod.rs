@@ -11,6 +11,7 @@ use tracing::warn;
 
 use crate::PlayerSet;
 use crate::cell::{ModelSpawner, PluginLoadOrder, resolve_record};
+use crate::containers::PlayerInventory;
 use crate::inventory::{Equipment, PlayerHealth};
 use crate::movement::MovementConfig;
 use crate::player::Player;
@@ -62,6 +63,9 @@ struct WeaponInput<'w> {
 
     /// Equipped weapon magazine.
     ammo: ResMut<'w, PlayerAmmo>,
+
+    /// Player inventory, used to reload an empty weapon.
+    inventory: ResMut<'w, PlayerInventory>,
 
     /// Static physics used for line of sight.
     physics: Res<'w, GamePhysics>,
@@ -187,25 +191,21 @@ fn player_attack(
     };
 
     if input.ammo.magazine == 0 {
-        combat_notice(&mut overlay, "Reload");
+        auto_reload_weapon(&mut input);
 
-        return;
+        if input.ammo.magazine == 0 {
+            combat_notice(&mut overlay, "Reload");
+
+            return;
+        }
     }
 
     input.ammo.magazine -= 1;
 
-    let Some((origin, direction, exclude)) = first_person_view(&cameras, &players) else {
-        return;
-    };
-    let Some(entity) = find_target(
-        origin,
-        direction,
-        max_range,
-        &input.physics,
-        exclude,
-        &mut actors,
-    ) else {
+    let Some(entity) = aimed_target(&cameras, &players, &input.physics, max_range, &mut actors)
+    else {
         combat_notice(&mut overlay, "Miss");
+        auto_reload_weapon(&mut input);
 
         return;
     };
@@ -218,6 +218,33 @@ fn player_attack(
         numbers.as_deref_mut(),
         &mut overlay,
     );
+    auto_reload_weapon(&mut input);
+}
+
+/// Returns the actor under the first-person crosshair.
+fn aimed_target(
+    cameras: &Query<&GlobalTransform, With<FirstPersonCamera>>,
+    players: &Query<&Player>,
+    physics: &GamePhysics,
+    max_range: f32,
+    actors: &mut ActorQuery,
+) -> Option<Entity> {
+    let (origin, direction, exclude) = first_person_view(cameras, players)?;
+
+    find_target(origin, direction, max_range, physics, exclude, actors)
+}
+
+/// Reloads the equipped weapon when its magazine is empty.
+fn auto_reload_weapon(input: &mut WeaponInput) {
+    if input.ammo.magazine > 0 {
+        return;
+    }
+
+    let Some(order) = input.order.as_deref() else {
+        return;
+    };
+
+    let _ = ammo::reload_magazine(order, &mut input.ammo, &mut input.inventory);
 }
 
 /// Writes the last combat message to the debug overlay.
