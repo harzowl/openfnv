@@ -200,35 +200,32 @@ fn sync_chunks(
     } = targets;
 
     for (entity, mut chunk, mut fade) in chunks.iter_mut() {
+        // A leaving chunk never satisfies a desired slot; a replacement will
+        // be queued while this one fades out.
+        if fade.state == lod::LodFadeState::Leaving {
+            defer_leaving(entity, &fade, transition);
+
+            continue;
+        }
+
         let Some(&position) = index.get(&chunk.path) else {
-            if fade.state == lod::LodFadeState::Entering && fade.step == 0 {
-                commands.entity(entity).despawn();
-            } else if transition.active {
-                transition.deferred.insert(entity);
-            } else {
-                fade.state = lod::LodFadeState::Leaving;
-            }
+            retire_absent(commands, entity, &mut fade, transition);
 
             continue;
         };
         let request = &desired[position];
-        present[position] = true;
-        transition.deferred.remove(&entity);
-
-        if fade.state == lod::LodFadeState::Leaving {
-            fade.state = lod::LodFadeState::Active;
-            fade.step = 16;
-            commands.entity(entity).insert(lod::at_rest_range());
-        }
 
         if chunk.kind != request.filter.kind
             || chunk.base != request.filter.base()
             || chunk.level != request.filter.level()
         {
-            commands.entity(entity).despawn();
-            present[position] = false;
+            retire_replaced(entity, &mut fade, transition);
+
             continue;
         }
+
+        present[position] = true;
+        transition.deferred.remove(&entity);
 
         let drawn = request.filter.drawn();
         let old = &chunk.loaded;
@@ -237,6 +234,38 @@ fn sync_chunks(
             lod::rebuild_chunk(commands, entity, &chunk, drawn, meshes);
             chunk.loaded = std::sync::Arc::clone(drawn);
         }
+    }
+}
+
+/// Keeps a leaving chunk out of a desired slot while it fades.
+fn defer_leaving(entity: Entity, fade: &lod::LodFade, transition: &mut lod::LodTransition) {
+    if !fade.participating && transition.active {
+        transition.deferred.insert(entity);
+    }
+}
+
+/// Retires a chunk that is no longer in the desired set.
+fn retire_absent(
+    commands: &mut Commands,
+    entity: Entity,
+    fade: &mut lod::LodFade,
+    transition: &mut lod::LodTransition,
+) {
+    if fade.state == lod::LodFadeState::Entering && fade.step == 0 && !fade.participating {
+        commands.entity(entity).despawn();
+    } else if transition.active {
+        transition.deferred.insert(entity);
+    } else {
+        fade.state = lod::LodFadeState::Leaving;
+    }
+}
+
+/// Retires an old chunk whose desired version changed.
+fn retire_replaced(entity: Entity, fade: &mut lod::LodFade, transition: &mut lod::LodTransition) {
+    if transition.active {
+        transition.deferred.insert(entity);
+    } else {
+        fade.state = lod::LodFadeState::Leaving;
     }
 }
 
@@ -329,6 +358,12 @@ fn start_transition(
     transition.progress = 0.0;
     transition.waited = 0.0;
 
+    for (_, mut fade) in chunks.iter_mut() {
+        if fade.state != lod::LodFadeState::Active {
+            fade.participating = true;
+        }
+    }
+
     true
 }
 
@@ -339,7 +374,7 @@ fn apply_fade(
     chunks: &mut Query<(Entity, &mut lod::LodFade)>,
 ) {
     for (entity, mut fade) in chunks.iter_mut() {
-        if fade.state == lod::LodFadeState::Active {
+        if fade.state == lod::LodFadeState::Active || !fade.participating {
             continue;
         }
 
@@ -364,6 +399,7 @@ fn apply_fade(
             lod::LodFadeState::Entering => {
                 fade.state = lod::LodFadeState::Active;
                 fade.step = 16;
+                fade.participating = false;
                 commands.entity(entity).insert(lod::at_rest_range());
             }
             lod::LodFadeState::Active => {}

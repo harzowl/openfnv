@@ -145,6 +145,12 @@ pub(crate) struct LodFade {
 
     /// Dither step, 0 hidden to 16 fully drawn.
     pub(crate) step: u8,
+
+    /// Whether this chunk joined the running crossfade.
+    ///
+    /// Chunks spawned while another crossfade is running wait at step 0 until
+    /// the next transition, so old and new versions always fade together.
+    pub(crate) participating: bool,
 }
 
 /// Width of the constant dither range, far beyond any draw distance.
