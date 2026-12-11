@@ -1,6 +1,6 @@
 //! Resolves a worldspace climate and its first eligible weather.
 
-use openfnv_engine::{SkyPalette, SkyWeather};
+use openfnv_engine::{SkyPalette, SkyValues, SkyWeather, WeatherSnapshot};
 use openfnv_formats::esm::{
     Climate, ClimateWeather, LoadOrder, Plugin, Record, Weather, WeatherTime, Worldspace,
 };
@@ -32,7 +32,7 @@ pub(super) fn apply(
     let Some(weather) = select(order, climate_plugin, &climate) else {
         return;
     };
-    apply_weather_record(&weather, sky);
+    sky.set_initial(snapshot(&weather));
     sky.climate = climate
         .editor_id
         .as_ref()
@@ -61,8 +61,11 @@ pub(super) fn apply_for_cell(
     apply(sources.order, sources.plugin, worldspace, sky);
 }
 
-/// Applies one weather record to the render sky.
-pub(super) fn apply_weather(
+/// Starts a blend to one weather record.
+///
+/// Returns the weather when the request was accepted. A request made while
+/// another transition runs returns `None` and must be retried.
+pub(super) fn request_weather(
     order: &LoadOrder,
     plugin: &Plugin,
     weather_id: openfnv_formats::FormId,
@@ -73,9 +76,11 @@ pub(super) fn apply_weather(
         return None;
     };
 
-    apply_weather_record(&weather, sky);
-
-    Some(weather.form_id)
+    sky.try_start(
+        snapshot(&weather),
+        transition_hours(weather.transition_delta),
+    )
+    .then_some(weather.form_id)
 }
 
 /// Returns the first eligible weather in a region weather list.
@@ -101,19 +106,39 @@ pub(super) fn select_region(
     None
 }
 
-/// Writes one weather record's palettes and fog into the sky.
-fn apply_weather_record(weather: &Weather, sky: &mut SkyWeather) {
-    sky.palettes = palettes(weather);
+/// Captures one weather record as a transition endpoint.
+fn snapshot(weather: &Weather) -> WeatherSnapshot {
+    let (fog_day, fog_night) = weather
+        .fog_distances
+        .map_or(((3000.0, 6000.0), (1500.0, 4000.0)), |fog| {
+            ((fog.day_near, fog.day_far), (fog.night_near, fog.night_far))
+        });
 
-    if let Some(fog) = weather.fog_distances {
-        sky.fog_day = (fog.day_near, fog.day_far);
-        sky.fog_night = (fog.night_near, fog.night_far);
+    WeatherSnapshot {
+        values: SkyValues {
+            palettes: palettes(weather),
+            fog_day,
+            fog_night,
+        },
+        label: weather
+            .editor_id
+            .as_ref()
+            .map(|editor_id| editor_id.as_str().to_string()),
     }
+}
 
-    sky.label = weather
-        .editor_id
-        .as_ref()
-        .map(|editor_id| editor_id.as_str().to_string());
+/// Returns a weather record's transition length in game hours.
+///
+/// `fWeatherTransMin` and `fWeatherTransMax` default to `0.01` and `0.25`.
+/// The shipped New Vegas weathers store `255`, so they take 15 game minutes.
+fn transition_hours(delta: Option<u8>) -> f32 {
+    const TRANSITION_MIN_HOURS: f32 = 0.01;
+    const TRANSITION_MAX_HOURS: f32 = 0.25;
+    const DELTA_MAX: f32 = 255.0;
+
+    let delta = f32::from(delta.unwrap_or(u8::MAX));
+    TRANSITION_MIN_HOURS
+        + (TRANSITION_MAX_HOURS - TRANSITION_MIN_HOURS) * (delta / DELTA_MAX).clamp(0.0, 1.0)
 }
 
 /// Builds the six render palettes from one weather record.
@@ -238,12 +263,19 @@ mod tests {
 
         assert_eq!(sky.label.as_deref(), Some("NVWastelandClear"));
         assert_eq!(sky.climate.as_deref(), Some("NVDefaultClimate"));
-        assert_eq!(sky.fog_day, (-10.0, 200_000.0));
+        assert_eq!(sky.values.fog_day, (-10.0, 200_000.0));
 
-        let (upper, horizon, fog) = rgb(sky.palettes[WeatherTime::Day.index()]);
+        let (upper, horizon, fog) = rgb(sky.values.palettes[WeatherTime::Day.index()]);
         assert_eq!(upper, [50, 71, 135]);
         assert_eq!(horizon, [221, 233, 236]);
         assert_eq!(fog, [150, 168, 190]);
+    }
+
+    #[test]
+    fn transition_length_uses_the_weather_delta() {
+        assert!((transition_hours(Some(255)) - 0.25).abs() < 0.0001);
+        assert!((transition_hours(Some(0)) - 0.01).abs() < 0.0001);
+        assert!((transition_hours(None) - 0.25).abs() < 0.0001);
     }
 
     #[test]

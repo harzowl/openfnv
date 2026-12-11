@@ -25,7 +25,7 @@ pub use physics::{
 };
 pub use render::{
     CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin, SkyPalette,
-    SkyWeather,
+    SkyValues, SkyWeather, WeatherSnapshot,
 };
 pub use world::{CellRingSettings, DEFAULT_RING_RADIUS, MAX_RING_RADIUS, MIN_RING_RADIUS};
 

@@ -189,7 +189,7 @@ pub(super) fn update(
         return;
     };
 
-    apply_weather(
+    request_weather(
         order.order.as_ref(),
         plugin,
         &catalog,
@@ -199,8 +199,8 @@ pub(super) fn update(
     );
 }
 
-/// Applies the winning region weather, or restores the worldspace weather.
-fn apply_weather(
+/// Requests the winning region weather, or restores the worldspace weather.
+fn request_weather(
     order: &LoadOrder,
     plugin: &EsmPlugin,
     catalog: &RegionCatalog,
@@ -218,7 +218,7 @@ fn apply_weather(
         }
 
         if let Some(weather_id) = catalog.base_weather
-            && weather::apply_weather(order, plugin, weather_id, sky).is_some()
+            && weather::request_weather(order, plugin, weather_id, sky).is_some()
         {
             info!(weather = ?sky.label, "worldspace weather restored");
         }
@@ -231,7 +231,7 @@ fn apply_weather(
 
     let unchanged = state.applied_weather == Some(weather_id) && !state.base_applied;
 
-    if !unchanged && weather::apply_weather(order, plugin, weather_id, sky).is_some() {
+    if !unchanged && weather::request_weather(order, plugin, weather_id, sky).is_some() {
         state.applied_weather = Some(weather_id);
         state.base_applied = false;
         info!(
