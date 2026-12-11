@@ -6,7 +6,8 @@ use openfnv_formats::FormId;
 
 use crate::containers::{InventoryItem, InventoryKind, PlayerInventory};
 
-/// Health restored by one stimpak.
+/// TEMPORARY: assumed health restored by one stimpak. Replace it with the
+/// `ALCH` restore-health effect in #368.
 const STIMPAK_HEAL: f32 = 25.0;
 
 /// TEMPORARY: debug self-damage from `K`. Remove with #118.
@@ -18,7 +19,8 @@ const DEBUG_STIMPAK: FormId = FormId::from_raw(0x0001_5169);
 /// TEMPORARY: debug 10mm pistol base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_PISTOL: FormId = FormId::from_raw(0x0000_434F);
 
-/// Player health for the first item-use slice.
+/// TEMPORARY: player health for the first item-use slice. Source the actor
+/// value in #368 instead of assuming `100/100`.
 #[derive(Debug, Clone, Copy, Resource)]
 pub struct PlayerHealth {
     /// Current health.

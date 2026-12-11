@@ -19,6 +19,8 @@ const INTERACT_RANGE: f32 = 250.0;
 const CONTAINER_RADIUS: f32 = 96.0;
 
 /// Game hours a detached cell keeps its container contents.
+///
+/// Documented default 72. Read `iHoursToRespawnCell` instead in #348.
 const RESPAWN_HOURS: f64 = 72.0;
 
 /// Saved container state for one reference.
