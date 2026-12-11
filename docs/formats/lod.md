@@ -44,11 +44,10 @@ heights.
 
 The shipped WastelandNV stack has level 4 (`1319` chunks), level 8 (`256`),
 level 16 (`64`) and level 32 (`16`) chunks. The engine selects a quadtree level
-by distance. The current slice uses the reference 64-bit engine's calibrated
-values: a chunk splits while the view is nearer than
-`max(50,000, 1.5 * chunk side)`, which puts level 4 within 50,000 units, level 8
-within 98,304, level 16 within 196,608 and level 32 beyond. Terrain selection reaches 250,000
-units; the camera far plane is 300,000 and the sky dome 280,000 so the far
+by distance. The current slice splits a chunk while the view is nearer than
+`max(80,000, 1.75 * chunk side)`, which puts level 4 and level 8 within 80,000
+units, level 16 within 114,688 and level 32 within 229,376. Terrain selection
+reaches 250,000 units; the camera far plane is 300,000 and the sky dome 280,000 so the far
 chunks are not clipped. Every LOD cell that is loaded in full detail is hidden.
 Neighbouring chunks do not share edge vertices, so each terrain chunk hangs a
 skirt `128 * level` game units deep from every open edge; the skirt hides the

@@ -52,12 +52,29 @@ pub(super) fn add_skirts(mesh: &mut Mesh, depth: f32) {
     }
 
     append_attribute(mesh, Mesh::ATTRIBUTE_NORMAL, &added);
+    level_skirt_normals(mesh, base as usize);
     append_attribute(mesh, Mesh::ATTRIBUTE_UV_0, &added);
     append_attribute(mesh, Mesh::ATTRIBUTE_COLOR, &added);
     append_attribute(mesh, Mesh::ATTRIBUTE_TANGENT, &added);
 
     if let Some(Indices::U32(indices)) = mesh.indices_mut() {
         indices.extend(added_indices);
+    }
+}
+
+/// Lights skirt vertices as a continuation of the ground.
+///
+/// A skirt is a gap filler, not a wall. Copying the perimeter normal can leave
+/// a dark vertical band along every LOD chunk edge.
+fn level_skirt_normals(mesh: &mut Mesh, base: usize) {
+    let Some(VertexAttributeValues::Float32x3(normals)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    else {
+        return;
+    };
+
+    for normal in &mut normals[base..] {
+        *normal = [0.0, 1.0, 0.0];
     }
 }
 
