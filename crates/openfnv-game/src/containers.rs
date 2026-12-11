@@ -8,14 +8,14 @@ use openfnv_formats::FormId;
 
 /// TEMPORARY: maximum ray distance for an interaction, in game units.
 ///
-/// This is an assumed value. The original activation distance still needs
-/// an oracle probe.
+/// This is an assumed value. Remove it with #366, which sources the original
+/// activation distance.
 const INTERACT_RANGE: f32 = 250.0;
 
 /// TEMPORARY: approximate interaction radius for a container model.
 ///
-/// This placeholder stands in for the model bounds and is not sourced from
-/// the original game.
+/// This placeholder stands in for the model bounds. Remove it with #366,
+/// which replaces the fixed sphere with the model bounds.
 const CONTAINER_RADIUS: f32 = 96.0;
 
 /// Game hours a detached cell keeps its container contents.
@@ -36,7 +36,7 @@ struct SavedContainer {
     never_reset: bool,
 }
 
-/// Debug switches for reset testing.
+/// TEMPORARY: debug switches for reset testing. Remove with #118.
 #[derive(Debug, Clone, Copy, Default, Resource)]
 pub struct DebugResetSettings {
     /// Treat every cell as a never-reset zone.
