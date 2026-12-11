@@ -7,7 +7,7 @@ use openfnv_engine::{SkyWeather, TerrainMaterial};
 use super::super::target::CellCoord;
 use super::lod::drawn_range;
 use super::stream::CellRingState;
-use crate::containers::{ContainerEntity, ContainerResetState};
+use crate::containers::{ContainerEntity, ContainerResetState, DebugResetSettings};
 
 /// A streamed cell's dither fade.
 #[derive(Component)]
@@ -47,6 +47,9 @@ impl CellFade {
 pub(super) struct CellLeaving {
     /// Cell coordinate.
     pub(super) coord: CellCoord,
+
+    /// Whether the cell's encounter zone vetoes resets.
+    pub(super) never_reset: bool,
 
     /// Landscape materials to release after the fade.
     pub(super) terrain_materials: Vec<Handle<TerrainMaterial>>,
@@ -89,18 +92,25 @@ pub(super) fn persist_containers(
     leaving: Query<(Entity, &CellLeaving), Added<CellLeaving>>,
     children: Query<&Children>,
     containers: Query<&ContainerEntity>,
+    debug: Option<Res<DebugResetSettings>>,
 ) {
-    for (root, _) in &leaving {
+    for (root, cell) in &leaving {
         for entity in children.iter_descendants(root) {
             let Ok(container) = containers.get(entity) else {
                 continue;
             };
+
+            let never_reset = cell.never_reset
+                || debug
+                    .as_deref()
+                    .is_some_and(|debug| debug.force_never_reset);
 
             reset.save(
                 container.reference,
                 container.items.clone(),
                 container.looted,
                 weather.total_hours,
+                never_reset,
             );
         }
     }

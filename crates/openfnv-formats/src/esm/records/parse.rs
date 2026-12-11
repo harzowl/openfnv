@@ -83,6 +83,7 @@ impl<'a> RecordData<'a> {
                 .map(|field| field.f32_at(0))
                 .transpose()?,
             water_type: self.fields.form_id(Signature::XCWT)?,
+            encounter_zone: self.fields.form_id(Signature::XEZN)?,
         })
     }
 
@@ -332,7 +333,6 @@ impl<'a> RecordData<'a> {
     }
 }
 
-/// Reads the 12-byte `XCLC` payload.
 fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
     // Shipped cells can store the grid words without the optional quadrant word.
     let hidden_quadrants = if field.data.len() >= 12 {

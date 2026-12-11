@@ -1,6 +1,7 @@
 //! Typed records exposed by the first slice.
 
 mod container;
+mod encounter_zone;
 mod fields;
 mod parse;
 mod region;
@@ -17,6 +18,7 @@ pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
 pub use container::*;
+pub use encounter_zone::*;
 pub use region::*;
 pub use region_shape::*;
 pub use types::*;
@@ -36,6 +38,12 @@ pub enum Record {
     Container {
         /// The parsed container.
         container: Container,
+    },
+
+    /// An `ECZN` encounter zone.
+    EncounterZone {
+        /// The parsed encounter zone.
+        encounter_zone: EncounterZone,
     },
 
     /// A `REGN` region.
@@ -214,6 +222,9 @@ fn parse_extra(signature: Signature, data: RecordData<'_>) -> Result<Option<Reco
         },
         Signature::GLOB => Record::Global {
             global: data.global()?,
+        },
+        Signature::ECZN => Record::EncounterZone {
+            encounter_zone: data.encounter_zone()?,
         },
         _ => return Ok(None),
     };

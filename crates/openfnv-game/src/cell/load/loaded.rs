@@ -23,6 +23,9 @@ pub(super) struct LoadedCell {
     /// Weight images kept alive until the fade ends.
     pub(super) terrain_weights: Vec<Handle<Image>>,
 
+    /// Whether the cell's encounter zone vetoes resets.
+    pub(super) never_reset: bool,
+
     /// Editor ID for the overlay.
     pub(super) editor_id: Option<String>,
 }

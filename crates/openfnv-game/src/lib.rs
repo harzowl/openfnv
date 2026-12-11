@@ -15,7 +15,9 @@ pub use cell::{
     CellCoord, CellLoaderPlugin, CellRingSettings, CellSpace, CellTarget, DEFAULT_CELL,
     DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
 };
-pub use containers::{ContainerEntity, ContainerPlugin, InventoryItem, PlayerInventory};
+pub use containers::{
+    ContainerEntity, ContainerPlugin, DebugResetSettings, InventoryItem, PlayerInventory,
+};
 pub use movement::{MoveIntent, MovementConfig};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
 
