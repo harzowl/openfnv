@@ -85,6 +85,7 @@ impl Plugin for CombatPlugin {
                     init_player_stats,
                     ammo::sync_weapon_ammo,
                     ammo::reload,
+                    ammo::swap,
                     spawn_placed_actors,
                     restore_actor_states,
                     debug::spawn_debug_gecko,

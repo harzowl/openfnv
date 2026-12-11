@@ -58,6 +58,33 @@ pub(super) fn sync_weapon_ammo(
     }
 }
 
+/// Swaps the loaded ammo type with the `2` hotkey.
+pub(super) fn swap(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    order: Option<Res<PluginLoadOrder>>,
+    mut ammo: ResMut<PlayerAmmo>,
+    mut overlay: Option<ResMut<CellOverlay>>,
+    mut inventory: ResMut<PlayerInventory>,
+) {
+    let Some(keys) = keys else {
+        return;
+    };
+
+    if !keys.just_pressed(KeyCode::Digit2) && !keys.just_pressed(KeyCode::Numpad2) {
+        return;
+    }
+
+    let Some(order) = order else {
+        return;
+    };
+
+    let notice = swap_ammo(&order, &mut ammo, &mut inventory);
+
+    if let Some(overlay) = overlay.as_mut() {
+        overlay.loot = Some(notice);
+    }
+}
+
 /// Refills the magazine from ammo in the player inventory with `R`.
 pub(super) fn reload(
     keys: Option<Res<ButtonInput<KeyCode>>>,
@@ -82,6 +109,51 @@ pub(super) fn reload(
     if let Some(overlay) = overlay.as_mut() {
         overlay.loot = Some(notice);
     }
+}
+
+/// Cycles to the next carried ammo type and reloads the weapon.
+fn swap_ammo(
+    order: &PluginLoadOrder,
+    ammo: &mut PlayerAmmo,
+    inventory: &mut PlayerInventory,
+) -> String {
+    let Some(weapon_id) = ammo.weapon else {
+        return "No weapon".to_string();
+    };
+    let candidates = resolve_weapon(order, weapon_id)
+        .map_or_else(Vec::new, |weapon| ammo_candidates(order, weapon.ammo));
+    let Some(next) = next_ammo(&candidates, ammo.ammo, inventory) else {
+        return "No other ammo".to_string();
+    };
+
+    if Some(next) == ammo.ammo {
+        return "No other ammo".to_string();
+    }
+
+    unload_magazine(order, *ammo, inventory);
+    ammo.magazine = 0;
+    ammo.ammo = Some(next);
+
+    reload_magazine(order, ammo, inventory)
+}
+
+/// Returns the next carried ammo type after the current one.
+fn next_ammo(
+    candidates: &[FormId],
+    current: Option<FormId>,
+    inventory: &PlayerInventory,
+) -> Option<FormId> {
+    let start = current
+        .and_then(|current| {
+            candidates
+                .iter()
+                .position(|candidate| *candidate == current)
+        })
+        .map_or(0, |index| (index + 1) % candidates.len().max(1));
+
+    (0..candidates.len())
+        .map(|offset| candidates[(start + offset) % candidates.len()])
+        .find(|candidate| inventory.count_of(*candidate) > 0)
 }
 
 /// Returns a weapon's loaded rounds to the carried ammunition.
@@ -292,6 +364,47 @@ mod tests {
         );
 
         assert_eq!(selected, Some(FormId::from_raw(HP_AMMO)));
+    }
+
+    #[test]
+    fn ammo_swap_cycles_to_the_next_carried_type() {
+        let mut inventory = PlayerInventory::default();
+        inventory.add(rounds(FormId::from_raw(AMMO), 1));
+        inventory.add(rounds(FormId::from_raw(HP_AMMO), 2));
+
+        let candidates = [FormId::from_raw(AMMO), FormId::from_raw(HP_AMMO)];
+
+        assert_eq!(
+            next_ammo(&candidates, Some(FormId::from_raw(AMMO)), &inventory),
+            Some(FormId::from_raw(HP_AMMO))
+        );
+        assert_eq!(
+            next_ammo(&candidates, Some(FormId::from_raw(HP_AMMO)), &inventory),
+            Some(FormId::from_raw(AMMO))
+        );
+    }
+
+    #[test]
+    fn swapping_ammo_returns_the_old_rounds_and_loads_the_new_type() {
+        let Some(order) = retail_order() else {
+            return;
+        };
+        let mut inventory = PlayerInventory::default();
+        inventory.add(rounds(FormId::from_raw(AMMO), 10));
+        inventory.add(rounds(FormId::from_raw(HP_AMMO), 5));
+
+        let mut ammo = PlayerAmmo {
+            weapon: Some(FormId::from_raw(PISTOL)),
+            ammo: Some(FormId::from_raw(AMMO)),
+            magazine: 3,
+            capacity: 12,
+        };
+
+        assert_eq!(swap_ammo(&order, &mut ammo, &mut inventory), "Reloaded 5");
+        assert_eq!(ammo.ammo, Some(FormId::from_raw(HP_AMMO)));
+        assert_eq!(ammo.magazine, 5);
+        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 13);
+        assert_eq!(inventory.count_of(FormId::from_raw(HP_AMMO)), 0);
     }
 
     #[test]

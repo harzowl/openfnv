@@ -21,6 +21,9 @@ const DEBUG_PISTOL: FormId = FormId::from_raw(0x0000_434F);
 /// TEMPORARY: debug 10mm ammo base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_AMMO: FormId = FormId::from_raw(0x0000_4241);
 
+/// TEMPORARY: debug 10mm hollow-point ammo from `FalloutNV.esm`. Remove with #118.
+const DEBUG_HP_AMMO: FormId = FormId::from_raw(0x0013_E43B);
+
 /// TEMPORARY: debug leather armor base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_ARMOR: FormId = FormId::from_raw(0x0002_0423);
 
@@ -152,6 +155,7 @@ fn give_debug_items(
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_STIMPAK, 2);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_PISTOL, 1);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_AMMO, 48);
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_HP_AMMO, 12);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_ARMOR, 1);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_STEAK, 1);
     notice.text = Some("Debug items added".to_string());
@@ -197,10 +201,11 @@ fn toggle(
     }
 }
 
-/// Selects an item with the number keys.
+/// Selects an item with the arrow keys.
 fn select(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     panel: Option<Res<InventoryOverlay>>,
+    inventory: Res<PlayerInventory>,
     mut selection: ResMut<InventorySelection>,
 ) {
     let (Some(keys), Some(panel)) = (keys, panel) else {
@@ -211,22 +216,14 @@ fn select(
         return;
     }
 
-    const DIGITS: [(KeyCode, usize); 9] = [
-        (KeyCode::Digit1, 0),
-        (KeyCode::Digit2, 1),
-        (KeyCode::Digit3, 2),
-        (KeyCode::Digit4, 3),
-        (KeyCode::Digit5, 4),
-        (KeyCode::Digit6, 5),
-        (KeyCode::Digit7, 6),
-        (KeyCode::Digit8, 7),
-        (KeyCode::Digit9, 8),
-    ];
+    let last = inventory.stacks().count().saturating_sub(1);
 
-    for (key, index) in DIGITS {
-        if keys.just_pressed(key) {
-            selection.index = index;
-        }
+    if keys.just_pressed(KeyCode::ArrowDown) {
+        selection.index = (selection.index + 1).min(last);
+    }
+
+    if keys.just_pressed(KeyCode::ArrowUp) {
+        selection.index = selection.index.saturating_sub(1);
     }
 }
 
@@ -371,7 +368,7 @@ fn sync_panel(
     }
 
     lines.push(String::new());
-    lines.push("1-9 select  U use/equip  K damage  G debug items  I close".to_string());
+    lines.push("Up/Down select  U use/equip  K damage  G debug items  I close".to_string());
 
     if let Some(notice) = &notice.text {
         lines.push(notice.clone());

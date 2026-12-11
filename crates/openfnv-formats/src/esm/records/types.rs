@@ -407,6 +407,9 @@ pub struct ModelRecord {
 
     /// `ALCH` effect data.
     pub ingestible: Option<Ingestible>,
+
+    /// `AMMO` short label from `QNAM`.
+    pub abbreviation: Option<GameString>,
 }
 
 /// Returns the unit weight from an item base's data subrecord.

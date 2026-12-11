@@ -47,6 +47,7 @@ impl RecordData<'_> {
             damage_threshold,
             damage_resistance,
             ingestible: ingestible(&self.fields, signature)?,
+            abbreviation: self.fields.string(Signature::QNAM),
         })
     }
 }
