@@ -26,19 +26,23 @@ const INTERACTABLE_RADIUS: f32 = 96.0;
 /// Documented default 72. Read `iHoursToRespawnCell` instead in #348.
 const RESPAWN_HOURS: f64 = 72.0;
 
-/// Saved container state for one reference.
-struct SavedContainer {
+/// Saved container state for one detached reference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DetachedContainer {
+    /// The reference FormID.
+    pub reference: FormId,
+
     /// Remaining item stacks.
-    items: Vec<InventoryItem>,
+    pub items: Vec<InventoryItem>,
 
     /// Whether it was emptied.
-    looted: bool,
+    pub looted: bool,
 
     /// Game hour when the owning cell detached.
-    detached_at: f64,
+    pub detached_at: f64,
 
     /// Whether the owning zone vetoes resets.
-    never_reset: bool,
+    pub never_reset: bool,
 }
 
 /// TEMPORARY: debug switches for reset testing. Remove with #118.
@@ -72,13 +76,13 @@ struct InteractionTarget {
 
 /// Container state that survives cell unload.
 #[derive(Resource, Default)]
-pub(crate) struct ContainerResetState {
-    saved: BTreeMap<FormId, SavedContainer>,
+pub struct ContainerResetState {
+    saved: BTreeMap<FormId, DetachedContainer>,
 }
 
 impl ContainerResetState {
     /// Saves one container at cell detach time.
-    pub(crate) fn save(
+    pub fn save(
         &mut self,
         reference: FormId,
         items: Vec<InventoryItem>,
@@ -88,7 +92,8 @@ impl ContainerResetState {
     ) {
         self.saved.insert(
             reference,
-            SavedContainer {
+            DetachedContainer {
+                reference,
                 items,
                 looted,
                 detached_at,
@@ -98,10 +103,24 @@ impl ContainerResetState {
     }
 
     /// Takes one saved container, returning it only before the reset interval.
-    fn take(&mut self, reference: FormId, now: f64) -> Option<SavedContainer> {
+    fn take(&mut self, reference: FormId, now: f64) -> Option<DetachedContainer> {
         let saved = self.saved.remove(&reference)?;
 
         (saved.never_reset || now - saved.detached_at < RESPAWN_HOURS).then_some(saved)
+    }
+
+    /// Returns every detached container for a save.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<DetachedContainer> {
+        self.saved.values().cloned().collect()
+    }
+
+    /// Replaces every detached container from a save.
+    pub fn restore(&mut self, containers: Vec<DetachedContainer>) {
+        self.saved = containers
+            .into_iter()
+            .map(|container| (container.reference, container))
+            .collect();
     }
 }
 
@@ -144,6 +163,17 @@ pub struct PlayerInventory {
 }
 
 impl PlayerInventory {
+    /// Returns a stable snapshot of every stack.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<InventoryItem> {
+        self.items.values().cloned().collect()
+    }
+
+    /// Replaces every stack with a saved snapshot.
+    pub fn restore(&mut self, items: Vec<InventoryItem>) {
+        self.items = items.into_iter().map(|item| (item.item, item)).collect();
+    }
+
     /// Adds a stack, merging by item FormID.
     pub fn add(&mut self, item: InventoryItem) {
         if let Some(existing) = self.items.get_mut(&item.item) {

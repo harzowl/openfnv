@@ -17,15 +17,16 @@ mod raycast;
 
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
-    CellCoord, CellLoaderPlugin, CellRingSettings, CellSpace, CellTarget, DEFAULT_CELL,
-    DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
+    CellCoord, CellLoaderPlugin, CellReloadRequest, CellRingSettings, CellSpace, CellTarget,
+    CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
 };
 pub use combat::CombatPlugin;
 pub use containers::{
-    ContainerEntity, ContainerPlugin, DebugResetSettings, InventoryItem, PlayerInventory,
+    ContainerEntity, ContainerPlugin, ContainerResetState, DebugResetSettings, DetachedContainer,
+    InventoryItem, InventoryKind, PlayerInventory,
 };
 pub use inventory::{Equipment, InventoryPlugin, PlayerHealth};
-pub use map::{MapMarkerAnchor, MapPlugin, MapState};
+pub use map::{MapMarkerAnchor, MapPlugin, MapSnapshot, MapState, SeenSnapshot};
 pub use movement::{MoveIntent, MovementConfig};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
 

@@ -337,7 +337,7 @@ fn fallback_cell(plugin: &Plugin) -> Result<Option<LocatedCell>, FormatError> {
     Ok(located(cell))
 }
 
-pub(crate) use teleport::{TeleportDestination, teleport_destination};
+pub(crate) use teleport::teleport_destination;
 pub(crate) use visit::find_persistent_cell;
 
 /// Wraps a selected cell with its exterior coordinate or interior space.

@@ -60,6 +60,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<lod::LodPending>()
             .init_resource::<lod::LodTransition>()
             .add_message::<crate::doors::DoorActivation>()
+            .add_message::<crate::CellReloadRequest>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
@@ -67,6 +68,7 @@ impl Plugin for CellLoaderPlugin {
             .add_systems(
                 Update,
                 (
+                    transition::reload_cells,
                     transition::activate_doors,
                     stream_cell_ring,
                     fade::start_cell_leaving,
@@ -90,7 +92,6 @@ impl Plugin for CellLoaderPlugin {
 /// Inputs that identify the target and its plugin data.
 #[derive(SystemParam)]
 struct CellInput<'w> {
-    /// The configured worldspace and cell editor IDs.
     target: Res<'w, CellTarget>,
 
     /// The validated plugin load order.
@@ -127,9 +128,7 @@ struct CellOutput<'w> {
     movement: Res<'w, MovementConfig>,
 }
 
-/// Plugin data shared by the ring loader.
 struct LoadSources<'a> {
-    /// The base plugin.
     plugin: &'a EsmPlugin,
 
     /// The validated load order.
@@ -428,6 +427,7 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
         CellSpace::Interior => format!("{name} (interior)"),
     };
 
+    commands.insert_resource(super::CurrentCell::from_cell(cell));
     commands.insert_resource(CellOverlay {
         label: Some(label),
         region: None,
