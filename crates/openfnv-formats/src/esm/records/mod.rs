@@ -148,6 +148,7 @@ fn is_model_base(signature: Signature) -> bool {
             | Signature::TERM
             | Signature::MISC
             | Signature::WEAP
+            | Signature::ARMO
             | Signature::AMMO
             | Signature::ALCH
             | Signature::INGR

@@ -5,7 +5,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::physics::GamePhysics;
 
-use super::{CellOverlay, DebugToggles, SkyWeather};
+use super::{CellOverlay, DebugToggles, InventoryOverlay, SkyWeather};
 
 /// Debug overlay font size, in logical pixels.
 const OVERLAY_FONT_SIZE: f32 = 16.0;
@@ -35,26 +35,59 @@ const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  seen --  markers 0  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
-const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
+const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot  I inventory\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
 
 /// Spawns the hidden debug overlay.
 pub(super) fn spawn(mut commands: Commands) {
-    commands.spawn((
-        Text::new(OVERLAY_PLACEHOLDER),
+    commands.spawn((panel(OVERLAY_PLACEHOLDER, OVERLAY_MARGIN_PX), StatsOverlay));
+}
+
+/// Builds one debug text panel.
+fn panel(text: &str, top: f32) -> impl Bundle {
+    (
+        Text::new(text),
         TextFont::from_font_size(OVERLAY_FONT_SIZE),
         TextColor(OVERLAY_TEXT_COLOR),
         Node {
             position_type: PositionType::Absolute,
-            top: Val::Px(OVERLAY_MARGIN_PX),
+            top: Val::Px(top),
             left: Val::Px(OVERLAY_MARGIN_PX),
             padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
             ..default()
         },
         BackgroundColor(OVERLAY_BACKGROUND),
         Visibility::Hidden,
-        StatsOverlay,
-    ));
+    )
 }
+
+/// Spawns the hidden debug inventory panel.
+pub(super) fn spawn_inventory(mut commands: Commands) {
+    commands.spawn((panel("Inventory", 260.0), InventoryPanel));
+}
+
+/// Draws the inventory panel from the game-written resource.
+pub(super) fn sync_inventory(
+    overlay: Res<InventoryOverlay>,
+    mut panels: Query<(&mut Text, &mut Visibility), With<InventoryPanel>>,
+) {
+    for (mut text, mut visibility) in &mut panels {
+        *visibility = if overlay.visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+
+        if overlay.lines.is_empty() {
+            text.0 = "Inventory".to_string();
+        } else {
+            text.0 = overlay.lines.join("\n");
+        }
+    }
+}
+
+/// Marks the debug inventory text entity.
+#[derive(Component)]
+pub(super) struct InventoryPanel;
 
 /// Shows or hides the overlay with the `F4` toggle.
 pub(super) fn sync_visibility(

@@ -129,6 +129,16 @@ pub struct CellOverlay {
     pub pending_cells: usize,
 }
 
+/// The debug inventory panel.
+#[derive(Debug, Clone, Default, Resource)]
+pub struct InventoryOverlay {
+    /// Whether the panel is open.
+    pub visible: bool,
+
+    /// Lines to draw.
+    pub lines: Vec<String>,
+}
+
 /// Debug views that can be toggled at runtime.
 #[derive(Debug, Clone, Copy, Resource)]
 pub struct DebugToggles {
@@ -184,11 +194,17 @@ impl Plugin for RenderShellPlugin {
             })
             .init_resource::<DebugToggles>()
             .init_resource::<CellOverlay>()
+            .init_resource::<InventoryOverlay>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
             .add_systems(
                 Startup,
-                (setup_scene, overlay::spawn, controls::spawn_controls),
+                (
+                    setup_scene,
+                    overlay::spawn,
+                    overlay::spawn_inventory,
+                    controls::spawn_controls,
+                ),
             )
             .add_systems(
                 Update,
@@ -202,6 +218,7 @@ impl Plugin for RenderShellPlugin {
                     controls::ring,
                     controls::time,
                     overlay::refresh,
+                    overlay::sync_inventory,
                     apply_shadows,
                     screenshot_on_f12,
                 ),

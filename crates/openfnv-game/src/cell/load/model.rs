@@ -16,7 +16,7 @@ use super::super::static_models::{
     PlacedModel, reference_container, reference_models, reference_transform,
 };
 use super::{AssetWorld, CellOutput, LoadSources};
-use crate::containers::{ContainerEntity, InventoryItem};
+use crate::containers::{ContainerEntity, InventoryItem, InventoryKind};
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -201,6 +201,7 @@ fn spawn_container_anchor(
             item: item.item,
             label: item_label(spawn.sources.order, spawn.sources.plugin, item.item),
             count: item.count,
+            kind: item_kind(spawn.sources.order, spawn.sources.plugin, item.item),
         })
         .collect();
 
@@ -234,6 +235,23 @@ fn item_label(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> String {
             label_or_id(movable_static.editor_id.as_ref(), form_id)
         }
         _ => format!("item {:08x}", form_id.raw()),
+    }
+}
+
+/// Returns how an item base is used.
+fn item_kind(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> InventoryKind {
+    let Some((item_plugin, item_id)) = query::resolve_record(order, plugin, form_id) else {
+        return InventoryKind::Other;
+    };
+
+    match item_plugin.record(item_id) {
+        Ok(Some(Record::Model { model_record })) => match model_record.signature {
+            openfnv_formats::esm::Signature::WEAP => InventoryKind::Weapon,
+            openfnv_formats::esm::Signature::ARMO => InventoryKind::Apparel,
+            openfnv_formats::esm::Signature::ALCH => InventoryKind::Aid,
+            _ => InventoryKind::Other,
+        },
+        _ => InventoryKind::Other,
     }
 }
 
