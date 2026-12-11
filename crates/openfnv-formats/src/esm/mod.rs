@@ -27,11 +27,11 @@ pub use load_order::{FormIdPolicy, LoadOrder, ResolvedFormId, Winner, WinnerMap}
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
     Cell, CellGrid, Climate, ClimateTiming, ClimateWeather, CollectionPartPlacement, Container,
-    ContainerItem, EnableParent, EncounterZone, Global, Landscape, LandscapeAlphaLayer,
+    ContainerItem, Creature, EnableParent, EncounterZone, Global, Landscape, LandscapeAlphaLayer,
     LandscapeData, LandscapeLayer, LandscapeTexture, MapMarker, MovableStatic, ObjectBounds,
     PARENT_USE_WATER_DATA, Record, Reference, ReferencePlacement, ReferenceTeleport, Region,
     RegionData, RegionDataType, RegionGrass, RegionPayload, RegionPoint, RegionShape, Static,
     StaticCollection, StaticCollectionPart, TextureSet, Vector3, WRLD_NO_LOD_WATER, WaterColor,
-    WaterType, Weather, WeatherColor, WeatherColors, WeatherFog, WeatherTime, Worldspace,
+    WaterType, Weapon, Weather, WeatherColor, WeatherColors, WeatherFog, WeatherTime, Worldspace,
 };
 pub use signature::{RecordFlags, Signature};

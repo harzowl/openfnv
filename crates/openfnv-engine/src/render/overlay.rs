@@ -32,10 +32,10 @@ const DEGREES_PER_TURN: f32 = 360.0;
 const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  seen --  markers 0  colliders 0  pending 0  weather -- --  vsync --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  combat --  seen --  markers 0  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
-const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot  I inventory\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
+const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot  I inventory  H gecko\nWASD move  Shift run  Space jump  LMB attack\nV flight  Space/Ctrl up/down  Shift boost";
 
 /// Spawns the hidden debug overlay.
 pub(super) fn spawn(mut commands: Commands) {
@@ -181,6 +181,9 @@ struct OverlayPlace<'a> {
     /// The last loot message.
     loot: &'a str,
 
+    /// The last combat message.
+    combat: &'a str,
+
     /// The number of carried items.
     inventory: usize,
 
@@ -236,6 +239,7 @@ fn overlay_label(
     let cell = place.cell;
     let region = place.region;
     let loot = place.loot;
+    let combat = place.combat;
     let inventory = place.inventory;
     let seen = place.seen;
     let markers = place.markers;
@@ -245,7 +249,7 @@ fn overlay_label(
     let pending = counts.pending;
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  seen {seen}  markers {markers}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  combat {combat}  seen {seen}  markers {markers}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -332,6 +336,11 @@ fn place_labels<'a>(world: &'a OverlayWorld<'_>) -> OverlayPlace<'a> {
             .cell
             .as_deref()
             .and_then(|cell| cell.loot.as_deref())
+            .unwrap_or("--"),
+        combat: world
+            .cell
+            .as_deref()
+            .and_then(|cell| cell.combat.as_deref())
             .unwrap_or("--"),
         inventory: world.cell.as_deref().map_or(0, |cell| cell.inventory),
         seen: world
@@ -428,6 +437,7 @@ mod tests {
                 cell: "Goodsprings",
                 region: "GSWeatherRegion",
                 loot: "Looted 3 from Test",
+                combat: "Hit Gecko for 22",
                 inventory: 7,
                 seen: "12/256",
                 markers: 2,

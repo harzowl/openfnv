@@ -295,7 +295,7 @@ impl<'a> RecordData<'a> {
     }
 
     /// Returns the object bounds when present.
-    fn object_bounds(&self, signature: Signature) -> Result<Option<ObjectBounds>> {
+    pub(super) fn object_bounds(&self, signature: Signature) -> Result<Option<ObjectBounds>> {
         self.fields
             .first(signature)
             .map(|field| {

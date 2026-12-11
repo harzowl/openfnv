@@ -16,6 +16,7 @@ mod loaded;
 mod lod;
 mod lod_stream;
 mod model;
+mod model_spawn;
 mod overlay;
 mod region;
 mod ring;
@@ -29,6 +30,8 @@ mod weather;
 
 use cell::{CellRecordCache, PersistentRefs, load_cell};
 use model::{CellCounts, NifCache};
+pub(crate) use model_spawn::ModelSpawner;
+pub(crate) use query::resolve_record;
 use ring::RingCounts;
 pub use ring::{CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
@@ -96,7 +99,6 @@ struct CellInput<'w> {
     /// The synchronous asset source.
     source: Option<Res<'w, AssetSourceResource>>,
 
-    /// Full-detail ring settings.
     ring: Res<'w, CellRingSettings>,
 }
 
@@ -152,7 +154,6 @@ impl<'a> LoadSources<'a> {
     }
 }
 
-/// Bevy asset collections the conversion writes into.
 #[derive(SystemParam)]
 struct AssetWorld<'w> {
     /// Mesh assets.
@@ -431,6 +432,7 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
         label: Some(label),
         region: None,
         loot: None,
+        combat: None,
         inventory: 0,
         seen: None,
         markers: 0,

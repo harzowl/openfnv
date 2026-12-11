@@ -7,7 +7,7 @@
 use bevy::prelude::*;
 use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::prelude::{
-    ColliderBuilder, ColliderHandle, QueryFilter, RigidBodyBuilder, RigidBodyHandle, Vector,
+    ColliderBuilder, ColliderHandle, QueryFilter, Ray, RigidBodyBuilder, RigidBodyHandle, Vector,
 };
 
 use super::{CollisionLayer, GamePhysics};
@@ -149,6 +149,29 @@ impl GamePhysics {
         }
 
         true
+    }
+
+    /// Casts a ray against the static world, optionally excluding one collider.
+    ///
+    /// Returns the distance to the nearest hit, or `None`. The filter skips
+    /// sensors so trigger volumes do not block a view ray.
+    pub fn cast_ray(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        exclude: Option<CharacterCollider>,
+    ) -> Option<f32> {
+        let ray = Ray::new(rapier_vector(origin), rapier_vector(direction));
+        let mut filter = QueryFilter::default().exclude_sensors();
+
+        if let Some(collider) = exclude {
+            filter = filter.exclude_collider(collider.raw);
+        }
+
+        let (_, distance) = self.world.cast_ray(&ray, max_distance, true, filter)?;
+
+        Some(distance)
     }
 }
 

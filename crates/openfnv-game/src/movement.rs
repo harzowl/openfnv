@@ -3,6 +3,7 @@
 use bevy::prelude::*;
 use openfnv_engine::{CharacterControllerSettings, GamePhysics, move_character};
 
+use crate::inventory::PlayerHealth;
 use crate::player::Player;
 
 /// `fMoveBaseSpeed` documented default, in game units per second.
@@ -182,14 +183,23 @@ pub struct MoveIntent {
 pub(crate) fn move_player(
     fixed: Res<Time<Fixed>>,
     config: Res<MovementConfig>,
+    health: Option<Res<PlayerHealth>>,
     mut intent: ResMut<MoveIntent>,
     mut physics: ResMut<GamePhysics>,
     mut players: Query<&mut Player>,
 ) {
     let dt = fixed.delta_secs();
     let settings = config.controller_settings();
+    let dead = health.as_deref().is_some_and(|health| health.is_dead());
 
     for mut player in &mut players {
+        if dead {
+            player.speed = 0.0;
+            player.vertical_velocity = 0.0;
+
+            continue;
+        }
+
         apply_intent(&mut player, &intent, &config, dt, &settings, &mut physics);
     }
 

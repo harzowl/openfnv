@@ -1,5 +1,6 @@
 //! Typed records exposed by the first slice.
 
+mod combat;
 mod container;
 mod encounter_zone;
 mod fields;
@@ -18,6 +19,7 @@ use super::signature::{RecordFlags, Signature};
 pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
+pub use combat::*;
 pub use container::*;
 pub use encounter_zone::*;
 pub use region::*;
@@ -39,6 +41,18 @@ pub enum Record {
     Container {
         /// The parsed container.
         container: Container,
+    },
+
+    /// A `WEAP` weapon.
+    Weapon {
+        /// The parsed weapon.
+        weapon: Weapon,
+    },
+
+    /// A `CREA` creature.
+    Creature {
+        /// The parsed creature.
+        creature: Creature,
     },
 
     /// An `ECZN` encounter zone.
@@ -147,7 +161,6 @@ fn is_model_base(signature: Signature) -> bool {
             | Signature::ACTI
             | Signature::TERM
             | Signature::MISC
-            | Signature::WEAP
             | Signature::ARMO
             | Signature::AMMO
             | Signature::ALCH
@@ -187,6 +200,12 @@ pub(super) fn parse(
         },
         Signature::STAT => Record::Static {
             static_record: data.static_record()?,
+        },
+        Signature::WEAP => Record::Weapon {
+            weapon: data.weapon()?,
+        },
+        Signature::CREA => Record::Creature {
+            creature: data.creature()?,
         },
         _ if is_model_base(signature) => Record::Model {
             model_record: data.model_record(signature)?,
