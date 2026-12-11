@@ -3,6 +3,7 @@
 mod container;
 mod container_record;
 mod load_order;
+mod map_marker_record;
 mod region;
 mod robustness;
 mod typed;

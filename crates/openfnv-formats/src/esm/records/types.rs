@@ -312,6 +312,25 @@ pub struct Reference {
 
     /// The teleport destination from `XTEL`.
     pub teleport: Option<ReferenceTeleport>,
+
+    /// The map marker from `XMRK`.
+    pub map_marker: Option<MapMarker>,
+
+    /// The map-marker reveal radius from `XRDS`.
+    pub marker_radius: Option<f32>,
+}
+
+/// A map marker attached to a reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapMarker {
+    /// The raw marker flags.
+    pub flags: u8,
+
+    /// The marker's display name.
+    pub name: Option<GameString>,
+
+    /// The marker type from `TNAM`.
+    pub marker_type: u16,
 }
 
 /// A reference's teleport destination.

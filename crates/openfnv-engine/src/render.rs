@@ -119,6 +119,12 @@ pub struct CellOverlay {
     /// The number of items the player carries.
     pub inventory: usize,
 
+    /// The current cell's seen-grid summary.
+    pub seen: Option<String>,
+
+    /// Discovered map markers.
+    pub markers: usize,
+
     /// Cells still queued or partially loaded.
     pub pending_cells: usize,
 }
