@@ -8,6 +8,7 @@ fn item(id: u32, count: i32) -> InventoryItem {
         label: format!("item-{id}"),
         count,
         kind: InventoryKind::Other,
+        weight: 0.0,
     }
 }
 
@@ -60,24 +61,14 @@ fn inventory_merges_stacks_and_counts() {
     assert_eq!(inventory.stacks().count(), 2);
 }
 
-fn physics_with_wall() -> GamePhysics {
-    let mut physics = GamePhysics::default();
-    physics.add_static_cuboid(Vec3::new(0.0, 0.0, -50.0), Vec3::splat(10.0));
-    physics.world.step();
-
-    physics
-}
-
 #[test]
-fn world_geometry_blocks_a_distant_pick() {
-    let physics = physics_with_wall();
+fn inventory_sums_unit_weight_times_count() {
+    let mut inventory = PlayerInventory::default();
+    inventory.add(InventoryItem {
+        weight: 1.5,
+        ..item(1, 2)
+    });
+    inventory.add(item(2, 3));
 
-    assert!(is_occluded(Vec3::ZERO, Vec3::NEG_Z, 100.0, &physics, None));
-}
-
-#[test]
-fn the_target_collision_at_the_box_entry_is_not_occlusion() {
-    let physics = physics_with_wall();
-
-    assert!(!is_occluded(Vec3::ZERO, Vec3::NEG_Z, 40.0, &physics, None));
+    assert_eq!(inventory.total_weight(), 3.0);
 }

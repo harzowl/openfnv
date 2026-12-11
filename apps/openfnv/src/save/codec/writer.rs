@@ -22,6 +22,7 @@ pub(crate) fn encode(state: &SaveState) -> Result<Vec<u8>> {
     write_clock(&mut writer, &state.clock)?;
     write_map(&mut writer, &state.map)?;
     write_actors(&mut writer, &state.actors)?;
+    write_picked_up(&mut writer, &state.picked_up)?;
     writer.string(&state.worldspace)?;
     writer.string(&state.cell)?;
     writer.u8(u8::from(state.interior));
@@ -53,6 +54,7 @@ fn write_inventory(writer: &mut Writer, items: &[InventoryItem]) -> Result<()> {
         writer.string(&item.label)?;
         writer.i32(item.count);
         writer.u8(kind_byte(item.kind));
+        writer.f32(item.weight);
     }
 
     Ok(())
@@ -139,6 +141,17 @@ fn write_map(writer: &mut Writer, map: &MapSnapshot) -> Result<()> {
     for (form_id, label) in &map.markers {
         writer.u32(form_id.raw());
         writer.string(label)?;
+    }
+
+    Ok(())
+}
+
+/// Writes taken world-item references.
+fn write_picked_up(writer: &mut Writer, references: &[FormId]) -> Result<()> {
+    writer.count(references.len())?;
+
+    for reference in references {
+        writer.u32(reference.raw());
     }
 
     Ok(())

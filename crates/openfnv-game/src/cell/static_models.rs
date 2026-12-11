@@ -141,6 +141,56 @@ pub(crate) fn reference_base_bounds(
     }
 }
 
+/// A loose `MISC` item reference that can be picked up.
+pub(crate) struct PlacedItem {
+    /// The item base FormID.
+    pub(crate) item: FormId,
+
+    /// The display label from `FULL`, then the editor ID.
+    pub(crate) label: String,
+
+    /// Unit weight from `DATA`.
+    pub(crate) weight: f32,
+}
+
+/// Returns the loose item base for a reference, when it is a `MISC` pickup.
+///
+/// TEMPORARY: only `MISC` items are pickable until the remaining item bases
+/// share the transfer path. See #339.
+pub(crate) fn reference_item(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<PlacedItem> {
+    let base = reference.base?;
+    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
+    let Ok(Some(Record::Model { model_record })) = base_plugin.record(base_id) else {
+        return None;
+    };
+
+    if model_record.signature != openfnv_formats::esm::Signature::MISC
+        || model_record.model.is_none()
+        || model_record.object_bounds.is_none()
+    {
+        return None;
+    }
+
+    let label = model_record
+        .full_name
+        .as_ref()
+        .or(model_record.editor_id.as_ref())
+        .map_or_else(
+            || format!("item {:08x}", base.raw()),
+            |name| name.as_str().to_string(),
+        );
+
+    Some(PlacedItem {
+        item: base,
+        label,
+        weight: model_record.weight.unwrap_or(0.0),
+    })
+}
+
 /// Returns the container base for a reference, when it has one.
 pub(crate) fn reference_container(
     order: &LoadOrder,

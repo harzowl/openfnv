@@ -11,8 +11,10 @@ use openfnv_formats::{asset::AssetSource, terrain::Terrain};
 use tracing::{info, warn};
 
 mod actor_anchor;
+mod anchor;
 mod cell;
 mod fade;
+mod item;
 mod loaded;
 mod lod;
 mod lod_stream;
@@ -30,6 +32,7 @@ mod water;
 mod weather;
 
 use cell::{CellRecordCache, PersistentRefs, load_cell};
+pub(crate) use item::item_info;
 use model::{CellCounts, NifCache};
 pub(crate) use model_spawn::ModelSpawner;
 pub(crate) use query::resolve_record;
@@ -41,6 +44,7 @@ use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::{place_interior_spawn, place_spawn};
 use super::target::{CellCoord, CellSpace, CellTarget};
+use crate::pickup::PickedUpItems;
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -54,6 +58,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<NifCache>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
+            .init_resource::<PickedUpItems>()
             .init_resource::<ring::CellRingSettings>()
             .init_resource::<SkyWeather>()
             .init_resource::<region::RegionCatalog>()
@@ -101,6 +106,9 @@ struct CellInput<'w> {
     source: Option<Res<'w, AssetSourceResource>>,
 
     ring: Res<'w, CellRingSettings>,
+
+    /// References the player has already taken.
+    picked_up: Res<'w, PickedUpItems>,
 }
 
 /// Resources the loader writes.
@@ -136,6 +144,9 @@ struct LoadSources<'a> {
 
     /// The synchronous asset source.
     source: &'a AssetSource,
+
+    /// References the player has already taken.
+    picked_up: &'a PickedUpItems,
 }
 
 impl<'a> LoadSources<'a> {
@@ -144,11 +155,13 @@ impl<'a> LoadSources<'a> {
         plugin: &'a EsmPlugin,
         order: &'a LoadOrder,
         source: &'a AssetSource,
+        picked_up: &'a PickedUpItems,
     ) -> Self {
         Self {
             plugin,
             order,
             source,
+            picked_up,
         }
     }
 }
@@ -374,7 +387,7 @@ fn finish_cell(
         CellSpace::Interior => place_interior_spawn(&mut output.spawn, &output.movement, marker),
     }
 
-    describe_cell(commands, cell);
+    overlay::describe_cell(commands, cell);
 
     let coord = cell.space.coord();
     info!(
@@ -417,27 +430,6 @@ fn remove_placeholders(
     for entity in placeholders {
         commands.entity(entity).despawn();
     }
-}
-
-/// Publishes the loaded cell label for the `F4` overlay.
-fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
-    let name = cell.editor_id.as_deref().unwrap_or("<unnamed>");
-    let label = match cell.space {
-        CellSpace::Exterior { coord } => format!("{name} ({}, {})", coord.x, coord.y),
-        CellSpace::Interior => format!("{name} (interior)"),
-    };
-
-    commands.insert_resource(super::CurrentCell::from_cell(cell));
-    commands.insert_resource(CellOverlay {
-        label: Some(label),
-        region: None,
-        loot: None,
-        combat: None,
-        inventory: 0,
-        seen: None,
-        markers: 0,
-        pending_cells: 0,
-    });
 }
 
 /// Opens the retail base master when the data directory is configured.

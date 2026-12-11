@@ -40,6 +40,9 @@ pub struct SaveState {
     /// Placed actor state.
     pub actors: Vec<ActorSnapshot>,
 
+    /// World item references the player has taken.
+    pub picked_up: Vec<FormId>,
+
     /// Worldspace editor ID.
     pub worldspace: String,
 
@@ -71,7 +74,7 @@ pub struct EquipmentSave {
 }
 
 /// One live container's saved state.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ContainerSave {
     /// The reference FormID.
     pub reference: FormId,

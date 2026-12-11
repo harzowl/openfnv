@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use openfnv_engine::InventoryOverlay;
 use openfnv_formats::FormId;
 
+use crate::cell::{PluginLoadOrder, item_info};
 use crate::containers::{InventoryItem, InventoryKind, PlayerInventory};
 
 /// TEMPORARY: assumed health restored by one stimpak. Replace it with the
@@ -97,6 +98,7 @@ impl Plugin for InventoryPlugin {
 /// with #118.
 fn give_debug_items(
     keys: Option<Res<ButtonInput<KeyCode>>>,
+    order: Option<Res<PluginLoadOrder>>,
     mut inventory: ResMut<PlayerInventory>,
     mut notice: ResMut<InventoryNotice>,
 ) {
@@ -108,19 +110,33 @@ fn give_debug_items(
         return;
     }
 
-    inventory.add(InventoryItem {
-        item: DEBUG_STIMPAK,
-        label: "Stimpak".to_string(),
-        count: 2,
-        kind: InventoryKind::Aid,
-    });
-    inventory.add(InventoryItem {
-        item: DEBUG_PISTOL,
-        label: "10mm Pistol".to_string(),
-        count: 1,
-        kind: InventoryKind::Weapon,
-    });
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_STIMPAK, 2);
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_PISTOL, 1);
     notice.text = Some("Debug items added".to_string());
+}
+
+/// Adds one debug stack with its data-driven label, kind and weight.
+fn add_debug_item(
+    inventory: &mut PlayerInventory,
+    order: Option<&PluginLoadOrder>,
+    item: FormId,
+    count: i32,
+) {
+    let Some(order) = order else {
+        return;
+    };
+    let Some(plugin) = order.order.plugins().first() else {
+        return;
+    };
+    let info = item_info(order.order.as_ref(), plugin, item);
+
+    inventory.add(InventoryItem {
+        item,
+        label: info.label,
+        count,
+        kind: info.kind,
+        weight: info.weight,
+    });
 }
 
 /// Opens and closes the panel with `I`.
@@ -275,6 +291,7 @@ fn sync_panel(
 
     let state = if health.is_dead() { " DEAD" } else { "" };
     let mut lines = vec![format!("HP {:.0}/{:.0}{state}", health.current, health.max)];
+    lines.push(format!("Carry weight {:.1}", inventory.total_weight()));
     lines.push(format!(
         "Weapon: {}",
         equipped_label(&inventory, equipment.weapon)
@@ -294,11 +311,12 @@ fn sync_panel(
                 ""
             };
         lines.push(format!(
-            "{selected} {}. {} x{} [{:?}]{equipped}",
+            "{selected} {}. {} x{} [{:?}] {:.1}wt{equipped}",
             index + 1,
             item.label,
             item.count,
-            item.kind
+            item.kind,
+            item.weight * item.count as f32
         ));
     }
 

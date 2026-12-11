@@ -14,11 +14,17 @@ pub struct Weapon {
     /// The file-local FormID.
     pub form_id: FormId,
 
-    /// The editor identifier.
+    /// The editor identifier from `EDID`.
     pub editor_id: Option<GameString>,
 
-    /// The model path from `MODL`.
+    /// The display name from `FULL`, when present.
+    pub full_name: Option<GameString>,
+
+    /// The world model path from `MODL`.
     pub model: Option<GameString>,
+
+    /// Unit weight from `DATA`, in pounds.
+    pub weight: Option<f32>,
 
     /// Base damage per shot from `DATA`.
     pub base_damage: i16,
@@ -86,13 +92,20 @@ impl RecordData<'_> {
             .map(|field| field.f32_at(48))
             .transpose()?;
 
+        let weight = data
+            .filter(|field| field.data.len() >= 12)
+            .map(|field| field.f32_at(8))
+            .transpose()?;
+
         Ok(Weapon {
-            form_id: self.form_id,
-            editor_id: self.fields.string(Signature::EDID),
-            model: self.fields.string(Signature::MODL),
             base_damage,
             min_range,
             max_range,
+            weight,
+            form_id: self.form_id,
+            editor_id: self.editor_id(),
+            full_name: self.fields.string(Signature::FULL),
+            model: self.model(),
         })
     }
 

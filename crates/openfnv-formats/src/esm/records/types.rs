@@ -2,8 +2,10 @@
 
 use crate::FormId;
 
+use super::super::error::Result as FormatResult;
 use super::super::game_string::GameString;
 use super::super::signature::{RecordFlags, Signature};
+use super::fields::FieldSet;
 
 /// A three-component game-space vector.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -384,11 +386,42 @@ pub struct ModelRecord {
     /// The editor identifier.
     pub editor_id: Option<GameString>,
 
-    /// The model path from `MODL`.
+    /// The display name from `FULL`, when present.
+    pub full_name: Option<GameString>,
+
+    /// The model path from the first `MODL`.
     pub model: Option<GameString>,
 
-    /// The `OBND` object bounds.
+    /// The `OBND` bounds, in game units.
     pub object_bounds: Option<ObjectBounds>,
+
+    /// Unit weight from the base data, when present.
+    pub weight: Option<f32>,
+}
+
+/// Returns the unit weight from an item base's data subrecord.
+pub(super) fn item_weight(
+    fields: &FieldSet<'_>,
+    signature: Signature,
+) -> FormatResult<Option<f32>> {
+    let (subrecord, offset) = match signature {
+        Signature::MISC => (Signature::DATA, 4),
+        Signature::ARMO => (Signature::DATA, 8),
+        Signature::ALCH | Signature::INGR => (Signature::DATA, 0),
+        Signature::KEYM => (Signature::DATA, 4),
+        Signature::BOOK => (Signature::DATA, 6),
+        Signature::AMMO => (Signature::DAT2, 8),
+        _ => return Ok(None),
+    };
+    let Some(field) = fields.first(subrecord) else {
+        return Ok(None);
+    };
+
+    if field.data.len() < offset + 4 {
+        return Ok(None);
+    }
+
+    Ok(Some(field.f32_at(offset)?))
 }
 
 /// An `MSTT` record, treated as a static mesh.

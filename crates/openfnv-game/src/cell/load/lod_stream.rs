@@ -30,7 +30,12 @@ pub(super) fn sources_for<'a>(
     let order = input.order.as_deref()?;
     let source = input.source.as_deref()?;
     let plugin = order.order.plugins().first()?;
-    let sources = LoadSources::new(plugin, &order.order, source.source.as_ref());
+    let sources = LoadSources::new(
+        plugin,
+        &order.order,
+        source.source.as_ref(),
+        &input.picked_up,
+    );
     let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
 
     Some((sources, worldspace, plugin))

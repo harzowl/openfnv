@@ -43,6 +43,7 @@ fn build_app(path: &Path, physics: GamePhysics) -> App {
         })
         .insert_resource(ContainerResetState::default())
         .insert_resource(PendingActorStates::default())
+        .insert_resource(PickedUpItems::default())
         .insert_resource(MapState::default())
         .insert_resource(SkyWeather::default())
         .insert_resource(physics)
@@ -140,6 +141,9 @@ fn seed_state(app: &mut App) -> MapSnapshot {
         12.5,
         true,
     );
+    app.world_mut()
+        .resource_mut::<PickedUpItems>()
+        .insert(FormId::from_raw(44));
 
     seen
 }
@@ -158,6 +162,9 @@ fn mutate_state(app: &mut App, player_entity: Entity, container_entity: Entity) 
     app.world_mut()
         .resource_mut::<ContainerResetState>()
         .restore(Vec::new());
+    app.world_mut()
+        .resource_mut::<PickedUpItems>()
+        .restore(Vec::new());
 
     if let Some(mut player) = app.world_mut().get_mut::<Player>(player_entity) {
         player.position = Vec3::new(9.0, 9.0, 9.0);
@@ -175,6 +182,7 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
     let equipment = *app.world().resource::<Equipment>();
     let map = app.world().resource::<MapState>().snapshot();
     let detached = app.world().resource::<ContainerResetState>().snapshot();
+    let picked_up = app.world().resource::<PickedUpItems>().snapshot();
     let clock = app.world().resource::<SkyWeather>().total_hours;
     let player = *app.world().get::<Player>(player_entity).expect("player");
     let container = app
@@ -188,6 +196,7 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
     assert_eq!(map, *seen);
     assert_eq!(detached.len(), 1);
     assert_eq!(detached[0].reference, FormId::from_raw(43));
+    assert_eq!(picked_up, vec![FormId::from_raw(44)]);
     assert_eq!(clock, 12.5);
     assert_eq!(player.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(player.yaw, 0.5);

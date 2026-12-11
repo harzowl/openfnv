@@ -9,6 +9,7 @@ use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 
 mod controls;
 mod overlay;
+mod panels;
 mod screenshot;
 mod sky;
 mod sky_time;
@@ -122,6 +123,9 @@ pub struct CellOverlay {
     /// The number of items the player carries.
     pub inventory: usize,
 
+    /// Total carried weight.
+    pub weight: f32,
+
     /// The current cell's seen-grid summary.
     pub seen: Option<String>,
 
@@ -143,6 +147,16 @@ pub struct CrosshairState {
 #[derive(Debug, Clone, Default, Resource)]
 pub struct InventoryOverlay {
     /// Whether the panel is open.
+    pub visible: bool,
+
+    /// Lines to draw.
+    pub lines: Vec<String>,
+}
+
+/// The contents of the container under the crosshair.
+#[derive(Debug, Clone, Default, Resource)]
+pub struct ContainerOverlay {
+    /// Whether the panel should be drawn.
     pub visible: bool,
 
     /// Lines to draw.
@@ -205,6 +219,7 @@ impl Plugin for RenderShellPlugin {
             .init_resource::<DebugToggles>()
             .init_resource::<CellOverlay>()
             .init_resource::<InventoryOverlay>()
+            .init_resource::<ContainerOverlay>()
             .init_resource::<CrosshairState>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
@@ -213,8 +228,9 @@ impl Plugin for RenderShellPlugin {
                 (
                     setup_scene,
                     overlay::spawn,
-                    overlay::spawn_inventory,
-                    overlay::spawn_crosshair,
+                    panels::spawn_inventory,
+                    panels::spawn_container,
+                    panels::spawn_crosshair,
                     controls::spawn_controls,
                 ),
             )
@@ -230,8 +246,9 @@ impl Plugin for RenderShellPlugin {
                     controls::ring,
                     controls::time,
                     overlay::refresh,
-                    overlay::sync_inventory,
-                    overlay::sync_crosshair,
+                    panels::sync_inventory,
+                    panels::sync_container,
+                    panels::sync_crosshair,
                     apply_shadows,
                     screenshot_on_f12,
                 ),

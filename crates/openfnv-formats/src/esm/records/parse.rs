@@ -215,18 +215,6 @@ impl<'a> RecordData<'a> {
         })
     }
 
-    /// Parses a model-bearing base record that has no richer consumer yet.
-    pub(super) fn model_record(self, signature: Signature) -> Result<ModelRecord> {
-        Ok(ModelRecord {
-            signature,
-            form_id: self.form_id,
-            flags: self.flags,
-            editor_id: self.editor_id(),
-            model: self.model(),
-            object_bounds: self.object_bounds(Signature::OBND)?,
-        })
-    }
-
     /// Parses an `MSTT` record.
     pub(super) fn movable_static(self) -> Result<MovableStatic> {
         Ok(MovableStatic {
@@ -290,7 +278,7 @@ impl<'a> RecordData<'a> {
         self.fields.string(Signature::EDID)
     }
 
-    fn model(&self) -> Option<GameString> {
+    pub(super) fn model(&self) -> Option<GameString> {
         self.fields.string(Signature::MODL)
     }
 
