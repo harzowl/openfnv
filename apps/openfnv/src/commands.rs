@@ -322,6 +322,9 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
         worldspace: config.target.worldspace,
         cell: config.target.cell,
     })
+    .insert_resource(openfnv_game::Difficulty::from_setting(
+        config.settings.gameplay.difficulty,
+    ))
     .insert_resource(openfnv_game::PluginLoadOrder {
         order: Arc::clone(&data.load_order),
     })

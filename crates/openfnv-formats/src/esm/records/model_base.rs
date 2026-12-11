@@ -48,6 +48,14 @@ impl RecordData<'_> {
             damage_resistance,
             ingestible: ingestible(&self.fields, signature)?,
             abbreviation: self.fields.string(Signature::QNAM),
+            ammo_effects: if signature == Signature::AMMO {
+                self.fields
+                    .all(Signature::RCIL)
+                    .filter_map(|field| field.form_id().ok())
+                    .collect()
+            } else {
+                Vec::new()
+            },
         })
     }
 }

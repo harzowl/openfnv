@@ -410,6 +410,9 @@ pub struct ModelRecord {
 
     /// `AMMO` short label from `QNAM`.
     pub abbreviation: Option<GameString>,
+
+    /// `AMMO` effect references from `RCIL`.
+    pub ammo_effects: Vec<FormId>,
 }
 
 /// Returns the unit weight from an item base's data subrecord.

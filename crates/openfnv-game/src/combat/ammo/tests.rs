@@ -2,21 +2,11 @@
 
 use super::*;
 use crate::containers::InventoryKind;
+use crate::test_support::retail_order;
 
 const PISTOL: u32 = 0x0000_434F;
 const AMMO: u32 = 0x0000_4241;
 const HP_AMMO: u32 = 0x0013_E43B;
-
-fn retail_order() -> Option<PluginLoadOrder> {
-    let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
-    let bytes = std::fs::read(std::path::Path::new(&root).join("FalloutNV.esm")).ok()?;
-    let plugin = openfnv_formats::esm::Plugin::open("FalloutNV.esm", bytes).ok()?;
-    let order = openfnv_formats::esm::LoadOrder::new(vec![plugin]).ok()?;
-
-    Some(PluginLoadOrder {
-        order: std::sync::Arc::new(order),
-    })
-}
 
 fn pistol_ammo(magazine: u32) -> PlayerAmmo {
     PlayerAmmo {

@@ -1,5 +1,6 @@
 //! Typed records exposed by the first slice.
 
+mod ammo_effect;
 mod combat;
 mod container;
 mod encounter_zone;
@@ -25,6 +26,7 @@ use super::signature::{RecordFlags, Signature};
 pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
+pub use ammo_effect::*;
 pub use combat::*;
 pub use container::*;
 pub use encounter_zone::*;
@@ -52,6 +54,12 @@ pub enum Record {
     Container {
         /// The parsed container.
         container: Container,
+    },
+
+    /// An `AMEF` ammunition effect.
+    AmmoEffect {
+        /// The parsed effect.
+        ammo_effect: AmmoEffect,
     },
 
     /// A `WEAP` weapon.
@@ -235,6 +243,9 @@ pub(super) fn parse(
         },
         Signature::STAT => Record::Static {
             static_record: data.static_record()?,
+        },
+        Signature::AMEF => Record::AmmoEffect {
+            ammo_effect: data.ammo_effect()?,
         },
         Signature::WEAP => Record::Weapon {
             weapon: data.weapon()?,

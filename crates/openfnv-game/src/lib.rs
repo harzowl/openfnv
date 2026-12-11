@@ -30,7 +30,7 @@ pub use cell::{
     CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, ItemInfo, MAX_RADIUS,
     PluginLoadOrder, item_info,
 };
-pub use combat::{CombatPlugin, HostileActor, PlayerAmmo};
+pub use combat::{CombatPlugin, Difficulty, HostileActor, PlayerAmmo};
 pub use containers::{
     ContainerEntity, ContainerPlugin, ContainerResetState, DebugResetSettings, DetachedContainer,
     InventoryItem, InventoryKind, PlayerInventory, WeaponState,
@@ -60,4 +60,24 @@ impl Plugin for GamePlugin {
 
 fn log_ready() {
     info!("game ready");
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::sync::Arc;
+
+    use openfnv_formats::esm::{LoadOrder, Plugin};
+
+    use crate::cell::PluginLoadOrder;
+
+    pub(crate) fn retail_order() -> Option<PluginLoadOrder> {
+        let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
+        let bytes = std::fs::read(std::path::Path::new(&root).join("FalloutNV.esm")).ok()?;
+        let plugin = Plugin::open("FalloutNV.esm", bytes).ok()?;
+        let order = LoadOrder::new(vec![plugin]).ok()?;
+
+        Some(PluginLoadOrder {
+            order: Arc::new(order),
+        })
+    }
 }
