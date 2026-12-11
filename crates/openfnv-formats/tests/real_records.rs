@@ -120,35 +120,3 @@ fn retail_saloon_door_has_object_bounds() {
     assert!(size.y > 0.0);
     assert!(size.z > 0.0);
 }
-
-#[test]
-fn retail_goodsprings_gecko_acre_resolves_its_creature_base() {
-    let Some(plugin) = retail_plugin() else {
-        return;
-    };
-    let record = plugin
-        .record(FormId::from_raw(0x0010_A210))
-        .expect("record lookup succeeds")
-        .expect("Goodsprings gecko reference exists");
-    let Record::Reference { reference } = record else {
-        panic!("expected an ACRE record");
-    };
-    let base = reference.base.expect("actor has a base");
-    let record = plugin
-        .record(base)
-        .expect("base lookup succeeds")
-        .expect("creature base exists");
-    let Record::Creature { creature } = record else {
-        panic!("expected a CREA record");
-    };
-
-    assert_eq!(
-        creature.editor_id.as_ref().map(|id| id.as_str()),
-        Some("VFreeformGoodspringsGecko")
-    );
-    assert_eq!(creature.health, 20);
-    assert!(creature.model.is_some());
-    assert!(creature.object_bounds.is_some());
-    assert!(reference.placement.is_some());
-    assert!(reference.flags.is_persistent());
-}

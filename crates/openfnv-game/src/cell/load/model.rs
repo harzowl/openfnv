@@ -7,13 +7,13 @@ use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::{Container, Creature, LoadOrder, Plugin, Record, Reference};
+use openfnv_formats::esm::{Container, LoadOrder, Plugin, Record, Reference};
 use openfnv_formats::nif::NifFile;
 use tracing::warn;
 
 use super::super::query;
 use super::super::static_models::{
-    PlacedModel, reference_actor, reference_base_bounds, reference_base_label, reference_container,
+    PlacedModel, reference_base_bounds, reference_base_label, reference_container,
     reference_models, reference_transform,
 };
 use super::super::target::CellCoord;
@@ -137,9 +137,8 @@ pub(super) fn spawn_reference(
     let models = tracing::debug_span!("select_models")
         .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
     let container = reference_container(spawn.sources.order, spawn.sources.plugin, reference);
-    let actor = reference_actor(spawn.sources.order, spawn.sources.plugin, reference);
 
-    if models.is_empty() && container.is_none() && reference.teleport.is_none() && actor.is_none() {
+    if models.is_empty() && container.is_none() && reference.teleport.is_none() {
         return CellCounts::default();
     }
 
@@ -165,7 +164,7 @@ pub(super) fn spawn_reference(
         .unwrap_or(0);
     }
 
-    spawn_reference_anchors(commands, &spawn, reference, container, actor);
+    spawn_reference_anchors(commands, &spawn, reference, container);
 
     counts
 }
@@ -239,7 +238,6 @@ fn spawn_reference_anchors(
     spawn: &ReferenceSpawn<'_>,
     reference: &Reference,
     container: Option<Container>,
-    actor: Option<Creature>,
 ) {
     let Some(placement) = reference.placement else {
         return;
@@ -251,10 +249,6 @@ fn spawn_reference_anchors(
 
     if let Some(teleport) = reference.teleport {
         spawn_door_anchor(commands, spawn, reference, placement, teleport);
-    }
-
-    if let Some(creature) = actor {
-        super::actor_anchor::spawn(commands, spawn, reference, placement, creature);
     }
 }
 

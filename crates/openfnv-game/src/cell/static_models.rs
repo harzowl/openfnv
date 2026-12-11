@@ -4,8 +4,8 @@ use bevy::prelude::{Quat, Transform, Vec3};
 use openfnv_engine::{to_bevy, to_bevy_euler_rotation};
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
-    Container, Creature, GameString, LoadOrder, ObjectBounds, Plugin, Record, RecordFlags,
-    Reference, StaticCollection, Vector3,
+    Container, GameString, LoadOrder, ObjectBounds, Plugin, Record, RecordFlags, Reference,
+    StaticCollection, Vector3,
 };
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{debug, warn};
@@ -100,30 +100,6 @@ pub(crate) fn reference_base_label(
             .map(|id| id.as_str().to_string()),
         _ => None,
     }
-}
-
-/// Returns a creature base for the first placed-actor slice.
-///
-/// TEMPORARY: only geckos with a model, health and bounds are spawned until
-/// human NPCs (#381) and general creature hostility (#373) land.
-pub(crate) fn reference_actor(
-    order: &LoadOrder,
-    plugin: &Plugin,
-    reference: &Reference,
-) -> Option<Creature> {
-    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
-    let Ok(Some(Record::Creature { creature })) = base_plugin.record(base_id) else {
-        return None;
-    };
-    let editor_id = creature
-        .editor_id
-        .as_ref()
-        .map(|id| id.as_str().to_ascii_lowercase())
-        .unwrap_or_default();
-    let usable =
-        creature.model.is_some() && creature.health > 0 && creature.object_bounds.is_some();
-
-    (usable && editor_id.contains("gecko")).then_some(creature)
 }
 
 /// Returns the base record's interaction bounds.
