@@ -19,6 +19,7 @@ mod model;
 mod overlay;
 mod ring;
 mod startup;
+mod state;
 mod stream;
 mod terrain;
 mod water;
@@ -27,6 +28,7 @@ mod weather;
 use cell::{CellRecordCache, PersistentRefs, load_cell};
 use model::{CellCounts, NifCache};
 use ring::RingCounts;
+pub use ring::{CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 
 use super::PluginLoadOrder;
@@ -46,6 +48,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<NifCache>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
+            .init_resource::<ring::CellRingSettings>()
             .init_resource::<SkyWeather>()
             .init_resource::<lod::LodPending>()
             .init_resource::<lod::LodTransition>()
@@ -81,6 +84,9 @@ struct CellInput<'w> {
 
     /// The synchronous asset source.
     source: Option<Res<'w, AssetSourceResource>>,
+
+    /// Full-detail ring settings.
+    ring: Res<'w, CellRingSettings>,
 }
 
 /// Resources the loader writes.
@@ -180,8 +186,11 @@ fn load_target_cell(
         &cell,
         &mut output,
         &mut assets,
-        worldspace.as_ref(),
-        &mut lod_pending,
+        startup::InitialRing {
+            worldspace: worldspace.as_ref(),
+            pending: &mut lod_pending,
+            radius: input.ring.radius.clamp(1, ring::MAX_RADIUS),
+        },
     );
     commands.insert_resource(state);
     info!(
@@ -263,7 +272,7 @@ fn load_ring(
         return (target_terrain, target_counts, ring);
     };
 
-    for coord in ring::coords(target_coord, ring::RADIUS) {
+    for coord in ring::coords(target_coord, state.radius) {
         let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, index.as_deref(), coord)
         else {
             continue;

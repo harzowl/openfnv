@@ -9,6 +9,7 @@ use bevy::prelude::*;
 pub mod convert;
 mod physics;
 mod render;
+mod world;
 
 pub use convert::{
     AssetConversion, AssetSourceResource, ConversionPlugin, ConvertedEntity, ConvertedMaterial,
@@ -26,6 +27,7 @@ pub use render::{
     CellOverlay, DebugToggles, FirstPersonCamera, RenderPlaceholder, RenderShellPlugin, SkyPalette,
     SkyWeather,
 };
+pub use world::{CellRingSettings, DEFAULT_RING_RADIUS, MAX_RING_RADIUS, MIN_RING_RADIUS};
 
 /// The Fallout: New Vegas game-data directory resolved at startup.
 #[derive(Debug, Clone, Resource)]

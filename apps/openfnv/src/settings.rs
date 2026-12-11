@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use openfnv_game::DEFAULT_RADIUS as DEFAULT_RING_RADIUS;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use toml::Value;
@@ -51,6 +52,9 @@ pub struct SettingsConfig {
 
     /// Archive settings.
     pub archives: ArchiveSettings,
+
+    /// World streaming settings.
+    pub world: WorldSettings,
 
     /// Unknown top-level settings keys.
     #[serde(flatten)]
@@ -190,6 +194,28 @@ impl Default for SettingsConfig {
             gameplay: GameplaySettings::default(),
             input: InputSettings::default(),
             archives: ArchiveSettings::default(),
+            world: WorldSettings::default(),
+            unknown: BTreeMap::new(),
+        }
+    }
+}
+
+/// World streaming settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorldSettings {
+    /// Radius of the full-detail cell ring, in cells.
+    pub ring_radius: i32,
+
+    /// Unknown keys.
+    #[serde(flatten)]
+    pub unknown: BTreeMap<String, Value>,
+}
+
+impl Default for WorldSettings {
+    fn default() -> Self {
+        Self {
+            ring_radius: DEFAULT_RING_RADIUS,
             unknown: BTreeMap::new(),
         }
     }
@@ -244,6 +270,10 @@ impl SettingsConfig {
 
         for key in self.archives.unknown.keys() {
             warnings.push(format!("unknown archive key `{key}`"));
+        }
+
+        for key in self.world.unknown.keys() {
+            warnings.push(format!("unknown world key `{key}`"));
         }
 
         warnings
