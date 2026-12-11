@@ -129,7 +129,7 @@ fn load_magazine(
 }
 
 /// Refills the current weapon's magazine.
-fn reload_magazine(
+pub(super) fn reload_magazine(
     order: &PluginLoadOrder,
     ammo: &mut PlayerAmmo,
     inventory: &mut PlayerInventory,
@@ -292,6 +292,26 @@ mod tests {
         );
 
         assert_eq!(selected, Some(FormId::from_raw(HP_AMMO)));
+    }
+
+    #[test]
+    fn an_empty_magazine_reloads_from_the_inventory() {
+        let Some((order, mut inventory)) = retail_case(5) else {
+            return;
+        };
+        let mut ammo = PlayerAmmo {
+            weapon: Some(FormId::from_raw(PISTOL)),
+            ammo: Some(FormId::from_raw(AMMO)),
+            magazine: 0,
+            capacity: 12,
+        };
+
+        assert_eq!(
+            reload_magazine(&order, &mut ammo, &mut inventory),
+            "Reloaded 5"
+        );
+        assert_eq!(ammo.magazine, 5);
+        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 0);
     }
 
     #[test]
