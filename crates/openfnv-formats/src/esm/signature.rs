@@ -165,6 +165,18 @@ impl Signature {
     /// An ingestible record.
     pub const ALCH: Self = Self::new(*b"ALCH");
 
+    /// An ingestible effect-data subrecord.
+    pub const ENIT: Self = Self::new(*b"ENIT");
+
+    /// An effect base-effect reference.
+    pub const EFID: Self = Self::new(*b"EFID");
+
+    /// An effect magnitude, area, duration and actor value.
+    pub const EFIT: Self = Self::new(*b"EFIT");
+
+    /// An effect condition.
+    pub const CTDA: Self = Self::new(*b"CTDA");
+
     /// A book record.
     pub const BOOK: Self = Self::new(*b"BOOK");
 

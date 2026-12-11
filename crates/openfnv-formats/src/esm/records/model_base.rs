@@ -4,6 +4,7 @@ use super::super::error::Result;
 use super::super::error::Result as FormatResult;
 use super::super::signature::Signature;
 use super::fields::FieldSet;
+use super::ingestible::ingestible;
 use super::parse::RecordData;
 use super::types::{ModelRecord, item_weight};
 
@@ -45,6 +46,7 @@ impl RecordData<'_> {
             weight: item_weight(&self.fields, signature)?,
             damage_threshold,
             damage_resistance,
+            ingestible: ingestible(&self.fields, signature)?,
         })
     }
 }
