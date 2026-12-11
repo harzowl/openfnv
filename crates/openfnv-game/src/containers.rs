@@ -3,13 +3,20 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use openfnv_engine::CellOverlay;
+use openfnv_engine::{CellOverlay, CrosshairState, FirstPersonCamera};
 use openfnv_formats::FormId;
 
-use crate::Player;
+/// TEMPORARY: maximum ray distance for an interaction, in game units.
+///
+/// This is an assumed value. The original activation distance still needs
+/// an oracle probe.
+const INTERACT_RANGE: f32 = 250.0;
 
-/// Maximum distance from the player to loot a container, in game units.
-const LOOT_RANGE: f32 = 250.0;
+/// TEMPORARY: approximate interaction radius for a container model.
+///
+/// This placeholder stands in for the model bounds and is not sourced from
+/// the original game.
+const CONTAINER_RADIUS: f32 = 96.0;
 
 /// Game hours a detached cell keeps its container contents.
 const RESPAWN_HOURS: f64 = 72.0;
@@ -34,6 +41,12 @@ struct SavedContainer {
 pub struct DebugResetSettings {
     /// Treat every cell as a never-reset zone.
     pub force_never_reset: bool,
+}
+
+/// The interaction currently under the center ray.
+#[derive(Debug, Default, Resource)]
+struct InteractionTarget {
+    container: Option<Entity>,
 }
 
 /// Container state that survives cell unload.
@@ -174,17 +187,26 @@ impl Plugin for ContainerPlugin {
         app.init_resource::<PlayerInventory>()
             .init_resource::<ContainerResetState>()
             .init_resource::<DebugResetSettings>()
-            .add_systems(Update, (loot_nearby, restore_containers, sync_overlay));
+            .init_resource::<InteractionTarget>()
+            .add_systems(
+                Update,
+                (
+                    loot_nearby,
+                    restore_containers,
+                    sync_overlay,
+                    update_crosshair,
+                ),
+            );
     }
 }
 
 /// Takes every item from the nearest container when `E` is pressed.
 fn loot_nearby(
     keys: Option<Res<ButtonInput<KeyCode>>>,
+    target: Res<InteractionTarget>,
     mut inventory: ResMut<PlayerInventory>,
     mut overlay: Option<ResMut<CellOverlay>>,
-    players: Query<&Player>,
-    mut containers: Query<(Entity, &GlobalTransform, &mut ContainerEntity)>,
+    mut containers: Query<(&mut ContainerEntity, &GlobalTransform)>,
 ) {
     let Some(keys) = keys else {
         return;
@@ -194,28 +216,10 @@ fn loot_nearby(
         return;
     }
 
-    let Ok(player) = players.single() else {
+    let Some(entity) = target.container else {
         return;
     };
-
-    let mut nearest: Option<(Entity, f32)> = None;
-
-    for (entity, transform, container) in containers.iter() {
-        if container.looted || container.items.is_empty() {
-            continue;
-        }
-
-        let distance = transform.translation().distance(player.position);
-
-        if distance <= LOOT_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
-            nearest = Some((entity, distance));
-        }
-    }
-
-    let Some((entity, _)) = nearest else {
-        return;
-    };
-    let Ok((_, _, mut container)) = containers.get_mut(entity) else {
+    let Ok((mut container, _)) = containers.get_mut(entity) else {
         return;
     };
 
@@ -249,6 +253,75 @@ fn restore_containers(
         container.items = saved.items;
         container.looted = saved.looted;
     }
+}
+
+/// Raycasts from the camera and updates the interaction crosshair.
+fn update_crosshair(
+    mut crosshair: Option<ResMut<CrosshairState>>,
+    mut target: ResMut<InteractionTarget>,
+    cameras: Query<&GlobalTransform, With<FirstPersonCamera>>,
+    containers: Query<(Entity, &GlobalTransform, &ContainerEntity)>,
+) {
+    let Some(crosshair) = crosshair.as_mut() else {
+        return;
+    };
+
+    target.container = None;
+    crosshair.interactable = false;
+
+    let Ok(camera) = cameras.single() else {
+        return;
+    };
+    let origin = camera.translation();
+    let direction = camera.rotation() * Vec3::NEG_Z;
+    let mut nearest: Option<(Entity, f32)> = None;
+
+    for (entity, transform, container) in &containers {
+        if container.looted || container.items.is_empty() {
+            continue;
+        }
+
+        let Some(distance) =
+            ray_sphere(origin, direction, transform.translation(), CONTAINER_RADIUS)
+        else {
+            continue;
+        };
+
+        if distance <= INTERACT_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
+            nearest = Some((entity, distance));
+        }
+    }
+
+    if let Some((entity, _)) = nearest {
+        target.container = Some(entity);
+        crosshair.interactable = true;
+    }
+}
+
+/// Returns the near ray-sphere hit distance, when the ray hits the sphere.
+fn ray_sphere(origin: Vec3, direction: Vec3, center: Vec3, radius: f32) -> Option<f32> {
+    let offset = center - origin;
+    let projection = offset.dot(direction);
+
+    if projection < 0.0 {
+        return None;
+    }
+
+    let closest = offset.length_squared() - projection * projection;
+    let radius_squared = radius * radius;
+
+    if closest > radius_squared {
+        return None;
+    }
+
+    let half_chord = (radius_squared - closest).sqrt();
+    let near = projection - half_chord;
+
+    Some(if near >= 0.0 {
+        near
+    } else {
+        projection + half_chord
+    })
 }
 
 /// Keeps the overlay inventory count current.
@@ -295,6 +368,14 @@ mod tests {
         reset.save(id, Vec::new(), true, 10.0, true);
 
         assert!(reset.take(id, 10_000.0).is_some());
+    }
+
+    #[test]
+    fn ray_hits_the_sphere_in_front() {
+        let hit = ray_sphere(Vec3::ZERO, Vec3::NEG_Z, Vec3::new(0.0, 0.0, -100.0), 50.0);
+
+        assert!(hit.is_some_and(|distance| (distance - 50.0).abs() < 0.01));
+        assert!(ray_sphere(Vec3::ZERO, Vec3::Z, Vec3::new(0.0, 0.0, -100.0), 50.0).is_none());
     }
 
     #[test]
