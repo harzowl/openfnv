@@ -2,6 +2,8 @@
 
 mod fields;
 mod parse;
+mod region;
+mod region_shape;
 mod types;
 mod water;
 mod weather;
@@ -13,6 +15,8 @@ use super::signature::{RecordFlags, Signature};
 pub(crate) use fields::FieldSet;
 use parse::RecordData;
 
+pub use region::*;
+pub use region_shape::*;
 pub use types::*;
 pub use water::*;
 pub use weather::*;
@@ -24,6 +28,12 @@ pub enum Record {
     Worldspace {
         /// The parsed worldspace.
         worldspace: Worldspace,
+    },
+
+    /// A `REGN` region.
+    Region {
+        /// The parsed region.
+        region: Region,
     },
 
     /// A `CELL` cell.
@@ -141,11 +151,14 @@ pub(super) fn parse(
     fields: FieldSet<'_>,
 ) -> Result<Option<Record>> {
     let data = RecordData::new(fields, form_id, flags);
-    let record = match signature {
+    Ok(Some(match signature {
         Signature::WRLD => Record::Worldspace {
             worldspace: data.worldspace()?,
         },
         Signature::CELL => Record::Cell { cell: data.cell()? },
+        Signature::REGN => Record::Region {
+            region: data.region()?,
+        },
         Signature::LAND => Record::Landscape {
             landscape: data.landscape()?,
         },
@@ -186,7 +199,5 @@ pub(super) fn parse(
             global: data.global()?,
         },
         _ => return Ok(None),
-    };
-
-    Ok(Some(record))
+    }))
 }
