@@ -10,7 +10,7 @@ use tracing::{info, warn};
 
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
-use super::cell::{PendingCell, prepare_cell};
+use super::cell::{PendingCell, SpawningCell, prepare_cell};
 use super::fade::{CellFade, CellLeaving};
 use super::loaded::LoadedCell;
 use super::lod_stream::sources_for;
@@ -203,12 +203,12 @@ fn unload_leaving(
         if let Some(cell) = state.loaded.remove(&coord) {
             state.drawn.remove(&coord);
             state.drawn_revision += 1;
-            unload_cell(commands, output, &state.loaded, cell, coord);
+            unload_cell(commands, output, &state.loaded, cell, Some(coord));
             unloaded += 1;
         }
 
         if let Some(cell) = state.pending.remove(&coord) {
-            unload_pending(commands, output, &state.loaded, cell, coord);
+            unload_pending(commands, output, &state.loaded, cell, Some(coord));
             unloaded += 1;
         }
     }
@@ -280,6 +280,7 @@ fn pump_pending(
 ) {
     let persistent_root = persistent_root(commands, state);
     let started = Instant::now();
+    let mut finished = false;
 
     while started.elapsed() < SPAWN_BUDGET {
         let Some(coord) = nearest_pending(state) else {
@@ -307,19 +308,8 @@ fn pump_pending(
             cell.spawn_next_reference(commands, sources, output, assets, &mut state.persistent);
 
         if cell.done() {
-            let (counts, loaded) = cell.finish();
-            info!(
-                x = coord.x,
-                y = coord.y,
-                static_references = counts.static_references,
-                colliders = counts.colliders,
-                "finished cell load"
-            );
-            commands
-                .entity(loaded.root)
-                .insert(CellFade::entering(coord));
-            state.loaded.insert(coord, loaded);
-            state.drawn_revision += 1;
+            finish_pending_cell(commands, state, coord, cell);
+            finished = true;
         } else {
             state.pending.insert(coord, PendingCell::Spawning { cell });
 
@@ -328,6 +318,32 @@ fn pump_pending(
             }
         }
     }
+
+    if finished && let Some(center) = state.center {
+        super::load_world_persistent(commands, output, assets, sources, worldspace, state, center);
+    }
+}
+
+/// Publishes a finished pending cell.
+fn finish_pending_cell(
+    commands: &mut Commands,
+    state: &mut CellRingState,
+    coord: CellCoord,
+    cell: SpawningCell,
+) {
+    let (counts, loaded) = cell.finish();
+    info!(
+        x = coord.x,
+        y = coord.y,
+        static_references = counts.static_references,
+        colliders = counts.colliders,
+        "finished cell load"
+    );
+    commands
+        .entity(loaded.root)
+        .insert(CellFade::entering(coord));
+    state.loaded.insert(coord, loaded);
+    state.drawn_revision += 1;
 }
 
 /// Returns the queued cell nearest the ring centre.
@@ -342,12 +358,12 @@ fn nearest_pending(state: &CellRingState) -> Option<CellCoord> {
 }
 
 /// Despawns a queued cell when it leaves before finishing.
-fn unload_pending(
+pub(super) fn unload_pending(
     commands: &mut Commands,
     output: &mut CellOutput,
     remaining: &BTreeMap<CellCoord, LoadedCell>,
     pending: PendingCell,
-    coord: CellCoord,
+    coord: Option<CellCoord>,
 ) {
     if let Some(cell) = pending.into_loaded() {
         unload_cell(commands, output, remaining, cell, coord);
@@ -355,12 +371,12 @@ fn unload_pending(
 }
 
 /// Despawns a cell's temporary entities, colliders, and unused textures.
-fn unload_cell(
+pub(super) fn unload_cell(
     commands: &mut Commands,
     output: &mut CellOutput,
     remaining: &BTreeMap<CellCoord, LoadedCell>,
     cell: LoadedCell,
-    coord: CellCoord,
+    coord: Option<CellCoord>,
 ) {
     output.physics.remove_colliders(&cell.colliders);
 

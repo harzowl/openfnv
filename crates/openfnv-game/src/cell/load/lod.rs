@@ -100,6 +100,11 @@ impl LodPending {
         self.requests.is_empty()
     }
 
+    /// Drops every queued chunk when the ring is replaced.
+    pub(super) fn clear(&mut self) {
+        self.requests.clear();
+    }
+
     /// Returns the object-block lists, caching one worldspace.
     fn blocks_for(&mut self, source: &AssetSource, world: &str) -> BlockSets {
         if self.world.as_deref() != Some(world) {

@@ -7,6 +7,7 @@ use bevy::prelude::*;
 mod camera;
 mod cell;
 mod containers;
+mod doors;
 mod inventory;
 mod map;
 mod movement;

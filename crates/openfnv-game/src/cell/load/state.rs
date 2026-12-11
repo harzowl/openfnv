@@ -18,6 +18,9 @@ pub(super) struct CellRingState {
     /// Whether the loaded target is an exterior or interior cell.
     pub(super) space: Option<CellSpace>,
 
+    /// FormID of the worldspace the cell index was built for.
+    pub(super) worldspace: Option<FormId>,
+
     /// Cell the ring is centred on.
     pub(super) center: Option<CellCoord>,
 
@@ -59,6 +62,7 @@ impl Default for CellRingState {
     fn default() -> Self {
         Self {
             space: None,
+            worldspace: None,
             center: None,
             radius: ring::DEFAULT_RADIUS,
             loaded: BTreeMap::new(),

@@ -3,7 +3,7 @@
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
     Group, GroupKind, GroupLabel, LoadOrder, Plugin, Record, RecordInfo, ReferencePlacement,
-    ReferenceTeleport, ResolvedFormId,
+    ReferenceTeleport, ResolvedFormId, Worldspace,
 };
 use openfnv_formats::terrain::CELL_SIZE;
 
@@ -20,6 +20,9 @@ pub(crate) struct TeleportDestination {
 
     /// The destination door's placement in that cell.
     pub(crate) door: ReferencePlacement,
+
+    /// The destination worldspace, when the cell is exterior.
+    pub(crate) worldspace: Option<Worldspace>,
 }
 
 /// Resolves the cell and door a teleport lands in.
@@ -48,6 +51,9 @@ pub(crate) fn teleport_destination(
     let Some(Record::Cell { cell }) = cell_plugin.record(local_cell).ok().flatten() else {
         return None;
     };
+    let worldspace = lineage
+        .worldspace
+        .and_then(|worldspace_id| worldspace_record(order, door_plugin, worldspace_id));
     let (cell, plugin_index) = if cell.editor_id.is_none()
         && !lineage.exterior_block
         && let Some(worldspace_id) = lineage.worldspace
@@ -61,7 +67,20 @@ pub(crate) fn teleport_destination(
         cell,
         plugin_index,
         door,
+        worldspace,
     })
+}
+
+/// Resolves a worldspace record through the load order.
+fn worldspace_record(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> Option<Worldspace> {
+    let resolved = order.resolve(plugin, form_id).ok()?;
+    let owner = order.plugins().get(usize::from(resolved.plugin_index()))?;
+    let local = local_form_id(owner, resolved)?;
+
+    match owner.record(local).ok().flatten()? {
+        Record::Worldspace { worldspace } => Some(worldspace),
+        _ => None,
+    }
 }
 
 /// Resolves a worldspace persistent cell to the grid cell that holds the door.
@@ -196,5 +215,13 @@ mod tests {
             }
         );
         assert_eq!(destination.plugin_index, 0);
+        assert_eq!(
+            destination
+                .worldspace
+                .as_ref()
+                .and_then(|worldspace| worldspace.editor_id.as_ref())
+                .map(|editor_id| editor_id.as_str()),
+            Some("WastelandNV")
+        );
     }
 }

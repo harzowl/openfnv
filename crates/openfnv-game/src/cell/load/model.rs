@@ -13,10 +13,16 @@ use tracing::warn;
 
 use super::super::query;
 use super::super::static_models::{
-    PlacedModel, reference_container, reference_models, reference_transform,
+    PlacedModel, reference_base_label, reference_container, reference_models, reference_transform,
 };
+use super::super::target::CellCoord;
 use super::{AssetWorld, CellOutput, LoadSources};
 use crate::containers::{ContainerEntity, InventoryItem, InventoryKind};
+use crate::doors::DoorEntity;
+
+/// TEMPORARY: assumed vertical centre for a door interaction sphere, in game
+/// units. Replace it with the model bounds in #366.
+const DOOR_ANCHOR_HEIGHT: f32 = 96.0;
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -134,7 +140,7 @@ pub(super) fn spawn_reference(
         .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
     let container = reference_container(spawn.sources.order, spawn.sources.plugin, reference);
 
-    if models.is_empty() && container.is_none() {
+    if models.is_empty() && container.is_none() && reference.teleport.is_none() {
         return CellCounts::default();
     }
 
@@ -165,6 +171,69 @@ pub(super) fn spawn_reference(
     counts
 }
 
+/// The persistent cell and the loaded ring it is filtered against.
+pub(super) struct PersistentCellSpawn {
+    /// The worldspace's persistent cell FormID.
+    pub(super) cell: FormId,
+
+    /// Parent for persistent reference anchors.
+    pub(super) parent: Entity,
+
+    /// Ring centre.
+    pub(super) center: CellCoord,
+
+    /// Ring radius, in cells.
+    pub(super) radius: i32,
+}
+
+/// Spawns the persistent references that overlap the loaded ring.
+pub(super) fn spawn_persistent_cell(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    sources: &LoadSources<'_>,
+    spawn: PersistentCellSpawn,
+    seen: &mut BTreeSet<FormId>,
+) {
+    let records = output.records.records(sources.plugin, spawn.cell);
+
+    for info in records.iter() {
+        let Some(reference) = query::parse_reference(sources.plugin, info) else {
+            continue;
+        };
+
+        if !overlaps_ring(&reference, spawn.center, spawn.radius) {
+            continue;
+        }
+
+        let reference_spawn = ReferenceSpawn {
+            sources,
+            filter: ReferenceFilter::Persistent,
+            parent: spawn.parent,
+        };
+        let mut ignored = Vec::new();
+        spawn_reference(
+            commands,
+            output,
+            assets,
+            &reference,
+            &mut ignored,
+            seen,
+            reference_spawn,
+        );
+    }
+}
+
+/// Returns whether a persistent reference's placement is inside the ring.
+fn overlaps_ring(reference: &Reference, center: CellCoord, radius: i32) -> bool {
+    let Some(placement) = reference.placement else {
+        return false;
+    };
+    let coord = CellCoord::from_game(placement.position.x, placement.position.y);
+
+    (coord.x - center.x).abs() <= radius && (coord.y - center.y).abs() <= radius
+}
+
 /// Spawns the container and map-marker anchors for one reference.
 fn spawn_reference_anchors(
     commands: &mut Commands,
@@ -179,6 +248,35 @@ fn spawn_reference_anchors(
     if let Some(container) = container {
         spawn_container_anchor(commands, spawn, reference, placement, &container);
     }
+
+    if let Some(teleport) = reference.teleport {
+        spawn_door_anchor(commands, spawn, reference, placement, teleport);
+    }
+}
+
+/// Spawns the invisible interaction anchor for one load door.
+fn spawn_door_anchor(
+    commands: &mut Commands,
+    spawn: &ReferenceSpawn<'_>,
+    reference: &Reference,
+    placement: openfnv_formats::esm::ReferencePlacement,
+    teleport: openfnv_formats::esm::ReferenceTeleport,
+) {
+    let label = reference_base_label(spawn.sources.order, spawn.sources.plugin, reference)
+        .unwrap_or_else(|| "Door".to_string());
+    let mut transform = reference_transform(reference, placement);
+    transform.translation.y += DOOR_ANCHOR_HEIGHT;
+
+    commands.spawn((
+        DoorEntity {
+            reference: reference.form_id,
+            label,
+            teleport,
+        },
+        transform,
+        Visibility::Inherited,
+        ChildOf(spawn.parent),
+    ));
 }
 
 /// Spawns the invisible interaction anchor for one container reference.

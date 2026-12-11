@@ -1,6 +1,7 @@
 //! Plugin-tree traversal for one exterior cell.
 
 mod teleport;
+mod visit;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -172,7 +173,7 @@ fn visit_cells(
     worldspace: Option<&Worldspace>,
     visit: impl FnMut(LocatedCell) -> bool,
 ) -> Result<(), FormatError> {
-    visit_cells_where(plugin, worldspace, false, visit)
+    visit::visit_cells_where(plugin, worldspace, false, visit)
 }
 
 /// Visits every cell in the plugin, stopping when `visit` returns true.
@@ -180,45 +181,7 @@ fn visit_all_cells(
     plugin: &Plugin,
     visit: impl FnMut(LocatedCell) -> bool,
 ) -> Result<(), FormatError> {
-    visit_cells_where(plugin, None, true, visit)
-}
-
-/// Visits cells, optionally including interiors and with an optional world filter.
-fn visit_cells_where(
-    plugin: &Plugin,
-    worldspace: Option<&Worldspace>,
-    include_interior: bool,
-    mut visit: impl FnMut(LocatedCell) -> bool,
-) -> Result<(), FormatError> {
-    let anchors = worldspace.and_then(|worldspace| world_child_groups(plugin, worldspace.form_id));
-
-    for info in plugin
-        .records()
-        .iter()
-        .filter(|info| info.signature == Signature::CELL)
-    {
-        if !in_world(plugin, info.group, anchors.as_deref()) {
-            continue;
-        }
-
-        let Some(cell) = cell(plugin, info.form_id)? else {
-            continue;
-        };
-
-        if !include_interior && !is_exterior(&cell) {
-            continue;
-        }
-
-        let Some(located) = located(cell) else {
-            continue;
-        };
-
-        if visit(located) {
-            return Ok(());
-        }
-    }
-
-    Ok(())
+    visit::visit_cells_where(plugin, None, true, visit)
 }
 
 /// Returns the records under a cell's persistent, temporary, and child groups.
@@ -374,7 +337,8 @@ fn fallback_cell(plugin: &Plugin) -> Result<Option<LocatedCell>, FormatError> {
     Ok(located(cell))
 }
 
-pub(crate) use teleport::teleport_destination;
+pub(crate) use teleport::{TeleportDestination, teleport_destination};
+pub(crate) use visit::find_persistent_cell;
 
 /// Wraps a selected cell with its exterior coordinate or interior space.
 pub(super) fn located(cell: Cell) -> Option<LocatedCell> {
