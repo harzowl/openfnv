@@ -5,9 +5,10 @@ use openfnv_formats::FormId;
 use openfnv_game::{
     ActiveAidEffect, ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot, PlayerAmmo,
 };
+use serde::{Deserialize, Serialize};
 
 /// The loop state carried by a quicksave.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
     /// Capsule centre in game units.
     pub position: Vec3,
@@ -62,7 +63,7 @@ pub struct SaveState {
 }
 
 /// Player health values.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct HealthSave {
     /// Current health.
     pub current: f32,
@@ -72,7 +73,7 @@ pub struct HealthSave {
 }
 
 /// Equipped item FormIDs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EquipmentSave {
     /// Equipped weapon.
     pub weapon: Option<FormId>,
@@ -82,7 +83,7 @@ pub struct EquipmentSave {
 }
 
 /// One live container's saved state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerSave {
     /// The reference FormID.
     pub reference: FormId,
@@ -98,7 +99,7 @@ pub struct ContainerSave {
 }
 
 /// Game clock and weather identity.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClockSave {
     /// Absolute game hours since the session started.
     pub total_hours: f64,

@@ -1,71 +1,85 @@
-//! Binary codec for the own-format quicksave.
+//! MessagePack codec for the own-format quicksave.
+//!
+//! The payload is serde-derived and uses named fields, so a field added with
+//! `#[serde(default)]` still loads from an older save. Bump [`VERSION`] and add
+//! a migration only when a field is removed or its meaning changes.
 
-mod reader;
-mod writer;
+use anyhow::{Context, Result, bail};
+use openfnv_game::PlayerAmmo;
 
-use anyhow::{Result, bail};
-use bevy::prelude::Vec3;
-use openfnv_game::{ActiveAidEffect, ActorSnapshot, InventoryKind};
-
-pub(crate) use reader::decode;
-pub(crate) use writer::encode;
-
-use super::state::{ClockSave, HealthSave};
+use super::state::SaveState;
 
 /// Save file magic.
-const MAGIC: &[u8; 8] = b"OPENFNV1";
+const MAGIC: &[u8; 8] = b"OPENFNV\0";
 
-/// Save schema version.
+/// Wire-format version.
 ///
-/// 8: per-weapon magazines and active timed aid effects are stored.
-const VERSION: u32 = 8;
+/// Additive fields do not change this. A breaking field change does.
+const VERSION: u32 = 1;
 
-/// Maximum UTF-8 byte length of one saved string.
-const MAX_STRING: usize = 4096;
+/// Length of the magic and version header.
+const HEADER_LEN: usize = MAGIC.len() + 4;
 
-/// Maximum number of entries in one saved list.
-const MAX_ENTRIES: usize = 100_000;
+/// Largest accepted save file.
+const MAX_SAVE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Maps an inventory kind to its save byte.
-fn kind_byte(kind: InventoryKind) -> u8 {
-    match kind {
-        InventoryKind::Weapon => 0,
-        InventoryKind::Apparel => 1,
-        InventoryKind::Aid => 2,
-        InventoryKind::Other => 3,
+/// Encodes the save state as a MessagePack payload.
+pub(crate) fn encode(state: &SaveState) -> Result<Vec<u8>> {
+    validate(state)?;
+
+    let payload = rmp_serde::to_vec_named(state).context("encode save")?;
+    let mut bytes = Vec::with_capacity(HEADER_LEN + payload.len());
+    bytes.extend_from_slice(MAGIC);
+    bytes.extend_from_slice(&VERSION.to_le_bytes());
+    bytes.extend_from_slice(&payload);
+
+    Ok(bytes)
+}
+
+/// Decodes a save state from a MessagePack payload.
+pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
+    if bytes.len() < HEADER_LEN {
+        bail!("save is truncated");
     }
+
+    if &bytes[..MAGIC.len()] != MAGIC {
+        bail!("not an OpenFNV save");
+    }
+
+    if bytes.len() > MAX_SAVE_BYTES {
+        bail!("save is too large");
+    }
+
+    let version = u32::from_le_bytes(
+        bytes[MAGIC.len()..HEADER_LEN]
+            .try_into()
+            .context("save header is truncated")?,
+    );
+
+    if version != VERSION {
+        bail!("unsupported save version {version}");
+    }
+
+    let state: SaveState = rmp_serde::from_slice(&bytes[HEADER_LEN..]).context("decode save")?;
+    validate(&state)?;
+
+    Ok(state)
 }
 
-/// Reads an inventory kind from its save byte.
-fn kind_from_byte(value: u8) -> Result<InventoryKind> {
-    Ok(match value {
-        0 => InventoryKind::Weapon,
-        1 => InventoryKind::Apparel,
-        2 => InventoryKind::Aid,
-        3 => InventoryKind::Other,
-        _ => bail!("unknown inventory kind {value}"),
-    })
-}
-
-/// Rejects non-finite or impossible player and clock values.
-fn validate(
-    position: &Vec3,
-    yaw: f32,
-    pitch: f32,
-    health: &HealthSave,
-    aid: &[ActiveAidEffect],
-    clock: &ClockSave,
-    actors: &[ActorSnapshot],
-) -> Result<()> {
-    if !position.is_finite() || !yaw.is_finite() || !pitch.is_finite() {
+/// Rejects non-finite or impossible values.
+fn validate(state: &SaveState) -> Result<()> {
+    if !state.position.is_finite() || !state.yaw.is_finite() || !state.pitch.is_finite() {
         bail!("save contains a non-finite transform");
     }
 
-    if !health.current.is_finite() || !health.max.is_finite() || health.max <= 0.0 {
+    if !state.health.current.is_finite() || !state.health.max.is_finite() || state.health.max <= 0.0
+    {
         bail!("save contains invalid health");
     }
 
-    for effect in aid {
+    validate_ammo(&state.ammo)?;
+
+    for effect in &state.aid {
         if !effect.rate.is_finite() || !effect.remaining.is_finite() {
             bail!("save contains a non-finite aid effect");
         }
@@ -75,11 +89,14 @@ fn validate(
         }
     }
 
-    if !clock.total_hours.is_finite() || !clock.hour.is_finite() || !clock.timescale.is_finite() {
+    if !state.clock.total_hours.is_finite()
+        || !state.clock.hour.is_finite()
+        || !state.clock.timescale.is_finite()
+    {
         bail!("save contains an invalid clock");
     }
 
-    for actor in actors {
+    for actor in &state.actors {
         if !actor.position.is_finite()
             || !actor.yaw.is_finite()
             || !actor.health.is_finite()
@@ -93,16 +110,54 @@ fn validate(
     Ok(())
 }
 
+/// Rejects an impossible magazine.
+fn validate_ammo(ammo: &PlayerAmmo) -> Result<()> {
+    if ammo.magazine > ammo.capacity {
+        bail!("save contains invalid ammo");
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
+    use bevy::prelude::Vec3;
     use openfnv_formats::FormId;
-    use openfnv_game::{CellCoord, DetachedContainer, MapSnapshot, PlayerAmmo, SeenSnapshot};
+    use openfnv_game::{
+        ActiveAidEffect, ActorSnapshot, CellCoord, DetachedContainer, InventoryItem, MapSnapshot,
+        PlayerAmmo, SeenSnapshot,
+    };
 
     use super::super::state::*;
-    use super::super::test_support::item;
     use super::*;
+
+    fn item(form_id: u32, label: &str) -> InventoryItem {
+        InventoryItem {
+            item: FormId::from_raw(form_id),
+            label: label.to_string(),
+            count: 1,
+            kind: openfnv_game::InventoryKind::Other,
+            weight: 0.0,
+        }
+    }
+
+    fn equipment() -> EquipmentSave {
+        EquipmentSave {
+            weapon: Some(FormId::from_raw(9)),
+            apparel: None,
+        }
+    }
+
+    fn ammo() -> PlayerAmmo {
+        PlayerAmmo {
+            weapon: Some(FormId::from_raw(9)),
+            ammo: Some(FormId::from_raw(10)),
+            magazine: 7,
+            capacity: 12,
+        }
+    }
 
     fn aid() -> Vec<ActiveAidEffect> {
         vec![ActiveAidEffect {
@@ -175,16 +230,8 @@ mod tests {
                 max: 100.0,
             },
             inventory: vec![item(7, "Stimpak")],
-            equipment: EquipmentSave {
-                weapon: Some(FormId::from_raw(9)),
-                apparel: None,
-            },
-            ammo: PlayerAmmo {
-                weapon: Some(FormId::from_raw(9)),
-                ammo: Some(FormId::from_raw(10)),
-                magazine: 7,
-                capacity: 12,
-            },
+            equipment: equipment(),
+            ammo: ammo(),
             aid: aid(),
             containers: containers(),
             detached: detached(),
@@ -206,6 +253,27 @@ mod tests {
         assert_eq!(decoded, state());
     }
 
+    #[derive(serde::Serialize)]
+    struct OldPayload {
+        value: u32,
+    }
+
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct NewPayload {
+        value: u32,
+
+        #[serde(default)]
+        added: u32,
+    }
+
+    #[test]
+    fn additive_fields_load_with_defaults() {
+        let old = rmp_serde::to_vec_named(&OldPayload { value: 7 }).expect("encode old");
+        let new: NewPayload = rmp_serde::from_slice(&old).expect("decode new");
+
+        assert_eq!(new, NewPayload { value: 7, added: 0 });
+    }
+
     #[test]
     fn a_foreign_file_is_rejected() {
         assert!(decode(b"NOTASAVE").is_err());
@@ -214,7 +282,8 @@ mod tests {
     #[test]
     fn a_truncated_file_is_rejected() {
         let encoded = encode(&state()).expect("encode");
+        let truncated = &encoded[..encoded.len() - 5];
 
-        assert!(decode(&encoded[..encoded.len() - 1]).is_err());
+        assert!(decode(truncated).is_err());
     }
 }

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::Creature;
+use serde::{Deserialize, Serialize};
 
 /// A placed creature reference waiting for combat to attach its actor state.
 #[derive(Debug, Clone, Component)]
@@ -17,7 +18,7 @@ pub(crate) struct ActorAnchor {
 }
 
 /// Saved state for one placed actor.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ActorSnapshot {
     /// The reference FormID.
     pub reference: FormId,

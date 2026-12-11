@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use openfnv_engine::CellOverlay;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{Record, Signature};
+use serde::{Deserialize, Serialize};
 
 use super::resolve_weapon;
 use crate::cell::{PluginLoadOrder, item_info, resolve_record};
@@ -11,7 +12,7 @@ use crate::containers::{InventoryItem, PlayerInventory};
 use crate::inventory::Equipment;
 
 /// Current magazine state for the equipped weapon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Resource)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Resource)]
 pub struct PlayerAmmo {
     /// Equipped weapon base.
     pub weapon: Option<FormId>,

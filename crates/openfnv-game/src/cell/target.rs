@@ -3,6 +3,7 @@
 use bevy::prelude::{Resource, Vec2, Vec3};
 use openfnv_formats::FormId;
 use openfnv_formats::terrain::{CELL_HALF_SIZE, CELL_SIZE};
+use serde::{Deserialize, Serialize};
 
 /// Default worldspace editor ID.
 pub const DEFAULT_WORLDSPACE: &str = "WastelandNV";
@@ -85,7 +86,7 @@ impl CellSpace {
 }
 
 /// An exterior cell's grid coordinate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CellCoord {
     /// Grid X.
     pub x: i32,
