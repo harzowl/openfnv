@@ -87,7 +87,6 @@ impl<'a> RecordData<'a> {
         })
     }
 
-    /// Parses a `LAND` record.
     pub(super) fn landscape(self) -> Result<Landscape> {
         let data = self
             .fields
@@ -124,7 +123,6 @@ impl<'a> RecordData<'a> {
         })
     }
 
-    /// Parses a `REFR` record.
     pub(super) fn reference(self) -> Result<Reference> {
         let placement = self
             .fields
@@ -155,6 +153,12 @@ impl<'a> RecordData<'a> {
             scale,
             enable_parent,
             teleport,
+            map_marker: super::map_marker::reference(&self.fields),
+            marker_radius: self
+                .fields
+                .first(Signature::XRDS)
+                .map(|field| field.f32_at(0))
+                .transpose()?,
         })
     }
 
@@ -348,7 +352,6 @@ fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
     })
 }
 
-/// Reads three floats from a field at a byte offset.
 fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
     Ok(Vector3 {
         x: field.f32_at(offset)?,
@@ -357,7 +360,6 @@ fn vector3(field: &RawSubrecord<'_>, offset: usize) -> Result<Vector3> {
     })
 }
 
-/// Reads one RGBA colour from a water visual-data field.
 fn water_color(field: &RawSubrecord<'_>, offset: usize) -> Result<WaterColor> {
     let [red, green, blue, alpha] = field.rgba_at(offset)?;
 
@@ -369,7 +371,6 @@ fn water_color(field: &RawSubrecord<'_>, offset: usize) -> Result<WaterColor> {
     })
 }
 
-/// Reads the 24-byte `REFR` placement payload.
 fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     Ok(ReferencePlacement {
         position: vector3(field, 0)?,
@@ -377,7 +378,6 @@ fn reference_placement(field: &RawSubrecord<'_>) -> Result<ReferencePlacement> {
     })
 }
 
-/// Reads the 32-byte `XTEL` teleport payload.
 fn reference_teleport(field: &RawSubrecord<'_>) -> Result<ReferenceTeleport> {
     Ok(ReferenceTeleport {
         door: field.form_id()?,

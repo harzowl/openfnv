@@ -390,6 +390,8 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
         region: None,
         loot: None,
         inventory: 0,
+        seen: None,
+        markers: 0,
         pending_cells: 0,
     });
 }

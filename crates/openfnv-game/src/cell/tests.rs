@@ -374,6 +374,8 @@ fn reference(base: u32, flags: u32, position: [f32; 3]) -> Reference {
         scale: Some(1.0),
         enable_parent: None,
         teleport: None,
+        map_marker: None,
+        marker_radius: None,
     }
 }
 

@@ -3,6 +3,7 @@
 mod container;
 mod encounter_zone;
 mod fields;
+mod map_marker;
 mod parse;
 mod region;
 mod region_shape;

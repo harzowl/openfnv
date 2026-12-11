@@ -204,6 +204,12 @@ impl Signature {
     /// An encounter-zone record.
     pub const ECZN: Self = Self::new(*b"ECZN");
 
+    /// A reference map-marker reveal radius.
+    pub const XRDS: Self = Self::new(*b"XRDS");
+
+    /// A reference map marker.
+    pub const XMRK: Self = Self::new(*b"XMRK");
+
     /// A cell or reference encounter-zone link.
     pub const XEZN: Self = Self::new(*b"XEZN");
 

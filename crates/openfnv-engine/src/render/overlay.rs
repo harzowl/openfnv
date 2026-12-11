@@ -32,7 +32,7 @@ const DEGREES_PER_TURN: f32 = 360.0;
 const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  colliders 0  pending 0  weather -- --  vsync --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  inv 0  loot --  seen --  markers 0  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
 const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time  E loot\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
@@ -109,6 +109,12 @@ struct OverlayPlace<'a> {
 
     /// The number of carried items.
     inventory: usize,
+
+    /// Seen-grid summary.
+    seen: &'a str,
+
+    /// Discovered markers.
+    markers: usize,
 }
 
 /// The two view angles the player can change, in degrees.
@@ -157,13 +163,15 @@ fn overlay_label(
     let region = place.region;
     let loot = place.loot;
     let inventory = place.inventory;
+    let seen = place.seen;
+    let markers = place.markers;
     let vsync = if vsync { "on" } else { "off" };
 
     let colliders = counts.colliders;
     let pending = counts.pending;
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  seen {seen}  markers {markers}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -252,6 +260,12 @@ fn place_labels<'a>(world: &'a OverlayWorld<'_>) -> OverlayPlace<'a> {
             .and_then(|cell| cell.loot.as_deref())
             .unwrap_or("--"),
         inventory: world.cell.as_deref().map_or(0, |cell| cell.inventory),
+        seen: world
+            .cell
+            .as_deref()
+            .and_then(|cell| cell.seen.as_deref())
+            .unwrap_or("--"),
+        markers: world.cell.as_deref().map_or(0, |cell| cell.markers),
     }
 }
 
@@ -341,6 +355,8 @@ mod tests {
                 region: "GSWeatherRegion",
                 loot: "Looted 3 from Test",
                 inventory: 7,
+                seen: "12/256",
+                markers: 2,
             },
             OverlayCounts {
                 colliders: 105,
