@@ -63,14 +63,24 @@ struct FileConfig {
     game_data_dir: Option<PathBuf>,
 
     #[serde(default)]
-    target: TargetConfig,
+    debug: DebugConfig,
 
     #[serde(default)]
     settings: SettingsConfig,
 }
 
-/// The optional `[target]` table in `openfnv.toml`.
+/// The optional `[debug]` table in `openfnv.toml`.
 #[derive(Debug, Default, Deserialize)]
+struct DebugConfig {
+    #[serde(default)]
+    enable: bool,
+
+    #[serde(default)]
+    target: TargetConfig,
+}
+
+/// The optional `[debug.target]` table in `openfnv.toml`.
+#[derive(Debug, Default, Clone, Deserialize)]
 struct TargetConfig {
     worldspace: Option<String>,
     cell: Option<String>,
@@ -177,6 +187,11 @@ fn default_config_file_from(
 fn resolve_from(inputs: Inputs) -> RuntimeConfig {
     let settings_loaded = inputs.file.is_some();
     let file = inputs.file.unwrap_or_default();
+    let target = if file.debug.enable {
+        target(file.debug.target)
+    } else {
+        CellTarget::default()
+    };
     let settings = file.settings;
     let settings_warnings = settings.warnings();
     let (data_dir, data_source) = pick(
@@ -197,7 +212,7 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
         data_source,
         game_data_dir,
         game_data_source,
-        target: target(file.target),
+        target,
         settings,
         settings_source: if settings_loaded {
             ConfigSource::File
@@ -276,7 +291,7 @@ fn data_dir_from(
     PathBuf::from(APP_DIRECTORY)
 }
 
-/// Applies the documented cell defaults to an optional `[target]` table.
+/// Applies the documented cell defaults to an optional `[debug.target]` table.
 fn target(config: TargetConfig) -> CellTarget {
     let defaults = CellTarget::default();
 
@@ -305,9 +320,17 @@ mod tests {
         FileConfig {
             data_dir: Some(PathBuf::from("file-data")),
             game_data_dir: Some(PathBuf::from("file-game")),
-            target: TargetConfig::default(),
+            debug: DebugConfig::default(),
             settings: SettingsConfig::default(),
         }
+    }
+
+    fn resolved_target(config: FileConfig) -> CellTarget {
+        resolve_from(Inputs {
+            file: Some(config),
+            ..inputs()
+        })
+        .target
     }
 
     #[test]
@@ -315,19 +338,29 @@ mod tests {
         let config: FileConfig =
             toml::from_str("game_data_dir = \"data\"\n").expect("config parses");
 
-        assert_eq!(target(config.target), CellTarget::default());
+        assert_eq!(resolved_target(config), CellTarget::default());
     }
 
     #[test]
-    fn target_reads_the_optional_table() {
+    fn debug_target_reads_when_enabled() {
         let config: FileConfig = toml::from_str(
-            "game_data_dir = \"data\"\n[target]\nworldspace = \"WastelandNV\"\ncell = \"Goodsprings\"\n",
+            "game_data_dir = \"data\"\n[debug]\nenable = true\n[debug.target]\nworldspace = \"WastelandNV\"\ncell = \"Goodsprings\"\n",
         )
         .expect("config parses");
-        let target = target(config.target);
+        let target = resolved_target(config);
 
         assert_eq!(target.worldspace, "WastelandNV");
         assert_eq!(target.cell, "Goodsprings");
+    }
+
+    #[test]
+    fn debug_target_is_ignored_without_enable() {
+        let config: FileConfig = toml::from_str(
+            "game_data_dir = \"data\"\n[debug.target]\nworldspace = \"WastelandNV\"\ncell = \"Goodsprings\"\n",
+        )
+        .expect("config parses");
+
+        assert_eq!(resolved_target(config), CellTarget::default());
     }
 
     #[test]

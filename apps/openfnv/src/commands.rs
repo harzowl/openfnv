@@ -325,6 +325,9 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     .insert_resource(openfnv_game::PluginLoadOrder {
         order: Arc::clone(&data.load_order),
     })
+    .insert_resource(openfnv_game::CellRingSettings {
+        radius: config.settings.world.ring_radius,
+    })
     .insert_resource(openfnv_engine::AssetSourceResource {
         source: Arc::clone(&data.source),
     });

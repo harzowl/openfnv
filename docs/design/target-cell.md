@@ -12,10 +12,15 @@
 The app resolves the cell by worldspace EDID and cell EDID. The local `openfnv.toml` may pin it:
 
 ```toml
-[target]
+[debug]
+enable = true
+
+[debug.target]
 worldspace = "WastelandNV"
 cell = "Goodsprings"
 ```
+
+The target table is ignored unless `[debug] enable = true`.
 
 The file is gitignored and never contains a committed path.
 

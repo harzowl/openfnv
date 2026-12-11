@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::*;
 
 fn drawn(coord: CellCoord) -> Arc<DrawnCells> {
-    let radius = super::super::ring::RADIUS;
+    let radius = super::super::ring::DEFAULT_RADIUS;
     let cells = (coord.x - radius..=coord.x + radius)
         .flat_map(|x| (coord.y - radius..=coord.y + radius).map(move |y| (x, y)));
 
@@ -16,9 +16,9 @@ fn drawn(coord: CellCoord) -> Arc<DrawnCells> {
 fn drawn_cells_cover_the_ring() {
     let cells = drawn(CellCoord::new(-18, 0));
 
-    assert!(cells.contains(-22, -4));
-    assert!(cells.contains(-14, 4));
-    assert!(!cells.contains(-23, 0));
+    assert!(cells.contains(-21, -3));
+    assert!(cells.contains(-15, 3));
+    assert!(!cells.contains(-22, 0));
 }
 
 #[test]

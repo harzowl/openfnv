@@ -11,8 +11,8 @@ mod player;
 
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
-    CellCoord, CellLoaderPlugin, CellSpace, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE,
-    PluginLoadOrder,
+    CellCoord, CellLoaderPlugin, CellRingSettings, CellSpace, CellTarget, DEFAULT_CELL,
+    DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
 };
 pub use movement::{MoveIntent, MovementConfig};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
