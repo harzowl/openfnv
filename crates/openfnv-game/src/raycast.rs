@@ -1,4 +1,4 @@
-//! Ray tests shared by interaction and combat.
+//! View rays and box tests shared by interaction and combat.
 
 use bevy::prelude::{Component, GlobalTransform, Query, Vec3, With};
 use openfnv_engine::{CharacterCollider, FirstPersonCamera};
@@ -65,17 +65,18 @@ pub(crate) fn ray_bounds(
     max_distance: f32,
     transform: &GlobalTransform,
     bounds: &InteractionBounds,
-    padding: f32,
 ) -> Option<f32> {
     let inverse = transform.affine().inverse();
     let local_origin = inverse.transform_point3(origin);
     let local_direction = inverse.transform_vector3(direction);
-    let scale = transform.scale().abs().max_element().max(f32::EPSILON);
-    let pad = Vec3::splat(padding / scale);
-    let min = bounds.min - pad;
-    let max = bounds.max + pad;
 
-    ray_aabb(local_origin, local_direction, min, max, max_distance)
+    ray_aabb(
+        local_origin,
+        local_direction,
+        bounds.min,
+        bounds.max,
+        max_distance,
+    )
 }
 
 /// Returns the near hit distance of a ray against an axis-aligned box.
@@ -179,7 +180,6 @@ mod tests {
             10.0,
             &transform,
             &bounds,
-            0.0,
         );
 
         assert!(hit.is_some_and(|distance| (distance - 4.0).abs() < 0.01));
@@ -190,7 +190,6 @@ mod tests {
                 10.0,
                 &transform,
                 &bounds,
-                0.0,
             )
             .is_none()
         );
