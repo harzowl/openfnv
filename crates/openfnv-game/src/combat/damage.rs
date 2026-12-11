@@ -7,6 +7,12 @@ use tracing::warn;
 use crate::cell::{PluginLoadOrder, resolve_record};
 use crate::inventory::{Equipment, PlayerHealth};
 
+/// TEMPORARY: player level until progression lands in #400.
+const PLAYER_LEVEL: u32 = 1;
+
+/// Index of Endurance in the `NPC_` SPECIAL array.
+const SPECIAL_ENDURANCE: usize = 2;
+
 /// Player combat skills read from the player `NPC_` base.
 #[derive(Debug, Clone, Copy, Resource)]
 pub struct PlayerStats {
@@ -25,6 +31,9 @@ pub struct PlayerStats {
     /// Medicine skill.
     pub medicine: f32,
 
+    /// Player level.
+    pub level: u32,
+
     /// Whether the player base has been found.
     initialized: bool,
 }
@@ -37,6 +46,7 @@ impl Default for PlayerStats {
             melee: 0.0,
             unarmed: 0.0,
             medicine: 0.0,
+            level: PLAYER_LEVEL,
             initialized: false,
         }
     }
@@ -97,8 +107,14 @@ pub(super) fn init_player_stats(
     stats.melee = f32::from(npc.skills[6]);
     stats.unarmed = f32::from(npc.skills[13]);
     stats.medicine = f32::from(npc.skills[5]);
-    health.max = (npc.health as f32).max(1.0);
+    stats.level = PLAYER_LEVEL;
+    health.max = health_max(f32::from(npc.special[SPECIAL_ENDURANCE]), stats.level).max(1.0);
     health.current = health.max;
+}
+
+/// Returns the player's maximum health from Endurance and level.
+fn health_max(endurance: f32, level: u32) -> f32 {
+    100.0 + endurance * 20.0 + (level.saturating_sub(1) as f32) * 5.0
 }
 
 /// Resolves the equipped apparel's damage threshold and resistance.
@@ -165,6 +181,12 @@ mod tests {
         assert!((skill_multiplier(0.0) - 0.5).abs() < 0.001);
         assert!((skill_multiplier(25.0) - 0.75).abs() < 0.001);
         assert!((skill_multiplier(100.0) - 1.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn health_uses_endurance_and_level() {
+        assert!((health_max(5.0, 1) - 200.0).abs() < 0.001);
+        assert!((health_max(10.0, 30) - 445.0).abs() < 0.001);
     }
 
     #[test]

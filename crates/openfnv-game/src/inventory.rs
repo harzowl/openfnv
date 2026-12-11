@@ -1,15 +1,13 @@
 //! The first inventory panel, equipment and item use.
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::InventoryOverlay;
 use openfnv_formats::FormId;
 
+use crate::aid::{ActiveAidEffects, AidResult, apply_aid, tick_aid_effects};
 use crate::cell::{PluginLoadOrder, item_info};
 use crate::containers::{InventoryItem, InventoryKind, PlayerInventory};
-
-/// TEMPORARY: assumed health restored by one stimpak. Replace it with the
-/// `ALCH` restore-health effect in #368.
-const STIMPAK_HEAL: f32 = 25.0;
 
 /// TEMPORARY: debug self-damage from `K`. Remove with #118.
 const DEBUG_DAMAGE: f32 = 25.0;
@@ -26,8 +24,11 @@ const DEBUG_AMMO: FormId = FormId::from_raw(0x0000_4241);
 /// TEMPORARY: debug leather armor base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_ARMOR: FormId = FormId::from_raw(0x0002_0423);
 
-/// TEMPORARY: player health for the first item-use slice. Source the actor
-/// value in #368 instead of assuming `100/100`.
+/// TEMPORARY: debug Bighorner Steak base from `FalloutNV.esm`. Remove with #118.
+const DEBUG_STEAK: FormId = FormId::from_raw(0x0017_5AA8);
+
+/// Player health, initialised from the derived actor value when the player
+/// base loads.
 #[derive(Debug, Clone, Copy, Resource)]
 pub struct PlayerHealth {
     /// Current health.
@@ -40,8 +41,8 @@ pub struct PlayerHealth {
 impl Default for PlayerHealth {
     fn default() -> Self {
         Self {
-            current: 100.0,
-            max: 100.0,
+            current: 0.0,
+            max: 0.0,
         }
     }
 }
@@ -55,10 +56,10 @@ impl PlayerHealth {
         before - self.current
     }
 
-    /// Returns whether health has reached zero.
+    /// Returns whether health has reached zero after initialisation.
     #[must_use]
     pub fn is_dead(&self) -> bool {
-        self.current <= 0.0
+        self.max > 0.0 && self.current <= 0.0
     }
 }
 
@@ -84,24 +85,56 @@ struct InventoryNotice {
     text: Option<String>,
 }
 
+/// Resources used by one selected-item action.
+#[derive(SystemParam)]
+struct ItemUseInput<'w> {
+    /// The validated load order.
+    order: Option<Res<'w, PluginLoadOrder>>,
+
+    /// Player inventory.
+    inventory: ResMut<'w, PlayerInventory>,
+
+    /// Player health.
+    health: ResMut<'w, PlayerHealth>,
+
+    /// Equipped items.
+    equipment: ResMut<'w, Equipment>,
+
+    /// Timed aid effects.
+    active: ResMut<'w, ActiveAidEffects>,
+
+    /// Selected item index.
+    selection: Res<'w, InventorySelection>,
+
+    /// Last action message.
+    notice: ResMut<'w, InventoryNotice>,
+}
+
 /// Registers the inventory panel and item use.
 pub struct InventoryPlugin;
 
 impl Plugin for InventoryPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerHealth>()
+            .init_resource::<ActiveAidEffects>()
             .init_resource::<Equipment>()
             .init_resource::<InventorySelection>()
             .init_resource::<InventoryNotice>()
             .add_systems(
                 Update,
-                (give_debug_items, toggle, select, use_selected, sync_panel),
+                (
+                    give_debug_items,
+                    toggle,
+                    select,
+                    tick_aid_effects,
+                    use_selected,
+                    sync_panel,
+                ),
             );
     }
 }
 
-/// TEMPORARY: adds one stimpak stack and one pistol for UI testing. Remove
-/// with #118.
+/// TEMPORARY: adds the debug item set for UI testing. Remove with #118.
 fn give_debug_items(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     order: Option<Res<PluginLoadOrder>>,
@@ -120,6 +153,7 @@ fn give_debug_items(
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_PISTOL, 1);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_AMMO, 48);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_ARMOR, 1);
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_STEAK, 1);
     notice.text = Some("Debug items added".to_string());
 }
 
@@ -200,19 +234,15 @@ fn select(
 fn use_selected(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     panel: Option<Res<InventoryOverlay>>,
-    mut inventory: ResMut<PlayerInventory>,
-    mut health: ResMut<PlayerHealth>,
-    mut equipment: ResMut<Equipment>,
-    selection: Res<InventorySelection>,
-    mut notice: ResMut<InventoryNotice>,
+    mut input: ItemUseInput,
 ) {
     let Some(keys) = keys else {
         return;
     };
 
     if keys.just_pressed(KeyCode::KeyK) {
-        health.apply_damage(DEBUG_DAMAGE);
-        notice.text = Some(format!("Took {DEBUG_DAMAGE:.0} debug damage"));
+        input.health.apply_damage(DEBUG_DAMAGE);
+        input.notice.text = Some(format!("Took {DEBUG_DAMAGE:.0} debug damage"));
     }
 
     let Some(panel) = panel else {
@@ -223,27 +253,31 @@ fn use_selected(
         return;
     }
 
-    let Some(stack) = inventory.nth(selection.index).cloned() else {
-        notice.text = Some("No item selected".to_string());
+    let Some(stack) = input.inventory.nth(input.selection.index).cloned() else {
+        input.notice.text = Some("No item selected".to_string());
 
         return;
     };
 
     use_stack(
         stack,
-        &mut inventory,
-        &mut health,
-        &mut equipment,
-        &mut notice,
+        input.order.as_deref(),
+        &mut input.inventory,
+        &mut input.health,
+        &mut input.equipment,
+        &mut input.active,
+        &mut input.notice,
     );
 }
 
 /// Uses or equips one selected stack.
 fn use_stack(
     stack: InventoryItem,
+    order: Option<&PluginLoadOrder>,
     inventory: &mut PlayerInventory,
     health: &mut PlayerHealth,
     equipment: &mut Equipment,
+    active: &mut ActiveAidEffects,
     notice: &mut InventoryNotice,
 ) {
     match stack.kind {
@@ -269,12 +303,27 @@ fn use_stack(
             }
 
             inventory.consume_one(stack.item);
-            health.current = (health.current + STIMPAK_HEAL).min(health.max);
-            notice.text = Some(format!("Used {}", stack.label));
+
+            let result = apply_aid(order, stack.item, health, active);
+            notice.text = Some(aid_notice(&stack.label, result));
         }
         InventoryKind::Other => {
             notice.text = Some(format!("{} cannot be used", stack.label));
         }
+    }
+}
+
+/// Returns the notice for one used aid item.
+fn aid_notice(label: &str, result: AidResult) -> String {
+    if result.timed_seconds > 0.0 {
+        format!(
+            "Used {label} (+{:.0} over {:.0}s)",
+            result.restored, result.timed_seconds
+        )
+    } else if result.restored > 0.0 {
+        format!("Used {label} (+{:.0})", result.restored)
+    } else {
+        format!("Used {label}")
     }
 }
 
