@@ -71,6 +71,22 @@ impl ContainerResetState {
     }
 }
 
+/// What the player can do with one item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InventoryKind {
+    /// A weapon.
+    Weapon,
+
+    /// Apparel.
+    Apparel,
+
+    /// An aid item.
+    Aid,
+
+    /// Anything else.
+    Other,
+}
+
 /// One item stack in the player inventory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InventoryItem {
@@ -82,6 +98,9 @@ pub struct InventoryItem {
 
     /// The stack count.
     pub count: i32,
+
+    /// What the item is used for.
+    pub kind: InventoryKind,
 }
 
 /// Items the player currently carries.
@@ -109,6 +128,25 @@ impl PlayerInventory {
     /// Returns the distinct item stacks.
     pub fn stacks(&self) -> impl Iterator<Item = &InventoryItem> {
         self.items.values()
+    }
+
+    /// Returns the item at one display index.
+    #[must_use]
+    pub fn nth(&self, index: usize) -> Option<&InventoryItem> {
+        self.items.values().nth(index)
+    }
+
+    /// Consumes one unit of an item.
+    pub fn consume_one(&mut self, item: FormId) {
+        let Some(stack) = self.items.get_mut(&item) else {
+            return;
+        };
+
+        stack.count -= 1;
+
+        if stack.count <= 0 {
+            self.items.remove(&item);
+        }
     }
 }
 
@@ -229,6 +267,7 @@ mod tests {
             item: FormId::from_raw(id),
             label: format!("item-{id}"),
             count,
+            kind: InventoryKind::Other,
         }
     }
 
@@ -256,6 +295,18 @@ mod tests {
         reset.save(id, Vec::new(), true, 10.0, true);
 
         assert!(reset.take(id, 10_000.0).is_some());
+    }
+
+    #[test]
+    fn inventory_consumes_one_unit_and_drops_empty_stacks() {
+        let mut inventory = PlayerInventory::default();
+        inventory.add(item(1, 2));
+
+        inventory.consume_one(FormId::from_raw(1));
+        assert_eq!(inventory.nth(0).map(|item| item.count), Some(1));
+
+        inventory.consume_one(FormId::from_raw(1));
+        assert!(inventory.nth(0).is_none());
     }
 
     #[test]
