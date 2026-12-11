@@ -99,6 +99,9 @@ impl Signature {
     /// A creature record.
     pub const CREA: Self = Self::new(*b"CREA");
 
+    /// A non-player character record.
+    pub const NPC_: Self = Self::new(*b"NPC_");
+
     /// A placed actor reference.
     pub const ACHR: Self = Self::new(*b"ACHR");
 
@@ -131,6 +134,9 @@ impl Signature {
 
     /// A leveled-list entry.
     pub const LVLO: Self = Self::new(*b"LVLO");
+
+    /// A form-list entry.
+    pub const LNAM: Self = Self::new(*b"LNAM");
 
     /// Secondary ammunition data.
     pub const DAT2: Self = Self::new(*b"DAT2");

@@ -61,6 +61,9 @@ fn retail_10mm_pistol_has_its_recorded_damage_and_range() {
     assert_eq!(weapon.full_name.as_deref(), Some("10mm Pistol"));
     assert_eq!(weapon.weight, Some(3.0));
     assert_eq!(weapon.base_damage, 22);
+    assert_eq!(weapon.clip_size, 12);
+    assert_eq!(weapon.ammo, Some(FormId::from_raw(0x0015_37E6)));
+    assert_eq!(weapon.skill, Some(41));
     assert_eq!(weapon.min_range, Some(256.0));
     assert_eq!(weapon.max_range, Some(768.0));
 }
@@ -129,6 +132,44 @@ fn retail_misc_item_has_its_full_name_and_weight() {
         Some("Empty Sunset Sarsaparilla Bottle")
     );
     assert_eq!(model_record.weight, Some(1.0));
+}
+
+#[test]
+fn retail_leather_armor_has_its_threshold() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0002_0423))
+        .expect("record lookup succeeds")
+        .expect("leather armor exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected an ARMO model record");
+    };
+
+    assert_eq!(model_record.full_name.as_deref(), Some("Leather Armor"));
+    assert_eq!(model_record.damage_threshold, Some(6.0));
+    assert_eq!(model_record.damage_resistance, Some(0.0));
+}
+
+#[test]
+fn retail_player_npc_has_its_skills() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0000_0007))
+        .expect("record lookup succeeds")
+        .expect("player NPC_ exists");
+    let Record::Npc { npc } = record else {
+        panic!("expected an NPC_ record");
+    };
+
+    assert_eq!(npc.editor_id.as_deref(), Some("Player"));
+    assert_eq!(npc.health, 100);
+    assert_eq!(npc.skills[2], 12);
+    assert_eq!(npc.skills[5], 14);
+    assert_eq!(npc.skills[9], 25);
 }
 
 #[test]

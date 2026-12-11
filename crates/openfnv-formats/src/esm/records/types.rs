@@ -397,6 +397,12 @@ pub struct ModelRecord {
 
     /// Unit weight from the base data, when present.
     pub weight: Option<f32>,
+
+    /// Damage threshold from `ARMO` `DNAM`.
+    pub damage_threshold: Option<f32>,
+
+    /// Damage resistance from `ARMO` `DNAM`, as a fraction.
+    pub damage_resistance: Option<f32>,
 }
 
 /// Returns the unit weight from an item base's data subrecord.
