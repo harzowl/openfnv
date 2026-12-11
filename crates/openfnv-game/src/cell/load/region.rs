@@ -1,5 +1,6 @@
 //! Region containment, weights and weather overrides.
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{CellOverlay, SkyWeather};
 use openfnv_formats::FormId;
@@ -9,6 +10,8 @@ use openfnv_formats::esm::{
 };
 
 use super::super::PluginLoadOrder;
+use super::super::target::CellSpace;
+use super::state::CellRingState;
 use super::weather;
 use crate::Player;
 
@@ -149,19 +152,44 @@ impl Default for RegionState {
     }
 }
 
-/// Samples the player's region and applies its weather override.
-pub(super) fn update(
-    time: Res<Time>,
-    order: Option<Res<PluginLoadOrder>>,
-    catalog: Res<RegionCatalog>,
-    mut state: ResMut<RegionState>,
-    mut sky: ResMut<SkyWeather>,
-    mut overlay: Option<ResMut<CellOverlay>>,
-    players: Query<&Player>,
-) {
-    state.timer.tick(time.delta());
+/// Region resources shared by the sampler.
+#[derive(SystemParam)]
+pub(super) struct RegionRuntime<'w> {
+    /// Frame time.
+    time: Res<'w, Time>,
 
-    if !state.timer.just_finished() {
+    /// The validated load order.
+    order: Option<Res<'w, PluginLoadOrder>>,
+
+    /// Regions for the active worldspace.
+    catalog: Res<'w, RegionCatalog>,
+
+    /// Active region state.
+    state: ResMut<'w, RegionState>,
+
+    /// Render sky.
+    sky: ResMut<'w, SkyWeather>,
+
+    /// Debug overlay.
+    overlay: Option<ResMut<'w, CellOverlay>>,
+
+    /// Loaded cell space.
+    ring: Option<Res<'w, CellRingState>>,
+}
+
+/// Samples the player's region and applies its weather override.
+pub(super) fn update(mut runtime: RegionRuntime, players: Query<&Player>) {
+    runtime.state.timer.tick(runtime.time.delta());
+
+    if !runtime.state.timer.just_finished() {
+        return;
+    }
+
+    if skip_interior(
+        runtime.ring.as_deref(),
+        &mut runtime.state,
+        &mut runtime.overlay,
+    ) {
         return;
     }
 
@@ -173,16 +201,17 @@ pub(super) fn update(
         x: player.position.x,
         y: -player.position.z,
     };
-    state.label = catalog
+    runtime.state.label = runtime
+        .catalog
         .sample(point)
         .and_then(|(region, _)| region.editor_id.as_ref())
         .map(|editor_id| editor_id.as_str().to_string());
 
-    if let Some(overlay) = overlay.as_mut() {
-        overlay.region.clone_from(&state.label);
+    if let Some(overlay) = runtime.overlay.as_mut() {
+        overlay.region.clone_from(&runtime.state.label);
     }
 
-    let Some(order) = order.as_deref() else {
+    let Some(order) = runtime.order.as_deref() else {
         return;
     };
     let Some(plugin) = order.order.plugins().first() else {
@@ -192,11 +221,37 @@ pub(super) fn update(
     request_weather(
         order.order.as_ref(),
         plugin,
-        &catalog,
-        &mut state,
-        &mut sky,
+        &runtime.catalog,
+        &mut runtime.state,
+        &mut runtime.sky,
         point,
     );
+}
+
+/// Clears region state when the player is in an interior cell.
+fn skip_interior(
+    ring: Option<&CellRingState>,
+    state: &mut RegionState,
+    overlay: &mut Option<ResMut<CellOverlay>>,
+) -> bool {
+    if !ring
+        .and_then(|ring| ring.space)
+        .is_some_and(CellSpace::is_interior)
+    {
+        return false;
+    }
+
+    state.label = None;
+    state.applied_weather = None;
+    state.base_applied = true;
+
+    if let Some(overlay) = overlay.as_mut()
+        && overlay.region.is_some()
+    {
+        overlay.region = None;
+    }
+
+    true
 }
 
 /// Requests the winning region weather, or restores the worldspace weather.
@@ -285,6 +340,36 @@ mod tests {
                 }],
             },
         }
+    }
+
+    #[test]
+    fn interior_clears_the_region_label() {
+        let ring = CellRingState {
+            space: Some(CellSpace::Interior),
+            ..Default::default()
+        };
+        let mut state = RegionState {
+            label: Some("StripImposterBlackMountain".to_string()),
+            ..Default::default()
+        };
+        let mut overlay = None;
+
+        assert!(skip_interior(Some(&ring), &mut state, &mut overlay));
+        assert!(state.label.is_none());
+    }
+
+    #[test]
+    fn exterior_keeps_the_region_label() {
+        let ring = CellRingState {
+            space: Some(CellSpace::Exterior {
+                coord: crate::CellCoord::new(0, 0),
+            }),
+            ..Default::default()
+        };
+        let mut state = RegionState::default();
+        let mut overlay = None;
+
+        assert!(!skip_interior(Some(&ring), &mut state, &mut overlay));
     }
 
     #[test]
