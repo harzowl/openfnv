@@ -375,6 +375,7 @@ fn unload_cell(
 
     commands.entity(cell.root).insert(CellLeaving {
         coord,
+        never_reset: cell.never_reset,
         terrain_materials: cell.terrain_materials,
         terrain_weights: cell.terrain_weights,
     });

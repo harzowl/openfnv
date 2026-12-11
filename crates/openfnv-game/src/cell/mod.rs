@@ -1,6 +1,7 @@
 //! Loading the configured exterior cell and placing the player in it.
 
 mod load;
+mod located;
 mod query;
 mod spawn_point;
 mod static_models;

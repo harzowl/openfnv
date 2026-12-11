@@ -165,7 +165,7 @@ Attaching a cell first handles expired references, then attaches the rest. `[dec
 
 `iHoursToRespawnCell` defaults to 72 game hours, and the GECK states that this setting controls zone respawn. `[documented: GECK, SetZoneRespawns; GECK, INI Settings]` **Hypothesis.** The same setting gates both the reference reset and the purge of the save's form-change records for that cell, because both comparisons use the same value in the decompilation. If true, a cell visited after 72 hours loses both its respawned contents and any player-caused changes that were not permanent.
 
-**Implemented slice.** A detached cell stores every temporary container's remaining stacks and the absolute game hour of detach. Attaching restores that state while less than 72 game hours have passed; at 72 or more it drops the saved state and uses the plugin baseline. This covers the container reset only. The `iHoursToRespawnCell` GMST is hardcoded at 72, encounter-zone Never Resets is not parsed yet, and other changed references are not reset.
+**Implemented slice.** A detached cell stores every temporary container's remaining stacks and the absolute game hour of detach. Attaching restores that state while less than 72 game hours have passed; at 72 or more it drops the saved state and uses the plugin baseline. This covers the container reset only. Encounter-zone `Never Resets` is parsed from the cell's `XEZN` and keeps the saved container state indefinitely. The `iHoursToRespawnCell` GMST is still hardcoded at 72, and other changed references are not reset.
 
 ### Encounter zones
 
