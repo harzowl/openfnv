@@ -4,9 +4,11 @@ mod combat;
 mod container;
 mod encounter_zone;
 mod fields;
+mod form_list;
 mod leveled;
 mod map_marker;
 mod model_base;
+mod npc;
 mod parse;
 mod region;
 mod region_shape;
@@ -24,7 +26,9 @@ use parse::RecordData;
 pub use combat::*;
 pub use container::*;
 pub use encounter_zone::*;
+pub use form_list::*;
 pub use leveled::*;
+pub use npc::*;
 pub use region::*;
 pub use region_shape::*;
 pub use types::*;
@@ -56,6 +60,12 @@ pub enum Record {
     Creature {
         /// The parsed creature.
         creature: Creature,
+    },
+
+    /// An `NPC_` non-player character.
+    Npc {
+        /// The parsed actor base.
+        npc: Npc,
     },
 
     /// An `LVLI` leveled item list.
@@ -104,6 +114,12 @@ pub enum Record {
     Model {
         /// The parsed model record.
         model_record: ModelRecord,
+    },
+
+    /// An `FLST` form-ID list.
+    FormList {
+        /// The parsed list.
+        form_list: FormList,
     },
 
     /// An `MSTT` movable static.
@@ -244,6 +260,10 @@ pub(super) fn parse(
 /// Parses the weather and global records after the main record set.
 fn parse_extra(signature: Signature, data: RecordData<'_>) -> Result<Option<Record>> {
     let record = match signature {
+        Signature::NPC_ => Record::Npc { npc: data.npc()? },
+        Signature::FLST => Record::FormList {
+            form_list: data.form_list()?,
+        },
         Signature::LVLI => Record::LeveledItem {
             leveled_item: data.leveled_item()?,
         },

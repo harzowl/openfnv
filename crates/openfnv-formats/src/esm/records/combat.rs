@@ -32,6 +32,15 @@ pub struct Weapon {
     /// Base damage per shot from `DATA`.
     pub base_damage: i16,
 
+    /// Magazine capacity from `DATA`.
+    pub clip_size: u8,
+
+    /// Ammo base from `NAM0`.
+    pub ammo: Option<FormId>,
+
+    /// Skill actor value from `DNAM`.
+    pub skill: Option<i32>,
+
     /// Minimum effective range from `DNAM`, in game units.
     pub min_range: Option<f32>,
 
@@ -99,9 +108,22 @@ impl RecordData<'_> {
             .filter(|field| field.data.len() >= 12)
             .map(|field| field.f32_at(8))
             .transpose()?;
+        let clip_size = data
+            .filter(|field| field.data.len() >= 15)
+            .map(|field| field.u8_at(14))
+            .transpose()?
+            .unwrap_or(0);
+        let skill = dnam
+            .filter(|field| field.data.len() >= 108)
+            .map(|field| field.i32_at(104))
+            .transpose()?;
+        let ammo = self.fields.form_id(Signature::NAM0)?;
 
         Ok(Weapon {
             base_damage,
+            clip_size,
+            ammo,
+            skill,
             min_range,
             max_range,
             form_id: self.form_id,
