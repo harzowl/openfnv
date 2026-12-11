@@ -6,6 +6,7 @@ use openfnv_engine::{CellOverlay, CharacterCollider, FirstPersonCamera, GamePhys
 use openfnv_formats::esm::{Record, Weapon};
 use tracing::warn;
 
+use crate::ActorAnchor;
 use crate::PlayerSet;
 use crate::cell::{ModelSpawner, PluginLoadOrder, resolve_record};
 use crate::inventory::{Equipment, PlayerHealth};
@@ -15,15 +16,19 @@ use crate::raycast::{camera_ray, ray_sphere};
 
 mod actor;
 
-use actor::{HostileActor, face, find_creature, ground_height, spawn_actor};
+use actor::{HostileActor, attach_actor, face, find_creature, ground_height, spawn_actor};
 
 /// TEMPORARY: assumed gecko attack interval in seconds. Replace it with the
 /// attack animation timing in #373.
 const GECKO_ATTACK_INTERVAL: f32 = 1.0;
 
 /// TEMPORARY: debug gecko spawn distance in game units. Remove it with the
-/// placed-actor loader in #374.
+/// debug scaffolding in #118.
 const DEBUG_GECKO_SPAWN_DISTANCE: f32 = 150.0;
+
+/// TEMPORARY: distance at which placed actors start pursuing. Replace it with
+/// package and detection state in #373.
+const ACTOR_ACTIVATION_RANGE: f32 = 2_000.0;
 
 /// The standard gecko creature template in the base master.
 const DEBUG_GECKO_EDITOR_ID: &str = "VCrTier2GeckoMedNR";
@@ -73,10 +78,38 @@ impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (spawn_debug_gecko, player_attack, gecko_ai)
+            (
+                spawn_placed_actors,
+                spawn_debug_gecko,
+                player_attack,
+                gecko_ai,
+            )
                 .chain()
                 .after(PlayerSet::Camera),
         );
+    }
+}
+
+/// Attaches combat state to placed creature anchors added by the cell loader.
+fn spawn_placed_actors(
+    mut commands: Commands,
+    mut spawner: ModelSpawner,
+    movement: Res<MovementConfig>,
+    mut anchors: Query<(Entity, &ActorAnchor, &mut Transform), Added<ActorAnchor>>,
+) {
+    for (entity, anchor, mut transform) in &mut anchors {
+        if !attach_actor(
+            &mut commands,
+            &mut spawner,
+            &anchor.creature,
+            &movement,
+            entity,
+            &mut transform,
+        ) {
+            warn!(reference = ?anchor.reference, "placed actor could not be attached");
+        }
+
+        commands.entity(entity).remove::<ActorAnchor>();
     }
 }
 
@@ -163,6 +196,10 @@ fn gecko_ai(
         // The record's reach starts at the actor origin. Add the target capsule
         // radius so the hit lands on the body surface rather than its centre.
         let attack_distance = actor.attack_reach + movement.capsule_radius;
+
+        if distance > ACTOR_ACTIVATION_RANGE {
+            continue;
+        }
 
         if distance <= attack_distance {
             face(&mut transform, horizontal);

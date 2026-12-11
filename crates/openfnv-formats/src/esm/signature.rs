@@ -99,6 +99,12 @@ impl Signature {
     /// A creature record.
     pub const CREA: Self = Self::new(*b"CREA");
 
+    /// A placed actor reference.
+    pub const ACHR: Self = Self::new(*b"ACHR");
+
+    /// A placed creature reference.
+    pub const ACRE: Self = Self::new(*b"ACRE");
+
     /// An actor configuration subrecord.
     pub const ACBS: Self = Self::new(*b"ACBS");
 
