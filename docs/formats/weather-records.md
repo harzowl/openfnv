@@ -75,8 +75,14 @@ volatility, and packed moon bits with the phase length. The default bytes are
 
 A weather entry is eligible when its chance is positive and its optional global
 is non-zero. The first eligible entry is the deterministic pick for the current
-world streaming slice. Chance weighting, hourly weather changes and the
-transition blend are later work.
+world streaming slice. Chance weighting and hourly weather changes are later
+work.
+
+A weather change blends from the previous weather to the new one. `DATA[3]` is
+the transition delta: the duration is `fWeatherTransMin + (fWeatherTransMax -
+fWeatherTransMin) * delta / 255` game hours. The shipped defaults are `0.01`
+and `0.25`, and New Vegas weathers store `255`, so a change takes 15 game
+minutes. Sky colours and both fog distance pairs blend by the elapsed fraction.
 
 ## `GLOB`
 

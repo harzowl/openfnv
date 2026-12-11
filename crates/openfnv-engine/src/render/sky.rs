@@ -21,6 +21,8 @@ use bevy::shader::{Shader, ShaderRef};
 use core::marker::PhantomData;
 use openfnv_formats::esm::{WeatherColor, WeatherTime};
 
+pub use super::sky_transition::WeatherSnapshot;
+
 /// The compiled sky shader.
 pub(super) const SKY_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     Uuid::from_u128(0x5B1D_5C12_9A31_4F00_8C2E_7D44_A1B3_6C90),
@@ -90,9 +92,9 @@ impl SkyPalette {
     }
 }
 
-/// Weather palettes and fog ranges for the loaded worldspace.
-#[derive(Debug, Clone, Resource)]
-pub struct SkyWeather {
+/// Sky colours and fog distances for one weather.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SkyValues {
     /// One palette per [`WeatherTime`] slot.
     pub palettes: [SkyPalette; 6],
 
@@ -101,6 +103,23 @@ pub struct SkyWeather {
 
     /// Night fog near and far distances.
     pub fog_night: (f32, f32),
+}
+
+impl Default for SkyValues {
+    fn default() -> Self {
+        Self {
+            palettes: [SkyPalette::neutral(); 6],
+            fog_day: (3000.0, 6000.0),
+            fog_night: (1500.0, 4000.0),
+        }
+    }
+}
+
+/// Weather palettes and fog ranges for the loaded worldspace.
+#[derive(Debug, Clone, Resource)]
+pub struct SkyWeather {
+    /// The current sky values.
+    pub values: SkyValues,
 
     /// The active time-of-day slot.
     pub time: WeatherTime,
@@ -113,18 +132,20 @@ pub struct SkyWeather {
 
     /// The climate Editor ID for the overlay and logs.
     pub climate: Option<String>,
+
+    /// The active weather crossfade, if one is running.
+    pub(super) transition: Option<super::sky_transition::WeatherTransition>,
 }
 
 impl Default for SkyWeather {
     fn default() -> Self {
         Self {
-            palettes: [SkyPalette::neutral(); 6],
-            fog_day: (3000.0, 6000.0),
-            fog_night: (1500.0, 4000.0),
+            values: SkyValues::default(),
             time: WeatherTime::Day,
             hour: 9.0,
             label: None,
             climate: None,
+            transition: None,
         }
     }
 }
@@ -133,16 +154,16 @@ impl SkyWeather {
     /// Returns the active palette.
     #[must_use]
     pub fn palette(&self) -> SkyPalette {
-        self.palettes[self.time.index()]
+        self.values.palettes[self.time.index()]
     }
 
     /// Returns the active fog near and far distances.
     #[must_use]
     pub fn fog_range(&self) -> (f32, f32) {
         if self.time.is_night() {
-            self.fog_night
+            self.values.fog_night
         } else {
-            self.fog_day
+            self.values.fog_day
         }
     }
 }
@@ -376,7 +397,10 @@ mod tests {
         let weather = SkyWeather {
             time: WeatherTime::Night,
             hour: 22.0,
-            fog_night: (5.0, 900.0),
+            values: SkyValues {
+                fog_night: (5.0, 900.0),
+                ..Default::default()
+            },
             ..Default::default()
         };
 
