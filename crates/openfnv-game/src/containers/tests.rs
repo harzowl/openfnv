@@ -9,6 +9,26 @@ fn item(id: u32, count: i32) -> InventoryItem {
         count,
         kind: InventoryKind::Other,
         weight: 0.0,
+        instance: None,
+        weapon: None,
+    }
+}
+
+fn weapon(id: u32, instance: Option<u64>) -> InventoryItem {
+    InventoryItem {
+        item: FormId::from_raw(id),
+        label: "weapon".to_string(),
+        count: 1,
+        kind: InventoryKind::Weapon,
+        weight: 10.0,
+        instance,
+        weapon: Some(WeaponState {
+            condition: 0.75,
+            ammo: Some(FormId::from_raw(2)),
+            magazine: 4,
+            capacity: 12,
+            mods: [None; 3],
+        }),
     }
 }
 
@@ -59,6 +79,33 @@ fn inventory_merges_stacks_and_counts() {
 
     assert_eq!(inventory.total(), 6);
     assert_eq!(inventory.stacks().count(), 2);
+}
+
+#[test]
+fn weapons_keep_separate_instances() {
+    let mut inventory = PlayerInventory::default();
+    inventory.add(weapon(1, None));
+    inventory.add(weapon(1, None));
+
+    let ids: Vec<u64> = inventory
+        .stacks()
+        .filter_map(|item| item.instance)
+        .collect();
+
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    assert_eq!(inventory.stacks().count(), 2);
+}
+
+#[test]
+fn weapon_instances_survive_restore() {
+    let item = weapon(1, Some(42));
+    let mut inventory = PlayerInventory::default();
+    inventory.restore(vec![item.clone()]);
+
+    let restored = inventory.weapon(42).expect("instance restored");
+
+    assert_eq!(restored.weapon, item.weapon);
 }
 
 #[test]

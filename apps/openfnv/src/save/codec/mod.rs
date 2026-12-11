@@ -15,7 +15,7 @@ const MAGIC: &[u8; 8] = b"OPENFNV\0";
 /// Wire-format version.
 ///
 /// Additive fields do not change this. A breaking field change does.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// Length of the magic and version header.
 const HEADER_LEN: usize = MAGIC.len() + 4;
@@ -145,6 +145,7 @@ mod tests {
     use openfnv_formats::FormId;
     use openfnv_game::{
         ActiveAidEffect, ActorSnapshot, CellCoord, MapSnapshot, PlayerAmmo, SeenSnapshot,
+        WeaponState,
     };
 
     use super::super::state::*;
@@ -154,21 +155,39 @@ mod tests {
         SavedItem {
             item: FormId::from_raw(form_id),
             count: 1,
+            instance: None,
+            weapon: None,
+        }
+    }
+
+    fn weapon() -> SavedItem {
+        SavedItem {
+            item: FormId::from_raw(9),
+            count: 1,
+            instance: Some(9),
+            weapon: Some(WeaponState {
+                condition: 0.8,
+                ammo: Some(FormId::from_raw(10)),
+                magazine: 3,
+                capacity: 12,
+                mods: [None; 3],
+            }),
         }
     }
 
     fn equipment() -> EquipmentSave {
         EquipmentSave {
-            weapon: Some(FormId::from_raw(9)),
+            weapon: Some(9),
             apparel: None,
         }
     }
 
     fn ammo() -> PlayerAmmo {
         PlayerAmmo {
-            weapon: Some(FormId::from_raw(9)),
-            ammo: Some(FormId::from_raw(10)),
-            magazine: 7,
+            instance: Some(9),
+            weapon: Some(FormId::from_raw(8)),
+            ammo: Some(FormId::from_raw(11)),
+            magazine: 3,
             capacity: 12,
         }
     }
@@ -242,7 +261,7 @@ mod tests {
                 current: 75.0,
                 max: 100.0,
             },
-            inventory: vec![item(7)],
+            inventory: vec![item(7), weapon()],
             equipment: equipment(),
             ammo: ammo(),
             aid: aid(),

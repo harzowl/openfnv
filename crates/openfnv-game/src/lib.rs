@@ -33,7 +33,7 @@ pub use cell::{
 pub use combat::{CombatPlugin, HostileActor, PlayerAmmo};
 pub use containers::{
     ContainerEntity, ContainerPlugin, ContainerResetState, DebugResetSettings, DetachedContainer,
-    InventoryItem, InventoryKind, PlayerInventory,
+    InventoryItem, InventoryKind, PlayerInventory, WeaponState,
 };
 pub use inventory::{Equipment, InventoryPlugin, PlayerHealth};
 pub use map::{MapMarkerAnchor, MapPlugin, MapSnapshot, MapState, SeenSnapshot};

@@ -21,6 +21,8 @@ fn item(label: &str, count: i32) -> InventoryItem {
         count,
         kind: InventoryKind::Other,
         weight: 0.0,
+        instance: None,
+        weapon: None,
     }
 }
 

@@ -3,11 +3,11 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::FirstPersonCamera;
-use openfnv_formats::FormId;
 use tracing::warn;
 
 use super::equipped_weapon;
 use crate::cell::{ModelSpawner, PluginLoadOrder};
+use crate::containers::PlayerInventory;
 use crate::inventory::Equipment;
 
 /// TEMPORARY: provisional first-person weapon placement in camera space.
@@ -31,6 +31,9 @@ pub(super) struct ViewmodelInput<'w, 's> {
     /// Equipped items.
     equipment: Res<'w, Equipment>,
 
+    /// Player inventory.
+    inventory: Res<'w, PlayerInventory>,
+
     /// The render shell camera.
     cameras: Query<'w, 's, Entity, With<FirstPersonCamera>>,
 
@@ -44,10 +47,10 @@ pub(super) fn sync_viewmodel(
     mut commands: Commands,
     mut spawner: ModelSpawner,
     input: ViewmodelInput,
-    mut equipped: Local<Option<FormId>>,
+    mut equipped: Local<Option<u64>>,
 ) {
     let spawned = !input.existing.is_empty();
-    let weapon = equipped_weapon(input.order.as_deref(), &input.equipment);
+    let weapon = equipped_weapon(input.order.as_deref(), &input.equipment, &input.inventory);
 
     if *equipped == input.equipment.weapon && spawned == input.equipment.weapon.is_some() {
         return;

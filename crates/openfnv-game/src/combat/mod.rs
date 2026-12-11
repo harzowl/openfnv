@@ -182,7 +182,7 @@ fn player_attack(
         return;
     }
 
-    let Some(weapon) = equipped_weapon(input.order.as_deref(), &input.equipment)
+    let Some(weapon) = equipped_weapon(input.order.as_deref(), &input.equipment, &input.inventory)
         .filter(|weapon| weapon.base_damage > 0)
     else {
         return;
@@ -277,8 +277,12 @@ fn hit_target(
 pub(super) fn equipped_weapon(
     order: Option<&PluginLoadOrder>,
     equipment: &Equipment,
+    inventory: &PlayerInventory,
 ) -> Option<Weapon> {
-    resolve_weapon(order?, equipment.weapon?)
+    let instance = equipment.weapon?;
+    let item = inventory.weapon(instance)?;
+
+    resolve_weapon(order?, item.item)
 }
 
 /// Resolves one weapon base by FormID.
