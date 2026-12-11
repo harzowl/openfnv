@@ -142,12 +142,8 @@ impl SkyWeather {
 /// The original reads the game clock directly. Pausing, sleep/wait and
 /// timescale overrides are tracked by #337.
 pub(super) fn advance(time: Res<Time>, mut weather: ResMut<SkyWeather>) {
-    if !weather.is_transitioning() {
-        return;
-    }
-
     let delta_hours = time.delta_secs() * weather.timescale / 3600.0;
-    weather.advance(delta_hours);
+    weather.tick(delta_hours);
 }
 
 /// Blends two weather snapshots.
@@ -165,7 +161,7 @@ fn blend_snapshots(from: &WeatherSnapshot, to: &WeatherSnapshot, t: f32) -> Weat
 }
 
 /// Blends one palette.
-fn blend_palette(from: SkyPalette, to: SkyPalette, t: f32) -> SkyPalette {
+pub(super) fn blend_palette(from: SkyPalette, to: SkyPalette, t: f32) -> SkyPalette {
     SkyPalette {
         sky_upper: blend_color(from.sky_upper, to.sky_upper, t),
         sky_lower: blend_color(from.sky_lower, to.sky_lower, t),

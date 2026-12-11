@@ -11,6 +11,7 @@ mod controls;
 mod overlay;
 mod screenshot;
 mod sky;
+mod sky_time;
 mod sky_transition;
 mod vsync;
 use screenshot::screenshot_on_f12;
