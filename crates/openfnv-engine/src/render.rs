@@ -163,6 +163,16 @@ pub struct ContainerOverlay {
     pub lines: Vec<String>,
 }
 
+/// The name of the loose item under the crosshair.
+#[derive(Debug, Clone, Default, Resource)]
+pub struct ItemHoverOverlay {
+    /// Whether the label should be drawn.
+    pub visible: bool,
+
+    /// Item name to draw.
+    pub label: String,
+}
+
 /// Debug views that can be toggled at runtime.
 #[derive(Debug, Clone, Copy, Resource)]
 pub struct DebugToggles {
@@ -220,6 +230,7 @@ impl Plugin for RenderShellPlugin {
             .init_resource::<CellOverlay>()
             .init_resource::<InventoryOverlay>()
             .init_resource::<ContainerOverlay>()
+            .init_resource::<ItemHoverOverlay>()
             .init_resource::<CrosshairState>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
@@ -230,6 +241,7 @@ impl Plugin for RenderShellPlugin {
                     overlay::spawn,
                     panels::spawn_inventory,
                     panels::spawn_container,
+                    panels::spawn_hover,
                     panels::spawn_crosshair,
                     controls::spawn_controls,
                 ),
@@ -248,6 +260,7 @@ impl Plugin for RenderShellPlugin {
                     overlay::refresh,
                     panels::sync_inventory,
                     panels::sync_container,
+                    panels::sync_hover,
                     panels::sync_crosshair,
                     apply_shadows,
                     screenshot_on_f12,
