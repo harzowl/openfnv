@@ -41,6 +41,9 @@ pub struct RuntimeConfig {
     /// The exterior cell to load.
     pub target: CellTarget,
 
+    /// Debug: treat every cell as a never-reset zone.
+    pub debug_never_reset: bool,
+
     /// Resolved OpenFNV settings.
     pub settings: SettingsConfig,
 
@@ -77,6 +80,9 @@ struct DebugConfig {
 
     #[serde(default)]
     target: TargetConfig,
+
+    #[serde(default)]
+    never_reset: bool,
 }
 
 /// The optional `[debug.target]` table in `openfnv.toml`.
@@ -192,6 +198,7 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
     } else {
         CellTarget::default()
     };
+    let debug_never_reset = file.debug.enable && file.debug.never_reset;
     let settings = file.settings;
     let settings_warnings = settings.warnings();
     let (data_dir, data_source) = pick(
@@ -213,6 +220,7 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
         game_data_dir,
         game_data_source,
         target,
+        debug_never_reset,
         settings,
         settings_source: if settings_loaded {
             ConfigSource::File

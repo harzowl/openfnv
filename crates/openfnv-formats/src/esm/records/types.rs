@@ -136,6 +136,9 @@ pub struct Cell {
 
     /// The water type from `XCWT`.
     pub water_type: Option<FormId>,
+
+    /// The encounter zone from `XEZN`.
+    pub encounter_zone: Option<FormId>,
 }
 
 impl Cell {

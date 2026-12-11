@@ -98,6 +98,7 @@ fn interior_water_needs_the_has_water_flag() {
         has_water: false,
         water_height: Some(100.0),
         water_type: None,
+        encounter_zone: None,
         hidden_quadrants: 0,
     };
 

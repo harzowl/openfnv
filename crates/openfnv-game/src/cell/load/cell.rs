@@ -98,6 +98,9 @@ pub(super) struct SpawningCell {
     /// Editor ID for the overlay.
     pub(super) editor_id: Option<String>,
 
+    /// Whether the cell's encounter zone vetoes resets.
+    pub(super) never_reset: bool,
+
     /// Records still to visit.
     records: Arc<[RecordInfo]>,
 
@@ -197,6 +200,7 @@ impl SpawningCell {
             terrain_materials: self.terrain_materials,
             terrain_weights: self.terrain_weights,
             editor_id: self.editor_id,
+            never_reset: self.never_reset,
         };
 
         (self.counts, loaded)
@@ -275,7 +279,6 @@ pub(super) fn prepare_cell(
         assets,
         root,
     );
-
     super::water::spawn(
         commands,
         assets,
@@ -296,6 +299,7 @@ pub(super) fn prepare_cell(
         terrain_materials: prepared.materials,
         terrain_weights: prepared.weights,
         editor_id: cell.editor_id.clone(),
+        never_reset: cell_never_reset(sources, cell),
         records,
         next: 0,
         counts: CellCounts::default(),
@@ -303,6 +307,23 @@ pub(super) fn prepare_cell(
     };
 
     (prepared.terrain, pending)
+}
+
+/// Returns whether the cell's encounter zone vetoes resets.
+fn cell_never_reset(sources: &LoadSources<'_>, cell: &query::LocatedCell) -> bool {
+    let Some(zone) = cell.encounter_zone else {
+        return false;
+    };
+    let Some((plugin, id)) = query::resolve_record(sources.order, sources.plugin, zone) else {
+        return false;
+    };
+
+    match plugin.record(id) {
+        Ok(Some(openfnv_formats::esm::Record::EncounterZone { encounter_zone })) => {
+            encounter_zone.never_resets()
+        }
+        _ => false,
+    }
 }
 
 /// Inputs for preparing one cell's terrain.

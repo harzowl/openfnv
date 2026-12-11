@@ -201,6 +201,12 @@ impl Signature {
     /// A record icon or texture path.
     pub const ICON: Self = Self::new(*b"ICON");
 
+    /// An encounter-zone record.
+    pub const ECZN: Self = Self::new(*b"ECZN");
+
+    /// A cell or reference encounter-zone link.
+    pub const XEZN: Self = Self::new(*b"XEZN");
+
     /// A container item entry.
     pub const CNTO: Self = Self::new(*b"CNTO");
 

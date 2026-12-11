@@ -24,6 +24,16 @@ struct SavedContainer {
 
     /// Game hour when the owning cell detached.
     detached_at: f64,
+
+    /// Whether the owning zone vetoes resets.
+    never_reset: bool,
+}
+
+/// Debug switches for reset testing.
+#[derive(Debug, Clone, Copy, Default, Resource)]
+pub struct DebugResetSettings {
+    /// Treat every cell as a never-reset zone.
+    pub force_never_reset: bool,
 }
 
 /// Container state that survives cell unload.
@@ -40,6 +50,7 @@ impl ContainerResetState {
         items: Vec<InventoryItem>,
         looted: bool,
         detached_at: f64,
+        never_reset: bool,
     ) {
         self.saved.insert(
             reference,
@@ -47,6 +58,7 @@ impl ContainerResetState {
                 items,
                 looted,
                 detached_at,
+                never_reset,
             },
         );
     }
@@ -55,7 +67,7 @@ impl ContainerResetState {
     fn take(&mut self, reference: FormId, now: f64) -> Option<SavedContainer> {
         let saved = self.saved.remove(&reference)?;
 
-        (now - saved.detached_at < RESPAWN_HOURS).then_some(saved)
+        (saved.never_reset || now - saved.detached_at < RESPAWN_HOURS).then_some(saved)
     }
 }
 
@@ -123,6 +135,7 @@ impl Plugin for ContainerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerInventory>()
             .init_resource::<ContainerResetState>()
+            .init_resource::<DebugResetSettings>()
             .add_systems(Update, (loot_nearby, restore_containers, sync_overlay));
     }
 }
@@ -222,7 +235,7 @@ mod tests {
     fn saved() -> (ContainerResetState, FormId) {
         let id = FormId::from_raw(7);
         let mut reset = ContainerResetState::default();
-        reset.save(id, Vec::new(), true, 10.0);
+        reset.save(id, Vec::new(), true, 10.0, false);
 
         (reset, id)
     }
@@ -234,6 +247,15 @@ mod tests {
 
         let (mut reset, id) = saved();
         assert!(reset.take(id, 82.0).is_none());
+    }
+
+    #[test]
+    fn never_reset_zones_keep_saved_state() {
+        let id = FormId::from_raw(9);
+        let mut reset = ContainerResetState::default();
+        reset.save(id, Vec::new(), true, 10.0, true);
+
+        assert!(reset.take(id, 10_000.0).is_some());
     }
 
     #[test]
