@@ -129,6 +129,13 @@ pub struct CellOverlay {
     pub pending_cells: usize,
 }
 
+/// Center-screen interaction crosshair state.
+#[derive(Debug, Clone, Copy, Default, Resource)]
+pub struct CrosshairState {
+    /// Whether an interaction is available.
+    pub interactable: bool,
+}
+
 /// The debug inventory panel.
 #[derive(Debug, Clone, Default, Resource)]
 pub struct InventoryOverlay {
@@ -195,6 +202,7 @@ impl Plugin for RenderShellPlugin {
             .init_resource::<DebugToggles>()
             .init_resource::<CellOverlay>()
             .init_resource::<InventoryOverlay>()
+            .init_resource::<CrosshairState>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
             .add_systems(
@@ -203,6 +211,7 @@ impl Plugin for RenderShellPlugin {
                     setup_scene,
                     overlay::spawn,
                     overlay::spawn_inventory,
+                    overlay::spawn_crosshair,
                     controls::spawn_controls,
                 ),
             )
@@ -219,6 +228,7 @@ impl Plugin for RenderShellPlugin {
                     controls::time,
                     overlay::refresh,
                     overlay::sync_inventory,
+                    overlay::sync_crosshair,
                     apply_shadows,
                     screenshot_on_f12,
                 ),

@@ -5,7 +5,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::physics::GamePhysics;
 
-use super::{CellOverlay, DebugToggles, InventoryOverlay, SkyWeather};
+use super::{CellOverlay, CrosshairState, DebugToggles, InventoryOverlay, SkyWeather};
 
 /// Debug overlay font size, in logical pixels.
 const OVERLAY_FONT_SIZE: f32 = 16.0;
@@ -84,6 +84,47 @@ pub(super) fn sync_inventory(
         }
     }
 }
+
+/// Spawns the center-screen debug crosshair.
+pub(super) fn spawn_crosshair(mut commands: Commands) {
+    commands
+        .spawn((Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            top: Val::Px(0.0),
+            left: Val::Px(0.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        },))
+        .with_children(|parent| {
+            parent.spawn((
+                Text::new("><"),
+                TextFont::from_font_size(OVERLAY_FONT_SIZE),
+                TextColor(OVERLAY_TEXT_COLOR),
+                CrosshairText,
+            ));
+        });
+}
+
+/// Updates the crosshair when an interaction becomes available.
+pub(super) fn sync_crosshair(
+    state: Res<CrosshairState>,
+    mut crosshairs: Query<&mut Text, With<CrosshairText>>,
+) {
+    let label = if state.interactable { "[><]" } else { "><" };
+
+    for mut text in &mut crosshairs {
+        if text.0 != label {
+            text.0 = label.to_string();
+        }
+    }
+}
+
+/// Marks the debug crosshair text entity.
+#[derive(Component)]
+pub(super) struct CrosshairText;
 
 /// Marks the debug inventory text entity.
 #[derive(Component)]
