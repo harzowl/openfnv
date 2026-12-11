@@ -4,8 +4,8 @@ use bevy::prelude::{Quat, Transform, Vec3};
 use openfnv_engine::{to_bevy, to_bevy_euler_rotation};
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
-    Container, GameString, LoadOrder, Plugin, Record, RecordFlags, Reference, StaticCollection,
-    Vector3,
+    Container, GameString, LoadOrder, ObjectBounds, Plugin, Record, RecordFlags, Reference,
+    StaticCollection, Vector3,
 };
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{debug, warn};
@@ -98,6 +98,21 @@ pub(crate) fn reference_base_label(
             .editor_id
             .as_ref()
             .map(|id| id.as_str().to_string()),
+        _ => None,
+    }
+}
+
+/// Returns the base record's interaction bounds.
+pub(crate) fn reference_base_bounds(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<ObjectBounds> {
+    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
+
+    match base_plugin.record(base_id).ok().flatten()? {
+        Record::Model { model_record } => model_record.object_bounds,
+        Record::Container { container } => container.object_bounds,
         _ => None,
     }
 }

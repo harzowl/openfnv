@@ -386,6 +386,9 @@ pub struct ModelRecord {
 
     /// The model path from `MODL`.
     pub model: Option<GameString>,
+
+    /// The `OBND` object bounds.
+    pub object_bounds: Option<ObjectBounds>,
 }
 
 /// An `MSTT` record, treated as a static mesh.

@@ -4,6 +4,7 @@ use crate::FormId;
 
 use super::super::{error::Result, game_string::GameString, signature::Signature};
 use super::parse::RecordData;
+use super::types::ObjectBounds;
 
 /// One item stack stored in a container.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,9 @@ pub struct Container {
 
     /// The model path from `MODL`.
     pub model: Option<GameString>,
+
+    /// The `OBND` object bounds.
+    pub object_bounds: Option<ObjectBounds>,
 
     /// The base item list from `CNTO`.
     pub items: Vec<ContainerItem>,
@@ -59,6 +63,7 @@ impl<'a> RecordData<'a> {
             editor_id: self.editor_id(),
             full_name: self.fields.string(Signature::FULL),
             model: self.fields.string(Signature::MODL),
+            object_bounds: self.object_bounds(Signature::OBND)?,
             items,
         })
     }

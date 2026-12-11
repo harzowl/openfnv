@@ -1,10 +1,94 @@
 //! Ray tests shared by interaction and combat.
 
-use bevy::prelude::{GlobalTransform, Vec3};
+use bevy::prelude::{Component, GlobalTransform, Vec3};
+use openfnv_formats::esm::ObjectBounds;
+
+/// A reference's model-space interaction box.
+#[derive(Debug, Clone, Copy, Component)]
+pub(crate) struct InteractionBounds {
+    /// Minimum corner in the reference's local Bevy space.
+    pub(crate) min: Vec3,
+
+    /// Maximum corner in the reference's local Bevy space.
+    pub(crate) max: Vec3,
+}
+
+impl InteractionBounds {
+    /// Converts `OBND` game-space bounds, rejecting degenerate boxes.
+    pub(crate) fn from_object_bounds(bounds: ObjectBounds) -> Option<Self> {
+        let size = bounds.size();
+
+        if size.x <= 0.0 || size.y <= 0.0 || size.z <= 0.0 {
+            return None;
+        }
+
+        Some(Self {
+            min: Vec3::new(bounds.min.x, bounds.min.z, -bounds.max.y),
+            max: Vec3::new(bounds.max.x, bounds.max.z, -bounds.min.y),
+        })
+    }
+}
 
 /// Returns the camera's world position and forward direction.
 pub(crate) fn camera_ray(camera: &GlobalTransform) -> (Vec3, Vec3) {
     (camera.translation(), camera.rotation() * Vec3::NEG_Z)
+}
+
+/// Returns the ray's entry distance into a transformed interaction box.
+pub(crate) fn ray_bounds(
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+    transform: &GlobalTransform,
+    bounds: &InteractionBounds,
+    padding: f32,
+) -> Option<f32> {
+    let inverse = transform.affine().inverse();
+    let local_origin = inverse.transform_point3(origin);
+    let local_direction = inverse.transform_vector3(direction);
+    let scale = transform.scale().abs().max_element().max(f32::EPSILON);
+    let pad = Vec3::splat(padding / scale);
+    let min = bounds.min - pad;
+    let max = bounds.max + pad;
+
+    ray_aabb(local_origin, local_direction, min, max, max_distance)
+}
+
+/// Returns the near hit distance of a ray against an axis-aligned box.
+fn ray_aabb(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3, max_distance: f32) -> Option<f32> {
+    let mut near: f32 = 0.0;
+    let mut far: f32 = max_distance;
+    let origin = origin.to_array();
+    let direction = direction.to_array();
+    let min = min.to_array();
+    let max = max.to_array();
+
+    for axis in 0..3 {
+        if direction[axis].abs() < f32::EPSILON {
+            if origin[axis] < min[axis] || origin[axis] > max[axis] {
+                return None;
+            }
+
+            continue;
+        }
+
+        let inverse = 1.0 / direction[axis];
+        let mut first = (min[axis] - origin[axis]) * inverse;
+        let mut second = (max[axis] - origin[axis]) * inverse;
+
+        if first > second {
+            std::mem::swap(&mut first, &mut second);
+        }
+
+        near = near.max(first);
+        far = far.min(second);
+
+        if near > far {
+            return None;
+        }
+    }
+
+    Some(near)
 }
 
 /// Returns the near ray-sphere hit distance, when the ray hits the sphere.
@@ -36,6 +120,57 @@ pub(crate) fn ray_sphere(origin: Vec3, direction: Vec3, center: Vec3, radius: f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn object_bounds_convert_to_bevy_axes() {
+        let bounds = InteractionBounds::from_object_bounds(ObjectBounds {
+            min: openfnv_formats::esm::Vector3 {
+                x: -30.0,
+                y: -70.0,
+                z: 0.0,
+            },
+            max: openfnv_formats::esm::Vector3 {
+                x: 30.0,
+                y: 70.0,
+                z: 100.0,
+            },
+        })
+        .expect("non-degenerate bounds");
+
+        assert_eq!(bounds.min, Vec3::new(-30.0, 0.0, -70.0));
+        assert_eq!(bounds.max, Vec3::new(30.0, 100.0, 70.0));
+    }
+
+    #[test]
+    fn ray_hits_the_box_at_its_face() {
+        let bounds = InteractionBounds {
+            min: Vec3::splat(-1.0),
+            max: Vec3::splat(1.0),
+        };
+        let transform = GlobalTransform::from_translation(Vec3::ZERO);
+
+        let hit = ray_bounds(
+            Vec3::new(0.0, 0.0, 5.0),
+            Vec3::NEG_Z,
+            10.0,
+            &transform,
+            &bounds,
+            0.0,
+        );
+
+        assert!(hit.is_some_and(|distance| (distance - 4.0).abs() < 0.01));
+        assert!(
+            ray_bounds(
+                Vec3::new(5.0, 0.0, 5.0),
+                Vec3::NEG_Z,
+                10.0,
+                &transform,
+                &bounds,
+                0.0,
+            )
+            .is_none()
+        );
+    }
 
     #[test]
     fn ray_hits_the_sphere_in_front() {
