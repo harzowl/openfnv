@@ -5,6 +5,7 @@
 use bevy::prelude::*;
 
 mod actors;
+mod aid;
 mod camera;
 mod cell;
 mod combat;

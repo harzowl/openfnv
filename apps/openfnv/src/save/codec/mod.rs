@@ -16,7 +16,9 @@ use super::state::{ClockSave, HealthSave};
 const MAGIC: &[u8; 8] = b"OPENFNV1";
 
 /// Save schema version.
-const VERSION: u32 = 6;
+///
+/// 7: player maximum health is derived from Endurance and level.
+const VERSION: u32 = 7;
 
 /// Maximum UTF-8 byte length of one saved string.
 const MAX_STRING: usize = 4096;
