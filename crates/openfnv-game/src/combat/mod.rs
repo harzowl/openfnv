@@ -23,7 +23,7 @@ const GECKO_ATTACK_INTERVAL: f32 = 1.0;
 
 /// TEMPORARY: debug gecko spawn distance in game units. Remove it with the
 /// placed-actor loader in #374.
-const DEBUG_GECKO_SPAWN_DISTANCE: f32 = 300.0;
+const DEBUG_GECKO_SPAWN_DISTANCE: f32 = 150.0;
 
 /// The standard gecko creature template in the base master.
 const DEBUG_GECKO_EDITOR_ID: &str = "VCrTier2GeckoMedNR";
