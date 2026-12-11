@@ -2,7 +2,7 @@
 
 use openfnv_engine::{SkyPalette, SkyValues, SkyWeather, WeatherSnapshot};
 use openfnv_formats::esm::{
-    Climate, ClimateWeather, LoadOrder, Plugin, Record, Weather, WeatherTime, Worldspace,
+    Climate, ClimateWeather, LoadOrder, Plugin, Record, Signature, Weather, WeatherTime, Worldspace,
 };
 use tracing::info;
 
@@ -16,6 +16,10 @@ pub(super) fn apply(
     worldspace: Option<&Worldspace>,
     sky: &mut SkyWeather,
 ) {
+    if let Some(timescale) = time_scale(plugin) {
+        sky.timescale = timescale;
+    }
+
     let Some(worldspace) = worldspace else {
         return;
     };
@@ -43,6 +47,7 @@ pub(super) fn apply(
         climate = ?sky.climate,
         wind = weather.wind_speed,
         glare = weather.sun_glare,
+        timescale = sky.timescale,
         "worldspace weather resolved"
     );
 }
@@ -159,6 +164,25 @@ fn palettes(weather: &Weather) -> [SkyPalette; 6] {
     palettes
 }
 
+/// Returns the `TimeScale` game setting, in game minutes per real minute.
+fn time_scale(plugin: &Plugin) -> Option<f32> {
+    for info in plugin.records() {
+        if info.signature != Signature::GLOB {
+            continue;
+        }
+
+        let Ok(Some(Record::Global { global })) = plugin.record(info.form_id) else {
+            continue;
+        };
+
+        if global.editor_id.as_deref() == Some("TimeScale") {
+            return global.value;
+        }
+    }
+
+    None
+}
+
 /// Returns the weather the worldspace climate selects without a region.
 pub(super) fn worldspace_weather(
     order: &LoadOrder,
@@ -269,6 +293,15 @@ mod tests {
         assert_eq!(upper, [50, 71, 135]);
         assert_eq!(horizon, [221, 233, 236]);
         assert_eq!(fog, [150, 168, 190]);
+    }
+
+    #[test]
+    fn retail_timescale_is_thirty() {
+        let Some(order) = retail_order() else {
+            return;
+        };
+
+        assert_eq!(time_scale(&order.plugins()[0]), Some(30.0));
     }
 
     #[test]

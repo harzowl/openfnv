@@ -4,9 +4,6 @@ use bevy::prelude::*;
 
 use super::sky::{SkyPalette, SkyValues, SkyWeather};
 
-/// Real seconds per game hour at the shipped 30 game minutes per real minute.
-const REAL_SECONDS_PER_GAME_HOUR: f32 = 120.0;
-
 /// One weather's sky and fog values at a fixed time of day.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WeatherSnapshot {
@@ -26,10 +23,10 @@ pub(super) struct WeatherTransition {
     /// The weather fading in.
     to: WeatherSnapshot,
 
-    /// Elapsed real seconds.
+    /// Elapsed game hours.
     elapsed: f32,
 
-    /// Total real seconds.
+    /// Total game hours.
     duration: f32,
 }
 
@@ -44,9 +41,9 @@ impl WeatherTransition {
         }
     }
 
-    /// Advances the transition and returns whether it has completed.
-    fn advance(&mut self, delta_seconds: f32) -> bool {
-        self.elapsed = (self.elapsed + delta_seconds).min(self.duration);
+    /// Advances the transition in game hours and returns whether it completed.
+    fn advance(&mut self, delta_hours: f32) -> bool {
+        self.elapsed = (self.elapsed + delta_hours).min(self.duration);
         self.elapsed >= self.duration
     }
 
@@ -87,26 +84,26 @@ impl SkyWeather {
             return true;
         }
 
-        let seconds = duration_hours.max(0.0) * REAL_SECONDS_PER_GAME_HOUR;
+        let duration_hours = duration_hours.max(0.0);
 
-        if seconds <= f32::EPSILON {
+        if duration_hours <= f32::EPSILON {
             self.set_initial(snapshot);
             return true;
         }
 
         self.label.clone_from(&snapshot.label);
-        self.transition = Some(WeatherTransition::new(from, snapshot, seconds));
+        self.transition = Some(WeatherTransition::new(from, snapshot, duration_hours));
 
         true
     }
 
-    /// Advances the active transition by a real-time delta.
-    pub fn advance(&mut self, delta_seconds: f32) {
+    /// Advances the active transition by a game-hour delta.
+    pub fn advance(&mut self, delta_hours: f32) {
         let Some(mut transition) = self.transition.take() else {
             return;
         };
 
-        if transition.advance(delta_seconds) {
+        if transition.advance(delta_hours) {
             self.values = transition.to.values;
             self.label = transition.to.label;
 
@@ -139,13 +136,18 @@ impl SkyWeather {
     }
 }
 
-/// Advances the active weather transition.
+/// Advances the active weather transition from wall-clock deltas scaled by
+/// `TimeScale`.
+///
+/// The original reads the game clock directly. Pausing, sleep/wait and
+/// timescale overrides are tracked by #337.
 pub(super) fn advance(time: Res<Time>, mut weather: ResMut<SkyWeather>) {
     if !weather.is_transitioning() {
         return;
     }
 
-    weather.advance(time.delta_secs());
+    let delta_hours = time.delta_secs() * weather.timescale / 3600.0;
+    weather.advance(delta_hours);
 }
 
 /// Blends two weather snapshots.
@@ -234,14 +236,14 @@ mod tests {
     #[test]
     fn transition_blends_and_completes() {
         let mut weather = started();
-        weather.advance(15.0);
+        weather.advance(0.125);
 
         let halfway = weather.palette().sky_upper.to_srgba();
         assert!((halfway.red - 0.5).abs() < 0.01);
         assert!((weather.values.fog_day.0 - 60.0).abs() < 0.01);
         assert!(weather.transition_progress().is_some());
 
-        weather.advance(15.0);
+        weather.advance(0.125);
 
         let finished = weather.palette().sky_upper.to_srgba();
         assert!((finished.red - 1.0).abs() < 0.01);
