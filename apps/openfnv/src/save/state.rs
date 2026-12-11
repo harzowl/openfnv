@@ -2,9 +2,7 @@
 
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
-use openfnv_game::{
-    ActiveAidEffect, ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot, PlayerAmmo,
-};
+use openfnv_game::{ActiveAidEffect, ActorSnapshot, MapSnapshot, PlayerAmmo};
 use serde::{Deserialize, Serialize};
 
 /// The loop state carried by a quicksave.
@@ -23,7 +21,7 @@ pub struct SaveState {
     pub health: HealthSave,
 
     /// Player inventory stacks.
-    pub inventory: Vec<InventoryItem>,
+    pub inventory: Vec<SavedItem>,
 
     /// Equipped items.
     pub equipment: EquipmentSave,
@@ -38,7 +36,7 @@ pub struct SaveState {
     pub containers: Vec<ContainerSave>,
 
     /// Containers saved when their cell detached.
-    pub detached: Vec<DetachedContainer>,
+    pub detached: Vec<DetachedContainerSave>,
 
     /// Game clock and weather identity.
     pub clock: ClockSave,
@@ -82,20 +80,46 @@ pub struct EquipmentSave {
     pub apparel: Option<FormId>,
 }
 
+/// One inventory stack's saved identity and count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedItem {
+    /// The item base FormID.
+    pub item: FormId,
+
+    /// The stack count.
+    pub count: i32,
+}
+
 /// One live container's saved state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerSave {
     /// The reference FormID.
     pub reference: FormId,
 
-    /// The display label.
-    pub label: String,
-
     /// Remaining item stacks.
-    pub items: Vec<InventoryItem>,
+    pub items: Vec<SavedItem>,
 
     /// Whether the player emptied it.
     pub looted: bool,
+}
+
+/// One detached container in the save payload.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetachedContainerSave {
+    /// The saved reference FormID.
+    pub reference: FormId,
+
+    /// Saved item stacks.
+    pub items: Vec<SavedItem>,
+
+    /// Whether the container was emptied.
+    pub looted: bool,
+
+    /// Saved game hour when the cell detached.
+    pub detached_at: f64,
+
+    /// Whether the zone vetoes resets.
+    pub never_reset: bool,
 }
 
 /// Game clock and weather identity.
