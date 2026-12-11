@@ -1,12 +1,11 @@
-name: CI
+name: Lint and test
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -43,4 +42,3 @@ jobs:
       - run: cargo run --quiet --package xtask -- check
       - run: cargo deny check
       - run: cargo nextest run --workspace
-

@@ -2,15 +2,15 @@
 
 ## Issues, branches and PRs
 
-Each PR closes one issue and comes from one branch.
+Each PR comes from one branch and names the issue it advances.
 
 1. Pick an issue.
 2. Branch from `main`: `<type>/<issue>-<slug>`, for example `chore/19-repo-workflow`.
 3. Do the work.
-4. Open a PR whose body starts with `Closes #<issue>`.
+4. Open a PR whose body starts with `Closes #<issue>` when the issue is done, or `Part of #<issue>` while work remains.
 5. Merge with a rebase merge when the issue's done condition is met.
 
-Do not push to `main`. A PR is merged when the issue is done, not while work is still open.
+Do not push to `main`. A PR that closes an issue is merged only when the issue's done condition is met. A partial PR says `Part of #<issue>` and leaves the issue open.
 
 Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history, and a squash replaces them with one PR title.
 
