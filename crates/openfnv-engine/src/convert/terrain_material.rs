@@ -71,6 +71,10 @@ pub struct TerrainExtension {
     #[sampler(115)]
     #[dependency]
     pub weights_high: Option<Handle<Image>>,
+
+    /// Bits for the layer textures this quadrant actually supplies.
+    #[uniform(116)]
+    pub layer_mask: u32,
 }
 
 impl MaterialExtension for TerrainExtension {

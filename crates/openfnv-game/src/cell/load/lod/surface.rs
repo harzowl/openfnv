@@ -1,5 +1,8 @@
 //! Filtering and spawning one LOD mesh.
 
+use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
+use bevy::light::NotShadowCaster;
+use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use openfnv_engine::{
     ConvertedEntity, mesh_from_indices, mesh_from_indices_with_skirts, to_bevy, to_bevy_transform,
@@ -67,6 +70,9 @@ pub(super) fn spawn_lod(
     let mut entity = commands.spawn((
         Mesh3d(assets.meshes.add(filtered)),
         MeshMaterial3d(opened.material),
+        // LOD terrain skirts are gap fillers; their vertical faces must not
+        // throw square shadows across the finer terrain.
+        NotShadowCaster,
         transform,
         LodTerrain,
         lod_fade(fade_in),
@@ -121,6 +127,8 @@ fn open_lod(
         material.double_sided = true;
     }
 
+    clamp_lod_samplers(&material, &assets.materials, &mut assets.images);
+
     Some(OpenedLod {
         mesh: mesh.clone(),
         segments: shape.segments.clone(),
@@ -150,9 +158,81 @@ pub(crate) fn rebuild_chunk(
 /// Builds the chunk mesh, adding skirts to terrain.
 fn filtered_mesh(mesh: &NifMesh, indices: Vec<u32>, filter: &Filter) -> Mesh {
     if filter.kind == LodKind::Terrain {
-        mesh_from_indices_with_skirts(mesh, indices, skirt_depth(filter.level()))
+        let mut built = mesh_from_indices_with_skirts(mesh, indices, skirt_depth(filter.level()));
+        flatten_terrain_normals(&mut built);
+        inset_terrain_uvs(&mut built);
+
+        if let Err(error) = built.generate_tangents() {
+            warn!(%error, "LOD terrain tangents could not be generated");
+        }
+
+        built
     } else {
         mesh_from_indices(mesh, indices)
+    }
+}
+
+/// Replaces the baked LOD normals with an up normal.
+///
+/// The original landscape LOD shader lights the chunk from its normal map, not
+/// its vertex normals. A chunk's perimeter vertices are authored with almost
+/// horizontal normals, which makes every edge look like a dark square. Up
+/// normals keep the edges continuous while the normal map supplies the relief.
+fn flatten_terrain_normals(mesh: &mut Mesh) {
+    let Some(VertexAttributeValues::Float32x3(normals)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    else {
+        return;
+    };
+
+    for normal in normals {
+        *normal = [0.0, 1.0, 0.0];
+    }
+}
+
+/// Keeps LOD terrain sampling inside the baked chunk texture.
+///
+/// The original shader maps `t0` through `127/128 * t0 + 1/256`, which drops
+/// the one-texel dark border the LOD bake leaves at each chunk edge. Our mesh
+/// UVs are the raw 0..1 NIF values, so apply the same inset here.
+fn inset_terrain_uvs(mesh: &mut Mesh) {
+    let Some(VertexAttributeValues::Float32x2(uvs)) = mesh.attribute_mut(Mesh::ATTRIBUTE_UV_0)
+    else {
+        return;
+    };
+
+    for uv in uvs {
+        uv[0] = uv[0] * (127.0 / 128.0) + 1.0 / 256.0;
+        uv[1] = uv[1] * (127.0 / 128.0) + 1.0 / 256.0;
+    }
+}
+
+/// Clamps LOD chunk textures instead of wrapping their baked border.
+fn clamp_lod_samplers(
+    material: &Handle<StandardMaterial>,
+    materials: &Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
+) {
+    let Some(material) = materials.get(material) else {
+        return;
+    };
+    let handles = [
+        material.base_color_texture.clone(),
+        material.normal_map_texture.clone(),
+    ];
+
+    for handle in handles.into_iter().flatten() {
+        let Some(mut image) = images.get_mut(&handle) else {
+            continue;
+        };
+
+        image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+            address_mode_u: ImageAddressMode::ClampToEdge,
+            address_mode_v: ImageAddressMode::ClampToEdge,
+            address_mode_w: ImageAddressMode::ClampToEdge,
+            anisotropy_clamp: 8,
+            ..ImageSamplerDescriptor::linear()
+        });
     }
 }
 
@@ -168,11 +248,13 @@ fn lod_fade(fade_in: bool) -> LodFade {
         LodFade {
             state: LodFadeState::Entering,
             step: 0,
+            participating: false,
         }
     } else {
         LodFade {
             state: LodFadeState::Active,
             step: 16,
+            participating: false,
         }
     }
 }

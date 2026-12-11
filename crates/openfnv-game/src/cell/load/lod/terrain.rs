@@ -13,11 +13,11 @@ use super::types::{ChunkMask, DrawnCells, Filter, LodKind};
 /// Terrain LOD levels, finest first.
 const LEVELS: [i32; 4] = [4, 8, 16, 32];
 
-/// Level-4 chunks cover this radius, in game units.
-const NEAR_DISTANCE: f32 = 50_000.0;
+/// Level-4 and level-8 chunks cover this radius, in game units.
+const NEAR_DISTANCE: f32 = 80_000.0;
 
 /// Coarser chunks split while the view is nearer than this times their side.
-const SPLIT_MULT: f32 = 1.5;
+const SPLIT_MULT: f32 = 1.75;
 
 /// Terrain stops here, in game units.
 ///
