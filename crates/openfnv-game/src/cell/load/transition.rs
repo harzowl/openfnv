@@ -16,8 +16,10 @@ use super::super::target::{CellCoord, CellTarget};
 use super::stream::CellRingState;
 use super::{AssetWorld, CellOutput, CellRingSettings, LoadSources, lod, region, stream, weather};
 use crate::doors::DoorActivation;
+use crate::leveled::LeveledSeed;
 use crate::pickup::PickedUpItems;
 use crate::player::Player;
+use crate::player::PlayerLevel;
 
 /// Read-only resources that survive a transition.
 #[derive(SystemParam)]
@@ -30,6 +32,12 @@ pub(super) struct TransitionWorld<'w> {
 
     /// The validated load order.
     order: Option<Res<'w, PluginLoadOrder>>,
+
+    /// Current player level for leveled lists.
+    level: Res<'w, PlayerLevel>,
+
+    /// Session seed for leveled-list rolls.
+    leveled_seed: Res<'w, LeveledSeed>,
 
     /// References the player has already taken.
     picked_up: Res<'w, PickedUpItems>,
@@ -47,6 +55,8 @@ impl TransitionWorld<'_> {
             &order.order,
             source.source.as_ref(),
             &self.picked_up,
+            self.level.level,
+            self.leveled_seed.value,
         ))
     }
 }

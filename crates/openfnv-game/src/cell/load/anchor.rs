@@ -149,6 +149,8 @@ fn spawn_container_anchor(
         spawn.sources.order,
         spawn.sources.plugin,
         reference.form_id,
+        spawn.sources.player_level,
+        spawn.sources.session_seed,
         &container.items,
     );
     let bounds = visual_bounds.or_else(|| {

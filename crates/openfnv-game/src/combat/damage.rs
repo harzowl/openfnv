@@ -6,9 +6,7 @@ use tracing::warn;
 
 use crate::cell::{PluginLoadOrder, resolve_record};
 use crate::inventory::{Equipment, PlayerHealth};
-
-/// TEMPORARY: player level until progression lands in #400.
-const PLAYER_LEVEL: u32 = 1;
+use crate::player::PlayerLevel;
 
 /// Index of Endurance in the `NPC_` SPECIAL array.
 const SPECIAL_ENDURANCE: usize = 2;
@@ -31,9 +29,6 @@ pub struct PlayerStats {
     /// Medicine skill.
     pub medicine: f32,
 
-    /// Player level.
-    pub level: u32,
-
     /// Whether the player base has been found.
     initialized: bool,
 }
@@ -46,7 +41,6 @@ impl Default for PlayerStats {
             melee: 0.0,
             unarmed: 0.0,
             medicine: 0.0,
-            level: PLAYER_LEVEL,
             initialized: false,
         }
     }
@@ -68,6 +62,7 @@ impl PlayerStats {
 /// Reads the player skills and base health once the load order is available.
 pub(super) fn init_player_stats(
     order: Option<Res<PluginLoadOrder>>,
+    level: Res<PlayerLevel>,
     mut stats: ResMut<PlayerStats>,
     mut health: ResMut<PlayerHealth>,
 ) {
@@ -107,8 +102,7 @@ pub(super) fn init_player_stats(
     stats.melee = f32::from(npc.skills[6]);
     stats.unarmed = f32::from(npc.skills[13]);
     stats.medicine = f32::from(npc.skills[5]);
-    stats.level = PLAYER_LEVEL;
-    health.max = health_max(f32::from(npc.special[SPECIAL_ENDURANCE]), stats.level).max(1.0);
+    health.max = health_max(f32::from(npc.special[SPECIAL_ENDURANCE]), level.level).max(1.0);
     health.current = health.max;
 }
 

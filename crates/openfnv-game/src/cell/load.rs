@@ -45,8 +45,9 @@ use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::{place_interior_spawn, place_spawn};
 use super::target::{CellCoord, CellSpace, CellTarget};
+use crate::leveled::LeveledSeed;
 use crate::pickup::PickedUpItems;
-use crate::{MovementConfig, PlayerSpawn};
+use crate::{MovementConfig, PlayerLevel, PlayerSpawn};
 
 /// Registers the target-cell loader.
 pub struct CellLoaderPlugin;
@@ -62,6 +63,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<PickedUpItems>()
             .init_resource::<ring::CellRingSettings>()
             .init_resource::<SkyWeather>()
+            .init_resource::<LeveledSeed>()
             .init_resource::<region::RegionCatalog>()
             .init_resource::<region::RegionState>()
             .init_resource::<lod::LodPending>()
@@ -110,6 +112,10 @@ struct CellInput<'w> {
 
     /// References the player has already taken.
     picked_up: Res<'w, PickedUpItems>,
+
+    level: Res<'w, PlayerLevel>,
+
+    leveled_seed: Res<'w, LeveledSeed>,
 }
 
 /// Resources the loader writes.
@@ -143,26 +149,34 @@ struct LoadSources<'a> {
     /// The validated load order.
     order: &'a LoadOrder,
 
-    /// The synchronous asset source.
     source: &'a AssetSource,
 
     /// References the player has already taken.
     picked_up: &'a PickedUpItems,
+
+    /// Current player level for leveled lists.
+    player_level: u32,
+
+    /// Session seed for leveled-list rolls.
+    session_seed: u64,
 }
 
 impl<'a> LoadSources<'a> {
-    /// Builds the sources for a normal world cell.
     pub(super) fn new(
         plugin: &'a EsmPlugin,
         order: &'a LoadOrder,
         source: &'a AssetSource,
         picked_up: &'a PickedUpItems,
+        player_level: u32,
+        session_seed: u64,
     ) -> Self {
         Self {
             plugin,
             order,
             source,
             picked_up,
+            player_level,
+            session_seed,
         }
     }
 }
@@ -182,10 +196,6 @@ struct AssetWorld<'w> {
     images: ResMut<'w, Assets<Image>>,
 }
 
-fn ring_sources<'a>(input: &'a CellInput<'_>) -> Option<LoadSources<'a>> {
-    lod_stream::sources_for(input).map(|(sources, _, _)| sources)
-}
-
 /// Loads the configured cell once, before the player spawns.
 fn load_target_cell(
     mut commands: Commands,
@@ -195,7 +205,7 @@ fn load_target_cell(
     mut sky: ResMut<SkyWeather>,
     mut lod_pending: ResMut<lod::LodPending>,
 ) {
-    let Some(sources) = ring_sources(&input) else {
+    let Some((sources, _, _)) = lod_stream::sources_for(&input) else {
         warn!("cell loader needs a plugin load order and an asset source");
         return;
     };
