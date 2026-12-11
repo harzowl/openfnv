@@ -21,6 +21,8 @@ use bevy::shader::{Shader, ShaderRef};
 use core::marker::PhantomData;
 use openfnv_formats::esm::{WeatherColor, WeatherTime};
 
+use super::sky_time::{SkyTiming, time_of_day};
+
 pub use super::sky_transition::WeatherSnapshot;
 
 /// The compiled sky shader.
@@ -138,6 +140,9 @@ pub struct SkyWeather {
 
     /// The active weather crossfade, if one is running.
     pub(super) transition: Option<super::sky_transition::WeatherTransition>,
+
+    /// The active climate's sunrise and sunset boundaries.
+    pub(super) timing: SkyTiming,
 }
 
 impl Default for SkyWeather {
@@ -150,6 +155,7 @@ impl Default for SkyWeather {
             label: None,
             climate: None,
             transition: None,
+            timing: SkyTiming::default(),
         }
     }
 }
@@ -158,17 +164,48 @@ impl SkyWeather {
     /// Returns the active palette.
     #[must_use]
     pub fn palette(&self) -> SkyPalette {
-        self.values.palettes[self.time.index()]
+        let (first, second, weight) = self.timing.color_blend(self.hour);
+
+        super::sky_transition::blend_palette(
+            self.values.palettes[first.index()],
+            self.values.palettes[second.index()],
+            1.0 - weight,
+        )
     }
 
     /// Returns the active fog near and far distances.
     #[must_use]
     pub fn fog_range(&self) -> (f32, f32) {
-        if self.time.is_night() {
-            self.values.fog_night
-        } else {
-            self.values.fog_day
-        }
+        let day = self.timing.day_factor(self.hour);
+        let night = 1.0 - day;
+
+        (
+            self.values.fog_day.0 * day + self.values.fog_night.0 * night,
+            self.values.fog_day.1 * day + self.values.fog_night.1 * night,
+        )
+    }
+
+    /// Sets the climate's sunrise and sunset boundaries in hours.
+    pub fn set_timing(
+        &mut self,
+        sunrise_begin: f32,
+        sunrise_end: f32,
+        sunset_begin: f32,
+        sunset_end: f32,
+    ) {
+        self.timing = SkyTiming::new(sunrise_begin, sunrise_end, sunset_begin, sunset_end);
+    }
+
+    /// Sets the game hour and refreshes the displayed time slot.
+    pub fn set_hour(&mut self, hour: f32) {
+        self.hour = hour.rem_euclid(24.0);
+        self.time = time_of_day(self.hour);
+    }
+
+    /// Advances the game hour and any active weather transition.
+    pub fn tick(&mut self, delta_hours: f32) {
+        self.set_hour(self.hour + delta_hours);
+        self.advance(delta_hours);
     }
 }
 
@@ -270,8 +307,10 @@ pub(super) fn follow_camera(
 /// Advances the inspected time-of-day slot with `T`.
 pub(super) fn cycle_time(keys: Res<ButtonInput<KeyCode>>, mut weather: ResMut<SkyWeather>) {
     if keys.just_pressed(KeyCode::KeyT) {
-        weather.time = weather.time.next();
+        let next = weather.hour + 6.0;
+        weather.set_hour(next);
         info!(
+            hour = weather.hour,
             time = weather.time.label(),
             weather = weather.label.as_deref().unwrap_or("--"),
             "sky time changed"

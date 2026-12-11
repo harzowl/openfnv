@@ -33,6 +33,16 @@ pub(super) fn apply(
     let Ok(Some(Record::Climate { climate })) = climate_plugin.record(climate_local) else {
         return;
     };
+
+    if let Some(timing) = climate.timing {
+        sky.set_timing(
+            f32::from(timing.sunrise_begin) / 6.0,
+            f32::from(timing.sunrise_end) / 6.0,
+            f32::from(timing.sunset_begin) / 6.0,
+            f32::from(timing.sunset_end) / 6.0,
+        );
+    }
+
     let Some(weather) = select(order, climate_plugin, &climate) else {
         return;
     };

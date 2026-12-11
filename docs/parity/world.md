@@ -340,7 +340,9 @@ Selection uses the override weather if there is one, else the current region's w
 
 **Current slice.** The loader reads the worldspace `CNAM` climate and picks the first `WLST` entry whose chance is positive and whose optional `GLOB` is non-zero. It does not weight by chance or use the hourly cadence yet. The region list overrides the climate pick when the player is inside a weather region. The render side applies the active weather's `NAM0` sky-upper, sky-lower, horizon, fog, ambient and sunlight colours to a per-pixel gradient dome, the camera distance fog, the ambient light and the directional sun. `T` cycles the five shipped sky-colour slots so the data can be inspected in-game; this key is a temporary debug power.
 
-`Sky::UpdateFog` in the original computes one day factor from the climate sunrise and sunset boundaries and blends the weather's day and night fog near/far/power linearly with that factor. This slice selects the day or night pair from the active palette instead; continuous hour blending waits for the game clock. `[decomp: SKY/Sky::UpdateFog]`
+`Sky::UpdateFog` computes one day factor from the climate sunrise and sunset boundaries and blends the weather's day and night fog near/far/power linearly with that factor. The current slice blends the day and night near/far pairs with that factor; fog power is not carried yet. `[decomp: SKY/Sky::UpdateFog]`
+
+The game hour currently advances from wall-clock deltas scaled by `TimeScale`. Pause states, sleep/wait, fast travel and runtime timescale overrides are still missing; see #337.
 
 A weather change keeps the previous weather and blends toward the new one. The blend fraction is elapsed game hours divided by the new weather's transition time, clamped at 1. `[decomp: SKY/Sky::UpdateWeather]` `[documented: GECK, Weather]` says Trans Delta is in game hours to complete the transition. The byte maps linearly between `fWeatherTransMin` and `fWeatherTransMax`, whose documented defaults are `0.01` and `0.25` game hours. Shipped New Vegas weathers store `255`, so a weather change takes 15 game minutes. `[decomp: WTH/GetWeatherData]`
 
@@ -362,7 +364,7 @@ The sky blends between the weather's six time-of-day colour sets using the clima
 
 `Sky::FillColorBlend` only selects five of the six stored sets. The indices are Sunrise `0`, Day `1`, Sunset `2`, Night `3`, HighNoon `4`; index `5` (`Midnight`) is never chosen. Pre-dawn blends Night and Sunrise, dawn blends Sunrise and Day, the middle of the day blends Day and HighNoon, dusk blends Day and Sunset, and the evening blends Sunset and Night. `[decomp: SKY/Sky::FillColorBlend]`
 
-**Hypothesis.** Blending is a weighted average over at most two adjacent time-of-day sets, with hard cuts at the boundary values. The exact weight curve is not established.
+**Implemented.** The renderer takes the two adjacent slots and their weight from the same boundaries: `sunrise_begin - 0.5`, `sunrise_end`, noon, `sunset_begin`, `sunset_end + 0.5`. The dawn and dusk halves blend Night/Sunrise/Day and Day/Sunset/Night respectively. The `T` key advances six hours for inspection.
 
 The audio system uses its own day boundaries, separate from the climate: dawn 5, day 8, dusk 18, night 20. `[documented: GECK, INI Settings]` Do not conflate the two clocks.
 
