@@ -9,13 +9,13 @@ use crate::containers::{InventoryItem, InventoryKind, PlayerInventory};
 /// Health restored by one stimpak.
 const STIMPAK_HEAL: f32 = 25.0;
 
-/// Debug self-damage from `K`.
+/// TEMPORARY: debug self-damage from `K`. Remove with #118.
 const DEBUG_DAMAGE: f32 = 25.0;
 
-/// Debug stimpak base from `FalloutNV.esm`.
+/// TEMPORARY: debug stimpak base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_STIMPAK: FormId = FormId::from_raw(0x0001_5169);
 
-/// Debug 10mm pistol base from `FalloutNV.esm`.
+/// TEMPORARY: debug 10mm pistol base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_PISTOL: FormId = FormId::from_raw(0x0000_434F);
 
 /// Player health for the first item-use slice.
@@ -75,7 +75,8 @@ impl Plugin for InventoryPlugin {
     }
 }
 
-/// Adds one stimpak stack and one pistol for UI testing.
+/// TEMPORARY: adds one stimpak stack and one pistol for UI testing. Remove
+/// with #118.
 fn give_debug_items(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     mut inventory: ResMut<PlayerInventory>,
