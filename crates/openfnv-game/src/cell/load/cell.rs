@@ -33,7 +33,7 @@ impl CellRecordCache {
 
     /// Returns a cell's record list, scanning the plugin on a cache miss.
     #[tracing::instrument(level = "debug", skip_all, fields(cell = ?form_id))]
-    fn records(&mut self, plugin: &EsmPlugin, form_id: FormId) -> Arc<[RecordInfo]> {
+    pub(super) fn records(&mut self, plugin: &EsmPlugin, form_id: FormId) -> Arc<[RecordInfo]> {
         if let Some(records) = self.by_cell.get(&form_id) {
             return Arc::clone(records);
         }
@@ -130,21 +130,6 @@ impl SpawningCell {
             let Some(reference) = query::parse_reference(sources.plugin, &info) else {
                 continue;
             };
-
-            if let Some(teleport) = reference.teleport {
-                match query::teleport_destination(sources.order, sources.plugin, &teleport) {
-                    Some(destination) => tracing::info!(
-                        reference = ?reference.form_id,
-                        cell = ?destination.cell.editor_id,
-                        "teleport destination resolved"
-                    ),
-                    None => tracing::warn!(
-                        reference = ?reference.form_id,
-                        door = ?teleport.door,
-                        "teleport destination could not be resolved"
-                    ),
-                }
-            }
 
             let persistent = reference.flags.is_persistent();
             let filter = if persistent {

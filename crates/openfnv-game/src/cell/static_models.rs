@@ -2,6 +2,7 @@
 
 use bevy::prelude::{Quat, Transform, Vec3};
 use openfnv_engine::{to_bevy, to_bevy_euler_rotation};
+use openfnv_formats::FormId;
 use openfnv_formats::esm::{
     Container, GameString, LoadOrder, Plugin, Record, RecordFlags, Reference, StaticCollection,
     Vector3,
@@ -62,14 +63,49 @@ pub(crate) fn reference_models(
     }
 }
 
+/// Resolves a reference's base record through the load order.
+fn reference_base<'a>(
+    order: &'a LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<(&'a Plugin, FormId)> {
+    let base = reference.base?;
+
+    resolve_record(order, plugin, base)
+}
+
+/// Returns the base record's editor ID for a reference.
+pub(crate) fn reference_base_label(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<String> {
+    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
+
+    match base_plugin.record(base_id) {
+        Ok(Some(Record::Model { model_record })) => model_record
+            .editor_id
+            .as_ref()
+            .map(|id| id.as_str().to_string()),
+        Ok(Some(Record::Static { static_record })) => static_record
+            .editor_id
+            .as_ref()
+            .map(|id| id.as_str().to_string()),
+        Ok(Some(Record::MovableStatic { movable_static })) => movable_static
+            .editor_id
+            .as_ref()
+            .map(|id| id.as_str().to_string()),
+        _ => None,
+    }
+}
+
 /// Returns the container base for a reference, when it has one.
 pub(crate) fn reference_container(
     order: &LoadOrder,
     plugin: &Plugin,
     reference: &Reference,
 ) -> Option<Container> {
-    let base = reference.base?;
-    let (base_plugin, base_id) = resolve_record(order, plugin, base)?;
+    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
 
     match base_plugin.record(base_id) {
         Ok(Some(Record::Container { container })) => Some(container),

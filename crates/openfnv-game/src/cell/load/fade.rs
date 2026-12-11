@@ -12,8 +12,8 @@ use crate::containers::{ContainerEntity, ContainerResetState, DebugResetSettings
 /// A streamed cell's dither fade.
 #[derive(Component)]
 pub(super) struct CellFade {
-    /// Cell coordinate.
-    coord: CellCoord,
+    /// Cell coordinate, or `None` for an interior.
+    coord: Option<CellCoord>,
 
     /// 0 hidden to 1 fully drawn.
     level: f32,
@@ -26,14 +26,14 @@ impl CellFade {
     /// A newly loaded cell that fades in.
     pub(super) fn entering(coord: CellCoord) -> Self {
         Self {
-            coord,
+            coord: Some(coord),
             level: 0.0,
             applied: None,
         }
     }
 
     /// A cell that was fully drawn before it started leaving.
-    pub(super) fn full(coord: CellCoord) -> Self {
+    pub(super) fn full(coord: Option<CellCoord>) -> Self {
         Self {
             coord,
             level: 1.0,
@@ -45,8 +45,8 @@ impl CellFade {
 /// Marks a loaded cell that is fading out.
 #[derive(Component)]
 pub(super) struct CellLeaving {
-    /// Cell coordinate.
-    pub(super) coord: CellCoord,
+    /// Cell coordinate, or `None` for an interior.
+    pub(super) coord: Option<CellCoord>,
 
     /// Whether the cell's encounter zone vetoes resets.
     pub(super) never_reset: bool,
@@ -165,7 +165,9 @@ pub(super) fn fade_cells(
         }
 
         if leaving.is_none() && fade.level >= 1.0 {
-            if state.drawn.insert(fade.coord) {
+            if let Some(coord) = fade.coord
+                && state.drawn.insert(coord)
+            {
                 state.drawn_revision += 1;
             }
 

@@ -120,16 +120,22 @@ impl CellCoord {
         self.origin() + Vec2::splat(CELL_HALF_SIZE)
     }
 
+    /// Returns the exterior cell containing a game-space point.
+    #[must_use]
+    pub fn from_game(x: f32, y: f32) -> Self {
+        Self::new(
+            (x / CELL_SIZE).floor() as i32,
+            (y / CELL_SIZE).floor() as i32,
+        )
+    }
+
     /// Returns the exterior cell containing a Bevy-space point.
     ///
     /// Bevy X is game X and Bevy Z is negative game Y, so the two axes use
     /// opposite signs before the floor.
     #[must_use]
     pub fn from_world(position: Vec3) -> Self {
-        let x = (position.x / CELL_SIZE).floor() as i32;
-        let y = (-position.z / CELL_SIZE).floor() as i32;
-
-        Self::new(x, y)
+        Self::from_game(position.x, -position.z)
     }
 }
 
