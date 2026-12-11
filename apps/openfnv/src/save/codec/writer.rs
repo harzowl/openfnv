@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail};
 use openfnv_formats::FormId;
-use openfnv_game::{DetachedContainer, InventoryItem, MapSnapshot};
+use openfnv_game::{ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot};
 
 use super::super::state::{ClockSave, ContainerSave, SaveState};
 use super::{MAGIC, MAX_ENTRIES, MAX_STRING, VERSION, kind_byte};
@@ -21,6 +21,7 @@ pub(crate) fn encode(state: &SaveState) -> Result<Vec<u8>> {
     write_detached(&mut writer, &state.detached)?;
     write_clock(&mut writer, &state.clock)?;
     write_map(&mut writer, &state.map)?;
+    write_actors(&mut writer, &state.actors)?;
     writer.string(&state.worldspace)?;
     writer.string(&state.cell)?;
     writer.u8(u8::from(state.interior));
@@ -138,6 +139,24 @@ fn write_map(writer: &mut Writer, map: &MapSnapshot) -> Result<()> {
     for (form_id, label) in &map.markers {
         writer.u32(form_id.raw());
         writer.string(label)?;
+    }
+
+    Ok(())
+}
+
+/// Writes placed actor states.
+fn write_actors(writer: &mut Writer, actors: &[ActorSnapshot]) -> Result<()> {
+    writer.count(actors.len())?;
+
+    for actor in actors {
+        writer.u32(actor.reference.raw());
+        writer.f32(actor.position.x);
+        writer.f32(actor.position.y);
+        writer.f32(actor.position.z);
+        writer.f32(actor.yaw);
+        writer.f32(actor.health);
+        writer.f32(actor.max_health);
+        writer.u8(u8::from(actor.dead));
     }
 
     Ok(())

@@ -6,17 +6,18 @@ use openfnv_engine::{CellOverlay, CharacterCollider, FirstPersonCamera, GamePhys
 use openfnv_formats::esm::{Record, Weapon};
 use tracing::warn;
 
-use crate::ActorAnchor;
 use crate::PlayerSet;
 use crate::cell::{ModelSpawner, PluginLoadOrder, resolve_record};
 use crate::inventory::{Equipment, PlayerHealth};
 use crate::movement::MovementConfig;
 use crate::player::Player;
 use crate::raycast::{camera_ray, ray_sphere};
+use crate::{ActorAnchor, ActorSnapshot, PendingActorStates};
 
 mod actor;
 
-use actor::{HostileActor, attach_actor, face, find_creature, ground_height, spawn_actor};
+pub use actor::HostileActor;
+use actor::{attach_actor, face, find_creature, ground_height, spawn_actor};
 
 /// TEMPORARY: assumed gecko attack interval in seconds. Replace it with the
 /// attack animation timing in #373.
@@ -76,10 +77,11 @@ pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<PendingActorStates>().add_systems(
             Update,
             (
                 spawn_placed_actors,
+                restore_actor_states,
                 spawn_debug_gecko,
                 player_attack,
                 gecko_ai,
@@ -104,6 +106,7 @@ fn spawn_placed_actors(
             &anchor.creature,
             &movement,
             entity,
+            anchor.reference,
             &mut transform,
         ) {
             warn!(reference = ?anchor.reference, "placed actor could not be attached");
@@ -111,6 +114,46 @@ fn spawn_placed_actors(
 
         commands.entity(entity).remove::<ActorAnchor>();
     }
+}
+
+/// Applies saved actor states as their actors attach or as they load in place.
+fn restore_actor_states(
+    mut pending: ResMut<PendingActorStates>,
+    mut actors: Query<(&mut HostileActor, &mut Transform, &mut Visibility)>,
+) {
+    if pending.states.is_empty() {
+        return;
+    }
+
+    for (mut actor, mut transform, mut visibility) in &mut actors {
+        let Some(reference) = actor.reference else {
+            continue;
+        };
+        let Some(state) = pending.states.remove(&reference) else {
+            continue;
+        };
+
+        apply_actor_state(&mut actor, &mut transform, &mut visibility, state);
+    }
+}
+
+/// Applies one saved actor state to its entity.
+fn apply_actor_state(
+    actor: &mut HostileActor,
+    transform: &mut Transform,
+    visibility: &mut Visibility,
+    state: ActorSnapshot,
+) {
+    actor.health = state.health;
+    actor.max_health = state.max_health;
+    actor.dead = state.dead;
+    transform.translation = state.position;
+    transform.rotation = Quat::from_rotation_y(state.yaw);
+    *visibility = if state.dead {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
 }
 
 /// Spawns the standard gecko in front of the player with `H`.
@@ -377,5 +420,50 @@ fn apply_weapon_hit(
 
     if let Some(overlay) = overlay.as_mut() {
         overlay.combat = Some(message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openfnv_formats::FormId;
+
+    use super::*;
+
+    fn actor() -> HostileActor {
+        HostileActor {
+            reference: Some(FormId::from_raw(7)),
+            name: "Gecko".to_string(),
+            health: 20.0,
+            max_health: 20.0,
+            damage: 15.0,
+            attack_reach: 35.0,
+            speed: 77.0,
+            attack_cooldown: 0.0,
+            hit_center: Vec3::new(0.0, 40.0, 0.0),
+            hit_radius: 72.0,
+            dead: false,
+        }
+    }
+
+    #[test]
+    fn saved_actor_state_restores_pose_health_and_death() {
+        let mut actor = actor();
+        let mut transform = Transform::default();
+        let mut visibility = Visibility::Inherited;
+        let state = ActorSnapshot {
+            reference: FormId::from_raw(7),
+            position: Vec3::new(1.0, 2.0, 3.0),
+            yaw: 0.75,
+            health: 4.0,
+            max_health: 20.0,
+            dead: true,
+        };
+
+        apply_actor_state(&mut actor, &mut transform, &mut visibility, state);
+
+        assert_eq!(actor.health, 4.0);
+        assert!(actor.dead);
+        assert_eq!(transform.translation, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(visibility, Visibility::Hidden);
     }
 }

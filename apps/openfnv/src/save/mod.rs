@@ -15,7 +15,8 @@ use openfnv_engine::OpenFnvDataDirectory;
 use openfnv_formats::FormId;
 use openfnv_game::{
     CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity, ContainerResetState,
-    CurrentCell, Equipment, MapState, Player, PlayerHealth, PlayerInventory,
+    CurrentCell, Equipment, HostileActor, MapState, PendingActorStates, Player, PlayerHealth,
+    PlayerInventory,
 };
 
 mod codec;
@@ -49,6 +50,12 @@ struct SaveWorld<'w, 's> {
 
     /// Live containers.
     containers: Query<'w, 's, &'static mut ContainerEntity>,
+
+    /// Live placed actors.
+    actors: Query<'w, 's, (&'static HostileActor, &'static Transform), Without<Player>>,
+
+    /// Saved actor states waiting to apply.
+    actor_states: ResMut<'w, PendingActorStates>,
 
     /// Containers saved when their cell detached.
     reset: ResMut<'w, ContainerResetState>,
@@ -122,6 +129,11 @@ fn save(world: &mut SaveWorld) {
         detached: world.reset.snapshot(),
         clock: capture_clock(&world.sky),
         map: world.map.snapshot(),
+        actors: world
+            .actors
+            .iter()
+            .filter_map(|(actor, transform)| actor.snapshot(transform))
+            .collect(),
         worldspace: world.target.worldspace.clone(),
         cell: world.target.cell.clone(),
         interior: matches!(world.current.space, Some(CellSpace::Interior)),
@@ -159,7 +171,13 @@ fn load(world: &mut SaveWorld) {
         }
     };
 
-    let reload = needs_reload(world, &state);
+    restore_state(world, &state);
+    info!("quicksave loaded");
+}
+
+/// Applies the decoded loop state to the game.
+fn restore_state(world: &mut SaveWorld, state: &SaveState) {
+    let reload = needs_reload(world, state);
 
     *world.target = CellTarget {
         worldspace: state.worldspace.clone(),
@@ -171,10 +189,15 @@ fn load(world: &mut SaveWorld) {
     world.equipment.weapon = state.equipment.weapon;
     world.equipment.apparel = state.equipment.apparel;
     world.map.restore(state.map.clone());
+    world.actor_states.states = state
+        .actors
+        .iter()
+        .map(|actor| (actor.reference, *actor))
+        .collect();
     world.reset.restore(state.detached.clone());
     restore_clock(&mut world.sky, &state.clock);
     apply_containers(world, &state.containers, state.clock.total_hours);
-    place_player(world, &state);
+    place_player(world, state);
 
     if reload {
         world.reloads.write(CellReloadRequest {
@@ -188,8 +211,6 @@ fn load(world: &mut SaveWorld) {
             interior: state.interior,
         });
     }
-
-    info!("quicksave loaded");
 }
 
 /// Returns whether the saved cell differs from the loaded target.
