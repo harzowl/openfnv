@@ -12,8 +12,11 @@ use crate::movement::MovementConfig;
 /// Documented default `ACBS` speed multiplier.
 const DEFAULT_SPEED_MULTIPLIER: u16 = 100;
 
-/// Distance above an actor used to find the ground below it.
-const GROUND_PROBE_HEIGHT: f32 = 1024.0;
+/// Lift above the current floor used to start the ground probe.
+const GROUND_PROBE_LIFT: f32 = 16.0;
+
+/// Maximum drop that still counts as the floor below an actor.
+const GROUND_PROBE_DISTANCE: f32 = 128.0;
 
 /// A hostile creature actor.
 #[derive(Debug, Component)]
@@ -169,9 +172,8 @@ fn creature_models(creature: &Creature) -> Vec<String> {
 
 /// Returns the ground point under a position, or the position itself.
 pub(super) fn ground_height(physics: &GamePhysics, point: Vec3) -> Vec3 {
-    let origin = point + Vec3::Y * GROUND_PROBE_HEIGHT;
-    let distance = GROUND_PROBE_HEIGHT * 2.0;
-    let Some(hit) = physics.cast_ray(origin, Vec3::NEG_Y, distance, None) else {
+    let origin = point + Vec3::Y * GROUND_PROBE_LIFT;
+    let Some(hit) = physics.cast_ray(origin, Vec3::NEG_Y, GROUND_PROBE_DISTANCE, None) else {
         return point;
     };
 
