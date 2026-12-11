@@ -8,7 +8,10 @@ use openfnv_engine::{
     CharacterHandles, GamePhysics, OpenFnvDataDirectory, PhysicsConfig, SkyWeather,
 };
 use openfnv_formats::FormId;
-use openfnv_game::{CellCoord, CellSpace, CurrentCell, MapSnapshot, MovementConfig, SeenSnapshot};
+use openfnv_game::{
+    ActiveAidEffect, ActiveAidEffects, CellCoord, CellSpace, CurrentCell, MapSnapshot,
+    MovementConfig, PlayerAmmo, SeenSnapshot,
+};
 
 use super::test_support::item;
 use super::*;
@@ -41,6 +44,8 @@ fn build_app(path: &Path, physics: GamePhysics) -> App {
             weapon: Some(FormId::from_raw(9)),
             apparel: None,
         })
+        .insert_resource(PlayerAmmo::default())
+        .insert_resource(ActiveAidEffects::default())
         .insert_resource(ContainerResetState::default())
         .insert_resource(PendingActorStates::default())
         .insert_resource(PickedUpItems::default())
@@ -144,6 +149,18 @@ fn seed_state(app: &mut App) -> MapSnapshot {
     app.world_mut()
         .resource_mut::<PickedUpItems>()
         .insert(FormId::from_raw(44));
+    *app.world_mut().resource_mut::<PlayerAmmo>() = PlayerAmmo {
+        weapon: Some(FormId::from_raw(9)),
+        ammo: Some(FormId::from_raw(10)),
+        magazine: 7,
+        capacity: 12,
+    };
+    app.world_mut()
+        .resource_mut::<ActiveAidEffects>()
+        .restore(vec![ActiveAidEffect {
+            rate: 2.0,
+            remaining: 5.0,
+        }]);
 
     seen
 }
@@ -165,6 +182,10 @@ fn mutate_state(app: &mut App, player_entity: Entity, container_entity: Entity) 
     app.world_mut()
         .resource_mut::<PickedUpItems>()
         .restore(Vec::new());
+    *app.world_mut().resource_mut::<PlayerAmmo>() = PlayerAmmo::default();
+    app.world_mut()
+        .resource_mut::<ActiveAidEffects>()
+        .restore(Vec::new());
 
     if let Some(mut player) = app.world_mut().get_mut::<Player>(player_entity) {
         player.position = Vec3::new(9.0, 9.0, 9.0);
@@ -184,6 +205,8 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
     let detached = app.world().resource::<ContainerResetState>().snapshot();
     let picked_up = app.world().resource::<PickedUpItems>().snapshot();
     let clock = app.world().resource::<SkyWeather>().total_hours;
+    let ammo = *app.world().resource::<PlayerAmmo>();
+    let aid = app.world().resource::<ActiveAidEffects>().snapshot();
     let player = *app.world().get::<Player>(player_entity).expect("player");
     let container = app
         .world()
@@ -198,6 +221,22 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
     assert_eq!(detached[0].reference, FormId::from_raw(43));
     assert_eq!(picked_up, vec![FormId::from_raw(44)]);
     assert_eq!(clock, 12.5);
+    assert_eq!(
+        ammo,
+        PlayerAmmo {
+            weapon: Some(FormId::from_raw(9)),
+            ammo: Some(FormId::from_raw(10)),
+            magazine: 7,
+            capacity: 12,
+        }
+    );
+    assert_eq!(
+        aid,
+        vec![ActiveAidEffect {
+            rate: 2.0,
+            remaining: 5.0,
+        }]
+    );
     assert_eq!(player.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(player.yaw, 0.5);
     assert_eq!(player.pitch, -0.25);

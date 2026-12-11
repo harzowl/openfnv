@@ -6,7 +6,8 @@ use anyhow::{Context, Result, bail};
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
 use openfnv_game::{
-    ActorSnapshot, CellCoord, DetachedContainer, InventoryItem, MapSnapshot, SeenSnapshot,
+    ActiveAidEffect, ActorSnapshot, CellCoord, DetachedContainer, InventoryItem, MapSnapshot,
+    PlayerAmmo, SeenSnapshot,
 };
 
 use super::super::state::{ClockSave, EquipmentSave, HealthSave, SaveState};
@@ -32,6 +33,8 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
         weapon: cursor.option_form_id()?,
         apparel: cursor.option_form_id()?,
     };
+    let ammo = read_ammo(&mut cursor)?;
+    let aid = read_aid(&mut cursor)?;
     let containers = read_containers(&mut cursor)?;
     let detached = read_detached(&mut cursor)?;
     let clock = read_clock(&mut cursor)?;
@@ -42,7 +45,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
     let cell = cursor.string()?;
     let interior = cursor.u8()? != 0;
 
-    validate(&position, yaw, pitch, &health, &clock, &actors)?;
+    validate(&position, yaw, pitch, &health, &aid, &clock, &actors)?;
 
     Ok(SaveState {
         position,
@@ -51,6 +54,8 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
         health,
         inventory,
         equipment,
+        ammo,
+        aid,
         containers,
         detached,
         clock,
@@ -92,6 +97,37 @@ fn read_inventory(cursor: &mut Cursor<'_>) -> Result<Vec<InventoryItem>> {
     }
 
     Ok(items)
+}
+
+/// Reads the equipped weapon's magazine and loaded ammo type.
+fn read_ammo(cursor: &mut Cursor<'_>) -> Result<PlayerAmmo> {
+    let ammo = PlayerAmmo {
+        weapon: cursor.option_form_id()?,
+        ammo: cursor.option_form_id()?,
+        magazine: cursor.u32()?,
+        capacity: cursor.u32()?,
+    };
+
+    if ammo.magazine > ammo.capacity {
+        bail!("save contains invalid ammo");
+    }
+
+    Ok(ammo)
+}
+
+/// Reads active timed aid effects.
+fn read_aid(cursor: &mut Cursor<'_>) -> Result<Vec<ActiveAidEffect>> {
+    let count = cursor.count()?;
+    let mut effects = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        effects.push(ActiveAidEffect {
+            rate: cursor.f32()?,
+            remaining: cursor.f32()?,
+        });
+    }
+
+    Ok(effects)
 }
 
 /// Reads the fields shared by live and detached containers.

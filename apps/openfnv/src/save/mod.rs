@@ -14,9 +14,9 @@ use bevy::prelude::*;
 use openfnv_engine::OpenFnvDataDirectory;
 use openfnv_formats::FormId;
 use openfnv_game::{
-    CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity, ContainerResetState,
-    CurrentCell, Equipment, HostileActor, MapState, PendingActorStates, PickedUpItems, Player,
-    PlayerHealth, PlayerInventory,
+    ActiveAidEffects, CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity,
+    ContainerResetState, CurrentCell, Equipment, HostileActor, MapState, PendingActorStates,
+    PickedUpItems, Player, PlayerAmmo, PlayerHealth, PlayerInventory,
 };
 
 mod codec;
@@ -47,6 +47,12 @@ struct SaveWorld<'w, 's> {
 
     /// Equipped items.
     equipment: ResMut<'w, Equipment>,
+
+    /// Equipped weapon magazine.
+    ammo: ResMut<'w, PlayerAmmo>,
+
+    /// Active timed aid effects.
+    aid: ResMut<'w, ActiveAidEffects>,
 
     /// Live containers.
     containers: Query<'w, 's, &'static mut ContainerEntity>,
@@ -115,6 +121,7 @@ fn save(world: &mut SaveWorld) {
 
         return;
     };
+
     let state = SaveState {
         position: player.position,
         yaw: player.yaw,
@@ -128,6 +135,8 @@ fn save(world: &mut SaveWorld) {
             weapon: world.equipment.weapon,
             apparel: world.equipment.apparel,
         },
+        ammo: *world.ammo,
+        aid: world.aid.snapshot(),
         containers: capture_containers(&mut world.containers),
         detached: world.reset.snapshot(),
         clock: capture_clock(&world.sky),
@@ -192,6 +201,8 @@ fn restore_state(world: &mut SaveWorld, state: &SaveState) {
     world.inventory.restore(state.inventory.clone());
     world.equipment.weapon = state.equipment.weapon;
     world.equipment.apparel = state.equipment.apparel;
+    *world.ammo = state.ammo;
+    world.aid.restore(state.aid.clone());
     world.map.restore(state.map.clone());
     world.actor_states.states = state
         .actors

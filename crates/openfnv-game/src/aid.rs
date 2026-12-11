@@ -37,17 +37,30 @@ const EFFECT_TYPE_SELF: u32 = 0;
 #[derive(Debug, Default, Resource)]
 pub struct ActiveAidEffects {
     /// Effects still running.
-    effects: Vec<TimedRestore>,
+    effects: Vec<ActiveAidEffect>,
+}
+
+impl ActiveAidEffects {
+    /// Returns the active effects for saving.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<ActiveAidEffect> {
+        self.effects.clone()
+    }
+
+    /// Replaces the active effects after loading.
+    pub fn restore(&mut self, effects: Vec<ActiveAidEffect>) {
+        self.effects = effects;
+    }
 }
 
 /// One restore-health rate and its remaining seconds.
-#[derive(Debug, Clone, Copy)]
-struct TimedRestore {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActiveAidEffect {
     /// Health restored per second.
-    rate: f32,
+    pub rate: f32,
 
     /// Seconds left.
-    remaining: f32,
+    pub remaining: f32,
 }
 
 /// The health an aid item supplied.
@@ -101,7 +114,7 @@ pub fn apply_aid(
             let duration = effect.duration as f32;
             timed_total += magnitude * duration;
             timed_seconds = timed_seconds.max(duration);
-            active.effects.push(TimedRestore {
+            active.effects.push(ActiveAidEffect {
                 rate: magnitude,
                 remaining: duration,
             });

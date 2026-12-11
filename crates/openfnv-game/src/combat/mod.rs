@@ -27,7 +27,7 @@ mod viewmodel;
 
 pub use actor::HostileActor;
 use actor::attach_actor;
-use ammo::PlayerAmmo;
+pub use ammo::PlayerAmmo;
 use damage::{PlayerStats, init_player_stats, weapon_damage};
 
 /// Query for live hostile actors that can be hit.
