@@ -3,6 +3,7 @@
 use openfnv_formats::FormId;
 
 use super::*;
+use crate::containers::InventoryKind;
 
 fn container(items: Vec<InventoryItem>) -> ContainerEntity {
     ContainerEntity {

@@ -17,8 +17,10 @@ use super::super::static_models::{
 };
 use super::super::target::CellCoord;
 use super::anchor::{SpawnedItem, spawn_reference_anchors};
+use super::bounds::{converted_bounds, merge_bounds};
 use super::{AssetWorld, CellOutput, LoadSources};
 use crate::highlight::ReferenceModel;
+use crate::raycast::InteractionBounds;
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -142,7 +144,7 @@ pub(super) fn spawn_reference(
         persistent_seen.insert(reference.form_id);
     }
 
-    let (mut counts, roots, item_colliders) = spawn_models(
+    let (mut counts, roots, item_colliders, visual_bounds) = spawn_models(
         commands,
         output,
         assets,
@@ -166,6 +168,7 @@ pub(super) fn spawn_reference(
         selection.container,
         selection.actor,
         item,
+        visual_bounds,
     );
 
     counts
@@ -219,10 +222,16 @@ fn spawn_models(
     models: &[PlacedModel],
     reference: FormId,
     colliders: &mut Vec<ColliderHandle>,
-) -> (CellCounts, Vec<Entity>, Vec<ColliderHandle>) {
+) -> (
+    CellCounts,
+    Vec<Entity>,
+    Vec<ColliderHandle>,
+    Option<InteractionBounds>,
+) {
     let mut counts = CellCounts::default();
     let mut roots = Vec::new();
     let mut item_colliders = Vec::new();
+    let mut visual_bounds: Option<InteractionBounds> = None;
 
     for model in models {
         let Some(spawned) = spawn_model(
@@ -244,9 +253,13 @@ fn spawn_models(
         roots.extend(spawned.roots);
         item_colliders.extend(spawned.colliders.iter().copied());
         colliders.extend(spawned.colliders);
+
+        if let Some(bounds) = spawned.bounds {
+            visual_bounds = Some(merge_bounds(visual_bounds, bounds));
+        }
     }
 
-    (counts, roots, item_colliders)
+    (counts, roots, item_colliders, visual_bounds)
 }
 
 /// The persistent cell and the loaded ring it is filtered against.
@@ -333,6 +346,7 @@ fn spawn_model(
             &mut assets.images,
         )
     });
+    let bounds = converted_bounds(&converted);
     let roots = spawn_converted_nif(commands, &converted, model.transform);
 
     for root in &roots {
@@ -352,16 +366,23 @@ fn spawn_model(
         }
     };
 
-    Some(SpawnedModel { roots, colliders })
+    Some(SpawnedModel {
+        roots,
+        colliders,
+        bounds,
+    })
 }
 
-/// The visual roots and static colliders produced by one model.
+/// The visual roots, static colliders and local bounds produced by one model.
 struct SpawnedModel {
     /// Spawned model roots.
     roots: Vec<Entity>,
 
     /// Colliders added for the model.
     colliders: Vec<ColliderHandle>,
+
+    /// Visual bounds in the reference's local frame.
+    bounds: Option<InteractionBounds>,
 }
 
 #[cfg(test)]

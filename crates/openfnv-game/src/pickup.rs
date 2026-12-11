@@ -6,6 +6,8 @@ use bevy::prelude::*;
 use openfnv_engine::ColliderHandle;
 use openfnv_formats::FormId;
 
+use crate::containers::InventoryKind;
+
 /// A loose item reference that can be picked up.
 #[derive(Debug, Clone, Component)]
 pub struct WorldItem {
@@ -20,6 +22,9 @@ pub struct WorldItem {
 
     /// Unit weight from the base record.
     pub weight: f32,
+
+    /// How the item is used.
+    pub kind: InventoryKind,
 
     /// Spawned model roots to remove with the pickup.
     pub roots: Vec<Entity>,

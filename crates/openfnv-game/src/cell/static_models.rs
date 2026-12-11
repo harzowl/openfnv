@@ -5,12 +5,13 @@ use openfnv_engine::{to_bevy, to_bevy_euler_rotation};
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{
     Container, Creature, GameString, LoadOrder, ObjectBounds, Plugin, Record, RecordFlags,
-    Reference, StaticCollection, Vector3,
+    Reference, Signature, StaticCollection, Vector3,
 };
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{debug, warn};
 
 use super::query::resolve_record;
+use crate::containers::InventoryKind;
 
 /// Scale used when a reference omits `XSCL`.
 const DEFAULT_REFERENCE_SCALE: f32 = 1.0;
@@ -136,12 +137,12 @@ pub(crate) struct PlacedItem {
 
     /// Unit weight from `DATA`.
     pub(crate) weight: f32,
+
+    /// How the item is used.
+    pub(crate) kind: InventoryKind,
 }
 
 /// Returns the loose item base for a reference, when it is pickable.
-///
-/// TEMPORARY: only `MISC` items are pickable until the remaining item bases
-/// share the transfer path. See #339.
 pub(crate) fn reference_item(
     order: &LoadOrder,
     plugin: &Plugin,
@@ -149,31 +150,43 @@ pub(crate) fn reference_item(
 ) -> Option<PlacedItem> {
     let base = reference.base?;
     let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
-    let Ok(Some(Record::Model { model_record })) = base_plugin.record(base_id) else {
-        return None;
+    let record = base_plugin.record(base_id).ok().flatten()?;
+
+    let (has_model, bounds) = match &record {
+        Record::Model { model_record } if is_item_base(model_record.signature) => {
+            (model_record.model.is_some(), model_record.object_bounds)
+        }
+        Record::Weapon { weapon } => (weapon.model.is_some(), weapon.object_bounds),
+        _ => return None,
     };
 
-    if model_record.signature != openfnv_formats::esm::Signature::MISC
-        || model_record.model.is_none()
-        || model_record.object_bounds.is_none()
-    {
+    if !has_model || bounds.is_none() {
         return None;
     }
 
-    let label = model_record
-        .full_name
-        .as_ref()
-        .or(model_record.editor_id.as_ref())
-        .map_or_else(
-            || format!("item {:08x}", base.raw()),
-            |name| name.as_str().to_string(),
-        );
+    let info = super::item_info(order, plugin, base);
 
     Some(PlacedItem {
         item: base,
-        label,
-        weight: model_record.weight.unwrap_or(0.0),
+        label: info.label,
+        weight: info.weight,
+        kind: info.kind,
     })
+}
+
+/// Returns whether a model-bearing signature is a takeable item base.
+fn is_item_base(signature: Signature) -> bool {
+    matches!(
+        signature,
+        Signature::MISC
+            | Signature::ALCH
+            | Signature::ARMO
+            | Signature::AMMO
+            | Signature::BOOK
+            | Signature::INGR
+            | Signature::KEYM
+            | Signature::NOTE
+    )
 }
 
 /// Returns the base record's interaction bounds.
@@ -186,6 +199,7 @@ pub(crate) fn reference_base_bounds(
 
     match base_plugin.record(base_id).ok().flatten()? {
         Record::Model { model_record } => model_record.object_bounds,
+        Record::Weapon { weapon } => weapon.object_bounds,
         Record::Container { container } => container.object_bounds,
         _ => None,
     }
