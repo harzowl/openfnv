@@ -8,9 +8,11 @@ Each PR closes one issue and comes from one branch.
 2. Branch from `main`: `<type>/<issue>-<slug>`, for example `chore/19-repo-workflow`.
 3. Do the work.
 4. Open a PR whose body starts with `Closes #<issue>`.
-5. Merge when the issue's done condition is met.
+5. Merge with a rebase merge when the issue's done condition is met.
 
 Do not push to `main`. A PR is merged when the issue is done, not while work is still open.
+
+Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history, and a squash replaces them with one PR title.
 
 ## Labels
 

@@ -4,7 +4,7 @@ Pull requests run the fast check: format, clippy, `xtask check`, `cargo deny` an
 
 ## Non-blocking loop
 
-Open a PR with auto-merge enabled and continue with the next independent ticket. Do not wait for the check. Revisit the PR only when the check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them.
+Open a PR with auto-merge enabled and continue with the next independent ticket. Use a rebase merge, never a squash or a merge commit, so the branch commits stay in `main`. Do not wait for the check. Revisit the PR only when the check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them.
 
 ## Faster PR checks
 
