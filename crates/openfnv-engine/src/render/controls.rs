@@ -2,7 +2,6 @@
 
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
-use openfnv_formats::esm::WeatherTime;
 
 use crate::world::{CellRingSettings, MAX_RING_RADIUS, MIN_RING_RADIUS};
 
@@ -349,8 +348,7 @@ pub(super) fn time(
     mut labels: Query<&mut Text, With<TimeLabel>>,
 ) {
     if let Some(part) = slider_fraction(&sliders) {
-        weather.hour = part * 24.0;
-        weather.time = time_of_day(weather.hour);
+        weather.set_hour(part * 24.0);
     }
 
     for mut fill in &mut fills {
@@ -363,18 +361,5 @@ pub(super) fn time(
             weather.hour.floor(),
             (weather.hour.fract() * 60.0).floor()
         );
-    }
-}
-
-/// Picks the weather colour slot nearest an hour.
-fn time_of_day(hour: f32) -> WeatherTime {
-    match hour {
-        h if h < 5.0 => WeatherTime::Night,
-        h if h < 7.0 => WeatherTime::Sunrise,
-        h if h < 11.0 => WeatherTime::Day,
-        h if h < 13.0 => WeatherTime::HighNoon,
-        h if h < 17.0 => WeatherTime::Day,
-        h if h < 19.5 => WeatherTime::Sunset,
-        _ => WeatherTime::Night,
     }
 }
