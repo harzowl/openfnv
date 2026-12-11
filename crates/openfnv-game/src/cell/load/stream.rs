@@ -1,12 +1,10 @@
 //! Moving the bounded cell ring with the player.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
 use openfnv_engine::CellOverlay;
-use openfnv_formats::FormId;
 use openfnv_formats::esm::{Plugin as EsmPlugin, Worldspace};
 use tracing::{info, warn};
 
@@ -25,45 +23,7 @@ use crate::Player;
 /// Main-thread time allowed for incremental cell spawning per frame.
 const SPAWN_BUDGET: Duration = Duration::from_millis(6);
 
-/// The bounded set of cells currently loaded around the player.
-#[derive(Resource, Default)]
-pub(super) struct CellRingState {
-    /// Whether the loaded target is an exterior or interior cell.
-    pub(super) space: Option<CellSpace>,
-
-    /// Cell the ring is centred on.
-    pub(super) center: Option<CellCoord>,
-
-    /// Loaded cells by coordinate.
-    pub(super) loaded: BTreeMap<CellCoord, LoadedCell>,
-
-    /// Cells waiting for or receiving incremental spawning.
-    pub(super) pending: BTreeMap<CellCoord, PendingCell>,
-
-    /// Exterior cell lookup by grid coordinate.
-    pub(super) cells: Option<Arc<query::CellIndex>>,
-
-    /// Root of references that outlive their cell.
-    pub(super) persistent_root: Option<Entity>,
-
-    /// Persistent reference FormIDs already spawned.
-    pub(super) persistent: BTreeSet<FormId>,
-
-    /// The loaded interior cell, when the target is interior.
-    pub(super) interior: Option<LoadedCell>,
-
-    /// Cell centre of the currently spawned LOD.
-    pub(super) lod_center: Option<CellCoord>,
-
-    /// Cells whose full detail is fully drawn.
-    pub(super) drawn: BTreeSet<CellCoord>,
-
-    /// Bumped when `drawn` changes.
-    pub(super) drawn_revision: u64,
-
-    /// Drawn revision the LOD mask was built for.
-    pub(super) lod_drawn_revision: u64,
-}
+pub(super) use super::state::CellRingState;
 
 /// Returns the persistent-reference root, creating it on first use.
 pub(super) fn persistent_root(commands: &mut Commands, state: &mut CellRingState) -> Entity {
@@ -134,8 +94,14 @@ pub(super) fn stream_cell_ring(
         return;
     };
     let center = CellCoord::from_world(player.position);
+    let radius = input.ring.radius.clamp(ring::MIN_RADIUS, ring::MAX_RADIUS);
+    let radius_changed = state.radius != radius;
 
-    if state.center == Some(center) && state.pending.is_empty() {
+    if radius_changed {
+        state.radius = radius;
+    }
+
+    if state.center == Some(center) && state.pending.is_empty() && !radius_changed {
         return;
     }
 
@@ -143,7 +109,7 @@ pub(super) fn stream_cell_ring(
         return;
     };
 
-    if state.center != Some(center) {
+    if state.center != Some(center) || radius_changed {
         let index = state.cells.clone();
         stream_ring(
             &mut commands,
@@ -182,8 +148,8 @@ struct RingPlan {
 ///
 /// Comparing coordinate sets rather than cell positions means crossing one
 /// boundary requires loading and unloading exactly one row or column.
-fn plan(loaded: impl IntoIterator<Item = CellCoord>, center: CellCoord) -> RingPlan {
-    let wanted: BTreeSet<CellCoord> = ring::coords(center, ring::RADIUS).collect();
+fn plan(loaded: impl IntoIterator<Item = CellCoord>, center: CellCoord, radius: i32) -> RingPlan {
+    let wanted: BTreeSet<CellCoord> = ring::coords(center, radius).collect();
     let loaded: BTreeSet<CellCoord> = loaded.into_iter().collect();
     let entering = wanted.difference(&loaded).copied().collect();
     let leaving = loaded.difference(&wanted).copied().collect();
@@ -208,7 +174,7 @@ fn stream_ring(
         .chain(state.pending.keys())
         .copied()
         .collect::<Vec<_>>();
-    let plan = plan(occupied, center);
+    let plan = plan(occupied, center, state.radius);
     let unloaded = unload_leaving(commands, output, state, plan.leaving);
     let queued = queue_entering(sources, state, worldspace, index, plan.entering);
 
@@ -425,21 +391,21 @@ mod tests {
 
     #[test]
     fn first_plan_fills_the_whole_ring() {
-        let plan = plan([], target());
+        let plan = plan([], target(), ring::DEFAULT_RADIUS);
 
-        assert_eq!(plan.entering.len(), 81);
+        assert_eq!(plan.entering.len(), 49);
         assert!(plan.leaving.is_empty());
     }
 
     #[test]
     fn moving_one_cell_reloads_only_the_entering_edge() {
-        let filled = plan([], target()).entering;
-        let moved = plan(filled, CellCoord::new(-17, 0));
+        let filled = plan([], target(), ring::DEFAULT_RADIUS).entering;
+        let moved = plan(filled, CellCoord::new(-17, 0), ring::DEFAULT_RADIUS);
 
-        assert_eq!(moved.leaving.len(), 9);
-        assert!(moved.leaving.iter().all(|coord| coord.x == -22));
-        assert_eq!(moved.entering.len(), 9);
-        assert!(moved.entering.iter().all(|coord| coord.x == -13));
+        assert_eq!(moved.leaving.len(), 7);
+        assert!(moved.leaving.iter().all(|coord| coord.x == -21));
+        assert_eq!(moved.entering.len(), 7);
+        assert!(moved.entering.iter().all(|coord| coord.x == -14));
     }
 
     #[test]
@@ -454,8 +420,8 @@ mod tests {
 
     #[test]
     fn staying_in_the_same_cell_reloads_nothing() {
-        let filled = plan([], target()).entering;
-        let moved = plan(filled, target());
+        let filled = plan([], target(), ring::DEFAULT_RADIUS).entering;
+        let moved = plan(filled, target(), ring::DEFAULT_RADIUS);
 
         assert!(moved.entering.is_empty());
         assert!(moved.leaving.is_empty());

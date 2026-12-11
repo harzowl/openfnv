@@ -4,6 +4,8 @@ use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 use openfnv_formats::esm::WeatherTime;
 
+use crate::world::{CellRingSettings, MAX_RING_RADIUS, MIN_RING_RADIUS};
+
 use super::overlay::{
     OVERLAY_BACKGROUND, OVERLAY_MARGIN_PX, OVERLAY_PADDING_PX, OVERLAY_TEXT_COLOR,
 };
@@ -16,6 +18,34 @@ pub(super) struct ShadowsButton;
 /// Marks the shadows switch label.
 #[derive(Component)]
 pub(super) struct ShadowsLabel;
+
+/// Marks one shadow-resolution button.
+#[derive(Component)]
+pub(super) struct ShadowResolutionButton {
+    /// Edge length of each cascade map, in texels.
+    size: usize,
+}
+
+/// Shadow map resolutions offered by the overlay.
+const SHADOW_RESOLUTIONS: [usize; 4] = [512, 1024, 2048, 4096];
+
+/// Background of the selected resolution button.
+const RESOLUTION_SELECTED: Color = Color::srgb(0.6, 0.45, 0.15);
+
+/// Background of an unselected resolution button.
+const RESOLUTION_UNSELECTED: Color = Color::srgba(0.2, 0.2, 0.2, 0.9);
+
+/// Marks the ring-radius slider track.
+#[derive(Component)]
+pub(super) struct RingSlider;
+
+/// Marks the ring-radius bar.
+#[derive(Component)]
+pub(super) struct RingFill;
+
+/// Marks the ring-radius label.
+#[derive(Component)]
+pub(super) struct RingLabel;
 
 /// Marks the shadow-fill slider track.
 #[derive(Component)]
@@ -42,7 +72,7 @@ pub(super) struct TimeFill;
 pub(super) struct TimeLabel;
 
 /// Spawns the bottom-left controls.
-pub(super) fn spawn_controls(mut commands: Commands) {
+pub(super) fn spawn_controls(mut commands: Commands, ring: Res<CellRingSettings>) {
     commands
         .spawn((
             Node {
@@ -60,7 +90,9 @@ pub(super) fn spawn_controls(mut commands: Commands) {
         ))
         .with_children(|panel| {
             spawn_shadows(panel);
+            spawn_shadow_resolution(panel);
             spawn_shadow_slider(panel);
+            spawn_ring_slider(panel, ring.radius);
             spawn_time_slider(panel);
         });
 }
@@ -88,6 +120,52 @@ fn spawn_shadows(panel: &mut ChildSpawnerCommands) {
         });
 }
 
+/// Spawns the four shadow-resolution buttons.
+fn spawn_shadow_resolution(panel: &mut ChildSpawnerCommands) {
+    panel.spawn((
+        Text::new("Shadow res"),
+        TextFont::from_font_size(12.0),
+        TextColor(OVERLAY_TEXT_COLOR),
+    ));
+
+    panel
+        .spawn(Node {
+            width: Val::Percent(100.0),
+            flex_direction: FlexDirection::Row,
+            column_gap: Val::Px(4.0),
+            ..default()
+        })
+        .with_children(|row| {
+            for size in SHADOW_RESOLUTIONS {
+                let selected = size == super::SHADOW_MAP_SIZE;
+
+                row.spawn((
+                    Button,
+                    Node {
+                        flex_grow: 1.0,
+                        justify_content: JustifyContent::Center,
+                        padding: UiRect::all(Val::Px(3.0)),
+                        ..default()
+                    },
+                    BackgroundColor(if selected {
+                        RESOLUTION_SELECTED
+                    } else {
+                        RESOLUTION_UNSELECTED
+                    }),
+                    Interaction::default(),
+                    ShadowResolutionButton { size },
+                ))
+                .with_children(|button| {
+                    button.spawn((
+                        Text::new(size.to_string()),
+                        TextFont::from_font_size(12.0),
+                        TextColor(OVERLAY_TEXT_COLOR),
+                    ));
+                });
+            }
+        });
+}
+
 /// Spawns the shadow-fill slider and its label.
 fn spawn_shadow_slider(panel: &mut ChildSpawnerCommands) {
     spawn_track(panel, ShadowSlider, ShadowFill, 100.0);
@@ -99,7 +177,28 @@ fn spawn_shadow_slider(panel: &mut ChildSpawnerCommands) {
     ));
 }
 
-/// Spawns the time-of-day slider and its label.
+/// Spawns the full-detail ring slider and its label.
+fn spawn_ring_slider(panel: &mut ChildSpawnerCommands, radius: i32) {
+    let part = (radius.clamp(MIN_RING_RADIUS, MAX_RING_RADIUS) - MIN_RING_RADIUS) as f32
+        / (MAX_RING_RADIUS - MIN_RING_RADIUS) as f32;
+
+    spawn_track(panel, RingSlider, RingFill, part * 100.0);
+    panel.spawn((
+        Text::new(ring_label(radius)),
+        TextFont::from_font_size(14.0),
+        TextColor(OVERLAY_TEXT_COLOR),
+        RingLabel,
+    ));
+}
+
+/// Returns the ring-size label.
+fn ring_label(radius: i32) -> String {
+    let side = radius.clamp(MIN_RING_RADIUS, MAX_RING_RADIUS) * 2 + 1;
+
+    format!("Ring: {side}x{side}")
+}
+
+/// Applies the time-of-day slider and its label.
 fn spawn_time_slider(panel: &mut ChildSpawnerCommands) {
     spawn_track(panel, TimeSlider, TimeFill, 37.5);
     panel.spawn((
@@ -146,6 +245,21 @@ fn spawn_track<T: Component, F: Component>(
         });
 }
 
+/// Returns the pressed slider's position in `0..=1`.
+fn slider_fraction<M: Component>(
+    sliders: &Query<(&Interaction, &RelativeCursorPosition), With<M>>,
+) -> Option<f32> {
+    for (interaction, cursor) in sliders {
+        if *interaction == Interaction::Pressed
+            && let Some(position) = cursor.normalized
+        {
+            return Some((position.x + 0.5).clamp(0.0, 1.0));
+        }
+    }
+
+    None
+}
+
 /// Applies the shadow switch and the shadow-fill slider.
 pub(super) fn shadows(
     mut toggles: ResMut<DebugToggles>,
@@ -160,12 +274,8 @@ pub(super) fn shadows(
         }
     }
 
-    for (interaction, cursor) in &sliders {
-        if *interaction == Interaction::Pressed
-            && let Some(position) = cursor.normalized
-        {
-            toggles.shadow_fill = (position.x + 0.5).clamp(0.0, 1.0);
-        }
+    if let Some(part) = slider_fraction(&sliders) {
+        toggles.shadow_fill = part;
     }
 
     for mut fill in &mut fills {
@@ -183,6 +293,54 @@ pub(super) fn shadows(
     }
 }
 
+/// Applies the shadow-resolution buttons and highlights the selected one.
+pub(super) fn shadow_resolution(
+    mut toggles: ResMut<DebugToggles>,
+    mut buttons: Query<(&Interaction, &ShadowResolutionButton, &mut BackgroundColor)>,
+) {
+    for (interaction, button, mut background) in &mut buttons {
+        if *interaction == Interaction::Pressed {
+            toggles.shadow_resolution = button.size;
+        }
+
+        let desired = if button.size == toggles.shadow_resolution {
+            RESOLUTION_SELECTED
+        } else {
+            RESOLUTION_UNSELECTED
+        };
+
+        if background.0 != desired {
+            background.0 = desired;
+        }
+    }
+}
+
+/// Applies the full-detail ring slider.
+pub(super) fn ring(
+    mut settings: ResMut<CellRingSettings>,
+    sliders: Query<(&Interaction, &RelativeCursorPosition), With<RingSlider>>,
+    mut fills: Query<&mut Node, With<RingFill>>,
+    mut labels: Query<&mut Text, With<RingLabel>>,
+) {
+    if let Some(part) = slider_fraction(&sliders) {
+        let span = (MAX_RING_RADIUS - MIN_RING_RADIUS) as f32;
+        let radius = MIN_RING_RADIUS + (part * span).round() as i32;
+
+        settings.radius = radius.clamp(MIN_RING_RADIUS, MAX_RING_RADIUS);
+    }
+
+    let part = (settings.radius.clamp(MIN_RING_RADIUS, MAX_RING_RADIUS) - MIN_RING_RADIUS) as f32
+        / (MAX_RING_RADIUS - MIN_RING_RADIUS) as f32;
+
+    for mut fill in &mut fills {
+        fill.width = Val::Percent(part * 100.0);
+    }
+
+    for mut text in &mut labels {
+        text.0 = ring_label(settings.radius);
+    }
+}
+
 /// Applies the time-of-day slider.
 pub(super) fn time(
     mut weather: ResMut<SkyWeather>,
@@ -190,15 +348,9 @@ pub(super) fn time(
     mut fills: Query<&mut Node, With<TimeFill>>,
     mut labels: Query<&mut Text, With<TimeLabel>>,
 ) {
-    for (interaction, cursor) in &sliders {
-        if *interaction == Interaction::Pressed
-            && let Some(position) = cursor.normalized
-        {
-            let part = (position.x + 0.5).clamp(0.0, 1.0);
-
-            weather.hour = part * 24.0;
-            weather.time = time_of_day(weather.hour);
-        }
+    if let Some(part) = slider_fraction(&sliders) {
+        weather.hour = part * 24.0;
+        weather.time = time_of_day(weather.hour);
     }
 
     for mut fill in &mut fills {

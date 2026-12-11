@@ -84,6 +84,18 @@ fn cell_index(
     }
 }
 
+/// Inputs for the first cell ring.
+pub(super) struct InitialRing<'a> {
+    /// Target worldspace.
+    pub(super) worldspace: Option<&'a Worldspace>,
+
+    /// Queued LOD layer.
+    pub(super) pending: &'a mut lod::LodPending,
+
+    /// Full-detail radius, in cells.
+    pub(super) radius: i32,
+}
+
 /// Loads the initial ring and queues its LOD layer.
 pub(super) fn initial_state(
     commands: &mut Commands,
@@ -91,24 +103,30 @@ pub(super) fn initial_state(
     cell: &query::LocatedCell,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
-    worldspace: Option<&Worldspace>,
-    pending: &mut lod::LodPending,
+    ring: InitialRing<'_>,
 ) -> (CellRingState, Option<Terrain>, CellCounts, RingCounts) {
-    let index = cell_index(sources.plugin, worldspace);
+    let index = cell_index(sources.plugin, ring.worldspace);
     output.records.build(sources.plugin);
 
     let mut state = CellRingState {
         cells: index,
         space: Some(cell.space),
         lod_center: cell.space.coord(),
+        radius: ring.radius,
         ..CellRingState::default()
     };
-    let (terrain, counts, ring) = super::load_dispatch(
-        commands, sources, cell, &mut state, worldspace, output, assets,
+    let (terrain, counts, counts_ring) = super::load_dispatch(
+        commands,
+        sources,
+        cell,
+        &mut state,
+        ring.worldspace,
+        output,
+        assets,
     );
     state.drawn = state.loaded.keys().copied().collect();
-    lod_stream::queue_initial(&state, cell, sources, worldspace, pending);
+    lod_stream::queue_initial(&state, cell, sources, ring.worldspace, ring.pending);
     state.lod_drawn_revision = state.drawn_revision;
 
-    (state, terrain, counts, ring)
+    (state, terrain, counts, counts_ring)
 }

@@ -2,12 +2,10 @@
 
 use super::super::target::CellCoord;
 
-/// Radius of the loaded exterior cell ring, in cells.
-///
-/// A radius of four loads the 9x9 ring around the target. Full detail reaches
-/// four cells in every direction, so low-detail object blocks stay farther
-/// from the camera before the hand-over.
-pub(super) const RADIUS: i32 = 4;
+pub use openfnv_engine::{
+    CellRingSettings, DEFAULT_RING_RADIUS as DEFAULT_RADIUS, MAX_RING_RADIUS as MAX_RADIUS,
+    MIN_RING_RADIUS as MIN_RADIUS,
+};
 
 /// Counts summed across the loaded cell ring.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -44,11 +42,11 @@ mod tests {
 
     #[test]
     fn ring_is_bounded_and_centred() {
-        let ring: Vec<CellCoord> = coords(CellCoord::new(-18, 0), RADIUS).collect();
+        let ring: Vec<CellCoord> = coords(CellCoord::new(-18, 0), DEFAULT_RADIUS).collect();
 
-        assert_eq!(ring.len(), 81);
+        assert_eq!(ring.len(), 49);
         assert!(ring.contains(&CellCoord::new(-18, 0)));
-        assert!(ring.contains(&CellCoord::new(-22, -4)));
-        assert!(ring.contains(&CellCoord::new(-14, 4)));
+        assert!(ring.contains(&CellCoord::new(-21, -3)));
+        assert!(ring.contains(&CellCoord::new(-15, 3)));
     }
 }

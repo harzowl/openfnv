@@ -386,7 +386,7 @@ The original INI surface is a reference, not our file format ([ADR 0008](../adr/
 
 ### 4.2 Proposed shape
 
-Extend `openfnv.toml` rather than adding a second config file. The existing top-level `data_dir`, `game_data_dir` and `[target]` stay.
+Extend `openfnv.toml` rather than adding a second config file. The existing top-level `data_dir` and `game_data_dir` stay. The test-cell target lives under `[debug.target]` and is ignored unless `[debug] enable = true`.
 
 ```toml
 [settings]
@@ -414,6 +414,9 @@ time_multiplier = 1.0
 [settings.input]
 mouse_sensitivity = 0.002
 invert_y = false
+
+[settings.world]
+ring_radius = 3                # 5x5 at 2, 7x7 at 3, 9x9 at 4; clamped to 1..8
 
 [[plugins]]                    # order is load order
 name = "FalloutNV.esm"

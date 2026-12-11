@@ -2,7 +2,7 @@
 
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
-use bevy::light::CascadeShadowConfigBuilder;
+use bevy::light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
@@ -53,7 +53,16 @@ const FOG_END: f32 = 6000.0;
 const SUN_ILLUMINANCE: f32 = 10_000.0;
 
 /// Distance the sun's shadow cascades reach, in game units.
-const SHADOW_DISTANCE: f32 = 8_000.0;
+const SHADOW_DISTANCE: f32 = 30_000.0;
+
+/// Far bound of the first shadow cascade, in game units.
+const SHADOW_FIRST_CASCADE: f32 = 1_200.0;
+
+/// Number of shadow cascades.
+const SHADOW_CASCADES: usize = 4;
+
+/// Edge length of one shadow cascade map, in texels.
+const SHADOW_MAP_SIZE: usize = 1024;
 
 /// Sun rotation as XYZ Euler angles, in degrees.
 const SUN_EULER_DEGREES: Vec3 = Vec3::new(-42.0, -23.0, 0.0);
@@ -120,6 +129,9 @@ pub struct DebugToggles {
 
     /// Fill light in shadows, 0 darkest to 1 brightest.
     pub shadow_fill: f32,
+
+    /// Edge length of each sun shadow cascade map, in texels.
+    pub shadow_resolution: usize,
 }
 
 impl Default for DebugToggles {
@@ -130,6 +142,7 @@ impl Default for DebugToggles {
             vsync: true,
             shadows: false,
             shadow_fill: 1.0,
+            shadow_resolution: SHADOW_MAP_SIZE,
         }
     }
 }
@@ -149,6 +162,9 @@ impl Plugin for RenderShellPlugin {
         app.add_plugins(MaterialPlugin::<sky::SkyMaterial>::default())
             .add_plugins(FrameTimeDiagnosticsPlugin::default())
             .insert_resource(ClearColor(SKY_COLOR))
+            .insert_resource(DirectionalLightShadowMap {
+                size: SHADOW_MAP_SIZE,
+            })
             .init_resource::<DebugToggles>()
             .init_resource::<CellOverlay>()
             .init_resource::<SkyWeather>()
@@ -165,6 +181,8 @@ impl Plugin for RenderShellPlugin {
                     sky::cycle_time,
                     overlay::sync_visibility,
                     controls::shadows,
+                    controls::shadow_resolution,
+                    controls::ring,
                     controls::time,
                     overlay::refresh,
                     apply_shadows,
@@ -186,9 +204,14 @@ const SHADOW_FILL_SHARE: f32 = 0.25;
 /// sun's shadow maps for comparison.
 fn apply_shadows(
     toggles: Res<DebugToggles>,
+    mut shadow_map: ResMut<DirectionalLightShadowMap>,
     mut suns: Query<&mut DirectionalLight, With<sky::SunLight>>,
     mut ambient: Query<&mut AmbientLight, With<FirstPersonCamera>>,
 ) {
+    if shadow_map.size != toggles.shadow_resolution {
+        shadow_map.size = toggles.shadow_resolution;
+    }
+
     let fill = SUN_ILLUMINANCE * SHADOW_FILL_SHARE * toggles.shadow_fill;
 
     for mut light in &mut ambient {
@@ -304,10 +327,10 @@ fn spawn_sun(commands: &mut Commands) {
         },
         Transform::from_rotation(sun_rotation()),
         CascadeShadowConfigBuilder {
-            num_cascades: 4,
+            num_cascades: SHADOW_CASCADES,
             minimum_distance: 0.1,
             maximum_distance: SHADOW_DISTANCE,
-            first_cascade_far_bound: SHADOW_DISTANCE / 4.0,
+            first_cascade_far_bound: SHADOW_FIRST_CASCADE,
             overlap_proportion: 0.2,
         }
         .build(),
