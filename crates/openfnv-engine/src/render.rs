@@ -8,6 +8,8 @@ use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowPlugin, WindowResolution};
 
 mod controls;
+mod hud;
+pub use hud::{ActorHud, DamageNumbers, DamagePopup, HudOverlay};
 mod overlay;
 mod panels;
 mod screenshot;
@@ -232,6 +234,8 @@ impl Plugin for RenderShellPlugin {
             .init_resource::<ContainerOverlay>()
             .init_resource::<ItemHoverOverlay>()
             .init_resource::<CrosshairState>()
+            .init_resource::<HudOverlay>()
+            .init_resource::<DamageNumbers>()
             .init_resource::<SkyWeather>()
             .init_resource::<overlay::OverlayRefresh>()
             .add_systems(
@@ -243,6 +247,8 @@ impl Plugin for RenderShellPlugin {
                     panels::spawn_container,
                     panels::spawn_hover,
                     panels::spawn_crosshair,
+                    hud::spawn_hud,
+                    hud::spawn_actor_panel,
                     controls::spawn_controls,
                 ),
             )
@@ -253,6 +259,7 @@ impl Plugin for RenderShellPlugin {
                     toggle_vsync,
                     sky::cycle_time,
                     overlay::sync_visibility,
+                    controls::sync_visibility,
                     controls::shadows,
                     controls::shadow_resolution,
                     controls::ring,
@@ -264,6 +271,17 @@ impl Plugin for RenderShellPlugin {
                     panels::sync_crosshair,
                     apply_shadows,
                     screenshot_on_f12,
+                ),
+            )
+            .add_systems(
+                Update,
+                (
+                    hud::sync_hud,
+                    hud::sync_actor_panel,
+                    hud::sync_actor_name,
+                    hud::sync_actor_bar,
+                    hud::spawn_damage_numbers,
+                    hud::animate_damage_numbers,
                 ),
             )
             .add_systems(

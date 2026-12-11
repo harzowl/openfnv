@@ -24,9 +24,9 @@ pub use physics::{
     PhysicsPlugin, PhysicsSet, move_character, terrain_collider,
 };
 pub use render::{
-    CellOverlay, ContainerOverlay, CrosshairState, DebugToggles, FirstPersonCamera,
-    InventoryOverlay, ItemHoverOverlay, RenderPlaceholder, RenderShellPlugin, SkyPalette,
-    SkyValues, SkyWeather, WeatherSnapshot,
+    ActorHud, CellOverlay, ContainerOverlay, CrosshairState, DamageNumbers, DamagePopup,
+    DebugToggles, FirstPersonCamera, HudOverlay, InventoryOverlay, ItemHoverOverlay,
+    RenderPlaceholder, RenderShellPlugin, SkyPalette, SkyValues, SkyWeather, WeatherSnapshot,
 };
 pub use world::{CellRingSettings, DEFAULT_RING_RADIUS, MAX_RING_RADIUS, MIN_RING_RADIUS};
 
