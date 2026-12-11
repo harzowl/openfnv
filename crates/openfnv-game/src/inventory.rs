@@ -1,0 +1,270 @@
+//! The first inventory panel, equipment and item use.
+
+use bevy::prelude::*;
+use openfnv_engine::InventoryOverlay;
+use openfnv_formats::FormId;
+
+use crate::containers::{InventoryItem, InventoryKind, PlayerInventory};
+
+/// Health restored by one stimpak.
+const STIMPAK_HEAL: f32 = 25.0;
+
+/// Debug self-damage from `K`.
+const DEBUG_DAMAGE: f32 = 25.0;
+
+/// Debug stimpak base from `FalloutNV.esm`.
+const DEBUG_STIMPAK: FormId = FormId::from_raw(0x0001_5169);
+
+/// Debug 10mm pistol base from `FalloutNV.esm`.
+const DEBUG_PISTOL: FormId = FormId::from_raw(0x0000_434F);
+
+/// Player health for the first item-use slice.
+#[derive(Debug, Clone, Copy, Resource)]
+pub struct PlayerHealth {
+    /// Current health.
+    pub current: f32,
+
+    /// Maximum health.
+    pub max: f32,
+}
+
+impl Default for PlayerHealth {
+    fn default() -> Self {
+        Self {
+            current: 100.0,
+            max: 100.0,
+        }
+    }
+}
+
+/// Currently equipped items.
+#[derive(Debug, Clone, Copy, Default, Resource)]
+pub struct Equipment {
+    /// Equipped weapon.
+    pub weapon: Option<FormId>,
+
+    /// Equipped apparel.
+    pub apparel: Option<FormId>,
+}
+
+/// Item index selected in the panel.
+#[derive(Debug, Clone, Copy, Default, Resource)]
+struct InventorySelection {
+    index: usize,
+}
+
+/// Last inventory action message.
+#[derive(Debug, Clone, Default, Resource)]
+struct InventoryNotice {
+    text: Option<String>,
+}
+
+/// Registers the inventory panel and item use.
+pub struct InventoryPlugin;
+
+impl Plugin for InventoryPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<PlayerHealth>()
+            .init_resource::<Equipment>()
+            .init_resource::<InventorySelection>()
+            .init_resource::<InventoryNotice>()
+            .add_systems(
+                Update,
+                (give_debug_items, toggle, select, use_selected, sync_panel),
+            );
+    }
+}
+
+/// Adds one stimpak stack and one pistol for UI testing.
+fn give_debug_items(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut inventory: ResMut<PlayerInventory>,
+    mut notice: ResMut<InventoryNotice>,
+) {
+    let Some(keys) = keys else {
+        return;
+    };
+
+    if !keys.just_pressed(KeyCode::KeyG) {
+        return;
+    }
+
+    inventory.add(InventoryItem {
+        item: DEBUG_STIMPAK,
+        label: "Stimpak".to_string(),
+        count: 2,
+        kind: InventoryKind::Aid,
+    });
+    inventory.add(InventoryItem {
+        item: DEBUG_PISTOL,
+        label: "10mm Pistol".to_string(),
+        count: 1,
+        kind: InventoryKind::Weapon,
+    });
+    notice.text = Some("Debug items added".to_string());
+}
+
+/// Opens and closes the panel with `I`.
+fn toggle(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut panel: Option<ResMut<InventoryOverlay>>,
+    mut selection: ResMut<InventorySelection>,
+) {
+    let (Some(keys), Some(panel)) = (keys, panel.as_mut()) else {
+        return;
+    };
+
+    if keys.just_pressed(KeyCode::KeyI) {
+        panel.visible = !panel.visible;
+        selection.index = 0;
+    }
+}
+
+/// Selects an item with the number keys.
+fn select(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    panel: Option<Res<InventoryOverlay>>,
+    mut selection: ResMut<InventorySelection>,
+) {
+    let (Some(keys), Some(panel)) = (keys, panel) else {
+        return;
+    };
+
+    if !panel.visible {
+        return;
+    }
+
+    const DIGITS: [(KeyCode, usize); 9] = [
+        (KeyCode::Digit1, 0),
+        (KeyCode::Digit2, 1),
+        (KeyCode::Digit3, 2),
+        (KeyCode::Digit4, 3),
+        (KeyCode::Digit5, 4),
+        (KeyCode::Digit6, 5),
+        (KeyCode::Digit7, 6),
+        (KeyCode::Digit8, 7),
+        (KeyCode::Digit9, 8),
+    ];
+
+    for (key, index) in DIGITS {
+        if keys.just_pressed(key) {
+            selection.index = index;
+        }
+    }
+}
+
+/// Uses or equips the selected item with `U`, or takes debug damage with `K`.
+fn use_selected(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    panel: Option<Res<InventoryOverlay>>,
+    mut inventory: ResMut<PlayerInventory>,
+    mut health: ResMut<PlayerHealth>,
+    mut equipment: ResMut<Equipment>,
+    selection: Res<InventorySelection>,
+    mut notice: ResMut<InventoryNotice>,
+) {
+    let Some(keys) = keys else {
+        return;
+    };
+
+    if keys.just_pressed(KeyCode::KeyK) {
+        health.current = (health.current - DEBUG_DAMAGE).max(1.0);
+        notice.text = Some(format!("Took {DEBUG_DAMAGE:.0} debug damage"));
+    }
+
+    let Some(panel) = panel else {
+        return;
+    };
+
+    if !panel.visible || !keys.just_pressed(KeyCode::KeyU) {
+        return;
+    }
+
+    let Some(stack) = inventory.nth(selection.index).cloned() else {
+        notice.text = Some("No item selected".to_string());
+
+        return;
+    };
+
+    match stack.kind {
+        InventoryKind::Weapon => {
+            equipment.weapon = Some(stack.item);
+            notice.text = Some(format!("Equipped {}", stack.label));
+        }
+        InventoryKind::Apparel => {
+            equipment.apparel = Some(stack.item);
+            notice.text = Some(format!("Equipped {}", stack.label));
+        }
+        InventoryKind::Aid => {
+            if health.current >= health.max {
+                notice.text = Some("Health is already full".to_string());
+
+                return;
+            }
+
+            inventory.consume_one(stack.item);
+            health.current = (health.current + STIMPAK_HEAL).min(health.max);
+            notice.text = Some(format!("Used {}", stack.label));
+        }
+        InventoryKind::Other => {
+            notice.text = Some(format!("{} cannot be used", stack.label));
+        }
+    }
+}
+
+/// Returns an equipped item's label, or `--`.
+fn equipped_label(inventory: &PlayerInventory, item: Option<FormId>) -> &str {
+    item.and_then(|id| inventory.stacks().find(|stack| stack.item == id))
+        .map_or("--", |stack| stack.label.as_str())
+}
+
+/// Rebuilds the panel text.
+fn sync_panel(
+    inventory: Res<PlayerInventory>,
+    health: Res<PlayerHealth>,
+    equipment: Res<Equipment>,
+    selection: Res<InventorySelection>,
+    notice: Res<InventoryNotice>,
+    mut panel: Option<ResMut<InventoryOverlay>>,
+) {
+    let Some(panel) = panel.as_mut() else {
+        return;
+    };
+
+    let mut lines = vec![format!("HP {:.0}/{:.0}", health.current, health.max)];
+    lines.push(format!(
+        "Weapon: {}",
+        equipped_label(&inventory, equipment.weapon)
+    ));
+    lines.push(format!(
+        "Apparel: {}",
+        equipped_label(&inventory, equipment.apparel)
+    ));
+    lines.push(String::new());
+
+    for (index, item) in inventory.stacks().enumerate() {
+        let selected = if index == selection.index { ">" } else { " " };
+        let equipped =
+            if equipment.weapon == Some(item.item) || equipment.apparel == Some(item.item) {
+                " *"
+            } else {
+                ""
+            };
+        lines.push(format!(
+            "{selected} {}. {} x{} [{:?}]{equipped}",
+            index + 1,
+            item.label,
+            item.count,
+            item.kind
+        ));
+    }
+
+    lines.push(String::new());
+    lines.push("1-9 select  U use/equip  K damage  G debug items  I close".to_string());
+
+    if let Some(notice) = &notice.text {
+        lines.push(notice.clone());
+    }
+
+    panel.lines = lines;
+}
