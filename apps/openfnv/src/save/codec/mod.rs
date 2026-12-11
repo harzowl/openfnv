@@ -5,7 +5,7 @@ mod writer;
 
 use anyhow::{Result, bail};
 use bevy::prelude::Vec3;
-use openfnv_game::InventoryKind;
+use openfnv_game::{ActorSnapshot, InventoryKind};
 
 pub(crate) use reader::decode;
 pub(crate) use writer::encode;
@@ -16,7 +16,7 @@ use super::state::{ClockSave, HealthSave};
 const MAGIC: &[u8; 8] = b"OPENFNV1";
 
 /// Save schema version.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// Maximum UTF-8 byte length of one saved string.
 const MAX_STRING: usize = 4096;
@@ -52,6 +52,7 @@ fn validate(
     pitch: f32,
     health: &HealthSave,
     clock: &ClockSave,
+    actors: &[ActorSnapshot],
 ) -> Result<()> {
     if !position.is_finite() || !yaw.is_finite() || !pitch.is_finite() {
         bail!("save contains a non-finite transform");
@@ -63,6 +64,17 @@ fn validate(
 
     if !clock.total_hours.is_finite() || !clock.hour.is_finite() || !clock.timescale.is_finite() {
         bail!("save contains an invalid clock");
+    }
+
+    for actor in actors {
+        if !actor.position.is_finite()
+            || !actor.yaw.is_finite()
+            || !actor.health.is_finite()
+            || !actor.max_health.is_finite()
+            || actor.max_health <= 0.0
+        {
+            bail!("save contains invalid actor state");
+        }
     }
 
     Ok(())
@@ -124,6 +136,14 @@ mod tests {
                 )]),
                 markers: BTreeMap::from([(FormId::from_raw(14), "Goodsprings".to_string())]),
             },
+            actors: vec![ActorSnapshot {
+                reference: FormId::from_raw(16),
+                position: Vec3::new(4.0, 5.0, 6.0),
+                yaw: 0.75,
+                health: 12.0,
+                max_health: 20.0,
+                dead: false,
+            }],
             worldspace: "WastelandNV".to_string(),
             cell: "Goodsprings".to_string(),
             interior: false,

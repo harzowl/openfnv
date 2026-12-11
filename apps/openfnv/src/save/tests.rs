@@ -42,6 +42,7 @@ fn build_app(path: &Path, physics: GamePhysics) -> App {
             apparel: None,
         })
         .insert_resource(ContainerResetState::default())
+        .insert_resource(PendingActorStates::default())
         .insert_resource(MapState::default())
         .insert_resource(SkyWeather::default())
         .insert_resource(physics)

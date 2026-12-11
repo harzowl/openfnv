@@ -2,10 +2,12 @@
 
 use bevy::prelude::*;
 use openfnv_engine::{GamePhysics, to_bevy};
+use openfnv_formats::FormId;
 use openfnv_formats::esm::{Creature, Plugin as EsmPlugin, Record, Signature};
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::warn;
 
+use crate::actors::ActorSnapshot;
 use crate::cell::ModelSpawner;
 use crate::movement::MovementConfig;
 
@@ -20,7 +22,10 @@ const GROUND_PROBE_DISTANCE: f32 = 128.0;
 
 /// A hostile creature actor.
 #[derive(Debug, Component)]
-pub(super) struct HostileActor {
+pub struct HostileActor {
+    /// The placed reference FormID, or `None` for a debug spawn.
+    pub(super) reference: Option<FormId>,
+
     /// Display name.
     pub(super) name: String,
 
@@ -52,6 +57,24 @@ pub(super) struct HostileActor {
     pub(super) dead: bool,
 }
 
+impl HostileActor {
+    /// Captures this actor's state for a save.
+    #[must_use]
+    pub fn snapshot(&self, transform: &Transform) -> Option<ActorSnapshot> {
+        let reference = self.reference?;
+        let (yaw, _, _) = transform.rotation.to_euler(EulerRot::YXZ);
+
+        Some(ActorSnapshot {
+            reference,
+            position: transform.translation,
+            yaw,
+            health: self.health,
+            max_health: self.max_health,
+            dead: self.dead,
+        })
+    }
+}
+
 /// Finds one creature by editor ID.
 pub(super) fn find_creature(plugin: &EsmPlugin, editor_id: &str) -> Option<Creature> {
     for info in plugin.records() {
@@ -72,7 +95,11 @@ pub(super) fn find_creature(plugin: &EsmPlugin, editor_id: &str) -> Option<Creat
 }
 
 /// Returns the actor components and base scale for a creature.
-fn actor_state(creature: &Creature, movement: &MovementConfig) -> Option<(HostileActor, f32)> {
+fn actor_state(
+    creature: &Creature,
+    movement: &MovementConfig,
+    reference: Option<FormId>,
+) -> Option<(HostileActor, f32)> {
     let scale = creature.base_scale.unwrap_or(1.0);
     let (hit_center, hit_radius) = hit_shape(creature)?;
     let speed_multiplier = creature
@@ -86,6 +113,7 @@ fn actor_state(creature: &Creature, movement: &MovementConfig) -> Option<(Hostil
         .or(creature.editor_id.as_ref())
         .map_or_else(|| "Gecko".to_string(), |name| name.as_str().to_string());
     let actor = HostileActor {
+        reference,
         name,
         health: f32::from(creature.health),
         max_health: f32::from(creature.health),
@@ -110,7 +138,7 @@ pub(super) fn spawn_actor(
     ground: Vec3,
     yaw: f32,
 ) -> Option<String> {
-    let (actor, scale) = actor_state(creature, movement)?;
+    let (actor, scale) = actor_state(creature, movement, None)?;
     let actor_name = actor.name.clone();
     let transform = Transform {
         translation: ground,
@@ -132,9 +160,10 @@ pub(super) fn attach_actor(
     creature: &Creature,
     movement: &MovementConfig,
     entity: Entity,
+    reference: FormId,
     transform: &mut Transform,
 ) -> bool {
-    let Some((actor, scale)) = actor_state(creature, movement) else {
+    let Some((actor, scale)) = actor_state(creature, movement, Some(reference)) else {
         return false;
     };
 

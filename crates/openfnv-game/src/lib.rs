@@ -17,12 +17,13 @@ mod player;
 mod raycast;
 
 pub(crate) use actors::ActorAnchor;
+pub use actors::{ActorSnapshot, PendingActorStates};
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
     CellCoord, CellLoaderPlugin, CellReloadRequest, CellRingSettings, CellSpace, CellTarget,
     CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
 };
-pub use combat::CombatPlugin;
+pub use combat::{CombatPlugin, HostileActor};
 pub use containers::{
     ContainerEntity, ContainerPlugin, ContainerResetState, DebugResetSettings, DetachedContainer,
     InventoryItem, InventoryKind, PlayerInventory,

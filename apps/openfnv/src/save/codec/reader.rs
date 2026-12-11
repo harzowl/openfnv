@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, bail};
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
-use openfnv_game::{CellCoord, DetachedContainer, InventoryItem, MapSnapshot, SeenSnapshot};
+use openfnv_game::{
+    ActorSnapshot, CellCoord, DetachedContainer, InventoryItem, MapSnapshot, SeenSnapshot,
+};
 
 use super::super::state::{ClockSave, EquipmentSave, HealthSave, SaveState};
 use super::{MAGIC, MAX_ENTRIES, MAX_STRING, VERSION, kind_from_byte, validate};
@@ -34,11 +36,12 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
     let detached = read_detached(&mut cursor)?;
     let clock = read_clock(&mut cursor)?;
     let map = read_map(&mut cursor)?;
+    let actors = read_actors(&mut cursor)?;
     let worldspace = cursor.string()?;
     let cell = cursor.string()?;
     let interior = cursor.u8()? != 0;
 
-    validate(&position, yaw, pitch, &health, &clock)?;
+    validate(&position, yaw, pitch, &health, &clock, &actors)?;
 
     Ok(SaveState {
         position,
@@ -51,6 +54,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
         detached,
         clock,
         map,
+        actors,
         worldspace,
         cell,
         interior,
@@ -177,6 +181,25 @@ fn read_map(cursor: &mut Cursor<'_>) -> Result<MapSnapshot> {
     }
 
     Ok(MapSnapshot { seen, markers })
+}
+
+/// Reads placed actor states.
+fn read_actors(cursor: &mut Cursor<'_>) -> Result<Vec<ActorSnapshot>> {
+    let count = cursor.count()?;
+    let mut actors = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        actors.push(ActorSnapshot {
+            reference: FormId::from_raw(cursor.u32()?),
+            position: Vec3::new(cursor.f32()?, cursor.f32()?, cursor.f32()?),
+            yaw: cursor.f32()?,
+            health: cursor.f32()?,
+            max_health: cursor.f32()?,
+            dead: cursor.u8()? != 0,
+        });
+    }
+
+    Ok(actors)
 }
 
 /// A bounds-checked save reader.

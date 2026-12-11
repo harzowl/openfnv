@@ -2,7 +2,7 @@
 
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
-use openfnv_game::{DetachedContainer, InventoryItem, MapSnapshot};
+use openfnv_game::{ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot};
 
 /// The loop state carried by a quicksave.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +36,9 @@ pub struct SaveState {
 
     /// Seen grids and discovered markers.
     pub map: MapSnapshot,
+
+    /// Placed actor state.
+    pub actors: Vec<ActorSnapshot>,
 
     /// Worldspace editor ID.
     pub worldspace: String,
