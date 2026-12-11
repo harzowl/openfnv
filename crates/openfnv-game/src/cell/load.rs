@@ -387,6 +387,8 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
     commands.insert_resource(CellOverlay {
         label: Some(label),
         region: None,
+        loot: None,
+        inventory: 0,
         pending_cells: 0,
     });
 }
