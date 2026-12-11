@@ -68,6 +68,7 @@ fn retail_10mm_pistol_has_its_recorded_damage_and_range() {
     assert_eq!(weapon.editor_id.as_deref(), Some("Weap10mmPistol"));
     assert_eq!(weapon.full_name.as_deref(), Some("10mm Pistol"));
     assert_eq!(weapon.weight, Some(3.0));
+    assert_eq!(weapon.health, 80);
     assert_eq!(weapon.base_damage, 22);
     assert_eq!(weapon.clip_size, 12);
     assert_eq!(weapon.ammo, Some(FormId::from_raw(0x0015_37E6)));
