@@ -22,6 +22,7 @@ mod actor;
 mod ammo;
 mod damage;
 mod debug;
+mod difficulty;
 mod hud;
 mod melee;
 mod viewmodel;
@@ -29,7 +30,8 @@ mod viewmodel;
 pub use actor::HostileActor;
 use actor::attach_actor;
 pub use ammo::PlayerAmmo;
-use damage::{PlayerStats, init_player_stats, weapon_damage};
+use damage::{DamageFactors, PlayerStats, ammo_modifiers, init_player_stats, weapon_damage};
+pub use difficulty::Difficulty;
 
 /// Query for live hostile actors that can be hit.
 pub(super) type ActorQuery<'w, 's> = Query<
@@ -61,6 +63,9 @@ struct WeaponInput<'w> {
     /// Player combat skills.
     stats: Res<'w, PlayerStats>,
 
+    /// Difficulty multipliers.
+    difficulty: Res<'w, Difficulty>,
+
     /// Equipped weapon magazine.
     ammo: ResMut<'w, PlayerAmmo>,
 
@@ -79,6 +84,7 @@ impl Plugin for CombatPlugin {
         app.init_resource::<PendingActorStates>()
             .init_resource::<PlayerStats>()
             .init_resource::<PlayerAmmo>()
+            .init_resource::<Difficulty>()
             .add_systems(
                 Update,
                 (
@@ -211,15 +217,36 @@ fn player_attack(
         return;
     };
 
+    let factors = damage_factors(&input);
+
     hit_target(
         entity,
         &weapon,
         *input.stats,
+        factors,
         &mut actors,
         numbers.as_deref_mut(),
         &mut overlay,
     );
     auto_reload_weapon(&mut input);
+}
+
+/// Collects the condition, difficulty and ammo factors.
+fn damage_factors(input: &WeaponInput) -> DamageFactors {
+    DamageFactors {
+        condition: equipped_condition(&input.equipment, &input.inventory),
+        difficulty: input.difficulty.player_damage(),
+        ammo: ammo_modifiers(input.order.as_deref(), input.ammo.ammo),
+    }
+}
+
+/// Returns the equipped weapon's condition.
+fn equipped_condition(equipment: &Equipment, inventory: &PlayerInventory) -> f32 {
+    equipment
+        .weapon
+        .and_then(|instance| inventory.weapon(instance))
+        .and_then(|item| item.weapon.as_ref())
+        .map_or(1.0, |state| state.condition)
 }
 
 /// Returns the actor under the first-person crosshair.
@@ -260,6 +287,7 @@ fn hit_target(
     entity: Entity,
     weapon: &Weapon,
     stats: PlayerStats,
+    factors: DamageFactors,
     actors: &mut ActorQuery,
     numbers: Option<&mut DamageNumbers>,
     overlay: &mut Option<ResMut<CellOverlay>>,
@@ -268,7 +296,7 @@ fn hit_target(
         actors.get(entity).map_or((0.0, 0.0), |(_, actor, _, _)| {
             (actor.damage_threshold, actor.damage_resistance)
         });
-    let damage = weapon_damage(weapon, stats, damage_threshold, damage_resistance);
+    let damage = weapon_damage(weapon, stats, factors, damage_threshold, damage_resistance);
 
     apply_weapon_hit(entity, damage, actors, numbers, overlay);
 }

@@ -283,10 +283,8 @@ fn compare(comparison: ConditionComparison, left: f32, right: f32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-    use std::sync::Arc;
-
     use super::*;
+    use crate::test_support::retail_order;
 
     fn condition(function: u32, comparison: ConditionComparison, value: f32) -> Condition {
         Condition {
@@ -317,18 +315,6 @@ mod tests {
             &condition(FUNCTION_HAS_PERK, ConditionComparison::Equal, 0.0),
             &context,
         ));
-    }
-
-    fn retail_order() -> Option<PluginLoadOrder> {
-        let data_dir = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
-        let base_master = Path::new(&data_dir).join("FalloutNV.esm");
-        let bytes = std::fs::read(base_master).ok()?;
-        let plugin = Plugin::open("FalloutNV.esm", bytes).ok()?;
-        let order = LoadOrder::new(vec![plugin]).ok()?;
-
-        Some(PluginLoadOrder {
-            order: Arc::new(order),
-        })
     }
 
     fn use_retail_aid(

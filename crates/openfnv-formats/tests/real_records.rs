@@ -35,6 +35,14 @@ fn retail_static_collection_keeps_every_placement() {
     assert_eq!(counts, vec![2, 1, 2]);
 }
 
+/// Loads the retail hollow-point 10mm ammo record.
+fn hollow_point_ammo(plugin: &Plugin) -> Record {
+    plugin
+        .record(FormId::from_raw(0x0013_E43B))
+        .expect("record lookup succeeds")
+        .expect("hollow-point ammo exists")
+}
+
 /// Opens the retail base master when the data directory is configured.
 fn retail_plugin() -> Option<Plugin> {
     let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
@@ -113,15 +121,11 @@ fn retail_restore_health_effect_uses_the_health_actor_value() {
 }
 
 #[test]
-fn retail_ammo_keeps_its_short_label() {
+fn retail_hollow_point_ammo_has_its_label_and_effects() {
     let Some(plugin) = retail_plugin() else {
         return;
     };
-    let record = plugin
-        .record(FormId::from_raw(0x0013_E43B))
-        .expect("record lookup succeeds")
-        .expect("hollow-point ammo exists");
-    let Record::Model { model_record } = record else {
+    let Record::Model { model_record } = hollow_point_ammo(&plugin) else {
         panic!("expected an AMMO model record");
     };
 
@@ -130,6 +134,32 @@ fn retail_ammo_keeps_its_short_label() {
         Some("10mm, Hollow Point")
     );
     assert_eq!(model_record.abbreviation.as_deref(), Some("HP"));
+    assert_eq!(
+        model_record.ammo_effects,
+        vec![FormId::from_raw(0x0015_7B54), FormId::from_raw(0x0015_7B56)]
+    );
+
+    let Record::AmmoEffect { ammo_effect } = plugin
+        .record(FormId::from_raw(0x0015_7B54))
+        .expect("record lookup succeeds")
+        .expect("damage effect exists")
+    else {
+        panic!("expected an AMEF record");
+    };
+    assert_eq!(ammo_effect.effect_type, 0);
+    assert_eq!(ammo_effect.operation, 1);
+    assert!((ammo_effect.value - 1.75).abs() < 0.001);
+
+    let Record::AmmoEffect { ammo_effect } = plugin
+        .record(FormId::from_raw(0x0015_7B56))
+        .expect("record lookup succeeds")
+        .expect("DT effect exists")
+    else {
+        panic!("expected an AMEF record");
+    };
+    assert_eq!(ammo_effect.effect_type, 2);
+    assert_eq!(ammo_effect.operation, 1);
+    assert!((ammo_effect.value - 3.0).abs() < 0.001);
 }
 
 #[test]

@@ -244,6 +244,19 @@ fn use_selected(
         input.notice.text = Some(format!("Took {DEBUG_DAMAGE:.0} debug damage"));
     }
 
+    // TEMPORARY: debug weapon-condition keys. Remove with #118.
+    if keys.just_pressed(KeyCode::KeyJ) {
+        let _ = set_weapon_condition(&mut input.inventory, input.equipment.weapon, |condition| {
+            (condition - 0.25).max(0.0)
+        });
+        input.notice.text = Some("Weapon damaged".to_string());
+    }
+
+    if keys.just_pressed(KeyCode::KeyL) {
+        let _ = set_weapon_condition(&mut input.inventory, input.equipment.weapon, |_| 1.0);
+        input.notice.text = Some("Weapon repaired".to_string());
+    }
+
     let Some(panel) = panel else {
         return;
     };
@@ -318,6 +331,27 @@ fn use_stack(
     }
 }
 
+/// Changes the equipped weapon's condition and returns a notice.
+fn set_weapon_condition(
+    inventory: &mut PlayerInventory,
+    instance: Option<u64>,
+    change: impl FnOnce(f32) -> f32,
+) -> String {
+    let Some(instance) = instance else {
+        return "No equipped weapon".to_string();
+    };
+    let Some(item) = inventory.weapon_mut(instance) else {
+        return "No equipped weapon".to_string();
+    };
+    let Some(state) = item.weapon.as_mut() else {
+        return "No equipped weapon".to_string();
+    };
+
+    state.condition = change(state.condition).clamp(0.0, 1.0);
+
+    format!("Weapon condition {:.0}%", state.condition * 100.0)
+}
+
 /// Returns the notice for one used aid item.
 fn aid_notice(label: &str, result: AidResult) -> String {
     if result.timed_seconds > 0.0 {
@@ -351,6 +385,14 @@ fn sync_panel(
     };
 
     let mut lines = vec![format!("Carry weight {:.1}", inventory.total_weight())];
+
+    if let Some(instance) = equipment.weapon
+        && let Some(item) = inventory.weapon(instance)
+        && let Some(state) = item.weapon
+    {
+        lines.push(format!("Weapon condition {:.0}%", state.condition * 100.0));
+    }
+
     lines.push(format!(
         "Apparel: {}",
         equipped_label(&inventory, equipment.apparel)
@@ -376,7 +418,8 @@ fn sync_panel(
     }
 
     lines.push(String::new());
-    lines.push("Up/Down select  U use/equip  K damage  G debug items  I close".to_string());
+    lines
+        .push("Up/Down select  U use/equip  J/L condition  K damage  G items  I close".to_string());
 
     if let Some(notice) = &notice.text {
         lines.push(notice.clone());

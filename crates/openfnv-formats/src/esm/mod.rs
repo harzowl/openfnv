@@ -26,14 +26,14 @@ pub use group::{Group, GroupKind, GroupLabel};
 pub use load_order::{FormIdPolicy, LoadOrder, ResolvedFormId, Winner, WinnerMap};
 pub use plugin::{Plugin, PluginHeader, RecordInfo};
 pub use records::{
-    Cell, CellGrid, Climate, ClimateTiming, ClimateWeather, CollectionPartPlacement, Condition,
-    ConditionComparison, ConditionValue, Container, ContainerItem, Creature, EnableParent,
-    EncounterZone, Global, Ingestible, IngestibleEffect, Landscape, LandscapeAlphaLayer,
-    LandscapeData, LandscapeLayer, LandscapeTexture, LeveledItem, LeveledItemEntry, MagicEffect,
-    MapMarker, MovableStatic, Npc, ObjectBounds, PARENT_USE_WATER_DATA, Record, Reference,
-    ReferencePlacement, ReferenceTeleport, Region, RegionData, RegionDataType, RegionGrass,
-    RegionPayload, RegionPoint, RegionShape, Static, StaticCollection, StaticCollectionPart,
-    TextureSet, Vector3, WRLD_NO_LOD_WATER, WaterColor, WaterType, Weapon, Weather, WeatherColor,
-    WeatherColors, WeatherFog, WeatherTime, Worldspace,
+    AmmoEffect, Cell, CellGrid, Climate, ClimateTiming, ClimateWeather, CollectionPartPlacement,
+    Condition, ConditionComparison, ConditionValue, Container, ContainerItem, Creature,
+    EnableParent, EncounterZone, Global, Ingestible, IngestibleEffect, Landscape,
+    LandscapeAlphaLayer, LandscapeData, LandscapeLayer, LandscapeTexture, LeveledItem,
+    LeveledItemEntry, MagicEffect, MapMarker, MovableStatic, Npc, ObjectBounds,
+    PARENT_USE_WATER_DATA, Record, Reference, ReferencePlacement, ReferenceTeleport, Region,
+    RegionData, RegionDataType, RegionGrass, RegionPayload, RegionPoint, RegionShape, Static,
+    StaticCollection, StaticCollectionPart, TextureSet, Vector3, WRLD_NO_LOD_WATER, WaterColor,
+    WaterType, Weapon, Weather, WeatherColor, WeatherColors, WeatherFog, WeatherTime, Worldspace,
 };
 pub use signature::{RecordFlags, Signature};

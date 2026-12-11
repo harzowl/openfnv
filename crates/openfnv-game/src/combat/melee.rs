@@ -44,6 +44,7 @@ pub(super) fn gecko_ai(
         delta,
         damage_threshold,
         damage_resistance,
+        difficulty: input.difficulty.incoming_damage(),
     };
 
     for (mut actor, mut transform) in &mut actors {
@@ -76,6 +77,9 @@ struct MeleeContext<'a> {
 
     /// Player damage resistance.
     damage_resistance: f32,
+
+    /// Incoming difficulty multiplier.
+    difficulty: f32,
 }
 
 /// Advances one actor's chase or attack for the current frame.
@@ -112,6 +116,7 @@ fn advance_actor(
                 health,
                 context.damage_threshold,
                 context.damage_resistance,
+                context.difficulty,
                 overlay,
             );
         }
@@ -156,9 +161,11 @@ fn apply_melee(
     health: &mut PlayerHealth,
     damage_threshold: f32,
     damage_resistance: f32,
+    difficulty: f32,
     overlay: &mut Option<ResMut<CellOverlay>>,
 ) {
-    let removed = health.apply_damage(mitigate(actor.damage, damage_threshold, damage_resistance));
+    let damage = mitigate(actor.damage, damage_threshold, damage_resistance) * difficulty;
+    let removed = health.apply_damage(damage);
     actor.attack_cooldown = GECKO_ATTACK_INTERVAL;
 
     let message = if health.is_dead() {

@@ -1,6 +1,7 @@
 //! Player combat skills and the ranged/melee damage stages.
 
 use bevy::prelude::*;
+use openfnv_formats::FormId;
 use openfnv_formats::esm::{Record, Signature, Weapon};
 use tracing::warn;
 
@@ -135,21 +136,123 @@ pub(super) fn equipped_armor(order: Option<&PluginLoadOrder>, equipment: &Equipm
     }
 }
 
-/// Applies the ranged damage formula's skill and armour stages.
+/// The condition, difficulty and ammo factors for one shot.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct DamageFactors {
+    /// Weapon condition in `0..=1`.
+    pub condition: f32,
+
+    /// Difficulty multiplier after armour.
+    pub difficulty: f32,
+
+    /// Ammo effects.
+    pub ammo: AmmoModifiers,
+}
+
+/// Ammo damage, DR and DT modifiers.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AmmoModifiers {
+    damage_multiplier: f32,
+    damage_add: f32,
+    dt_multiplier: f32,
+    dt_add: f32,
+}
+
+impl Default for AmmoModifiers {
+    fn default() -> Self {
+        Self {
+            damage_multiplier: 1.0,
+            damage_add: 0.0,
+            dt_multiplier: 1.0,
+            dt_add: 0.0,
+        }
+    }
+}
+
+/// Resolves the equipped ammo's AMEF effects.
+pub(super) fn ammo_modifiers(
+    order: Option<&PluginLoadOrder>,
+    ammo: Option<FormId>,
+) -> AmmoModifiers {
+    let mut modifiers = AmmoModifiers::default();
+    let (Some(order), Some(ammo)) = (order, ammo) else {
+        return modifiers;
+    };
+    let Some(plugin) = order.order.plugins().first() else {
+        return modifiers;
+    };
+    let Some((ammo_plugin, local)) = resolve_record(order.order.as_ref(), plugin, ammo) else {
+        return modifiers;
+    };
+    let Ok(Some(Record::Model { model_record })) = ammo_plugin.record(local) else {
+        return modifiers;
+    };
+
+    for effect in &model_record.ammo_effects {
+        let Some((effect_plugin, local)) =
+            resolve_record(order.order.as_ref(), ammo_plugin, *effect)
+        else {
+            continue;
+        };
+        let Ok(Some(Record::AmmoEffect { ammo_effect })) = effect_plugin.record(local) else {
+            continue;
+        };
+
+        match ammo_effect.effect_type {
+            0 => apply_operation(
+                &mut modifiers.damage_multiplier,
+                &mut modifiers.damage_add,
+                ammo_effect.operation,
+                ammo_effect.value,
+            ),
+            2 => apply_operation(
+                &mut modifiers.dt_multiplier,
+                &mut modifiers.dt_add,
+                ammo_effect.operation,
+                ammo_effect.value,
+            ),
+            // DR, spread, condition and fatigue effects need sourced units and
+            // remain in #375.
+            _ => {}
+        }
+    }
+
+    modifiers
+}
+
+/// Applies one AMEF operation.
+fn apply_operation(multiplier: &mut f32, add: &mut f32, operation: u32, value: f32) {
+    match operation {
+        0 => *add += value,
+        1 => *multiplier *= value,
+        2 => *add -= value,
+        _ => {}
+    }
+}
+
+/// Applies the ranged damage formula's skill, condition, ammo and armour stages.
 pub(super) fn weapon_damage(
     weapon: &Weapon,
     stats: PlayerStats,
+    factors: DamageFactors,
     damage_threshold: f32,
     damage_resistance: f32,
 ) -> f32 {
     let skill = weapon
         .skill
         .map_or(0.0, |actor_value| stats.skill(actor_value));
-    // TEMPORARY: condition and standard-ammo multipliers are 1.0. Condition,
-    // ammo effects, perks, criticals, sneak and difficulty remain in #375.
-    let base = f32::from(weapon.base_damage) * skill_multiplier(skill);
+    let base = f32::from(weapon.base_damage)
+        * skill_multiplier(skill)
+        * condition_multiplier(factors.condition);
+    let base = (base * factors.ammo.damage_multiplier + factors.ammo.damage_add).max(0.0);
+    let threshold = (damage_threshold * factors.ammo.dt_multiplier + factors.ammo.dt_add).max(0.0);
 
-    mitigate(base, damage_threshold, damage_resistance)
+    mitigate(base, threshold, damage_resistance) * factors.difficulty.max(0.0)
+}
+
+/// Returns the New Vegas weapon-condition damage multiplier.
+fn condition_multiplier(condition: f32) -> f32 {
+    0.5 + (0.5 * condition.clamp(0.0, 1.0) / 0.75).min(0.5)
 }
 
 /// Returns the weapon-skill damage multiplier.
@@ -170,6 +273,8 @@ pub(super) fn mitigate(damage: f32, damage_threshold: f32, damage_resistance: f3
 mod tests {
     use super::*;
 
+    use crate::test_support::retail_order;
+
     #[test]
     fn skill_multiplier_spans_half_to_one_and_a_half() {
         assert!((skill_multiplier(0.0) - 0.5).abs() < 0.001);
@@ -181,6 +286,28 @@ mod tests {
     fn health_uses_endurance_and_level() {
         assert!((health_max(5.0, 1) - 200.0).abs() < 0.001);
         assert!((health_max(10.0, 30) - 445.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn hollow_point_ammo_multiplies_damage_and_threshold() {
+        let Some(order) = retail_order() else {
+            return;
+        };
+        let standard = ammo_modifiers(Some(&order), Some(FormId::from_raw(0x0000_4241)));
+        let hollow_point = ammo_modifiers(Some(&order), Some(FormId::from_raw(0x0013_E43B)));
+
+        assert!((standard.damage_multiplier - 1.0).abs() < 0.001);
+        assert!((standard.dt_multiplier - 1.0).abs() < 0.001);
+        assert!((hollow_point.damage_multiplier - 1.75).abs() < 0.001);
+        assert!((hollow_point.dt_multiplier - 3.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn condition_multiplier_falls_from_full_at_three_quarters() {
+        assert!((condition_multiplier(1.0) - 1.0).abs() < 0.001);
+        assert!((condition_multiplier(0.75) - 1.0).abs() < 0.001);
+        assert!((condition_multiplier(0.5) - 0.8333).abs() < 0.001);
+        assert!((condition_multiplier(0.0) - 0.5).abs() < 0.001);
     }
 
     #[test]

@@ -360,6 +360,12 @@ impl Signature {
     /// An ammo record's short label.
     pub const QNAM: Self = Self::new(*b"QNAM");
 
+    /// An ammo record's effect reference.
+    pub const RCIL: Self = Self::new(*b"RCIL");
+
+    /// An ammunition effect record.
+    pub const AMEF: Self = Self::new(*b"AMEF");
+
     /// The climate weather-list subrecord.
     pub const WLST: Self = Self::new(*b"WLST");
 
