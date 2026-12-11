@@ -10,6 +10,10 @@ use super::overlay::{
 };
 use super::{DebugToggles, SkyWeather};
 
+/// Marks the runtime controls panel shown with the F4 overlay.
+#[derive(Component)]
+pub(super) struct ControlsPanel;
+
 /// Marks the shadows switch.
 #[derive(Component)]
 pub(super) struct ShadowsButton;
@@ -86,6 +90,8 @@ pub(super) fn spawn_controls(mut commands: Commands, ring: Res<CellRingSettings>
             },
             BackgroundColor(OVERLAY_BACKGROUND),
             GlobalZIndex(20),
+            Visibility::Hidden,
+            ControlsPanel,
         ))
         .with_children(|panel| {
             spawn_shadows(panel);
@@ -94,6 +100,22 @@ pub(super) fn spawn_controls(mut commands: Commands, ring: Res<CellRingSettings>
             spawn_ring_slider(panel, ring.radius);
             spawn_time_slider(panel);
         });
+}
+
+/// Shows the runtime controls only while the F4 overlay is open.
+pub(super) fn sync_visibility(
+    toggles: Res<DebugToggles>,
+    mut panels: Query<&mut Visibility, With<ControlsPanel>>,
+) {
+    let visibility = if toggles.stats_overlay {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+
+    for mut current in &mut panels {
+        *current = visibility;
+    }
 }
 
 /// Spawns the shadows switch.
@@ -209,7 +231,7 @@ fn spawn_time_slider(panel: &mut ChildSpawnerCommands) {
 }
 
 /// Spawns one horizontal slider track with an initial fill percentage.
-fn spawn_track<T: Component, F: Component>(
+pub(super) fn spawn_track<T: Component, F: Component>(
     panel: &mut ChildSpawnerCommands,
     slider: T,
     fill: F,
