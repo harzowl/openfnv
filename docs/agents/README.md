@@ -18,6 +18,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 - At the start and end of every task, check the repository issues. Read the issue that covers the work, update it with what changed, and close it only when its exit test passes. If the work reveals a new gap, open or update an issue for it.
 - Create issues the same way humans do: the same form, title rules, and labels. There is no AI-only label or format.
+- Issues and pull requests are public. Never include local paths, temporary directories, local configuration files, machine-specific values, or local test invocations. Describe tests in game terms and keep local commands in `.scratch/`. The canonical rule is [Public issues and pull requests](../../CONTRIBUTING.md#public-issues-and-pull-requests).
 - When asking a design question, include a concrete code example for each option when one clarifies the choice.
 - Open a PR with auto-merge enabled and continue with the next independent ticket. Merge with a rebase merge (`gh pr merge --rebase`), never a squash or a merge commit, so every branch commit lands in `main`. Do not wait for the check unless the next work depends on it. Batch related tickets into one PR. See [CI](../ci.md).
 - Do not wait on background jobs or CI with `sleep`, `for`, or `until` polling loops. The harness reports background completion automatically; otherwise check once when you are ready to act. Use the time for independent work.
