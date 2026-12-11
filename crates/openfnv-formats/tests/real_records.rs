@@ -113,6 +113,26 @@ fn retail_restore_health_effect_uses_the_health_actor_value() {
 }
 
 #[test]
+fn retail_ammo_keeps_its_short_label() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0013_E43B))
+        .expect("record lookup succeeds")
+        .expect("hollow-point ammo exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected an AMMO model record");
+    };
+
+    assert_eq!(
+        model_record.full_name.as_deref(),
+        Some("10mm, Hollow Point")
+    );
+    assert_eq!(model_record.abbreviation.as_deref(), Some("HP"));
+}
+
+#[test]
 fn retail_stimpak_effects_include_the_instant_restore() {
     let Some(plugin) = retail_plugin() else {
         return;

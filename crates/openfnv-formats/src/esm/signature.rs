@@ -354,8 +354,11 @@ impl Signature {
     /// The water flags or weather fog-distance subrecord.
     pub const FNAM: Self = Self::new(*b"FNAM");
 
-    /// The weather time-of-day colours subrecord.
+    /// The weather time-of-day colours subrecord, or a weapon's ammo field.
     pub const NAM0: Self = Self::new(*b"NAM0");
+
+    /// An ammo record's short label.
+    pub const QNAM: Self = Self::new(*b"QNAM");
 
     /// The climate weather-list subrecord.
     pub const WLST: Self = Self::new(*b"WLST");

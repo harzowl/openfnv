@@ -22,6 +22,9 @@ pub struct HudOverlay {
     /// Rounds carried in reserve.
     pub reserve: u32,
 
+    /// Ammo-type abbreviation, when the record has one.
+    pub ammo_label: Option<String>,
+
     /// The hostile actor under the crosshair.
     pub actor: Option<ActorHud>,
 }
@@ -288,8 +291,19 @@ pub(super) fn sync_hud(
                 .weapon
                 .clone()
                 .unwrap_or_else(|| "Unarmed".to_string()),
-            HudText::Ammo => format!("{} / {}", overlay.magazine, overlay.reserve),
+            HudText::Ammo => ammo_text(&overlay),
         };
+    }
+}
+
+/// Formats the ammo counter with its optional type abbreviation.
+fn ammo_text(overlay: &HudOverlay) -> String {
+    let label = overlay.ammo_label.as_deref().unwrap_or("");
+
+    if label.is_empty() {
+        format!("{} / {}", overlay.magazine, overlay.reserve)
+    } else {
+        format!("{label} {} / {}", overlay.magazine, overlay.reserve)
     }
 }
 
