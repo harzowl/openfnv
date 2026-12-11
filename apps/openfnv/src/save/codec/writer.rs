@@ -17,6 +17,8 @@ pub(crate) fn encode(state: &SaveState) -> Result<Vec<u8>> {
     write_inventory(&mut writer, &state.inventory)?;
     writer.option_form_id(state.equipment.weapon);
     writer.option_form_id(state.equipment.apparel);
+    write_ammo(&mut writer, &state.ammo);
+    write_aid(&mut writer, &state.aid)?;
     write_containers(&mut writer, &state.containers)?;
     write_detached(&mut writer, &state.detached)?;
     write_clock(&mut writer, &state.clock)?;
@@ -55,6 +57,26 @@ fn write_inventory(writer: &mut Writer, items: &[InventoryItem]) -> Result<()> {
         writer.i32(item.count);
         writer.u8(kind_byte(item.kind));
         writer.f32(item.weight);
+    }
+
+    Ok(())
+}
+
+/// Writes the equipped weapon's magazine and loaded ammo type.
+fn write_ammo(writer: &mut Writer, ammo: &openfnv_game::PlayerAmmo) {
+    writer.option_form_id(ammo.weapon);
+    writer.option_form_id(ammo.ammo);
+    writer.u32(ammo.magazine);
+    writer.u32(ammo.capacity);
+}
+
+/// Writes active timed aid effects.
+fn write_aid(writer: &mut Writer, effects: &[openfnv_game::ActiveAidEffect]) -> Result<()> {
+    writer.count(effects.len())?;
+
+    for effect in effects {
+        writer.f32(effect.rate);
+        writer.f32(effect.remaining);
     }
 
     Ok(())

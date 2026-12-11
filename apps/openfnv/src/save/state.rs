@@ -2,7 +2,9 @@
 
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
-use openfnv_game::{ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot};
+use openfnv_game::{
+    ActiveAidEffect, ActorSnapshot, DetachedContainer, InventoryItem, MapSnapshot, PlayerAmmo,
+};
 
 /// The loop state carried by a quicksave.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,6 +26,12 @@ pub struct SaveState {
 
     /// Equipped items.
     pub equipment: EquipmentSave,
+
+    /// Equipped weapon magazine state.
+    pub ammo: PlayerAmmo,
+
+    /// Active timed aid effects.
+    pub aid: Vec<ActiveAidEffect>,
 
     /// Live container state.
     pub containers: Vec<ContainerSave>,
