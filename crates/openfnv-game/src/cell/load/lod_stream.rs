@@ -35,6 +35,8 @@ pub(super) fn sources_for<'a>(
         &order.order,
         source.source.as_ref(),
         &input.picked_up,
+        input.level.level,
+        input.leveled_seed.value,
     );
     let worldspace = query::find_worldspace(plugin, &input.target).ok().flatten();
 

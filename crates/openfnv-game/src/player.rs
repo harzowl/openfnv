@@ -26,6 +26,19 @@ impl Default for PlayerSpawn {
     }
 }
 
+/// TEMPORARY: player level until progression lands in #400.
+#[derive(Debug, Clone, Copy, Resource)]
+pub struct PlayerLevel {
+    /// Current player level.
+    pub level: u32,
+}
+
+impl Default for PlayerLevel {
+    fn default() -> Self {
+        Self { level: 1 }
+    }
+}
+
 /// The local player's kinematic state.
 #[derive(Debug, Clone, Copy, Component)]
 pub struct Player {
@@ -66,6 +79,7 @@ pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MovementConfig>()
+            .init_resource::<PlayerLevel>()
             .init_resource::<MoveIntent>()
             .init_resource::<LookIntent>()
             .init_resource::<PlayerSpawn>()

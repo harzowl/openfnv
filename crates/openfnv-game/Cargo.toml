@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 bevy.workspace = true
+fastrand.workspace = true
 openfnv-engine.workspace = true
 openfnv-formats.workspace = true
 serde.workspace = true

@@ -1,17 +1,30 @@
 //! Leveled-list resolution for container loot.
-//!
-//! TEMPORARY: the roll is deterministic per container and the player level is
-//! fixed at 1 until the shared RNG and player-level actor values land. See
-//! #390.
 
+use bevy::prelude::*;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{ContainerItem, LeveledItem, LoadOrder, Plugin, Record};
 
 use crate::cell::{item_info, resolve_record};
 use crate::containers::{InventoryItem, PlayerInventory};
 
-/// Assumed player level for leveled-list selection. Replace in #390.
-const PLAYER_LEVEL: i16 = 1;
+/// Session seed for leveled-list rolls.
+///
+/// The original uses one shared random stream. A per-container seed keeps the
+/// loot varied without threading a mutable RNG through the cell loader; the
+/// exact shared stream is tracked by #416.
+#[derive(Debug, Clone, Copy, Resource)]
+pub struct LeveledSeed {
+    /// The session's random seed.
+    pub value: u64,
+}
+
+impl Default for LeveledSeed {
+    fn default() -> Self {
+        Self {
+            value: fastrand::Rng::new().u64(..),
+        }
+    }
+}
 
 /// Limit on nested leveled-list resolution.
 const MAX_DEPTH: u8 = 8;
@@ -21,16 +34,28 @@ pub(crate) fn resolve_container_items(
     order: &LoadOrder,
     plugin: &Plugin,
     reference: FormId,
+    player_level: u32,
+    session_seed: u64,
     items: &[ContainerItem],
 ) -> Vec<InventoryItem> {
     let mut stacks = PlayerInventory::default();
 
     for (index, item) in items.iter().enumerate() {
-        let seed = reference.raw().wrapping_mul(0x9E37_79B9)
-            ^ item.item.raw().wrapping_mul(0x85EB_CA6B)
-            ^ (index as u32).wrapping_mul(0xC2B2_AE35);
+        let seed = session_seed
+            ^ u64::from(reference.raw()).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ u64::from(item.item.raw()).wrapping_mul(0x85EB_CA6B_2C1B_3D6F)
+            ^ (index as u64).wrapping_mul(0xC2B2_AE35_3B7F_4A93);
+        let mut rng = fastrand::Rng::with_seed(seed);
 
-        for resolved in resolve_entry(order, plugin, item.item, item.count, seed, 0) {
+        for resolved in resolve_entry(
+            order,
+            plugin,
+            item.item,
+            item.count,
+            player_level,
+            &mut rng,
+            0,
+        ) {
             stacks.add(resolved);
         }
     }
@@ -44,7 +69,8 @@ fn resolve_entry(
     plugin: &Plugin,
     form_id: FormId,
     count: i32,
-    seed: u32,
+    player_level: u32,
+    rng: &mut fastrand::Rng,
     depth: u8,
 ) -> Vec<InventoryItem> {
     if count <= 0 || depth >= MAX_DEPTH {
@@ -56,9 +82,15 @@ fn resolve_entry(
     };
 
     match item_plugin.record(item_id) {
-        Ok(Some(Record::LeveledItem { leveled_item })) => {
-            resolve_leveled(order, plugin, &leveled_item, count, seed, depth + 1)
-        }
+        Ok(Some(Record::LeveledItem { leveled_item })) => resolve_leveled(
+            order,
+            plugin,
+            &leveled_item,
+            count,
+            player_level,
+            rng,
+            depth + 1,
+        ),
         _ => {
             let info = item_info(order, plugin, form_id);
 
@@ -79,18 +111,19 @@ fn resolve_leveled(
     plugin: &Plugin,
     leveled: &LeveledItem,
     count: i32,
-    mut seed: u32,
+    player_level: u32,
+    rng: &mut fastrand::Rng,
     depth: u8,
 ) -> Vec<InventoryItem> {
     if count <= 0 || leveled.entries.is_empty() {
         return Vec::new();
     }
 
-    if chance_none_hits(leveled, &mut seed) {
+    if chance_none_hits(chance_none_value(order, plugin, leveled), rng) {
         return Vec::new();
     }
 
-    let candidates = candidates(leveled);
+    let candidates = candidates(leveled, player_level);
 
     if candidates.is_empty() {
         return Vec::new();
@@ -108,7 +141,7 @@ fn resolve_leveled(
         let selected = if leveled.uses_all_entries() {
             candidates.clone()
         } else {
-            let index = usize::try_from(roll(&mut seed)).unwrap_or(0) % candidates.len();
+            let index = rng.usize(..candidates.len());
             vec![candidates[index]]
         };
 
@@ -120,7 +153,8 @@ fn resolve_leveled(
                 plugin,
                 entry.item,
                 entry_count,
-                roll(&mut seed),
+                player_level,
+                rng,
                 depth,
             ) {
                 stacks.add(resolved);
@@ -131,25 +165,49 @@ fn resolve_leveled(
     stacks.snapshot()
 }
 
-/// Returns whether the list's chance-none roll produces nothing.
-///
-/// TEMPORARY: a present global overrides the stored chance in the original
-/// data. The global value is not read until #390, so the stored chance is not
-/// applied in that case.
-fn chance_none_hits(leveled: &LeveledItem, seed: &mut u32) -> bool {
-    if leveled.global.is_some() || leveled.chance_none == 0 {
+/// Returns the list's chance-none percentage.
+fn chance_none_value(order: &LoadOrder, plugin: &Plugin, leveled: &LeveledItem) -> u32 {
+    leveled
+        .global
+        .and_then(|global| global_chance(order, plugin, global))
+        .unwrap_or(u32::from(leveled.chance_none))
+        .min(100)
+}
+
+/// Returns whether the chance-none roll produces nothing.
+fn chance_none_hits(chance: u32, rng: &mut fastrand::Rng) -> bool {
+    if chance == 0 {
         return false;
     }
 
-    roll(seed) % 100 < u32::from(leveled.chance_none)
+    rng.u32(0..100) < chance
 }
 
-/// Returns the entries eligible for the assumed player level.
-fn candidates(leveled: &LeveledItem) -> Vec<&openfnv_formats::esm::LeveledItemEntry> {
+/// Reads a chance-none global as a percentage.
+fn global_chance(order: &LoadOrder, plugin: &Plugin, global_id: FormId) -> Option<u32> {
+    let (global_plugin, local) = resolve_record(order, plugin, global_id)?;
+
+    let Record::Global { global } = global_plugin.record(local).ok().flatten()? else {
+        return None;
+    };
+    let value = global.value?;
+
+    Some(value.round().clamp(0.0, 100.0) as u32)
+}
+
+/// Returns the entries eligible for the player level.
+fn candidates(
+    leveled: &LeveledItem,
+    player_level: u32,
+) -> Vec<&openfnv_formats::esm::LeveledItemEntry> {
+    if leveled.uses_all_entries() {
+        return leveled.entries.iter().collect();
+    }
+
     let mut eligible: Vec<_> = leveled
         .entries
         .iter()
-        .filter(|entry| entry.level <= PLAYER_LEVEL)
+        .filter(|entry| entry.level.max(0) as u32 <= player_level)
         .collect();
 
     if !leveled.uses_all_levels()
@@ -159,13 +217,6 @@ fn candidates(leveled: &LeveledItem) -> Vec<&openfnv_formats::esm::LeveledItemEn
     }
 
     eligible
-}
-
-/// Advances a small deterministic roll.
-fn roll(seed: &mut u32) -> u32 {
-    *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-
-    *seed
 }
 
 #[cfg(test)]
@@ -195,7 +246,7 @@ mod tests {
     #[test]
     fn one_roll_selects_a_single_entry() {
         let list = list(0, 0, &[(1, 1), (1, 2), (1, 3)]);
-        let candidates = candidates(&list);
+        let candidates = candidates(&list, 1);
 
         assert_eq!(candidates.len(), 3);
     }
@@ -204,14 +255,29 @@ mod tests {
     fn levels_above_the_player_are_not_candidates() {
         let list = list(0, 0, &[(1, 1), (5, 2)]);
 
-        assert_eq!(candidates(&list).len(), 1);
+        assert_eq!(candidates(&list, 1).len(), 1);
     }
 
     #[test]
     fn all_levels_keeps_every_eligible_entry() {
         let list = list(0x01, 0, &[(1, 1), (1, 2), (5, 3)]);
 
-        assert_eq!(candidates(&list).len(), 2);
+        assert_eq!(candidates(&list, 1).len(), 2);
+    }
+
+    #[test]
+    fn use_all_ignores_the_level_filter() {
+        let list = list(0x04, 0, &[(1, 1), (5, 2), (10, 3)]);
+
+        assert_eq!(candidates(&list, 1).len(), 3);
+    }
+
+    #[test]
+    fn chance_none_can_skip_the_list() {
+        let mut rng = fastrand::Rng::with_seed(7);
+
+        assert!(!chance_none_hits(0, &mut rng));
+        assert!(chance_none_hits(100, &mut rng));
     }
 
     fn retail_order() -> Option<(LoadOrder, Plugin)> {
@@ -236,6 +302,8 @@ mod tests {
                 &order,
                 &plugin,
                 FormId::from_raw(raw),
+                1,
+                0x1234_5678,
                 &[
                     ContainerItem {
                         item: FormId::from_raw(0x0017_6346),
@@ -268,6 +336,8 @@ mod tests {
             &order,
             &plugin,
             FormId::from_raw(0x1234),
+            1,
+            0x1234_5678,
             &[ContainerItem {
                 item: FormId::from_raw(0x0003_1DA3),
                 count: 4,

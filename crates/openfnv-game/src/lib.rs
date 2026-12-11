@@ -39,7 +39,7 @@ pub use inventory::{Equipment, InventoryPlugin, PlayerHealth};
 pub use map::{MapMarkerAnchor, MapPlugin, MapSnapshot, MapState, SeenSnapshot};
 pub use movement::{MoveIntent, MovementConfig};
 pub use pickup::{PickedUpItems, WorldItem};
-pub use player::{Player, PlayerPlugin, PlayerSpawn};
+pub use player::{Player, PlayerLevel, PlayerPlugin, PlayerSpawn};
 
 /// Registers game-level systems.
 pub struct GamePlugin;
