@@ -111,6 +111,7 @@ pub(super) fn initial_state(
     let mut state = CellRingState {
         cells: index,
         space: Some(cell.space),
+        worldspace: ring.worldspace.map(|worldspace| worldspace.form_id),
         lod_center: cell.space.coord(),
         radius: ring.radius,
         ..CellRingState::default()

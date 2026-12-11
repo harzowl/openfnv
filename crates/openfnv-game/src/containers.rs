@@ -6,17 +6,19 @@ use bevy::prelude::*;
 use openfnv_engine::{CellOverlay, CrosshairState, FirstPersonCamera};
 use openfnv_formats::FormId;
 
+use crate::doors::{DoorActivation, DoorEntity};
+
 /// TEMPORARY: maximum ray distance for an interaction, in game units.
 ///
 /// This is an assumed value. Remove it with #366, which sources the original
 /// activation distance.
 const INTERACT_RANGE: f32 = 250.0;
 
-/// TEMPORARY: approximate interaction radius for a container model.
+/// TEMPORARY: approximate interaction radius for a container or door model.
 ///
 /// This placeholder stands in for the model bounds. Remove it with #366,
 /// which replaces the fixed sphere with the model bounds.
-const CONTAINER_RADIUS: f32 = 96.0;
+const INTERACTABLE_RADIUS: f32 = 96.0;
 
 /// Game hours a detached cell keeps its container contents.
 ///
@@ -45,10 +47,26 @@ pub struct DebugResetSettings {
     pub force_never_reset: bool,
 }
 
+/// An interactable object under the center ray.
+#[derive(Debug, Clone, Copy)]
+enum Interactable {
+    /// A lootable container.
+    Container {
+        /// The container anchor.
+        entity: Entity,
+    },
+
+    /// A load door.
+    Door {
+        /// The door anchor.
+        entity: Entity,
+    },
+}
+
 /// The interaction currently under the center ray.
 #[derive(Debug, Default, Resource)]
 struct InteractionTarget {
-    container: Option<Entity>,
+    target: Option<Interactable>,
 }
 
 /// Container state that survives cell unload.
@@ -190,25 +208,23 @@ impl Plugin for ContainerPlugin {
             .init_resource::<ContainerResetState>()
             .init_resource::<DebugResetSettings>()
             .init_resource::<InteractionTarget>()
+            .add_message::<DoorActivation>()
             .add_systems(
                 Update,
-                (
-                    loot_nearby,
-                    restore_containers,
-                    sync_overlay,
-                    update_crosshair,
-                ),
+                (update_crosshair, interact, restore_containers, sync_overlay).chain(),
             );
     }
 }
 
-/// Takes every item from the nearest container when `E` is pressed.
-fn loot_nearby(
+/// Activates the ray target when `E` is pressed.
+fn interact(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     target: Res<InteractionTarget>,
     mut inventory: ResMut<PlayerInventory>,
     mut overlay: Option<ResMut<CellOverlay>>,
-    mut containers: Query<(&mut ContainerEntity, &GlobalTransform)>,
+    mut containers: Query<&mut ContainerEntity>,
+    doors: Query<&DoorEntity>,
+    mut activations: MessageWriter<DoorActivation>,
 ) {
     let Some(keys) = keys else {
         return;
@@ -218,27 +234,40 @@ fn loot_nearby(
         return;
     }
 
-    let Some(entity) = target.container else {
-        return;
-    };
-    let Ok((mut container, _)) = containers.get_mut(entity) else {
-        return;
-    };
+    match target.target {
+        Some(Interactable::Container { entity }) => {
+            let Ok(mut container) = containers.get_mut(entity) else {
+                return;
+            };
 
-    let items = std::mem::take(&mut container.items);
-    let total: i32 = items.iter().map(|item| item.count).sum();
-    let label = container.label.clone();
-    container.looted = true;
+            let items = std::mem::take(&mut container.items);
+            let total: i32 = items.iter().map(|item| item.count).sum();
+            let label = container.label.clone();
+            container.looted = true;
 
-    for item in items {
-        inventory.add(item);
+            for item in items {
+                inventory.add(item);
+            }
+
+            if let Some(overlay) = overlay.as_mut() {
+                overlay.loot = Some(format!("Looted {total} from {label}"));
+            }
+
+            info!(container = %label, total, "container looted");
+        }
+        Some(Interactable::Door { entity }) => {
+            let Ok(door) = doors.get(entity) else {
+                return;
+            };
+
+            activations.write(DoorActivation {
+                reference: door.reference,
+                label: door.label.clone(),
+                teleport: door.teleport,
+            });
+        }
+        None => {}
     }
-
-    if let Some(overlay) = overlay.as_mut() {
-        overlay.loot = Some(format!("Looted {total} from {label}"));
-    }
-
-    info!(container = %label, total, "container looted");
 }
 
 /// Restores container contents saved when their cell detached.
@@ -263,12 +292,13 @@ fn update_crosshair(
     mut target: ResMut<InteractionTarget>,
     cameras: Query<&GlobalTransform, With<FirstPersonCamera>>,
     containers: Query<(Entity, &GlobalTransform, &ContainerEntity)>,
+    doors: Query<(Entity, &GlobalTransform), With<DoorEntity>>,
 ) {
     let Some(crosshair) = crosshair.as_mut() else {
         return;
     };
 
-    target.container = None;
+    target.target = None;
     crosshair.interactable = false;
 
     let Ok(camera) = cameras.single() else {
@@ -276,27 +306,52 @@ fn update_crosshair(
     };
     let origin = camera.translation();
     let direction = camera.rotation() * Vec3::NEG_Z;
-    let mut nearest: Option<(Entity, f32)> = None;
+    let mut nearest: Option<(Interactable, f32)> = None;
 
     for (entity, transform, container) in &containers {
         if container.looted || container.items.is_empty() {
             continue;
         }
 
-        let Some(distance) =
-            ray_sphere(origin, direction, transform.translation(), CONTAINER_RADIUS)
-        else {
-            continue;
-        };
-
-        if distance <= INTERACT_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
-            nearest = Some((entity, distance));
-        }
+        consider_hit(
+            &mut nearest,
+            Interactable::Container { entity },
+            origin,
+            direction,
+            transform.translation(),
+        );
     }
 
-    if let Some((entity, _)) = nearest {
-        target.container = Some(entity);
+    for (entity, transform) in &doors {
+        consider_hit(
+            &mut nearest,
+            Interactable::Door { entity },
+            origin,
+            direction,
+            transform.translation(),
+        );
+    }
+
+    if let Some((interactable, _)) = nearest {
+        target.target = Some(interactable);
         crosshair.interactable = true;
+    }
+}
+
+/// Keeps the nearest ray hit within interaction range.
+fn consider_hit(
+    nearest: &mut Option<(Interactable, f32)>,
+    interactable: Interactable,
+    origin: Vec3,
+    direction: Vec3,
+    center: Vec3,
+) {
+    let Some(distance) = ray_sphere(origin, direction, center, INTERACTABLE_RADIUS) else {
+        return;
+    };
+
+    if distance <= INTERACT_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
+        *nearest = Some((interactable, distance));
     }
 }
 

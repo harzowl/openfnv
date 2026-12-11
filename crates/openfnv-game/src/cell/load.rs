@@ -23,6 +23,7 @@ mod startup;
 mod state;
 mod stream;
 mod terrain;
+mod transition;
 mod water;
 mod weather;
 
@@ -35,7 +36,7 @@ use stream::{CellRingState, find_ring_cell, stream_cell_ring};
 use super::PluginLoadOrder;
 use super::query;
 use super::spawn_point::{place_interior_spawn, place_spawn};
-use super::target::{CellSpace, CellTarget};
+use super::target::{CellCoord, CellSpace, CellTarget};
 use crate::{MovementConfig, PlayerSpawn};
 
 /// Registers the target-cell loader.
@@ -55,6 +56,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<region::RegionState>()
             .init_resource::<lod::LodPending>()
             .init_resource::<lod::LodTransition>()
+            .add_message::<crate::doors::DoorActivation>()
             .add_systems(
                 PreStartup,
                 load_target_cell.run_if(super::render_assets_available),
@@ -62,6 +64,7 @@ impl Plugin for CellLoaderPlugin {
             .add_systems(
                 Update,
                 (
+                    transition::activate_doors,
                     stream_cell_ring,
                     fade::start_cell_leaving,
                     fade::persist_containers,
@@ -262,11 +265,7 @@ fn load_interior(
 }
 
 /// Loads every cell in the bounded ring and returns the target cell's state.
-#[tracing::instrument(
-    level = "debug",
-    skip_all,
-    fields(x = target.space.coord().map(|coord| coord.x), y = target.space.coord().map(|coord| coord.y))
-)]
+#[tracing::instrument(level = "debug", skip_all)]
 fn load_ring(
     commands: &mut Commands,
     sources: &LoadSources<'_>,
@@ -284,6 +283,15 @@ fn load_ring(
     let Some(target_coord) = target.space.coord() else {
         return (target_terrain, target_counts, ring);
     };
+    load_world_persistent(
+        commands,
+        output,
+        assets,
+        sources,
+        worldspace,
+        state,
+        target_coord,
+    );
 
     for coord in ring::coords(target_coord, state.radius) {
         let Some(neighbour) = find_ring_cell(sources.plugin, worldspace, index.as_deref(), coord)
@@ -313,6 +321,40 @@ fn load_ring(
     state.center = Some(target_coord);
 
     (target_terrain, target_counts, ring)
+}
+
+/// Spawns the worldspace's persistent cell references once.
+fn load_world_persistent(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    sources: &LoadSources<'_>,
+    worldspace: Option<&Worldspace>,
+    state: &mut CellRingState,
+    center: CellCoord,
+) {
+    let Some(persistent_cell) = query::find_persistent_cell(sources.plugin, worldspace)
+        .ok()
+        .flatten()
+    else {
+        return;
+    };
+    let persistent_root = stream::persistent_root(commands, state);
+    let radius = state.radius;
+
+    model::spawn_persistent_cell(
+        commands,
+        output,
+        assets,
+        sources,
+        model::PersistentCellSpawn {
+            cell: persistent_cell,
+            parent: persistent_root,
+            center,
+            radius,
+        },
+        &mut state.persistent,
+    );
 }
 
 /// Places the player, removes placeholders, and publishes the cell label.
