@@ -34,3 +34,61 @@ fn retail_static_collection_keeps_every_placement() {
 
     assert_eq!(counts, vec![2, 1, 2]);
 }
+
+/// Opens the retail base master when the data directory is configured.
+fn retail_plugin() -> Option<Plugin> {
+    let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
+    let file = PathBuf::from(root).join("FalloutNV.esm");
+    let bytes = std::fs::read(&file).ok()?;
+
+    Plugin::open("FalloutNV.esm", bytes).ok()
+}
+
+#[test]
+fn retail_10mm_pistol_has_its_recorded_damage_and_range() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0000_434F))
+        .expect("record lookup succeeds")
+        .expect("10mm pistol exists");
+    let Record::Weapon { weapon } = record else {
+        panic!("expected a WEAP record");
+    };
+
+    assert_eq!(weapon.editor_id.as_deref(), Some("Weap10mmPistol"));
+    assert_eq!(weapon.base_damage, 22);
+    assert_eq!(weapon.min_range, Some(256.0));
+    assert_eq!(weapon.max_range, Some(768.0));
+}
+
+#[test]
+fn retail_gecko_has_its_recorded_combat_stats() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let gecko = plugin
+        .records()
+        .iter()
+        .find_map(|info| {
+            let Ok(Some(Record::Creature { creature })) = plugin.record(info.form_id) else {
+                return None;
+            };
+
+            (creature.editor_id.as_deref() == Some("VCrTier2GeckoMedNR")).then_some(creature)
+        })
+        .expect("standard gecko exists");
+
+    assert_eq!(gecko.full_name.as_deref(), Some("Gecko"));
+    assert_eq!(gecko.health, 65);
+    assert_eq!(gecko.damage, 30);
+    assert_eq!(gecko.attack_reach, Some(35));
+    assert_eq!(gecko.speed_multiplier, Some(100));
+    assert_eq!(gecko.base_scale, Some(0.8));
+    assert_eq!(
+        gecko.model.as_deref(),
+        Some("creatures\\NVGecko\\skeleton.nif")
+    );
+    assert!(gecko.object_bounds.is_some());
+}

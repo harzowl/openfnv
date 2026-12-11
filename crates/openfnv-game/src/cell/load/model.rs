@@ -326,6 +326,7 @@ fn item_label(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> String {
         Ok(Some(Record::Model { model_record })) => {
             label_or_id(model_record.editor_id.as_ref(), form_id)
         }
+        Ok(Some(Record::Weapon { weapon })) => label_or_id(weapon.editor_id.as_ref(), form_id),
         Ok(Some(Record::Static { static_record })) => {
             label_or_id(static_record.editor_id.as_ref(), form_id)
         }
@@ -343,8 +344,8 @@ fn item_kind(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> InventoryKi
     };
 
     match item_plugin.record(item_id) {
+        Ok(Some(Record::Weapon { .. })) => InventoryKind::Weapon,
         Ok(Some(Record::Model { model_record })) => match model_record.signature {
-            openfnv_formats::esm::Signature::WEAP => InventoryKind::Weapon,
             openfnv_formats::esm::Signature::ARMO => InventoryKind::Apparel,
             openfnv_formats::esm::Signature::ALCH => InventoryKind::Aid,
             _ => InventoryKind::Other,

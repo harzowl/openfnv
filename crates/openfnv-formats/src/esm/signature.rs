@@ -96,6 +96,21 @@ impl Signature {
     /// A container record.
     pub const CONT: Self = Self::new(*b"CONT");
 
+    /// A creature record.
+    pub const CREA: Self = Self::new(*b"CREA");
+
+    /// An actor configuration subrecord.
+    pub const ACBS: Self = Self::new(*b"ACBS");
+
+    /// A creature attack-reach subrecord.
+    pub const RNAM: Self = Self::new(*b"RNAM");
+
+    /// A creature base-scale subrecord.
+    pub const BNAM: Self = Self::new(*b"BNAM");
+
+    /// A creature model-list subrecord.
+    pub const NIFZ: Self = Self::new(*b"NIFZ");
+
     /// A leveled item list.
     pub const LVLI: Self = Self::new(*b"LVLI");
 

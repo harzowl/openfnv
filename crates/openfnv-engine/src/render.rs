@@ -116,6 +116,9 @@ pub struct CellOverlay {
     /// The last loot message.
     pub loot: Option<String>,
 
+    /// The last combat message.
+    pub combat: Option<String>,
+
     /// The number of items the player carries.
     pub inventory: usize,
 

@@ -6,18 +6,21 @@ use bevy::prelude::*;
 
 mod camera;
 mod cell;
+mod combat;
 mod containers;
 mod doors;
 mod inventory;
 mod map;
 mod movement;
 mod player;
+mod raycast;
 
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
     CellCoord, CellLoaderPlugin, CellRingSettings, CellSpace, CellTarget, DEFAULT_CELL,
     DEFAULT_RADIUS, DEFAULT_WORLDSPACE, MAX_RADIUS, PluginLoadOrder,
 };
+pub use combat::CombatPlugin;
 pub use containers::{
     ContainerEntity, ContainerPlugin, DebugResetSettings, InventoryItem, PlayerInventory,
 };
@@ -37,6 +40,7 @@ impl Plugin for GamePlugin {
             ContainerPlugin,
             MapPlugin,
             InventoryPlugin,
+            CombatPlugin,
         ))
         .add_systems(Startup, log_ready);
     }

@@ -39,6 +39,22 @@ impl Default for PlayerHealth {
     }
 }
 
+impl PlayerHealth {
+    /// Applies damage and returns the health actually removed.
+    pub fn apply_damage(&mut self, damage: f32) -> f32 {
+        let before = self.current;
+        self.current = (self.current - damage.max(0.0)).max(0.0);
+
+        before - self.current
+    }
+
+    /// Returns whether health has reached zero.
+    #[must_use]
+    pub fn is_dead(&self) -> bool {
+        self.current <= 0.0
+    }
+}
+
 /// Currently equipped items.
 #[derive(Debug, Clone, Copy, Default, Resource)]
 pub struct Equipment {
@@ -171,7 +187,7 @@ fn use_selected(
     };
 
     if keys.just_pressed(KeyCode::KeyK) {
-        health.current = (health.current - DEBUG_DAMAGE).max(1.0);
+        health.apply_damage(DEBUG_DAMAGE);
         notice.text = Some(format!("Took {DEBUG_DAMAGE:.0} debug damage"));
     }
 
@@ -189,6 +205,23 @@ fn use_selected(
         return;
     };
 
+    use_stack(
+        stack,
+        &mut inventory,
+        &mut health,
+        &mut equipment,
+        &mut notice,
+    );
+}
+
+/// Uses or equips one selected stack.
+fn use_stack(
+    stack: InventoryItem,
+    inventory: &mut PlayerInventory,
+    health: &mut PlayerHealth,
+    equipment: &mut Equipment,
+    notice: &mut InventoryNotice,
+) {
     match stack.kind {
         InventoryKind::Weapon => {
             equipment.weapon = Some(stack.item);
@@ -199,6 +232,12 @@ fn use_selected(
             notice.text = Some(format!("Equipped {}", stack.label));
         }
         InventoryKind::Aid => {
+            if health.is_dead() {
+                notice.text = Some("You are dead".to_string());
+
+                return;
+            }
+
             if health.current >= health.max {
                 notice.text = Some("Health is already full".to_string());
 
@@ -234,7 +273,8 @@ fn sync_panel(
         return;
     };
 
-    let mut lines = vec![format!("HP {:.0}/{:.0}", health.current, health.max)];
+    let state = if health.is_dead() { " DEAD" } else { "" };
+    let mut lines = vec![format!("HP {:.0}/{:.0}{state}", health.current, health.max)];
     lines.push(format!(
         "Weapon: {}",
         equipped_label(&inventory, equipment.weapon)
@@ -270,4 +310,22 @@ fn sync_panel(
     }
 
     panel.lines = lines;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damage_clamps_at_zero_and_marks_death() {
+        let mut health = PlayerHealth {
+            current: 30.0,
+            max: 100.0,
+        };
+
+        assert_eq!(health.apply_damage(10.0), 10.0);
+        assert!(!health.is_dead());
+        assert_eq!(health.apply_damage(50.0), 20.0);
+        assert!(health.is_dead());
+    }
 }

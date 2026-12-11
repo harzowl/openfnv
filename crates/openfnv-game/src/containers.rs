@@ -7,6 +7,7 @@ use openfnv_engine::{CellOverlay, CrosshairState, FirstPersonCamera};
 use openfnv_formats::FormId;
 
 use crate::doors::{DoorActivation, DoorEntity};
+use crate::raycast::{camera_ray, ray_sphere};
 
 /// TEMPORARY: maximum ray distance for an interaction, in game units.
 ///
@@ -304,8 +305,7 @@ fn update_crosshair(
     let Ok(camera) = cameras.single() else {
         return;
     };
-    let origin = camera.translation();
-    let direction = camera.rotation() * Vec3::NEG_Z;
+    let (origin, direction) = camera_ray(camera);
     let mut nearest: Option<(Interactable, f32)> = None;
 
     for (entity, transform, container) in &containers {
@@ -355,32 +355,6 @@ fn consider_hit(
     }
 }
 
-/// Returns the near ray-sphere hit distance, when the ray hits the sphere.
-fn ray_sphere(origin: Vec3, direction: Vec3, center: Vec3, radius: f32) -> Option<f32> {
-    let offset = center - origin;
-    let projection = offset.dot(direction);
-
-    if projection < 0.0 {
-        return None;
-    }
-
-    let closest = offset.length_squared() - projection * projection;
-    let radius_squared = radius * radius;
-
-    if closest > radius_squared {
-        return None;
-    }
-
-    let half_chord = (radius_squared - closest).sqrt();
-    let near = projection - half_chord;
-
-    Some(if near >= 0.0 {
-        near
-    } else {
-        projection + half_chord
-    })
-}
-
 /// Keeps the overlay inventory count current.
 fn sync_overlay(inventory: Res<PlayerInventory>, mut overlay: Option<ResMut<CellOverlay>>) {
     if let Some(overlay) = overlay.as_mut() {
@@ -425,14 +399,6 @@ mod tests {
         reset.save(id, Vec::new(), true, 10.0, true);
 
         assert!(reset.take(id, 10_000.0).is_some());
-    }
-
-    #[test]
-    fn ray_hits_the_sphere_in_front() {
-        let hit = ray_sphere(Vec3::ZERO, Vec3::NEG_Z, Vec3::new(0.0, 0.0, -100.0), 50.0);
-
-        assert!(hit.is_some_and(|distance| (distance - 50.0).abs() < 0.01));
-        assert!(ray_sphere(Vec3::ZERO, Vec3::Z, Vec3::new(0.0, 0.0, -100.0), 50.0).is_none());
     }
 
     #[test]

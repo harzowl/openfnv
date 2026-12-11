@@ -16,6 +16,7 @@ use bevy::prelude::*;
 use openfnv_formats::esm::LoadOrder;
 
 pub use load::{CellLoaderPlugin, CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
+pub(crate) use load::{ModelSpawner, resolve_record};
 pub use target::{CellCoord, CellSpace, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE};
 
 /// The validated plugin load order built by the app at startup.

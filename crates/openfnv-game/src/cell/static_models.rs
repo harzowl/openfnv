@@ -87,6 +87,9 @@ pub(crate) fn reference_base_label(
             .editor_id
             .as_ref()
             .map(|id| id.as_str().to_string()),
+        Ok(Some(Record::Weapon { weapon })) => {
+            weapon.editor_id.as_ref().map(|id| id.as_str().to_string())
+        }
         Ok(Some(Record::Static { static_record })) => static_record
             .editor_id
             .as_ref()
@@ -150,6 +153,9 @@ fn models_from_record(
             collection_models(order, plugin, static_collection, transform)
         }
         Record::Container { container } => model(container.model.as_ref(), transform)
+            .map(|model| vec![model])
+            .unwrap_or_default(),
+        Record::Weapon { weapon } => model(weapon.model.as_ref(), transform)
             .map(|model| vec![model])
             .unwrap_or_default(),
         Record::Model { model_record } => model(model_record.model.as_ref(), transform)
