@@ -10,7 +10,6 @@ use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
 use openfnv_formats::{asset::AssetSource, terrain::Terrain};
 use tracing::{info, warn};
 
-mod actor_anchor;
 mod cell;
 mod fade;
 mod loaded;
@@ -90,6 +89,7 @@ impl Plugin for CellLoaderPlugin {
     }
 }
 
+/// Inputs that identify the target and its plugin data.
 #[derive(SystemParam)]
 struct CellInput<'w> {
     target: Res<'w, CellTarget>,
