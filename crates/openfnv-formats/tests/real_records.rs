@@ -92,3 +92,31 @@ fn retail_gecko_has_its_recorded_combat_stats() {
     );
     assert!(gecko.object_bounds.is_some());
 }
+
+#[test]
+fn retail_saloon_door_has_object_bounds() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0010_901D))
+        .expect("record lookup succeeds")
+        .expect("saloon door exists");
+    let Record::Reference { reference } = record else {
+        panic!("expected a REFR record");
+    };
+    let base = reference.base.expect("door has a base");
+    let record = plugin
+        .record(base)
+        .expect("base lookup succeeds")
+        .expect("door base exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected a DOOR model record");
+    };
+    let bounds = model_record.object_bounds.expect("door has OBND");
+    let size = bounds.size();
+
+    assert!(size.x > 0.0);
+    assert!(size.y > 0.0);
+    assert!(size.z > 0.0);
+}

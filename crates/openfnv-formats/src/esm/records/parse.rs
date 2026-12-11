@@ -223,6 +223,7 @@ impl<'a> RecordData<'a> {
             flags: self.flags,
             editor_id: self.editor_id(),
             model: self.model(),
+            object_bounds: self.object_bounds(Signature::OBND)?,
         })
     }
 
@@ -289,7 +290,6 @@ impl<'a> RecordData<'a> {
         self.fields.string(Signature::EDID)
     }
 
-    /// Returns the model path when present.
     fn model(&self) -> Option<GameString> {
         self.fields.string(Signature::MODL)
     }

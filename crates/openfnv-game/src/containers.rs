@@ -7,19 +7,13 @@ use openfnv_engine::{CellOverlay, CrosshairState, FirstPersonCamera};
 use openfnv_formats::FormId;
 
 use crate::doors::{DoorActivation, DoorEntity};
-use crate::raycast::{camera_ray, ray_sphere};
+use crate::raycast::{InteractionBounds, camera_ray, ray_bounds};
 
-/// TEMPORARY: maximum ray distance for an interaction, in game units.
-///
-/// This is an assumed value. Remove it with #366, which sources the original
-/// activation distance.
-const INTERACT_RANGE: f32 = 250.0;
+/// `fActivatePickLength` documented default, in game units.
+const INTERACT_RANGE: f32 = 180.0;
 
-/// TEMPORARY: approximate interaction radius for a container or door model.
-///
-/// This placeholder stands in for the model bounds. Remove it with #366,
-/// which replaces the fixed sphere with the model bounds.
-const INTERACTABLE_RADIUS: f32 = 96.0;
+/// `fActivatePickSphereRadius` shipped default, in game units.
+const INTERACT_PADDING: f32 = 16.0;
 
 /// Game hours a detached cell keeps its container contents.
 ///
@@ -322,8 +316,13 @@ fn update_crosshair(
     mut crosshair: Option<ResMut<CrosshairState>>,
     mut target: ResMut<InteractionTarget>,
     cameras: Query<&GlobalTransform, With<FirstPersonCamera>>,
-    containers: Query<(Entity, &GlobalTransform, &ContainerEntity)>,
-    doors: Query<(Entity, &GlobalTransform), With<DoorEntity>>,
+    containers: Query<(
+        Entity,
+        &GlobalTransform,
+        &ContainerEntity,
+        &InteractionBounds,
+    )>,
+    doors: Query<(Entity, &GlobalTransform, &InteractionBounds), With<DoorEntity>>,
 ) {
     let Some(crosshair) = crosshair.as_mut() else {
         return;
@@ -338,7 +337,7 @@ fn update_crosshair(
     let (origin, direction) = camera_ray(camera);
     let mut nearest: Option<(Interactable, f32)> = None;
 
-    for (entity, transform, container) in &containers {
+    for (entity, transform, container, bounds) in &containers {
         if container.looted || container.items.is_empty() {
             continue;
         }
@@ -348,17 +347,19 @@ fn update_crosshair(
             Interactable::Container { entity },
             origin,
             direction,
-            transform.translation(),
+            transform,
+            bounds,
         );
     }
 
-    for (entity, transform) in &doors {
+    for (entity, transform, bounds) in &doors {
         consider_hit(
             &mut nearest,
             Interactable::Door { entity },
             origin,
             direction,
-            transform.translation(),
+            transform,
+            bounds,
         );
     }
 
@@ -368,19 +369,27 @@ fn update_crosshair(
     }
 }
 
-/// Keeps the nearest ray hit within interaction range.
+/// Keeps the nearest interaction-box hit within range.
 fn consider_hit(
     nearest: &mut Option<(Interactable, f32)>,
     interactable: Interactable,
     origin: Vec3,
     direction: Vec3,
-    center: Vec3,
+    transform: &GlobalTransform,
+    bounds: &InteractionBounds,
 ) {
-    let Some(distance) = ray_sphere(origin, direction, center, INTERACTABLE_RADIUS) else {
+    let Some(distance) = ray_bounds(
+        origin,
+        direction,
+        INTERACT_RANGE,
+        transform,
+        bounds,
+        INTERACT_PADDING,
+    ) else {
         return;
     };
 
-    if distance <= INTERACT_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
+    if nearest.is_none_or(|(_, best)| distance < best) {
         *nearest = Some((interactable, distance));
     }
 }

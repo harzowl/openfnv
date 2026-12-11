@@ -13,16 +13,14 @@ use tracing::warn;
 
 use super::super::query;
 use super::super::static_models::{
-    PlacedModel, reference_base_label, reference_container, reference_models, reference_transform,
+    PlacedModel, reference_base_bounds, reference_base_label, reference_container,
+    reference_models, reference_transform,
 };
 use super::super::target::CellCoord;
 use super::{AssetWorld, CellOutput, LoadSources};
 use crate::containers::{ContainerEntity, InventoryItem, InventoryKind};
 use crate::doors::DoorEntity;
-
-/// TEMPORARY: assumed vertical centre for a door interaction sphere, in game
-/// units. Replace it with the model bounds in #366.
-const DOOR_ANCHOR_HEIGHT: f32 = 96.0;
+use crate::raycast::InteractionBounds;
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -264,19 +262,22 @@ fn spawn_door_anchor(
 ) {
     let label = reference_base_label(spawn.sources.order, spawn.sources.plugin, reference)
         .unwrap_or_else(|| "Door".to_string());
-    let mut transform = reference_transform(reference, placement);
-    transform.translation.y += DOOR_ANCHOR_HEIGHT;
-
-    commands.spawn((
+    let bounds = reference_base_bounds(spawn.sources.order, spawn.sources.plugin, reference)
+        .and_then(InteractionBounds::from_object_bounds);
+    let mut entity = commands.spawn((
         DoorEntity {
             reference: reference.form_id,
             label,
             teleport,
         },
-        transform,
+        reference_transform(reference, placement),
         Visibility::Inherited,
         ChildOf(spawn.parent),
     ));
+
+    if let Some(bounds) = bounds {
+        entity.insert(bounds);
+    }
 }
 
 /// Spawns the invisible interaction anchor for one container reference.
@@ -303,7 +304,10 @@ fn spawn_container_anchor(
         })
         .collect();
 
-    commands.spawn((
+    let bounds = container
+        .object_bounds
+        .and_then(InteractionBounds::from_object_bounds);
+    let mut entity = commands.spawn((
         ContainerEntity {
             reference: reference.form_id,
             label,
@@ -311,9 +315,13 @@ fn spawn_container_anchor(
             looted: false,
         },
         reference_transform(reference, placement),
-        Visibility::Inherited,
         ChildOf(spawn.parent),
+        Visibility::Inherited,
     ));
+
+    if let Some(bounds) = bounds {
+        entity.insert(bounds);
+    }
 }
 
 /// Returns a readable label for one item base.
