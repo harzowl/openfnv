@@ -43,6 +43,8 @@ The slug is lowercase words separated by hyphens.
 
 Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cli`, `docs`, `ci`, `deps`, `xtask`, `repo`.
 
+Split a PR into small commits that are easy to review. One commit carries one coherent change; unrelated edits go in separate commits.
+
 ## Code
 
 - Rust and Bevy.
