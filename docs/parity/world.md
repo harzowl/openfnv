@@ -344,7 +344,9 @@ Selection uses the override weather if there is one, else the current region's w
 
 A weather change keeps the previous weather and blends toward the new one. The blend fraction is elapsed game hours divided by the new weather's transition time, clamped at 1. `[decomp: SKY/Sky::UpdateWeather]` `[documented: GECK, Weather]` says Trans Delta is in game hours to complete the transition. The byte maps linearly between `fWeatherTransMin` and `fWeatherTransMax`, whose documented defaults are `0.01` and `0.25` game hours. Shipped New Vegas weathers store `255`, so a weather change takes 15 game minutes. `[decomp: WTH/GetWeatherData]`
 
-**Implemented.** `SkyWeather` keeps a previous and target snapshot, advances the fraction in real time at the shipped 30 game minutes per real minute, and blends sky colours and both fog distance pairs. A weather request made while a transition is active waits for the next sample after it finishes. The `F4` overlay shows the transition percentage. Time-of-day colour blending is still a hard slot select at this slice; only the weather-to-weather part is blended.
+**Implemented.** `SkyWeather` keeps a previous and target snapshot, advances the fraction from elapsed game hours using the parsed `TimeScale` GLOB (30 by default), and blends sky colours and both fog distance pairs. A weather request made while a transition is active waits for the next sample after it finishes. The `F4` overlay shows the transition percentage.
+
+**Remaining weather parity.** The fraction comes from wall-clock deltas scaled by `TimeScale`, not from a real game clock. Menus, console, loading screens, sleep/wait and fast travel do not pause or jump it, and plugin/runtime `TimeScale` overrides are not followed. `fWeatherTransAccel` is not applied to script weather overrides. Time-of-day colour and fog blending is still a hard slot select rather than the original two-slot `FillColorBlend` and continuous fog factor. Hourly cadence, chance-weighted selection, region weather-list merging, clouds, precipitation, sun glare, wind, image space and weather sounds are outside this slice. Tracked by #337.
 
 ### Weather content
 

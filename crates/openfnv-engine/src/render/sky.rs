@@ -127,6 +127,9 @@ pub struct SkyWeather {
     /// Time of day in hours, `0..24`.
     pub hour: f32,
 
+    /// Game minutes per real minute, from the `TimeScale` GLOB.
+    pub timescale: f32,
+
     /// The weather Editor ID for the overlay and logs.
     pub label: Option<String>,
 
@@ -143,6 +146,7 @@ impl Default for SkyWeather {
             values: SkyValues::default(),
             time: WeatherTime::Day,
             hour: 9.0,
+            timescale: 30.0,
             label: None,
             climate: None,
             transition: None,
