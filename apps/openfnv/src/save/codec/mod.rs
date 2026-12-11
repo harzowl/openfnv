@@ -7,7 +7,7 @@
 use anyhow::{Context, Result, bail};
 use openfnv_game::PlayerAmmo;
 
-use super::state::SaveState;
+use super::state::{SaveState, SavedItem};
 
 /// Save file magic.
 const MAGIC: &[u8; 8] = b"OPENFNV\0";
@@ -78,6 +78,15 @@ fn validate(state: &SaveState) -> Result<()> {
     }
 
     validate_ammo(&state.ammo)?;
+    validate_items(&state.inventory)?;
+
+    for container in &state.containers {
+        validate_items(&container.items)?;
+    }
+
+    for container in &state.detached {
+        validate_items(&container.items)?;
+    }
 
     for effect in &state.aid {
         if !effect.rate.is_finite() || !effect.remaining.is_finite() {
@@ -110,6 +119,15 @@ fn validate(state: &SaveState) -> Result<()> {
     Ok(())
 }
 
+/// Rejects an impossible item count.
+fn validate_items(items: &[SavedItem]) -> Result<()> {
+    if items.iter().any(|item| item.count <= 0) {
+        bail!("save contains an invalid item count");
+    }
+
+    Ok(())
+}
+
 /// Rejects an impossible magazine.
 fn validate_ammo(ammo: &PlayerAmmo) -> Result<()> {
     if ammo.magazine > ammo.capacity {
@@ -126,20 +144,16 @@ mod tests {
     use bevy::prelude::Vec3;
     use openfnv_formats::FormId;
     use openfnv_game::{
-        ActiveAidEffect, ActorSnapshot, CellCoord, DetachedContainer, InventoryItem, MapSnapshot,
-        PlayerAmmo, SeenSnapshot,
+        ActiveAidEffect, ActorSnapshot, CellCoord, MapSnapshot, PlayerAmmo, SeenSnapshot,
     };
 
     use super::super::state::*;
     use super::*;
 
-    fn item(form_id: u32, label: &str) -> InventoryItem {
-        InventoryItem {
+    fn item(form_id: u32) -> SavedItem {
+        SavedItem {
             item: FormId::from_raw(form_id),
-            label: label.to_string(),
             count: 1,
-            kind: openfnv_game::InventoryKind::Other,
-            weight: 0.0,
         }
     }
 
@@ -169,14 +183,13 @@ mod tests {
     fn containers() -> Vec<ContainerSave> {
         vec![ContainerSave {
             reference: FormId::from_raw(11),
-            label: "Dumpster".to_string(),
-            items: vec![item(12, "Cap")],
+            items: vec![item(12)],
             looted: false,
         }]
     }
 
-    fn detached() -> Vec<DetachedContainer> {
-        vec![DetachedContainer {
+    fn detached() -> Vec<DetachedContainerSave> {
+        vec![DetachedContainerSave {
             reference: FormId::from_raw(13),
             items: Vec::new(),
             looted: true,
@@ -229,7 +242,7 @@ mod tests {
                 current: 75.0,
                 max: 100.0,
             },
-            inventory: vec![item(7, "Stimpak")],
+            inventory: vec![item(7)],
             equipment: equipment(),
             ammo: ammo(),
             aid: aid(),

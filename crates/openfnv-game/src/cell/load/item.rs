@@ -7,19 +7,20 @@ use super::super::query;
 use crate::containers::InventoryKind;
 
 /// Display data and weight for one item base.
-pub(crate) struct ItemInfo {
+pub struct ItemInfo {
     /// The display label.
-    pub(crate) label: String,
+    pub label: String,
 
     /// How the item is used.
-    pub(crate) kind: InventoryKind,
+    pub kind: InventoryKind,
 
     /// Unit weight from the base record.
-    pub(crate) weight: f32,
+    pub weight: f32,
 }
 
 /// Returns display data for one item base.
-pub(crate) fn item_info(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> ItemInfo {
+#[must_use]
+pub fn item_info(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> ItemInfo {
     let Some((item_plugin, item_id)) = query::resolve_record(order, plugin, form_id) else {
         return fallback(form_id);
     };

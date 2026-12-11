@@ -17,14 +17,18 @@ use openfnv_engine::OpenFnvDataDirectory;
 use openfnv_formats::FormId;
 use openfnv_game::{
     ActiveAidEffects, CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity,
-    ContainerResetState, CurrentCell, Equipment, HostileActor, MapState, PendingActorStates,
-    PickedUpItems, Player, PlayerAmmo, PlayerHealth, PlayerInventory,
+    ContainerResetState, CurrentCell, DetachedContainer, Equipment, HostileActor, InventoryItem,
+    InventoryKind, MapState, PendingActorStates, PickedUpItems, Player, PlayerAmmo, PlayerHealth,
+    PlayerInventory, PluginLoadOrder, item_info,
 };
 
 mod codec;
 mod state;
 
-use state::{ClockSave, ContainerSave, EquipmentSave, HealthSave, SaveState};
+use state::{
+    ClockSave, ContainerSave, DetachedContainerSave, EquipmentSave, HealthSave, SaveState,
+    SavedItem,
+};
 
 /// Quick-save directory under the OpenFNV data directory.
 const SAVE_DIRECTORY: &str = "saves";
@@ -55,6 +59,9 @@ struct SaveWorld<'w, 's> {
 
     /// Active timed aid effects.
     aid: ResMut<'w, ActiveAidEffects>,
+
+    /// The validated load order, used to rebuild item metadata.
+    order: Option<Res<'w, PluginLoadOrder>>,
 
     /// Live containers.
     containers: Query<'w, 's, &'static mut ContainerEntity>,
@@ -132,7 +139,7 @@ fn save(world: &mut SaveWorld) {
             current: world.health.current,
             max: world.health.max,
         },
-        inventory: world.inventory.snapshot(),
+        inventory: saved_items(&world.inventory.snapshot()),
         equipment: EquipmentSave {
             weapon: world.equipment.weapon,
             apparel: world.equipment.apparel,
@@ -140,7 +147,7 @@ fn save(world: &mut SaveWorld) {
         ammo: *world.ammo,
         aid: world.aid.snapshot(),
         containers: capture_containers(&mut world.containers),
-        detached: world.reset.snapshot(),
+        detached: world.reset.snapshot().iter().map(saved_detached).collect(),
         clock: capture_clock(&world.sky),
         map: world.map.snapshot(),
         actors: world
@@ -200,7 +207,9 @@ fn restore_state(world: &mut SaveWorld, state: &SaveState) {
     };
     world.health.current = state.health.current.min(state.health.max);
     world.health.max = state.health.max;
-    world.inventory.restore(state.inventory.clone());
+    world
+        .inventory
+        .restore(resolve_items(world.order.as_deref(), &state.inventory));
     world.equipment.weapon = state.equipment.weapon;
     world.equipment.apparel = state.equipment.apparel;
     *world.ammo = state.ammo;
@@ -212,7 +221,13 @@ fn restore_state(world: &mut SaveWorld, state: &SaveState) {
         .map(|actor| (actor.reference, *actor))
         .collect();
     world.picked_up.restore(state.picked_up.clone());
-    world.reset.restore(state.detached.clone());
+
+    let detached = state
+        .detached
+        .iter()
+        .map(|container| resolve_detached(world.order.as_deref(), container))
+        .collect();
+    world.reset.restore(detached);
     restore_clock(&mut world.sky, &state.clock);
     apply_containers(world, &state.containers, state.clock.total_hours);
     place_player(world, state);
@@ -251,8 +266,7 @@ fn capture_containers(containers: &mut Query<&mut ContainerEntity>) -> Vec<Conta
         .iter_mut()
         .map(|container| ContainerSave {
             reference: container.reference,
-            label: container.label.clone(),
-            items: container.items.clone(),
+            items: saved_items(&container.items),
             looted: container.looted,
         })
         .collect()
@@ -280,29 +294,104 @@ fn restore_clock(sky: &mut openfnv_engine::SkyWeather, clock: &ClockSave) {
 
 /// Applies live container state, keeping unloaded containers for their attach.
 fn apply_containers(world: &mut SaveWorld, saved: &[ContainerSave], saved_at: f64) {
-    let mut remaining: BTreeMap<FormId, ContainerSave> = saved
+    let mut remaining: BTreeMap<FormId, (Vec<InventoryItem>, bool)> = saved
         .iter()
-        .cloned()
-        .map(|container| (container.reference, container))
+        .map(|container| {
+            (
+                container.reference,
+                (
+                    resolve_items(world.order.as_deref(), &container.items),
+                    container.looted,
+                ),
+            )
+        })
         .collect();
 
     for mut container in &mut world.containers {
-        let Some(saved) = remaining.remove(&container.reference) else {
+        let Some((items, looted)) = remaining.remove(&container.reference) else {
             continue;
         };
 
-        container.items = saved.items;
-        container.looted = saved.looted;
+        container.items = items;
+        container.looted = looted;
     }
 
-    for (reference, container) in remaining {
-        world.reset.save(
-            reference,
-            container.items,
-            container.looted,
-            saved_at,
-            false,
-        );
+    for (reference, (items, looted)) in remaining {
+        world.reset.save(reference, items, looted, saved_at, false);
+    }
+}
+
+/// Converts one runtime stack to its saved identity and count.
+fn saved_item(item: &InventoryItem) -> SavedItem {
+    SavedItem {
+        item: item.item,
+        count: item.count,
+    }
+}
+
+/// Converts runtime stacks to saved identities and counts.
+fn saved_items(items: &[InventoryItem]) -> Vec<SavedItem> {
+    items.iter().map(saved_item).collect()
+}
+
+/// Converts one detached container to its saved form.
+fn saved_detached(container: &DetachedContainer) -> DetachedContainerSave {
+    DetachedContainerSave {
+        reference: container.reference,
+        items: saved_items(&container.items),
+        looted: container.looted,
+        detached_at: container.detached_at,
+        never_reset: container.never_reset,
+    }
+}
+
+/// Rebuilds one runtime stack from its saved identity and count.
+fn resolve_item(order: Option<&PluginLoadOrder>, saved: SavedItem) -> InventoryItem {
+    let info = order.and_then(|order| {
+        let plugin = order.order.plugins().first()?;
+
+        Some(item_info(order.order.as_ref(), plugin, saved.item))
+    });
+    let (label, kind, weight) = info.map_or_else(
+        || {
+            (
+                format!("item {:08x}", saved.item.raw()),
+                InventoryKind::Other,
+                0.0,
+            )
+        },
+        |info| (info.label, info.kind, info.weight),
+    );
+
+    InventoryItem {
+        item: saved.item,
+        label,
+        count: saved.count,
+        kind,
+        weight,
+    }
+}
+
+/// Rebuilds runtime stacks from their saved identities and counts.
+fn resolve_items(order: Option<&PluginLoadOrder>, items: &[SavedItem]) -> Vec<InventoryItem> {
+    items
+        .iter()
+        .copied()
+        .map(|item| resolve_item(order, item))
+        .collect()
+}
+
+/// Rebuilds one detached container from its saved form.
+fn resolve_detached(
+    order: Option<&PluginLoadOrder>,
+    saved: &DetachedContainerSave,
+) -> DetachedContainer {
+    DetachedContainer {
+        reference: saved.reference,
+        items: resolve_items(order, &saved.items),
+        looted: saved.looted,
+        detached_at: saved.detached_at,
+        never_reset: saved.never_reset,
     }
 }
 

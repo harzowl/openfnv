@@ -33,7 +33,7 @@ mod water;
 mod weather;
 
 use cell::{CellRecordCache, PersistentRefs, load_cell};
-pub(crate) use item::item_info;
+pub use item::{ItemInfo, item_info};
 use model::{CellCounts, NifCache};
 pub(crate) use model_spawn::ModelSpawner;
 pub(crate) use query::resolve_record;
