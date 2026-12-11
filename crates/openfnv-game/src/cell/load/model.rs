@@ -7,12 +7,16 @@ use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::Reference;
+use openfnv_formats::esm::{Container, LoadOrder, Plugin, Record, Reference};
 use openfnv_formats::nif::NifFile;
 use tracing::warn;
 
-use super::super::static_models::{PlacedModel, reference_models};
+use super::super::query;
+use super::super::static_models::{
+    PlacedModel, reference_container, reference_models, reference_transform,
+};
 use super::{AssetWorld, CellOutput, LoadSources};
+use crate::containers::{ContainerEntity, InventoryItem};
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -128,8 +132,9 @@ pub(super) fn spawn_reference(
 
     let models = tracing::debug_span!("select_models")
         .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
+    let container = reference_container(spawn.sources.order, spawn.sources.plugin, reference);
 
-    if models.is_empty() {
+    if models.is_empty() && container.is_none() {
         return CellCounts::default();
     }
 
@@ -155,7 +160,74 @@ pub(super) fn spawn_reference(
         .unwrap_or(0);
     }
 
+    if let (Some(container), Some(placement)) = (container, reference.placement) {
+        spawn_container_anchor(commands, spawn, reference, placement, &container);
+    }
+
     counts
+}
+
+/// Spawns the invisible interaction anchor for one container reference.
+fn spawn_container_anchor(
+    commands: &mut Commands,
+    spawn: ReferenceSpawn<'_>,
+    reference: &Reference,
+    placement: openfnv_formats::esm::ReferencePlacement,
+    container: &Container,
+) {
+    let label = container
+        .full_name
+        .as_ref()
+        .or(container.editor_id.as_ref())
+        .map_or_else(|| "Container".to_string(), |name| name.as_str().to_string());
+    let items = container
+        .items
+        .iter()
+        .map(|item| InventoryItem {
+            item: item.item,
+            label: item_label(spawn.sources.order, spawn.sources.plugin, item.item),
+            count: item.count,
+        })
+        .collect();
+
+    commands.spawn((
+        ContainerEntity {
+            label,
+            items,
+            looted: false,
+        },
+        reference_transform(reference, placement),
+        Visibility::Inherited,
+        ChildOf(spawn.parent),
+    ));
+}
+
+/// Returns a readable label for one item base.
+fn item_label(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> String {
+    let Some((item_plugin, item_id)) = query::resolve_record(order, plugin, form_id) else {
+        return format!("item {:08x}", form_id.raw());
+    };
+
+    match item_plugin.record(item_id) {
+        Ok(Some(Record::Model { model_record })) => {
+            label_or_id(model_record.editor_id.as_ref(), form_id)
+        }
+        Ok(Some(Record::Static { static_record })) => {
+            label_or_id(static_record.editor_id.as_ref(), form_id)
+        }
+        Ok(Some(Record::MovableStatic { movable_static })) => {
+            label_or_id(movable_static.editor_id.as_ref(), form_id)
+        }
+        _ => format!("item {:08x}", form_id.raw()),
+    }
+}
+
+/// Returns a record's editor ID, or a readable FormID fallback.
+fn label_or_id(editor_id: Option<&openfnv_formats::esm::GameString>, form_id: FormId) -> String {
+    editor_id.map_or_else(
+        || format!("item {:08x}", form_id.raw()),
+        |id| id.as_str().to_string(),
+    )
 }
 
 /// Loads one NIF, converts its render tree, and adds its collision bodies.

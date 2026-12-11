@@ -3,7 +3,8 @@
 use bevy::prelude::{Quat, Transform, Vec3};
 use openfnv_engine::{to_bevy, to_bevy_euler_rotation};
 use openfnv_formats::esm::{
-    GameString, LoadOrder, Plugin, Record, RecordFlags, Reference, StaticCollection, Vector3,
+    Container, GameString, LoadOrder, Plugin, Record, RecordFlags, Reference, StaticCollection,
+    Vector3,
 };
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{debug, warn};
@@ -61,6 +62,21 @@ pub(crate) fn reference_models(
     }
 }
 
+/// Returns the container base for a reference, when it has one.
+pub(crate) fn reference_container(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<Container> {
+    let base = reference.base?;
+    let (base_plugin, base_id) = resolve_record(order, plugin, base)?;
+
+    match base_plugin.record(base_id) {
+        Ok(Some(Record::Container { container })) => Some(container),
+        _ => None,
+    }
+}
+
 /// Returns whether a reference is live and initially enabled.
 pub(crate) fn reference_is_visible(reference: &Reference) -> bool {
     !reference.flags.is_deleted()
@@ -69,7 +85,7 @@ pub(crate) fn reference_is_visible(reference: &Reference) -> bool {
 }
 
 /// Builds the reference placement in Bevy space.
-fn reference_transform(
+pub(crate) fn reference_transform(
     reference: &Reference,
     placement: openfnv_formats::esm::ReferencePlacement,
 ) -> Transform {
@@ -97,6 +113,9 @@ fn models_from_record(
         Record::StaticCollection { static_collection } => {
             collection_models(order, plugin, static_collection, transform)
         }
+        Record::Container { container } => model(container.model.as_ref(), transform)
+            .map(|model| vec![model])
+            .unwrap_or_default(),
         Record::Model { model_record } => model(model_record.model.as_ref(), transform)
             .map(|model| vec![model])
             .unwrap_or_default(),
