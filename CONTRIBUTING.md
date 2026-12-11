@@ -14,6 +14,14 @@ Do not push to `main`. A PR is merged when the issue is done, not while work is 
 
 Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history, and a squash replaces them with one PR title.
 
+## Public issues and pull requests
+
+Issues and pull requests are public project records. Write them so any user can reproduce and understand them.
+
+- Do not include local paths, temporary directories, local configuration files, machine-specific values, or personal environment details.
+- Do not paste local test commands, shell transcripts, or private logs. Describe reproduction and verification in game terms.
+- A documented project command is allowed only when it is not tied to a local file or directory.
+
 ## Labels
 
 Only these labels exist:
