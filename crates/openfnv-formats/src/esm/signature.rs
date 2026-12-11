@@ -198,6 +198,48 @@ impl Signature {
     /// The object-bounds subrecord.
     pub const OBND: Self = Self::new(*b"OBND");
 
+    /// A record icon or texture path.
+    pub const ICON: Self = Self::new(*b"ICON");
+
+    /// A region map colour.
+    pub const RCLR: Self = Self::new(*b"RCLR");
+
+    /// A region data type header.
+    pub const RDAT: Self = Self::new(*b"RDAT");
+
+    /// A region imposter list.
+    pub const RDID: Self = Self::new(*b"RDID");
+
+    /// A region map name.
+    pub const RDMP: Self = Self::new(*b"RDMP");
+
+    /// A region object list.
+    pub const RDOT: Self = Self::new(*b"RDOT");
+
+    /// A region sound definition.
+    pub const RDSD: Self = Self::new(*b"RDSD");
+
+    /// A region grass list.
+    pub const RDSG: Self = Self::new(*b"RDSG");
+
+    /// A region sound index.
+    pub const RDSI: Self = Self::new(*b"RDSI");
+
+    /// A region sound.
+    pub const RDSB: Self = Self::new(*b"RDSB");
+
+    /// A region weather list.
+    pub const RDWT: Self = Self::new(*b"RDWT");
+
+    /// A region sound media set.
+    pub const RDMD: Self = Self::new(*b"RDMD");
+
+    /// A region point-list edge fall-off.
+    pub const RPLI: Self = Self::new(*b"RPLI");
+
+    /// A region point-list polygon.
+    pub const RPLD: Self = Self::new(*b"RPLD");
+
     /// The base object subrecord.
     pub const NAME: Self = Self::new(*b"NAME");
 

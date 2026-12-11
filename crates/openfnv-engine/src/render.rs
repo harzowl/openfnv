@@ -108,6 +108,9 @@ pub struct CellOverlay {
     /// A short cell label, or `None` before a cell loads.
     pub label: Option<String>,
 
+    /// The active region label, or `None` outside every region.
+    pub region: Option<String>,
+
     /// Cells still queued or partially loaded.
     pub pending_cells: usize,
 }

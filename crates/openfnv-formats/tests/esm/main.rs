@@ -2,6 +2,7 @@
 
 mod container;
 mod load_order;
+mod region;
 mod robustness;
 mod typed;
 mod weather;

@@ -252,6 +252,8 @@ Distance water is a separate mesh at the worldspace's LOD water type and height,
 
 Canopy shadow is a projected darkening texture, not a shadow map. The worldspace supplies the shadow mask texture name; if the worldspace has none, the stamp is skipped. `[documented: GECK, World Spaces]` `[decomp: C/PlaceCanopyShadow, W/TESWorldSpace_GetCanopyShadowTextureName]`
 
+A region landscape entry also carries a texture path, and its constructor defaults to `Trees\CanopyShadow.dds`. `[decomp: RGN/TESRegionDataLandscape]` WastelandNV contains such a region, but its `WRLD` `NNAM` is a single NUL, so the original's non-empty gate skips canopy stamping in the base wasteland. `[decomp: W/TESWorldSpace_Load]` This is a parity hazard for T11: the region texture is not the worldspace gate.
+
 Each cell owns a 64 by 64 mask. A tree stamps a radial falloff at its position, and the stamp bleeds into the masks of the eight neighbouring cells when it crosses an edge. `[decomp: C/PlaceCanopyShadow, C/CreateCanopyShadowMaskForCell]` The stamp radius comes from the tree's shadow radius and is converted to texels by dividing by 64; a zero, negative or larger-than-1024 radius falls back to 300 units. `[decomp: C/PlaceCanopyShadow]` The documented field is `CNAM` shadow radius on the `TREE` record. `[documented: fopdoc, TREE]`
 
 The grid composites all loaded cell masks into one projected shadow-mask texture covering the whole grid, and rebuilds it whenever the grid changes. `[decomp: GC/RecreateCanopyShadowMaskTexture]` `[decomp: TES/GridArrayLoad]`
@@ -403,6 +405,14 @@ Each data type tab can be marked override with a priority from 0 to 100. Overlap
 | Imposter | Full-detail distant references, see the LOD section |
 
 The GECK states the landscape and grass tabs are no longer used. `[documented: GECK, Regions]` The decompilation still loads and stores both. `[decomp: RGN/TESRegionDataManager::ApplyEntry]` **Hypothesis.** The data survives in files and is still parsed, but nothing consumes it at runtime in FNV.
+
+### Implemented slice
+
+The reader parses `WNAM`, `RCLR`, every `RPLI`/`RPLD` shape, and `RDAT` entries with their `RDWT`, `RDMP`, `ICON`, `RDOT`, `RDSG`, `RDID` and sound chunks. A shape rejects points outside its bounds, then applies the even-odd crossing rule. Weight is the shortest distance to a polygon edge divided by the shape's edge fall-off, clamped to `1`; a zero fall-off makes every contained point weight `1`.
+
+At runtime the player position is sampled every 0.2 seconds. The winning weather entry is the highest `(override, priority)`, with the higher region weight breaking ties. Its first weather with a non-zero chance and a passing global is applied; outside every weather region the worldspace climate weather is restored. The active region name appears in the `F4` overlay next to the cell name.
+
+Generated object placement, border-region blocking, the per-shape save counter, and runtime use of map, sound and imposter data are still open.
 
 ### Border regions
 
