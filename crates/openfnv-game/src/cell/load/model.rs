@@ -160,17 +160,31 @@ pub(super) fn spawn_reference(
         .unwrap_or(0);
     }
 
-    if let (Some(container), Some(placement)) = (container, reference.placement) {
-        spawn_container_anchor(commands, spawn, reference, placement, &container);
-    }
+    spawn_reference_anchors(commands, &spawn, reference, container);
 
     counts
+}
+
+/// Spawns the container and map-marker anchors for one reference.
+fn spawn_reference_anchors(
+    commands: &mut Commands,
+    spawn: &ReferenceSpawn<'_>,
+    reference: &Reference,
+    container: Option<Container>,
+) {
+    let Some(placement) = reference.placement else {
+        return;
+    };
+
+    if let Some(container) = container {
+        spawn_container_anchor(commands, spawn, reference, placement, &container);
+    }
 }
 
 /// Spawns the invisible interaction anchor for one container reference.
 fn spawn_container_anchor(
     commands: &mut Commands,
-    spawn: ReferenceSpawn<'_>,
+    spawn: &ReferenceSpawn<'_>,
     reference: &Reference,
     placement: openfnv_formats::esm::ReferencePlacement,
     container: &Container,
@@ -296,6 +310,8 @@ mod tests {
             scale: None,
             enable_parent: None,
             teleport: None,
+            map_marker: None,
+            marker_radius: None,
         }
     }
 

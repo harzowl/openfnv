@@ -7,6 +7,7 @@ use bevy::prelude::*;
 mod camera;
 mod cell;
 mod containers;
+mod map;
 mod movement;
 mod player;
 
@@ -18,6 +19,7 @@ pub use cell::{
 pub use containers::{
     ContainerEntity, ContainerPlugin, DebugResetSettings, InventoryItem, PlayerInventory,
 };
+pub use map::{MapMarkerAnchor, MapPlugin, MapState};
 pub use movement::{MoveIntent, MovementConfig};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
 
@@ -26,7 +28,7 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((PlayerPlugin, CellLoaderPlugin, ContainerPlugin))
+        app.add_plugins((PlayerPlugin, CellLoaderPlugin, ContainerPlugin, MapPlugin))
             .add_systems(Startup, log_ready);
     }
 }
