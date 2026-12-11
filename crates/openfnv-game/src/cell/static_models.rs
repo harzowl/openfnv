@@ -126,22 +126,7 @@ pub(crate) fn reference_actor(
     (usable && editor_id.contains("gecko")).then_some(creature)
 }
 
-/// Returns the base record's interaction bounds.
-pub(crate) fn reference_base_bounds(
-    order: &LoadOrder,
-    plugin: &Plugin,
-    reference: &Reference,
-) -> Option<ObjectBounds> {
-    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
-
-    match base_plugin.record(base_id).ok().flatten()? {
-        Record::Model { model_record } => model_record.object_bounds,
-        Record::Container { container } => container.object_bounds,
-        _ => None,
-    }
-}
-
-/// A loose `MISC` item reference that can be picked up.
+/// A loose item reference that can be picked up.
 pub(crate) struct PlacedItem {
     /// The item base FormID.
     pub(crate) item: FormId,
@@ -153,7 +138,7 @@ pub(crate) struct PlacedItem {
     pub(crate) weight: f32,
 }
 
-/// Returns the loose item base for a reference, when it is a `MISC` pickup.
+/// Returns the loose item base for a reference, when it is pickable.
 ///
 /// TEMPORARY: only `MISC` items are pickable until the remaining item bases
 /// share the transfer path. See #339.
@@ -189,6 +174,21 @@ pub(crate) fn reference_item(
         label,
         weight: model_record.weight.unwrap_or(0.0),
     })
+}
+
+/// Returns the base record's interaction bounds.
+pub(crate) fn reference_base_bounds(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    reference: &Reference,
+) -> Option<ObjectBounds> {
+    let (base_plugin, base_id) = reference_base(order, plugin, reference)?;
+
+    match base_plugin.record(base_id).ok().flatten()? {
+        Record::Model { model_record } => model_record.object_bounds,
+        Record::Container { container } => container.object_bounds,
+        _ => None,
+    }
 }
 
 /// Returns the container base for a reference, when it has one.

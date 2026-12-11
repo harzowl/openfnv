@@ -3,8 +3,7 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
-    CellOverlay, CharacterCollider, ContainerOverlay, CrosshairState, FirstPersonCamera,
-    GamePhysics,
+    CellOverlay, ContainerOverlay, CrosshairState, FirstPersonCamera, GamePhysics,
 };
 
 use crate::containers::{ContainerEntity, InventoryItem, InventoryKind, PlayerInventory};
@@ -16,13 +15,7 @@ use crate::raycast::{InteractionBounds, first_person_view, ray_bounds};
 /// `fActivatePickLength` documented default, in game units.
 const INTERACT_RANGE: f32 = 180.0;
 
-/// `fActivatePickSphereRadius` shipped default, in game units.
-const INTERACT_PADDING: f32 = 16.0;
-
-/// Distance margin that keeps a target's own collision from blocking the pick.
-/// The interaction box is padded beyond the model bounds by
-/// [`INTERACT_PADDING`], so the target's collider sits behind the box entry.
-/// The margin absorbs collider and float differences at the boundary.
+/// Margin that keeps a target's own collision from counting as occlusion.
 const OCCLUSION_MARGIN: f32 = 1.0;
 
 /// An interactable object under the center ray.
@@ -76,9 +69,16 @@ pub(crate) struct CrosshairWorld<'w, 's> {
     /// The local player.
     players: Query<'w, 's, &'static Player>,
 
-    /// Static world used for occlusion.
+    /// Static world used for the activation pick.
     physics: Res<'w, GamePhysics>,
 
+    /// Interaction anchors.
+    anchors: Anchors<'w, 's>,
+}
+
+/// Interaction anchor queries.
+#[derive(SystemParam)]
+struct Anchors<'w, 's> {
     /// Lootable containers.
     containers: Query<
         'w,
@@ -86,8 +86,8 @@ pub(crate) struct CrosshairWorld<'w, 's> {
         (
             Entity,
             &'static GlobalTransform,
-            &'static ContainerEntity,
             &'static InteractionBounds,
+            &'static ContainerEntity,
         ),
     >,
 
@@ -106,8 +106,8 @@ pub(crate) struct CrosshairWorld<'w, 's> {
         (
             Entity,
             &'static GlobalTransform,
-            &'static WorldItem,
             &'static InteractionBounds,
+            &'static WorldItem,
         ),
     >,
 }
@@ -239,7 +239,7 @@ fn take_item(entity: Entity, world: &mut InteractionWorld<'_, '_>, commands: &mu
     info!(item = %item.label, "world item picked up");
 }
 
-/// Raycasts from the camera and updates the interaction crosshair.
+/// Raycasts the exact interaction boxes and updates the crosshair.
 pub(crate) fn update_crosshair(
     mut crosshair: Option<ResMut<CrosshairState>>,
     mut target: ResMut<InteractionTarget>,
@@ -263,8 +263,7 @@ pub(crate) fn update_crosshair(
         physics: &world.physics,
         exclude,
     };
-
-    let nearest = nearest_interactable(&world.containers, &world.doors, &world.items, &ray);
+    let nearest = nearest_interactable(&world.anchors, &ray);
     let interactable = nearest.map(|(interactable, _)| interactable);
 
     if let Some(interactable) = interactable {
@@ -272,7 +271,113 @@ pub(crate) fn update_crosshair(
         crosshair.interactable = true;
     }
 
-    update_container_overlay(contents.as_deref_mut(), interactable, &world.containers);
+    update_container_overlay(
+        contents.as_deref_mut(),
+        interactable,
+        &world.anchors.containers,
+    );
+}
+
+/// Returns the nearest interaction candidate box hit.
+fn nearest_interactable(
+    anchors: &Anchors<'_, '_>,
+    ray: &PickRay<'_>,
+) -> Option<(Interactable, f32)> {
+    let mut nearest = None;
+
+    for (entity, transform, bounds, _) in &anchors.containers {
+        consider_hit(
+            &mut nearest,
+            Interactable::Container { entity },
+            transform,
+            bounds,
+            ray,
+        );
+    }
+
+    for (entity, transform, bounds) in &anchors.doors {
+        consider_hit(
+            &mut nearest,
+            Interactable::Door { entity },
+            transform,
+            bounds,
+            ray,
+        );
+    }
+
+    for (entity, transform, bounds, _) in &anchors.items {
+        consider_hit(
+            &mut nearest,
+            Interactable::Pickup { entity },
+            transform,
+            bounds,
+            ray,
+        );
+    }
+
+    nearest
+}
+
+/// The view ray and world state shared by every interaction candidate.
+struct PickRay<'a> {
+    /// Camera position.
+    origin: Vec3,
+
+    /// Camera forward direction.
+    direction: Vec3,
+
+    /// Static world used for occlusion.
+    physics: &'a GamePhysics,
+
+    /// The player's own collider, skipped by world casts.
+    exclude: Option<openfnv_engine::CharacterCollider>,
+}
+
+/// Keeps the nearest unoccluded interaction-box hit.
+fn consider_hit(
+    nearest: &mut Option<(Interactable, f32)>,
+    interactable: Interactable,
+    transform: &GlobalTransform,
+    bounds: &InteractionBounds,
+    ray: &PickRay<'_>,
+) {
+    let Some(distance) = ray_bounds(ray.origin, ray.direction, INTERACT_RANGE, transform, bounds)
+    else {
+        return;
+    };
+
+    if is_occluded(
+        ray.origin,
+        ray.direction,
+        distance,
+        ray.physics,
+        ray.exclude,
+    ) {
+        return;
+    }
+
+    if nearest.is_none_or(|(_, best)| distance < best) {
+        *nearest = Some((interactable, distance));
+    }
+}
+
+/// Returns whether static world geometry blocks the ray before the box.
+fn is_occluded(
+    origin: Vec3,
+    direction: Vec3,
+    distance: f32,
+    physics: &GamePhysics,
+    exclude: Option<openfnv_engine::CharacterCollider>,
+) -> bool {
+    let limit = distance - OCCLUSION_MARGIN;
+
+    if limit <= 0.0 {
+        return false;
+    }
+
+    physics
+        .cast_ray(origin, direction, limit, exclude)
+        .is_some()
 }
 
 /// Shows the container contents only while a container is the crosshair target.
@@ -282,8 +387,8 @@ fn update_container_overlay(
     containers: &Query<(
         Entity,
         &GlobalTransform,
-        &ContainerEntity,
         &InteractionBounds,
+        &ContainerEntity,
     )>,
 ) {
     let Some(overlay) = overlay else {
@@ -296,7 +401,7 @@ fn update_container_overlay(
     let Some(Interactable::Container { entity }) = target else {
         return;
     };
-    let Ok((_, _, container, _)) = containers.get(entity) else {
+    let Ok((_, _, _, container)) = containers.get(entity) else {
         return;
     };
 
@@ -322,121 +427,6 @@ fn container_lines(container: &ContainerEntity) -> Vec<String> {
     );
 
     lines
-}
-
-/// Returns the nearest interaction candidate that is both in range and visible.
-fn nearest_interactable(
-    containers: &Query<(
-        Entity,
-        &GlobalTransform,
-        &ContainerEntity,
-        &InteractionBounds,
-    )>,
-    doors: &Query<(Entity, &GlobalTransform, &InteractionBounds), With<DoorEntity>>,
-    items: &Query<(Entity, &GlobalTransform, &WorldItem, &InteractionBounds)>,
-    ray: &PickRay<'_>,
-) -> Option<(Interactable, f32)> {
-    let mut nearest = None;
-
-    for (entity, transform, _container, bounds) in containers {
-        consider_hit(
-            &mut nearest,
-            Interactable::Container { entity },
-            transform,
-            bounds,
-            ray,
-        );
-    }
-
-    for (entity, transform, bounds) in doors {
-        consider_hit(
-            &mut nearest,
-            Interactable::Door { entity },
-            transform,
-            bounds,
-            ray,
-        );
-    }
-
-    for (entity, transform, _, bounds) in items {
-        consider_hit(
-            &mut nearest,
-            Interactable::Pickup { entity },
-            transform,
-            bounds,
-            ray,
-        );
-    }
-
-    nearest
-}
-
-/// The view ray and world state shared by every interaction candidate.
-struct PickRay<'a> {
-    /// Camera position.
-    origin: Vec3,
-
-    /// Camera forward direction.
-    direction: Vec3,
-
-    /// Static world used for occlusion.
-    physics: &'a GamePhysics,
-
-    /// The player's own collider, skipped by world casts.
-    exclude: Option<CharacterCollider>,
-}
-
-/// Keeps the nearest unoccluded interaction-box hit within range.
-fn consider_hit(
-    nearest: &mut Option<(Interactable, f32)>,
-    interactable: Interactable,
-    transform: &GlobalTransform,
-    bounds: &InteractionBounds,
-    ray: &PickRay<'_>,
-) {
-    let Some(distance) = ray_bounds(
-        ray.origin,
-        ray.direction,
-        INTERACT_RANGE,
-        transform,
-        bounds,
-        INTERACT_PADDING,
-    ) else {
-        return;
-    };
-
-    if is_occluded(
-        ray.origin,
-        ray.direction,
-        distance,
-        ray.physics,
-        ray.exclude,
-    ) {
-        return;
-    }
-
-    if nearest.is_none_or(|(_, best)| distance < best) {
-        *nearest = Some((interactable, distance));
-    }
-}
-
-/// Returns whether static world geometry blocks the ray before the box.
-fn is_occluded(
-    origin: Vec3,
-    direction: Vec3,
-    distance: f32,
-    physics: &GamePhysics,
-    exclude: Option<CharacterCollider>,
-) -> bool {
-    let limit = distance - OCCLUSION_MARGIN;
-
-    if limit <= 0.0 {
-        return false;
-    }
-
-    physics
-        .cast_ray(origin, direction, limit, exclude)
-        .is_some()
 }
 
 #[cfg(test)]
