@@ -16,6 +16,7 @@ use super::super::target::{CellCoord, CellTarget};
 use super::stream::CellRingState;
 use super::{AssetWorld, CellOutput, CellRingSettings, LoadSources, lod, region, stream, weather};
 use crate::doors::DoorActivation;
+use crate::pickup::PickedUpItems;
 use crate::player::Player;
 
 /// Read-only resources that survive a transition.
@@ -29,6 +30,9 @@ pub(super) struct TransitionWorld<'w> {
 
     /// The validated load order.
     order: Option<Res<'w, PluginLoadOrder>>,
+
+    /// References the player has already taken.
+    picked_up: Res<'w, PickedUpItems>,
 }
 
 impl TransitionWorld<'_> {
@@ -42,6 +46,7 @@ impl TransitionWorld<'_> {
             plugin,
             &order.order,
             source.source.as_ref(),
+            &self.picked_up,
         ))
     }
 }
@@ -220,7 +225,7 @@ fn switch_cell(
         sources.plugin,
         worldspace,
     ));
-    super::describe_cell(commands, cell);
+    super::overlay::describe_cell(commands, cell);
     update_target(&mut state.target, cell, worldspace);
 }
 

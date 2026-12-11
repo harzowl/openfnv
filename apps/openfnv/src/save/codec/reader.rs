@@ -37,6 +37,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
     let clock = read_clock(&mut cursor)?;
     let map = read_map(&mut cursor)?;
     let actors = read_actors(&mut cursor)?;
+    let picked_up = read_picked_up(&mut cursor)?;
     let worldspace = cursor.string()?;
     let cell = cursor.string()?;
     let interior = cursor.u8()? != 0;
@@ -55,6 +56,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<SaveState> {
         clock,
         map,
         actors,
+        picked_up,
         worldspace,
         cell,
         interior,
@@ -85,6 +87,7 @@ fn read_inventory(cursor: &mut Cursor<'_>) -> Result<Vec<InventoryItem>> {
             label: cursor.string()?,
             count: cursor.i32()?,
             kind: kind_from_byte(cursor.u8()?)?,
+            weight: cursor.f32()?,
         });
     }
 
@@ -181,6 +184,18 @@ fn read_map(cursor: &mut Cursor<'_>) -> Result<MapSnapshot> {
     }
 
     Ok(MapSnapshot { seen, markers })
+}
+
+/// Reads taken world-item references.
+fn read_picked_up(cursor: &mut Cursor<'_>) -> Result<Vec<FormId>> {
+    let count = cursor.count()?;
+    let mut references = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        references.push(FormId::from_raw(cursor.u32()?));
+    }
+
+    Ok(references)
 }
 
 /// Reads placed actor states.

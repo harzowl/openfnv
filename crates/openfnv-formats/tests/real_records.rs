@@ -58,9 +58,77 @@ fn retail_10mm_pistol_has_its_recorded_damage_and_range() {
     };
 
     assert_eq!(weapon.editor_id.as_deref(), Some("Weap10mmPistol"));
+    assert_eq!(weapon.full_name.as_deref(), Some("10mm Pistol"));
+    assert_eq!(weapon.weight, Some(3.0));
     assert_eq!(weapon.base_damage, 22);
     assert_eq!(weapon.min_range, Some(256.0));
     assert_eq!(weapon.max_range, Some(768.0));
+}
+
+#[test]
+fn retail_aid_item_keeps_its_fractional_weight() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0017_5AA8))
+        .expect("record lookup succeeds")
+        .expect("bighorner steak exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected an ALCH model record");
+    };
+
+    assert_eq!(model_record.full_name.as_deref(), Some("Bighorner Steak"));
+    assert_eq!(model_record.weight, Some(0.8));
+}
+
+#[test]
+fn retail_leveled_cap_list_has_its_entries() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0003_1DA3))
+        .expect("record lookup succeeds")
+        .expect("cap list exists");
+    let Record::LeveledItem { leveled_item } = record else {
+        panic!("expected an LVLI record");
+    };
+
+    assert_eq!(leveled_item.editor_id.as_deref(), Some("CapsChange100"));
+    assert_eq!(leveled_item.chance_none, 0);
+    assert_eq!(leveled_item.flags, 0x02);
+    assert_eq!(leveled_item.entries.len(), 9);
+    assert!(
+        leveled_item
+            .entries
+            .iter()
+            .all(|entry| entry.item.raw() == 0xF)
+    );
+}
+
+#[test]
+fn retail_misc_item_has_its_full_name_and_weight() {
+    let Some(plugin) = retail_plugin() else {
+        return;
+    };
+    let record = plugin
+        .record(FormId::from_raw(0x0017_0F87))
+        .expect("record lookup succeeds")
+        .expect("empty bottle exists");
+    let Record::Model { model_record } = record else {
+        panic!("expected a MISC model record");
+    };
+
+    assert_eq!(
+        model_record.editor_id.as_deref(),
+        Some("SSBottleEmptyNoFloat")
+    );
+    assert_eq!(
+        model_record.full_name.as_deref(),
+        Some("Empty Sunset Sarsaparilla Bottle")
+    );
+    assert_eq!(model_record.weight, Some(1.0));
 }
 
 #[test]

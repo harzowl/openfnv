@@ -4,7 +4,9 @@ mod combat;
 mod container;
 mod encounter_zone;
 mod fields;
+mod leveled;
 mod map_marker;
+mod model_base;
 mod parse;
 mod region;
 mod region_shape;
@@ -22,6 +24,7 @@ use parse::RecordData;
 pub use combat::*;
 pub use container::*;
 pub use encounter_zone::*;
+pub use leveled::*;
 pub use region::*;
 pub use region_shape::*;
 pub use types::*;
@@ -53,6 +56,12 @@ pub enum Record {
     Creature {
         /// The parsed creature.
         creature: Creature,
+    },
+
+    /// An `LVLI` leveled item list.
+    LeveledItem {
+        /// The parsed list.
+        leveled_item: LeveledItem,
     },
 
     /// An `ECZN` encounter zone.
@@ -235,6 +244,9 @@ pub(super) fn parse(
 /// Parses the weather and global records after the main record set.
 fn parse_extra(signature: Signature, data: RecordData<'_>) -> Result<Option<Record>> {
     let record = match signature {
+        Signature::LVLI => Record::LeveledItem {
+            leveled_item: data.leveled_item()?,
+        },
         Signature::WTHR => Record::Weather {
             weather: data.weather()?,
         },

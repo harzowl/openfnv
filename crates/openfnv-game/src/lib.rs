@@ -10,9 +10,13 @@ mod cell;
 mod combat;
 mod containers;
 mod doors;
+mod highlight;
+mod interaction;
 mod inventory;
+mod leveled;
 mod map;
 mod movement;
+mod pickup;
 mod player;
 mod raycast;
 
@@ -31,6 +35,7 @@ pub use containers::{
 pub use inventory::{Equipment, InventoryPlugin, PlayerHealth};
 pub use map::{MapMarkerAnchor, MapPlugin, MapSnapshot, MapState, SeenSnapshot};
 pub use movement::{MoveIntent, MovementConfig};
+pub use pickup::{PickedUpItems, WorldItem};
 pub use player::{Player, PlayerPlugin, PlayerSpawn};
 
 /// Registers game-level systems.

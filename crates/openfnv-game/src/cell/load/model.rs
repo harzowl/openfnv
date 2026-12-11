@@ -7,20 +7,18 @@ use bevy::prelude::*;
 use openfnv_engine::{ColliderHandle, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::esm::{Container, Creature, LoadOrder, Plugin, Record, Reference};
+use openfnv_formats::esm::{Container, Creature, Reference};
 use openfnv_formats::nif::NifFile;
 use tracing::warn;
 
 use super::super::query;
 use super::super::static_models::{
-    PlacedModel, reference_actor, reference_base_bounds, reference_base_label, reference_container,
-    reference_models, reference_transform,
+    PlacedItem, PlacedModel, reference_actor, reference_container, reference_item, reference_models,
 };
 use super::super::target::CellCoord;
+use super::anchor::{SpawnedItem, spawn_reference_anchors};
 use super::{AssetWorld, CellOutput, LoadSources};
-use crate::containers::{ContainerEntity, InventoryItem, InventoryKind};
-use crate::doors::DoorEntity;
-use crate::raycast::InteractionBounds;
+use crate::highlight::ReferenceModel;
 
 /// Parsed NIF files reused by every placed instance of the same model.
 #[derive(Resource, Default)]
@@ -126,20 +124,17 @@ pub(super) fn spawn_reference(
     persistent_seen: &mut BTreeSet<FormId>,
     spawn: ReferenceSpawn<'_>,
 ) -> CellCounts {
-    if !spawn.filter.accepts(reference) {
+    if !spawn.filter.accepts(reference)
+        || (spawn.filter == ReferenceFilter::Persistent
+            && persistent_seen.contains(&reference.form_id))
+        || spawn.sources.picked_up.contains(reference.form_id)
+    {
         return CellCounts::default();
     }
 
-    if spawn.filter == ReferenceFilter::Persistent && persistent_seen.contains(&reference.form_id) {
-        return CellCounts::default();
-    }
+    let selection = select_reference(&spawn, reference);
 
-    let models = tracing::debug_span!("select_models")
-        .in_scope(|| reference_models(spawn.sources.order, spawn.sources.plugin, reference));
-    let container = reference_container(spawn.sources.order, spawn.sources.plugin, reference);
-    let actor = reference_actor(spawn.sources.order, spawn.sources.plugin, reference);
-
-    if models.is_empty() && container.is_none() && reference.teleport.is_none() && actor.is_none() {
+    if selection.is_empty() && reference.teleport.is_none() {
         return CellCounts::default();
     }
 
@@ -147,27 +142,111 @@ pub(super) fn spawn_reference(
         persistent_seen.insert(reference.form_id);
     }
 
-    let mut counts = CellCounts {
-        static_references: 1,
-        colliders: 0,
-    };
+    let (mut counts, roots, item_colliders) = spawn_models(
+        commands,
+        output,
+        assets,
+        &spawn,
+        &selection.models,
+        reference.form_id,
+        colliders,
+    );
+    counts.static_references = 1;
 
-    for model in &models {
-        counts.colliders += spawn_model(
+    let item = selection.item.map(|item| SpawnedItem {
+        item,
+        roots,
+        colliders: item_colliders,
+    });
+
+    spawn_reference_anchors(
+        commands,
+        &spawn,
+        reference,
+        selection.container,
+        selection.actor,
+        item,
+    );
+
+    counts
+}
+
+/// The parts selected from one reference.
+struct ReferenceSelection {
+    /// Visible model paths.
+    models: Vec<PlacedModel>,
+
+    /// Lootable container base.
+    container: Option<Container>,
+
+    /// Creature actor base.
+    actor: Option<Creature>,
+
+    /// Loose item base.
+    item: Option<PlacedItem>,
+}
+
+impl ReferenceSelection {
+    /// Returns whether the reference has nothing to spawn.
+    fn is_empty(&self) -> bool {
+        self.models.is_empty()
+            && self.container.is_none()
+            && self.actor.is_none()
+            && self.item.is_none()
+    }
+}
+
+/// Resolves every spawnable part of one reference.
+fn select_reference(spawn: &ReferenceSpawn<'_>, reference: &Reference) -> ReferenceSelection {
+    let order = spawn.sources.order;
+    let plugin = spawn.sources.plugin;
+
+    ReferenceSelection {
+        models: tracing::debug_span!("select_models")
+            .in_scope(|| reference_models(order, plugin, reference)),
+        container: reference_container(order, plugin, reference),
+        actor: reference_actor(order, plugin, reference),
+        item: reference_item(order, plugin, reference),
+    }
+}
+
+/// Spawns one reference's models, returning counts, roots and collider handles.
+fn spawn_models(
+    commands: &mut Commands,
+    output: &mut CellOutput,
+    assets: &mut AssetWorld,
+    spawn: &ReferenceSpawn<'_>,
+    models: &[PlacedModel],
+    reference: FormId,
+    colliders: &mut Vec<ColliderHandle>,
+) -> (CellCounts, Vec<Entity>, Vec<ColliderHandle>) {
+    let mut counts = CellCounts::default();
+    let mut roots = Vec::new();
+    let mut item_colliders = Vec::new();
+
+    for model in models {
+        let Some(spawned) = spawn_model(
             commands,
             spawn.sources.source,
             output,
             assets,
             model,
             spawn.parent,
-            colliders,
-        )
-        .unwrap_or(0);
+        ) else {
+            continue;
+        };
+
+        for root in &spawned.roots {
+            commands.entity(*root).insert(ReferenceModel { reference });
+        }
+
+        counts.colliders += spawned.colliders.len();
+        roots.extend(spawned.roots);
+        item_colliders.extend(spawned.colliders.iter().copied());
+        colliders.extend(spawned.colliders);
     }
 
-    spawn_reference_anchors(commands, &spawn, reference, container, actor);
-
-    counts
+    (counts, roots, item_colliders)
 }
 
 /// The persistent cell and the loaded ring it is filtered against.
@@ -233,149 +312,6 @@ fn overlaps_ring(reference: &Reference, center: CellCoord, radius: i32) -> bool 
     (coord.x - center.x).abs() <= radius && (coord.y - center.y).abs() <= radius
 }
 
-/// Spawns the container and map-marker anchors for one reference.
-fn spawn_reference_anchors(
-    commands: &mut Commands,
-    spawn: &ReferenceSpawn<'_>,
-    reference: &Reference,
-    container: Option<Container>,
-    actor: Option<Creature>,
-) {
-    let Some(placement) = reference.placement else {
-        return;
-    };
-
-    if let Some(container) = container {
-        spawn_container_anchor(commands, spawn, reference, placement, &container);
-    }
-
-    if let Some(teleport) = reference.teleport {
-        spawn_door_anchor(commands, spawn, reference, placement, teleport);
-    }
-
-    if let Some(creature) = actor {
-        super::actor_anchor::spawn(commands, spawn, reference, placement, creature);
-    }
-}
-
-/// Spawns the invisible interaction anchor for one load door.
-fn spawn_door_anchor(
-    commands: &mut Commands,
-    spawn: &ReferenceSpawn<'_>,
-    reference: &Reference,
-    placement: openfnv_formats::esm::ReferencePlacement,
-    teleport: openfnv_formats::esm::ReferenceTeleport,
-) {
-    let label = reference_base_label(spawn.sources.order, spawn.sources.plugin, reference)
-        .unwrap_or_else(|| "Door".to_string());
-    let bounds = reference_base_bounds(spawn.sources.order, spawn.sources.plugin, reference)
-        .and_then(InteractionBounds::from_object_bounds);
-    let mut entity = commands.spawn((
-        DoorEntity {
-            reference: reference.form_id,
-            label,
-            teleport,
-        },
-        reference_transform(reference, placement),
-        Visibility::Inherited,
-        ChildOf(spawn.parent),
-    ));
-
-    if let Some(bounds) = bounds {
-        entity.insert(bounds);
-    }
-}
-
-/// Spawns the invisible interaction anchor for one container reference.
-fn spawn_container_anchor(
-    commands: &mut Commands,
-    spawn: &ReferenceSpawn<'_>,
-    reference: &Reference,
-    placement: openfnv_formats::esm::ReferencePlacement,
-    container: &Container,
-) {
-    let label = container
-        .full_name
-        .as_ref()
-        .or(container.editor_id.as_ref())
-        .map_or_else(|| "Container".to_string(), |name| name.as_str().to_string());
-    let items = container
-        .items
-        .iter()
-        .map(|item| InventoryItem {
-            item: item.item,
-            label: item_label(spawn.sources.order, spawn.sources.plugin, item.item),
-            count: item.count,
-            kind: item_kind(spawn.sources.order, spawn.sources.plugin, item.item),
-        })
-        .collect();
-
-    let bounds = container
-        .object_bounds
-        .and_then(InteractionBounds::from_object_bounds);
-    let mut entity = commands.spawn((
-        ContainerEntity {
-            reference: reference.form_id,
-            label,
-            items,
-            looted: false,
-        },
-        reference_transform(reference, placement),
-        ChildOf(spawn.parent),
-        Visibility::Inherited,
-    ));
-
-    if let Some(bounds) = bounds {
-        entity.insert(bounds);
-    }
-}
-
-/// Returns a readable label for one item base.
-fn item_label(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> String {
-    let Some((item_plugin, item_id)) = query::resolve_record(order, plugin, form_id) else {
-        return format!("item {:08x}", form_id.raw());
-    };
-
-    match item_plugin.record(item_id) {
-        Ok(Some(Record::Model { model_record })) => {
-            label_or_id(model_record.editor_id.as_ref(), form_id)
-        }
-        Ok(Some(Record::Weapon { weapon })) => label_or_id(weapon.editor_id.as_ref(), form_id),
-        Ok(Some(Record::Static { static_record })) => {
-            label_or_id(static_record.editor_id.as_ref(), form_id)
-        }
-        Ok(Some(Record::MovableStatic { movable_static })) => {
-            label_or_id(movable_static.editor_id.as_ref(), form_id)
-        }
-        _ => format!("item {:08x}", form_id.raw()),
-    }
-}
-
-/// Returns how an item base is used.
-fn item_kind(order: &LoadOrder, plugin: &Plugin, form_id: FormId) -> InventoryKind {
-    let Some((item_plugin, item_id)) = query::resolve_record(order, plugin, form_id) else {
-        return InventoryKind::Other;
-    };
-
-    match item_plugin.record(item_id) {
-        Ok(Some(Record::Weapon { .. })) => InventoryKind::Weapon,
-        Ok(Some(Record::Model { model_record })) => match model_record.signature {
-            openfnv_formats::esm::Signature::ARMO => InventoryKind::Apparel,
-            openfnv_formats::esm::Signature::ALCH => InventoryKind::Aid,
-            _ => InventoryKind::Other,
-        },
-        _ => InventoryKind::Other,
-    }
-}
-
-/// Returns a record's editor ID, or a readable FormID fallback.
-fn label_or_id(editor_id: Option<&openfnv_formats::esm::GameString>, form_id: FormId) -> String {
-    editor_id.map_or_else(
-        || format!("item {:08x}", form_id.raw()),
-        |id| id.as_str().to_string(),
-    )
-}
-
 /// Loads one NIF, converts its render tree, and adds its collision bodies.
 #[tracing::instrument(level = "debug", skip_all, fields(model = %model.path))]
 fn spawn_model(
@@ -385,8 +321,7 @@ fn spawn_model(
     assets: &mut AssetWorld,
     model: &PlacedModel,
     parent: Entity,
-    colliders: &mut Vec<ColliderHandle>,
-) -> Option<usize> {
+) -> Option<SpawnedModel> {
     let (path, nif) = output.nif.open_model(source, model)?;
     let converted = tracing::debug_span!("convert_nif", model = %path).in_scope(|| {
         output.conversion.convert_nif(
@@ -400,29 +335,33 @@ fn spawn_model(
     });
     let roots = spawn_converted_nif(commands, &converted, model.transform);
 
-    for root in roots {
-        commands.entity(root).insert(ChildOf(parent));
+    for root in &roots {
+        commands.entity(*root).insert(ChildOf(parent));
     }
 
     let collision =
         tracing::debug_span!("nif_collision", model = %path).in_scope(|| nif.collision());
-
-    match collision {
-        Ok(collision) => {
-            let handles = output
-                .physics
-                .add_nif_collision(&collision, model.transform);
-            let count = handles.len();
-            colliders.extend(handles);
-
-            Some(count)
-        }
+    let colliders = match collision {
+        Ok(collision) => output
+            .physics
+            .add_nif_collision(&collision, model.transform),
         Err(error) => {
             warn!(model = %path, %error, "static collision could not be parsed");
 
-            Some(0)
+            Vec::new()
         }
-    }
+    };
+
+    Some(SpawnedModel { roots, colliders })
+}
+
+/// The visual roots and static colliders produced by one model.
+struct SpawnedModel {
+    /// Spawned model roots.
+    roots: Vec<Entity>,
+
+    /// Colliders added for the model.
+    colliders: Vec<ColliderHandle>,
 }
 
 #[cfg(test)]

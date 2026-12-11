@@ -5,10 +5,10 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::physics::GamePhysics;
 
-use super::{CellOverlay, CrosshairState, DebugToggles, InventoryOverlay, SkyWeather};
+use super::{CellOverlay, DebugToggles, SkyWeather};
 
 /// Debug overlay font size, in logical pixels.
-const OVERLAY_FONT_SIZE: f32 = 16.0;
+pub(super) const OVERLAY_FONT_SIZE: f32 = 16.0;
 
 /// Debug overlay distance from the window corner, in logical pixels.
 pub(super) const OVERLAY_MARGIN_PX: f32 = 12.0;
@@ -39,15 +39,28 @@ const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 loa
 
 /// Spawns the hidden debug overlay.
 pub(super) fn spawn(mut commands: Commands) {
-    commands.spawn((panel(OVERLAY_PLACEHOLDER, OVERLAY_MARGIN_PX), StatsOverlay));
+    commands.spawn((
+        left_panel(OVERLAY_PLACEHOLDER, OVERLAY_MARGIN_PX),
+        StatsOverlay,
+    ));
 }
 
 /// Builds one debug text panel.
-fn panel(text: &str, top: f32) -> impl Bundle {
+fn panel(text: &str, node: Node) -> impl Bundle {
     (
         Text::new(text),
         TextFont::from_font_size(OVERLAY_FONT_SIZE),
         TextColor(OVERLAY_TEXT_COLOR),
+        node,
+        BackgroundColor(OVERLAY_BACKGROUND),
+        Visibility::Hidden,
+    )
+}
+
+/// Builds a debug text panel anchored to the left edge.
+pub(super) fn left_panel(text: &str, top: f32) -> impl Bundle {
+    panel(
+        text,
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(top),
@@ -55,80 +68,23 @@ fn panel(text: &str, top: f32) -> impl Bundle {
             padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
             ..default()
         },
-        BackgroundColor(OVERLAY_BACKGROUND),
-        Visibility::Hidden,
     )
 }
 
-/// Spawns the hidden debug inventory panel.
-pub(super) fn spawn_inventory(mut commands: Commands) {
-    commands.spawn((panel("Inventory", 260.0), InventoryPanel));
-}
-
-/// Draws the inventory panel from the game-written resource.
-pub(super) fn sync_inventory(
-    overlay: Res<InventoryOverlay>,
-    mut panels: Query<(&mut Text, &mut Visibility), With<InventoryPanel>>,
-) {
-    for (mut text, mut visibility) in &mut panels {
-        *visibility = if overlay.visible {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-
-        if overlay.lines.is_empty() {
-            text.0 = "Inventory".to_string();
-        } else {
-            text.0 = overlay.lines.join("\n");
-        }
-    }
-}
-
-/// Spawns the center-screen debug crosshair.
-pub(super) fn spawn_crosshair(mut commands: Commands) {
-    commands
-        .spawn((Node {
+/// Builds a debug text panel anchored to the right edge.
+pub(super) fn right_panel(text: &str) -> impl Bundle {
+    panel(
+        text,
+        Node {
             position_type: PositionType::Absolute,
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            top: Val::Px(0.0),
-            left: Val::Px(0.0),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
+            top: Val::Px(OVERLAY_MARGIN_PX),
+            right: Val::Px(OVERLAY_MARGIN_PX),
+            padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
+            max_width: Val::Px(320.0),
             ..default()
-        },))
-        .with_children(|parent| {
-            parent.spawn((
-                Text::new("><"),
-                TextFont::from_font_size(OVERLAY_FONT_SIZE),
-                TextColor(OVERLAY_TEXT_COLOR),
-                CrosshairText,
-            ));
-        });
+        },
+    )
 }
-
-/// Updates the crosshair when an interaction becomes available.
-pub(super) fn sync_crosshair(
-    state: Res<CrosshairState>,
-    mut crosshairs: Query<&mut Text, With<CrosshairText>>,
-) {
-    let label = if state.interactable { "[><]" } else { "><" };
-
-    for mut text in &mut crosshairs {
-        if text.0 != label {
-            text.0 = label.to_string();
-        }
-    }
-}
-
-/// Marks the debug crosshair text entity.
-#[derive(Component)]
-pub(super) struct CrosshairText;
-
-/// Marks the debug inventory text entity.
-#[derive(Component)]
-pub(super) struct InventoryPanel;
 
 /// Shows or hides the overlay with the `F4` toggle.
 pub(super) fn sync_visibility(
@@ -187,6 +143,9 @@ struct OverlayPlace<'a> {
     /// The number of carried items.
     inventory: usize,
 
+    /// Total carried weight.
+    weight: f32,
+
     /// Seen-grid summary.
     seen: &'a str,
 
@@ -241,6 +200,7 @@ fn overlay_label(
     let loot = place.loot;
     let combat = place.combat;
     let inventory = place.inventory;
+    let weight = place.weight;
     let seen = place.seen;
     let markers = place.markers;
     let vsync = if vsync { "on" } else { "off" };
@@ -249,7 +209,7 @@ fn overlay_label(
     let pending = counts.pending;
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  loot {loot}  combat {combat}  seen {seen}  markers {markers}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  inv {inventory}  wt {weight:.1}  loot {loot}  combat {combat}  seen {seen}  markers {markers}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -343,6 +303,7 @@ fn place_labels<'a>(world: &'a OverlayWorld<'_>) -> OverlayPlace<'a> {
             .and_then(|cell| cell.combat.as_deref())
             .unwrap_or("--"),
         inventory: world.cell.as_deref().map_or(0, |cell| cell.inventory),
+        weight: world.cell.as_deref().map_or(0.0, |cell| cell.weight),
         seen: world
             .cell
             .as_deref()
@@ -439,6 +400,7 @@ mod tests {
                 loot: "Looted 3 from Test",
                 combat: "Hit Gecko for 22",
                 inventory: 7,
+                weight: 18.5,
                 seen: "12/256",
                 markers: 2,
             },
@@ -452,6 +414,7 @@ mod tests {
 
         assert!(label.contains("rot yaw 90 pitch 0"), "{label}");
         assert!(label.contains("cell Goodsprings"), "{label}");
+        assert!(label.contains("wt 18.5"), "{label}");
         assert!(label.contains("region GSWeatherRegion"), "{label}");
         assert!(label.contains("pending 3"), "{label}");
         assert!(label.contains("weather NVWastelandClear day"), "{label}");

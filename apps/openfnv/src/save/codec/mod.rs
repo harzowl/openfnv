@@ -16,7 +16,7 @@ use super::state::{ClockSave, HealthSave};
 const MAGIC: &[u8; 8] = b"OPENFNV1";
 
 /// Save schema version.
-const VERSION: u32 = 3;
+const VERSION: u32 = 6;
 
 /// Maximum UTF-8 byte length of one saved string.
 const MAX_STRING: usize = 4096;
@@ -136,6 +136,7 @@ mod tests {
                 )]),
                 markers: BTreeMap::from([(FormId::from_raw(14), "Goodsprings".to_string())]),
             },
+            picked_up: vec![FormId::from_raw(17)],
             actors: vec![ActorSnapshot {
                 reference: FormId::from_raw(16),
                 position: Vec3::new(4.0, 5.0, 6.0),

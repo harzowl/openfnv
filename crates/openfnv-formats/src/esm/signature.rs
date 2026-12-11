@@ -120,6 +120,21 @@ impl Signature {
     /// A leveled item list.
     pub const LVLI: Self = Self::new(*b"LVLI");
 
+    /// A leveled-list chance-none value.
+    pub const LVLD: Self = Self::new(*b"LVLD");
+
+    /// Leveled-list flags.
+    pub const LVLF: Self = Self::new(*b"LVLF");
+
+    /// A leveled-list global.
+    pub const LVLG: Self = Self::new(*b"LVLG");
+
+    /// A leveled-list entry.
+    pub const LVLO: Self = Self::new(*b"LVLO");
+
+    /// Secondary ammunition data.
+    pub const DAT2: Self = Self::new(*b"DAT2");
+
     /// A leveled NPC list.
     pub const LVLN: Self = Self::new(*b"LVLN");
 

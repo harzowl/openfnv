@@ -15,8 +15,8 @@ use openfnv_engine::OpenFnvDataDirectory;
 use openfnv_formats::FormId;
 use openfnv_game::{
     CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity, ContainerResetState,
-    CurrentCell, Equipment, HostileActor, MapState, PendingActorStates, Player, PlayerHealth,
-    PlayerInventory,
+    CurrentCell, Equipment, HostileActor, MapState, PendingActorStates, PickedUpItems, Player,
+    PlayerHealth, PlayerInventory,
 };
 
 mod codec;
@@ -56,6 +56,9 @@ struct SaveWorld<'w, 's> {
 
     /// Saved actor states waiting to apply.
     actor_states: ResMut<'w, PendingActorStates>,
+
+    /// World item references the player has taken.
+    picked_up: ResMut<'w, PickedUpItems>,
 
     /// Containers saved when their cell detached.
     reset: ResMut<'w, ContainerResetState>,
@@ -134,6 +137,7 @@ fn save(world: &mut SaveWorld) {
             .iter()
             .filter_map(|(actor, transform)| actor.snapshot(transform))
             .collect(),
+        picked_up: world.picked_up.snapshot(),
         worldspace: world.target.worldspace.clone(),
         cell: world.target.cell.clone(),
         interior: matches!(world.current.space, Some(CellSpace::Interior)),
@@ -194,6 +198,7 @@ fn restore_state(world: &mut SaveWorld, state: &SaveState) {
         .iter()
         .map(|actor| (actor.reference, *actor))
         .collect();
+    world.picked_up.restore(state.picked_up.clone());
     world.reset.restore(state.detached.clone());
     restore_clock(&mut world.sky, &state.clock);
     apply_containers(world, &state.containers, state.clock.total_hours);
@@ -215,14 +220,16 @@ fn restore_state(world: &mut SaveWorld, state: &SaveState) {
 
 /// Returns whether the saved cell differs from the loaded target.
 fn needs_reload(world: &SaveWorld, state: &SaveState) -> bool {
-    match (world.current.space, state.interior) {
+    let cell_changed = match (world.current.space, state.interior) {
         (Some(CellSpace::Interior), true) => world.target.cell != state.cell,
         (Some(CellSpace::Exterior { coord }), false) => {
             coord != CellCoord::from_world(state.position)
                 || world.target.worldspace != state.worldspace
         }
         _ => true,
-    }
+    };
+
+    cell_changed || world.picked_up.snapshot() != state.picked_up
 }
 
 /// Captures every live container.
@@ -340,6 +347,7 @@ mod test_support {
             label: label.to_string(),
             count: 2,
             kind: InventoryKind::Aid,
+            weight: 0.0,
         }
     }
 }
