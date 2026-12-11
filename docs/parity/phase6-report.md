@@ -45,7 +45,7 @@ Phase 6 ticket: #260. The user approved this phase on 2026-12-10 after the test 
 ## User test
 
 1. `openfnv settings check` — typed values, source and stable hash.
-2. Change `[settings.display] width` and rerun — the value changes; add an unknown key — one warning.
+2. Change `[display] width` and rerun — the value changes; add an unknown key — one warning.
 3. `openfnv doctor --full` — no retail path; plugin-set hash, archive order, language and settings hash.
 4. `openfnv data-audit` — Phase 5 counts plus settings/archive/language lines.
 5. `openfnv asset inspect --sample` — NIF, DDS and cache-hit report.

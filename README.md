@@ -58,6 +58,16 @@ OpenFNV settings live in `openfnv.toml` under the platform config directory:
 cargo run -p openfnv -- settings check
 ```
 
+A minimal settings file:
+
+```toml
+[gameplay]
+difficulty = 4
+
+[world]
+ring_radius = 3
+```
+
 OpenFNV keeps its own writable data in the platform data directory
 (`$XDG_DATA_HOME/openfnv`, `$HOME/.local/share/openfnv`, or
 `%LOCALAPPDATA%\openfnv`). Override it with `--data-dir` or

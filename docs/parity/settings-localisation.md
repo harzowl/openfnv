@@ -389,33 +389,31 @@ The original INI surface is a reference, not our file format ([ADR 0008](../adr/
 Extend `openfnv.toml` rather than adding a second config file. The existing top-level `data_dir` and `game_data_dir` stay. The test-cell target lives under `[debug.target]` and is ignored unless `[debug] enable = true`.
 
 ```toml
-[settings]
 language = "english"
-difficulty = 2
-subtitles = { general = false, dialogue = true }
 
-[settings.display]
+[display]
 width = 1920
 height = 1080
 fullscreen = true
 vsync = true
 adapter = 0
 
-[settings.audio]
+[audio]
 master = 1.0
 music = 0.6
 effects = 1.0
 voice = 0.6
 
-[settings.gameplay]
+[gameplay]
+difficulty = 2
 fps_clamp = 0
 time_multiplier = 1.0
 
-[settings.input]
+[input]
 mouse_sensitivity = 0.002
 invert_y = false
 
-[settings.world]
+[world]
 ring_radius = 3                # 5x5 at 2, 7x7 at 3, 9x9 at 4; clamped to 1..8
 
 [[plugins]]                    # order is load order
