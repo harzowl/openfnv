@@ -7,6 +7,7 @@ use openfnv_engine::{CellOverlay, to_bevy};
 use openfnv_formats::FormId;
 use openfnv_formats::esm::{GroupKind, GroupLabel, Record, Signature};
 use openfnv_formats::nif::Vector3 as NifVector3;
+use serde::{Deserialize, Serialize};
 
 use crate::{CellCoord, CellTarget, Player, PluginLoadOrder};
 
@@ -68,7 +69,7 @@ impl SeenCell {
 }
 
 /// One cell's saved seen grid.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenSnapshot {
     /// Bit words in row-major order.
     pub bits: [u32; 8],
@@ -81,7 +82,7 @@ pub struct SeenSnapshot {
 }
 
 /// The seen grids and discovered markers carried by a save.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapSnapshot {
     /// Seen grids by exterior cell.
     pub seen: BTreeMap<CellCoord, SeenSnapshot>,

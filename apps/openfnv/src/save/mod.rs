@@ -1,7 +1,9 @@
 //! Own-format quicksave for the Goodsprings loop.
 //!
-//! The file is a small versioned binary format. It is a debug slice, not the
-//! final save model: the format is replaced when the full save schema lands.
+//! The file is a small MessagePack payload with a magic and wire version. It is
+//! a debug slice, not the final save model: the format is replaced when the full
+//! save schema lands. Additive fields use serde defaults; breaking changes bump
+//! the wire version.
 
 use std::collections::BTreeMap;
 use std::fs::File;

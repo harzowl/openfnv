@@ -11,11 +11,14 @@ pub mod esm;
 pub mod nif;
 pub mod terrain;
 
+use serde::{Deserialize, Serialize};
+
 /// A 32-bit form identifier.
 ///
 /// The high byte selects the plugin in the load order. The low 24 bits are the
 /// object ID inside that plugin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct FormId {
     raw: u32,
 }

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use openfnv_engine::CellOverlay;
 use openfnv_formats::FormId;
+use serde::{Deserialize, Serialize};
 
 use crate::doors::DoorActivation;
 
@@ -14,7 +15,7 @@ use crate::doors::DoorActivation;
 const RESPAWN_HOURS: f64 = 72.0;
 
 /// Saved container state for one detached reference.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DetachedContainer {
     /// The reference FormID.
     pub reference: FormId,
@@ -90,7 +91,9 @@ impl ContainerResetState {
 }
 
 /// What the player can do with one item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// Append variants only; the binary save uses the declaration order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InventoryKind {
     /// A weapon.
     Weapon,
@@ -106,7 +109,7 @@ pub enum InventoryKind {
 }
 
 /// One item stack in the player inventory.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryItem {
     /// The item base FormID.
     pub item: FormId,

@@ -5,6 +5,7 @@ use openfnv_formats::FormId;
 use openfnv_formats::esm::{
     Condition, ConditionComparison, ConditionValue, IngestibleEffect, LoadOrder, Plugin, Record,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::cell::{PluginLoadOrder, resolve_record};
 use crate::inventory::PlayerHealth;
@@ -54,7 +55,7 @@ impl ActiveAidEffects {
 }
 
 /// One restore-health rate and its remaining seconds.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ActiveAidEffect {
     /// Health restored per second.
     pub rate: f32,
