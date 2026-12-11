@@ -177,13 +177,24 @@ impl PlayerInventory {
         self.items.values().nth(index)
     }
 
+    /// Returns the count of one item stack.
+    #[must_use]
+    pub fn count_of(&self, item: FormId) -> i32 {
+        self.items.get(&item).map_or(0, |stack| stack.count)
+    }
+
     /// Consumes one unit of an item.
     pub fn consume_one(&mut self, item: FormId) {
+        self.consume_count(item, 1);
+    }
+
+    /// Consumes up to `count` units of an item.
+    pub fn consume_count(&mut self, item: FormId, count: i32) {
         let Some(stack) = self.items.get_mut(&item) else {
             return;
         };
 
-        stack.count -= 1;
+        stack.count -= count.max(0);
 
         if stack.count <= 0 {
             self.items.remove(&item);

@@ -2,7 +2,10 @@
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use openfnv_engine::{CellOverlay, CharacterCollider, FirstPersonCamera, GamePhysics};
+use openfnv_engine::{
+    CellOverlay, CharacterCollider, DamageNumbers, DamagePopup, FirstPersonCamera, GamePhysics,
+};
+use openfnv_formats::FormId;
 use openfnv_formats::esm::{Record, Weapon};
 use tracing::warn;
 
@@ -15,43 +18,29 @@ use crate::raycast::{first_person_view, ray_sphere};
 use crate::{ActorAnchor, ActorSnapshot, PendingActorStates};
 
 mod actor;
+mod ammo;
+mod damage;
+mod debug;
+mod hud;
+mod melee;
+mod viewmodel;
 
 pub use actor::HostileActor;
-use actor::{attach_actor, face, find_creature, ground_height, spawn_actor};
+use actor::attach_actor;
+use ammo::PlayerAmmo;
+use damage::{PlayerStats, init_player_stats, weapon_damage};
 
-/// TEMPORARY: assumed gecko attack interval in seconds. Replace it with the
-/// attack animation timing in #373.
-const GECKO_ATTACK_INTERVAL: f32 = 1.0;
-
-/// TEMPORARY: debug gecko spawn distance in game units. Remove it with the
-/// debug scaffolding in #118.
-const DEBUG_GECKO_SPAWN_DISTANCE: f32 = 150.0;
-
-/// TEMPORARY: distance at which placed actors start pursuing. Replace it with
-/// package and detection state in #373.
-const ACTOR_ACTIVATION_RANGE: f32 = 2_000.0;
-
-/// The standard gecko creature template in the base master.
-const DEBUG_GECKO_EDITOR_ID: &str = "VCrTier2GeckoMedNR";
-
-/// Spawn inputs used by the debug gecko key.
-#[derive(SystemParam)]
-struct SpawnInput<'w, 's> {
-    /// Keyboard state.
-    keys: Option<Res<'w, ButtonInput<KeyCode>>>,
-
-    /// The validated load order.
-    order: Option<Res<'w, PluginLoadOrder>>,
-
-    /// Static physics used to find the ground.
-    physics: Res<'w, GamePhysics>,
-
-    /// Player movement values.
-    movement: Res<'w, MovementConfig>,
-
-    /// The local player.
-    players: Query<'w, 's, &'static Player>,
-}
+/// Query for live hostile actors that can be hit.
+pub(super) type ActorQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static mut HostileActor,
+        &'static GlobalTransform,
+        &'static mut Visibility,
+    ),
+>;
 
 /// Attack inputs used by the player weapon system.
 #[derive(SystemParam)]
@@ -66,7 +55,13 @@ struct WeaponInput<'w> {
     equipment: Res<'w, Equipment>,
 
     /// Player health.
-    health: Res<'w, PlayerHealth>,
+    health: ResMut<'w, PlayerHealth>,
+
+    /// Player combat skills.
+    stats: Res<'w, PlayerStats>,
+
+    /// Equipped weapon magazine.
+    ammo: ResMut<'w, PlayerAmmo>,
 
     /// Static physics used for line of sight.
     physics: Res<'w, GamePhysics>,
@@ -77,18 +72,27 @@ pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PendingActorStates>().add_systems(
-            Update,
-            (
-                spawn_placed_actors,
-                restore_actor_states,
-                spawn_debug_gecko,
-                player_attack,
-                gecko_ai,
-            )
-                .chain()
-                .after(PlayerSet::Camera),
-        );
+        app.init_resource::<PendingActorStates>()
+            .init_resource::<PlayerStats>()
+            .init_resource::<PlayerAmmo>()
+            .add_systems(
+                Update,
+                (
+                    init_player_stats,
+                    ammo::sync_weapon_ammo,
+                    ammo::reload,
+                    spawn_placed_actors,
+                    restore_actor_states,
+                    debug::spawn_debug_gecko,
+                    player_attack,
+                    melee::gecko_ai,
+                    hud::update_player_hud,
+                    hud::update_actor_hud,
+                    viewmodel::sync_viewmodel,
+                )
+                    .chain()
+                    .after(PlayerSet::Camera),
+            );
     }
 }
 
@@ -156,139 +160,13 @@ fn apply_actor_state(
     };
 }
 
-/// Spawns the standard gecko in front of the player with `H`.
-fn spawn_debug_gecko(
-    mut commands: Commands,
-    input: SpawnInput,
-    mut spawner: ModelSpawner,
-    mut overlay: Option<ResMut<CellOverlay>>,
-) {
-    let Some(keys) = input.keys.as_deref() else {
-        return;
-    };
-
-    if !keys.just_pressed(KeyCode::KeyH) {
-        return;
-    }
-
-    let Some(order) = input.order.as_deref() else {
-        return;
-    };
-    let Some(plugin) = order.order.plugins().first() else {
-        return;
-    };
-    let Some(creature) = find_creature(plugin, DEBUG_GECKO_EDITOR_ID) else {
-        warn!(editor_id = DEBUG_GECKO_EDITOR_ID, "debug gecko is missing");
-
-        return;
-    };
-    let Ok(player) = input.players.single() else {
-        return;
-    };
-
-    let forward = Vec3::new(-player.yaw.sin(), 0.0, -player.yaw.cos());
-    let target = player.position + forward * DEBUG_GECKO_SPAWN_DISTANCE;
-    let feet =
-        target - Vec3::Y * (input.movement.capsule_radius + input.movement.capsule_half_height);
-    let ground = ground_height(&input.physics, feet);
-    let Some(name) = spawn_actor(
-        &mut commands,
-        &mut spawner,
-        &creature,
-        &input.movement,
-        ground,
-        player.yaw + std::f32::consts::PI,
-    ) else {
-        return;
-    };
-
-    if let Some(overlay) = overlay.as_mut() {
-        overlay.combat = Some(format!("Spawned {name}"));
-    }
-}
-
-/// Moves hostile actors toward the player and applies their melee damage.
-fn gecko_ai(
-    time: Res<Time>,
-    physics: Res<GamePhysics>,
-    movement: Res<MovementConfig>,
-    mut health: ResMut<PlayerHealth>,
-    mut overlay: Option<ResMut<CellOverlay>>,
-    players: Query<&Player>,
-    mut actors: Query<(&mut HostileActor, &mut Transform)>,
-) {
-    if health.is_dead() {
-        return;
-    }
-
-    let Ok(player) = players.single() else {
-        return;
-    };
-    let delta = time.delta_secs();
-
-    for (mut actor, mut transform) in &mut actors {
-        if actor.dead {
-            continue;
-        }
-
-        actor.attack_cooldown = (actor.attack_cooldown - delta).max(0.0);
-
-        let offset = player.position - transform.translation;
-        let horizontal = Vec3::new(offset.x, 0.0, offset.z);
-        let distance = horizontal.length();
-        // The record's reach starts at the actor origin. Add the target capsule
-        // radius so the hit lands on the body surface rather than its centre.
-        let attack_distance = actor.attack_reach + movement.capsule_radius;
-
-        if distance > ACTOR_ACTIVATION_RANGE {
-            continue;
-        }
-
-        if distance <= attack_distance {
-            face(&mut transform, horizontal);
-
-            if actor.attack_cooldown <= 0.0 {
-                apply_melee(&mut actor, &mut health, &mut overlay);
-            }
-
-            continue;
-        }
-
-        let direction = horizontal.normalize_or_zero();
-        let step = (actor.speed * delta).min(distance - attack_distance);
-        let next = transform.translation + direction * step;
-        let ground = ground_height(&physics, next);
-        transform.translation = Vec3::new(next.x, ground.y, next.z);
-        face(&mut transform, direction);
-    }
-}
-
-/// Applies one melee hit and starts the cooldown.
-fn apply_melee(
-    actor: &mut HostileActor,
-    health: &mut PlayerHealth,
-    overlay: &mut Option<ResMut<CellOverlay>>,
-) {
-    let removed = health.apply_damage(actor.damage);
-    actor.attack_cooldown = GECKO_ATTACK_INTERVAL;
-
-    let message = if health.is_dead() {
-        "You died".to_string()
-    } else {
-        format!("{} hit you for {removed:.0}", actor.name)
-    };
-
-    if let Some(overlay) = overlay.as_mut() {
-        overlay.combat = Some(message);
-    }
-}
-
 /// Fires the equipped weapon at the nearest hostile actor.
 fn player_attack(
-    input: WeaponInput,
+    mut input: WeaponInput,
     players: Query<&Player>,
     cameras: Query<&GlobalTransform, With<FirstPersonCamera>>,
-    mut actors: Query<(Entity, &mut HostileActor, &GlobalTransform, &mut Visibility)>,
+    mut actors: ActorQuery,
+    mut numbers: Option<ResMut<DamageNumbers>>,
     mut overlay: Option<ResMut<CellOverlay>>,
 ) {
     let Some(keys) = input.keys.as_deref() else {
@@ -299,18 +177,22 @@ fn player_attack(
         return;
     }
 
-    // TEMPORARY: base `WEAP.DATA` damage only. Skill, condition, perks,
-    // armour and difficulty are #375.
-    let Some(weapon) = equipped_weapon(input.order.as_deref(), &input.equipment) else {
+    let Some(weapon) = equipped_weapon(input.order.as_deref(), &input.equipment)
+        .filter(|weapon| weapon.base_damage > 0)
+    else {
         return;
     };
     let Some(max_range) = weapon.max_range else {
         return;
     };
 
-    if weapon.base_damage <= 0 {
+    if input.ammo.magazine == 0 {
+        combat_notice(&mut overlay, "Reload");
+
         return;
     }
+
+    input.ammo.magazine -= 1;
 
     let Some((origin, direction, exclude)) = first_person_view(&cameras, &players) else {
         return;
@@ -323,27 +205,58 @@ fn player_attack(
         exclude,
         &mut actors,
     ) else {
-        if let Some(overlay) = overlay.as_mut() {
-            overlay.combat = Some("Miss".to_string());
-        }
+        combat_notice(&mut overlay, "Miss");
 
         return;
     };
 
-    apply_weapon_hit(
+    hit_target(
         entity,
-        f32::from(weapon.base_damage),
+        &weapon,
+        *input.stats,
         &mut actors,
+        numbers.as_deref_mut(),
         &mut overlay,
     );
 }
 
+/// Writes the last combat message to the debug overlay.
+fn combat_notice(overlay: &mut Option<ResMut<CellOverlay>>, message: &str) {
+    if let Some(overlay) = overlay.as_mut() {
+        overlay.combat = Some(message.to_string());
+    }
+}
+
+/// Applies one weapon hit with the target's armour.
+fn hit_target(
+    entity: Entity,
+    weapon: &Weapon,
+    stats: PlayerStats,
+    actors: &mut ActorQuery,
+    numbers: Option<&mut DamageNumbers>,
+    overlay: &mut Option<ResMut<CellOverlay>>,
+) {
+    let (damage_threshold, damage_resistance) =
+        actors.get(entity).map_or((0.0, 0.0), |(_, actor, _, _)| {
+            (actor.damage_threshold, actor.damage_resistance)
+        });
+    let damage = weapon_damage(weapon, stats, damage_threshold, damage_resistance);
+
+    apply_weapon_hit(entity, damage, actors, numbers, overlay);
+}
+
 /// Resolves the equipped weapon base record.
-fn equipped_weapon(order: Option<&PluginLoadOrder>, equipment: &Equipment) -> Option<Weapon> {
-    let weapon_id = equipment.weapon?;
-    let order = order?;
+pub(super) fn equipped_weapon(
+    order: Option<&PluginLoadOrder>,
+    equipment: &Equipment,
+) -> Option<Weapon> {
+    resolve_weapon(order?, equipment.weapon?)
+}
+
+/// Resolves one weapon base by FormID.
+pub(super) fn resolve_weapon(order: &PluginLoadOrder, id: FormId) -> Option<Weapon> {
     let plugin = order.order.plugins().first()?;
-    let (weapon_plugin, local) = resolve_record(order.order.as_ref(), plugin, weapon_id)?;
+    let (weapon_plugin, local) = resolve_record(order.order.as_ref(), plugin, id)?;
 
     match weapon_plugin.record(local).ok().flatten()? {
         Record::Weapon { weapon } => Some(weapon),
@@ -352,13 +265,13 @@ fn equipped_weapon(order: Option<&PluginLoadOrder>, equipment: &Equipment) -> Op
 }
 
 /// Finds the nearest actor hit by the camera ray with clear line of sight.
-fn find_target(
+pub(super) fn find_target(
     origin: Vec3,
     direction: Vec3,
     max_range: f32,
     physics: &GamePhysics,
     exclude: Option<CharacterCollider>,
-    actors: &mut Query<(Entity, &mut HostileActor, &GlobalTransform, &mut Visibility)>,
+    actors: &mut ActorQuery,
 ) -> Option<Entity> {
     let mut nearest: Option<(Entity, f32)> = None;
 
@@ -394,12 +307,20 @@ fn find_target(
 fn apply_weapon_hit(
     entity: Entity,
     damage: f32,
-    actors: &mut Query<(Entity, &mut HostileActor, &GlobalTransform, &mut Visibility)>,
+    actors: &mut ActorQuery,
+    numbers: Option<&mut DamageNumbers>,
     overlay: &mut Option<ResMut<CellOverlay>>,
 ) {
-    let Ok((_, mut actor, _, mut visibility)) = actors.get_mut(entity) else {
+    let Ok((_, mut actor, transform, mut visibility)) = actors.get_mut(entity) else {
         return;
     };
+
+    if let Some(numbers) = numbers {
+        numbers.pending.push(DamagePopup {
+            world: transform.transform_point(actor.hit_center),
+            amount: damage,
+        });
+    }
 
     actor.health = (actor.health - damage).max(0.0);
 
@@ -422,46 +343,4 @@ fn apply_weapon_hit(
 }
 
 #[cfg(test)]
-mod tests {
-    use openfnv_formats::FormId;
-
-    use super::*;
-
-    fn actor() -> HostileActor {
-        HostileActor {
-            reference: Some(FormId::from_raw(7)),
-            name: "Gecko".to_string(),
-            health: 20.0,
-            max_health: 20.0,
-            damage: 15.0,
-            attack_reach: 35.0,
-            speed: 77.0,
-            attack_cooldown: 0.0,
-            hit_center: Vec3::new(0.0, 40.0, 0.0),
-            hit_radius: 72.0,
-            dead: false,
-        }
-    }
-
-    #[test]
-    fn saved_actor_state_restores_pose_health_and_death() {
-        let mut actor = actor();
-        let mut transform = Transform::default();
-        let mut visibility = Visibility::Inherited;
-        let state = ActorSnapshot {
-            reference: FormId::from_raw(7),
-            position: Vec3::new(1.0, 2.0, 3.0),
-            yaw: 0.75,
-            health: 4.0,
-            max_health: 20.0,
-            dead: true,
-        };
-
-        apply_actor_state(&mut actor, &mut transform, &mut visibility, state);
-
-        assert_eq!(actor.health, 4.0);
-        assert!(actor.dead);
-        assert_eq!(transform.translation, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(visibility, Visibility::Hidden);
-    }
-}
+mod tests;

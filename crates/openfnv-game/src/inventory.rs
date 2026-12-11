@@ -20,6 +20,12 @@ const DEBUG_STIMPAK: FormId = FormId::from_raw(0x0001_5169);
 /// TEMPORARY: debug 10mm pistol base from `FalloutNV.esm`. Remove with #118.
 const DEBUG_PISTOL: FormId = FormId::from_raw(0x0000_434F);
 
+/// TEMPORARY: debug 10mm ammo base from `FalloutNV.esm`. Remove with #118.
+const DEBUG_AMMO: FormId = FormId::from_raw(0x0000_4241);
+
+/// TEMPORARY: debug leather armor base from `FalloutNV.esm`. Remove with #118.
+const DEBUG_ARMOR: FormId = FormId::from_raw(0x0002_0423);
+
 /// TEMPORARY: player health for the first item-use slice. Source the actor
 /// value in #368 instead of assuming `100/100`.
 #[derive(Debug, Clone, Copy, Resource)]
@@ -112,6 +118,8 @@ fn give_debug_items(
 
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_STIMPAK, 2);
     add_debug_item(&mut inventory, order.as_deref(), DEBUG_PISTOL, 1);
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_AMMO, 48);
+    add_debug_item(&mut inventory, order.as_deref(), DEBUG_ARMOR, 1);
     notice.text = Some("Debug items added".to_string());
 }
 
@@ -279,7 +287,6 @@ fn equipped_label(inventory: &PlayerInventory, item: Option<FormId>) -> &str {
 /// Rebuilds the panel text.
 fn sync_panel(
     inventory: Res<PlayerInventory>,
-    health: Res<PlayerHealth>,
     equipment: Res<Equipment>,
     selection: Res<InventorySelection>,
     notice: Res<InventoryNotice>,
@@ -289,13 +296,7 @@ fn sync_panel(
         return;
     };
 
-    let state = if health.is_dead() { " DEAD" } else { "" };
-    let mut lines = vec![format!("HP {:.0}/{:.0}{state}", health.current, health.max)];
-    lines.push(format!("Carry weight {:.1}", inventory.total_weight()));
-    lines.push(format!(
-        "Weapon: {}",
-        equipped_label(&inventory, equipment.weapon)
-    ));
+    let mut lines = vec![format!("Carry weight {:.1}", inventory.total_weight())];
     lines.push(format!(
         "Apparel: {}",
         equipped_label(&inventory, equipment.apparel)

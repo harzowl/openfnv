@@ -38,6 +38,12 @@ pub struct HostileActor {
     /// Damage per melee hit.
     pub(super) damage: f32,
 
+    /// Damage threshold.
+    pub(super) damage_threshold: f32,
+
+    /// Damage resistance as a fraction.
+    pub(super) damage_resistance: f32,
+
     /// Distance at which the next melee hit lands.
     pub(super) attack_reach: f32,
 
@@ -118,6 +124,8 @@ fn actor_state(
         health: f32::from(creature.health),
         max_health: f32::from(creature.health),
         damage: f32::from(creature.damage),
+        damage_threshold: 0.0,
+        damage_resistance: 0.0,
         attack_reach: f32::from(creature.attack_reach.unwrap_or(0)),
         speed,
         attack_cooldown: 0.0,
