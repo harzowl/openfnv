@@ -11,9 +11,10 @@ mod controls;
 mod overlay;
 mod screenshot;
 mod sky;
+mod sky_transition;
 mod vsync;
 use screenshot::screenshot_on_f12;
-pub use sky::{SkyPalette, SkyWeather};
+pub use sky::{SkyPalette, SkyValues, SkyWeather, WeatherSnapshot};
 use vsync::toggle_vsync;
 
 /// The initial window title.
@@ -192,7 +193,10 @@ impl Plugin for RenderShellPlugin {
                     screenshot_on_f12,
                 ),
             )
-            .add_systems(PostUpdate, (sky::follow_camera, sky::apply));
+            .add_systems(
+                PostUpdate,
+                (sky_transition::advance, sky::follow_camera, sky::apply).chain(),
+            );
     }
 }
 

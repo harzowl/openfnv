@@ -225,7 +225,14 @@ fn overlay_text(
         .weather
         .as_deref()
         .map_or("--", |weather| weather.time.label());
-    let weather = format!("{weather} {weather_time}");
+    let transition = world
+        .weather
+        .as_deref()
+        .and_then(SkyWeather::transition_progress);
+    let weather = transition.map_or_else(
+        || format!("{weather} {weather_time}"),
+        |progress| format!("{weather} {weather_time} {:.0}%", progress * 100.0),
+    );
 
     fps.map_or_else(
         || OVERLAY_PLACEHOLDER.to_string(),
