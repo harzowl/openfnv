@@ -207,7 +207,7 @@ fn player_attack(
         }
     }
 
-    input.ammo.magazine -= 1;
+    spend_shot(&mut input, weapon.health as f32);
 
     let Some(entity) = aimed_target(&cameras, &players, &input.physics, max_range, &mut actors)
     else {
@@ -229,6 +229,37 @@ fn player_attack(
         &mut overlay,
     );
     auto_reload_weapon(&mut input);
+}
+
+/// Spends one round and applies the per-shot condition loss.
+fn spend_shot(input: &mut WeaponInput, maximum_health: f32) {
+    input.ammo.magazine -= 1;
+    degrade_weapon_condition(&mut input.inventory, input.equipment.weapon, maximum_health);
+}
+
+/// Loses the documented item-health amount from one shot.
+fn degrade_weapon_condition(
+    inventory: &mut PlayerInventory,
+    instance: Option<u64>,
+    maximum_health: f32,
+) {
+    if maximum_health <= 0.0 {
+        return;
+    }
+
+    let Some(instance) = instance else {
+        return;
+    };
+    let Some(item) = inventory.weapon_mut(instance) else {
+        return;
+    };
+    let Some(state) = item.weapon.as_mut() else {
+        return;
+    };
+
+    // fDamageToWeaponValue: 0.2 item health per shot. AMEF condition effects
+    // remain in #423.
+    state.condition = (state.condition - 0.2 / maximum_health).max(0.0);
 }
 
 /// Collects the condition, difficulty and ammo factors.

@@ -29,6 +29,9 @@ pub struct Weapon {
     /// Unit weight from `DATA`, in pounds.
     pub weight: Option<f32>,
 
+    /// Maximum item health from `DATA`.
+    pub health: i32,
+
     /// Base damage per shot from `DATA`.
     pub base_damage: i16,
 
@@ -89,6 +92,11 @@ impl RecordData<'_> {
     /// Parses a `WEAP` record.
     pub(super) fn weapon(self) -> FormatResult<Weapon> {
         let data = self.fields.first(Signature::DATA);
+        let health = data
+            .filter(|field| field.data.len() >= 8)
+            .map(|field| field.i32_at(4))
+            .transpose()?
+            .unwrap_or(0);
         let base_damage = data
             .filter(|field| field.data.len() >= 14)
             .map(|field| field.i16_at(12))
@@ -120,6 +128,7 @@ impl RecordData<'_> {
         let ammo = self.fields.form_id(Signature::NAM0)?;
 
         Ok(Weapon {
+            health,
             base_damage,
             clip_size,
             ammo,

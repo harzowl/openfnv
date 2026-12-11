@@ -349,7 +349,7 @@ fn set_weapon_condition(
 
     state.condition = change(state.condition).clamp(0.0, 1.0);
 
-    format!("Weapon condition {:.0}%", state.condition * 100.0)
+    format!("Weapon condition {:.1}%", state.condition * 100.0)
 }
 
 /// Returns the notice for one used aid item.
@@ -390,7 +390,7 @@ fn sync_panel(
         && let Some(item) = inventory.weapon(instance)
         && let Some(state) = item.weapon
     {
-        lines.push(format!("Weapon condition {:.0}%", state.condition * 100.0));
+        lines.push(format!("Weapon condition {:.1}%", state.condition * 100.0));
     }
 
     lines.push(format!(
