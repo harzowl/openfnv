@@ -10,6 +10,7 @@ This folder is the agent-only layer. It points at the shared docs; it does not d
 
 ## How to work
 
+- At the start and end of every task, check the repository issues. Read the issue that covers the work, update it with what changed, and close it only when its exit test passes. If the work reveals a new gap, open or update an issue for it.
 - When asking a design question, include a concrete code example for each option when one clarifies the choice.
 - Open a PR with auto-merge enabled and continue with the next independent ticket. Do not wait for the check unless the next work depends on it. Batch related tickets into one PR. See [CI](../ci.md).
 - Do not wait on background jobs or CI with `sleep`, `for`, or `until` polling loops. The harness reports background completion automatically; otherwise check once when you are ready to act. Use the time for independent work.
