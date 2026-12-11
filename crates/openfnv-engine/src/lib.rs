@@ -25,8 +25,8 @@ pub use physics::{
 };
 pub use render::{
     CellOverlay, ContainerOverlay, CrosshairState, DebugToggles, FirstPersonCamera,
-    InventoryOverlay, RenderPlaceholder, RenderShellPlugin, SkyPalette, SkyValues, SkyWeather,
-    WeatherSnapshot,
+    InventoryOverlay, ItemHoverOverlay, RenderPlaceholder, RenderShellPlugin, SkyPalette,
+    SkyValues, SkyWeather, WeatherSnapshot,
 };
 pub use world::{CellRingSettings, DEFAULT_RING_RADIUS, MAX_RING_RADIUS, MIN_RING_RADIUS};
 

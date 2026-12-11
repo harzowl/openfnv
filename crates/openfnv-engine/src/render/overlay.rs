@@ -46,7 +46,7 @@ pub(super) fn spawn(mut commands: Commands) {
 }
 
 /// Builds one debug text panel.
-fn panel(text: &str, node: Node) -> impl Bundle {
+pub(super) fn text_panel(text: &str, node: Node) -> impl Bundle {
     (
         Text::new(text),
         TextFont::from_font_size(OVERLAY_FONT_SIZE),
@@ -59,28 +59,13 @@ fn panel(text: &str, node: Node) -> impl Bundle {
 
 /// Builds a debug text panel anchored to the left edge.
 pub(super) fn left_panel(text: &str, top: f32) -> impl Bundle {
-    panel(
+    text_panel(
         text,
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(top),
             left: Val::Px(OVERLAY_MARGIN_PX),
             padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
-            ..default()
-        },
-    )
-}
-
-/// Builds a debug text panel anchored to the right edge.
-pub(super) fn right_panel(text: &str) -> impl Bundle {
-    panel(
-        text,
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(OVERLAY_MARGIN_PX),
-            right: Val::Px(OVERLAY_MARGIN_PX),
-            padding: UiRect::all(Val::Px(OVERLAY_PADDING_PX)),
-            max_width: Val::Px(320.0),
             ..default()
         },
     )
