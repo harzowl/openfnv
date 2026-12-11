@@ -625,6 +625,17 @@ The UI consumes:
 
 `[documented: Fallout Wiki, Fallout: New Vegas V.A.T.S.; GECK Complete List of GameSettings — sVATSMessage*, sVats*; FNV Manual — Kill Cam Mode]`
 
+## Ammunition, reloading and weapon switching
+
+- The HUD's first number is the rounds loaded in the weapon; the second is the rounds carried besides the loaded clip. `[documented: FNV Manual — The Game Screen; FNV Manual — Items Menu]`
+- The player reloads automatically when the loaded rounds are used up, if compatible ammo is carried. `[documented: FNV Manual — Weapons]`
+- Equipping a weapon reloads it from the carried ammunition. A weapon does not come out with the rounds it had when it was last holstered. `[observed: public gameplay reports]`
+- The loaded rounds from the previous weapon return to the carried ammo pool, so switching does not create or destroy rounds. `[hypothesis]` Probe: fire 3 rounds from a 12-round 10mm at a known reserve, switch to a second weapon and back, and compare the total of loaded and carried rounds before and after.
+- The ammo type list is ordered. The loaded type is the first carried entry, else the list's first entry. `[observed]` Probe: carry only hollow-point ammo for a weapon whose list starts with standard, equip it, and read the loaded type.
+- Changing the ammo type in the Pip-Boy or with the ammo hotkey reloads the weapon with the new type. `[documented: Fallout Wiki, Fallout: New Vegas Ammunition — Loading]`
+- Each carried weapon instance has its own condition and loaded ammo. `[hypothesis]` Probe: carry two 10mm pistols, damage one, fire the other, and compare their condition and loaded counts.
+- Reload timing follows the weapon's reload animation. Per-shell weapons load one round at a time, and firing interrupts the reload. `[documented: public weapon guide; GECK Weapons — Reload Anim]` `[hypothesis]` The exact per-shell list needs a weapon-by-weapon probe.
+
 ## Difficulty and Hardcore
 
 ### The five difficulty settings
