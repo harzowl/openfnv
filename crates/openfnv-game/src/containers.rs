@@ -108,7 +108,38 @@ pub enum InventoryKind {
     Other,
 }
 
-/// One item stack in the player inventory.
+/// One carried weapon's mutable state.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WeaponState {
+    /// Condition in `0..=1`.
+    pub condition: f32,
+
+    /// Loaded ammo base.
+    pub ammo: Option<FormId>,
+
+    /// Rounds in the magazine.
+    pub magazine: u32,
+
+    /// Magazine capacity.
+    pub capacity: u32,
+
+    /// Installed mods, when they land.
+    pub mods: [Option<FormId>; 3],
+}
+
+impl Default for WeaponState {
+    fn default() -> Self {
+        Self {
+            condition: 1.0,
+            ammo: None,
+            magazine: 0,
+            capacity: 0,
+            mods: [None; 3],
+        }
+    }
+}
+
+/// One inventory entry.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryItem {
     /// The item base FormID.
@@ -125,33 +156,115 @@ pub struct InventoryItem {
 
     /// Unit weight from the base record.
     pub weight: f32,
+
+    /// Per-instance identity for weapons.
+    pub instance: Option<u64>,
+
+    /// Per-instance weapon state.
+    pub weapon: Option<WeaponState>,
+}
+
+/// The key that keeps stackable items and weapon instances apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum InventoryKey {
+    /// A stack of identical non-weapon items.
+    Stack {
+        /// The item base.
+        item: FormId,
+    },
+
+    /// One carried weapon instance.
+    Instance {
+        /// The weapon instance ID.
+        id: u64,
+    },
 }
 
 /// Items the player currently carries.
 #[derive(Debug, Default, Resource)]
 pub struct PlayerInventory {
-    items: BTreeMap<FormId, InventoryItem>,
+    items: BTreeMap<InventoryKey, InventoryItem>,
+    next_instance: u64,
 }
 
 impl PlayerInventory {
-    /// Returns a stable snapshot of every stack.
+    /// Returns a stable snapshot of every entry.
     #[must_use]
     pub fn snapshot(&self) -> Vec<InventoryItem> {
         self.items.values().cloned().collect()
     }
 
-    /// Replaces every stack with a saved snapshot.
+    /// Replaces every entry with a saved snapshot.
     pub fn restore(&mut self, items: Vec<InventoryItem>) {
-        self.items = items.into_iter().map(|item| (item.item, item)).collect();
+        self.items.clear();
+
+        for mut item in items {
+            if item.kind == InventoryKind::Weapon
+                || item.instance.is_some()
+                || item.weapon.is_some()
+            {
+                let instance = item.instance.unwrap_or_else(|| self.take_instance());
+                item.instance = Some(instance);
+                item.weapon.get_or_insert_with(WeaponState::default);
+                item.count = item.count.max(1);
+                self.next_instance = self.next_instance.max(instance.saturating_add(1));
+                self.items
+                    .insert(InventoryKey::Instance { id: instance }, item);
+            } else {
+                self.add_stack(item);
+            }
+        }
     }
 
-    /// Adds a stack, merging by item FormID.
+    /// Adds one entry, assigning instances to weapons and merging stacks.
     pub fn add(&mut self, item: InventoryItem) {
-        if let Some(existing) = self.items.get_mut(&item.item) {
+        if item.kind == InventoryKind::Weapon {
+            let count = item.count.max(1);
+
+            for _ in 0..count {
+                let mut instance = item.clone();
+                let id = instance.instance.unwrap_or_else(|| self.take_instance());
+                instance.instance = Some(id);
+                instance.count = 1;
+                instance.weapon.get_or_insert_with(WeaponState::default);
+                self.next_instance = self.next_instance.max(id.saturating_add(1));
+                self.items.insert(InventoryKey::Instance { id }, instance);
+            }
+
+            return;
+        }
+
+        self.add_stack(item);
+    }
+
+    /// Merges one stackable entry.
+    fn add_stack(&mut self, item: InventoryItem) {
+        let key = InventoryKey::Stack { item: item.item };
+
+        if let Some(existing) = self.items.get_mut(&key) {
             existing.count += item.count;
         } else {
-            self.items.insert(item.item, item);
+            self.items.insert(key, item);
         }
+    }
+
+    /// Allocates a new weapon instance ID.
+    fn take_instance(&mut self) -> u64 {
+        let id = self.next_instance;
+        self.next_instance = self.next_instance.saturating_add(1);
+
+        id
+    }
+
+    /// Returns one weapon instance.
+    #[must_use]
+    pub fn weapon(&self, instance: u64) -> Option<&InventoryItem> {
+        self.items.get(&InventoryKey::Instance { id: instance })
+    }
+
+    /// Returns one weapon instance with mutable state.
+    pub fn weapon_mut(&mut self, instance: u64) -> Option<&mut InventoryItem> {
+        self.items.get_mut(&InventoryKey::Instance { id: instance })
     }
 
     /// Returns the total item count.
@@ -169,38 +282,41 @@ impl PlayerInventory {
             .sum()
     }
 
-    /// Returns the distinct item stacks.
+    /// Returns the distinct inventory entries.
     pub fn stacks(&self) -> impl Iterator<Item = &InventoryItem> {
         self.items.values()
     }
 
-    /// Returns the item at one display index.
+    /// Returns the entry at one display index.
     #[must_use]
     pub fn nth(&self, index: usize) -> Option<&InventoryItem> {
         self.items.values().nth(index)
     }
 
-    /// Returns the count of one item stack.
+    /// Returns the count of one stackable item.
     #[must_use]
     pub fn count_of(&self, item: FormId) -> i32 {
-        self.items.get(&item).map_or(0, |stack| stack.count)
+        self.items
+            .get(&InventoryKey::Stack { item })
+            .map_or(0, |stack| stack.count)
     }
 
-    /// Consumes one unit of an item.
+    /// Consumes one unit of a stackable item.
     pub fn consume_one(&mut self, item: FormId) {
         self.consume_count(item, 1);
     }
 
-    /// Consumes up to `count` units of an item.
+    /// Consumes up to `count` units of a stackable item.
     pub fn consume_count(&mut self, item: FormId, count: i32) {
-        let Some(stack) = self.items.get_mut(&item) else {
+        let key = InventoryKey::Stack { item };
+        let Some(stack) = self.items.get_mut(&key) else {
             return;
         };
 
         stack.count -= count.max(0);
 
         if stack.count <= 0 {
-            self.items.remove(&item);
+            self.items.remove(&key);
         }
     }
 }

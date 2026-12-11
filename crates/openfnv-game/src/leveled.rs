@@ -100,6 +100,8 @@ fn resolve_entry(
                 count,
                 kind: info.kind,
                 weight: info.weight,
+                instance: None,
+                weapon: None,
             }]
         }
     }

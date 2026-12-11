@@ -9,8 +9,8 @@ use openfnv_engine::{
 };
 use openfnv_formats::FormId;
 use openfnv_game::{
-    ActiveAidEffect, ActiveAidEffects, CellCoord, CellSpace, CurrentCell, MapSnapshot,
-    MovementConfig, PlayerAmmo, SeenSnapshot,
+    ActiveAidEffect, ActiveAidEffects, CellCoord, CellSpace, CurrentCell, InventoryItem,
+    InventoryKind, MapSnapshot, MovementConfig, PlayerAmmo, SeenSnapshot, WeaponState,
 };
 
 use super::test_support::item;
@@ -41,7 +41,7 @@ fn build_app(path: &Path, physics: GamePhysics) -> App {
         })
         .insert_resource(PlayerInventory::default())
         .insert_resource(Equipment {
-            weapon: Some(FormId::from_raw(9)),
+            weapon: Some(9),
             apparel: None,
         })
         .insert_resource(PlayerAmmo::default())
@@ -114,6 +114,16 @@ fn app() -> (App, PathBuf, Entity, Entity) {
     (app, path, player, container)
 }
 
+fn player_ammo() -> PlayerAmmo {
+    PlayerAmmo {
+        instance: Some(9),
+        weapon: Some(FormId::from_raw(9)),
+        ammo: Some(FormId::from_raw(10)),
+        magazine: 7,
+        capacity: 12,
+    }
+}
+
 /// Presses a key for the next update.
 fn keys(app: &mut App, key: KeyCode) {
     let mut input = ButtonInput::<KeyCode>::default();
@@ -139,6 +149,17 @@ fn seed_state(app: &mut App) -> MapSnapshot {
     app.world_mut()
         .resource_mut::<MapState>()
         .restore(seen.clone());
+    app.world_mut()
+        .resource_mut::<PlayerInventory>()
+        .restore(vec![InventoryItem {
+            item: FormId::from_raw(9),
+            label: "10mm Pistol".to_string(),
+            count: 1,
+            kind: InventoryKind::Weapon,
+            weight: 3.0,
+            instance: Some(9),
+            weapon: Some(WeaponState::default()),
+        }]);
     app.world_mut().resource_mut::<ContainerResetState>().save(
         FormId::from_raw(43),
         vec![item(8, "Cap")],
@@ -149,12 +170,7 @@ fn seed_state(app: &mut App) -> MapSnapshot {
     app.world_mut()
         .resource_mut::<PickedUpItems>()
         .insert(FormId::from_raw(44));
-    *app.world_mut().resource_mut::<PlayerAmmo>() = PlayerAmmo {
-        weapon: Some(FormId::from_raw(9)),
-        ammo: Some(FormId::from_raw(10)),
-        magazine: 7,
-        capacity: 12,
-    };
+    *app.world_mut().resource_mut::<PlayerAmmo>() = player_ammo();
     app.world_mut()
         .resource_mut::<ActiveAidEffects>()
         .restore(vec![ActiveAidEffect {
@@ -206,6 +222,7 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
     let picked_up = app.world().resource::<PickedUpItems>().snapshot();
     let clock = app.world().resource::<SkyWeather>().total_hours;
     let ammo = *app.world().resource::<PlayerAmmo>();
+    let inventory = app.world().resource::<PlayerInventory>();
     let aid = app.world().resource::<ActiveAidEffects>().snapshot();
     let player = *app.world().get::<Player>(player_entity).expect("player");
     let container = app
@@ -215,21 +232,18 @@ fn assert_restored(app: &App, seen: &MapSnapshot, player_entity: Entity, contain
 
     assert_eq!(health.current, 75.0);
     assert_eq!(health.max, 100.0);
-    assert_eq!(equipment.weapon, Some(FormId::from_raw(9)));
+    assert_eq!(equipment.weapon, Some(9));
     assert_eq!(map, *seen);
     assert_eq!(detached.len(), 1);
     assert_eq!(detached[0].reference, FormId::from_raw(43));
     assert_eq!(picked_up, vec![FormId::from_raw(44)]);
     assert_eq!(clock, 12.5);
-    assert_eq!(
-        ammo,
-        PlayerAmmo {
-            weapon: Some(FormId::from_raw(9)),
-            ammo: Some(FormId::from_raw(10)),
-            magazine: 7,
-            capacity: 12,
-        }
-    );
+    assert_eq!(ammo, player_ammo());
+
+    let weapon = inventory.weapon(9).expect("weapon restored");
+    let state = weapon.weapon.expect("weapon state restored");
+    assert_eq!(state.ammo, Some(FormId::from_raw(10)));
+    assert_eq!(state.magazine, 7);
     assert_eq!(
         aid,
         vec![ActiveAidEffect {

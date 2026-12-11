@@ -19,7 +19,7 @@ use openfnv_game::{
     ActiveAidEffects, CellCoord, CellReloadRequest, CellSpace, CellTarget, ContainerEntity,
     ContainerResetState, CurrentCell, DetachedContainer, Equipment, HostileActor, InventoryItem,
     InventoryKind, MapState, PendingActorStates, PickedUpItems, Player, PlayerAmmo, PlayerHealth,
-    PlayerInventory, PluginLoadOrder, item_info,
+    PlayerInventory, PluginLoadOrder, WeaponState, item_info,
 };
 
 mod codec;
@@ -122,6 +122,8 @@ fn quick_save_or_load(keys: Res<ButtonInput<KeyCode>>, mut world: SaveWorld) {
 
 /// Writes the current loop state.
 fn save(world: &mut SaveWorld) {
+    persist_equipped_ammo(world);
+
     let Ok((player, _)) = world.players.single_mut() else {
         return;
     };
@@ -260,7 +262,6 @@ fn needs_reload(world: &SaveWorld, state: &SaveState) -> bool {
     cell_changed || world.picked_up.snapshot() != state.picked_up
 }
 
-/// Captures every live container.
 fn capture_containers(containers: &mut Query<&mut ContainerEntity>) -> Vec<ContainerSave> {
     containers
         .iter_mut()
@@ -272,7 +273,6 @@ fn capture_containers(containers: &mut Query<&mut ContainerEntity>) -> Vec<Conta
         .collect()
 }
 
-/// Captures the clock and weather identity.
 fn capture_clock(sky: &openfnv_engine::SkyWeather) -> ClockSave {
     ClockSave {
         total_hours: sky.total_hours,
@@ -283,7 +283,6 @@ fn capture_clock(sky: &openfnv_engine::SkyWeather) -> ClockSave {
     }
 }
 
-/// Restores the clock and weather identity.
 fn restore_clock(sky: &mut openfnv_engine::SkyWeather, clock: &ClockSave) {
     sky.total_hours = clock.total_hours;
     sky.timescale = clock.timescale;
@@ -321,20 +320,32 @@ fn apply_containers(world: &mut SaveWorld, saved: &[ContainerSave], saved_at: f6
     }
 }
 
-/// Converts one runtime stack to its saved identity and count.
+fn persist_equipped_ammo(world: &mut SaveWorld) {
+    let Some(instance) = world.ammo.instance else {
+        return;
+    };
+    let Some(item) = world.inventory.weapon_mut(instance) else {
+        return;
+    };
+    let state = item.weapon.get_or_insert_with(WeaponState::default);
+    state.ammo = world.ammo.ammo;
+    state.magazine = world.ammo.magazine;
+    state.capacity = world.ammo.capacity;
+}
+
 fn saved_item(item: &InventoryItem) -> SavedItem {
     SavedItem {
         item: item.item,
         count: item.count,
+        instance: item.instance,
+        weapon: item.weapon,
     }
 }
 
-/// Converts runtime stacks to saved identities and counts.
 fn saved_items(items: &[InventoryItem]) -> Vec<SavedItem> {
     items.iter().map(saved_item).collect()
 }
 
-/// Converts one detached container to its saved form.
 fn saved_detached(container: &DetachedContainer) -> DetachedContainerSave {
     DetachedContainerSave {
         reference: container.reference,
@@ -345,14 +356,13 @@ fn saved_detached(container: &DetachedContainer) -> DetachedContainerSave {
     }
 }
 
-/// Rebuilds one runtime stack from its saved identity and count.
 fn resolve_item(order: Option<&PluginLoadOrder>, saved: SavedItem) -> InventoryItem {
     let info = order.and_then(|order| {
         let plugin = order.order.plugins().first()?;
 
         Some(item_info(order.order.as_ref(), plugin, saved.item))
     });
-    let (label, kind, weight) = info.map_or_else(
+    let (label, mut kind, weight) = info.map_or_else(
         || {
             (
                 format!("item {:08x}", saved.item.raw()),
@@ -363,12 +373,18 @@ fn resolve_item(order: Option<&PluginLoadOrder>, saved: SavedItem) -> InventoryI
         |info| (info.label, info.kind, info.weight),
     );
 
+    if saved.instance.is_some() || saved.weapon.is_some() {
+        kind = InventoryKind::Weapon;
+    }
+
     InventoryItem {
         item: saved.item,
         label,
         count: saved.count,
         kind,
         weight,
+        instance: saved.instance,
+        weapon: saved.weapon,
     }
 }
 
@@ -376,7 +392,7 @@ fn resolve_item(order: Option<&PluginLoadOrder>, saved: SavedItem) -> InventoryI
 fn resolve_items(order: Option<&PluginLoadOrder>, items: &[SavedItem]) -> Vec<InventoryItem> {
     items
         .iter()
-        .copied()
+        .cloned()
         .map(|item| resolve_item(order, item))
         .collect()
 }
@@ -450,6 +466,8 @@ mod test_support {
             count: 2,
             kind: InventoryKind::Aid,
             weight: 0.0,
+            instance: None,
+            weapon: None,
         }
     }
 }

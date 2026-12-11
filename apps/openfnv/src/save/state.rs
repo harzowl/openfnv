@@ -2,7 +2,7 @@
 
 use bevy::prelude::Vec3;
 use openfnv_formats::FormId;
-use openfnv_game::{ActiveAidEffect, ActorSnapshot, MapSnapshot, PlayerAmmo};
+use openfnv_game::{ActiveAidEffect, ActorSnapshot, MapSnapshot, PlayerAmmo, WeaponState};
 use serde::{Deserialize, Serialize};
 
 /// The loop state carried by a quicksave.
@@ -73,21 +73,29 @@ pub struct HealthSave {
 /// Equipped item FormIDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EquipmentSave {
-    /// Equipped weapon.
-    pub weapon: Option<FormId>,
+    /// Equipped weapon instance.
+    pub weapon: Option<u64>,
 
     /// Equipped apparel.
     pub apparel: Option<FormId>,
 }
 
 /// One inventory stack's saved identity and count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedItem {
     /// The item base FormID.
     pub item: FormId,
 
     /// The stack count.
     pub count: i32,
+
+    /// Weapon instance ID, when the entry is a weapon.
+    #[serde(default)]
+    pub instance: Option<u64>,
+
+    /// Weapon condition, ammo and mods, when the entry is a weapon.
+    #[serde(default)]
+    pub weapon: Option<WeaponState>,
 }
 
 /// One live container's saved state.

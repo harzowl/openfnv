@@ -36,7 +36,7 @@ pub(super) fn update_player_hud(
         .ammo
         .map_or(0, |item| inventory.count_of(item).max(0) as u32);
     hud.ammo_label = ammo_label(order.as_deref(), &ammo);
-    hud.weapon = equipped_weapon(order.as_deref(), &equipment).map(|weapon| {
+    hud.weapon = equipped_weapon(order.as_deref(), &equipment, &inventory).map(|weapon| {
         weapon
             .full_name
             .as_ref()

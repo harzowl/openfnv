@@ -8,12 +8,15 @@ use serde::{Deserialize, Serialize};
 
 use super::resolve_weapon;
 use crate::cell::{PluginLoadOrder, item_info, resolve_record};
-use crate::containers::{InventoryItem, PlayerInventory};
+use crate::containers::{InventoryItem, PlayerInventory, WeaponState};
 use crate::inventory::Equipment;
 
 /// Current magazine state for the equipped weapon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Resource)]
 pub struct PlayerAmmo {
+    /// Equipped weapon instance.
+    pub instance: Option<u64>,
+
     /// Equipped weapon base.
     pub weapon: Option<FormId>,
 
@@ -38,7 +41,7 @@ pub(super) fn sync_weapon_ammo(
     mut inventory: ResMut<PlayerInventory>,
     mut ammo: ResMut<PlayerAmmo>,
 ) {
-    if ammo.weapon == equipment.weapon {
+    if ammo.instance == equipment.weapon {
         return;
     }
 
@@ -46,16 +49,46 @@ pub(super) fn sync_weapon_ammo(
         return;
     };
 
+    if let Some(instance) = ammo.instance {
+        persist_ammo(&mut inventory, &ammo);
+
+        if let Some(item) = inventory.weapon_mut(instance)
+            && let Some(state) = item.weapon.as_mut()
+        {
+            state.magazine = 0;
+        }
+    }
+
     unload_magazine(&order, *ammo, &mut inventory);
     *ammo = PlayerAmmo::default();
 
-    let Some(weapon_id) = equipment.weapon else {
+    let Some(instance) = equipment.weapon else {
         return;
     };
+    let Some(item) = inventory.weapon(instance) else {
+        return;
+    };
+    let weapon_id = item.item;
 
-    if let Some(loaded) = load_magazine(&order, weapon_id, &mut inventory) {
+    if let Some(mut loaded) = load_magazine(&order, weapon_id, &mut inventory) {
+        loaded.instance = Some(instance);
+        persist_ammo(&mut inventory, &loaded);
         *ammo = loaded;
     }
+}
+
+/// Copies the live magazine into its inventory weapon instance.
+pub(super) fn persist_ammo(inventory: &mut PlayerInventory, ammo: &PlayerAmmo) {
+    let Some(instance) = ammo.instance else {
+        return;
+    };
+    let Some(item) = inventory.weapon_mut(instance) else {
+        return;
+    };
+    let state = item.weapon.get_or_insert_with(WeaponState::default);
+    state.ammo = ammo.ammo;
+    state.magazine = ammo.magazine;
+    state.capacity = ammo.capacity;
 }
 
 /// Swaps the loaded ammo type with the `2` hotkey.
@@ -177,6 +210,8 @@ fn unload_magazine(order: &PluginLoadOrder, ammo: PlayerAmmo, inventory: &mut Pl
         count: rounds as i32,
         kind: info.kind,
         weight: info.weight,
+        instance: None,
+        weapon: None,
     });
 }
 
@@ -193,6 +228,7 @@ fn load_magazine(
     let magazine = fill_magazine(ammo, capacity, inventory);
 
     Some(PlayerAmmo {
+        instance: None,
         weapon: Some(weapon_id),
         ammo,
         magazine,
@@ -284,165 +320,4 @@ fn select_ammo(candidates: &[FormId], inventory: &PlayerInventory) -> Option<For
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::containers::InventoryKind;
-
-    const PISTOL: u32 = 0x0000_434F;
-    const AMMO: u32 = 0x0000_4241;
-    const HP_AMMO: u32 = 0x0013_E43B;
-
-    fn retail_order() -> Option<PluginLoadOrder> {
-        let root = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
-        let bytes = std::fs::read(std::path::Path::new(&root).join("FalloutNV.esm")).ok()?;
-        let plugin = openfnv_formats::esm::Plugin::open("FalloutNV.esm", bytes).ok()?;
-        let order = openfnv_formats::esm::LoadOrder::new(vec![plugin]).ok()?;
-
-        Some(PluginLoadOrder {
-            order: std::sync::Arc::new(order),
-        })
-    }
-
-    fn rounds(item: FormId, count: i32) -> InventoryItem {
-        InventoryItem {
-            item,
-            label: format!("item {:08x}", item.raw()),
-            count,
-            kind: InventoryKind::Other,
-            weight: 0.0,
-        }
-    }
-
-    fn retail_case(count: i32) -> Option<(PluginLoadOrder, PlayerInventory)> {
-        let order = retail_order()?;
-        let mut inventory = PlayerInventory::default();
-        inventory.add(rounds(FormId::from_raw(AMMO), count));
-
-        Some((order, inventory))
-    }
-
-    #[test]
-    fn loading_draws_rounds_from_the_inventory() {
-        let Some((order, mut inventory)) = retail_case(48) else {
-            return;
-        };
-
-        let ammo = load_magazine(&order, FormId::from_raw(PISTOL), &mut inventory)
-            .expect("10mm pistol resolves");
-
-        assert_eq!(ammo.magazine, 12);
-        assert_eq!(ammo.capacity, 12);
-        assert_eq!(ammo.ammo, Some(FormId::from_raw(AMMO)));
-        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 36);
-    }
-
-    #[test]
-    fn unloading_returns_rounds_to_the_inventory() {
-        let Some((order, mut inventory)) = retail_case(36) else {
-            return;
-        };
-        let ammo = PlayerAmmo {
-            weapon: Some(FormId::from_raw(PISTOL)),
-            ammo: Some(FormId::from_raw(AMMO)),
-            magazine: 9,
-            capacity: 12,
-        };
-
-        unload_magazine(&order, ammo, &mut inventory);
-
-        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 45);
-    }
-
-    #[test]
-    fn the_first_carried_ammo_type_wins() {
-        let mut inventory = PlayerInventory::default();
-        inventory.add(rounds(FormId::from_raw(HP_AMMO), 4));
-
-        let selected = select_ammo(
-            &[FormId::from_raw(AMMO), FormId::from_raw(HP_AMMO)],
-            &inventory,
-        );
-
-        assert_eq!(selected, Some(FormId::from_raw(HP_AMMO)));
-    }
-
-    #[test]
-    fn ammo_swap_cycles_to_the_next_carried_type() {
-        let mut inventory = PlayerInventory::default();
-        inventory.add(rounds(FormId::from_raw(AMMO), 1));
-        inventory.add(rounds(FormId::from_raw(HP_AMMO), 2));
-
-        let candidates = [FormId::from_raw(AMMO), FormId::from_raw(HP_AMMO)];
-
-        assert_eq!(
-            next_ammo(&candidates, Some(FormId::from_raw(AMMO)), &inventory),
-            Some(FormId::from_raw(HP_AMMO))
-        );
-        assert_eq!(
-            next_ammo(&candidates, Some(FormId::from_raw(HP_AMMO)), &inventory),
-            Some(FormId::from_raw(AMMO))
-        );
-    }
-
-    #[test]
-    fn swapping_ammo_returns_the_old_rounds_and_loads_the_new_type() {
-        let Some(order) = retail_order() else {
-            return;
-        };
-        let mut inventory = PlayerInventory::default();
-        inventory.add(rounds(FormId::from_raw(AMMO), 10));
-        inventory.add(rounds(FormId::from_raw(HP_AMMO), 5));
-
-        let mut ammo = PlayerAmmo {
-            weapon: Some(FormId::from_raw(PISTOL)),
-            ammo: Some(FormId::from_raw(AMMO)),
-            magazine: 3,
-            capacity: 12,
-        };
-
-        assert_eq!(swap_ammo(&order, &mut ammo, &mut inventory), "Reloaded 5");
-        assert_eq!(ammo.ammo, Some(FormId::from_raw(HP_AMMO)));
-        assert_eq!(ammo.magazine, 5);
-        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 13);
-        assert_eq!(inventory.count_of(FormId::from_raw(HP_AMMO)), 0);
-    }
-
-    #[test]
-    fn an_empty_magazine_reloads_from_the_inventory() {
-        let Some((order, mut inventory)) = retail_case(5) else {
-            return;
-        };
-        let mut ammo = PlayerAmmo {
-            weapon: Some(FormId::from_raw(PISTOL)),
-            ammo: Some(FormId::from_raw(AMMO)),
-            magazine: 0,
-            capacity: 12,
-        };
-
-        assert_eq!(
-            reload_magazine(&order, &mut ammo, &mut inventory),
-            "Reloaded 5"
-        );
-        assert_eq!(ammo.magazine, 5);
-        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 0);
-    }
-
-    #[test]
-    fn reload_takes_only_the_missing_rounds() {
-        let mut inventory = PlayerInventory::default();
-        inventory.add(rounds(FormId::from_raw(AMMO), 10));
-
-        let mut ammo = PlayerAmmo {
-            weapon: Some(FormId::from_raw(PISTOL)),
-            ammo: Some(FormId::from_raw(AMMO)),
-            magazine: 8,
-            capacity: 12,
-        };
-
-        let take = fill_magazine(ammo.ammo, ammo.capacity - ammo.magazine, &mut inventory);
-        ammo.magazine += take;
-
-        assert_eq!(ammo.magazine, 12);
-        assert_eq!(inventory.count_of(FormId::from_raw(AMMO)), 6);
-    }
-}
+mod tests;

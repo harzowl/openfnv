@@ -223,6 +223,8 @@ fn take_item(entity: Entity, world: &mut InteractionWorld<'_, '_>, commands: &mu
         count: 1,
         kind: item.kind,
         weight: item.weight,
+        instance: None,
+        weapon: None,
     });
     world.physics.remove_colliders(&item.colliders);
 

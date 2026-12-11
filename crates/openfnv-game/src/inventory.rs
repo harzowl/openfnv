@@ -69,8 +69,8 @@ impl PlayerHealth {
 /// Currently equipped items.
 #[derive(Debug, Clone, Copy, Default, Resource)]
 pub struct Equipment {
-    /// Equipped weapon.
-    pub weapon: Option<FormId>,
+    /// Equipped weapon instance.
+    pub weapon: Option<u64>,
 
     /// Equipped apparel.
     pub apparel: Option<FormId>,
@@ -182,6 +182,8 @@ fn add_debug_item(
         count,
         kind: info.kind,
         weight: info.weight,
+        instance: None,
+        weapon: None,
     });
 }
 
@@ -279,7 +281,13 @@ fn use_stack(
 ) {
     match stack.kind {
         InventoryKind::Weapon => {
-            equipment.weapon = Some(stack.item);
+            let Some(instance) = stack.instance else {
+                notice.text = Some("Weapon has no instance".to_string());
+
+                return;
+            };
+
+            equipment.weapon = Some(instance);
             notice.text = Some(format!("Equipped {}", stack.label));
         }
         InventoryKind::Apparel => {
@@ -351,12 +359,12 @@ fn sync_panel(
 
     for (index, item) in inventory.stacks().enumerate() {
         let selected = if index == selection.index { ">" } else { " " };
-        let equipped =
-            if equipment.weapon == Some(item.item) || equipment.apparel == Some(item.item) {
-                " *"
-            } else {
-                ""
-            };
+        let equipped = match item.kind {
+            InventoryKind::Weapon => equipment.weapon == item.instance,
+            InventoryKind::Apparel => equipment.apparel == Some(item.item),
+            _ => false,
+        };
+        let equipped = if equipped { " *" } else { "" };
         lines.push(format!(
             "{selected} {}. {} x{} [{:?}] {:.1}wt{equipped}",
             index + 1,
