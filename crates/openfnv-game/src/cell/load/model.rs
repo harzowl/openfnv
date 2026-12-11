@@ -192,6 +192,7 @@ fn spawn_container_anchor(
 
     commands.spawn((
         ContainerEntity {
+            reference: reference.form_id,
             label,
             items,
             looted: false,

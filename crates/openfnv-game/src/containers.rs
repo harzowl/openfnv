@@ -11,6 +11,54 @@ use crate::Player;
 /// Maximum distance from the player to loot a container, in game units.
 const LOOT_RANGE: f32 = 250.0;
 
+/// Game hours a detached cell keeps its container contents.
+const RESPAWN_HOURS: f64 = 72.0;
+
+/// Saved container state for one reference.
+struct SavedContainer {
+    /// Remaining item stacks.
+    items: Vec<InventoryItem>,
+
+    /// Whether it was emptied.
+    looted: bool,
+
+    /// Game hour when the owning cell detached.
+    detached_at: f64,
+}
+
+/// Container state that survives cell unload.
+#[derive(Resource, Default)]
+pub(crate) struct ContainerResetState {
+    saved: BTreeMap<FormId, SavedContainer>,
+}
+
+impl ContainerResetState {
+    /// Saves one container at cell detach time.
+    pub(crate) fn save(
+        &mut self,
+        reference: FormId,
+        items: Vec<InventoryItem>,
+        looted: bool,
+        detached_at: f64,
+    ) {
+        self.saved.insert(
+            reference,
+            SavedContainer {
+                items,
+                looted,
+                detached_at,
+            },
+        );
+    }
+
+    /// Takes one saved container, returning it only before the reset interval.
+    fn take(&mut self, reference: FormId, now: f64) -> Option<SavedContainer> {
+        let saved = self.saved.remove(&reference)?;
+
+        (now - saved.detached_at < RESPAWN_HOURS).then_some(saved)
+    }
+}
+
 /// One item stack in the player inventory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InventoryItem {
@@ -55,6 +103,9 @@ impl PlayerInventory {
 /// A lootable container anchored at a reference.
 #[derive(Debug, Clone, Component)]
 pub struct ContainerEntity {
+    /// The reference FormID.
+    pub reference: FormId,
+
     /// The display label.
     pub label: String,
 
@@ -71,7 +122,8 @@ pub struct ContainerPlugin;
 impl Plugin for ContainerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerInventory>()
-            .add_systems(Update, (loot_nearby, sync_overlay));
+            .init_resource::<ContainerResetState>()
+            .add_systems(Update, (loot_nearby, restore_containers, sync_overlay));
     }
 }
 
@@ -132,6 +184,22 @@ fn loot_nearby(
     info!(container = %label, total, "container looted");
 }
 
+/// Restores container contents saved when their cell detached.
+fn restore_containers(
+    mut reset: ResMut<ContainerResetState>,
+    weather: Res<openfnv_engine::SkyWeather>,
+    mut containers: Query<&mut ContainerEntity, Added<ContainerEntity>>,
+) {
+    for mut container in &mut containers {
+        let Some(saved) = reset.take(container.reference, weather.total_hours) else {
+            continue;
+        };
+
+        container.items = saved.items;
+        container.looted = saved.looted;
+    }
+}
+
 /// Keeps the overlay inventory count current.
 fn sync_overlay(inventory: Res<PlayerInventory>, mut overlay: Option<ResMut<CellOverlay>>) {
     if let Some(overlay) = overlay.as_mut() {
@@ -149,6 +217,23 @@ mod tests {
             label: format!("item-{id}"),
             count,
         }
+    }
+
+    fn saved() -> (ContainerResetState, FormId) {
+        let id = FormId::from_raw(7);
+        let mut reset = ContainerResetState::default();
+        reset.save(id, Vec::new(), true, 10.0);
+
+        (reset, id)
+    }
+
+    #[test]
+    fn saved_container_expires_after_the_interval() {
+        let (mut reset, id) = saved();
+        assert!(reset.take(id, 81.9).is_some());
+
+        let (mut reset, id) = saved();
+        assert!(reset.take(id, 82.0).is_none());
     }
 
     #[test]

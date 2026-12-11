@@ -129,6 +129,9 @@ pub struct SkyWeather {
     /// Time of day in hours, `0..24`.
     pub hour: f32,
 
+    /// Absolute game hours since the start of this session.
+    pub total_hours: f64,
+
     /// Game minutes per real minute, from the `TimeScale` GLOB.
     pub timescale: f32,
 
@@ -151,6 +154,7 @@ impl Default for SkyWeather {
             values: SkyValues::default(),
             time: WeatherTime::Day,
             hour: 9.0,
+            total_hours: 0.0,
             timescale: 30.0,
             label: None,
             climate: None,
@@ -202,10 +206,16 @@ impl SkyWeather {
         self.time = time_of_day(self.hour);
     }
 
-    /// Advances the game hour and any active weather transition.
-    pub fn tick(&mut self, delta_hours: f32) {
+    /// Advances the game clock, sky time and any active weather transition.
+    pub fn advance_time(&mut self, delta_hours: f32) {
+        self.total_hours += f64::from(delta_hours);
         self.set_hour(self.hour + delta_hours);
         self.advance(delta_hours);
+    }
+
+    /// Advances the game hour and any active weather transition.
+    pub fn tick(&mut self, delta_hours: f32) {
+        self.advance_time(delta_hours);
     }
 }
 
@@ -307,8 +317,7 @@ pub(super) fn follow_camera(
 /// Advances the inspected time-of-day slot with `T`.
 pub(super) fn cycle_time(keys: Res<ButtonInput<KeyCode>>, mut weather: ResMut<SkyWeather>) {
     if keys.just_pressed(KeyCode::KeyT) {
-        let next = weather.hour + 6.0;
-        weather.set_hour(next);
+        weather.advance_time(6.0);
         info!(
             hour = weather.hour,
             time = weather.time.label(),

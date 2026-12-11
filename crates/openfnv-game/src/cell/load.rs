@@ -64,6 +64,7 @@ impl Plugin for CellLoaderPlugin {
                 (
                     stream_cell_ring,
                     fade::start_cell_leaving,
+                    fade::persist_containers,
                     fade::fade_cells,
                     lod_stream::refresh,
                     lod_stream::pump,

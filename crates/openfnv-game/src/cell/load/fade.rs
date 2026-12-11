@@ -2,11 +2,12 @@
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use openfnv_engine::TerrainMaterial;
+use openfnv_engine::{SkyWeather, TerrainMaterial};
 
 use super::super::target::CellCoord;
 use super::lod::drawn_range;
 use super::stream::CellRingState;
+use crate::containers::{ContainerEntity, ContainerResetState};
 
 /// A streamed cell's dither fade.
 #[derive(Component)]
@@ -77,6 +78,30 @@ pub(super) fn start_cell_leaving(
             commands
                 .entity(entity)
                 .insert(CellFade::full(leaving.coord));
+        }
+    }
+}
+
+/// Saves container contents before a detached cell despawns.
+pub(super) fn persist_containers(
+    mut reset: ResMut<ContainerResetState>,
+    weather: Res<SkyWeather>,
+    leaving: Query<(Entity, &CellLeaving), Added<CellLeaving>>,
+    children: Query<&Children>,
+    containers: Query<&ContainerEntity>,
+) {
+    for (root, _) in &leaving {
+        for entity in children.iter_descendants(root) {
+            let Ok(container) = containers.get(entity) else {
+                continue;
+            };
+
+            reset.save(
+                container.reference,
+                container.items.clone(),
+                container.looted,
+                weather.total_hours,
+            );
         }
     }
 }
