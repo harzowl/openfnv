@@ -32,7 +32,7 @@ const DEGREES_PER_TURN: f32 = 360.0;
 const ANGLE_ZERO_EPSILON_DEGREES: f32 = 0.5;
 
 /// Debug overlay text before the first measurement.
-const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  colliders 0  pending 0  weather -- --  vsync --";
+const OVERLAY_PLACEHOLDER: &str = "FPS --  pos -- -- --  rot yaw -- pitch --  cell --  region --  colliders 0  pending 0  weather -- --  vsync --";
 
 /// Control hints shown while the F4 overlay is visible.
 const OVERLAY_HINTS: &str = "F3 colliders  F4 overlay  F5 vsync  F6 save  F9 load  F12 screenshot  T time\nWASD move  Shift run  Space jump\nV flight  Space/Ctrl up/down  Shift boost";
@@ -95,6 +95,16 @@ struct OverlayCounts {
     pending: usize,
 }
 
+/// The cell and region labels shown in the overlay.
+#[derive(Debug, Clone, Copy)]
+struct OverlayPlace<'a> {
+    /// The loaded cell label.
+    cell: &'a str,
+
+    /// The active region label.
+    region: &'a str,
+}
+
 /// The two view angles the player can change, in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct ViewAngles {
@@ -131,19 +141,21 @@ fn overlay_label(
     fps: f64,
     position: Vec3,
     rotation: Quat,
-    cell: &str,
+    place: OverlayPlace<'_>,
     counts: OverlayCounts,
     vsync: bool,
     weather: &str,
 ) -> String {
     let angles = ViewAngles::from_rotation(rotation);
+    let cell = place.cell;
+    let region = place.region;
     let vsync = if vsync { "on" } else { "off" };
 
     let colliders = counts.colliders;
     let pending = counts.pending;
 
     format!(
-        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
+        "FPS {fps:.0}  pos {:.0} {:.0} {:.0}  rot yaw {:.0} pitch {:.0}  cell {cell}  region {region}  colliders {colliders}  pending {pending}  weather {weather}  vsync {vsync}\n{OVERLAY_HINTS}",
         position.x, position.y, position.z, angles.yaw, angles.pitch
     )
 }
@@ -196,6 +208,11 @@ fn overlay_text(
         .as_deref()
         .and_then(|cell| cell.label.as_deref())
         .unwrap_or("--");
+    let region = world
+        .cell
+        .as_deref()
+        .and_then(|cell| cell.region.as_deref())
+        .unwrap_or("--");
     let fps = diagnostics
         .get(&FrameTimeDiagnosticsPlugin::FPS)
         .and_then(|diagnostic| diagnostic.smoothed());
@@ -217,7 +234,7 @@ fn overlay_text(
                 fps,
                 position,
                 camera.rotation(),
-                cell,
+                OverlayPlace { cell, region },
                 OverlayCounts { colliders, pending },
                 toggles.vsync,
                 &weather,
@@ -285,7 +302,10 @@ mod tests {
             60.0,
             Vec3::ZERO,
             Quat::from_rotation_y(FRAC_PI_2),
-            "Goodsprings",
+            OverlayPlace {
+                cell: "Goodsprings",
+                region: "GSWeatherRegion",
+            },
             OverlayCounts {
                 colliders: 105,
                 pending: 3,
@@ -296,6 +316,7 @@ mod tests {
 
         assert!(label.contains("rot yaw 90 pitch 0"), "{label}");
         assert!(label.contains("cell Goodsprings"), "{label}");
+        assert!(label.contains("region GSWeatherRegion"), "{label}");
         assert!(label.contains("pending 3"), "{label}");
         assert!(label.contains("weather NVWastelandClear day"), "{label}");
     }

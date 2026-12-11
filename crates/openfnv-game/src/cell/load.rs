@@ -17,6 +17,7 @@ mod lod;
 mod lod_stream;
 mod model;
 mod overlay;
+mod region;
 mod ring;
 mod startup;
 mod state;
@@ -50,6 +51,8 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<CellRingState>()
             .init_resource::<ring::CellRingSettings>()
             .init_resource::<SkyWeather>()
+            .init_resource::<region::RegionCatalog>()
+            .init_resource::<region::RegionState>()
             .init_resource::<lod::LodPending>()
             .init_resource::<lod::LodTransition>()
             .add_systems(
@@ -68,6 +71,10 @@ impl Plugin for CellLoaderPlugin {
                 )
                     .chain()
                     .run_if(super::render_assets_available),
+            )
+            .add_systems(
+                Update,
+                region::update.run_if(super::render_assets_available),
             )
             .add_systems(PostStartup, remove_placeholders_after_load);
     }
@@ -179,6 +186,11 @@ fn load_target_cell(
     };
     let worldspace = startup::target_worldspace(sources.plugin, &input.target);
     weather::apply_for_cell(&sources, &cell, worldspace.as_ref(), &mut sky);
+    commands.insert_resource(region::RegionCatalog::build(
+        sources.order,
+        sources.plugin,
+        worldspace.as_ref(),
+    ));
 
     let (state, target_terrain, target_counts, ring) = startup::initial_state(
         &mut commands,
@@ -374,6 +386,7 @@ fn describe_cell(commands: &mut Commands, cell: &query::LocatedCell) {
 
     commands.insert_resource(CellOverlay {
         label: Some(label),
+        region: None,
         pending_cells: 0,
     });
 }

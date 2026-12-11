@@ -1,7 +1,9 @@
 //! Resolves a worldspace climate and its first eligible weather.
 
 use openfnv_engine::{SkyPalette, SkyWeather};
-use openfnv_formats::esm::{Climate, LoadOrder, Plugin, Record, Weather, WeatherTime, Worldspace};
+use openfnv_formats::esm::{
+    Climate, ClimateWeather, LoadOrder, Plugin, Record, Weather, WeatherTime, Worldspace,
+};
 use tracing::info;
 
 use super::super::query::{self, LocatedCell};
@@ -30,17 +32,7 @@ pub(super) fn apply(
     let Some(weather) = select(order, climate_plugin, &climate) else {
         return;
     };
-    sky.palettes = palettes(&weather);
-
-    if let Some(fog) = weather.fog_distances {
-        sky.fog_day = (fog.day_near, fog.day_far);
-        sky.fog_night = (fog.night_near, fog.night_far);
-    }
-
-    sky.label = weather
-        .editor_id
-        .as_ref()
-        .map(|editor_id| editor_id.as_str().to_string());
+    apply_weather_record(&weather, sky);
     sky.climate = climate
         .editor_id
         .as_ref()
@@ -69,6 +61,61 @@ pub(super) fn apply_for_cell(
     apply(sources.order, sources.plugin, worldspace, sky);
 }
 
+/// Applies one weather record to the render sky.
+pub(super) fn apply_weather(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    weather_id: openfnv_formats::FormId,
+    sky: &mut SkyWeather,
+) -> Option<openfnv_formats::FormId> {
+    let (weather_plugin, weather_local) = query::resolve_record(order, plugin, weather_id)?;
+    let Ok(Some(Record::Weather { weather })) = weather_plugin.record(weather_local) else {
+        return None;
+    };
+
+    apply_weather_record(&weather, sky);
+
+    Some(weather.form_id)
+}
+
+/// Returns the first eligible weather in a region weather list.
+pub(super) fn select_region(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    weathers: &[ClimateWeather],
+) -> Option<openfnv_formats::FormId> {
+    for entry in weathers {
+        if entry.chance <= 0 {
+            continue;
+        }
+
+        if let Some(global) = entry.global
+            && !global_passes(order, plugin, global)
+        {
+            continue;
+        }
+
+        return Some(entry.weather);
+    }
+
+    None
+}
+
+/// Writes one weather record's palettes and fog into the sky.
+fn apply_weather_record(weather: &Weather, sky: &mut SkyWeather) {
+    sky.palettes = palettes(weather);
+
+    if let Some(fog) = weather.fog_distances {
+        sky.fog_day = (fog.day_near, fog.day_far);
+        sky.fog_night = (fog.night_near, fog.night_far);
+    }
+
+    sky.label = weather
+        .editor_id
+        .as_ref()
+        .map(|editor_id| editor_id.as_str().to_string());
+}
+
 /// Builds the six render palettes from one weather record.
 fn palettes(weather: &Weather) -> [SkyPalette; 6] {
     let mut palettes = [SkyPalette::neutral(); 6];
@@ -85,6 +132,21 @@ fn palettes(weather: &Weather) -> [SkyPalette; 6] {
     }
 
     palettes
+}
+
+/// Returns the weather the worldspace climate selects without a region.
+pub(super) fn worldspace_weather(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    worldspace: &Worldspace,
+) -> Option<openfnv_formats::FormId> {
+    let climate_id = worldspace.climate?;
+    let (climate_plugin, climate_local) = query::resolve_record(order, plugin, climate_id)?;
+    let Ok(Some(Record::Climate { climate })) = climate_plugin.record(climate_local) else {
+        return None;
+    };
+
+    select(order, climate_plugin, &climate).map(|weather| weather.form_id)
 }
 
 /// Returns the first weather whose chance and global condition both pass.
@@ -111,7 +173,11 @@ fn select(order: &LoadOrder, plugin: &Plugin, climate: &Climate) -> Option<Weath
 }
 
 /// Returns whether a weather-list global is non-zero.
-fn global_passes(order: &LoadOrder, plugin: &Plugin, form_id: openfnv_formats::FormId) -> bool {
+pub(super) fn global_passes(
+    order: &LoadOrder,
+    plugin: &Plugin,
+    form_id: openfnv_formats::FormId,
+) -> bool {
     let Some((global_plugin, global_local)) = query::resolve_record(order, plugin, form_id) else {
         return false;
     };
