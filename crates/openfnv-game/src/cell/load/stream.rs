@@ -1,6 +1,6 @@
 //! Moving the bounded cell ring with the player.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::time::Duration;
 
 use bevy::prelude::*;
@@ -13,18 +13,53 @@ use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::cell::{PendingCell, SpawningCell};
 use super::fade::CellFade;
+use super::loaded::LoadedCell;
 use super::lod_stream::sources_for;
 use super::overlay::update_overlay;
 use super::prefetch::ModelPrefetch;
 use super::ring;
 use super::ring::ring_distance;
-use super::{CellInput, CellOutput, LoadSources, LoadWorld};
+use super::{AssetWorld, CellInput, CellOutput, LoadSources, LoadWorld};
 use crate::Player;
 
 /// Main-thread time allowed for incremental cell spawning per frame.
 const SPAWN_BUDGET: Duration = Duration::from_millis(6);
 
 pub(super) use super::state::CellRingState;
+
+/// Cells waiting to be released outside the transition frame.
+#[derive(Resource, Default)]
+pub(super) struct RetiringCells {
+    /// Retired cells still holding colliders and terrain assets.
+    queue: VecDeque<LoadedCell>,
+}
+
+impl RetiringCells {
+    /// Queues one retired cell and hides its root immediately.
+    pub(super) fn push(&mut self, commands: &mut Commands, cell: LoadedCell) {
+        commands.entity(cell.root).insert(Visibility::Hidden);
+        self.queue.push_back(cell);
+    }
+}
+
+/// Releases retired cells under a small per-frame budget.
+pub(super) fn despawn_retired(
+    mut commands: Commands,
+    mut output: CellOutput,
+    mut assets: AssetWorld,
+    state: Res<CellRingState>,
+    mut retiring: ResMut<RetiringCells>,
+) {
+    let started = std::time::Instant::now();
+
+    while started.elapsed() < Duration::from_millis(2) {
+        let Some(cell) = retiring.queue.pop_front() else {
+            break;
+        };
+
+        despawn_cell(&mut commands, &mut output, &mut assets, &state.loaded, cell);
+    }
+}
 
 /// Returns the persistent-reference root, creating it on first use.
 pub(super) fn persistent_root(commands: &mut Commands, state: &mut CellRingState) -> Entity {
@@ -293,7 +328,7 @@ fn log_ring_move(center: CellCoord, delta: RingDelta) {
 mod pump;
 mod unload;
 
-pub(super) use unload::{despawn_cell, despawn_pending, unload_cell, unload_pending};
+pub(super) use unload::{despawn_cell, unload_cell, unload_pending};
 
 fn pump_if_pending(
     world: &mut LoadWorld<'_>,

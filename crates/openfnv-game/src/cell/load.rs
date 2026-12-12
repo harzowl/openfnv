@@ -71,6 +71,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<TerrainLodReady>()
             .init_resource::<prefetch::ModelPrefetch>()
             .init_resource::<terrain_lod::TerrainLodGeneration>()
+            .init_resource::<stream::RetiringCells>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
             .init_resource::<WorldReady>()
@@ -100,6 +101,7 @@ impl Plugin for CellLoaderPlugin {
                     prefetch::start_cells,
                     stream::pump_cells,
                     terrain_lod::prefetch_terrain_lod,
+                    stream::despawn_retired,
                     fade::start_cell_leaving,
                     fade::persist_containers,
                     fade::fade_cells,

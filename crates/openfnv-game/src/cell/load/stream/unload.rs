@@ -40,19 +40,6 @@ pub(crate) fn despawn_cell(
     );
 }
 
-/// Despawns a queued cell immediately, without a fade.
-pub(crate) fn despawn_pending(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    remaining: &BTreeMap<CellCoord, LoadedCell>,
-    pending: PendingCell,
-) {
-    if let Some(cell) = pending.into_loaded() {
-        despawn_cell(commands, output, assets, remaining, cell);
-    }
-}
-
 /// Detaches a cell with a fade.
 pub(crate) fn unload_cell(
     commands: &mut Commands,
