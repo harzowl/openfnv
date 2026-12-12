@@ -48,7 +48,7 @@ pub use ready::{InitialLoad, WorldReady};
 use ring::RingCounts;
 pub use ring::{CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
-pub use terrain_lod::TerrainLodCache;
+pub use terrain_lod::{TerrainLodCache, TerrainLodReady};
 
 use super::PluginLoadOrder;
 use super::query;
@@ -68,6 +68,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<LandscapeTextures>()
             .init_resource::<NifCache>()
             .init_resource::<TerrainLodCache>()
+            .init_resource::<TerrainLodReady>()
             .init_resource::<prefetch::ModelPrefetch>()
             .init_resource::<terrain_lod::TerrainLodGeneration>()
             .init_resource::<CellRecordCache>()

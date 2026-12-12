@@ -26,6 +26,36 @@ const SPLIT_MULT: f32 = 1.75;
 /// names it; it matches the original skyline at one long view.
 const FAR_DISTANCE: f32 = 250_000.0;
 
+/// Returns the visible terrain blocks for one cell, nearest first.
+///
+/// Levels above 8 stay on the shipped NIF path until their cached-height
+/// builder lands.
+pub(super) fn visible_blocks(
+    source: &openfnv_formats::asset::AssetSource,
+    world: &str,
+    coord: CellCoord,
+) -> Vec<TerrainBlock> {
+    let Some(settings) = super::load_settings(source, world) else {
+        return Vec::new();
+    };
+    let mut blocks: Vec<TerrainBlock> = chunks(settings, coord)
+        .into_iter()
+        .filter(|(level, _, _)| *level <= 8)
+        .map(|(level, x, y)| TerrainBlock {
+            world: world.to_string(),
+            level,
+            base: (x, y),
+        })
+        .collect();
+
+    blocks.sort_by(|a, b| {
+        distance2(coord, a.level, a.base.0, a.base.1)
+            .total_cmp(&distance2(coord, b.level, b.base.0, b.base.1))
+    });
+
+    blocks
+}
+
 /// Returns the level-4 block base that contains one cell.
 pub(super) fn level4_base(
     source: &openfnv_formats::asset::AssetSource,

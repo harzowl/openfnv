@@ -63,6 +63,13 @@ pub(crate) struct CachedTerrain {
     pub(super) texture: Option<String>,
 }
 
+/// Whether the terrain LOD cache needed for the initial view is ready.
+#[derive(Debug, Default, Resource)]
+pub struct TerrainLodReady {
+    /// The initial terrain LOD blocks are cached.
+    pub ready: bool,
+}
+
 /// Generated terrain LOD cache and its materials.
 #[derive(Resource, Default)]
 pub struct TerrainLodCache {
