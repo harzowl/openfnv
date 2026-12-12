@@ -60,6 +60,9 @@ pub(super) struct LodResources<'w> {
 
     /// Crossfade state.
     transition: ResMut<'w, lod::LodTransition>,
+
+    /// Generated terrain cache.
+    cache: Res<'w, crate::cell::load::TerrainLodCache>,
 }
 
 /// Queues the first LOD layer around the target cell.
@@ -69,6 +72,7 @@ pub(super) fn queue_initial(
     sources: &LoadSources<'_>,
     worldspace: Option<&Worldspace>,
     pending: &mut lod::LodPending,
+    cache: &crate::cell::load::TerrainLodCache,
 ) {
     let (terrain, objects) = drawn_masks(state);
 
@@ -79,6 +83,7 @@ pub(super) fn queue_initial(
         pending,
         &terrain,
         &objects,
+        cache,
     );
 }
 
@@ -152,6 +157,7 @@ fn refresh_desired(
         &mut resources.pending,
         &terrain,
         &objects,
+        &resources.cache,
     ))
 }
 
@@ -313,16 +319,47 @@ fn retire_absent(
     }
 }
 
+/// System parameters used by the LOD spawn pump.
+#[derive(SystemParam)]
+pub(super) struct LodPump<'w, 's> {
+    /// Commands for spawning and replacing chunks.
+    commands: Commands<'w, 's>,
+
+    /// Frame time.
+    time: Res<'w, Time>,
+
+    /// Cell loader input.
+    input: CellInput<'w>,
+
+    /// Loader world and assets.
+    world: LoadWorld<'w>,
+
+    /// Queued LOD chunks.
+    pending: ResMut<'w, lod::LodPending>,
+
+    /// Cell ring state.
+    state: Res<'w, CellRingState>,
+
+    /// Prepared model paths.
+    prefetch: ResMut<'w, ModelPrefetch>,
+
+    /// Generated terrain cache.
+    cache: ResMut<'w, crate::cell::load::TerrainLodCache>,
+}
+
 /// Spawns queued LOD chunks under a small per-frame budget.
-pub(super) fn pump(
-    mut commands: Commands,
-    time: Res<Time>,
-    input: CellInput,
-    mut world: LoadWorld,
-    mut pending: ResMut<lod::LodPending>,
-    state: Res<CellRingState>,
-    mut prefetch: ResMut<ModelPrefetch>,
-) {
+pub(super) fn pump(pump: LodPump) {
+    let LodPump {
+        mut commands,
+        time,
+        input,
+        mut world,
+        mut pending,
+        state,
+        mut prefetch,
+        mut cache,
+    } = pump;
+
     if pending.is_empty() {
         return;
     }
@@ -340,6 +377,10 @@ pub(super) fn pump(
 
     if let Some(source) = input.source.as_deref() {
         for request in &pending.requests {
+            if request.generated.is_some() {
+                continue;
+            }
+
             if let Ok(path) = AssetPath::model(&request.path) {
                 prefetch.prefetch(&source.source, &path);
             }
@@ -354,8 +395,11 @@ pub(super) fn pump(
         sources.source,
         &mut world,
         &mut pending,
-        center,
-        budget,
-        &prefetch,
+        lod::SpawnOptions {
+            center,
+            budget,
+            prefetch: &prefetch,
+            cache: &mut cache,
+        },
     );
 }

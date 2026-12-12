@@ -219,7 +219,7 @@ struct PreparedTerrain {
 }
 
 /// Fallback land height when the worldspace has no `DNAM`.
-const DEFAULT_LAND_HEIGHT: f32 = -2048.0;
+pub(super) const DEFAULT_LAND_HEIGHT: f32 = -2048.0;
 
 /// Prepares the cell's terrain and initial collider set.
 fn prepare_terrain(

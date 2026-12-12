@@ -29,6 +29,9 @@ pub struct RuntimeConfig {
     /// The OpenFNV data directory for logs, profiles, and screenshots.
     pub data_dir: PathBuf,
 
+    /// The disposable OpenFNV cache directory.
+    pub cache_dir: PathBuf,
+
     /// Which source supplied the OpenFNV data directory.
     pub data_source: ConfigSource,
 
@@ -216,6 +219,7 @@ fn resolve_from(inputs: Inputs) -> RuntimeConfig {
 
     RuntimeConfig {
         data_dir,
+        cache_dir: default_cache_dir(),
         data_source,
         game_data_dir,
         game_data_source,
@@ -273,30 +277,90 @@ fn default_data_dir() -> PathBuf {
     )
 }
 
+/// Returns the platform cache directory for OpenFNV.
+fn default_cache_dir() -> PathBuf {
+    cache_dir_from(
+        env_os("XDG_CACHE_HOME"),
+        env_os("HOME"),
+        env_os("LOCALAPPDATA"),
+    )
+}
+
+/// Applies the platform cache order to the supplied environment values.
+fn cache_dir_from(
+    xdg_cache_home: Option<OsString>,
+    home: Option<OsString>,
+    local_app_data: Option<OsString>,
+) -> PathBuf {
+    platform_dir(xdg_cache_home, home, local_app_data, true)
+}
+
 /// Applies the platform directory order to the supplied environment values.
 fn data_dir_from(
     xdg_data_home: Option<OsString>,
     home: Option<OsString>,
     local_app_data: Option<OsString>,
 ) -> PathBuf {
+    platform_dir(xdg_data_home, home, local_app_data, false)
+}
+
+/// Returns the platform base directory, with the cache subdirectory when asked.
+fn platform_dir(
+    xdg: Option<OsString>,
+    home: Option<OsString>,
+    local_app_data: Option<OsString>,
+    cache: bool,
+) -> PathBuf {
     if cfg!(windows) {
         if let Some(local) = local_app_data {
-            return PathBuf::from(local).join(APP_DIRECTORY);
+            let mut path = PathBuf::from(local).join(APP_DIRECTORY);
+
+            if cache {
+                path.push("cache");
+            }
+
+            return path;
         }
     } else {
-        if let Some(xdg) = xdg_data_home {
-            return PathBuf::from(xdg).join(APP_DIRECTORY);
-        }
+        let home_parts: &[&str] = if cache {
+            &[".cache"]
+        } else {
+            &[".local", "share"]
+        };
 
-        if let Some(home) = home {
-            return PathBuf::from(home)
-                .join(".local")
-                .join("share")
-                .join(APP_DIRECTORY);
+        if let Some(base) = unix_base(xdg, home, home_parts) {
+            return base.join(APP_DIRECTORY);
         }
     }
 
-    PathBuf::from(APP_DIRECTORY)
+    let mut path = PathBuf::from(APP_DIRECTORY);
+
+    if cache {
+        path.push("cache");
+    }
+
+    path
+}
+
+/// Returns the XDG base or the home-relative fallback.
+fn unix_base(
+    xdg: Option<OsString>,
+    home: Option<OsString>,
+    home_parts: &[&str],
+) -> Option<PathBuf> {
+    if let Some(xdg) = xdg {
+        return Some(PathBuf::from(xdg));
+    }
+
+    home.map(|home| {
+        let mut path = PathBuf::from(home);
+
+        for part in home_parts {
+            path.push(part);
+        }
+
+        path
+    })
 }
 
 /// Applies the documented cell defaults to an optional `[debug.target]` table.

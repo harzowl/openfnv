@@ -292,6 +292,56 @@ fn inspect_dds(source: &AssetSource) -> Result<()> {
     Ok(())
 }
 
+/// Reports or clears the generated terrain LOD cache.
+pub fn cache(config: RuntimeConfig, command: crate::cli::CacheCommand) -> Result<ExitCode> {
+    let root = config.cache_dir.join("terrain");
+
+    match command {
+        crate::cli::CacheCommand::Size => {
+            let (files, bytes) = directory_size(&root)?;
+            println!("terrain LOD cache: {files} files, {bytes} bytes");
+        }
+        crate::cli::CacheCommand::Clear => match std::fs::remove_dir_all(&root) {
+            Ok(()) => println!("terrain LOD cache cleared"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                println!("terrain LOD cache already empty");
+            }
+            Err(error) => return Err(error.into()),
+        },
+    }
+
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Counts files and bytes under one directory.
+fn directory_size(root: &Path) -> Result<(u64, u64)> {
+    let mut files = 0;
+    let mut bytes = 0;
+    let mut pending = vec![root.to_path_buf()];
+
+    while let Some(directory) = pending.pop() {
+        let entries = match std::fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+
+        for entry in entries {
+            let entry = entry?;
+            let metadata = entry.metadata()?;
+
+            if metadata.is_dir() {
+                pending.push(entry.path());
+            } else {
+                files += 1;
+                bytes += metadata.len();
+            }
+        }
+    }
+
+    Ok((files, bytes))
+}
+
 /// Builds the windowed app and runs it until the window closes.
 pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     info!(
@@ -305,6 +355,7 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
         &config.game_data_dir,
         config.settings.archives.loose_override,
     )?;
+    let terrain_lod_cache = terrain_lod_cache(&config)?;
     let mut app = bevy::app::App::new();
     app.add_plugins((
         openfnv_engine::EnginePlugin,
@@ -333,6 +384,7 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     .insert_resource(openfnv_game::CellRingSettings {
         radius: config.settings.world.ring_radius,
     })
+    .insert_resource(terrain_lod_cache)
     .insert_resource(openfnv_game::DebugResetSettings {
         force_never_reset: config.debug_never_reset,
     })
@@ -347,6 +399,14 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     .add_systems(Update, hide_loading_screen_when_ready);
 
     Ok(exit_code(app.run()))
+}
+
+/// Builds the generated terrain LOD cache for this run.
+fn terrain_lod_cache(config: &RuntimeConfig) -> Result<openfnv_game::TerrainLodCache> {
+    Ok(openfnv_game::TerrainLodCache::new(
+        config.cache_dir.clone(),
+        crate::archive::plugin_set_hash(&config.game_data_dir)?,
+    ))
 }
 
 fn exit_code(exit: AppExit) -> ExitCode {

@@ -14,6 +14,7 @@ use openfnv_formats::terrain::CELL_SIZE;
 use super::super::super::static_models::PlacedModel;
 use super::super::{AssetWorld, CellOutput};
 use super::Filter;
+use crate::cell::load::terrain_lod::TerrainLodCache;
 use std::sync::Arc;
 
 use super::types::{DrawnCells, LodChunk, LodFade, LodFadeState, LodKind, LodTerrain};
@@ -39,9 +40,16 @@ pub(super) fn spawn_lod(
     source: &AssetSource,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
+    cache: &mut TerrainLodCache,
     request: super::LodRequest,
     fade_in: bool,
 ) -> bool {
+    if request.generated.is_some() {
+        return crate::cell::load::terrain_lod::spawn_generated(
+            commands, source, output, assets, request, cache,
+        );
+    }
+
     let super::LodRequest {
         path,
         extra,
@@ -65,8 +73,7 @@ pub(super) fn spawn_lod(
     commands.spawn((
         Mesh3d(assets.meshes.add(filtered)),
         MeshMaterial3d(opened.material),
-        // LOD terrain skirts are gap fillers; their vertical faces must not
-        // throw square shadows across the finer terrain.
+        // LOD skirts are gap fillers; they must not throw square shadows.
         NotShadowCaster,
         transform,
         LodTerrain,
@@ -326,7 +333,7 @@ fn filtered_segments(
 }
 
 /// Keeps only terrain triangles whose centroid cell is not loaded in full detail.
-fn filtered_terrain(mesh: &NifMesh, base: (i32, i32), drawn: &DrawnCells) -> Vec<u32> {
+pub(crate) fn filtered_terrain(mesh: &NifMesh, base: (i32, i32), drawn: &DrawnCells) -> Vec<u32> {
     let mut indices = Vec::new();
 
     for triangle in mesh.indices.chunks_exact(3) {

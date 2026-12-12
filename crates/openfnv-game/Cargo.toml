@@ -11,6 +11,7 @@ bevy.workspace = true
 fastrand.workspace = true
 openfnv-engine.workspace = true
 openfnv-formats.workspace = true
+rmp-serde.workspace = true
 serde.workspace = true
 tracing.workspace = true
 
