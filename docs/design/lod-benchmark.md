@@ -10,6 +10,7 @@ Status: prototype. The harness and the in-game route live on a throwaway
 HTML report:
 
 - frame-time p50, p95 and p99, average fps, 1% low and worst frame;
+- flatness: p99/p50, max/p50 and the number of spikes above twice the median;
 - the same numbers for the route window only, excluding the loading screen;
 - an SVG frame-time chart;
 - a gallery of screenshots taken at fixed route times;
@@ -37,10 +38,11 @@ OPENFNV_GAME_DATA_DIR=<retail data> \
 The default is 2560x1440 with vsync off and shadows off. Pass `--vsync` to keep
 presentation capped.
 
-The harness starts a nested headless Sway, so it does not take the desktop. It
-also runs the game through `nix develop`, which supplies the Wayland and graphics
-libraries. The output directory gets the route, the trace, the screenshots and
-`report.html`.
+The harness starts a nested headless Sway, sizes its output to the requested
+resolution, so it does not take the desktop. It also runs the game through
+`nix develop`, which supplies the Wayland and graphics libraries. Without the
+output resize Sway clamps the window to 1280x720. The output directory gets the
+route, the trace, the screenshots and `report.html`.
 
 ## Route
 
@@ -57,6 +59,7 @@ Pass `--route <file>` to use a hand-written route. The format is:
   "width": 2560,
   "height": 1440,
   "vsync": false,
+  "altitude": 1000,
   "segments": [
     {
       "seconds": 8,
@@ -71,7 +74,8 @@ Pass `--route <file>` to use a hand-written route. The format is:
 ```
 
 `yaw_rate_degrees` turns at that rate for the segment. `pitch_degrees` is absolute.
-`climb` is vertical speed. Shot names must be plain file stems.
+`climb` is vertical speed. The camera flies level at `altitude` above the spawn; it
+does not follow the look pitch. Shot names must be plain file stems.
 
 ## Report
 

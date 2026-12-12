@@ -86,6 +86,24 @@ class Run:
         return ordered[index]
 
     @property
+    def median_ms(self) -> float:
+        return self.percentile(0.50)
+
+    @property
+    def spike_count(self) -> int:
+        limit = max(self.median_ms * 2.0, 1.0)
+
+        return sum(1 for duration in self.durations_ms if duration > limit)
+
+    @property
+    def p99_over_median(self) -> float:
+        return self.percentile(0.99) / max(self.median_ms, 1e-6)
+
+    @property
+    def max_over_median(self) -> float:
+        return self.worst_ms / max(self.median_ms, 1e-6)
+
+    @property
     def one_percent_low_fps(self) -> float:
         if not self.durations_ms:
             return 0.0
@@ -203,6 +221,9 @@ def _stats_row(run: Run) -> str:
         f"<td>{run.percentile(0.95):.2f}</td>"
         f"<td>{run.percentile(0.99):.2f}</td>"
         f"<td>{run.worst_ms:.2f}</td>"
+        f"<td>{run.p99_over_median:.2f}</td>"
+        f"<td>{run.max_over_median:.2f}</td>"
+        f"<td>{run.spike_count}</td>"
         f"<td>{'route' if run.trimmed else 'full'}</td>"
         "</tr>"
     )
@@ -322,11 +343,14 @@ figcaption {{ font-size: 12px; color: #888; overflow-wrap: anywhere; }}
 <h2>Frame time</h2>
 <table>
 <thead><tr><th scope="col">run</th><th>frames</th><th>seconds</th><th>avg fps</th>
-<th>1% low</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>worst ms</th><th>window</th></tr></thead>
+<th>1% low</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>worst ms</th>
+<th>p99/p50</th><th>max/p50</th><th>spikes</th><th>window</th></tr></thead>
 <tbody>{rows}</tbody></table>
 <p class="muted">1% low is the average frame rate of the slowest 1% of frames.
-The 600 fps budget is 1.67 ms; the 60 fps budget is 16.67 ms.
-Runs marked "route" exclude the loading screen and are the traversal numbers.</p>
+A spike is a frame above twice the median or above 1 ms. Flat and low means
+p99/p50 and max/p50 close to 1 and as few spikes as possible; the 600 fps budget
+is 1.67 ms and the 60 fps budget is 16.67 ms. Runs marked "route" exclude the
+loading screen and are the traversal numbers.</p>
 {charts}
 <h2>Screenshots</h2>
 {_gallery(relative, groups)}
@@ -499,7 +523,9 @@ def command_report(args: argparse.Namespace) -> None:
         print(
             f"{run.label}: {run.average_fps:.1f} avg fps, "
             f"{run.one_percent_low_fps:.1f} 1% low, "
-            f"{run.percentile(0.99):.2f} ms p99, {run.worst_ms:.2f} ms worst"
+            f"{run.percentile(0.99):.2f} ms p99, {run.worst_ms:.2f} ms worst, "
+            f"p99/p50 {run.p99_over_median:.2f}, "
+            f"max/p50 {run.max_over_median:.2f}, spikes {run.spike_count}"
         )
 
     print(f"wrote {output}")
@@ -574,6 +600,7 @@ def _bench_route(
     width: int,
     height: int,
     vsync: bool,
+    altitude: float,
 ) -> dict:
     third = duration / 3.0
     segments = [
@@ -613,6 +640,7 @@ def _bench_route(
         "width": width,
         "height": height,
         "vsync": vsync,
+        "altitude": altitude,
     }
 
 
@@ -654,6 +682,7 @@ def command_run(args: argparse.Namespace) -> None:
             args.width,
             args.height,
             args.vsync,
+            args.altitude,
         )
     route_path.write_text(json.dumps(route, indent=2) + "\n", encoding="utf-8")
 
@@ -673,6 +702,13 @@ def command_run(args: argparse.Namespace) -> None:
         raise SystemExit("sway did not create a wayland socket")
 
     sway_socket = _sway_socket(runtime)
+    if sway_socket:
+        _nix_sway(
+            f'swaymsg -s "{sway_socket}" output HEADLESS-1 resolution '
+            f"{args.width}x{args.height}",
+            env,
+            output / "swaymsg.log",
+        )
     game_env = env.copy()
     game_env["WAYLAND_DISPLAY"] = display
     game_env["DISPLAY"] = ""
@@ -740,7 +776,9 @@ def command_run(args: argparse.Namespace) -> None:
         _say(
             f"{run.label}: {run.average_fps:.1f} avg fps, "
             f"{run.one_percent_low_fps:.1f} 1% low, "
-            f"{run.percentile(0.99):.2f} ms p99, {run.worst_ms:.2f} ms worst"
+            f"{run.percentile(0.99):.2f} ms p99, {run.worst_ms:.2f} ms worst, "
+            f"p99/p50 {run.p99_over_median:.2f}, "
+            f"max/p50 {run.max_over_median:.2f}, spikes {run.spike_count}"
         )
 
     _say(f"wrote {report}")
@@ -787,6 +825,9 @@ def parse_args() -> argparse.Namespace:
     run.add_argument("--width", type=int, default=2560, help="window width")
     run.add_argument("--height", type=int, default=1440, help="window height")
     run.add_argument("--vsync", action="store_true", help="present with vsync")
+    run.add_argument(
+        "--altitude", type=float, default=1000.0, help="height above the spawn"
+    )
     run.add_argument("--route", help="JSON route file")
     run.add_argument(
         "--meta", action="append", default=[], metavar="KEY=VALUE", help="report metadata"
