@@ -5,7 +5,7 @@ use openfnv_formats::esm::{LoadOrder, Record, Signature};
 use super::super::super::query;
 use super::super::super::target::CellSpace;
 use super::super::super::target::CellTarget;
-use super::super::retail_order;
+use super::super::tests::retail_order;
 use super::*;
 
 /// Opens the retail master and finds a `WastelandNV` cell by editor ID.

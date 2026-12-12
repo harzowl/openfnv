@@ -6,13 +6,19 @@ use std::time::Duration;
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use openfnv_formats::asset::AssetPath;
 use openfnv_formats::esm::{Plugin as EsmPlugin, Worldspace};
 
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
+use super::prefetch::ModelPrefetch;
 use super::stream::{CellRingState, find_ring_cell};
-use super::{AssetWorld, CellInput, CellOutput, LoadSources, lod};
+use super::{CellInput, LoadSources, LoadWorld, lod};
 use crate::Player;
+
+mod fade;
+
+pub(super) use fade::fade_lod;
 
 /// Share of a frame that LOD spawning may use.
 const SPAWN_SHARE: f32 = 0.25;
@@ -64,18 +70,22 @@ pub(super) fn queue_initial(
     worldspace: Option<&Worldspace>,
     pending: &mut lod::LodPending,
 ) {
-    let drawn = Arc::new(lod::DrawnCells::new(
-        state.drawn.iter().map(|coord| (coord.x, coord.y)),
-    ));
+    let (terrain, objects) = drawn_masks(state);
 
-    lod::queue_for_target(sources.source, worldspace, cell, pending, &drawn);
+    lod::queue_for_target(
+        sources.source,
+        worldspace,
+        cell,
+        pending,
+        &terrain,
+        &objects,
+    );
 }
 
 /// Rebuilds the LOD layer when the player crosses into a new cell.
 pub(super) fn refresh(
     mut commands: Commands,
     input: CellInput,
-    mut meshes: ResMut<Assets<Mesh>>,
     mut resources: LodResources,
     mut chunks: Query<(Entity, &mut lod::LodChunk, &mut lod::LodFade)>,
     players: Query<&Player>,
@@ -90,37 +100,12 @@ pub(super) fn refresh(
         return;
     }
 
-    let Some((cell_sources, world, base_plugin)) = sources_for(&input) else {
+    let Some(desired) = refresh_desired(&input, &mut resources, center) else {
         return;
     };
-    let Some(cell) = find_ring_cell(
-        base_plugin,
-        world.as_ref(),
-        resources.state.cells.as_deref(),
-        center,
-    ) else {
-        return;
-    };
-    let CellSpace::Exterior { coord } = cell.space else {
-        return;
-    };
-
-    let drawn = Arc::new(lod::DrawnCells::new(
-        resources.state.drawn.iter().map(|coord| (coord.x, coord.y)),
-    ));
-    resources.pending.fade_in = true;
-
-    let desired = lod::requests(
-        cell_sources.source,
-        world.as_ref(),
-        coord,
-        &mut resources.pending,
-        &drawn,
-    );
 
     apply_desired(
         &mut commands,
-        &mut meshes,
         desired,
         &mut resources.transition,
         &mut resources.pending,
@@ -130,10 +115,49 @@ pub(super) fn refresh(
     resources.state.lod_drawn_revision = resources.state.drawn_revision;
 }
 
+/// Builds both LOD masks from the ring state.
+fn drawn_masks(state: &CellRingState) -> (Arc<lod::DrawnCells>, Arc<lod::DrawnCells>) {
+    let terrain = Arc::new(lod::DrawnCells::new(
+        state.terrain_drawn.iter().map(|coord| (coord.x, coord.y)),
+    ));
+    let objects = Arc::new(lod::DrawnCells::new(
+        state.object_drawn.iter().map(|coord| (coord.x, coord.y)),
+    ));
+
+    (terrain, objects)
+}
+
+/// Builds the LOD requests for the player's current cell.
+fn refresh_desired(
+    input: &CellInput<'_>,
+    resources: &mut LodResources,
+    center: CellCoord,
+) -> Option<Vec<lod::LodRequest>> {
+    let (cell_sources, world, base_plugin) = sources_for(input)?;
+    let cell = find_ring_cell(
+        base_plugin,
+        world.as_ref(),
+        resources.state.cells.as_deref(),
+        center,
+    )?;
+    let CellSpace::Exterior { coord } = cell.space else {
+        return None;
+    };
+    let (terrain, objects) = drawn_masks(&resources.state);
+
+    Some(lod::requests(
+        cell_sources.source,
+        world.as_ref(),
+        coord,
+        &mut resources.pending,
+        &terrain,
+        &objects,
+    ))
+}
+
 /// Reconciles live chunks with the freshly selected set and queues the rest.
 fn apply_desired(
     commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
     desired: Vec<lod::LodRequest>,
     transition: &mut lod::LodTransition,
     pending: &mut lod::LodPending,
@@ -145,24 +169,33 @@ fn apply_desired(
         .map(|(position, request)| (request.path.clone(), position))
         .collect();
     let mut present = vec![false; desired.len()];
+    let mut replace = vec![None; desired.len()];
 
     sync_chunks(
         commands,
-        meshes,
         chunks,
         SyncTargets {
             desired: &desired,
             index: &index,
             present: &mut present,
+            replace: &mut replace,
             transition,
         },
     );
 
     pending.requests = desired
         .into_iter()
-        .zip(present)
-        .filter(|(_, present)| !present)
-        .map(|(request, _)| request)
+        .enumerate()
+        .filter(|(position, _)| !present[*position])
+        .map(|(position, mut request)| {
+            let old = replace[position];
+            // A replacement swaps geometry in place, so only a genuinely new
+            // object chunk fades in. Terrain never fades.
+            request.fade_in = old.is_none() && request.filter.kind == lod::LodKind::Object;
+            request.replace = old;
+
+            request
+        })
         .collect();
 }
 
@@ -188,6 +221,9 @@ struct SyncTargets<'a> {
     /// Which desired positions already have a chunk.
     present: &'a mut [bool],
 
+    /// Old chunk to despawn once each replacement spawns.
+    replace: &'a mut [Option<Entity>],
+
     /// Crossfade state.
     transition: &'a mut lod::LodTransition,
 }
@@ -195,7 +231,6 @@ struct SyncTargets<'a> {
 /// Keeps stable chunks and rebuilds only those whose cell mask changed.
 fn sync_chunks(
     commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
     chunks: &mut Query<(Entity, &mut lod::LodChunk, &mut lod::LodFade)>,
     targets: SyncTargets<'_>,
 ) {
@@ -203,20 +238,26 @@ fn sync_chunks(
         desired,
         index,
         present,
+        replace,
         transition,
     } = targets;
 
-    for (entity, mut chunk, mut fade) in chunks.iter_mut() {
-        // A leaving chunk never satisfies a desired slot; a replacement will
-        // be queued while this one fades out.
+    for (entity, chunk, mut fade) in chunks.iter_mut() {
+        // A leaving chunk never satisfies a desired slot. If the same path is
+        // wanted again, drop it now: its material is shared with the fresh
+        // spawn, so the two must never fade at the same time.
         if fade.state == lod::LodFadeState::Leaving {
-            defer_leaving(entity, &fade, transition);
+            if index.contains_key(&chunk.path) {
+                commands.entity(entity).despawn();
+            } else {
+                defer_leaving(entity, &fade, transition);
+            }
 
             continue;
         }
 
         let Some(&position) = index.get(&chunk.path) else {
-            retire_absent(commands, entity, &mut fade, transition);
+            retire_absent(commands, entity, &mut fade, transition, chunk.kind);
 
             continue;
         };
@@ -225,22 +266,20 @@ fn sync_chunks(
         if chunk.kind != request.filter.kind
             || chunk.base != request.filter.base()
             || chunk.level != request.filter.level()
+            || chunk
+                .loaded
+                .differs_in(request.filter.drawn(), chunk.base, chunk.level)
         {
-            retire_replaced(entity, &mut fade, transition);
+            // Keep the old chunk until its replacement has spawned. Both
+            // changes then land on the same frame, with no fade cycle.
+            replace[position] = Some(entity);
+            transition.deferred.remove(&entity);
 
             continue;
         }
 
         present[position] = true;
         transition.deferred.remove(&entity);
-
-        let drawn = request.filter.drawn();
-        let old = &chunk.loaded;
-
-        if **old != **drawn && (chunk.overlaps(old) || chunk.overlaps(drawn)) {
-            lod::rebuild_chunk(commands, entity, &chunk, drawn, meshes);
-            chunk.loaded = std::sync::Arc::clone(drawn);
-        }
     }
 }
 
@@ -257,19 +296,17 @@ fn retire_absent(
     entity: Entity,
     fade: &mut lod::LodFade,
     transition: &mut lod::LodTransition,
+    kind: lod::LodKind,
 ) {
-    if fade.state == lod::LodFadeState::Entering && fade.step == 0 && !fade.participating {
+    if kind == lod::LodKind::Terrain {
+        commands.entity(entity).despawn();
+
+        return;
+    }
+
+    if fade.state == lod::LodFadeState::Entering && !fade.participating {
         commands.entity(entity).despawn();
     } else if transition.active {
-        transition.deferred.insert(entity);
-    } else {
-        fade.state = lod::LodFadeState::Leaving;
-    }
-}
-
-/// Retires an old chunk whose desired version changed.
-fn retire_replaced(entity: Entity, fade: &mut lod::LodFade, transition: &mut lod::LodTransition) {
-    if transition.active {
         transition.deferred.insert(entity);
     } else {
         fade.state = lod::LodFadeState::Leaving;
@@ -281,9 +318,10 @@ pub(super) fn pump(
     mut commands: Commands,
     time: Res<Time>,
     input: CellInput,
-    mut output: CellOutput,
-    mut assets: AssetWorld,
+    mut world: LoadWorld,
     mut pending: ResMut<lod::LodPending>,
+    state: Res<CellRingState>,
+    mut prefetch: ResMut<ModelPrefetch>,
 ) {
     if pending.is_empty() {
         return;
@@ -293,147 +331,31 @@ pub(super) fn pump(
         return;
     };
 
+    let Some(center) = state.center else {
+        return;
+    };
+    pending
+        .requests
+        .sort_by_key(|request| request.order(center));
+
+    if let Some(source) = input.source.as_deref() {
+        for request in &pending.requests {
+            if let Ok(path) = AssetPath::model(&request.path) {
+                prefetch.prefetch(&source.source, &path);
+            }
+        }
+    }
+
     let budget =
         Duration::from_secs_f32((time.delta_secs() * SPAWN_SHARE).clamp(SPAWN_MIN, SPAWN_MAX));
 
     lod::spawn_next(
         &mut commands,
         sources.source,
-        &mut output,
-        &mut assets,
+        &mut world,
         &mut pending,
+        center,
         budget,
+        &prefetch,
     );
-}
-
-/// Runs the LOD crossfade once replacements are ready.
-pub(super) fn fade_lod(
-    mut commands: Commands,
-    time: Res<Time>,
-    mut transition: ResMut<lod::LodTransition>,
-    pending: Res<lod::LodPending>,
-    mut chunks: Query<(Entity, &mut lod::LodFade)>,
-) {
-    let delta = time.delta_secs();
-
-    if !start_transition(&mut transition, &pending, &mut chunks, delta) {
-        return;
-    }
-
-    transition.progress = (transition.progress + delta / lod::LOD_FADE_SECONDS).min(1.0);
-    apply_fade(&mut commands, transition.progress, &mut chunks);
-
-    if transition.progress >= 1.0 {
-        for entity in std::mem::take(&mut transition.deferred) {
-            if let Ok((_, mut fade)) = chunks.get_mut(entity) {
-                fade.state = lod::LodFadeState::Leaving;
-            }
-        }
-
-        transition.active = false;
-    }
-}
-
-/// Starts the next crossfade when replacements are ready or the wait is over.
-fn start_transition(
-    transition: &mut lod::LodTransition,
-    pending: &lod::LodPending,
-    chunks: &mut Query<(Entity, &mut lod::LodFade)>,
-    delta: f32,
-) -> bool {
-    if transition.active {
-        return true;
-    }
-
-    let waiting = chunks
-        .iter_mut()
-        .any(|(_, fade)| fade.state != lod::LodFadeState::Active);
-
-    if !waiting {
-        transition.waited = 0.0;
-
-        return false;
-    }
-
-    transition.waited += delta;
-
-    if !pending.is_empty() && transition.waited < lod::LOD_FADE_WAIT {
-        return false;
-    }
-
-    transition.active = true;
-    transition.progress = 0.0;
-    transition.waited = 0.0;
-
-    for (_, mut fade) in chunks.iter_mut() {
-        if fade.state != lod::LodFadeState::Active {
-            fade.participating = true;
-        }
-    }
-
-    true
-}
-
-/// Advances every chunk's dither step for one crossfade progress.
-fn apply_fade(
-    commands: &mut Commands,
-    progress: f32,
-    chunks: &mut Query<(Entity, &mut lod::LodFade)>,
-) {
-    for (entity, mut fade) in chunks.iter_mut() {
-        if fade.state == lod::LodFadeState::Active || !fade.participating {
-            continue;
-        }
-
-        let step = fade_step(fade.state, progress);
-
-        if step != fade.step {
-            fade.step = step;
-
-            if step >= 16 {
-                commands.entity(entity).insert(lod::at_rest_range());
-            } else {
-                commands.entity(entity).insert(lod::drawn_range(step));
-            }
-        }
-
-        if progress < 1.0 {
-            continue;
-        }
-
-        match fade.state {
-            lod::LodFadeState::Leaving => commands.entity(entity).despawn(),
-            lod::LodFadeState::Entering => {
-                fade.state = lod::LodFadeState::Active;
-                fade.step = 16;
-                fade.participating = false;
-                commands.entity(entity).insert(lod::at_rest_range());
-            }
-            lod::LodFadeState::Active => {}
-        }
-    }
-}
-
-/// The dither step one fade state uses at a crossfade progress.
-fn fade_step(state: lod::LodFadeState, progress: f32) -> u8 {
-    match state {
-        lod::LodFadeState::Active => 16,
-        lod::LodFadeState::Entering => (progress * 16.0).round() as u8,
-        lod::LodFadeState::Leaving => ((1.0 - progress) * 16.0).round() as u8,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn entering_and_leaving_steps_cover_every_pixel() {
-        for progress in [0.0, 0.03, 0.25, 0.5, 0.75, 0.97, 1.0] {
-            let entering = fade_step(lod::LodFadeState::Entering, progress) as u16;
-            let leaving = fade_step(lod::LodFadeState::Leaving, progress) as u16;
-
-            assert_eq!(entering + leaving, 16, "progress {progress}");
-        }
-    }
 }

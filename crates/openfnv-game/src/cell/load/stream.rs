@@ -1,7 +1,7 @@
 //! Moving the bounded cell ring with the player.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, Instant};
+use std::collections::BTreeSet;
+use std::time::Duration;
 
 use bevy::prelude::*;
 use openfnv_engine::CellOverlay;
@@ -11,14 +11,14 @@ use tracing::{info, warn};
 use super::super::CurrentCell;
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
-use super::cell::{PendingCell, SpawningCell, prepare_cell};
-use super::fade::{CellFade, CellLeaving};
-use super::loaded::LoadedCell;
+use super::cell::{PendingCell, SpawningCell};
+use super::fade::CellFade;
 use super::lod_stream::sources_for;
 use super::overlay::update_overlay;
+use super::prefetch::ModelPrefetch;
 use super::ring;
 use super::ring::ring_distance;
-use super::{AssetWorld, CellInput, CellOutput, LoadSources};
+use super::{CellInput, CellOutput, LoadSources, LoadWorld};
 use crate::Player;
 
 /// Main-thread time allowed for incremental cell spawning per frame.
@@ -81,8 +81,7 @@ pub(super) fn find_ring_cell(
 pub(super) fn stream_cell_ring(
     mut commands: Commands,
     input: CellInput,
-    mut output: CellOutput,
-    mut assets: AssetWorld,
+    mut world: LoadWorld,
     mut state: ResMut<CellRingState>,
     mut overlay: Option<ResMut<CellOverlay>>,
     players: Query<&Player>,
@@ -119,21 +118,38 @@ pub(super) fn stream_cell_ring(
             center,
             worldspace.as_ref(),
             index.as_deref(),
-            &mut output,
+            &mut world.output,
         );
         set_current_exterior(&mut commands, center);
     }
 
+    update_overlay(overlay.as_deref_mut(), &state, center);
+}
+
+/// Advances queued cells after their model paths are recorded.
+pub(super) fn pump_cells(
+    mut commands: Commands,
+    input: CellInput,
+    mut world: LoadWorld,
+    mut state: ResMut<CellRingState>,
+    prefetch: Res<ModelPrefetch>,
+) {
+    if state.pending.is_empty() {
+        return;
+    }
+
+    let Some((sources, worldspace, _)) = sources_for(&input) else {
+        return;
+    };
+
     pump_if_pending(
-        &mut output,
-        &mut assets,
+        &mut world,
         &mut commands,
         &sources,
         &mut state,
         worldspace.as_ref(),
+        &prefetch,
     );
-
-    update_overlay(overlay.as_deref_mut(), &state, center);
 }
 
 /// Publishes the player's current exterior cell after a ring move.
@@ -211,9 +227,15 @@ fn unload_leaving(
     let mut unloaded = 0;
 
     for coord in leaving {
+        state.fade_done.remove(&coord);
+
         if let Some(cell) = state.loaded.remove(&coord) {
-            state.drawn.remove(&coord);
-            state.drawn_revision += 1;
+            // The full-detail terrain stays until its root despawns, but the
+            // object LOD must appear under the fading objects right away.
+            if state.object_drawn.remove(&coord) {
+                state.drawn_revision += 1;
+            }
+
             unload_cell(commands, output, &state.loaded, cell, Some(coord));
             unloaded += 1;
         }
@@ -268,70 +290,21 @@ fn log_ring_move(center: CellCoord, delta: RingDelta) {
 }
 
 /// Advances queued cells when the ring has pending work.
+mod pump;
+mod unload;
+
+pub(super) use unload::{despawn_cell, despawn_pending, unload_cell, unload_pending};
+
 fn pump_if_pending(
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
+    world: &mut LoadWorld<'_>,
     commands: &mut Commands,
     sources: &LoadSources<'_>,
     state: &mut CellRingState,
     worldspace: Option<&Worldspace>,
+    prefetch: &ModelPrefetch,
 ) {
     if !state.pending.is_empty() {
-        pump_pending(commands, sources, state, worldspace, output, assets);
-    }
-}
-
-fn pump_pending(
-    commands: &mut Commands,
-    sources: &LoadSources<'_>,
-    state: &mut CellRingState,
-    worldspace: Option<&Worldspace>,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-) {
-    let persistent_root = persistent_root(commands, state);
-    let started = Instant::now();
-    let mut finished = false;
-
-    while started.elapsed() < SPAWN_BUDGET {
-        let Some(coord) = nearest_pending(state) else {
-            break;
-        };
-        let Some(pending) = state.pending.remove(&coord) else {
-            break;
-        };
-        let mut cell = match pending {
-            PendingCell::Waiting { cell } => {
-                let (_, cell) = prepare_cell(
-                    commands,
-                    sources,
-                    &cell,
-                    worldspace,
-                    persistent_root,
-                    output,
-                    assets,
-                );
-                cell
-            }
-            PendingCell::Spawning { cell } => cell,
-        };
-        let worked =
-            cell.spawn_next_reference(commands, sources, output, assets, &mut state.persistent);
-
-        if cell.done() {
-            finish_pending_cell(commands, state, coord, cell);
-            finished = true;
-        } else {
-            state.pending.insert(coord, PendingCell::Spawning { cell });
-
-            if !worked {
-                break;
-            }
-        }
-    }
-
-    if finished && let Some(center) = state.center {
-        super::load_world_persistent(commands, output, assets, sources, worldspace, state, center);
+        pump::pump_pending(commands, sources, state, worldspace, world, prefetch);
     }
 }
 
@@ -350,11 +323,21 @@ fn finish_pending_cell(
         colliders = counts.colliders,
         "finished cell load"
     );
-    commands
-        .entity(loaded.root)
-        .insert(CellFade::entering(coord));
+
+    let root = loaded.root;
+    commands.entity(root).insert(Visibility::Inherited);
     state.loaded.insert(coord, loaded);
-    state.drawn_revision += 1;
+
+    // Only drop the LOD once the cell is loaded and its objects have fully
+    // faded in, so the distant version is never removed under a half-faded
+    // replacement.
+    if state.fade_done.remove(&coord) {
+        commands.entity(root).remove::<CellFade>();
+
+        if state.object_drawn.insert(coord) {
+            state.drawn_revision += 1;
+        }
+    }
 }
 
 /// Returns the queued cell nearest the ring centre.
@@ -366,46 +349,6 @@ fn nearest_pending(state: &CellRingState) -> Option<CellCoord> {
         .keys()
         .min_by_key(|coord| ring_distance(**coord, center))
         .copied()
-}
-
-/// Despawns a queued cell when it leaves before finishing.
-pub(super) fn unload_pending(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    remaining: &BTreeMap<CellCoord, LoadedCell>,
-    pending: PendingCell,
-    coord: Option<CellCoord>,
-) {
-    if let Some(cell) = pending.into_loaded() {
-        unload_cell(commands, output, remaining, cell, coord);
-    }
-}
-
-/// Despawns a cell's temporary entities, colliders, and unused textures.
-pub(super) fn unload_cell(
-    commands: &mut Commands,
-    output: &mut CellOutput,
-    remaining: &BTreeMap<CellCoord, LoadedCell>,
-    cell: LoadedCell,
-    coord: Option<CellCoord>,
-) {
-    output.physics.remove_colliders(&cell.colliders);
-
-    for texture in &cell.textures {
-        if !remaining
-            .values()
-            .any(|loaded| loaded.textures.contains(texture))
-        {
-            output.textures.remove(*texture);
-        }
-    }
-
-    commands.entity(cell.root).insert(CellLeaving {
-        coord,
-        never_reset: cell.never_reset,
-        terrain_materials: cell.terrain_materials,
-        terrain_weights: cell.terrain_weights,
-    });
 }
 
 #[cfg(test)]

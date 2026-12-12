@@ -207,6 +207,7 @@ fn switch_cell(
     detach_current(
         commands,
         &mut scene.output,
+        &mut scene.assets,
         &mut state.state,
         &mut state.lod_pending,
         &mut state.lod_transition,
@@ -271,7 +272,7 @@ fn load_destination(
         &mut scene.assets,
         state,
     );
-    state.drawn = state.loaded.keys().copied().collect();
+    state.mark_loaded();
 }
 
 /// Rebuilds the cell index when the target worldspace changes.
@@ -296,13 +297,14 @@ fn prepare_worldspace(
 fn detach_current(
     commands: &mut Commands,
     output: &mut CellOutput,
+    assets: &mut AssetWorld,
     state: &mut CellRingState,
     lod_pending: &mut lod::LodPending,
     lod_transition: &mut lod::LodTransition,
     chunks: &Query<Entity, With<lod::LodChunk>>,
 ) {
     if let Some(interior) = state.interior.take() {
-        stream::unload_cell(commands, output, &BTreeMap::new(), interior, None);
+        stream::despawn_cell(commands, output, assets, &BTreeMap::new(), interior);
     }
 
     let coords: Vec<CellCoord> = state.loaded.keys().copied().collect();
@@ -311,11 +313,11 @@ fn detach_current(
         let Some(cell) = state.loaded.remove(&coord) else {
             continue;
         };
-        stream::unload_cell(commands, output, &state.loaded, cell, Some(coord));
+        stream::despawn_cell(commands, output, assets, &state.loaded, cell);
     }
 
-    for (coord, cell) in std::mem::take(&mut state.pending) {
-        stream::unload_pending(commands, output, &state.loaded, cell, Some(coord));
+    for (_, cell) in std::mem::take(&mut state.pending) {
+        stream::despawn_pending(commands, output, assets, &state.loaded, cell);
     }
 
     for entity in chunks {
@@ -324,7 +326,9 @@ fn detach_current(
 
     lod_pending.clear();
     *lod_transition = lod::LodTransition::default();
-    state.drawn.clear();
+    state.terrain_drawn.clear();
+    state.object_drawn.clear();
+    state.fade_done.clear();
     state.drawn_revision += 1;
     state.center = None;
     state.lod_center = None;

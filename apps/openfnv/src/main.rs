@@ -14,6 +14,7 @@ mod logging;
 mod output;
 mod save;
 mod settings;
+mod startup;
 
 use std::process::ExitCode;
 

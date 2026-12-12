@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use bevy::prelude::*;
-use openfnv_engine::{ColliderHandle, spawn_converted_nif};
+use openfnv_engine::{ColliderHandle, open_nif, spawn_converted_nif};
 use openfnv_formats::FormId;
 use openfnv_formats::asset::{AssetPath, AssetSource};
 use openfnv_formats::esm::{Container, Creature, Reference};
@@ -49,30 +49,15 @@ impl NifCache {
             return Some((path.clone(), Arc::clone(file)));
         }
 
-        let bytes = match source.open(&path) {
-            Ok(Some(bytes)) => bytes,
-            Ok(None) => {
-                warn!(model = %path, "static model is missing");
-
-                return None;
-            }
-            Err(error) => {
-                warn!(model = %path, %error, "static model could not be read");
-
-                return None;
-            }
-        };
-        let file = match NifFile::parse(bytes.to_vec()) {
-            Ok(file) => Arc::new(file),
-            Err(error) => {
-                warn!(model = %path, %error, "static model could not be parsed");
-
-                return None;
-            }
-        };
+        let file = open_nif(source, &path)?;
         self.files.insert(path.clone(), Arc::clone(&file));
 
         Some((path, file))
+    }
+
+    /// Stores a NIF prepared on a background task.
+    pub(super) fn insert(&mut self, path: AssetPath, file: Arc<NifFile>) {
+        self.files.entry(path).or_insert(file);
     }
 }
 

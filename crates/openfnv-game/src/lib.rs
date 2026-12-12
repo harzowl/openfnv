@@ -27,8 +27,8 @@ pub use aid::{ActiveAidEffect, ActiveAidEffects};
 pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
     CellCoord, CellLoaderPlugin, CellReloadRequest, CellRingSettings, CellSpace, CellTarget,
-    CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, ItemInfo, MAX_RADIUS,
-    PluginLoadOrder, item_info,
+    CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, InitialLoad, ItemInfo,
+    MAX_RADIUS, PluginLoadOrder, WorldReady, item_info,
 };
 pub use combat::{CombatPlugin, Difficulty, HostileActor, PlayerAmmo};
 pub use containers::{

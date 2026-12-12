@@ -109,6 +109,8 @@ fn request(world: &str, level: i32, coord: (i32, i32), drawn: &Arc<DrawnCells>) 
             kind: LodKind::Terrain,
             mask: ChunkMask::new(coord, level, drawn),
         },
+        fade_in: false,
+        replace: None,
     }
 }
 

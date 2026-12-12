@@ -96,6 +96,13 @@ pub(super) struct InitialRing<'a> {
     pub(super) radius: i32,
 }
 
+/// Radius loaded synchronously before the loading screen can close.
+///
+/// The original's `uGridsToLoad=5` is a 5x5 ring. Load a 3x3 core first so
+/// the screen closes under a second; the 5x5 ring and any larger configured
+/// ring stream their remaining cells during the first playable frames.
+const INITIAL_RADIUS: i32 = 1;
+
 /// Loads the initial ring and queues its LOD layer.
 pub(super) fn initial_state(
     commands: &mut Commands,
@@ -108,12 +115,13 @@ pub(super) fn initial_state(
     let index = cell_index(sources.plugin, ring.worldspace);
     output.records.build(sources.plugin);
 
+    let initial_radius = ring.radius.min(INITIAL_RADIUS);
     let mut state = CellRingState {
         cells: index,
         space: Some(cell.space),
         worldspace: ring.worldspace.map(|worldspace| worldspace.form_id),
         lod_center: cell.space.coord(),
-        radius: ring.radius,
+        radius: initial_radius,
         ..CellRingState::default()
     };
     let (terrain, counts, counts_ring) = super::load_dispatch(
@@ -125,7 +133,9 @@ pub(super) fn initial_state(
         output,
         assets,
     );
-    state.drawn = state.loaded.keys().copied().collect();
+    state.radius = ring.radius;
+    state.center = None;
+    state.mark_loaded();
     lod_stream::queue_initial(&state, cell, sources, ring.worldspace, ring.pending);
     state.lod_drawn_revision = state.drawn_revision;
 

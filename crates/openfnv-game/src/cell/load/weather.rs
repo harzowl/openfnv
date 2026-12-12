@@ -249,7 +249,7 @@ pub(super) fn global_passes(
 
 #[cfg(test)]
 mod tests {
-    use super::super::retail_order;
+    use super::super::tests::retail_order;
     use super::*;
 
     fn channel(value: f32) -> u8 {

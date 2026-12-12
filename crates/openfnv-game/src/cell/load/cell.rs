@@ -12,9 +12,13 @@ use openfnv_formats::terrain::Terrain;
 use super::super::query;
 use super::super::target::{CellCoord, CellSpace};
 use super::loaded::LoadedCell;
-use super::model::{CellCounts, ReferenceFilter, ReferenceSpawn, spawn_reference};
+use super::model::CellCounts;
 use super::terrain::{TerrainSpawn, load_landscape, parse_terrain, spawn_terrain};
 use super::{AssetWorld, CellOutput, LoadSources};
+
+mod spawning;
+
+pub(super) use spawning::{PendingCell, SpawnState, SpawningCell};
 
 /// Parsed cell record lists reused when a cell re-enters the ring.
 #[derive(Resource, Default)]
@@ -42,153 +46,6 @@ impl CellRecordCache {
         self.by_cell.insert(form_id, Arc::clone(&records));
 
         records
-    }
-}
-
-/// A cell that is queued or partially spawned.
-pub(super) enum PendingCell {
-    /// The cell is located but has no entities yet.
-    Waiting {
-        /// The located cell.
-        cell: query::LocatedCell,
-    },
-
-    /// Terrain is spawned and references are being processed.
-    Spawning {
-        /// The incremental spawn state.
-        cell: SpawningCell,
-    },
-}
-
-impl PendingCell {
-    /// Returns the editor ID for the overlay.
-    pub(super) fn editor_id(&self) -> Option<&str> {
-        match self {
-            Self::Waiting { cell } => cell.editor_id.as_deref(),
-            Self::Spawning { cell } => cell.editor_id.as_deref(),
-        }
-    }
-
-    /// Returns the loaded cell when entities exist, or `None` while waiting.
-    pub(super) fn into_loaded(self) -> Option<LoadedCell> {
-        match self {
-            Self::Waiting { .. } => None,
-            Self::Spawning { cell } => Some(cell.finish().1),
-        }
-    }
-}
-
-/// One cell's incremental spawn state.
-pub(super) struct SpawningCell {
-    /// Root entity for terrain and temporary references.
-    pub(super) root: Entity,
-
-    /// Temporary colliders spawned so far.
-    pub(super) colliders: Vec<ColliderHandle>,
-
-    /// Landscape textures this cell contributed.
-    pub(super) textures: BTreeSet<FormId>,
-
-    /// Landscape materials owned by this cell.
-    pub(super) terrain_materials: Vec<Handle<TerrainMaterial>>,
-
-    /// Weight textures owned by this cell's landscape materials.
-    pub(super) terrain_weights: Vec<Handle<Image>>,
-
-    /// Editor ID for the overlay.
-    pub(super) editor_id: Option<String>,
-
-    /// Whether the cell's encounter zone vetoes resets.
-    pub(super) never_reset: bool,
-
-    /// Records still to visit.
-    records: Arc<[RecordInfo]>,
-
-    /// Next record index.
-    next: usize,
-
-    /// Counts produced so far.
-    counts: CellCounts,
-
-    /// Parent for persistent references.
-    persistent_root: Entity,
-}
-
-impl SpawningCell {
-    /// Spawns at most one reference and returns whether work was available.
-    pub(super) fn spawn_next_reference(
-        &mut self,
-        commands: &mut Commands,
-        sources: &LoadSources<'_>,
-        output: &mut CellOutput,
-        assets: &mut AssetWorld,
-        persistent_seen: &mut BTreeSet<FormId>,
-    ) -> bool {
-        while let Some(info) = self.records.get(self.next).copied() {
-            self.next += 1;
-
-            let Some(reference) = query::parse_reference(sources.plugin, &info) else {
-                continue;
-            };
-
-            let persistent = reference.flags.is_persistent();
-            let filter = if persistent {
-                ReferenceFilter::Persistent
-            } else {
-                ReferenceFilter::Temporary
-            };
-            let parent = if persistent {
-                self.persistent_root
-            } else {
-                self.root
-            };
-            let spawn = ReferenceSpawn {
-                sources,
-                filter,
-                parent,
-            };
-            let mut ignored = Vec::new();
-            let colliders = if persistent {
-                &mut ignored
-            } else {
-                &mut self.colliders
-            };
-            let counts = spawn_reference(
-                commands,
-                output,
-                assets,
-                &reference,
-                colliders,
-                persistent_seen,
-                spawn,
-            );
-            self.counts.static_references += counts.static_references;
-            self.counts.colliders += counts.colliders;
-
-            return true;
-        }
-
-        false
-    }
-
-    /// Returns whether every record has been visited.
-    pub(super) fn done(&self) -> bool {
-        self.next >= self.records.len()
-    }
-
-    /// Finishes the cell and returns its counts and loaded state.
-    pub(super) fn finish(self) -> (CellCounts, LoadedCell) {
-        let loaded = LoadedCell {
-            root: self.root,
-            colliders: self.colliders,
-            textures: self.textures,
-            terrain_materials: self.terrain_materials,
-            terrain_weights: self.terrain_weights,
-            editor_id: self.editor_id,
-            never_reset: self.never_reset,
-        };
-
-        (self.counts, loaded)
     }
 }
 
@@ -226,7 +83,9 @@ pub(super) fn load_cell(
         assets,
     );
 
-    while pending.spawn_next_reference(commands, sources, output, assets, persistent.seen) {}
+    let mut spawn = SpawnState::new(sources, output, assets, persistent.seen);
+
+    while pending.spawn_next_reference(commands, &mut spawn, None) {}
 
     let (counts, loaded) = pending.finish();
 
@@ -277,21 +136,42 @@ pub(super) fn prepare_cell(
         root,
     );
 
+    build_spawning_cell(root, prepared, records, cell, sources, persistent_root)
+}
+
+/// Builds the incremental spawn state around one prepared cell.
+fn build_spawning_cell(
+    root: Entity,
+    prepared: PreparedTerrain,
+    records: Arc<[RecordInfo]>,
+    cell: &query::LocatedCell,
+    sources: &LoadSources<'_>,
+    persistent_root: Entity,
+) -> (Option<Terrain>, SpawningCell) {
+    let PreparedTerrain {
+        terrain,
+        textures,
+        colliders,
+        materials,
+        weights,
+    } = prepared;
+
     let pending = SpawningCell {
         root,
-        colliders: prepared.colliders,
-        textures: prepared.textures,
-        terrain_materials: prepared.materials,
-        terrain_weights: prepared.weights,
+        colliders,
+        textures,
+        terrain_materials: materials,
+        terrain_weights: weights,
         editor_id: cell.editor_id.clone(),
         never_reset: cell_never_reset(sources, cell),
         records,
         next: 0,
+        deferred: Vec::new(),
         counts: CellCounts::default(),
         persistent_root,
     };
 
-    (prepared.terrain, pending)
+    (terrain, pending)
 }
 
 /// Returns whether the cell's encounter zone vetoes resets.
