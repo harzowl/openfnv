@@ -213,7 +213,7 @@ impl NifContext<'_> {
 }
 
 /// Builds one Bevy mesh from IR geometry.
-fn build_mesh(source: &NifMesh, normal_map: bool) -> (Mesh, Aabb3d) {
+pub(crate) fn build_mesh(source: &NifMesh, normal_map: bool) -> (Mesh, Aabb3d) {
     build_mesh_with_indices(source, source.indices.clone(), normal_map)
 }
 
