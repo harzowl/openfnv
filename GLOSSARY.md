@@ -18,3 +18,6 @@
 - **Density pyramid** — a chain of height fields where each level halves the sample density.
 - **Transition strip** — the boundary mesh that joins a finer and a coarser terrain level.
 - **Screen-space error** — the projected size of a geometric error, used to choose a LOD level.
+- **Object LOD** — a generated lower-detail form of a static object used at distance.
+- **Impostor** — a view-dependent card baked from a mesh, used as the far representation.
+- **Bake** — the one-time generation of LOD assets into the cache.
