@@ -38,13 +38,14 @@ pub use image::{TextureUse, image_from_dds};
 pub use material::{ConvertedMaterial, SurfaceState};
 pub use nif::{
     ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices, mesh_from_indices_with_skirts,
+    mesh_from_indices_with_skirts_and_uv1,
 };
 pub use prepare::{PreparedNif, PreparedTextures, open_nif, prepare_nif};
 pub use spawn::spawn_converted_nif;
 pub use terrain::{
     ConvertedQuadrant, ConvertedTerrain, DEFAULT_LAND_TEXTURE, TerrainAssets, terrain_indices,
 };
-pub use terrain_material::{TerrainExtension, TerrainMaterial};
+pub use terrain_material::{TerrainExtension, TerrainMaterial, TerrainParams};
 
 /// Identifies one cached mesh by the file that owns it and the geometry block.
 ///

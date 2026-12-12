@@ -54,6 +54,7 @@ pub(super) fn add_skirts(mesh: &mut Mesh, depth: f32) {
     append_attribute(mesh, Mesh::ATTRIBUTE_NORMAL, &added);
     level_skirt_normals(mesh, base as usize);
     append_attribute(mesh, Mesh::ATTRIBUTE_UV_0, &added);
+    append_attribute(mesh, Mesh::ATTRIBUTE_UV_1, &added);
     append_attribute(mesh, Mesh::ATTRIBUTE_COLOR, &added);
     append_attribute(mesh, Mesh::ATTRIBUTE_TANGENT, &added);
 

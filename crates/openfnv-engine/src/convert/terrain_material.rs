@@ -4,7 +4,7 @@ use bevy::asset::load_internal_asset;
 use bevy::asset::uuid::Uuid;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension, MaterialPlugin};
 use bevy::prelude::*;
-use bevy::render::render_resource::AsBindGroup;
+use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::{Shader, ShaderRef};
 use core::marker::PhantomData;
 
@@ -72,9 +72,26 @@ pub struct TerrainExtension {
     #[dependency]
     pub weights_high: Option<Handle<Image>>,
 
-    /// Bits for the layer textures this quadrant actually supplies.
+    /// Layer mask and weight-map dimensions.
     #[uniform(116)]
+    pub params: TerrainParams,
+}
+
+/// Uniform terrain parameters shared by the fragment shader.
+#[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
+#[reflect(Default)]
+pub struct TerrainParams {
+    /// Bits for the layer textures this patch supplies.
     pub layer_mask: u32,
+
+    /// Distance between two weight texture samples in UV space.
+    pub weight_span: f32,
+
+    /// Number of weight texture samples along one side.
+    pub weight_samples: f32,
+
+    /// Uniform padding.
+    pub padding: f32,
 }
 
 impl MaterialExtension for TerrainExtension {

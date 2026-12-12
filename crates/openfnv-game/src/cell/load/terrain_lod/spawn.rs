@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use openfnv_engine::{DEFAULT_LAND_TEXTURE, mesh_from_indices, to_bevy};
+use openfnv_engine::{mesh_from_indices_with_skirts_and_uv1, to_bevy};
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::nif::{Color, NifMesh, Vector2, Vector3 as NifVector3};
 use openfnv_formats::terrain::CELL_SIZE;
@@ -32,9 +32,15 @@ pub(crate) fn spawn_generated(
     };
     let nif = cached_mesh(&cached);
     let indices = filtered_terrain(&nif, block.base, request.filter.drawn());
-    let mesh = mesh_from_indices(&nif, indices);
-    let texture = block_texture(&cached, output, source, assets);
-    let material = cache.material(&request.path, texture, &mut assets.materials);
+    let uv1 = block_uv1(&cached, block.level);
+    let mesh = mesh_from_indices_with_skirts_and_uv1(&nif, indices, &uv1, 16.0);
+    let material = cache.terrain_material(
+        &request.path,
+        &cached,
+        source,
+        &mut output.conversion,
+        assets,
+    );
     let origin = NifVector3::new(
         block.base.0 as f32 * CELL_SIZE,
         block.base.1 as f32 * CELL_SIZE,
@@ -69,22 +75,15 @@ pub(crate) fn spawn_generated(
     true
 }
 
-/// Loads a block's texture, falling back to the landscape default.
-fn block_texture(
-    cached: &CachedTerrain,
-    output: &mut CellOutput,
-    source: &AssetSource,
-    assets: &mut AssetWorld,
-) -> Option<Handle<Image>> {
+/// Builds the block-wide weight UVs for one cached block.
+fn block_uv1(cached: &CachedTerrain, level: i32) -> Vec<[f32; 2]> {
+    let block_size = level as f32 * CELL_SIZE;
+
     cached
-        .texture
-        .as_deref()
-        .and_then(|path| output.conversion.texture(path, source, &mut assets.images))
-        .or_else(|| {
-            output
-                .conversion
-                .texture(DEFAULT_LAND_TEXTURE, source, &mut assets.images)
-        })
+        .positions
+        .iter()
+        .map(|position| [position[0] / block_size, position[1] / block_size])
+        .collect()
 }
 
 /// Builds NIF-space geometry from one cached block.
