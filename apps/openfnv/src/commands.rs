@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -341,7 +341,7 @@ fn directory_size(root: &Path) -> Result<(u64, u64)> {
 }
 
 /// Builds the windowed app and runs it until the window closes.
-pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
+pub fn run(config: RuntimeConfig, bench_route: Option<PathBuf>) -> Result<ExitCode> {
     info!(
         data = %config.data_dir.display(),
         game_data = %config.game_data_dir.display(),
@@ -391,6 +391,12 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     });
 
     crate::startup::add_loading_systems(&mut app);
+
+    if let Some(path) = bench_route {
+        app.add_plugins(crate::bench::BenchPlugin {
+            route: crate::bench::load(&path)?,
+        });
+    }
 
     Ok(exit_code(app.run()))
 }
