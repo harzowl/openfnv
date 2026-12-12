@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Becomes Accepted on merge.
+Accepted.
 
 ## Context
 
