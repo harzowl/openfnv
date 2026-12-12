@@ -241,6 +241,28 @@ pub fn mesh_from_indices_with_skirts(source: &NifMesh, indices: Vec<u32>, depth:
     mesh
 }
 
+/// Builds a Bevy mesh with a filtered triangle list, a second UV set, and skirts.
+///
+/// Generated terrain uses the second UV channel for its block-wide landscape
+/// weight map, which NIF geometry does not normally carry.
+#[must_use]
+pub fn mesh_from_indices_with_skirts_and_uv1(
+    source: &NifMesh,
+    indices: Vec<u32>,
+    uv1: &[[f32; 2]],
+    depth: f32,
+) -> Mesh {
+    let (mut mesh, _bounds) = build_mesh_with_indices(source, indices, false);
+
+    if uv1.len() == source.positions.len() {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, uv1.to_vec());
+    }
+
+    super::skirt::add_skirts(&mut mesh, depth);
+
+    mesh
+}
+
 /// Builds one Bevy mesh from IR geometry and an index subset.
 fn build_mesh_with_indices(
     source: &NifMesh,

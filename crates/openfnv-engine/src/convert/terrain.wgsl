@@ -21,6 +21,9 @@
 
 struct TerrainParams {
     layer_mask: u32,
+    weight_span: f32,
+    weight_samples: f32,
+    padding: f32,
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(100) var layer0: texture_2d<f32>;
@@ -41,11 +44,6 @@ struct TerrainParams {
 @group(#{MATERIAL_BIND_GROUP}) @binding(115) var weights_high_sampler: sampler;
 @group(#{MATERIAL_BIND_GROUP}) @binding(116) var<uniform> terrain: TerrainParams;
 
-// One quadrant has 17 samples per axis; the second UV runs from 0 to 1 at the
-// outer sample, so a sample lands on its texel centre.
-const WEIGHT_SAMPLE_COUNT: f32 = 17.0;
-const WEIGHT_SPAN: f32 = 16.0;
-
 @fragment
 fn fragment(
     in: VertexOutput,
@@ -64,8 +62,8 @@ fn fragment(
     // The mask is uniform per material, so these branches keep the implicit
     // derivatives needed for mipmaps and anisotropic filtering.
     if (terrain.layer_mask != 0u) {
-        let weight_uv = in.uv_b * (WEIGHT_SPAN / WEIGHT_SAMPLE_COUNT)
-            + vec2<f32>(0.5 / WEIGHT_SAMPLE_COUNT);
+        let weight_uv = in.uv_b * (terrain.weight_span / terrain.weight_samples)
+            + vec2<f32>(0.5 / terrain.weight_samples);
 
         if ((terrain.layer_mask & 0x0Fu) != 0u) {
             let low = textureSample(weights_low, weights_low_sampler, weight_uv);

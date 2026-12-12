@@ -260,50 +260,39 @@ fn generate_block(
     cache: &mut TerrainLodCache,
     block: &TerrainBlock,
 ) -> bool {
-    let mut cells = Vec::with_capacity(16);
+    let side = block.level + 1;
+    let mut cells = Vec::with_capacity((side * side) as usize);
     let mut collector = TerrainCollector {
         cell_records: records,
         landscape_textures: textures,
-        lod_cache: cache,
-        colors: HashMap::new(),
+        paths: HashMap::new(),
         texture: None,
     };
 
-    for cell_y in 0..4 {
-        for cell_x in 0..4 {
+    for cell_y in 0..side {
+        for cell_x in 0..side {
             let coord = CellCoord::new(block.base.0 + cell_x, block.base.1 + cell_y);
             cells.push(collector.find(sources, index, coord));
         }
     }
 
-    let TerrainCollector {
-        lod_cache: cache,
-        colors,
-        texture,
-        ..
-    } = collector;
+    let TerrainCollector { paths, texture, .. } = collector;
     let default_height = worldspace
         .and_then(|worldspace| worldspace.default_land_height)
         .unwrap_or(DEFAULT_LAND_HEIGHT);
     let texture = texture.or_else(|| Some(DEFAULT_LAND_TEXTURE.to_string()));
-    let base_average = texture
-        .as_deref()
-        .and_then(|path| cache.average_color(path, sources.source))
-        .unwrap_or([1.0; 3]);
-
     let input = BlockInput {
         level: block.level,
         cells: &cells,
-        colors: &colors,
         default_height,
-        texture,
-        base_average,
+        paths: &paths,
+        fallback_texture: texture,
     };
 
     generate_and_store(cache, block, &input)
 }
 
-/// Collects cells and layer colours for one block.
+/// Collects cells and landscape layer paths for one block.
 struct TerrainCollector<'a> {
     /// Parsed cell records.
     cell_records: &'a mut CellRecordCache,
@@ -311,11 +300,8 @@ struct TerrainCollector<'a> {
     /// Resolved landscape textures.
     landscape_textures: &'a mut LandscapeTextures,
 
-    /// Generated terrain cache.
-    lod_cache: &'a mut TerrainLodCache,
-
-    /// Linear mean colour for each layer.
-    colors: HashMap<FormId, [f32; 3]>,
+    /// Resolved path for every layer texture.
+    paths: HashMap<FormId, String>,
 
     /// First base texture found in the block.
     texture: Option<String>,
@@ -355,9 +341,7 @@ impl TerrainCollector<'_> {
                     continue;
                 };
 
-                if let Some(color) = self.lod_cache.average_color(&path, sources.source) {
-                    self.colors.insert(layer.texture, color);
-                }
+                self.paths.insert(layer.texture, path);
             }
         }
 

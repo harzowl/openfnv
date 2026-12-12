@@ -11,7 +11,7 @@ use openfnv_formats::terrain::{
 
 use super::bevy_prelude::*;
 use super::image::TextureUse;
-use super::terrain_material::{TerrainExtension, TerrainMaterial};
+use super::terrain_material::{TerrainExtension, TerrainMaterial, TerrainParams};
 use super::{AssetConversion, LandscapeTextures, bounds_from_positions, to_bevy};
 
 /// Number of times one landscape texture repeats across a cell edge.
@@ -159,6 +159,12 @@ impl TerrainContext<'_> {
             .collect();
 
         let layer_mask = (1u32 << layers.len().min(6) as u32) - 1;
+        let params = TerrainParams {
+            layer_mask,
+            weight_span: QUADRANT_STRIDE as f32,
+            weight_samples: QUADRANT_SAMPLE_SIDE as f32,
+            padding: 0.0,
+        };
         let extension = TerrainExtension {
             layer0: layer_textures.first().cloned().flatten(),
             layer1: layer_textures.get(1).cloned().flatten(),
@@ -168,7 +174,7 @@ impl TerrainContext<'_> {
             layer5: layer_textures.get(5).cloned().flatten(),
             weights_low: Some(weights_low.clone()),
             weights_high: Some(weights_high.clone()),
-            layer_mask,
+            params,
         };
 
         let material = self.materials.add(TerrainMaterial {

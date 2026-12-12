@@ -11,10 +11,13 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
-use openfnv_formats::asset::{AssetPath, AssetSource};
-use openfnv_formats::dds::DdsImage;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use openfnv_engine::{AssetConversion, TerrainExtension, TerrainMaterial, TerrainParams};
 use serde::{Deserialize, Serialize};
+
+use super::assets::AssetWorld;
 
 use generate::{BlockInput, generate_block};
 
@@ -25,7 +28,7 @@ const MAGIC: &[u8; 8] = b"OFNVTLOD";
 const FORMAT_VERSION: u32 = 1;
 
 /// Mesh generator version.
-const GENERATOR_VERSION: u32 = 3;
+const GENERATOR_VERSION: u32 = 6;
 
 /// Header length: magic, format version, generator version.
 const HEADER_LEN: usize = 16;
@@ -63,6 +66,21 @@ pub(crate) struct CachedTerrain {
 
     /// Base landscape texture path, when one could be resolved.
     pub(super) texture: Option<String>,
+
+    /// Alpha landscape layer paths, in weight-map channel order.
+    pub(super) layers: Vec<String>,
+
+    /// Layer weights 0 to 3 in RGBA, one texel per 128 units.
+    pub(super) weights_low: Vec<u8>,
+
+    /// Layer weights 4 and 5 in RG and BA, one texel per 128 units.
+    pub(super) weights_high: Vec<u8>,
+
+    /// Weight-map samples along one side.
+    pub(super) weight_side: u32,
+
+    /// Bits for the supplied alpha layers.
+    pub(super) layer_mask: u32,
 }
 
 /// Whether the terrain LOD cache needed for the initial view is ready.
@@ -81,11 +99,8 @@ pub struct TerrainLodCache {
     /// Plugin-set hash used in the cache key.
     plugin_hash: String,
 
-    /// Materials keyed by block.
-    materials: std::collections::HashMap<String, Handle<StandardMaterial>>,
-
-    /// Linear mean colour keyed by texture path.
-    colors: std::collections::HashMap<String, [f32; 3]>,
+    /// Terrain materials keyed by block.
+    materials: std::collections::HashMap<String, Handle<TerrainMaterial>>,
 }
 
 impl TerrainLodCache {
@@ -96,7 +111,6 @@ impl TerrainLodCache {
             root,
             plugin_hash,
             materials: std::collections::HashMap::new(),
-            colors: std::collections::HashMap::new(),
         }
     }
 
@@ -155,43 +169,63 @@ impl TerrainLodCache {
         fs::rename(temporary, path)
     }
 
-    /// Returns a texture's linear mean colour, decoding it on first use.
-    pub(crate) fn average_color(&mut self, path: &str, source: &AssetSource) -> Option<[f32; 3]> {
-        if let Some(color) = self.colors.get(path) {
-            return Some(*color);
-        }
-
-        let asset = AssetPath::texture(path).ok()?;
-        let bytes = source.open(&asset).ok().flatten()?;
-        let image = DdsImage::parse(&bytes).ok()?;
-        let [red, green, blue] = image.color_mean()?;
-        let color = [
-            srgb_to_linear(red),
-            srgb_to_linear(green),
-            srgb_to_linear(blue),
-        ];
-
-        self.colors.insert(path.to_string(), color);
-
-        Some(color)
-    }
-
-    /// Returns a cached material for one block, creating it on first use.
-    pub(crate) fn material(
+    /// Returns a blended terrain material for one block.
+    pub(crate) fn terrain_material(
         &mut self,
         key: &str,
-        texture: Option<Handle<Image>>,
-        materials: &mut Assets<StandardMaterial>,
-    ) -> Handle<StandardMaterial> {
+        cached: &CachedTerrain,
+        source: &openfnv_formats::asset::AssetSource,
+        conversion: &mut AssetConversion,
+        assets: &mut AssetWorld,
+    ) -> Handle<TerrainMaterial> {
         if let Some(handle) = self.materials.get(key) {
             return handle.clone();
         }
 
-        let handle = materials.add(StandardMaterial {
-            base_color_texture: texture,
-            metallic: 0.0,
-            perceptual_roughness: 1.0,
-            ..default()
+        let base_texture = cached
+            .texture
+            .as_deref()
+            .and_then(|path| conversion.texture(path, source, &mut assets.images));
+        let layer_images: Vec<Option<Handle<Image>>> = cached
+            .layers
+            .iter()
+            .map(|path| conversion.texture(path, source, &mut assets.images))
+            .collect();
+        let side = cached.weight_side;
+        let weights_low = assets.images.add(weight_image(&cached.weights_low, side));
+        let weights_high = assets.images.add(weight_image(&cached.weights_high, side));
+        let mut layer_mask = 0u32;
+
+        for (slot, image) in layer_images.iter().enumerate() {
+            if image.is_some() {
+                layer_mask |= 1 << slot;
+            }
+        }
+
+        let extension = TerrainExtension {
+            layer0: layer_images.first().cloned().flatten(),
+            layer1: layer_images.get(1).cloned().flatten(),
+            layer2: layer_images.get(2).cloned().flatten(),
+            layer3: layer_images.get(3).cloned().flatten(),
+            layer4: layer_images.get(4).cloned().flatten(),
+            layer5: layer_images.get(5).cloned().flatten(),
+            weights_low: Some(weights_low),
+            weights_high: Some(weights_high),
+            params: TerrainParams {
+                layer_mask: cached.layer_mask & layer_mask,
+                weight_span: side.saturating_sub(1) as f32,
+                weight_samples: side as f32,
+                padding: 0.0,
+            },
+        };
+        let handle = assets.terrain_materials.add(TerrainMaterial {
+            base: StandardMaterial {
+                base_color_texture: base_texture,
+                metallic: 0.0,
+                perceptual_roughness: 1.0,
+                ..default()
+            },
+            extension,
         });
 
         self.materials.insert(key.to_string(), handle.clone());
@@ -258,13 +292,19 @@ fn header_ok(bytes: &[u8]) -> bool {
     format == FORMAT_VERSION && generator == GENERATOR_VERSION
 }
 
-/// Converts one sRGB channel to linear.
-fn srgb_to_linear(value: f32) -> f32 {
-    if value <= 0.04045 {
-        value / 12.92
-    } else {
-        ((value + 0.055) / 1.055).powf(2.4)
-    }
+/// Builds one square weight image.
+fn weight_image(data: &[u8], side: u32) -> Image {
+    Image::new(
+        Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data.to_vec(),
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::default(),
+    )
 }
 
 /// Keeps a plugin or world name safe for one path component.
@@ -313,6 +353,11 @@ mod tests {
             colors: vec![[1.0, 1.0, 1.0, 1.0]],
             indices: vec![0],
             texture: Some("textures\\landscape\\test.dds".into()),
+            layers: Vec::new(),
+            weights_low: vec![0; 4],
+            weights_high: vec![0; 4],
+            weight_side: 1,
+            layer_mask: 0,
         };
 
         assert!(!cache.has_block(&block));
