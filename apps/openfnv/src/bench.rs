@@ -12,7 +12,7 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, PrimaryWindow};
 use openfnv_engine::OpenFnvDataDirectory;
-use openfnv_game::{Player, PlayerSet, WorldReady, forward_from_look};
+use openfnv_game::{Player, PlayerSet, WorldReady};
 use serde::Deserialize;
 
 /// One scripted camera route.
@@ -45,6 +45,10 @@ pub struct BenchRoute {
     /// Whether to present with vsync.
     #[serde(default)]
     pub vsync: bool,
+
+    /// Height above the spawn, in game units.
+    #[serde(default = "default_altitude")]
+    pub altitude: f32,
 }
 
 /// One flight segment.
@@ -90,6 +94,10 @@ fn default_width() -> u32 {
 
 fn default_height() -> u32 {
     1440
+}
+
+fn default_altitude() -> f32 {
+    1000.0
 }
 
 /// Loads a route from a JSON file.
@@ -164,6 +172,8 @@ struct BenchState {
     shot: usize,
     running: bool,
     finished: bool,
+    origin: Option<Vec3>,
+    altitude: f32,
 }
 
 impl BenchState {
@@ -180,6 +190,8 @@ impl BenchState {
             shot: 0,
             running: false,
             finished: false,
+            origin: None,
+            altitude: route.altitude,
         }
     }
 }
@@ -273,6 +285,11 @@ fn advance_route(
         return;
     };
 
+    if state.origin.is_none() {
+        state.origin = Some(player.position);
+        player.position.y += state.altitude;
+    }
+
     let forward = move_player(&mut player, segment, delta);
 
     player.position += forward * segment.speed * delta + Vec3::Y * segment.climb * delta;
@@ -289,7 +306,9 @@ fn move_player(player: &mut Player, segment: &Segment, delta: f32) -> Vec3 {
         .rem_euclid(std::f32::consts::TAU);
     player.pitch = segment.pitch_degrees.to_radians();
 
-    forward_from_look(player.yaw, player.pitch)
+    let (sin_yaw, cos_yaw) = player.yaw.sin_cos();
+
+    Vec3::new(-sin_yaw, 0.0, -cos_yaw)
 }
 
 fn emit_shots(context: &mut BenchContext, state: &mut BenchState) {
