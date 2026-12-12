@@ -23,7 +23,7 @@ const MAGIC: &[u8; 8] = b"OFNVTLOD";
 const FORMAT_VERSION: u32 = 1;
 
 /// Mesh generator version.
-const GENERATOR_VERSION: u32 = 1;
+const GENERATOR_VERSION: u32 = 2;
 
 /// Header length: magic, format version, generator version.
 const HEADER_LEN: usize = 16;

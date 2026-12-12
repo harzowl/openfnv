@@ -22,7 +22,7 @@ use super::{AssetConversion, LandscapeTextures, bounds_from_positions, to_bevy};
 const LANDSCAPE_TILES_PER_CELL: f32 = 16.0;
 
 /// Texture used when a quadrant has no base layer or a cell has no `LAND`.
-const DEFAULT_LAND_TEXTURE: &str = "textures\\landscape\\DirtWasteland01.dds";
+pub const DEFAULT_LAND_TEXTURE: &str = "textures\\landscape\\DirtWasteland01.dds";
 
 /// Triangle count per quadrant square.
 const SQUARE_INDICES: usize = 6;
