@@ -22,8 +22,8 @@ use super::ring::ring_distance;
 use super::{AssetWorld, CellInput, CellOutput, LoadSources, LoadWorld};
 use crate::Player;
 
-/// Main-thread time allowed for incremental cell spawning per frame.
-const SPAWN_BUDGET: Duration = Duration::from_micros(500);
+/// Most references to queue for spawn in one frame.
+const SPAWN_PER_FRAME: usize = 4;
 
 pub(super) use super::state::CellRingState;
 

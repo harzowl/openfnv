@@ -103,7 +103,7 @@ fn detach_cell(
                 assets.images.remove(image.id());
             }
 
-            commands.entity(cell.root).despawn();
+            crate::cell::load::fade::vacate(commands, cell.root);
         }
         (Retire::Fade { coord }, _) => {
             commands.entity(cell.root).insert(CellLeaving {

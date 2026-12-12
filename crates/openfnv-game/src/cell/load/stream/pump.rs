@@ -1,7 +1,5 @@
 //! Pending-cell pump.
 
-use std::time::Instant;
-
 use bevy::prelude::*;
 use openfnv_formats::esm::Worldspace;
 
@@ -11,7 +9,8 @@ use super::super::prefetch::ModelPrefetch;
 use super::super::{LoadSources, load_world_persistent};
 use super::CellCoord;
 use super::{
-    CellRingState, LoadWorld, SPAWN_BUDGET, finish_pending_cell, nearest_pending, persistent_root,
+    CellRingState, LoadWorld, SPAWN_PER_FRAME, finish_pending_cell, nearest_pending,
+    persistent_root,
 };
 
 pub(super) fn pump_pending(
@@ -23,11 +22,9 @@ pub(super) fn pump_pending(
     prefetch: &ModelPrefetch,
 ) {
     let persistent_root = persistent_root(commands, state);
-    let started = Instant::now();
-    let _span = tracing::info_span!("pump_pending").entered();
-    let mut finished = false;
+    let (mut finished, mut spawned) = (false, 0);
 
-    while started.elapsed() < SPAWN_BUDGET {
+    while spawned < SPAWN_PER_FRAME {
         let Some(coord) = nearest_pending(state) else {
             break;
         };
@@ -35,6 +32,11 @@ pub(super) fn pump_pending(
         let Some(pending) = state.pending.remove(&coord) else {
             break;
         };
+
+        if matches!(pending, PendingCell::Waiting { .. }) {
+            spawned = SPAWN_PER_FRAME;
+        }
+
         let mut cell = pending_cell(
             commands,
             sources,
@@ -52,6 +54,7 @@ pub(super) fn pump_pending(
             &mut state.persistent,
         );
         let worked = cell.spawn_next_reference(commands, &mut spawn, Some(prefetch));
+        spawned += usize::from(worked);
 
         if !advance(commands, state, coord, cell, worked, &mut finished) {
             break;
