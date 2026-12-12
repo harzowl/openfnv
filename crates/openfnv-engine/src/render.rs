@@ -69,6 +69,15 @@ const SHADOW_CASCADES: usize = 4;
 /// Edge length of one shadow cascade map, in texels.
 const SHADOW_MAP_SIZE: usize = 1024;
 
+/// Most render asset bytes uploaded to the GPU each frame.
+///
+/// The initial ring uploads its terrain meshes, NIF meshes, and landscape
+/// textures during the first frames. A small cap leaves the spawn cell's
+/// terrain queued behind the startup LOD and object assets, and the near
+/// ground then has no full-detail geometry on screen. This cap still smooths
+/// streaming bursts while letting the spawn cell through.
+const RENDER_ASSET_UPLOAD_BYTES: usize = 64 * 1024 * 1024;
+
 /// Sun rotation as XYZ Euler angles, in degrees.
 const SUN_EULER_DEGREES: Vec3 = Vec3::new(-42.0, -23.0, 0.0);
 
@@ -226,7 +235,7 @@ impl Plugin for RenderShellPlugin {
             .add_plugins(FrameTimeDiagnosticsPlugin::default())
             .insert_resource(ClearColor(SKY_COLOR))
             .insert_resource(bevy::render::render_asset::RenderAssetBytesPerFrame::new(
-                8 * 1024 * 1024,
+                RENDER_ASSET_UPLOAD_BYTES,
             ))
             .insert_resource(DirectionalLightShadowMap {
                 size: SHADOW_MAP_SIZE,
