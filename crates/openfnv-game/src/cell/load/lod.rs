@@ -31,7 +31,7 @@ const LOD_LEVEL: u32 = 4;
 pub(super) const LOD_Z_OFFSET: f32 = -8.0;
 
 /// Most LOD chunks to queue for spawn in one frame.
-const SPAWN_PER_FRAME: usize = 4;
+const SPAWN_PER_FRAME: usize = 1;
 pub(super) const LOD_FADE_SECONDS: f32 = 1.0;
 pub(super) const LOD_FADE_WAIT: f32 = 0.2;
 

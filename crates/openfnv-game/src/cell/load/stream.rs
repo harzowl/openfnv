@@ -23,7 +23,7 @@ use super::{AssetWorld, CellInput, CellOutput, LoadSources, LoadWorld};
 use crate::Player;
 
 /// Most references to queue for spawn in one frame.
-const SPAWN_PER_FRAME: usize = 4;
+const SPAWN_PER_FRAME: usize = 1;
 
 pub(super) use super::state::CellRingState;
 
