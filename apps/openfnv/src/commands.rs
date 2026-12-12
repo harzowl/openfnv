@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use bevy::app::AppExit;
-use bevy::prelude::{IntoScheduleConfigs, PreStartup, Update};
 use openfnv_formats::asset::{AssetPath, AssetSource};
 use openfnv_formats::dds::DdsImage;
 use openfnv_formats::nif::NifFile;
@@ -12,7 +11,6 @@ use tracing::info;
 
 use crate::bootstrap;
 use crate::config::{ConfigSource, RuntimeConfig};
-use crate::startup::{hide_loading_screen_when_ready, spawn_loading_screen};
 
 /// Checks the resolved directories and prints what it found.
 pub fn doctor(config: RuntimeConfig, full: bool) -> Result<ExitCode> {
@@ -390,13 +388,9 @@ pub fn run(config: RuntimeConfig) -> Result<ExitCode> {
     })
     .insert_resource(openfnv_engine::AssetSourceResource {
         source: Arc::clone(&data.source),
-    })
-    .init_resource::<crate::startup::LoadingSettle>()
-    .add_systems(
-        PreStartup,
-        spawn_loading_screen.before(openfnv_game::InitialLoad),
-    )
-    .add_systems(Update, hide_loading_screen_when_ready);
+    });
+
+    crate::startup::add_loading_systems(&mut app);
 
     Ok(exit_code(app.run()))
 }
