@@ -327,8 +327,13 @@ impl<'a> RecordData<'a> {
 
 fn cell_grid(field: &RawSubrecord<'_>) -> Result<CellGrid> {
     // Shipped cells can store the grid words without the optional quadrant word.
+    // Only the low four bits are quadrant flags; anything else means the field
+    // layout is not the expected 12-byte form, so treat it as no flags rather
+    // than hiding random quadrants.
     let hidden_quadrants = if field.data.len() >= 12 {
-        field.u32_at(8)?
+        let flags = field.u32_at(8)?;
+
+        if flags & !0xF == 0 { flags } else { 0 }
     } else {
         0
     };
