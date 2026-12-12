@@ -66,19 +66,20 @@ pub(super) struct LodRequest {
 
 impl LodRequest {
     /// Orders replacements first, then by distance, with terrain before objects.
-    pub(super) fn order(&self, center: CellCoord) -> (u8, i64, u8) {
+    pub(super) fn order(&self, center: CellCoord) -> (i64, u8, u8) {
         let (x, y) = self.filter.base();
         let kind = match self.filter.kind {
             LodKind::Terrain => 0,
             LodKind::Object => 1,
         };
-        // A replacement is already covered by an older chunk, so spawning it
-        // first stops the old chunk overlapping newer full-detail geometry.
+        // Nearest first is the player-visible order. A replacement still wins
+        // against a new chunk at the same distance, so an old chunk is never
+        // left overlapping newer full-detail geometry.
         let replacement = u8::from(self.replace.is_none());
 
         (
-            replacement,
             ring_distance(CellCoord::new(x, y), center),
+            replacement,
             kind,
         )
     }
