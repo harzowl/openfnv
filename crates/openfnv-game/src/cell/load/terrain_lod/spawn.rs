@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use openfnv_engine::{mesh_from_indices, to_bevy};
+use openfnv_engine::{DEFAULT_LAND_TEXTURE, mesh_from_indices, to_bevy};
 use openfnv_formats::asset::AssetSource;
 use openfnv_formats::nif::{Color, NifMesh, Vector2, Vector3 as NifVector3};
 use openfnv_formats::terrain::CELL_SIZE;
@@ -33,10 +33,7 @@ pub(crate) fn spawn_generated(
     let nif = cached_mesh(&cached);
     let indices = filtered_terrain(&nif, block.base, request.filter.drawn());
     let mesh = mesh_from_indices(&nif, indices);
-    let texture = cached
-        .texture
-        .as_deref()
-        .and_then(|path| output.conversion.texture(path, source, &mut assets.images));
+    let texture = block_texture(&cached, output, source, assets);
     let material = cache.material(&request.path, texture, &mut assets.materials);
     let origin = NifVector3::new(
         block.base.0 as f32 * CELL_SIZE,
@@ -70,6 +67,24 @@ pub(crate) fn spawn_generated(
     ));
 
     true
+}
+
+/// Loads a block's texture, falling back to the landscape default.
+fn block_texture(
+    cached: &CachedTerrain,
+    output: &mut CellOutput,
+    source: &AssetSource,
+    assets: &mut AssetWorld,
+) -> Option<Handle<Image>> {
+    cached
+        .texture
+        .as_deref()
+        .and_then(|path| output.conversion.texture(path, source, &mut assets.images))
+        .or_else(|| {
+            output
+                .conversion
+                .texture(DEFAULT_LAND_TEXTURE, source, &mut assets.images)
+        })
 }
 
 /// Builds NIF-space geometry from one cached block.

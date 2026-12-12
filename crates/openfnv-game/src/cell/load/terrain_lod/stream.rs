@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
+use openfnv_engine::DEFAULT_LAND_TEXTURE;
 use openfnv_formats::esm::{Record, Worldspace};
 use openfnv_formats::terrain::Terrain;
 
@@ -143,7 +144,13 @@ fn generate_block(
         .and_then(|worldspace| worldspace.default_land_height)
         .unwrap_or(DEFAULT_LAND_HEIGHT);
 
-    generate_and_store(cache, block, &cells, default_height, texture)
+    generate_and_store(
+        cache,
+        block,
+        &cells,
+        default_height,
+        texture.or_else(|| Some(DEFAULT_LAND_TEXTURE.to_string())),
+    )
 }
 
 /// Loads one cell's terrain and records its base texture.
