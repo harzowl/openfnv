@@ -39,14 +39,19 @@ impl Default for AlphaState {
 
 impl AlphaState {
     /// Classifies the state for the renderer.
+    ///
+    /// Alpha test takes priority when both it and blending are set. Foliage
+    /// and cloth (bushes, cacti, tents) carry both flags; drawing them as
+    /// blended materials disables depth writes, so their back faces bleed
+    /// through the front. The alpha test keeps the depth buffer correct.
     #[must_use]
     pub const fn mode(self) -> AlphaMode {
-        if self.blending {
-            AlphaMode::Blend
-        } else if self.alpha_test {
+        if self.alpha_test {
             AlphaMode::Mask {
                 threshold: self.threshold,
             }
+        } else if self.blending {
+            AlphaMode::Blend
         } else {
             AlphaMode::Opaque
         }
@@ -293,4 +298,26 @@ pub enum ShadeMode {
     /// Interpolated vertex normals.
     #[default]
     Smooth,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alpha_test_wins_over_blending_for_depth_writes() {
+        let both = AlphaState {
+            blending: true,
+            alpha_test: true,
+            threshold: 128,
+            ..AlphaState::default()
+        };
+        let blend_only = AlphaState {
+            blending: true,
+            ..AlphaState::default()
+        };
+
+        assert_eq!(both.mode(), AlphaMode::Mask { threshold: 128 },);
+        assert_eq!(blend_only.mode(), AlphaMode::Blend);
+    }
 }

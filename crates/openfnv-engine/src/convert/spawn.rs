@@ -1,5 +1,6 @@
 //! Spawning converted NIF trees as Bevy entities.
 
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
 use super::{ConvertedEntity, ConvertedNif};
@@ -41,6 +42,10 @@ fn spawn_entity(
             Mesh3d(mesh.mesh.clone()),
             MeshMaterial3d(mesh.material.handle.clone()),
         ));
+
+        if !mesh.material.surface.casts_shadow() {
+            entity.insert(NotShadowCaster);
+        }
     }
 
     if let Some(parent) = parent {
@@ -59,6 +64,7 @@ fn spawn_entity(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::convert::{ConvertedMaterial, ConvertedMesh, SurfaceState};
     use bevy::ecs::world::CommandQueue;
 
     fn node(name: &str, translation: Vec3, children: Vec<ConvertedEntity>) -> ConvertedEntity {
@@ -68,6 +74,58 @@ mod tests {
             mesh: None,
             children,
         }
+    }
+
+    fn shaped(surface: SurfaceState) -> ConvertedEntity {
+        ConvertedEntity {
+            name: "shape".to_string(),
+            transform: Transform::default(),
+            mesh: Some(ConvertedMesh {
+                mesh: Handle::default(),
+                material: ConvertedMaterial {
+                    handle: Handle::default(),
+                    surface,
+                },
+                bounds: bevy::math::bounding::Aabb3d::new(Vec3::ZERO, Vec3::ONE),
+            }),
+            children: Vec::new(),
+        }
+    }
+
+    fn spawn_into(world: &mut World, entity: ConvertedEntity) -> Entity {
+        let scene = ConvertedNif {
+            roots: vec![entity],
+        };
+        let mut queue = CommandQueue::default();
+        let roots = {
+            let mut commands = Commands::new(&mut queue, world);
+            spawn_converted_nif(&mut commands, &scene, Transform::IDENTITY)
+        };
+        queue.apply(world);
+
+        roots[0]
+    }
+
+    #[test]
+    fn blended_shapes_are_not_shadow_casters() {
+        let mut world = World::new();
+        let root = spawn_into(
+            &mut world,
+            shaped(SurfaceState {
+                alpha_mode: AlphaMode::Blend,
+                ..default()
+            }),
+        );
+
+        assert!(world.get::<NotShadowCaster>(root).is_some());
+    }
+
+    #[test]
+    fn opaque_shapes_keep_casting_shadows() {
+        let mut world = World::new();
+        let root = spawn_into(&mut world, shaped(SurfaceState::default()));
+
+        assert!(world.get::<NotShadowCaster>(root).is_none());
     }
 
     #[test]
