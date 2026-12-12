@@ -107,6 +107,21 @@ impl DdsImage {
             .collect()
     }
 
+    /// Returns the mean RGB across the smallest mip level, in `0..=1`.
+    ///
+    /// The smallest level averages the whole image, so this is a cheap
+    /// estimate of a layer's macro colour.
+    #[must_use]
+    pub fn color_mean(&self) -> Option<[f32; 3]> {
+        let decoded = self.smallest_level()?;
+
+        Some([
+            mean_channel(&decoded, 0)?,
+            mean_channel(&decoded, 1)?,
+            mean_channel(&decoded, 2)?,
+        ])
+    }
+
     /// Returns the mean alpha across the smallest mip level, in `0..=1`.
     ///
     /// The smallest level averages the whole image, so this is a cheap
@@ -118,20 +133,31 @@ impl DdsImage {
             return None;
         }
 
-        let level = self.levels.last()?;
-        let decoded = decode_level(self.format, self.has_alpha, level);
-        let count = decoded.len() / 4;
-
-        if count == 0 {
-            return None;
-        }
-
-        let sum: u64 = decoded
-            .chunks_exact(4)
-            .map(|pixel| u64::from(pixel[3]))
-            .sum();
-        Some(sum as f32 / (count as f32 * 255.0))
+        mean_channel(&self.smallest_level()?, 3)
     }
+
+    /// Decodes the smallest mip level to RGBA8.
+    fn smallest_level(&self) -> Option<Vec<u8>> {
+        let level = self.levels.last()?;
+
+        Some(decode_level(self.format, self.has_alpha, level))
+    }
+}
+
+/// Returns one channel's mean across decoded RGBA8 pixels.
+fn mean_channel(decoded: &[u8], channel: usize) -> Option<f32> {
+    let count = decoded.len() / 4;
+
+    if count == 0 {
+        return None;
+    }
+
+    let sum: u64 = decoded
+        .chunks_exact(4)
+        .map(|pixel| u64::from(pixel[channel]))
+        .sum();
+
+    Some(sum as f32 / (count as f32 * 255.0))
 }
 
 /// Slices the payload into one entry per mip level.

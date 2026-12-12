@@ -12,9 +12,11 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
+use openfnv_formats::asset::{AssetPath, AssetSource};
+use openfnv_formats::dds::DdsImage;
 use serde::{Deserialize, Serialize};
 
-use generate::generate_block;
+use generate::{BlockInput, generate_block};
 
 /// Cache file magic.
 const MAGIC: &[u8; 8] = b"OFNVTLOD";
@@ -23,7 +25,7 @@ const MAGIC: &[u8; 8] = b"OFNVTLOD";
 const FORMAT_VERSION: u32 = 1;
 
 /// Mesh generator version.
-const GENERATOR_VERSION: u32 = 2;
+const GENERATOR_VERSION: u32 = 3;
 
 /// Header length: magic, format version, generator version.
 const HEADER_LEN: usize = 16;
@@ -81,6 +83,9 @@ pub struct TerrainLodCache {
 
     /// Materials keyed by block.
     materials: std::collections::HashMap<String, Handle<StandardMaterial>>,
+
+    /// Linear mean colour keyed by texture path.
+    colors: std::collections::HashMap<String, [f32; 3]>,
 }
 
 impl TerrainLodCache {
@@ -91,6 +96,7 @@ impl TerrainLodCache {
             root,
             plugin_hash,
             materials: std::collections::HashMap::new(),
+            colors: std::collections::HashMap::new(),
         }
     }
 
@@ -149,6 +155,27 @@ impl TerrainLodCache {
         fs::rename(temporary, path)
     }
 
+    /// Returns a texture's linear mean colour, decoding it on first use.
+    pub(crate) fn average_color(&mut self, path: &str, source: &AssetSource) -> Option<[f32; 3]> {
+        if let Some(color) = self.colors.get(path) {
+            return Some(*color);
+        }
+
+        let asset = AssetPath::texture(path).ok()?;
+        let bytes = source.open(&asset).ok().flatten()?;
+        let image = DdsImage::parse(&bytes).ok()?;
+        let [red, green, blue] = image.color_mean()?;
+        let color = [
+            srgb_to_linear(red),
+            srgb_to_linear(green),
+            srgb_to_linear(blue),
+        ];
+
+        self.colors.insert(path.to_string(), color);
+
+        Some(color)
+    }
+
     /// Returns a cached material for one block, creating it on first use.
     pub(crate) fn material(
         &mut self,
@@ -188,11 +215,9 @@ impl TerrainLodCache {
 pub(super) fn generate_and_store(
     cache: &TerrainLodCache,
     block: &TerrainBlock,
-    cells: &[Option<openfnv_formats::terrain::Terrain>],
-    default_height: f32,
-    texture: Option<String>,
+    input: &BlockInput<'_>,
 ) -> bool {
-    let Some(mesh) = generate_block(block.level, cells, default_height, texture) else {
+    let Some(mesh) = generate_block(input) else {
         return false;
     };
 
@@ -231,6 +256,15 @@ fn header_ok(bytes: &[u8]) -> bool {
     let generator = u32::from_le_bytes(bytes[12..16].try_into().unwrap_or([0; 4]));
 
     format == FORMAT_VERSION && generator == GENERATOR_VERSION
+}
+
+/// Converts one sRGB channel to linear.
+fn srgb_to_linear(value: f32) -> f32 {
+    if value <= 0.04045 {
+        value / 12.92
+    } else {
+        ((value + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Keeps a plugin or world name safe for one path component.
