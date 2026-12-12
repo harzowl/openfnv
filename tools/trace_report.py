@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 DEFAULT_FRAME_THRESHOLD_MS = 50.0
-MAIN_SCHEDULE = "schedule: name=Main"
+FRAME_SPANS = ("main app", "schedule: name=Main")
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--frames",
         action="store_true",
-        help="only show main-schedule frame stalls",
+        help="only show main-app frame stalls",
     )
     parser.add_argument(
         "--frame-threshold-ms",
@@ -170,7 +170,7 @@ def print_aggregate(spans: list[Span], limit: int) -> None:
 
 
 def print_frames(spans: list[Span], threshold_ms: float, limit: int) -> None:
-    frames = [span for span in spans if span.name == MAIN_SCHEDULE]
+    frames = [span for span in spans if span.name in FRAME_SPANS]
     stalls = [span for span in frames if span.duration_ms >= threshold_ms]
 
     print(

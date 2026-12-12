@@ -212,7 +212,7 @@ The current app already owns logging: a daily rolling file under the OpenFNV dat
 | Concern | Contract | Status |
 | --- | --- | --- |
 | Run log | Daily `OpenFNV.log` under the data directory; INFO by default; no retail path; no user name; no asset contents | `[proposal]` |
-| Trace | `--trace` writes a Trace Event Format report under `traces/`; opt-in only | `[documented: repository]` |
+| Trace | `--trace` writes a Trace Event Format report under `traces/`; records OpenFNV spans and the `main app` frame, not every Bevy span; opt-in only | `[documented: repository]` |
 | Panic | Panic hook writes the panic, build, OS, adapter and a backtrace to the run log and a crash report | `[proposal]` |
 | Crash report | `crash-<time>.txt` beside the run log; last log lines; no retail path; local only | `[proposal]` |
 | Minidump | Windows: optional small minidump; Linux: rely on the system core pattern; never upload automatically | `[proposal]` |
@@ -229,6 +229,7 @@ Rules:
 
 - The current startup line prints the resolved game-data directory. Release logging must replace that with a source tag and a plugin-set hash; no absolute retail path belongs in a log. `[gap]`
 - The current cell loader warns and skips malformed references and missing models. That is a development policy, not a release parity policy. Classify every load failure as required or optional before release. `[gap]`
+- Tracing must not slow the frame rate it measures. The trace filter keeps OpenFNV spans and the `main app` frame boundary; a full Bevy trace is available through `RUST_LOG` at a known frame-rate cost. `[documented: repository]`
 - The game must not silently exit. A fatal error writes the reason, flushes the log and returns a non-zero code.
 - Crash reports must not contain retail data, save contents, user names or absolute paths. If a backtrace includes a build path, strip it.
 - A save failure must keep the previous save and tell the player. A crash during save must not corrupt the previous file.

@@ -3,18 +3,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use tracing_appender::non_blocking::WorkerGuard;
-use tracing_chrome::EventOrSpan;
 use tracing_subscriber::EnvFilter;
-use tracing_subscriber::fmt::FormattedFields;
-use tracing_subscriber::fmt::format::DefaultFields;
 use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
+
+mod trace;
 
 /// Guards that keep the log writer and trace writer alive.
 pub struct LoggingGuards {
     _file: WorkerGuard,
-    _trace: Option<tracing_chrome::FlushGuard>,
+    _trace: Option<trace::TraceGuard>,
 }
 
 /// Logs a panic through `tracing` before the default hook prints it.
@@ -45,15 +43,14 @@ pub fn init(data_dir: &Path, trace: bool, quiet: bool) -> Result<LoggingGuards> 
     let file = tracing_subscriber::fmt::layer()
         .with_writer(writer)
         .with_ansi(false);
-    let (trace_layer, trace_guard) = trace_file.as_ref().map_or((None, None), |path| {
-        let (layer, guard) = tracing_chrome::ChromeLayerBuilder::new()
-            .file(path)
-            .include_locations(false)
-            .name_fn(Box::new(trace_span_name))
-            .build();
+    let (trace_layer, trace_guard) = match &trace_file {
+        Some(path) => {
+            let (layer, guard) = trace::TraceLayer::new(path)?;
 
-        (Some(layer), Some(guard))
-    });
+            (Some(layer), Some(guard))
+        }
+        None => (None, None),
+    };
 
     tracing_subscriber::registry()
         .with(filter(trace, quiet))
@@ -73,28 +70,7 @@ pub fn init(data_dir: &Path, trace: bool, quiet: bool) -> Result<LoggingGuards> 
     })
 }
 
-/// Names one trace span from its metadata and formatted fields.
-fn trace_span_name<S>(event_or_span: &EventOrSpan<'_, '_, S>) -> String
-where
-    S: tracing::Subscriber + for<'span> LookupSpan<'span> + Send + Sync,
-{
-    match event_or_span {
-        EventOrSpan::Event(event) => trace_name(event.metadata().name()),
-        EventOrSpan::Span(span) => {
-            if let Some(fields) = span.extensions().get::<FormattedFields<DefaultFields>>() {
-                trace_name(&format!(
-                    "{}: {}",
-                    span.metadata().name(),
-                    fields.fields.as_str()
-                ))
-            } else {
-                trace_name(span.metadata().name())
-            }
-        }
-    }
-}
-
-/// Returns the filter, enabling Bevy and game spans when tracing.
+/// Returns the log and trace filter.
 fn filter(trace: bool, quiet: bool) -> EnvFilter {
     if let Ok(filter) = EnvFilter::try_from_default_env() {
         return filter;
@@ -105,17 +81,18 @@ fn filter(trace: bool, quiet: bool) -> EnvFilter {
     }
 
     if trace {
+        // Bevy emits an info span per system, per executor condition and per
+        // render pass. Recording them all costs several milliseconds per frame
+        // and changes the frame rate the trace is meant to measure. Keep
+        // OpenFNV's own spans and the top-level app spans instead. Set
+        // `RUST_LOG` to a wider filter when a full Bevy trace is needed.
         return EnvFilter::new(
             "warn,\
              openfnv=trace,\
              openfnv_engine=trace,\
              openfnv_game=trace,\
-             bevy_app=trace,\
-             bevy_asset=trace,\
-             bevy_ecs=trace,\
-             bevy_pbr=trace,\
-             bevy_render=trace,\
-             bevy_winit=trace,\
+             openfnv_formats=trace,\
+             bevy_app=info,\
              calloop::loop_logic=error",
         );
     }
@@ -128,55 +105,6 @@ fn filter(trace: bool, quiet: bool) -> EnvFilter {
 /// This is an upstream calloop/winit message, not an OpenFNV state problem.
 /// See <https://github.com/bevyengine/bevy/issues/14904>.
 const CALLOOP_NOISE: &str = "calloop::loop_logic=error";
-
-/// Longest span name kept in the trace report.
-const MAX_TRACE_NAME: usize = 160;
-
-/// Removes terminal styling and bounds one trace span name.
-fn trace_name(name: &str) -> String {
-    let clean = strip_ansi(name);
-
-    if clean.chars().count() <= MAX_TRACE_NAME {
-        return clean;
-    }
-
-    let mut shortened: String = clean.chars().take(MAX_TRACE_NAME - 3).collect();
-    shortened.push_str("...");
-
-    shortened
-}
-
-/// Removes ANSI control sequences from a formatted tracing field set.
-fn strip_ansi(value: &str) -> String {
-    let mut output = String::with_capacity(value.len());
-    let mut escaped = false;
-    let mut control = false;
-
-    for character in value.chars() {
-        if control {
-            if character.is_ascii_alphabetic() {
-                control = false;
-            }
-
-            continue;
-        }
-
-        if escaped {
-            escaped = false;
-            control = character == '[';
-            continue;
-        }
-
-        if character == '\x1b' {
-            escaped = true;
-            continue;
-        }
-
-        output.push(character);
-    }
-
-    output
-}
 
 /// Builds the trace report path under the OpenFNV data directory.
 fn trace_path(data_dir: &Path) -> PathBuf {
@@ -206,20 +134,5 @@ mod tests {
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.starts_with("OpenFNV-") && name.ends_with(".json"))
         );
-    }
-
-    #[test]
-    fn trace_names_strip_terminal_styling() {
-        let name = trace_name("system: \x1b[3mname\x1b[0m=\x1b[2m\"load\"\x1b[0m");
-
-        assert_eq!(name, "system: name=\"load\"");
-    }
-
-    #[test]
-    fn trace_names_are_bounded() {
-        let name = trace_name(&"a".repeat(MAX_TRACE_NAME + 20));
-
-        assert_eq!(name.chars().count(), MAX_TRACE_NAME);
-        assert!(name.ends_with("..."));
     }
 }
