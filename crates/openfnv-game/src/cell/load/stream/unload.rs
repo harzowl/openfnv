@@ -30,6 +30,8 @@ pub(crate) fn despawn_cell(
     remaining: &BTreeMap<CellCoord, LoadedCell>,
     cell: LoadedCell,
 ) {
+    let _span = tracing::info_span!("despawn_cell").entered();
+
     detach_cell(
         commands,
         output,

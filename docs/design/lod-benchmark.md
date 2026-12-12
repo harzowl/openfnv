@@ -59,7 +59,7 @@ Pass `--route <file>` to use a hand-written route. The format is:
   "width": 2560,
   "height": 1440,
   "vsync": false,
-  "altitude": 1000,
+  "altitude": 500,
   "segments": [
     {
       "seconds": 8,
@@ -74,8 +74,8 @@ Pass `--route <file>` to use a hand-written route. The format is:
 ```
 
 `yaw_rate_degrees` turns at that rate for the segment. `pitch_degrees` is absolute.
-`climb` is vertical speed. The camera flies level at `altitude` above the spawn; it
-does not follow the look pitch. Shot names must be plain file stems.
+`climb` adds hover height. The camera follows the ground with a downward ray and
+stays `altitude` above the hit. Shot names must be plain file stems.
 
 ## Report
 

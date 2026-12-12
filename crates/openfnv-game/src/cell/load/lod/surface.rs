@@ -14,7 +14,7 @@ use openfnv_formats::terrain::CELL_SIZE;
 use super::super::super::static_models::PlacedModel;
 use super::super::{AssetWorld, CellOutput};
 use super::Filter;
-use crate::cell::load::terrain_lod::TerrainLodCache;
+
 use std::sync::Arc;
 
 use super::types::{DrawnCells, LodChunk, LodFade, LodFadeState, LodKind, LodTerrain};
@@ -37,19 +37,30 @@ struct OpenedLod {
 /// Loads, filters, and spawns one LOD NIF without collision.
 pub(super) fn spawn_lod(
     commands: &mut Commands,
-    source: &AssetSource,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    cache: &mut TerrainLodCache,
-    request: super::LodRequest,
+    shared: crate::cell::load::terrain_lod::SpawnResources<'_, '_>,
     fade_in: bool,
+    request: super::LodRequest,
 ) -> bool {
     if request.generated.is_some() {
-        return crate::cell::load::terrain_lod::spawn_generated(
-            commands, source, output, assets, request, cache,
-        );
+        return crate::cell::load::terrain_lod::spawn_generated(commands, shared, request);
     }
 
+    spawn_shipped(commands, shared, fade_in, request)
+}
+
+/// Spawns a shipped LOD NIF request.
+fn spawn_shipped(
+    commands: &mut Commands,
+    resources: crate::cell::load::terrain_lod::SpawnResources<'_, '_>,
+    fade_in: bool,
+    request: super::LodRequest,
+) -> bool {
+    let crate::cell::load::terrain_lod::SpawnResources {
+        source,
+        output,
+        assets,
+        ..
+    } = resources;
     let super::LodRequest {
         path,
         extra,

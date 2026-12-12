@@ -826,7 +826,7 @@ def parse_args() -> argparse.Namespace:
     run.add_argument("--height", type=int, default=1440, help="window height")
     run.add_argument("--vsync", action="store_true", help="present with vsync")
     run.add_argument(
-        "--altitude", type=float, default=1000.0, help="height above the spawn"
+        "--altitude", type=float, default=500.0, help="hover height above the ground"
     )
     run.add_argument("--route", help="JSON route file")
     run.add_argument(

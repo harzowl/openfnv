@@ -21,7 +21,7 @@ use super::{TerrainBlock, TerrainLodCache, TerrainLodReady, generate_and_store};
 use crate::Player;
 
 /// Main-thread time allowed for generating one frame's cache blocks.
-const GENERATE_BUDGET: Duration = Duration::from_millis(4);
+const GENERATE_BUDGET: Duration = Duration::from_micros(500);
 
 /// Pending terrain LOD generation state.
 #[derive(Resource, Default)]

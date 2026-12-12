@@ -7,6 +7,7 @@ mod stream;
 pub(crate) use spawn::spawn_generated;
 pub(super) use stream::{TerrainLodGeneration, prefetch_terrain_lod};
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,9 +15,12 @@ use std::path::{Path, PathBuf};
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use openfnv_engine::{AssetConversion, TerrainExtension, TerrainMaterial, TerrainParams};
+use openfnv_formats::asset::AssetSource;
 use serde::{Deserialize, Serialize};
 
+use super::CellOutput;
 use super::assets::AssetWorld;
 
 use generate::{BlockInput, generate_block};
@@ -90,8 +94,81 @@ pub struct TerrainLodReady {
     pub ready: bool,
 }
 
-/// Generated terrain LOD cache and its materials.
+/// Background loads of cached terrain blocks.
+///
+/// A block is read and decoded off the main thread, then taken by the LOD
+/// spawner. A request whose block is not ready waits a frame instead of
+/// blocking the frame on disk.
 #[derive(Resource, Default)]
+pub(crate) struct TerrainBlockPrefetch {
+    tasks: HashMap<TerrainBlock, Task<Option<CachedTerrain>>>,
+    ready: HashMap<TerrainBlock, CachedTerrain>,
+}
+
+/// Resources shared by one LOD spawn.
+pub(crate) struct SpawnResources<'a, 'w> {
+    /// Asset source for shipped NIFs.
+    pub(crate) source: &'a AssetSource,
+
+    /// Spawned output.
+    pub(crate) output: &'a mut CellOutput<'w>,
+
+    /// Meshes and materials.
+    pub(crate) assets: &'a mut AssetWorld<'w>,
+
+    /// Generated terrain cache.
+    pub(crate) cache: &'a mut TerrainLodCache,
+
+    /// Background cached-block loads.
+    pub(crate) prefetch: &'a mut TerrainBlockPrefetch,
+}
+
+impl TerrainBlockPrefetch {
+    /// Starts loading one block if it is not already loaded or in flight.
+    pub(crate) fn request(&mut self, cache: &TerrainLodCache, block: &TerrainBlock) {
+        if self.ready.contains_key(block) || self.tasks.contains_key(block) {
+            return;
+        }
+
+        let cache = cache.clone();
+        let key = block.clone();
+        let task = AsyncComputeTaskPool::get().spawn(async move { cache.load_block(&key) });
+
+        self.tasks.insert(block.clone(), task);
+    }
+
+    /// Moves finished loads into the ready map.
+    pub(crate) fn poll(&mut self) {
+        let mut finished = Vec::new();
+
+        for (block, task) in &mut self.tasks {
+            if let Some(result) = block_on(poll_once(task)) {
+                finished.push((block.clone(), result));
+            }
+        }
+
+        for (block, result) in finished {
+            self.tasks.remove(&block);
+
+            if let Some(cached) = result {
+                self.ready.insert(block, cached);
+            }
+        }
+    }
+
+    /// Returns whether one block is ready to spawn.
+    pub(crate) fn is_ready(&self, block: &TerrainBlock) -> bool {
+        self.ready.contains_key(block)
+    }
+
+    /// Takes one ready block.
+    pub(crate) fn take(&mut self, block: &TerrainBlock) -> Option<CachedTerrain> {
+        self.ready.remove(block)
+    }
+}
+
+/// Generated terrain LOD cache and its materials.
+#[derive(Resource, Default, Clone)]
 pub struct TerrainLodCache {
     /// Cache root.
     root: PathBuf,

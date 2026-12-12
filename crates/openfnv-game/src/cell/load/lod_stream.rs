@@ -24,10 +24,10 @@ pub(super) use fade::fade_lod;
 const SPAWN_SHARE: f32 = 0.25;
 
 /// Least spawning time per frame, so a fast machine still makes progress.
-const SPAWN_MIN: f32 = 0.0005;
+const SPAWN_MIN: f32 = 0.0001;
 
 /// Most spawning time per frame.
-const SPAWN_MAX: f32 = 0.004;
+const SPAWN_MAX: f32 = 0.0005;
 
 /// Resolves the load order, asset source and target worldspace once.
 pub(super) fn sources_for<'a>(
@@ -345,6 +345,24 @@ pub(super) struct LodPump<'w, 's> {
 
     /// Generated terrain cache.
     cache: ResMut<'w, crate::cell::load::TerrainLodCache>,
+
+    /// Background cached-block loads.
+    terrain_prefetch: ResMut<'w, crate::cell::load::terrain_lod::TerrainBlockPrefetch>,
+}
+
+/// Polls cached-block loads and starts missing ones.
+fn request_blocks(
+    prefetch: &mut crate::cell::load::terrain_lod::TerrainBlockPrefetch,
+    cache: &crate::cell::load::TerrainLodCache,
+    pending: &lod::LodPending,
+) {
+    prefetch.poll();
+
+    for request in &pending.requests {
+        if let Some(block) = &request.generated {
+            prefetch.request(cache, block);
+        }
+    }
 }
 
 /// Spawns queued LOD chunks under a small per-frame budget.
@@ -358,6 +376,7 @@ pub(super) fn pump(pump: LodPump) {
         state,
         mut prefetch,
         mut cache,
+        mut terrain_prefetch,
     } = pump;
 
     if pending.is_empty() {
@@ -390,6 +409,8 @@ pub(super) fn pump(pump: LodPump) {
     let budget =
         Duration::from_secs_f32((time.delta_secs() * SPAWN_SHARE).clamp(SPAWN_MIN, SPAWN_MAX));
 
+    request_blocks(&mut terrain_prefetch, &cache, &pending);
+
     lod::spawn_next(
         &mut commands,
         sources.source,
@@ -400,6 +421,7 @@ pub(super) fn pump(pump: LodPump) {
             budget,
             prefetch: &prefetch,
             cache: &mut cache,
+            terrain_prefetch: &mut terrain_prefetch,
         },
     );
 }

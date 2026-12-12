@@ -5,35 +5,34 @@ use std::sync::Arc;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use openfnv_engine::{mesh_from_indices_with_skirts_and_uv1, to_bevy};
-use openfnv_formats::asset::AssetSource;
 use openfnv_formats::nif::{Color, NifMesh, Vector2, Vector3 as NifVector3};
 use openfnv_formats::terrain::CELL_SIZE;
 
 use super::super::lod::{
     LodChunk, LodFade, LodFadeState, LodKind, LodRequest, LodTerrain, filtered_terrain,
 };
-use super::super::{AssetWorld, CellOutput};
-use super::{CachedTerrain, TerrainLodCache};
+use super::{CachedTerrain, SpawnResources, TerrainBlock};
 
 /// Spawns the generated terrain block requested by one LOD chunk.
 pub(crate) fn spawn_generated(
     commands: &mut Commands,
-    source: &AssetSource,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
+    resources: SpawnResources<'_, '_>,
     request: LodRequest,
-    cache: &mut TerrainLodCache,
 ) -> bool {
+    let SpawnResources {
+        source,
+        output,
+        assets,
+        cache,
+        prefetch,
+    } = resources;
     let Some(block) = request.generated.clone() else {
         return false;
     };
-    let Some(cached) = cache.load_block(&block) else {
+    let Some(cached) = prefetch.take(&block) else {
         return false;
     };
-    let nif = cached_mesh(&cached);
-    let indices = filtered_terrain(&nif, block.base, request.filter.drawn());
-    let uv1 = block_uv1(&cached, block.level);
-    let mesh = mesh_from_indices_with_skirts_and_uv1(&nif, indices, &uv1, 16.0);
+    let mesh = block_mesh(&cached, &block, request.filter.drawn());
     let material = cache.terrain_material(
         &request.path,
         &cached,
@@ -73,6 +72,19 @@ pub(crate) fn spawn_generated(
     ));
 
     true
+}
+
+/// Builds one block mesh from its cached geometry.
+fn block_mesh(
+    cached: &CachedTerrain,
+    block: &TerrainBlock,
+    drawn: &Arc<crate::cell::load::lod::DrawnCells>,
+) -> Mesh {
+    let nif = cached_mesh(cached);
+    let indices = filtered_terrain(&nif, block.base, drawn);
+    let uv1 = block_uv1(cached, block.level);
+
+    mesh_from_indices_with_skirts_and_uv1(&nif, indices, &uv1, 16.0)
 }
 
 /// Builds the block-wide weight UVs for one cached block.
