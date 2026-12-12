@@ -54,6 +54,19 @@ pub struct SurfaceState {
     pub unlit: bool,
 }
 
+impl SurfaceState {
+    /// Returns whether a shape with this surface may cast a sun shadow.
+    ///
+    /// The shadow pass has no colour output, so a blended material would cast
+    /// an opaque rectangle for every transparent pixel. Editor-only billboards,
+    /// sign imposters, and glass would otherwise throw shadows from geometry
+    /// that is not visible in the game.
+    #[must_use]
+    pub fn casts_shadow(&self) -> bool {
+        matches!(self.alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_))
+    }
+}
+
 impl Default for SurfaceState {
     fn default() -> Self {
         Self {
@@ -324,6 +337,21 @@ mod tests {
         assert!((roughness(67.0, Some(0.09)) - DRY_ROUGHNESS).abs() < 0.001);
         // A well-authored mask keeps the exponent's highlight size.
         assert!((roughness(50.0, Some(0.9)) - roughness(50.0, None)).abs() < 0.001);
+    }
+
+    #[test]
+    fn blended_surfaces_do_not_cast_shadows() {
+        let mut surface = SurfaceState::default();
+        assert!(surface.casts_shadow());
+
+        surface.alpha_mode = AlphaMode::Mask(0.5);
+        assert!(surface.casts_shadow());
+
+        surface.alpha_mode = AlphaMode::Blend;
+        assert!(!surface.casts_shadow());
+
+        surface.alpha_mode = AlphaMode::Premultiplied;
+        assert!(!surface.casts_shadow());
     }
 
     #[test]

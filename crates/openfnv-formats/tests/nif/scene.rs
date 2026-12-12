@@ -175,7 +175,10 @@ fn resolves_inherited_shader_and_state_properties() {
     assert!(material.alpha_state.blending);
     assert!(material.alpha_state.alpha_test);
     assert_eq!(material.alpha_state.threshold, 128);
-    assert_eq!(material.alpha_state.mode(), AlphaMode::Blend);
+    assert_eq!(
+        material.alpha_state.mode(),
+        AlphaMode::Mask { threshold: 128 },
+    );
     assert_eq!(material.stencil_state.draw_mode, DrawMode::Both);
     assert_eq!(material.cull_mode, CullMode::None);
     assert!(material.depth_state.test);
