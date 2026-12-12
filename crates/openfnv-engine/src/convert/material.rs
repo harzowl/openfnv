@@ -187,6 +187,16 @@ impl AssetConversion {
         }
     }
 
+    /// Loads one texture path for a generated mesh.
+    pub fn texture(
+        &mut self,
+        path: &str,
+        source: &AssetSource,
+        images: &mut Assets<Image>,
+    ) -> Option<Handle<Image>> {
+        self.material_texture(Some(path), TextureUse::Colour, source, images)
+    }
+
     /// Resolves an IR texture path and caches the decoded image.
     fn material_texture(
         &mut self,

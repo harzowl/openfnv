@@ -407,13 +407,20 @@ fn quadrant_sample(
 
 /// Builds the alternating-diagonal triangle list for one quadrant.
 fn quadrant_indices() -> Vec<u32> {
-    let stride = QUADRANT_SAMPLE_SIDE as u32;
-    let mut indices = Vec::with_capacity(
-        QUADRANT_INTERVALS as usize * QUADRANT_INTERVALS as usize * SQUARE_INDICES,
-    );
+    terrain_indices(QUADRANT_INTERVALS)
+}
 
-    for row in 0..QUADRANT_INTERVALS {
-        for column in 0..QUADRANT_INTERVALS {
+/// Builds a terrain grid's alternating-diagonal triangle list.
+///
+/// `intervals` is the number of squares along one side, so the vertex stride
+/// is `intervals + 1`.
+#[must_use]
+pub fn terrain_indices(intervals: u32) -> Vec<u32> {
+    let stride = intervals + 1;
+    let mut indices = Vec::with_capacity(intervals as usize * intervals as usize * SQUARE_INDICES);
+
+    for row in 0..intervals {
+        for column in 0..intervals {
             append_square(&mut indices, row * stride + column, stride, column + row);
         }
     }

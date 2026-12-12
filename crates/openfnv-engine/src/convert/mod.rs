@@ -41,7 +41,7 @@ pub use nif::{
 };
 pub use prepare::{PreparedNif, PreparedTextures, open_nif, prepare_nif};
 pub use spawn::spawn_converted_nif;
-pub use terrain::{ConvertedQuadrant, ConvertedTerrain, TerrainAssets};
+pub use terrain::{ConvertedQuadrant, ConvertedTerrain, TerrainAssets, terrain_indices};
 pub use terrain_material::{TerrainExtension, TerrainMaterial};
 
 /// Identifies one cached mesh by the file that owns it and the geometry block.
