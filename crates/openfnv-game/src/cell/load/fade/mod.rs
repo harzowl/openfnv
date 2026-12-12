@@ -1,5 +1,7 @@
 //! Alpha fades for streamed cells.
 
+use std::collections::VecDeque;
+
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{SkyWeather, TerrainMaterial};
@@ -83,6 +85,61 @@ pub(super) struct TerrainCleanup<'w> {
     images: ResMut<'w, Assets<Image>>,
 }
 
+/// Recently vacated cells kept hidden before destruction.
+///
+/// The original keeps an exterior cell buffer; keeping the entities alive
+/// avoids destroying a whole cell tree in one command flush.
+#[derive(Resource, Default)]
+pub(super) struct CellBuffer {
+    roots: VecDeque<Entity>,
+}
+
+/// Retired cell count kept before destruction starts.
+const CELL_BUFFER_CAPACITY: usize = 36;
+
+/// Marks a cell root waiting to be destroyed incrementally.
+#[derive(Component)]
+pub(super) struct CellVacating;
+
+impl CellBuffer {
+    fn push(&mut self, commands: &mut Commands, root: Entity) {
+        commands.entity(root).insert(Visibility::Hidden);
+        self.roots.push_back(root);
+
+        while self.roots.len() > CELL_BUFFER_CAPACITY {
+            if let Some(old) = self.roots.pop_front() {
+                vacate(commands, old);
+            }
+        }
+    }
+}
+
+/// Hides a cell root and marks it for incremental destruction.
+pub(super) fn vacate(commands: &mut Commands, root: Entity) {
+    commands
+        .entity(root)
+        .insert((CellVacating, Visibility::Hidden));
+}
+
+/// Destroys one child of one vacated cell per frame.
+///
+/// `despawn` is recursive, so a cell root is only despawned once its
+/// children are gone; the flush never destroys a whole cell at once.
+pub(super) fn despawn_vacating(
+    mut commands: Commands,
+    vacating: Query<(Entity, &Children), With<CellVacating>>,
+) {
+    let Some((root, children)) = vacating.iter().next() else {
+        return;
+    };
+
+    if let Some(child) = children.first() {
+        commands.entity(*child).despawn();
+    } else {
+        commands.entity(root).despawn();
+    }
+}
+
 /// Seconds a streamed cell takes to fade in or out.
 const CELL_FADE_SECONDS: f32 = 1.0;
 
@@ -112,6 +169,9 @@ pub(super) struct FadeContext<'w, 's> {
 
     /// Object meshes and fade markers.
     meshes: FadeMeshes<'w, 's>,
+
+    /// Recently vacated cells.
+    buffer: ResMut<'w, CellBuffer>,
 }
 
 /// Mutable references used by one cell during a fade update.
@@ -133,6 +193,9 @@ struct FadeRun<'a, 'w, 's> {
 
     /// Object meshes and fade markers.
     meshes: &'a mut FadeMeshes<'w, 's>,
+
+    /// Recently vacated cells.
+    buffer: &'a mut CellBuffer,
 }
 
 /// Starts a fade-out when a fully drawn cell begins leaving.
@@ -190,6 +253,7 @@ pub(super) fn fade_cells(mut context: FadeContext) {
         materials: &mut context.materials,
         children: &context.children,
         meshes: &mut context.meshes,
+        buffer: &mut context.buffer,
     };
 
     for (entity, mut fade, leaving) in &mut context.roots {
@@ -244,7 +308,10 @@ fn begin_fade(
     if let Some(leaving) = leaving {
         release_terrain(leaving, &mut run.cleanup.materials, &mut run.cleanup.images);
         retire_cell_sets(run.state, fade.coord);
-        run.commands.entity(entity).despawn();
+        run.commands
+            .entity(entity)
+            .remove::<(CellFade, CellLeaving)>();
+        run.buffer.push(run.commands, entity);
 
         return false;
     }
@@ -289,7 +356,10 @@ fn finish_leaving(
     release_terrain(leaving, &mut run.cleanup.materials, &mut run.cleanup.images);
     retire_cell_sets(run.state, fade.coord);
     remove_clones(&mut fade.materials, run.materials);
-    run.commands.entity(entity).despawn();
+    run.commands
+        .entity(entity)
+        .remove::<(CellFade, CellLeaving)>();
+    run.buffer.push(run.commands, entity);
 
     true
 }

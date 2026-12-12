@@ -29,6 +29,9 @@ pub(super) use surface::filtered_terrain;
 
 const LOD_LEVEL: u32 = 4;
 pub(super) const LOD_Z_OFFSET: f32 = -8.0;
+
+/// Most LOD chunks to queue for spawn in one frame.
+const SPAWN_PER_FRAME: usize = 4;
 pub(super) const LOD_FADE_SECONDS: f32 = 1.0;
 pub(super) const LOD_FADE_WAIT: f32 = 0.2;
 
@@ -223,8 +226,9 @@ pub(super) fn spawn_next(
     options: SpawnOptions<'_>,
 ) -> bool {
     let started = Instant::now();
+    let mut spawned = 0;
 
-    while started.elapsed() < options.budget {
+    while started.elapsed() < options.budget && spawned < SPAWN_PER_FRAME {
         let Some(order) = pending
             .requests
             .first()
@@ -257,6 +261,8 @@ pub(super) fn spawn_next(
         {
             commands.entity(old).despawn();
         }
+
+        spawned += 1;
     }
 
     !pending.requests.is_empty()
