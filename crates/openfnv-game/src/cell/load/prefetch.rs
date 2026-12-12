@@ -15,11 +15,14 @@ use super::super::target::CellCoord;
 use super::cell::PendingCell;
 use super::model::NifCache;
 use super::ring::ring_distance;
-use super::stream::CellRingState;
+use super::stream::{CellRingState, find_ring_cell};
 use super::{AssetWorld, CellInput, CellOutput, LoadSources, lod_stream};
 
 /// Most preparation tasks allowed at once.
 const MAX_PREFETCH_TASKS: usize = 8;
+
+/// Extra rings prepared ahead of the active ring.
+const PREFETCH_MARGIN: i32 = 1;
 
 /// Main-thread time allowed for inserting prepared assets per frame.
 const APPLY_BUDGET: Duration = Duration::from_micros(500);
@@ -119,11 +122,20 @@ impl ModelPrefetch {
 
     /// Drops per-cell bookkeeping for cells that left the ring.
     pub(super) fn retain(&mut self, state: &CellRingState) {
+        let ahead: HashSet<CellCoord> = state
+            .center
+            .map(|center| super::ring::coords(center, state.radius + PREFETCH_MARGIN).collect())
+            .unwrap_or_default();
         self.cell_paths.retain(|coord, _| {
-            state.pending.contains_key(coord) || state.loaded.contains_key(coord)
+            state.pending.contains_key(coord)
+                || state.loaded.contains_key(coord)
+                || ahead.contains(coord)
         });
-        self.started
-            .retain(|coord| state.pending.contains_key(coord) || state.loaded.contains_key(coord));
+        self.started.retain(|coord| {
+            state.pending.contains_key(coord)
+                || state.loaded.contains_key(coord)
+                || ahead.contains(coord)
+        });
     }
 
     /// Inserts prepared assets and polls finished tasks until the apply budget runs out.
@@ -195,7 +207,7 @@ pub(super) fn start_cells(
     let Some(source) = input.source.as_deref() else {
         return;
     };
-    let Some((sources, _, _)) = lod_stream::sources_for(&input) else {
+    let Some((sources, worldspace, _)) = lod_stream::sources_for(&input) else {
         return;
     };
 
@@ -215,6 +227,26 @@ pub(super) fn start_cells(
     }
 
     if let Some(center) = state.center {
+        let index = state.cells.clone();
+
+        for coord in super::ring::coords(center, state.radius + PREFETCH_MARGIN) {
+            if state.pending.contains_key(&coord)
+                || state.loaded.contains_key(&coord)
+                || prefetch.started.contains(&coord)
+            {
+                continue;
+            }
+
+            let Some(cell) =
+                find_ring_cell(sources.plugin, worldspace.as_ref(), index.as_deref(), coord)
+            else {
+                continue;
+            };
+
+            let paths = cell_model_paths(&sources, &cell);
+            prefetch.start_cell(coord, paths);
+        }
+
         prefetch.pump_paths(&source.source, center);
     }
 }
