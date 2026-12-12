@@ -3,6 +3,7 @@
 //! Command-line entry point for the game.
 
 mod archive;
+mod bench;
 mod bootstrap;
 mod cli;
 mod commands;
@@ -46,6 +47,6 @@ fn try_main() -> anyhow::Result<ExitCode> {
         cli::Command::DataAudit => commands::data_audit(config),
         cli::Command::Asset { command } => commands::asset(config, command),
         cli::Command::Cache { command } => commands::cache(config, command),
-        cli::Command::Run => commands::run(config),
+        cli::Command::Run => commands::run(config, cli.bench_route),
     }
 }

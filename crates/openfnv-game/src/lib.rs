@@ -37,7 +37,7 @@ pub use containers::{
 };
 pub use inventory::{Equipment, InventoryPlugin, PlayerHealth};
 pub use map::{MapMarkerAnchor, MapPlugin, MapSnapshot, MapState, SeenSnapshot};
-pub use movement::{MoveIntent, MovementConfig};
+pub use movement::{MoveIntent, MovementConfig, forward_from_look};
 pub use pickup::{PickedUpItems, WorldItem};
 pub use player::{Player, PlayerLevel, PlayerPlugin, PlayerSpawn};
 

@@ -27,6 +27,10 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub trace: bool,
 
+    /// Run a scripted camera route from a JSON file, then exit.
+    #[arg(long, global = true, value_name = "FILE")]
+    pub bench_route: Option<PathBuf>,
+
     #[command(subcommand)]
     pub command: Option<Command>,
 }

@@ -262,6 +262,14 @@ fn apply_intent(
     }
 }
 
+/// Returns the forward direction for a yaw and pitch in radians.
+pub fn forward_from_look(yaw: f32, pitch: f32) -> Vec3 {
+    let (sin_yaw, cos_yaw) = yaw.sin_cos();
+    let (sin_pitch, cos_pitch) = pitch.sin_cos();
+
+    Vec3::new(-cos_pitch * sin_yaw, sin_pitch, -cos_pitch * cos_yaw)
+}
+
 /// Moves the player freely along the look direction.
 ///
 /// TEMPORARY debug power: this bypasses the character controller, gravity, and
@@ -276,8 +284,7 @@ fn apply_flight(player: &mut Player, intent: &MoveIntent, config: &MovementConfi
     player.grounded = false;
 
     let (sin_yaw, cos_yaw) = player.yaw.sin_cos();
-    let (sin_pitch, cos_pitch) = player.pitch.sin_cos();
-    let forward = Vec3::new(-cos_pitch * sin_yaw, sin_pitch, -cos_pitch * cos_yaw);
+    let forward = forward_from_look(player.yaw, player.pitch);
     let right = Vec3::new(cos_yaw, 0.0, -sin_yaw);
     let direction =
         (forward * intent.forward + right * intent.right + Vec3::Y * intent.up).normalize_or_zero();
