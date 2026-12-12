@@ -22,7 +22,7 @@ use super::{AssetWorld, CellInput, CellOutput, LoadSources, lod_stream};
 const MAX_PREFETCH_TASKS: usize = 8;
 
 /// Main-thread time allowed for inserting prepared assets per frame.
-const APPLY_BUDGET: Duration = Duration::from_millis(2);
+const APPLY_BUDGET: Duration = Duration::from_micros(500);
 
 /// A NIF prepared off the main thread.
 type PreparedTask = Task<(AssetPath, Option<PreparedNif>)>;

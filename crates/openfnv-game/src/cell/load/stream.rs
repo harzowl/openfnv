@@ -23,7 +23,7 @@ use super::{AssetWorld, CellInput, CellOutput, LoadSources, LoadWorld};
 use crate::Player;
 
 /// Main-thread time allowed for incremental cell spawning per frame.
-const SPAWN_BUDGET: Duration = Duration::from_millis(6);
+const SPAWN_BUDGET: Duration = Duration::from_micros(500);
 
 pub(super) use super::state::CellRingState;
 
@@ -51,8 +51,9 @@ pub(super) fn despawn_retired(
     mut retiring: ResMut<RetiringCells>,
 ) {
     let started = std::time::Instant::now();
+    let _span = tracing::info_span!("despawn_retired").entered();
 
-    while started.elapsed() < Duration::from_millis(2) {
+    while started.elapsed() < Duration::from_micros(300) {
         let Some(cell) = retiring.queue.pop_front() else {
             break;
         };

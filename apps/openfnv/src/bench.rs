@@ -11,9 +11,12 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, PrimaryWindow};
-use openfnv_engine::OpenFnvDataDirectory;
+use openfnv_engine::{GamePhysics, OpenFnvDataDirectory};
 use openfnv_game::{Player, PlayerSet, WorldReady};
 use serde::Deserialize;
+
+/// How far above the player to start the ground probe.
+const GROUND_PROBE_LIFT: f32 = 10_000.0;
 
 /// One scripted camera route.
 #[derive(Debug, Clone, Deserialize)]
@@ -46,7 +49,7 @@ pub struct BenchRoute {
     #[serde(default)]
     pub vsync: bool,
 
-    /// Height above the spawn, in game units.
+    /// Height above the ground, in game units.
     #[serde(default = "default_altitude")]
     pub altitude: f32,
 }
@@ -97,7 +100,7 @@ fn default_height() -> u32 {
 }
 
 fn default_altitude() -> f32 {
-    1000.0
+    500.0
 }
 
 /// Loads a route from a JSON file.
@@ -172,7 +175,7 @@ struct BenchState {
     shot: usize,
     running: bool,
     finished: bool,
-    origin: Option<Vec3>,
+    hover: f32,
     altitude: f32,
 }
 
@@ -190,7 +193,7 @@ impl BenchState {
             shot: 0,
             running: false,
             finished: false,
-            origin: None,
+            hover: 0.0,
             altitude: route.altitude,
         }
     }
@@ -214,6 +217,7 @@ fn segment_at(segments: &[Segment], elapsed: f32) -> Option<&Segment> {
 struct BenchContext<'w, 's> {
     time: Res<'w, Time>,
     ready: Res<'w, WorldReady>,
+    physics: Res<'w, GamePhysics>,
     data: Option<Res<'w, OpenFnvDataDirectory>>,
     commands: Commands<'w, 's>,
     exit: MessageWriter<'w, AppExit>,
@@ -285,17 +289,33 @@ fn advance_route(
         return;
     };
 
-    if state.origin.is_none() {
-        state.origin = Some(player.position);
-        player.position.y += state.altitude;
-    }
-
     let forward = move_player(&mut player, segment, delta);
 
-    player.position += forward * segment.speed * delta + Vec3::Y * segment.climb * delta;
+    player.position += forward * segment.speed * delta;
+    state.hover += segment.climb * delta;
+    follow_ground(context, &mut player, state.altitude + state.hover);
     state.elapsed += delta;
 
     emit_shots(context, state);
+}
+
+fn follow_ground(context: &BenchContext, player: &mut Player, height: f32) {
+    let origin = Vec3::new(
+        player.position.x,
+        player.position.y + GROUND_PROBE_LIFT,
+        player.position.z,
+    );
+
+    let Some(distance) = context.physics.cast_ray(
+        origin,
+        Vec3::NEG_Y,
+        GROUND_PROBE_LIFT * 2.0,
+        Some(player.collider),
+    ) else {
+        return;
+    };
+
+    player.position.y = origin.y - distance + height;
 }
 
 fn move_player(player: &mut Player, segment: &Segment, delta: f32) -> Vec3 {

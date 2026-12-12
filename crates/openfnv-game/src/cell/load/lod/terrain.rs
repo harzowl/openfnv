@@ -83,6 +83,7 @@ pub(super) fn requests(
     coord: CellCoord,
     cache: &TerrainLodCache,
 ) -> Vec<LodRequest> {
+    let _span = tracing::info_span!("lod_requests").entered();
     chunks(settings, coord)
         .into_iter()
         .map(|(level, x, y)| request(world, level, (x, y), drawn, cache))

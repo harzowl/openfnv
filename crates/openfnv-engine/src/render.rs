@@ -225,6 +225,9 @@ impl Plugin for RenderShellPlugin {
         app.add_plugins(MaterialPlugin::<sky::SkyMaterial>::default())
             .add_plugins(FrameTimeDiagnosticsPlugin::default())
             .insert_resource(ClearColor(SKY_COLOR))
+            .insert_resource(bevy::render::render_asset::RenderAssetBytesPerFrame::new(
+                8 * 1024 * 1024,
+            ))
             .insert_resource(DirectionalLightShadowMap {
                 size: SHADOW_MAP_SIZE,
             })

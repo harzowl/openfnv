@@ -71,6 +71,7 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<TerrainLodReady>()
             .init_resource::<prefetch::ModelPrefetch>()
             .init_resource::<terrain_lod::TerrainLodGeneration>()
+            .init_resource::<terrain_lod::TerrainBlockPrefetch>()
             .init_resource::<stream::RetiringCells>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()

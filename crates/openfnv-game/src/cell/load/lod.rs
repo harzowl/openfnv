@@ -1,5 +1,6 @@
 //! Distance-terrain and object LOD blocks for the target worldspace.
 
+mod request;
 mod surface;
 mod terrain;
 mod types;
@@ -23,7 +24,7 @@ use super::LoadWorld;
 use super::prefetch::ModelPrefetch;
 use super::ring::ring_distance;
 use super::terrain_lod::{TerrainBlock, TerrainLodCache};
-use super::{AssetWorld, CellOutput};
+
 pub(super) use surface::filtered_terrain;
 
 const LOD_LEVEL: u32 = 4;
@@ -208,6 +209,9 @@ pub(super) struct SpawnOptions<'a> {
 
     /// Generated terrain cache.
     pub(super) cache: &'a mut TerrainLodCache,
+
+    /// Background cached-block loads.
+    pub(super) terrain_prefetch: &'a mut crate::cell::load::terrain_lod::TerrainBlockPrefetch,
 }
 
 /// Spawns queued LOD chunks until the time budget is exhausted.
@@ -230,23 +234,26 @@ pub(super) fn spawn_next(
         };
         let Some(index) = pending.requests.iter().position(|request| {
             request.order(options.center) == order
-                && (request.generated.is_some()
-                    || AssetPath::model(&request.path)
-                        .map_or(true, |path| options.prefetch.path_ready(&path)))
+                && match &request.generated {
+                    Some(block) => options.terrain_prefetch.is_ready(block),
+                    None => AssetPath::model(&request.path)
+                        .map_or(true, |path| options.prefetch.path_ready(&path)),
+                }
         }) else {
             break;
         };
         let request = pending.requests.remove(index);
         let replace = request.replace;
-
-        if spawn_request(
-            commands,
+        let resources = crate::cell::load::terrain_lod::SpawnResources {
             source,
-            &mut world.output,
-            &mut world.assets,
-            options.cache,
-            request,
-        ) && let Some(old) = replace
+            output: &mut world.output,
+            assets: &mut world.assets,
+            cache: &mut *options.cache,
+            prefetch: &mut *options.terrain_prefetch,
+        };
+
+        if request::spawn(commands, resources, request)
+            && let Some(old) = replace
         {
             commands.entity(old).despawn();
         }
@@ -388,20 +395,6 @@ fn object_request(world: &str, level: i32, block: Block, drawn: &Arc<DrawnCells>
         replace: None,
         generated: None,
     }
-}
-
-/// Spawns one queued request.
-fn spawn_request(
-    commands: &mut Commands,
-    source: &AssetSource,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
-    cache: &mut TerrainLodCache,
-    request: LodRequest,
-) -> bool {
-    let fade_in = request.fade_in;
-
-    surface::spawn_lod(commands, source, output, assets, cache, request, fade_in)
 }
 
 /// Returns the full and high-priority object-block coordinates.

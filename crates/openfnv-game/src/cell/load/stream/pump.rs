@@ -24,6 +24,7 @@ pub(super) fn pump_pending(
 ) {
     let persistent_root = persistent_root(commands, state);
     let started = Instant::now();
+    let _span = tracing::info_span!("pump_pending").entered();
     let mut finished = false;
 
     while started.elapsed() < SPAWN_BUDGET {
