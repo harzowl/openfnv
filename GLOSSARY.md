@@ -15,3 +15,6 @@
 - **Render instance** — one drawable thing in the render world, with one or more representations.
 - **Representation** — one drawable form of a render instance at a given detail level, such as full detail, a LOD level, or an imposter.
 - **Residency** — the bounded set of render assets kept loaded.
+- **Density pyramid** — a chain of height fields where each level halves the sample density.
+- **Transition strip** — the boundary mesh that joins a finer and a coarser terrain level.
+- **Screen-space error** — the projected size of a geometric error, used to choose a LOD level.
