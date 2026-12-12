@@ -3,9 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
-use openfnv_formats::nif::{NifMesh, NifSegment};
 use openfnv_formats::terrain::CELL_SIZE;
 
 use super::super::super::target::CellCoord;
@@ -34,13 +32,15 @@ impl DrawnCells {
         self.cells.contains(&(x, y))
     }
 
-    /// Returns whether a level block contains any drawn cell.
-    pub(crate) fn overlaps(&self, base: (i32, i32), level: i32) -> bool {
+    /// Returns whether the two sets differ inside one chunk.
+    ///
+    /// Comparing only the chunk's own cells keeps a cell completing elsewhere
+    /// from rebuilding every overlapping LOD block.
+    pub(crate) fn differs_in(&self, other: &Self, base: (i32, i32), level: i32) -> bool {
         let level = level.max(1);
 
-        self.cells.iter().any(|&(x, y)| {
-            (base.0..base.0 + level).contains(&x) && (base.1..base.1 + level).contains(&y)
-        })
+        (base.0..base.0 + level)
+            .any(|x| (base.1..base.1 + level).any(|y| self.contains(x, y) != other.contains(x, y)))
     }
 }
 
@@ -92,17 +92,11 @@ pub(crate) enum LodKind {
     Object,
 }
 
-/// Original LOD geometry kept so one chunk can be re-filtered in place.
+/// One spawned LOD chunk.
 #[derive(Component)]
 pub(crate) struct LodChunk {
     /// NIF path, used as the chunk identity.
     pub(crate) path: String,
-
-    /// Unfiltered geometry.
-    pub(crate) mesh: NifMesh,
-
-    /// Per-cell segments for object blocks.
-    pub(crate) segments: Vec<NifSegment>,
 
     /// South-west cell of the chunk.
     pub(crate) base: (i32, i32),
@@ -115,13 +109,6 @@ pub(crate) struct LodChunk {
 
     /// Fully drawn cells used by the current mesh.
     pub(crate) loaded: Arc<DrawnCells>,
-}
-
-impl LodChunk {
-    /// Returns whether the chunk overlaps any fully drawn cell.
-    pub(crate) fn overlaps(&self, drawn: &DrawnCells) -> bool {
-        drawn.overlaps(self.base, self.level)
-    }
 }
 
 /// How a LOD chunk takes part in a crossfade.
@@ -137,39 +124,23 @@ pub(crate) enum LodFadeState {
     Leaving,
 }
 
-/// A chunk's crossfade step.
-#[derive(Component)]
+/// A chunk's crossfade state.
+#[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct LodFade {
     /// Crossfade role.
     pub(crate) state: LodFadeState,
 
-    /// Dither step, 0 hidden to 16 fully drawn.
-    pub(crate) step: u8,
-
     /// Whether this chunk joined the running crossfade.
     ///
-    /// Chunks spawned while another crossfade is running wait at step 0 until
-    /// the next transition, so old and new versions always fade together.
+    /// Chunks spawned while another crossfade is running start invisible and
+    /// wait for the next transition, so old and new versions fade together.
     pub(crate) participating: bool,
-}
 
-/// Width of the constant dither range, far beyond any draw distance.
-const DITHER_WIDTH: f32 = 1.0e8;
+    /// Face mode to restore after fading.
+    pub(crate) original_mode: AlphaMode,
 
-/// Returns a visibility range that dithers a fixed number of steps everywhere.
-///
-/// Bevy derives the dither level from the camera distance; a range this wide
-/// keeps the level constant over the whole world, so game code can drive the
-/// crossfade.
-pub(crate) fn drawn_range(step: u8) -> VisibilityRange {
-    let step = step.min(16);
-    let offset = -(step as f32) * (DITHER_WIDTH / 16.0);
-
-    VisibilityRange {
-        start_margin: offset..offset + DITHER_WIDTH,
-        end_margin: 2.0 * DITHER_WIDTH..3.0 * DITHER_WIDTH,
-        use_aabb: false,
-    }
+    /// Base alpha to restore after fading.
+    pub(crate) original_alpha: f32,
 }
 
 /// The cells one chunk filters against.
@@ -194,11 +165,6 @@ impl ChunkMask {
             drawn: Arc::clone(drawn),
         }
     }
-}
-
-/// A visible range that never crossfades, so the mesh keeps the normal pipeline.
-pub(crate) fn at_rest_range() -> VisibilityRange {
-    VisibilityRange::abrupt(0.0, f32::MAX)
 }
 
 /// One LOD mesh filter.
@@ -232,50 +198,13 @@ impl Filter {
 mod tests {
     use super::*;
 
-    /// CPU mirror of Bevy's visibility range dither level.
-    fn level(range: &VisibilityRange, distance: f32) -> i32 {
-        let (x, y, z, w) = (
-            range.start_margin.start,
-            range.start_margin.end,
-            range.end_margin.start,
-            range.end_margin.end,
-        );
-        let (offset, start, end) = if distance >= z {
-            (0, z, w)
-        } else {
-            (-16, x, y)
-        };
-
-        offset + (((distance - start) / (end - start) * 16.0).round() as i32).clamp(0, 16)
-    }
-
-    /// Bevy's dither test for a pixel threshold.
-    fn kept(level: i32, threshold: i32) -> bool {
-        if level == 0 {
-            return true;
-        }
-
-        if level <= -16 || level >= 16 {
-            return false;
-        }
-
-        !((level >= 0 && level + threshold >= 16) || (level < 0 && 1 + level + threshold <= 0))
-    }
-
-    fn drawn(range: &VisibilityRange, distance: f32) -> usize {
-        let level = level(range, distance);
-
-        (0..16).filter(|threshold| kept(level, *threshold)).count()
-    }
-
     #[test]
-    fn dither_ranges_hold_their_step_at_every_distance() {
-        for step in 0..=16 {
-            let range = drawn_range(step);
+    fn a_chunk_ignores_changes_outside_its_own_cells() {
+        let old = DrawnCells::new([(0, 0)]);
+        let new = DrawnCells::new([(0, 0), (5, 5)]);
 
-            for distance in [0.0, 1_000.0, 50_000.0, 250_000.0, 300_000.0] {
-                assert_eq!(drawn(&range, distance), step as usize, "step {step}");
-            }
-        }
+        assert!(!old.differs_in(&new, (0, 0), 1));
+        assert!(old.differs_in(&new, (5, 5), 1));
+        assert!(old.differs_in(&new, (0, 0), 6));
     }
 }

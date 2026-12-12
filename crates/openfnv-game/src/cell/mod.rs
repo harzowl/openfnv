@@ -16,7 +16,9 @@ use bevy::prelude::*;
 use openfnv_formats::FormId;
 use openfnv_formats::esm::LoadOrder;
 
-pub use load::{CellLoaderPlugin, CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
+pub use load::{
+    CellLoaderPlugin, CellRingSettings, DEFAULT_RADIUS, InitialLoad, MAX_RADIUS, WorldReady,
+};
 pub use load::{ItemInfo, item_info};
 pub(crate) use load::{ModelSpawner, resolve_record};
 pub use target::{CellCoord, CellSpace, CellTarget, DEFAULT_CELL, DEFAULT_WORLDSPACE};

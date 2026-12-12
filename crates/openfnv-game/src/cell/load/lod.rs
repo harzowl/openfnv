@@ -14,12 +14,14 @@ use openfnv_formats::esm::Worldspace;
 use openfnv_formats::terrain::DlodSettings;
 use tracing::{info, warn};
 
-pub(super) use self::surface::rebuild_chunk;
-use self::types::{Block, BlockSets, ChunkMask, LodKind, square_distance2};
-pub(super) use self::types::{DrawnCells, Filter, LodChunk};
-pub(super) use self::types::{LodFade, LodFadeState, at_rest_range, drawn_range};
+use self::types::{Block, BlockSets, ChunkMask, square_distance2};
+pub(super) use self::types::{DrawnCells, Filter, LodChunk, LodKind};
+pub(super) use self::types::{LodFade, LodFadeState};
 use super::super::query::LocatedCell;
 use super::super::target::{CellCoord, CellSpace};
+use super::LoadWorld;
+use super::prefetch::ModelPrefetch;
+use super::ring::ring_distance;
 use super::{AssetWorld, CellOutput};
 
 const LOD_LEVEL: u32 = 4;
@@ -45,6 +47,32 @@ pub(super) struct LodRequest {
 
     /// Cell filter.
     pub(super) filter: Filter,
+
+    /// Whether this chunk fades in when it first appears.
+    pub(super) fade_in: bool,
+
+    /// Chunk this request replaces once it has spawned.
+    pub(super) replace: Option<Entity>,
+}
+
+impl LodRequest {
+    /// Orders replacements first, then by distance, with terrain before objects.
+    pub(super) fn order(&self, center: CellCoord) -> (u8, i64, u8) {
+        let (x, y) = self.filter.base();
+        let kind = match self.filter.kind {
+            LodKind::Terrain => 0,
+            LodKind::Object => 1,
+        };
+        // A replacement is already covered by an older chunk, so spawning it
+        // first stops the old chunk overlapping newer full-detail geometry.
+        let replacement = u8::from(self.replace.is_none());
+
+        (
+            replacement,
+            ring_distance(CellCoord::new(x, y), center),
+            kind,
+        )
+    }
 }
 
 /// The current crossfade between two LOD levels.
@@ -88,9 +116,6 @@ pub(super) struct LodPending {
 
     /// Cached high-priority object-block coordinates.
     high: BTreeSet<(i32, i32)>,
-
-    /// New chunks fade in instead of appearing fully drawn.
-    pub(super) fade_in: bool,
 }
 
 impl LodPending {
@@ -128,32 +153,62 @@ pub(super) fn queue_for_target(
     worldspace: Option<&Worldspace>,
     cell: &LocatedCell,
     pending: &mut LodPending,
-    drawn: &Arc<DrawnCells>,
+    terrain_drawn: &Arc<DrawnCells>,
+    object_drawn: &Arc<DrawnCells>,
 ) {
     let CellSpace::Exterior { coord } = cell.space else {
         return;
     };
 
-    pending.requests = requests(source, worldspace, coord, pending, drawn);
+    pending.requests = requests(
+        source,
+        worldspace,
+        coord,
+        pending,
+        terrain_drawn,
+        object_drawn,
+    );
 }
 
 /// Spawns queued LOD chunks until the time budget is exhausted.
 pub(super) fn spawn_next(
     commands: &mut Commands,
     source: &AssetSource,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
+    world: &mut LoadWorld<'_>,
     pending: &mut LodPending,
+    center: CellCoord,
     budget: Duration,
+    prefetch: &ModelPrefetch,
 ) -> bool {
     let started = Instant::now();
 
     while started.elapsed() < budget {
-        let Some(request) = pending.requests.pop() else {
+        let Some(order) = pending
+            .requests
+            .first()
+            .map(|request| request.order(center))
+        else {
             break;
         };
+        let Some(index) = pending.requests.iter().position(|request| {
+            request.order(center) == order
+                && AssetPath::model(&request.path).map_or(true, |path| prefetch.path_ready(&path))
+        }) else {
+            break;
+        };
+        let request = pending.requests.remove(index);
+        let replace = request.replace;
 
-        spawn_request(commands, source, output, assets, request, pending.fade_in);
+        if spawn_request(
+            commands,
+            source,
+            &mut world.output,
+            &mut world.assets,
+            request,
+        ) && let Some(old) = replace
+        {
+            commands.entity(old).despawn();
+        }
     }
 
     !pending.requests.is_empty()
@@ -165,7 +220,8 @@ pub(super) fn requests(
     worldspace: Option<&Worldspace>,
     coord: CellCoord,
     pending: &mut LodPending,
-    drawn: &Arc<DrawnCells>,
+    terrain_drawn: &Arc<DrawnCells>,
+    object_drawn: &Arc<DrawnCells>,
 ) -> Vec<LodRequest> {
     let Some(worldspace) = worldspace else {
         return Vec::new();
@@ -187,7 +243,15 @@ pub(super) fn requests(
         return Vec::new();
     };
     let sets = pending.blocks_for(source, &name);
-    let requests = collect_requests(&name, settings, level_cells, drawn, coord, &sets);
+    let requests = collect_requests(
+        &name,
+        settings,
+        level_cells,
+        terrain_drawn,
+        object_drawn,
+        coord,
+        &sets,
+    );
 
     info!(
         world = %name,
@@ -204,12 +268,13 @@ fn collect_requests(
     name: &str,
     settings: DlodSettings,
     level: i32,
-    drawn: &Arc<DrawnCells>,
+    terrain_drawn: &Arc<DrawnCells>,
+    object_drawn: &Arc<DrawnCells>,
     coord: CellCoord,
     sets: &BlockSets,
 ) -> Vec<LodRequest> {
-    let objects = object_requests(name, level, drawn, coord, sets);
-    let terrain = terrain::requests(name, settings, drawn, coord);
+    let objects = object_requests(name, level, object_drawn, coord, sets);
+    let terrain = terrain::requests(name, settings, terrain_drawn, coord);
     let mut requests = Vec::new();
     let mut seen = BTreeSet::new();
 
@@ -272,6 +337,8 @@ fn object_request(world: &str, level: i32, block: Block, drawn: &Arc<DrawnCells>
             kind: LodKind::Object,
             mask: ChunkMask::new((block.x, block.y), level, drawn),
         },
+        fade_in: false,
+        replace: None,
     }
 }
 
@@ -282,8 +349,9 @@ fn spawn_request(
     output: &mut CellOutput,
     assets: &mut AssetWorld,
     request: LodRequest,
-    fade_in: bool,
 ) -> bool {
+    let fade_in = request.fade_in;
+
     surface::spawn_lod(commands, source, output, assets, request, fade_in)
 }
 

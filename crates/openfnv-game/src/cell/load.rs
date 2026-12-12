@@ -4,7 +4,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::{
     AssetConversion, AssetSourceResource, CellOverlay, GamePhysics, LandscapeTextures,
-    RenderPlaceholder, SkyWeather, TerrainMaterial,
+    RenderPlaceholder, SkyWeather,
 };
 use openfnv_formats::esm::{LoadOrder, Plugin as EsmPlugin, Worldspace};
 use openfnv_formats::{asset::AssetSource, terrain::Terrain};
@@ -12,6 +12,7 @@ use tracing::{info, warn};
 
 mod actor_anchor;
 mod anchor;
+mod assets;
 mod bounds;
 mod cell;
 mod fade;
@@ -22,6 +23,8 @@ mod lod_stream;
 mod model;
 mod model_spawn;
 mod overlay;
+mod prefetch;
+mod ready;
 mod region;
 mod ring;
 mod startup;
@@ -32,11 +35,15 @@ mod transition;
 mod water;
 mod weather;
 
+#[cfg(test)]
+mod tests;
+
 use cell::{CellRecordCache, PersistentRefs, load_cell};
 pub use item::{ItemInfo, item_info};
 use model::{CellCounts, NifCache};
 pub(crate) use model_spawn::ModelSpawner;
 pub(crate) use query::resolve_record;
+pub use ready::{InitialLoad, WorldReady};
 use ring::RingCounts;
 pub use ring::{CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
@@ -58,8 +65,10 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>()
             .init_resource::<NifCache>()
+            .init_resource::<prefetch::ModelPrefetch>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
+            .init_resource::<WorldReady>()
             .init_resource::<PickedUpItems>()
             .init_resource::<ring::CellRingSettings>()
             .init_resource::<SkyWeather>()
@@ -72,20 +81,26 @@ impl Plugin for CellLoaderPlugin {
             .add_message::<crate::CellReloadRequest>()
             .add_systems(
                 PreStartup,
-                load_target_cell.run_if(super::render_assets_available),
+                load_target_cell
+                    .in_set(InitialLoad)
+                    .run_if(super::render_assets_available),
             )
             .add_systems(
                 Update,
                 (
+                    prefetch::apply_prepared_assets,
                     transition::reload_cells,
                     transition::activate_doors,
                     stream_cell_ring,
+                    prefetch::start_cells,
+                    stream::pump_cells,
                     fade::start_cell_leaving,
                     fade::persist_containers,
                     fade::fade_cells,
                     lod_stream::refresh,
                     lod_stream::pump,
                     lod_stream::fade_lod,
+                    ready::mark_world_ready,
                 )
                     .chain()
                     .run_if(super::render_assets_available),
@@ -181,20 +196,7 @@ impl<'a> LoadSources<'a> {
     }
 }
 
-#[derive(SystemParam)]
-struct AssetWorld<'w> {
-    /// Mesh assets.
-    meshes: ResMut<'w, Assets<Mesh>>,
-
-    /// Material assets.
-    materials: ResMut<'w, Assets<StandardMaterial>>,
-
-    /// Landscape material assets.
-    terrain_materials: ResMut<'w, Assets<TerrainMaterial>>,
-
-    /// Image assets.
-    images: ResMut<'w, Assets<Image>>,
-}
+pub(crate) use assets::{AssetWorld, LoadWorld};
 
 /// Loads the configured cell once, before the player spawns.
 fn load_target_cell(
@@ -441,14 +443,4 @@ fn remove_placeholders(
     for entity in placeholders {
         commands.entity(entity).despawn();
     }
-}
-
-/// Opens the retail base master when the data directory is configured.
-#[cfg(test)]
-fn retail_order() -> Option<LoadOrder> {
-    let directory = std::env::var("OPENFNV_GAME_DATA_DIR").ok()?;
-    let bytes = std::fs::read(std::path::PathBuf::from(directory).join("FalloutNV.esm")).ok()?;
-    let plugin = EsmPlugin::open("FalloutNV.esm", bytes).ok()?;
-
-    LoadOrder::new(vec![plugin]).ok()
 }

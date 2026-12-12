@@ -16,9 +16,7 @@ use super::super::{AssetWorld, CellOutput};
 use super::Filter;
 use std::sync::Arc;
 
-use super::types::{
-    ChunkMask, DrawnCells, LodChunk, LodFade, LodFadeState, LodKind, LodTerrain, drawn_range,
-};
+use super::types::{DrawnCells, LodChunk, LodFade, LodFadeState, LodKind, LodTerrain};
 
 /// Geometry and material opened from one LOD NIF.
 struct OpenedLod {
@@ -48,6 +46,7 @@ pub(super) fn spawn_lod(
         path,
         extra,
         filter,
+        ..
     } = request;
     let Some(opened) = open_lod(
         source,
@@ -60,14 +59,10 @@ pub(super) fn spawn_lod(
     };
     let indices = filtered_indices(&opened.mesh, &opened.segments, &filter);
     let filtered = filtered_mesh(&opened.mesh, indices, &filter);
-    let (base_x, base_y) = filter.base();
-    let origin = NifVector3::new(base_x as f32 * CELL_SIZE, base_y as f32 * CELL_SIZE, 0.0);
-    let mut transform = opened.transform;
-    // Some block NIFs carry their own root translation; anchor every chunk to
-    // its cell origin so placement never doubles that translation.
-    transform.translation = to_bevy(origin) + extra;
+    let transform = chunk_transform(&filter, extra, opened.transform);
+    let (state, original_mode, original_alpha) = fade_state(assets, &opened.material, fade_in);
 
-    let mut entity = commands.spawn((
+    commands.spawn((
         Mesh3d(assets.meshes.add(filtered)),
         MeshMaterial3d(opened.material),
         // LOD terrain skirts are gap fillers; their vertical faces must not
@@ -75,21 +70,20 @@ pub(super) fn spawn_lod(
         NotShadowCaster,
         transform,
         LodTerrain,
-        lod_fade(fade_in),
+        LodFade {
+            state,
+            participating: false,
+            original_mode,
+            original_alpha,
+        },
         LodChunk {
             path,
-            mesh: opened.mesh,
-            segments: opened.segments,
             base: filter.base(),
             level: filter.level(),
             kind: filter.kind,
             loaded: Arc::clone(filter.drawn()),
         },
     ));
-
-    if fade_in {
-        entity.insert(drawn_range(0));
-    }
 
     true
 }
@@ -125,6 +119,9 @@ fn open_lod(
     if alpha_test && let Some(mut material) = assets.materials.get_mut(&material) {
         material.alpha_mode = AlphaMode::Mask(LOD_ALPHA_CUTOFF);
         material.double_sided = true;
+        // A chunk may have been despawned mid-fade; reset the baseline before
+        // this spawn decides whether to fade again.
+        material.base_color.set_alpha(1.0);
     }
 
     clamp_lod_samplers(&material, &assets.materials, &mut assets.images);
@@ -137,22 +134,44 @@ fn open_lod(
     })
 }
 
-/// Re-filters one chunk in place after the loaded cell rectangle moves.
-pub(crate) fn rebuild_chunk(
-    commands: &mut Commands,
-    entity: Entity,
-    chunk: &LodChunk,
-    loaded: &Arc<DrawnCells>,
-    meshes: &mut Assets<Mesh>,
-) {
-    let filter = Filter {
-        kind: chunk.kind,
-        mask: ChunkMask::new(chunk.base, chunk.level, loaded),
-    };
-    let indices = filtered_indices(&chunk.mesh, &chunk.segments, &filter);
-    let filtered = filtered_mesh(&chunk.mesh, indices, &filter);
+/// Anchors one LOD chunk to its cell origin.
+fn chunk_transform(filter: &Filter, extra: Vec3, mut transform: Transform) -> Transform {
+    let (base_x, base_y) = filter.base();
+    let origin = NifVector3::new(base_x as f32 * CELL_SIZE, base_y as f32 * CELL_SIZE, 0.0);
+    // Some block NIFs carry their own root translation; anchoring to the cell
+    // origin keeps placement from doubling that translation.
+    transform.translation = to_bevy(origin) + extra;
 
-    commands.entity(entity).insert(Mesh3d(meshes.add(filtered)));
+    transform
+}
+
+/// Returns a chunk's fade role and the material state to restore later.
+fn fade_state(
+    assets: &mut AssetWorld,
+    material: &Handle<StandardMaterial>,
+    fade_in: bool,
+) -> (LodFadeState, AlphaMode, f32) {
+    let (mode, alpha) = material_state(assets, material);
+
+    if !fade_in {
+        return (LodFadeState::Active, mode, alpha);
+    }
+
+    if let Some(mut material) = assets.materials.get_mut(material) {
+        material.alpha_mode = AlphaMode::Blend;
+        material.base_color.set_alpha(0.0);
+    }
+
+    (LodFadeState::Entering, mode, alpha)
+}
+
+/// Returns a material's face mode and base alpha.
+fn material_state(assets: &AssetWorld, handle: &Handle<StandardMaterial>) -> (AlphaMode, f32) {
+    assets
+        .materials
+        .get(handle)
+        .map(|material| (material.alpha_mode, material.base_color.alpha()))
+        .unwrap_or((AlphaMode::Opaque, 1.0))
 }
 
 /// Builds the chunk mesh, adding skirts to terrain.
@@ -241,23 +260,6 @@ fn clamp_lod_samplers(
 /// The block meshes have no `NiAlphaProperty`; their atlas cuts towers, trees
 /// and pylons out in the alpha channel.
 const LOD_ALPHA_CUTOFF: f32 = 0.5;
-
-/// The crossfade role of a new chunk.
-fn lod_fade(fade_in: bool) -> LodFade {
-    if fade_in {
-        LodFade {
-            state: LodFadeState::Entering,
-            step: 0,
-            participating: false,
-        }
-    } else {
-        LodFade {
-            state: LodFadeState::Active,
-            step: 16,
-            participating: false,
-        }
-    }
-}
 
 /// Terrain skirts hang this deep per cell of chunk side.
 fn skirt_depth(level: i32) -> f32 {

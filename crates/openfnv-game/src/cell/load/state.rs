@@ -48,14 +48,28 @@ pub(super) struct CellRingState {
     /// Cell centre of the currently spawned LOD.
     pub(super) lod_center: Option<CellCoord>,
 
-    /// Cells whose full detail is fully drawn.
-    pub(super) drawn: BTreeSet<CellCoord>,
+    /// Cells whose full-detail terrain is visible.
+    pub(super) terrain_drawn: BTreeSet<CellCoord>,
+
+    /// Cells whose full-detail objects have loaded and finished fading in.
+    pub(super) object_drawn: BTreeSet<CellCoord>,
+
+    /// Cells whose object fade finished before their load did.
+    pub(super) fade_done: BTreeSet<CellCoord>,
 
     /// Bumped when `drawn` changes.
     pub(super) drawn_revision: u64,
 
     /// Drawn revision the LOD mask was built for.
     pub(super) lod_drawn_revision: u64,
+}
+
+impl CellRingState {
+    /// Marks every loaded cell as drawn for terrain and object LOD.
+    pub(super) fn mark_loaded(&mut self) {
+        self.terrain_drawn = self.loaded.keys().copied().collect();
+        self.object_drawn = self.loaded.keys().copied().collect();
+    }
 }
 
 impl Default for CellRingState {
@@ -72,7 +86,9 @@ impl Default for CellRingState {
             persistent: BTreeSet::new(),
             interior: None,
             lod_center: None,
-            drawn: BTreeSet::new(),
+            terrain_drawn: BTreeSet::new(),
+            object_drawn: BTreeSet::new(),
+            fade_done: BTreeSet::new(),
             drawn_revision: 0,
             lod_drawn_revision: 0,
         }

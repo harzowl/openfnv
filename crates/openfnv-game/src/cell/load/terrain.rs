@@ -71,6 +71,10 @@ pub(super) fn parse_terrain(landscape: &Landscape) -> Option<Terrain> {
     }
 }
 
+/// Marks a full-detail terrain quadrant mesh.
+#[derive(Component)]
+pub(super) struct TerrainMesh;
+
 /// One terrain spawn's placement and owned asset handles.
 pub(super) struct TerrainSpawn<'a> {
     /// Decoded terrain to convert.
@@ -149,6 +153,7 @@ fn spawn_quadrants(
             MeshMaterial3d(quadrant.material.clone()),
             Transform::default(),
             ChildOf(root),
+            TerrainMesh,
         ));
         materials.push(quadrant.material.clone());
         weights.extend(quadrant.weights.iter().cloned());
