@@ -1,7 +1,7 @@
 //! Loading screen for the initial world load.
 
 use bevy::prelude::*;
-use openfnv_game::WorldReady;
+use openfnv_game::{TerrainLodReady, WorldReady};
 use tracing::info;
 
 /// Background colour of the loading screen.
@@ -32,11 +32,28 @@ const LOADING_SETTLE_FRAMES: u8 = 1;
 #[derive(Component)]
 pub(crate) struct LoadingScreen;
 
+/// Marks the loading phase label.
+#[derive(Component)]
+pub(crate) struct LoadingHint;
+
 /// Waits for the first render frames after the world reports ready.
 #[derive(Default, Resource)]
 pub(crate) struct LoadingSettle {
     /// Frames rendered since the world reported ready.
     frames: u8,
+}
+
+/// Registers the loading screen and its phase updates.
+pub(crate) fn add_loading_systems(app: &mut App) {
+    app.init_resource::<LoadingSettle>()
+        .add_systems(
+            PreStartup,
+            spawn_loading_screen.before(openfnv_game::InitialLoad),
+        )
+        .add_systems(
+            Update,
+            (update_loading_phase, hide_loading_screen_when_ready),
+        );
 }
 
 /// Spawns the loading screen before the initial target cell loads.
@@ -74,6 +91,7 @@ pub(crate) fn spawn_loading_screen(mut commands: Commands) {
                         Text::new("Preparing the world"),
                         TextFont::from_font_size(LOADING_HINT_SIZE),
                         TextColor(LOADING_HINT_COLOR),
+                        LoadingHint,
                     ));
                 });
         });
@@ -81,14 +99,36 @@ pub(crate) fn spawn_loading_screen(mut commands: Commands) {
     info!("loading screen shown");
 }
 
+/// Shows the current loading phase.
+pub(crate) fn update_loading_phase(
+    ready: Res<WorldReady>,
+    lod: Res<TerrainLodReady>,
+    mut hints: Query<&mut Text, With<LoadingHint>>,
+) {
+    let phase = if !ready.ready {
+        "Preparing the world"
+    } else if !lod.ready {
+        "Generating LOD"
+    } else {
+        "Starting"
+    };
+
+    for mut hint in &mut hints {
+        if hint.0 != phase {
+            hint.0 = phase.to_string();
+        }
+    }
+}
+
 /// Removes the loading screen once the initial world load is done.
 pub(crate) fn hide_loading_screen_when_ready(
     ready: Res<WorldReady>,
+    lod: Res<TerrainLodReady>,
     mut settle: ResMut<LoadingSettle>,
     mut commands: Commands,
     screens: Query<Entity, With<LoadingScreen>>,
 ) {
-    if !ready.ready {
+    if !ready.ready || !lod.ready {
         return;
     }
 
@@ -125,14 +165,19 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .init_resource::<WorldReady>()
+            .init_resource::<TerrainLodReady>()
             .init_resource::<LoadingSettle>()
             .add_systems(Startup, spawn_loading_screen)
-            .add_systems(Update, hide_loading_screen_when_ready);
+            .add_systems(
+                Update,
+                (update_loading_phase, hide_loading_screen_when_ready),
+            );
 
         app.update();
         assert_eq!(loading_screens(&mut app), 1);
 
         app.world_mut().resource_mut::<WorldReady>().ready = true;
+        app.world_mut().resource_mut::<TerrainLodReady>().ready = true;
         app.world_mut().resource_mut::<LoadingSettle>().frames = LOADING_SETTLE_FRAMES;
         app.update();
         assert_eq!(loading_screens(&mut app), 0);
