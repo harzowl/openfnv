@@ -59,7 +59,9 @@ Pass `--route <file>` to use a hand-written route. The format is:
   "width": 2560,
   "height": 1440,
   "vsync": false,
-  "altitude": 500,
+  "altitude": 5000,
+  "speed": 500,
+  "ground_follow": false,
   "segments": [
     {
       "seconds": 8,
@@ -74,8 +76,10 @@ Pass `--route <file>` to use a hand-written route. The format is:
 ```
 
 `yaw_rate_degrees` turns at that rate for the segment. `pitch_degrees` is absolute.
-`climb` adds hover height. The camera follows the ground with a downward ray and
-stays `altitude` above the hit. Shot names must be plain file stems.
+`climb` adds hover height. `speed` is the flight speed. The camera holds a fixed
+altitude above the spawn unless `ground_follow` is set; the raycast follow can put
+the camera inside a hill when the terrain collider is not ready, so the default
+route stays well above the terrain. Shot names must be plain file stems.
 
 ## Report
 

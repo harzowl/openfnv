@@ -52,6 +52,10 @@ pub struct BenchRoute {
     /// Height above the ground, in game units.
     #[serde(default = "default_altitude")]
     pub altitude: f32,
+
+    /// Whether the camera follows the ground with a raycast.
+    #[serde(default)]
+    pub ground_follow: bool,
 }
 
 /// One flight segment.
@@ -177,6 +181,8 @@ struct BenchState {
     finished: bool,
     hover: f32,
     altitude: f32,
+    origin: Option<Vec3>,
+    ground_follow: bool,
 }
 
 impl BenchState {
@@ -195,6 +201,8 @@ impl BenchState {
             finished: false,
             hover: 0.0,
             altitude: route.altitude,
+            origin: None,
+            ground_follow: route.ground_follow,
         }
     }
 }
@@ -290,10 +298,17 @@ fn advance_route(
     };
 
     let forward = move_player(&mut player, segment, delta);
+    let origin = *state.origin.get_or_insert(player.position);
 
     player.position += forward * segment.speed * delta;
     state.hover += segment.climb * delta;
-    follow_ground(context, &mut player, state.altitude + state.hover);
+
+    if state.ground_follow {
+        follow_ground(context, &mut player, state.altitude + state.hover);
+    } else {
+        player.position.y = origin.y + state.altitude + state.hover;
+    }
+
     state.elapsed += delta;
 
     emit_shots(context, state);
