@@ -1,6 +1,7 @@
 //! Door activation and the cell transition it performs.
 
-use std::collections::BTreeMap;
+mod target;
+
 use std::sync::Arc;
 
 use bevy::ecs::system::SystemParam;
@@ -8,6 +9,8 @@ use bevy::prelude::*;
 use openfnv_engine::{AssetSourceResource, SkyWeather, to_bevy, to_bevy_euler_rotation};
 use openfnv_formats::nif::Vector3 as NifVector3;
 use tracing::{info, warn};
+
+use target::load_transition_ring;
 
 use super::super::CellReloadRequest;
 use super::super::PluginLoadOrder;
@@ -78,6 +81,9 @@ pub(super) struct TransitionState<'w> {
 
     /// LOD crossfade state.
     lod_transition: ResMut<'w, lod::LodTransition>,
+
+    /// Cells waiting for budgeted release.
+    retiring: ResMut<'w, stream::RetiringCells>,
 }
 
 /// Asset and spawn resources the destination load writes.
@@ -206,8 +212,7 @@ fn switch_cell(
 
     detach_current(
         commands,
-        &mut scene.output,
-        &mut scene.assets,
+        &mut state.retiring,
         &mut state.state,
         &mut state.lod_pending,
         &mut state.lod_transition,
@@ -263,11 +268,11 @@ fn load_destination(
     }
 
     prepare_worldspace(sources, state, worldspace);
-    super::load_ring(
-        commands,
-        sources,
+    load_transition_ring(
         cell,
         worldspace,
+        commands,
+        sources,
         &mut scene.output,
         &mut scene.assets,
         state,
@@ -296,15 +301,14 @@ fn prepare_worldspace(
 /// Despawns the loaded and queued cells before the destination loads.
 fn detach_current(
     commands: &mut Commands,
-    output: &mut CellOutput,
-    assets: &mut AssetWorld,
+    retiring: &mut stream::RetiringCells,
     state: &mut CellRingState,
     lod_pending: &mut lod::LodPending,
     lod_transition: &mut lod::LodTransition,
     chunks: &Query<Entity, With<lod::LodChunk>>,
 ) {
     if let Some(interior) = state.interior.take() {
-        stream::despawn_cell(commands, output, assets, &BTreeMap::new(), interior);
+        retiring.push(commands, interior);
     }
 
     let coords: Vec<CellCoord> = state.loaded.keys().copied().collect();
@@ -313,11 +317,13 @@ fn detach_current(
         let Some(cell) = state.loaded.remove(&coord) else {
             continue;
         };
-        stream::despawn_cell(commands, output, assets, &state.loaded, cell);
+        retiring.push(commands, cell);
     }
 
     for (_, cell) in std::mem::take(&mut state.pending) {
-        stream::despawn_pending(commands, output, assets, &state.loaded, cell);
+        if let Some(cell) = cell.into_loaded() {
+            retiring.push(commands, cell);
+        }
     }
 
     for entity in chunks {
