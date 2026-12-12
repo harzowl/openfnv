@@ -31,6 +31,7 @@ mod startup;
 mod state;
 mod stream;
 mod terrain;
+mod terrain_lod;
 mod transition;
 mod water;
 mod weather;
@@ -47,6 +48,7 @@ pub use ready::{InitialLoad, WorldReady};
 use ring::RingCounts;
 pub use ring::{CellRingSettings, DEFAULT_RADIUS, MAX_RADIUS};
 use stream::{CellRingState, find_ring_cell, stream_cell_ring};
+pub use terrain_lod::TerrainLodCache;
 
 use super::PluginLoadOrder;
 use super::query;
@@ -65,7 +67,9 @@ impl Plugin for CellLoaderPlugin {
             .init_resource::<AssetConversion>()
             .init_resource::<LandscapeTextures>()
             .init_resource::<NifCache>()
+            .init_resource::<TerrainLodCache>()
             .init_resource::<prefetch::ModelPrefetch>()
+            .init_resource::<terrain_lod::TerrainLodGeneration>()
             .init_resource::<CellRecordCache>()
             .init_resource::<CellRingState>()
             .init_resource::<WorldReady>()
@@ -81,7 +85,7 @@ impl Plugin for CellLoaderPlugin {
             .add_message::<crate::CellReloadRequest>()
             .add_systems(
                 PreStartup,
-                load_target_cell
+                startup::load_target_cell
                     .in_set(InitialLoad)
                     .run_if(super::render_assets_available),
             )
@@ -94,6 +98,7 @@ impl Plugin for CellLoaderPlugin {
                     stream_cell_ring,
                     prefetch::start_cells,
                     stream::pump_cells,
+                    terrain_lod::prefetch_terrain_lod,
                     fade::start_cell_leaving,
                     fade::persist_containers,
                     fade::fade_cells,
@@ -197,60 +202,6 @@ impl<'a> LoadSources<'a> {
 }
 
 pub(crate) use assets::{AssetWorld, LoadWorld};
-
-/// Loads the configured cell once, before the player spawns.
-fn load_target_cell(
-    mut commands: Commands,
-    input: CellInput,
-    mut output: CellOutput,
-    mut assets: AssetWorld,
-    mut sky: ResMut<SkyWeather>,
-    mut lod_pending: ResMut<lod::LodPending>,
-) {
-    let Some((sources, _, _)) = lod_stream::sources_for(&input) else {
-        warn!("cell loader needs a plugin load order and an asset source");
-        return;
-    };
-    let Some(cell) = startup::locate_cell(sources.plugin, &input.target) else {
-        return;
-    };
-    let worldspace = startup::target_worldspace(sources.plugin, &input.target);
-    weather::apply_for_cell(&sources, &cell, worldspace.as_ref(), &mut sky);
-    commands.insert_resource(region::RegionCatalog::build(
-        sources.order,
-        sources.plugin,
-        worldspace.as_ref(),
-    ));
-
-    let (state, target_terrain, target_counts, ring) = startup::initial_state(
-        &mut commands,
-        &sources,
-        &cell,
-        &mut output,
-        &mut assets,
-        startup::InitialRing {
-            worldspace: worldspace.as_ref(),
-            pending: &mut lod_pending,
-            radius: input.ring.radius.clamp(1, ring::MAX_RADIUS),
-        },
-    );
-    commands.insert_resource(state);
-    info!(
-        textures = output.textures.len(),
-        "landscape textures resolved"
-    );
-
-    let marker = startup::interior_spawn_marker(&sources, &cell);
-    finish_cell(
-        &mut commands,
-        &mut output,
-        &target_terrain,
-        &cell,
-        target_counts,
-        ring,
-        marker,
-    );
-}
 
 /// Loads the target as an interior cell or an exterior ring.
 fn load_dispatch(

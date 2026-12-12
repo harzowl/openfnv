@@ -17,7 +17,8 @@ use openfnv_formats::FormId;
 use openfnv_formats::esm::LoadOrder;
 
 pub use load::{
-    CellLoaderPlugin, CellRingSettings, DEFAULT_RADIUS, InitialLoad, MAX_RADIUS, WorldReady,
+    CellLoaderPlugin, CellRingSettings, DEFAULT_RADIUS, InitialLoad, MAX_RADIUS, TerrainLodCache,
+    WorldReady,
 };
 pub use load::{ItemInfo, item_info};
 pub(crate) use load::{ModelSpawner, resolve_record};

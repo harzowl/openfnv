@@ -6,6 +6,7 @@ use bevy::prelude::Vec3;
 use openfnv_formats::terrain::{CELL_SIZE, DlodSettings};
 
 use super::super::super::target::CellCoord;
+use super::super::terrain_lod::{TerrainBlock, TerrainLodCache};
 use super::LOD_Z_OFFSET;
 use super::LodRequest;
 use super::types::{ChunkMask, DrawnCells, Filter, LodKind};
@@ -25,16 +26,36 @@ const SPLIT_MULT: f32 = 1.75;
 /// names it; it matches the original skyline at one long view.
 const FAR_DISTANCE: f32 = 250_000.0;
 
+/// Returns the level-4 block base that contains one cell.
+pub(super) fn level4_base(
+    source: &openfnv_formats::asset::AssetSource,
+    world: &str,
+    coord: CellCoord,
+) -> Option<(i32, i32)> {
+    let settings = super::load_settings(source, world)?;
+    let level = LEVELS[0];
+    let origin = (
+        i32::from(settings.south_west.0),
+        i32::from(settings.south_west.1),
+    );
+
+    Some((
+        align(coord.x, origin.0, level),
+        align(coord.y, origin.1, level),
+    ))
+}
+
 /// Builds the terrain chunks for one cell, farthest first.
 pub(super) fn requests(
     world: &str,
     settings: DlodSettings,
     drawn: &Arc<DrawnCells>,
     coord: CellCoord,
+    cache: &TerrainLodCache,
 ) -> Vec<LodRequest> {
     chunks(settings, coord)
         .into_iter()
-        .map(|(level, x, y)| request(world, level, (x, y), drawn))
+        .map(|(level, x, y)| request(world, level, (x, y), drawn, cache))
         .collect()
 }
 
@@ -99,11 +120,27 @@ fn distance2(coord: CellCoord, level: i32, x: i32, y: i32) -> f32 {
 }
 
 /// Builds one terrain request.
-fn request(world: &str, level: i32, coord: (i32, i32), drawn: &Arc<DrawnCells>) -> LodRequest {
+fn request(
+    world: &str,
+    level: i32,
+    coord: (i32, i32),
+    drawn: &Arc<DrawnCells>,
+    cache: &TerrainLodCache,
+) -> LodRequest {
     let (x, y) = coord;
+    let block = TerrainBlock {
+        world: world.to_string(),
+        level,
+        base: coord,
+    };
+    let generated = cache.has_block(&block);
 
     LodRequest {
-        path: format!("meshes\\landscape\\lod\\{world}\\{world}.level{level}.x{x}.y{y}.nif"),
+        path: if generated {
+            TerrainLodCache::block_key(&block)
+        } else {
+            format!("meshes\\landscape\\lod\\{world}\\{world}.level{level}.x{x}.y{y}.nif")
+        },
         extra: Vec3::new(0.0, LOD_Z_OFFSET, 0.0),
         filter: Filter {
             kind: LodKind::Terrain,
@@ -111,6 +148,7 @@ fn request(world: &str, level: i32, coord: (i32, i32), drawn: &Arc<DrawnCells>) 
         },
         fade_in: false,
         replace: None,
+        generated: generated.then_some(block),
     }
 }
 

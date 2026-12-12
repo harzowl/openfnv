@@ -58,6 +58,13 @@ pub enum Command {
         command: AssetCommand,
     },
 
+    /// Inspect or clear the generated terrain LOD cache.
+    Cache {
+        /// Cache subcommand.
+        #[command(subcommand)]
+        command: CacheCommand,
+    },
+
     /// Start the engine.
     Run,
 }
@@ -67,6 +74,16 @@ pub enum Command {
 pub enum SettingsCommand {
     /// Print the resolved settings and unknown-key warnings.
     Check,
+}
+
+/// Cache subcommands.
+#[derive(Debug, Subcommand)]
+pub enum CacheCommand {
+    /// Report the generated terrain cache size.
+    Size,
+
+    /// Delete the generated terrain cache.
+    Clear,
 }
 
 /// Asset subcommands.

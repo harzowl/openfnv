@@ -4163,6 +4163,7 @@ dependencies = [
  "fastrand",
  "openfnv-engine",
  "openfnv-formats",
+ "rmp-serde",
  "serde",
  "tracing",
 ]

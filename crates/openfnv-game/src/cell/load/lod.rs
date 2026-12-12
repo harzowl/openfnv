@@ -15,14 +15,16 @@ use openfnv_formats::terrain::DlodSettings;
 use tracing::{info, warn};
 
 use self::types::{Block, BlockSets, ChunkMask, square_distance2};
-pub(super) use self::types::{DrawnCells, Filter, LodChunk, LodKind};
+pub(super) use self::types::{DrawnCells, Filter, LodChunk, LodKind, LodTerrain};
 pub(super) use self::types::{LodFade, LodFadeState};
 use super::super::query::LocatedCell;
 use super::super::target::{CellCoord, CellSpace};
 use super::LoadWorld;
 use super::prefetch::ModelPrefetch;
 use super::ring::ring_distance;
+use super::terrain_lod::{TerrainBlock, TerrainLodCache};
 use super::{AssetWorld, CellOutput};
+pub(super) use surface::filtered_terrain;
 
 const LOD_LEVEL: u32 = 4;
 pub(super) const LOD_Z_OFFSET: f32 = -8.0;
@@ -53,6 +55,9 @@ pub(super) struct LodRequest {
 
     /// Chunk this request replaces once it has spawned.
     pub(super) replace: Option<Entity>,
+
+    /// Generated terrain block, or `None` for a shipped NIF chunk.
+    pub(super) generated: Option<TerrainBlock>,
 }
 
 impl LodRequest {
@@ -147,6 +152,15 @@ impl LodPending {
     }
 }
 
+/// Returns the level-4 terrain block base containing one cell.
+pub(super) fn level4_base(
+    source: &AssetSource,
+    world: &str,
+    coord: CellCoord,
+) -> Option<(i32, i32)> {
+    terrain::level4_base(source, world, coord)
+}
+
 /// Queues the LOD around an exterior target cell.
 pub(super) fn queue_for_target(
     source: &AssetSource,
@@ -155,6 +169,7 @@ pub(super) fn queue_for_target(
     pending: &mut LodPending,
     terrain_drawn: &Arc<DrawnCells>,
     object_drawn: &Arc<DrawnCells>,
+    cache: &TerrainLodCache,
 ) {
     let CellSpace::Exterior { coord } = cell.space else {
         return;
@@ -167,7 +182,23 @@ pub(super) fn queue_for_target(
         pending,
         terrain_drawn,
         object_drawn,
+        cache,
     );
+}
+
+/// How one `spawn_next` call spends its frame budget.
+pub(super) struct SpawnOptions<'a> {
+    /// LOD centre.
+    pub(super) center: CellCoord,
+
+    /// Time allowed for this frame.
+    pub(super) budget: Duration,
+
+    /// Prepared model paths.
+    pub(super) prefetch: &'a ModelPrefetch,
+
+    /// Generated terrain cache.
+    pub(super) cache: &'a mut TerrainLodCache,
 }
 
 /// Spawns queued LOD chunks until the time budget is exhausted.
@@ -176,23 +207,23 @@ pub(super) fn spawn_next(
     source: &AssetSource,
     world: &mut LoadWorld<'_>,
     pending: &mut LodPending,
-    center: CellCoord,
-    budget: Duration,
-    prefetch: &ModelPrefetch,
+    options: SpawnOptions<'_>,
 ) -> bool {
     let started = Instant::now();
 
-    while started.elapsed() < budget {
+    while started.elapsed() < options.budget {
         let Some(order) = pending
             .requests
             .first()
-            .map(|request| request.order(center))
+            .map(|request| request.order(options.center))
         else {
             break;
         };
         let Some(index) = pending.requests.iter().position(|request| {
-            request.order(center) == order
-                && AssetPath::model(&request.path).map_or(true, |path| prefetch.path_ready(&path))
+            request.order(options.center) == order
+                && (request.generated.is_some()
+                    || AssetPath::model(&request.path)
+                        .map_or(true, |path| options.prefetch.path_ready(&path)))
         }) else {
             break;
         };
@@ -204,6 +235,7 @@ pub(super) fn spawn_next(
             source,
             &mut world.output,
             &mut world.assets,
+            options.cache,
             request,
         ) && let Some(old) = replace
         {
@@ -214,6 +246,15 @@ pub(super) fn spawn_next(
     !pending.requests.is_empty()
 }
 
+/// Drawn-cell masks used while building requests.
+struct DrawnMasks<'a> {
+    /// Cells whose full-detail terrain is visible.
+    terrain: &'a Arc<DrawnCells>,
+
+    /// Cells whose full-detail objects are loaded and faded in.
+    object: &'a Arc<DrawnCells>,
+}
+
 /// Builds every LOD request for one exterior cell.
 pub(super) fn requests(
     source: &AssetSource,
@@ -222,6 +263,7 @@ pub(super) fn requests(
     pending: &mut LodPending,
     terrain_drawn: &Arc<DrawnCells>,
     object_drawn: &Arc<DrawnCells>,
+    cache: &TerrainLodCache,
 ) -> Vec<LodRequest> {
     let Some(worldspace) = worldspace else {
         return Vec::new();
@@ -243,15 +285,11 @@ pub(super) fn requests(
         return Vec::new();
     };
     let sets = pending.blocks_for(source, &name);
-    let requests = collect_requests(
-        &name,
-        settings,
-        level_cells,
-        terrain_drawn,
-        object_drawn,
-        coord,
-        &sets,
-    );
+    let masks = DrawnMasks {
+        terrain: terrain_drawn,
+        object: object_drawn,
+    };
+    let requests = collect_requests(&name, settings, level_cells, masks, coord, &sets, cache);
 
     info!(
         world = %name,
@@ -268,13 +306,13 @@ fn collect_requests(
     name: &str,
     settings: DlodSettings,
     level: i32,
-    terrain_drawn: &Arc<DrawnCells>,
-    object_drawn: &Arc<DrawnCells>,
+    masks: DrawnMasks<'_>,
     coord: CellCoord,
     sets: &BlockSets,
+    cache: &TerrainLodCache,
 ) -> Vec<LodRequest> {
-    let objects = object_requests(name, level, object_drawn, coord, sets);
-    let terrain = terrain::requests(name, settings, terrain_drawn, coord);
+    let objects = object_requests(name, level, masks.object, coord, sets);
+    let terrain = terrain::requests(name, settings, masks.terrain, coord, cache);
     let mut requests = Vec::new();
     let mut seen = BTreeSet::new();
 
@@ -339,6 +377,7 @@ fn object_request(world: &str, level: i32, block: Block, drawn: &Arc<DrawnCells>
         },
         fade_in: false,
         replace: None,
+        generated: None,
     }
 }
 
@@ -348,11 +387,12 @@ fn spawn_request(
     source: &AssetSource,
     output: &mut CellOutput,
     assets: &mut AssetWorld,
+    cache: &mut TerrainLodCache,
     request: LodRequest,
 ) -> bool {
     let fade_in = request.fade_in;
 
-    surface::spawn_lod(commands, source, output, assets, request, fade_in)
+    surface::spawn_lod(commands, source, output, assets, cache, request, fade_in)
 }
 
 /// Returns the full and high-priority object-block coordinates.
