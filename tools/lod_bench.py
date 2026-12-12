@@ -601,6 +601,8 @@ def _bench_route(
     height: int,
     vsync: bool,
     altitude: float,
+    speed: float,
+    ground_follow: bool,
 ) -> dict:
     third = duration / 3.0
     segments = [
@@ -608,19 +610,19 @@ def _bench_route(
             "seconds": third,
             "yaw_rate_degrees": 0.0,
             "pitch_degrees": -5.0,
-            "speed": 2500.0,
+            "speed": speed,
         },
         {
             "seconds": third,
             "yaw_rate_degrees": 18.0,
             "pitch_degrees": -5.0,
-            "speed": 2500.0,
+            "speed": speed,
         },
         {
             "seconds": duration - 2.0 * third,
             "yaw_rate_degrees": -12.0,
             "pitch_degrees": -8.0,
-            "speed": 3000.0,
+            "speed": speed * 1.2,
         },
     ]
 
@@ -641,6 +643,8 @@ def _bench_route(
         "height": height,
         "vsync": vsync,
         "altitude": altitude,
+        "speed": speed,
+        "ground_follow": ground_follow,
     }
 
 
@@ -683,6 +687,8 @@ def command_run(args: argparse.Namespace) -> None:
             args.height,
             args.vsync,
             args.altitude,
+            args.speed,
+            args.ground_follow,
         )
     route_path.write_text(json.dumps(route, indent=2) + "\n", encoding="utf-8")
 
@@ -826,7 +832,15 @@ def parse_args() -> argparse.Namespace:
     run.add_argument("--height", type=int, default=1440, help="window height")
     run.add_argument("--vsync", action="store_true", help="present with vsync")
     run.add_argument(
-        "--altitude", type=float, default=500.0, help="hover height above the ground"
+        "--altitude", type=float, default=2500.0, help="height above the ground or spawn"
+    )
+    run.add_argument(
+        "--speed", type=float, default=500.0, help="flight speed in game units per second"
+    )
+    run.add_argument(
+        "--ground-follow",
+        action="store_true",
+        help="follow the ground with a raycast instead of a fixed altitude",
     )
     run.add_argument("--route", help="JSON route file")
     run.add_argument(
