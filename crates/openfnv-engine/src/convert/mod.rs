@@ -7,6 +7,7 @@
 mod image;
 mod material;
 mod nif;
+mod prepare;
 mod skirt;
 mod spawn;
 mod terrain;
@@ -38,6 +39,7 @@ pub use material::{ConvertedMaterial, SurfaceState};
 pub use nif::{
     ConvertedEntity, ConvertedMesh, ConvertedNif, mesh_from_indices, mesh_from_indices_with_skirts,
 };
+pub use prepare::{PreparedNif, PreparedTextures, open_nif, prepare_nif};
 pub use spawn::spawn_converted_nif;
 pub use terrain::{ConvertedQuadrant, ConvertedTerrain, TerrainAssets};
 pub use terrain_material::{TerrainExtension, TerrainMaterial};

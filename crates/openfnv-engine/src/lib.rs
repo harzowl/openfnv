@@ -14,9 +14,10 @@ mod world;
 pub use convert::{
     AssetConversion, AssetSourceResource, ConversionPlugin, ConvertedEntity, ConvertedMaterial,
     ConvertedMesh, ConvertedNif, ConvertedQuadrant, ConvertedTerrain, LandscapeTextures,
-    SurfaceState, TerrainAssets, TerrainExtension, TerrainMaterial, TextureUse, image_from_dds,
-    mesh_from_indices, mesh_from_indices_with_skirts, spawn_converted_nif, to_bevy,
-    to_bevy_euler_rotation, to_bevy_rotation, to_bevy_transform,
+    PreparedNif, PreparedTextures, SurfaceState, TerrainAssets, TerrainExtension, TerrainMaterial,
+    TextureUse, image_from_dds, mesh_from_indices, mesh_from_indices_with_skirts, open_nif,
+    prepare_nif, spawn_converted_nif, to_bevy, to_bevy_euler_rotation, to_bevy_rotation,
+    to_bevy_transform,
 };
 pub use physics::{
     CharacterBody, CharacterCollider, CharacterControllerSettings, CharacterHandles,
