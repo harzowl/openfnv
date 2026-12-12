@@ -1,8 +1,9 @@
 //! Background-style generation of terrain LOD cache blocks.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::DEFAULT_LAND_TEXTURE;
 use openfnv_formats::esm::{Record, Worldspace};
@@ -14,14 +15,11 @@ use super::super::cell::{CellRecordCache, DEFAULT_LAND_HEIGHT};
 use super::super::query;
 use super::super::stream::CellRingState;
 use super::super::{CellInput, LandscapeTextures, LoadSources, lod_stream};
-use super::{TerrainBlock, TerrainLodCache, generate_and_store};
+use super::{TerrainBlock, TerrainLodCache, TerrainLodReady, generate_and_store};
 use crate::Player;
 
 /// Main-thread time allowed for generating one frame's cache blocks.
 const GENERATE_BUDGET: Duration = Duration::from_millis(4);
-
-/// Blocks per side around the player's block.
-const BLOCK_RADIUS: i32 = 1;
 
 /// Pending terrain LOD generation state.
 #[derive(Resource, Default)]
@@ -32,25 +30,52 @@ pub(crate) struct TerrainLodGeneration {
     /// Worldspace used to build the last queue.
     world: Option<String>,
 
+    /// Blocks needed before the loading screen can close.
+    initial: Vec<TerrainBlock>,
+
     /// Blocks still to generate.
     queue: VecDeque<TerrainBlock>,
 }
 
-/// Generates level-4 terrain LOD cache blocks around the player.
-pub(crate) fn prefetch_terrain_lod(
-    input: CellInput,
-    mut records: ResMut<CellRecordCache>,
-    mut textures: ResMut<LandscapeTextures>,
-    mut cache: ResMut<TerrainLodCache>,
-    mut state: ResMut<CellRingState>,
-    mut generation: ResMut<TerrainLodGeneration>,
-    players: Query<&Player>,
-) {
-    let Ok(player) = players.single() else {
+/// System parameters used by terrain LOD cache generation.
+#[derive(SystemParam)]
+pub(crate) struct TerrainLodPrefetch<'w, 's> {
+    /// Cell loader input.
+    input: CellInput<'w>,
+
+    /// Parsed cell records.
+    records: ResMut<'w, CellRecordCache>,
+
+    /// Resolved landscape textures.
+    textures: ResMut<'w, LandscapeTextures>,
+
+    /// Generated terrain cache.
+    cache: ResMut<'w, TerrainLodCache>,
+
+    /// Cell ring state.
+    state: ResMut<'w, CellRingState>,
+
+    /// Pending generation state.
+    generation: ResMut<'w, TerrainLodGeneration>,
+
+    /// Loading-screen readiness.
+    lod_ready: ResMut<'w, TerrainLodReady>,
+
+    /// Player query.
+    players: Query<'w, 's, &'static Player>,
+}
+
+/// Generates terrain LOD cache blocks around the player.
+pub(crate) fn prefetch_terrain_lod(mut prefetch: TerrainLodPrefetch) {
+    let Ok(player) = prefetch.players.single() else {
+        prefetch.lod_ready.ready = true;
+
         return;
     };
     let center = CellCoord::from_world(player.position);
-    let Some((sources, worldspace, _)) = lod_stream::sources_for(&input) else {
+    let Some((sources, worldspace, _)) = lod_stream::sources_for(&prefetch.input) else {
+        prefetch.lod_ready.ready = true;
+
         return;
     };
     let Some(world) = worldspace
@@ -58,20 +83,67 @@ pub(crate) fn prefetch_terrain_lod(
         .and_then(|world| world.editor_id.as_deref())
         .map(str::to_ascii_lowercase)
     else {
+        prefetch.lod_ready.ready = true;
+
         return;
     };
 
-    if generation.center != Some(center) || generation.world.as_deref() != Some(&world) {
-        let Some(base) = super::super::lod::level4_base(sources.source, &world, center) else {
-            return;
-        };
-        generation.center = Some(center);
-        generation.world = Some(world.clone());
-        generation.queue.clear();
-        queue_blocks(&cache, base, &world, &mut generation.queue);
+    if prefetch.generation.center != Some(center)
+        || prefetch.generation.world.as_deref() != Some(&world)
+    {
+        rebuild_queue(
+            &mut prefetch.generation,
+            &prefetch.cache,
+            sources.source,
+            &world,
+            center,
+            &mut prefetch.lod_ready,
+        );
     }
 
-    let index = state.cells.clone();
+    let index = prefetch.state.cells.clone();
+    let mut batch = GenerateBatch {
+        sources: &sources,
+        worldspace: worldspace.as_ref(),
+        index: index.as_deref(),
+        records: &mut prefetch.records,
+        textures: &mut prefetch.textures,
+        cache: &mut prefetch.cache,
+    };
+    generate_batch(&mut prefetch.generation, &mut batch, &mut prefetch.state);
+
+    if !prefetch.lod_ready.ready && initial_cached(&prefetch.generation, &prefetch.cache) {
+        prefetch.lod_ready.ready = true;
+    }
+}
+
+/// Inputs for one generation frame.
+struct GenerateBatch<'a, 'w> {
+    /// Cell loader sources.
+    sources: &'a LoadSources<'w>,
+
+    /// Target worldspace.
+    worldspace: Option<&'a Worldspace>,
+
+    /// Cell grid index.
+    index: Option<&'a query::CellIndex>,
+
+    /// Parsed cell records.
+    records: &'a mut CellRecordCache,
+
+    /// Resolved landscape textures.
+    textures: &'a mut LandscapeTextures,
+
+    /// Generated terrain cache.
+    cache: &'a mut TerrainLodCache,
+}
+
+/// Generates queued blocks until the frame budget is spent.
+fn generate_batch(
+    generation: &mut TerrainLodGeneration,
+    batch: &mut GenerateBatch<'_, '_>,
+    state: &mut CellRingState,
+) {
     let started = Instant::now();
 
     while started.elapsed() < GENERATE_BUDGET {
@@ -79,43 +151,100 @@ pub(crate) fn prefetch_terrain_lod(
             break;
         };
 
-        if cache.has_block(&block) {
+        if batch.cache.has_block(&block) {
             continue;
         }
 
-        if generate_block(
-            &sources,
-            worldspace.as_ref(),
-            index.as_deref(),
-            &mut records,
-            &mut textures,
-            &mut cache,
+        let generated = generate_block(
+            batch.sources,
+            batch.worldspace,
+            batch.index,
+            batch.records,
+            batch.textures,
+            batch.cache,
             &block,
-        ) {
+        );
+
+        if generated {
             state.drawn_revision += 1;
+        } else {
+            generation.initial.retain(|initial| initial != &block);
         }
     }
 }
 
-/// Queues the blocks around the player's level-4 block.
-fn queue_blocks(
+/// Rebuilds the generation queue for a new player cell or worldspace.
+fn rebuild_queue(
+    generation: &mut TerrainLodGeneration,
     cache: &TerrainLodCache,
-    base: (i32, i32),
+    source: &openfnv_formats::asset::AssetSource,
     world: &str,
-    queue: &mut VecDeque<TerrainBlock>,
+    center: CellCoord,
+    lod_ready: &mut TerrainLodReady,
 ) {
-    for offset_y in -BLOCK_RADIUS..=BLOCK_RADIUS {
-        for offset_x in -BLOCK_RADIUS..=BLOCK_RADIUS {
-            let block = TerrainBlock {
+    generation.center = Some(center);
+    generation.world = Some(world.to_string());
+    generation.initial = initial_blocks(source, world, center);
+    generation.queue.clear();
+
+    let TerrainLodGeneration { initial, queue, .. } = generation;
+    fill_queue(cache, source, world, center, initial, queue);
+    lod_ready.ready = initial_cached(generation, cache);
+}
+
+/// Returns whether every block needed for the loading screen is cached.
+fn initial_cached(generation: &TerrainLodGeneration, cache: &TerrainLodCache) -> bool {
+    generation
+        .initial
+        .iter()
+        .all(|block| cache.has_block(block))
+}
+
+/// Builds the level-4 blocks needed for the first loaded view.
+fn initial_blocks(
+    source: &openfnv_formats::asset::AssetSource,
+    world: &str,
+    center: CellCoord,
+) -> Vec<TerrainBlock> {
+    let Some(base) = super::super::lod::level4_base(source, world, center) else {
+        return Vec::new();
+    };
+    let mut blocks = Vec::with_capacity(9);
+
+    for offset_y in -1..=1 {
+        for offset_x in -1..=1 {
+            blocks.push(TerrainBlock {
                 world: world.to_string(),
                 level: 4,
                 base: (base.0 + offset_x * 4, base.1 + offset_y * 4),
-            };
-
-            if !cache.has_block(&block) {
-                queue.push_back(block);
-            }
+            });
         }
+    }
+
+    blocks
+}
+
+/// Queues the initial and visible blocks that are not cached yet.
+fn fill_queue(
+    cache: &TerrainLodCache,
+    source: &openfnv_formats::asset::AssetSource,
+    world: &str,
+    center: CellCoord,
+    initial: &[TerrainBlock],
+    queue: &mut VecDeque<TerrainBlock>,
+) {
+    let mut seen = HashSet::new();
+
+    for block in initial
+        .iter()
+        .cloned()
+        .chain(super::super::lod::visible_blocks(source, world, center))
+    {
+        if cache.has_block(&block) || !seen.insert((block.level, block.base)) {
+            continue;
+        }
+
+        queue.push_back(block);
     }
 }
 

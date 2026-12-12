@@ -28,7 +28,7 @@ pub use camera::{LookIntent, PlayerSet};
 pub use cell::{
     CellCoord, CellLoaderPlugin, CellReloadRequest, CellRingSettings, CellSpace, CellTarget,
     CurrentCell, DEFAULT_CELL, DEFAULT_RADIUS, DEFAULT_WORLDSPACE, InitialLoad, ItemInfo,
-    MAX_RADIUS, PluginLoadOrder, TerrainLodCache, WorldReady, item_info,
+    MAX_RADIUS, PluginLoadOrder, TerrainLodCache, TerrainLodReady, WorldReady, item_info,
 };
 pub use combat::{CombatPlugin, Difficulty, HostileActor, PlayerAmmo};
 pub use containers::{

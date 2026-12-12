@@ -152,6 +152,15 @@ impl LodPending {
     }
 }
 
+/// Returns the visible terrain blocks for one cell, nearest first.
+pub(super) fn visible_blocks(
+    source: &AssetSource,
+    world: &str,
+    coord: CellCoord,
+) -> Vec<TerrainBlock> {
+    terrain::visible_blocks(source, world, coord)
+}
+
 /// Returns the level-4 terrain block base containing one cell.
 pub(super) fn level4_base(
     source: &AssetSource,
