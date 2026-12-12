@@ -11,3 +11,7 @@
 - **Reference** — a placed instance of a base record in a cell.
 - **Base record** — the shared definition a reference points at, such as a static mesh.
 - **Landscape** — the terrain record and its height, normal, colour, and texture data.
+- **Render chunk** — a spatial bucket of drawable instances used for culling, LOD and residency.
+- **Render instance** — one drawable thing in the render world, with one or more representations.
+- **Representation** — one drawable form of a render instance at a given detail level, such as full detail, a LOD level, or an imposter.
+- **Residency** — the bounded set of render assets kept loaded.
