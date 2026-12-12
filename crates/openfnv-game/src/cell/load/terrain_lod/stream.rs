@@ -1,11 +1,12 @@
 //! Background-style generation of terrain LOD cache blocks.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_engine::DEFAULT_LAND_TEXTURE;
+use openfnv_formats::FormId;
 use openfnv_formats::esm::{Record, Worldspace};
 use openfnv_formats::terrain::Terrain;
 
@@ -15,6 +16,7 @@ use super::super::cell::{CellRecordCache, DEFAULT_LAND_HEIGHT};
 use super::super::query;
 use super::super::stream::CellRingState;
 use super::super::{CellInput, LandscapeTextures, LoadSources, lod_stream};
+use super::generate::BlockInput;
 use super::{TerrainBlock, TerrainLodCache, TerrainLodReady, generate_and_store};
 use crate::Player;
 
@@ -259,60 +261,117 @@ fn generate_block(
     block: &TerrainBlock,
 ) -> bool {
     let mut cells = Vec::with_capacity(16);
-    let mut texture = None;
+    let mut collector = TerrainCollector {
+        cell_records: records,
+        landscape_textures: textures,
+        lod_cache: cache,
+        colors: HashMap::new(),
+        texture: None,
+    };
 
     for cell_y in 0..4 {
         for cell_x in 0..4 {
             let coord = CellCoord::new(block.base.0 + cell_x, block.base.1 + cell_y);
-            let terrain = find_terrain(sources, index, records, textures, coord, &mut texture);
-            cells.push(terrain);
+            cells.push(collector.find(sources, index, coord));
         }
     }
 
+    let TerrainCollector {
+        lod_cache: cache,
+        colors,
+        texture,
+        ..
+    } = collector;
     let default_height = worldspace
         .and_then(|worldspace| worldspace.default_land_height)
         .unwrap_or(DEFAULT_LAND_HEIGHT);
+    let texture = texture.or_else(|| Some(DEFAULT_LAND_TEXTURE.to_string()));
+    let base_average = texture
+        .as_deref()
+        .and_then(|path| cache.average_color(path, sources.source))
+        .unwrap_or([1.0; 3]);
 
-    generate_and_store(
-        cache,
-        block,
-        &cells,
+    let input = BlockInput {
+        level: block.level,
+        cells: &cells,
+        colors: &colors,
         default_height,
-        texture.or_else(|| Some(DEFAULT_LAND_TEXTURE.to_string())),
-    )
-}
-
-/// Loads one cell's terrain and records its base texture.
-fn find_terrain(
-    sources: &LoadSources<'_>,
-    index: Option<&query::CellIndex>,
-    records: &mut CellRecordCache,
-    textures: &mut LandscapeTextures,
-    coord: CellCoord,
-    texture: &mut Option<String>,
-) -> Option<Terrain> {
-    let cell = index?.find(coord)?;
-    let cell_records = records.records(sources.plugin, cell.form_id);
-    let form = query::find_landscape_form(&cell_records)?;
-    let landscape = match sources.plugin.record(form).ok().flatten()? {
-        Record::Landscape { landscape } => landscape,
-        _ => return None,
+        texture,
+        base_average,
     };
 
-    terrain_textures(sources, &landscape, textures);
+    generate_and_store(cache, block, &input)
+}
 
-    let terrain = Terrain::from_landscape(&landscape).ok()?;
+/// Collects cells and layer colours for one block.
+struct TerrainCollector<'a> {
+    /// Parsed cell records.
+    cell_records: &'a mut CellRecordCache,
 
-    if texture.is_none() {
-        *texture = terrain
-            .quadrants
-            .iter()
-            .find_map(|quadrant| quadrant.base_texture.as_ref())
-            .and_then(|layer| textures.path(layer.texture))
-            .map(str::to_string);
+    /// Resolved landscape textures.
+    landscape_textures: &'a mut LandscapeTextures,
+
+    /// Generated terrain cache.
+    lod_cache: &'a mut TerrainLodCache,
+
+    /// Linear mean colour for each layer.
+    colors: HashMap<FormId, [f32; 3]>,
+
+    /// First base texture found in the block.
+    texture: Option<String>,
+}
+
+impl TerrainCollector<'_> {
+    /// Loads one cell's terrain and records its layers.
+    fn find(
+        &mut self,
+        sources: &LoadSources<'_>,
+        index: Option<&query::CellIndex>,
+        coord: CellCoord,
+    ) -> Option<Terrain> {
+        let cell = index?.find(coord)?;
+        let cell_records = self.cell_records.records(sources.plugin, cell.form_id);
+        let form = query::find_landscape_form(&cell_records)?;
+        let landscape = match sources.plugin.record(form).ok().flatten()? {
+            Record::Landscape { landscape } => landscape,
+            _ => return None,
+        };
+
+        terrain_textures(sources, &landscape, self.landscape_textures);
+
+        let terrain = Terrain::from_landscape(&landscape).ok()?;
+
+        for quadrant in &terrain.quadrants {
+            for layer in quadrant
+                .base_texture
+                .iter()
+                .chain(quadrant.alpha_layers.iter().map(|layer| &layer.texture))
+            {
+                let Some(path) = self
+                    .landscape_textures
+                    .path(layer.texture)
+                    .map(str::to_string)
+                else {
+                    continue;
+                };
+
+                if let Some(color) = self.lod_cache.average_color(&path, sources.source) {
+                    self.colors.insert(layer.texture, color);
+                }
+            }
+        }
+
+        if self.texture.is_none() {
+            self.texture = terrain
+                .quadrants
+                .iter()
+                .find_map(|quadrant| quadrant.base_texture.as_ref())
+                .and_then(|layer| self.landscape_textures.path(layer.texture))
+                .map(str::to_string);
+        }
+
+        Some(terrain)
     }
-
-    Some(terrain)
 }
 
 /// Resolves one landscape's texture layers into the shared table.
