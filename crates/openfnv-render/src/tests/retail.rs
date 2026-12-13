@@ -7,7 +7,7 @@ use openfnv_formats_esm::PluginSet;
 use openfnv_loader::Loader;
 use openfnv_world::World;
 
-use crate::{Camera, Gpu, RenderTarget, Renderer, WorldScene};
+use crate::{Camera, Frame, Gpu, RenderTarget, Renderer, WorldScene};
 
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
@@ -68,8 +68,11 @@ fn renders_goodsprings_frame_when_available() {
         gpu.device(),
         gpu.queue(),
         &target,
-        &camera,
-        [0.2, 0.2, -1.0],
+        Frame {
+            camera: &camera,
+            light_direction: [0.2, 0.2, -1.0],
+            sky: None,
+        },
         &draws,
     );
 

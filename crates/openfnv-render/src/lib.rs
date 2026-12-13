@@ -13,6 +13,7 @@ mod material;
 mod mesh;
 mod pipeline;
 mod scene;
+mod sky;
 mod state;
 mod terrain;
 mod texture;
@@ -25,12 +26,13 @@ mod tests;
 
 pub use camera::{Camera, transform};
 pub use collision::{StaticCollider, static_colliders};
-pub use frame::{DrawCall, FrameRenderer, RenderTarget, Renderer};
+pub use frame::{DrawCall, Frame, FrameRenderer, RenderTarget, Renderer};
 pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;
 pub use mesh::GpuMesh;
 pub use pipeline::PipelineCache;
 pub use scene::{DrawItem, RenderScene};
+pub use sky::Sky;
 pub use state::{
     AlphaTest, BlendFactor, BlendMode, ColorFormat, Compare, CullMode, DepthFormat, DepthState,
     PipelineKey, RenderState, ShaderModel, VertexLayout,

@@ -207,19 +207,32 @@ fn build_pipeline(
         },
         depth_stencil: Some(depth_state(&key)),
         multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some(entry_point),
-            targets: &[Some(wgpu::ColorTargetState {
+        fragment: Some(fragment_state(
+            shader,
+            entry_point,
+            &[Some(wgpu::ColorTargetState {
                 format: color_format(key.color_format),
                 blend,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
+        )),
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// Builds a fragment state for one colour target.
+pub(crate) fn fragment_state<'a>(
+    shader: &'a wgpu::ShaderModule,
+    entry_point: &'a str,
+    targets: &'a [Option<wgpu::ColorTargetState>],
+) -> wgpu::FragmentState<'a> {
+    wgpu::FragmentState {
+        module: shader,
+        entry_point: Some(entry_point),
+        targets,
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+    }
 }
 
 /// Builds the blend state for a mode.
@@ -262,7 +275,7 @@ fn depth_state(key: &PipelineKey) -> wgpu::DepthStencilState {
 }
 
 /// Creates a one-binding uniform buffer layout.
-fn uniform_layout(
+pub(crate) fn uniform_layout(
     device: &wgpu::Device,
     label: &str,
     visibility: wgpu::ShaderStages,

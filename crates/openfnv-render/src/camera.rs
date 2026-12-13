@@ -107,7 +107,7 @@ impl Camera {
 }
 
 /// Subtracts two vectors.
-fn subtract(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
+pub(crate) fn subtract(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
     [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
 }
 
