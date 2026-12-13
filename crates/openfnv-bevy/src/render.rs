@@ -142,7 +142,7 @@ fn draw_scene(
     let (target, depth_texture) = view.into_inner();
     let size = target.main_texture().size();
     let aspect = size.width as f32 / size.height as f32;
-    let yaw = pose.rotation[2];
+    let yaw = pose.rotation.yaw;
     let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
     let look = [
         eye[0] - yaw.sin() * 1000.0,

@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 use openfnv_data::{
     Cell as CellData, CellGrid, LandTexture, Landscape, Named, RecordKind,
-    Reference as ReferenceData, Static, TextureSet, Vector3, Worldspace,
+    Reference as ReferenceData, Rotation, Static, TextureSet, Vector3, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 
@@ -44,11 +44,7 @@ fn reference_value(base: FormId) -> ReferenceData {
             y: 2.0,
             z: 3.0,
         },
-        rotation: Vector3 {
-            x: 0.0,
-            y: 90.0,
-            z: 0.0,
-        },
+        rotation: Rotation::new(0.0, 90.0, 0.0),
         scale: 1.0,
     }
 }

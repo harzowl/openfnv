@@ -5,6 +5,7 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
+use crate::rotation::Rotation;
 use crate::signature::{DATA, EDID, FULL, MODL, NAME, XCLC, XSCL};
 
 /// A static object.
@@ -156,7 +157,7 @@ pub struct Reference {
     pub position: Vector3,
 
     /// World rotation from `DATA`.
-    pub rotation: Vector3,
+    pub rotation: Rotation,
 
     /// Uniform scale from `XSCL`, or `1.0` when absent.
     pub scale: f32,
@@ -182,11 +183,7 @@ impl Reference {
                         y: values[1],
                         z: values[2],
                     });
-                    rotation = Some(Vector3 {
-                        x: values[3],
-                        y: values[4],
-                        z: values[5],
-                    });
+                    rotation = Some(Rotation::from_array([values[3], values[4], values[5]]));
                 }
                 XSCL => scale = f32_value(signature, data)?,
                 _ => {}

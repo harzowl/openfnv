@@ -1,7 +1,7 @@
 //! Cells and their ordered reference lists.
 
 use openfnv_core::Handle;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape, Vector3};
+use openfnv_data::{Cell as CellData, CellGrid, Landscape, Rotation, Vector3};
 
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
@@ -16,7 +16,7 @@ pub struct Spawn {
     pub position: Vector3,
 
     /// World rotation in radians.
-    pub rotation: Vector3,
+    pub rotation: Rotation,
 }
 
 /// A runtime cell.
