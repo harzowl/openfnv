@@ -23,7 +23,7 @@ mod shape;
 #[cfg(test)]
 mod tests;
 
-pub use collision::{CollisionBody, CollisionObject, CollisionShape, RigidBody};
+pub use collision::{BodyOffset, CollisionBody, CollisionObject, CollisionShape, RigidBody};
 pub use error::{NifError, Result};
 pub use geometry::GeometryData;
 pub use materials::{MaterialProperty, Shader, TextureSet};
