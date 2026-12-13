@@ -865,6 +865,7 @@ dependencies = [
 name = "openfnv-physics"
 version = "0.1.0"
 dependencies = [
+ "openfnv-data",
  "rapier3d",
 ]
 

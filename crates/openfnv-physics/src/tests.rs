@@ -1,9 +1,19 @@
 //! Physics clock, filter and world tests.
 
-use crate::{CollisionFilter, GroupFilter, PhysicsClock, PhysicsWorld};
+use openfnv_data::HeightGrid;
+
+use crate::{BodyHandle, CollisionFilter, GroupFilter, PhysicsClock, PhysicsWorld};
 
 fn filter(raw: u32) -> CollisionFilter {
     CollisionFilter::from_raw(raw)
+}
+
+fn settle(world: &mut PhysicsWorld, body: BodyHandle) -> [f32; 3] {
+    for _ in 0..300 {
+        world.step(1.0 / 60.0);
+    }
+
+    world.body_position(body).expect("body")
 }
 
 #[test]
@@ -123,13 +133,30 @@ fn drops_a_box_onto_the_floor() {
     world.add_static_box([0.0, 0.0, 0.0], [10.0, 10.0, 0.5]);
 
     let body = world.add_dynamic_box([0.0, 0.0, 3.0], [0.5, 0.5, 0.5], 1.0);
-
-    for _ in 0..300 {
-        world.step(1.0 / 60.0);
-    }
-
-    let position = world.body_position(body).expect("body");
+    let position = settle(&mut world, body);
 
     assert_eq!(world.body_count(), 2);
     assert!((position[2] - 1.0).abs() < 0.1, "{position:?}");
+}
+
+fn flat_heights() -> HeightGrid {
+    let mut payload = Vec::with_capacity(1096);
+
+    payload.extend_from_slice(&0.0f32.to_le_bytes());
+    payload.extend_from_slice(&[0u8; 1089]);
+    payload.extend_from_slice(&[0, 0, 0]);
+
+    HeightGrid::decode(&payload).expect("heights")
+}
+
+#[test]
+fn drops_a_box_onto_terrain() {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -9.81]);
+
+    let _ = world.add_terrain(0, 0, &flat_heights());
+
+    let body = world.add_dynamic_box([100.0, 100.0, 5.0], [0.5, 0.5, 0.5], 1.0);
+    let position = settle(&mut world, body);
+
+    assert!((position[2] - 0.5).abs() < 0.1, "{position:?}");
 }
