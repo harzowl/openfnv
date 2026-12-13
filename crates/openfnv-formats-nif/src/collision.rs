@@ -5,6 +5,18 @@ use crate::prelude::*;
 /// Active flag in `bhkCollisionObject`.
 const ACTIVE_FLAG: u16 = 0x0001;
 
+/// Maximum wrapper nesting for one shape.
+const MAX_SHAPE_DEPTH: usize = 8;
+
+/// Bytes in one packed triangle record.
+const PACKED_TRIANGLE_BYTES: usize = 8;
+
+/// Bytes in the three indices of a packed triangle.
+const PACKED_INDEX_BYTES: usize = 6;
+
+/// Bytes in one packed sub-shape record.
+const PACKED_SUB_SHAPE_BYTES: usize = 12;
+
 /// A `bhkCollisionObject` block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CollisionObject {
@@ -32,6 +44,15 @@ pub enum CollisionShape {
     ConvexHull {
         /// Hull vertices in shape space.
         vertices: Vec<[f32; 3]>,
+    },
+
+    /// A triangle mesh in shape space.
+    Trimesh {
+        /// Mesh vertices.
+        vertices: Vec<[f32; 3]>,
+
+        /// Triangle indices.
+        triangles: Vec<[u32; 3]>,
     },
 }
 
@@ -101,8 +122,29 @@ impl Nif {
 
     /// Parses a supported collision shape.
     pub fn parse_collision_shape(&self, block: Block) -> Result<Option<CollisionShape>> {
+        self.parse_shape_inner(block, 0)
+    }
+
+    /// Parses one shape, following MOPP wrappers.
+    fn parse_shape_inner(&self, block: Block, depth: usize) -> Result<Option<CollisionShape>> {
+        if depth > MAX_SHAPE_DEPTH {
+            return Ok(None);
+        }
+
         match self.block_type(block) {
             Some("bhkConvexVerticesShape") => self.convex_vertices(block).map(Some),
+            Some("bhkPackedNiTriStripsShape") => self.packed(block),
+            Some("bhkMoppBvTreeShape") => {
+                let mut cursor = Cursor::new(self.block_body(block), 0);
+                let Some(child) = optional_ref(&mut cursor, self)? else {
+                    return Ok(None);
+                };
+                let Some(child) = self.blocks().get(child as usize) else {
+                    return Ok(None);
+                };
+
+                self.parse_shape_inner(*child, depth + 1)
+            }
             _ => Ok(None),
         }
     }
@@ -158,6 +200,76 @@ impl Nif {
         Ok(bodies)
     }
 
+    /// Reads a packed triangle shape and its data block.
+    fn packed(&self, block: Block) -> Result<Option<CollisionShape>> {
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let _user = cursor.u32()?;
+
+        cursor.take(4)?;
+
+        let _radius = cursor.f32()?;
+
+        cursor.take(4)?;
+
+        let scale = cursor.f32()?;
+
+        cursor.take(4 + 8)?;
+
+        let _radius_copy = cursor.f32()?;
+
+        cursor.take(16)?;
+
+        let Some(data) = optional_ref(&mut cursor, self)? else {
+            return Ok(None);
+        };
+        let Some(data) = self.blocks().get(data as usize) else {
+            return Ok(None);
+        };
+
+        if self.block_type(*data) != Some("hkPackedNiTriStripsData") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(*data), 0);
+        let triangle_count = cursor.u32()? as usize;
+        let mut triangles = Vec::with_capacity(triangle_count);
+
+        for _ in 0..triangle_count {
+            let a = u32::from(cursor.u16()?);
+            let b = u32::from(cursor.u16()?);
+            let c = u32::from(cursor.u16()?);
+            cursor.take(PACKED_TRIANGLE_BYTES - PACKED_INDEX_BYTES)?;
+
+            triangles.push([a, b, c]);
+        }
+
+        let vertex_count = cursor.u32()? as usize;
+        let compressed = cursor.u8()? != 0;
+        let mut vertices = Vec::with_capacity(vertex_count);
+
+        for _ in 0..vertex_count {
+            let vertex = if compressed {
+                [
+                    read_half(&mut cursor)?,
+                    read_half(&mut cursor)?,
+                    read_half(&mut cursor)?,
+                ]
+            } else {
+                [cursor.f32()?, cursor.f32()?, cursor.f32()?]
+            };
+
+            vertices.push([vertex[0] * scale, vertex[1] * scale, vertex[2] * scale]);
+        }
+
+        let sub_shape_count = usize::from(cursor.u16()?);
+        cursor.take(sub_shape_count * PACKED_SUB_SHAPE_BYTES)?;
+
+        Ok(Some(CollisionShape::Trimesh {
+            vertices,
+            triangles,
+        }))
+    }
+
     /// Reads a `bhkConvexVerticesShape` hull.
     fn convex_vertices(&self, block: Block) -> Result<CollisionShape> {
         let mut cursor = Cursor::new(self.block_body(block), 0);
@@ -184,4 +296,25 @@ impl Nif {
 
         Ok(CollisionShape::ConvexHull { vertices })
     }
+}
+
+/// Reads one IEEE binary16 value.
+fn read_half(cursor: &mut Cursor<'_>) -> Result<f32> {
+    let bits = cursor.u16()?;
+    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
+    let exponent = (bits & 0x7c00) >> 10;
+    let mantissa = bits & 0x03ff;
+    let magnitude = if exponent == 0 {
+        f32::from(mantissa) / 16_777_216.0
+    } else if exponent == 0x1f {
+        if mantissa == 0 {
+            f32::INFINITY
+        } else {
+            f32::NAN
+        }
+    } else {
+        (1.0 + f32::from(mantissa) / 1024.0) * 2.0f32.powi(i32::from(exponent) - 15)
+    };
+
+    Ok(sign * magnitude)
 }
