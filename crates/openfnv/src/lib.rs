@@ -8,6 +8,9 @@
 /// Core identity and storage.
 pub use openfnv_core as core;
 
+/// Typed plugin records.
+pub use openfnv_data as data;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.

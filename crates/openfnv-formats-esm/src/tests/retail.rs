@@ -61,12 +61,7 @@ fn real_add_on_plugin_set_when_available() {
 }
 
 fn retail_plugin() -> Option<Plugin> {
-    let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")?;
-    let path = PathBuf::from(data_dir).join("FalloutNV.esm");
-
-    if !path.is_file() {
-        return None;
-    }
+    let path = openfnv_test_support::game_data_file("FalloutNV.esm")?;
 
     Some(Plugin::open(&path).expect("open FalloutNV.esm"))
 }

@@ -67,6 +67,9 @@ impl RecordFlags {
     /// Localized-plugin flag.
     const LOCALIZED: u32 = 0x0000_0080;
 
+    /// Deleted-record flag.
+    const DELETED: u32 = 0x0000_0020;
+
     /// Compressed-record flag.
     const COMPRESSED: u32 = 0x0004_0000;
 
@@ -98,5 +101,11 @@ impl RecordFlags {
     #[must_use]
     pub const fn is_compressed(self) -> bool {
         self.raw & Self::COMPRESSED != 0
+    }
+
+    /// Returns whether the record is marked deleted.
+    #[must_use]
+    pub const fn is_deleted(self) -> bool {
+        self.raw & Self::DELETED != 0
     }
 }

@@ -24,6 +24,17 @@ pub fn zlib_compress(data: &[u8]) -> Vec<u8> {
     block
 }
 
+/// Returns a file from the retail game data directory when it is available.
+///
+/// The directory comes from `OPENFNV_GAME_DATA_DIR`; the file must exist.
+#[must_use]
+pub fn game_data_file(name: &str) -> Option<PathBuf> {
+    let directory = std::env::var_os("OPENFNV_GAME_DATA_DIR")?;
+    let path = PathBuf::from(directory).join(name);
+
+    path.is_file().then_some(path)
+}
+
 /// Writes `bytes` to a fresh temporary directory and returns both.
 #[must_use]
 pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {

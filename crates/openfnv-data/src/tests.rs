@@ -1,0 +1,252 @@
+//! Synthetic and retail tests for the typed record decoders.
+
+use openfnv_formats_esm::{Plugin, RecordInfo, Signature};
+
+use crate::{Cell, DataError, RecordKind, Reference, Static, Worldspace};
+
+fn sig(value: &[u8; 4]) -> Signature {
+    Signature::new(*value)
+}
+
+fn field<'a>(signature: &[u8; 4], data: &'a [u8]) -> (Signature, &'a [u8]) {
+    (sig(signature), data)
+}
+
+fn fields<'a, const N: usize>(values: [(&[u8; 4], &'a [u8]); N]) -> Vec<(Signature, &'a [u8])> {
+    values
+        .into_iter()
+        .map(|(signature, data)| field(signature, data))
+        .collect()
+}
+
+fn transform() -> Vec<u8> {
+    let mut data = Vec::new();
+
+    for value in [1.0f32, 2.0, 3.0, 10.0, 20.0, 30.0] {
+        data.extend_from_slice(&value.to_le_bytes());
+    }
+
+    data
+}
+
+#[test]
+fn decodes_a_static() {
+    let stat = Static::decode(fields([
+        (b"EDID", b"Rock01\0"),
+        (b"MODL", b"meshes\\rocks\\rock01.nif\0"),
+        (b"OBND", &[0u8; 12]),
+    ]))
+    .expect("static");
+
+    assert_eq!(stat.editor_id.as_deref(), Some("Rock01"));
+    assert_eq!(stat.model.as_deref(), Some("meshes\\rocks\\rock01.nif"));
+}
+
+#[test]
+fn rejects_invalid_static_text() {
+    let error = Static::decode(fields([(b"EDID", b"\xff\0")])).expect_err("invalid text");
+
+    assert!(matches!(error, DataError::InvalidText { .. }));
+}
+
+#[test]
+fn decodes_a_worldspace() {
+    let world = Worldspace::decode(fields([
+        (b"EDID", b"WastelandNV\0"),
+        (b"FULL", b"Mojave Wasteland\0"),
+        (b"DATA", &[0x01]),
+    ]))
+    .expect("worldspace");
+
+    assert_eq!(world.named.editor_id.as_deref(), Some("WastelandNV"));
+    assert_eq!(world.named.name.as_deref(), Some("Mojave Wasteland"));
+    assert_eq!(world.named.flags, 1);
+}
+
+#[test]
+fn reads_four_byte_worldspace_flags() {
+    let flags = 0x0000_0002u32.to_le_bytes();
+    let world = Worldspace::decode(fields([(b"DATA", &flags)])).expect("worldspace");
+
+    assert_eq!(world.named.flags, 2);
+}
+
+#[test]
+fn decodes_a_cell_grid() {
+    let mut xclc = Vec::new();
+    xclc.extend_from_slice(&(-3i32).to_le_bytes());
+    xclc.extend_from_slice(&7i32.to_le_bytes());
+    xclc.extend_from_slice(&0u32.to_le_bytes());
+
+    let cell = Cell::decode(fields([
+        (b"EDID", b"Goodsprings\0"),
+        (b"FULL", b"Goodsprings\0"),
+        (b"DATA", &[0x02]),
+        (b"XCLC", &xclc),
+    ]))
+    .expect("cell");
+
+    assert_eq!(cell.named.editor_id.as_deref(), Some("Goodsprings"));
+    assert_eq!(cell.named.name.as_deref(), Some("Goodsprings"));
+    assert_eq!(cell.named.flags, 2);
+    assert_eq!(cell.grid, Some(crate::CellGrid { x: -3, y: 7 }));
+}
+
+#[test]
+fn rejects_a_short_cell_grid() {
+    let error = Cell::decode(fields([(b"XCLC", &[0u8; 8])])).expect_err("short grid");
+
+    assert!(matches!(error, DataError::WrongSize { expected: 12, .. }));
+}
+
+#[test]
+fn decodes_a_reference() {
+    let base = 0x0000_0800u32.to_le_bytes();
+    let scale = 2.0f32.to_le_bytes();
+    let data = transform();
+    let reference = Reference::decode(fields([
+        (b"EDID", b"RockRef\0"),
+        (b"NAME", &base),
+        (b"DATA", &data),
+        (b"XSCL", &scale),
+    ]))
+    .expect("reference");
+
+    assert_eq!(reference.editor_id.as_deref(), Some("RockRef"));
+    assert_eq!(reference.base.raw(), 0x0000_0800);
+    assert_eq!(
+        reference.position,
+        crate::Vector3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0
+        }
+    );
+    assert_eq!(
+        reference.rotation,
+        crate::Vector3 {
+            x: 10.0,
+            y: 20.0,
+            z: 30.0
+        }
+    );
+    assert_eq!(reference.scale, 2.0);
+}
+
+#[test]
+fn reference_scale_defaults_to_one() {
+    let base = 0x0000_0800u32.to_le_bytes();
+    let data = transform();
+    let reference =
+        Reference::decode(fields([(b"NAME", &base), (b"DATA", &data)])).expect("reference");
+
+    assert_eq!(reference.scale, 1.0);
+}
+
+#[test]
+fn reference_requires_base_and_transform() {
+    let base = 0x0000_0800u32.to_le_bytes();
+    let data = transform();
+
+    assert!(matches!(
+        Reference::decode(fields([(b"DATA", &data)])),
+        Err(DataError::MissingBase)
+    ));
+    assert!(matches!(
+        Reference::decode(fields([(b"NAME", &base)])),
+        Err(DataError::MissingTransform)
+    ));
+}
+
+#[test]
+fn maps_supported_record_signatures() {
+    assert_eq!(
+        RecordKind::from_signature(sig(b"STAT")),
+        Some(RecordKind::Static)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"WRLD")),
+        Some(RecordKind::Worldspace)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"CELL")),
+        Some(RecordKind::Cell)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"REFR")),
+        Some(RecordKind::Reference)
+    );
+    assert_eq!(RecordKind::from_signature(sig(b"NPC_")), None);
+    assert_eq!(RecordKind::Cell.signature(), sig(b"CELL"));
+}
+
+fn first_record(plugin: &Plugin, signature: &[u8; 4]) -> RecordInfo {
+    let signature = sig(signature);
+
+    plugin
+        .records()
+        .iter()
+        .find(|record| record.signature == signature)
+        .copied()
+        .expect("record")
+}
+
+#[test]
+fn decodes_first_cell_records_from_the_retail_plugin() {
+    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+        return;
+    };
+    let plugin = Plugin::open(&path).expect("open FalloutNV.esm");
+
+    let stat = first_record(&plugin, b"STAT");
+    let subrecords = plugin.subrecords(&stat).expect("static subrecords");
+    let stat = Static::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )
+    .expect("static");
+
+    assert!(stat.model.is_some());
+
+    let world = first_record(&plugin, b"WRLD");
+    let subrecords = plugin.subrecords(&world).expect("worldspace subrecords");
+    let world = Worldspace::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )
+    .expect("worldspace");
+
+    assert!(world.named.editor_id.as_deref().is_some());
+
+    let cell = first_record(&plugin, b"CELL");
+    let subrecords = plugin.subrecords(&cell).expect("cell subrecords");
+    let cell = Cell::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )
+    .expect("cell");
+
+    assert!(cell.named.editor_id.as_deref().is_some() || cell.named.name.as_deref().is_some());
+
+    let reference = plugin
+        .records()
+        .iter()
+        .filter(|record| record.signature == sig(b"REFR") && !record.flags.is_deleted())
+        .find_map(|record| {
+            let subrecords = plugin.subrecords(record).ok()?;
+
+            Reference::decode(
+                subrecords
+                    .iter()
+                    .map(|item| (item.signature(), item.data())),
+            )
+            .ok()
+        })
+        .expect("decodable reference");
+
+    assert_ne!(reference.base.raw(), 0);
+    assert!(reference.scale > 0.0);
+}
