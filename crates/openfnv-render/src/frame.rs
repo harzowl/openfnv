@@ -1,5 +1,7 @@
 //! Offscreen targets and the first frame renderer.
 
+use std::collections::HashMap;
+
 use wgpu::util::DeviceExt;
 
 use crate::camera::Camera;
@@ -218,6 +220,9 @@ pub struct FrameRenderer {
     /// Camera bind group.
     globals_bind_group: wgpu::BindGroup,
 
+    /// Material bind groups by alpha-test threshold.
+    materials: HashMap<u64, wgpu::BindGroup>,
+
     /// Sky gradient pass.
     sky: SkyPass,
 }
@@ -250,6 +255,7 @@ impl FrameRenderer {
             cache,
             globals,
             globals_bind_group,
+            materials: HashMap::new(),
             sky: SkyPass::new(device),
         }
     }
@@ -305,13 +311,18 @@ impl FrameRenderer {
             pass.set_pipeline(self.cache.get(device, draw.key));
             pass.set_bind_group(0, &self.globals_bind_group, &[]);
 
-            let texture_layout = self.cache.texture_layout().clone();
-            let texture = draw.texture.bind_group(device, &texture_layout);
-            pass.set_bind_group(1, &texture, &[]);
+            let texture = draw.texture.bind_group(device, self.cache.texture_layout());
+            pass.set_bind_group(1, texture, &[]);
 
-            let material_layout = self.cache.material_layout().clone();
-            let material = material_bind_group(device, &material_layout, draw.key);
-            pass.set_bind_group(2, &material, &[]);
+            let material_key = material_key(draw.key);
+
+            if !self.materials.contains_key(&material_key) {
+                let material = material_bind_group(device, self.cache.material_layout(), draw.key);
+
+                self.materials.insert(material_key, material);
+            }
+
+            pass.set_bind_group(2, &self.materials[&material_key], &[]);
 
             pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
             pass.set_index_buffer(draw.mesh.indices().slice(..), wgpu::IndexFormat::Uint32);
@@ -389,6 +400,13 @@ impl Renderer {
 
         queue.submit(Some(encoder.finish()));
     }
+}
+
+/// Returns the cache key for a material state.
+fn material_key(key: PipelineKey) -> u64 {
+    key.state
+        .alpha_test
+        .map_or(0, |test| u64::from(test.threshold) + 1)
 }
 
 /// Builds the per-draw material bind group.
