@@ -2,6 +2,14 @@
 
 Development tools are Python 3 with the standard library. They never run inside the game binary and never modify a game installation.
 
+## `check.sh`
+
+Runs the full local check: the same commands as the CI workflows, inside the pinned dev shell. The pre-push hook calls it; it has no skip switch.
+
+```sh
+tools/check.sh
+```
+
 ## `trace_report.py`
 
 Summarises a Trace Event Format report from an OpenFNV run.
