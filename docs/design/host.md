@@ -32,4 +32,4 @@ The scene is built once. A later cell change rebuilds it; streaming and instanci
 OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data"   cargo run --release -p openfnv-app
 ```
 
-WASD walks, Space jumps, F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. No HUD, sky dome, actors or interaction are present yet. The window clears to the active weather's day fog colour, matching the retail background colour, and falls back to the reference neutral sky when no weather resolves.
+WASD walks, Space jumps, F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. No HUD, actors or interaction are present yet. The window clears to the active weather's day fog colour and draws a day-sky gradient from the weather's upper, horizon and lower rows. The game clock and weather transitions are still absent, so the sky stays on the day palette.

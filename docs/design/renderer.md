@@ -41,6 +41,10 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 `Camera` builds a right-handed view-projection for a Z-up world with WebGPU's 0..1 depth range, switching to a Y-up axis when the view looks straight down. The host aims it from the session pose: yaw turns the level forward vector and pitch raises the target, so the camera can look up and down without changing the up axis. The first-person camera keeps world Z up; the 89-degree pitch clamp stops short of the singularity, so neither end rolls. `RenderTarget` owns an sRGB colour texture and a depth texture and copies the colour back to unpadded RGBA rows. `Renderer` writes camera globals, binds the diffuse texture and a per-draw material uniform for alpha test, and draws `DrawCall`s in the supplied order. The Bevy custom phase will pass its device, queue and render pass through the same functions; the offscreen path exists so the frame can be tested without a window.
 
+## Sky
+
+`Sky` resolves the cell worldspace's active weather and converts its day sky-upper, horizon, sky-lower and fog colours from sRGB into linear RGB. The frame renderer draws a full-screen triangle before the scene: the fragment shader rebuilds a camera ray from the forward, right and up basis, blends horizon to sky-upper above the horizon and horizon to sky-lower below it, and writes colour without depth. The scene then draws over it with normal depth testing. The clear colour remains the weather fog colour for frames that have no sky pass, and the neutral reference sky covers a cell with no resolvable weather. The game clock and weather blending are not wired yet, so the day slots are fixed.
+
 ## Pipeline key
 
 A pipeline is cached by:
@@ -67,7 +71,7 @@ The first models are static lit and unlit surfaces with one diffuse texture and 
 
 ## First frame
 
-One exterior cell with static architecture and props, fixed camera and time of day. Actors, weather, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
+One exterior cell with static architecture, props and a weather-derived day sky at a fixed camera and time of day. Actors, weather transitions, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
 
 ## Retail frame test
 
