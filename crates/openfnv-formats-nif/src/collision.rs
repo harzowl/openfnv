@@ -46,6 +46,30 @@ pub enum CollisionShape {
         vertices: Vec<[f32; 3]>,
     },
 
+    /// An axis-aligned box described by half extents.
+    Cuboid {
+        /// Half extents along each local axis.
+        half_extents: [f32; 3],
+    },
+
+    /// A sphere.
+    Sphere {
+        /// Sphere radius.
+        radius: f32,
+    },
+
+    /// A capsule around a line segment.
+    Capsule {
+        /// First endpoint.
+        first: [f32; 3],
+
+        /// Second endpoint.
+        second: [f32; 3],
+
+        /// Capsule radius.
+        radius: f32,
+    },
+
     /// A triangle mesh in shape space.
     Trimesh {
         /// Mesh vertices.
@@ -133,6 +157,9 @@ impl Nif {
 
         match self.block_type(block) {
             Some("bhkConvexVerticesShape") => self.convex_vertices(block).map(Some),
+            Some("bhkBoxShape") => self.box_shape(block).map(Some),
+            Some("bhkSphereShape") => self.sphere_shape(block).map(Some),
+            Some("bhkCapsuleShape") => self.capsule_shape(block).map(Some),
             Some("bhkPackedNiTriStripsShape") => self.packed(block),
             Some("bhkMoppBvTreeShape") => {
                 let mut cursor = Cursor::new(self.block_body(block), 0);
@@ -198,6 +225,55 @@ impl Nif {
         }
 
         Ok(bodies)
+    }
+
+    /// Reads a shape's surface and shell, then skips its padding.
+    fn shape_cursor(&self, block: Block, padding: usize) -> Result<Cursor<'_>> {
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let _surface = cursor.u32()?;
+        let _shell = cursor.f32()?;
+
+        cursor.take(padding)?;
+
+        Ok(cursor)
+    }
+
+    /// Reads a box shape's half extents.
+    fn box_shape(&self, block: Block) -> Result<CollisionShape> {
+        let mut cursor = self.shape_cursor(block, 8)?;
+
+        let x = cursor.f32()?;
+        let y = cursor.f32()?;
+        let z = cursor.f32()?;
+        cursor.take(4)?;
+
+        Ok(CollisionShape::Cuboid {
+            half_extents: [x, y, z],
+        })
+    }
+
+    /// Reads a sphere's radius.
+    fn sphere_shape(&self, block: Block) -> Result<CollisionShape> {
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let _surface = cursor.u32()?;
+        let radius = cursor.f32()?;
+
+        Ok(CollisionShape::Sphere { radius })
+    }
+
+    /// Reads a capsule's endpoints and radius.
+    fn capsule_shape(&self, block: Block) -> Result<CollisionShape> {
+        let mut cursor = self.shape_cursor(block, 8)?;
+        let first = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+        let first_radius = cursor.f32()?;
+        let second = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+        let second_radius = cursor.f32()?;
+
+        Ok(CollisionShape::Capsule {
+            first,
+            second,
+            radius: first_radius.min(second_radius),
+        })
     }
 
     /// Reads a packed triangle shape and its data block.
@@ -272,13 +348,8 @@ impl Nif {
 
     /// Reads a `bhkConvexVerticesShape` hull.
     fn convex_vertices(&self, block: Block) -> Result<CollisionShape> {
-        let mut cursor = Cursor::new(self.block_body(block), 0);
-        let _surface = cursor.u32()?;
-        let _shell = cursor.f32()?;
-
         // Three world-object property records sit between the shell and the count.
-        cursor.take(24)?;
-
+        let mut cursor = self.shape_cursor(block, 24)?;
         let vertex_count = cursor.u32()? as usize;
         let mut vertices = Vec::with_capacity(vertex_count);
 

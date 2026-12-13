@@ -127,7 +127,7 @@ fn parses_the_ammo_collision_hull() {
 
     let vertices = match &body.shape {
         crate::CollisionShape::ConvexHull { vertices } => vertices,
-        crate::CollisionShape::Trimesh { .. } => panic!("expected a convex hull"),
+        _ => panic!("expected a convex hull"),
     };
 
     assert_eq!(vertices.len(), 8);
