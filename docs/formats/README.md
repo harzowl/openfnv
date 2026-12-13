@@ -4,7 +4,7 @@ Each page describes what a file format contains and the rules a parser must foll
 
 | Format | Purpose | Status |
 | --- | --- | --- |
-| ESM/ESP | Plugins, records, groups, load order | Not documented yet |
+| ESM/ESP | Plugins, records, groups, load order | [Documented](esm.md); reader implemented |
 | BSA | Asset archives | [Documented](bsa.md); reader implemented |
 | DDS | Textures | Not documented yet |
 | NIF | Meshes, materials, scene graph | Not documented yet |
