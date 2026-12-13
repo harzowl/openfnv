@@ -1,5 +1,7 @@
 //! Bevy scene, camera, lighting and sky for the world.
 
+use crate::sky::Sky;
+use crate::world_scene::WorldScene;
 use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
@@ -10,7 +12,6 @@ use bevy::render::render_resource::Face;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_data::Rotation;
-use openfnv_render::{Sky, WorldScene};
 
 use crate::SessionHost;
 use crate::scene_assets::{

@@ -18,11 +18,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
   "wayland",
   "x11",
 ] }
-openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
-openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 

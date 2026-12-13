@@ -1,13 +1,16 @@
 #![deny(unsafe_code)]
 
-//! Backend-neutral scene extraction and render state.
+//! Bevy renderer, scene extraction and sky.
 //!
-//! The crate turns runtime records and NIF meshes into host-ready vertex,
-//! material and texture data. It does not own a graphics device.
+//! The crate turns runtime records and NIF meshes into Bevy assets, spawns the
+//! cell scene, and owns the camera, lights and sky.
 
 mod collision;
 mod material;
 mod math;
+mod render;
+mod scene_assets;
+mod session;
 mod sky;
 mod state;
 mod terrain;
@@ -20,6 +23,8 @@ mod tests;
 
 pub use collision::{StaticCollider, static_colliders, static_colliders_around};
 pub use material::RenderMaterial;
+pub use render::{GameAssets, OpenFnvRenderPlugin};
+pub use session::SessionHost;
 pub use sky::Sky;
 pub use state::{
     AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,

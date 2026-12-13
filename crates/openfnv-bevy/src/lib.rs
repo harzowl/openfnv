@@ -7,14 +7,10 @@
 
 mod input;
 mod plugin;
-mod render;
-mod scene_assets;
-mod session;
 
 #[cfg(test)]
 mod tests;
 
 pub use input::{look_rotation, map_input};
+pub use openfnv_render::{GameAssets, OpenFnvRenderPlugin, SessionHost};
 pub use plugin::OpenFnvSessionPlugin;
-pub use render::{GameAssets, OpenFnvRenderPlugin};
-pub use session::SessionHost;

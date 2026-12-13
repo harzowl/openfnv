@@ -1,5 +1,9 @@
 //! Bevy asset conversion from extracted scene data.
 
+use crate::material::RenderMaterial;
+use crate::sky::Sky;
+use crate::state::{BlendMode, CullMode, ShaderModel};
+use crate::world_scene::SceneMesh;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
@@ -7,7 +11,6 @@ use bevy::pbr::StandardMaterial;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, Face, TextureDimension, TextureFormat};
 use openfnv_formats_dds::{Dds, PixelFormat};
-use openfnv_render::{RenderMaterial, SceneMesh, Sky};
 
 /// Rows in the sky gradient.
 const SKY_ROWS: u32 = 256;
@@ -53,12 +56,12 @@ pub(crate) fn material_from_scene(
     let mut material = StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: scene.texture.and_then(|index| textures.get(index)?.clone()),
-        unlit: matches!(state.shader, openfnv_render::ShaderModel::Unlit),
+        unlit: matches!(state.shader, ShaderModel::Unlit),
         perceptual_roughness: 1.0,
         metallic: 0.0,
         reflectance: 0.0,
         cull_mode: cull_mode(&scene.material),
-        double_sided: matches!(state.cull, openfnv_render::CullMode::None),
+        double_sided: matches!(state.cull, CullMode::None),
         ..StandardMaterial::default()
     };
     material.alpha_mode = alpha_mode(&scene.material);
@@ -67,7 +70,7 @@ pub(crate) fn material_from_scene(
 
 /// Maps NIF blend and alpha-test state onto a Bevy alpha mode.
 fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
-    if !matches!(material.state.blend, openfnv_render::BlendMode::Opaque) {
+    if !matches!(material.state.blend, BlendMode::Opaque) {
         return AlphaMode::Blend;
     }
 
@@ -79,9 +82,9 @@ fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
 /// Maps NIF cull state onto a Bevy face.
 fn cull_mode(material: &RenderMaterial) -> Option<Face> {
     match material.state.cull {
-        openfnv_render::CullMode::None => None,
-        openfnv_render::CullMode::Back => Some(Face::Back),
-        openfnv_render::CullMode::Front => Some(Face::Front),
+        CullMode::None => None,
+        CullMode::Back => Some(Face::Back),
+        CullMode::Front => Some(Face::Front),
     }
 }
 

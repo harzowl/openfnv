@@ -20,7 +20,7 @@ pub use openfnv_loader as loader;
 /// Physics stepping, filtering and bodies.
 pub use openfnv_physics as physics;
 
-/// Renderer state and pipeline keys.
+/// Bevy renderer, scene extraction and sky.
 pub use openfnv_render as render;
 
 /// Debug save state.

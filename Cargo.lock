@@ -1449,10 +1449,12 @@ version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "84c634a7f09e9ccd26137a2f541ab670c84854a1af4107fecca1541cfcd1b466"
 dependencies = [
+ "async-channel",
  "async-executor",
  "async-task",
  "atomic-waker",
  "bevy_platform",
+ "concurrent-queue",
  "crossbeam-queue",
  "derive_more",
  "futures-lite",
@@ -3658,10 +3660,8 @@ name = "openfnv-bevy"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "openfnv-assets",
  "openfnv-core",
  "openfnv-data",
- "openfnv-formats-dds",
  "openfnv-formats-esm",
  "openfnv-game",
  "openfnv-render",
@@ -3767,6 +3767,7 @@ dependencies = [
 name = "openfnv-render"
 version = "0.1.0"
 dependencies = [
+ "bevy",
  "openfnv-assets",
  "openfnv-core",
  "openfnv-data",
@@ -3774,6 +3775,7 @@ dependencies = [
  "openfnv-formats-dds",
  "openfnv-formats-esm",
  "openfnv-formats-nif",
+ "openfnv-game",
  "openfnv-loader",
  "openfnv-test-support",
  "openfnv-world",

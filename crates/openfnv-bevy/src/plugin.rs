@@ -10,8 +10,8 @@ use openfnv_render::static_colliders_around;
 use openfnv_world::DEFAULT_CELL_RADIUS;
 
 use crate::GameAssets;
+use crate::SessionHost;
 use crate::input::{look_rotation, map_input};
-use crate::session::SessionHost;
 
 /// Adds the session resources and systems.
 pub struct OpenFnvSessionPlugin;
