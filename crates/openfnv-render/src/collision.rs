@@ -7,7 +7,7 @@ use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
 use openfnv_world::{CellHandle, World};
 
-use crate::camera::{cross, normalize};
+use crate::math::{cross, normalize};
 use crate::{multiply, placement_transform, reference_transform};
 
 /// Game units per Havok unit for collision dimensions and local offsets.

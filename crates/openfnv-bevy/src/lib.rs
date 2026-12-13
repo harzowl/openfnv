@@ -8,6 +8,7 @@
 mod input;
 mod plugin;
 mod render;
+mod scene_assets;
 mod session;
 
 #[cfg(test)]

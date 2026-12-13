@@ -15,7 +15,6 @@ use openfnv::core::FormId;
 use openfnv::formats::esm::PluginSet;
 use openfnv::game::Session;
 use openfnv::loader::Loader;
-use openfnv::render::Sky;
 use openfnv::world::World;
 
 /// The Goodsprings cell FormID.
@@ -34,18 +33,13 @@ fn main() {
     let session = Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
     let assets = AssetSource::open(&data_dir).expect("game archives");
 
-    let sky =
-        Sky::for_cell(session.world(), session.cell(), session.game_hour()).unwrap_or_default();
-
-    // TODO(#204): blend the sky with the game clock and weather transitions.
-    let clear = Color::linear_rgb(sky.fog[0], sky.fog[1], sky.fog[2]);
     let mut host = SessionHost::new(session);
 
     // TODO(#134): use the retail save location once saves land.
     host.save_path = Some(std::env::temp_dir().join("openfnv-debug.sav"));
 
     App::new()
-        .insert_resource(ClearColor(clear))
+        .insert_resource(ClearColor(Color::BLACK))
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "OpenFNV".to_string(),
