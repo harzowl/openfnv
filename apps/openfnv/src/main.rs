@@ -20,6 +20,10 @@ use openfnv::world::World;
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
+/// The reference neutral sky before a weather resolves.
+// TODO(#201): replace with the active weather sky colour.
+const NEUTRAL_SKY: Color = Color::srgb(0.55, 0.68, 0.82);
+
 fn main() {
     let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")
         .map(PathBuf::from)
@@ -51,7 +55,7 @@ fn main() {
     host.save_path = Some(std::env::temp_dir().join("openfnv-debug.sav"));
 
     App::new()
-        .insert_resource(ClearColor(Color::BLACK))
+        .insert_resource(ClearColor(NEUTRAL_SKY))
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "OpenFNV".to_string(),
