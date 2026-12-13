@@ -1,9 +1,85 @@
 //! Headless host tests.
 
+use std::time::Duration;
+
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
+use bevy::prelude::*;
+use openfnv_core::FormId;
+use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind};
+use openfnv_formats_esm::Signature;
+use openfnv_game::Session;
+use openfnv_world::World;
 
-use crate::map_input;
+use crate::{OpenFnvSessionPlugin, SessionHost, map_input};
+
+fn flat_cell() -> (World, FormId) {
+    let mut world = World::new();
+    let id = FormId::from_raw(0x0000_0abc);
+    let form = world.add_form(id, RecordKind::Cell, 0).expect("form");
+
+    world
+        .add_cell(
+            form,
+            CellData {
+                named: Named {
+                    editor_id: Some("HostTest".to_string()),
+                    name: None,
+                    flags: 0,
+                },
+                grid: Some(CellGrid { x: 3, y: 4 }),
+            },
+            None,
+        )
+        .expect("cell");
+
+    let cell = world.cell_by_id(id).expect("cell");
+    let mut payload = vec![0u8; 1096];
+    payload[..4].copy_from_slice(&100.0f32.to_le_bytes());
+
+    let landscape =
+        Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape");
+
+    world.set_landscape(cell, landscape).expect("landscape");
+
+    (world, id)
+}
+
+fn app() -> App {
+    let (world, id) = flat_cell();
+    let session = Session::new(world, id).expect("session");
+    let mut app = App::new();
+
+    app.init_resource::<Time>();
+    app.add_plugins(OpenFnvSessionPlugin);
+    app.insert_resource(SessionHost::new(session));
+
+    app
+}
+
+fn settled_app() -> App {
+    let mut app = app();
+
+    for _ in 0..180 {
+        advance(&mut app, 1.0 / 60.0);
+    }
+
+    app
+}
+
+fn pose(app: &App) -> openfnv_game::Pose {
+    app.world().resource::<SessionHost>().pose().expect("pose")
+}
+
+fn advance(app: &mut App, seconds: f32) {
+    app.world_mut()
+        .resource_mut::<Time>()
+        .advance_by(Duration::from_secs_f32(seconds));
+    app.world_mut().run_schedule(Update);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .clear();
+}
 
 #[test]
 fn maps_forward_right_and_jump() {
@@ -35,4 +111,65 @@ fn maps_forward_right_and_jump() {
     keys.clear();
 
     assert_eq!(map_input(&keys), openfnv_game::Input::default());
+}
+
+#[test]
+fn steps_the_session_and_consumes_the_jump() {
+    let mut app = settled_app();
+    let start = pose(&app);
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::KeyW);
+
+    for _ in 0..60 {
+        advance(&mut app, 1.0 / 60.0);
+    }
+
+    let walked = pose(&app);
+
+    assert!(
+        (walked.position[1] - start.position[1] - 180.0).abs() < 10.0,
+        "{walked:?} from {start:?}"
+    );
+    assert!(!app.world().resource::<SessionHost>().input.jump);
+}
+
+#[test]
+fn saves_and_loads_with_the_debug_keys() {
+    let mut app = settled_app();
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("debug.sav");
+
+    app.world_mut().resource_mut::<SessionHost>().save_path = Some(path.clone());
+
+    let saved = pose(&app);
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::F5);
+    advance(&mut app, 1.0 / 60.0);
+
+    assert!(path.is_file());
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::KeyW);
+
+    for _ in 0..30 {
+        advance(&mut app, 1.0 / 60.0);
+    }
+
+    {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+
+        keys.release(KeyCode::KeyW);
+        keys.press(KeyCode::F9);
+    }
+
+    advance(&mut app, 1.0 / 60.0);
+
+    let restored = pose(&app);
+
+    assert!((restored.position[1] - saved.position[1]).abs() < 1e-3);
 }
