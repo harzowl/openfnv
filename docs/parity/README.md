@@ -27,18 +27,7 @@ The retail runs happen under a headless compositor and are muted. Raw captures s
 
 ## The ledger
 
-Every in-scope original function has one ledger row:
-
-| Field | Meaning |
-| --- | --- |
-| Address | The original function's address in the pinned revision. |
-| Unit | The source unit the function belongs to. |
-| Scope | `game`, `replacement`, or `excluded` with a reason. |
-| Rust path | The implementation, or the replacement that covers it. |
-| Test | The unit, golden or oracle test that proves it. |
-| Status | `not-started`, `implemented`, `verified`. |
-
-The ledger is generated from a manifest and checked in CI. A function with no row fails the check. The schema and the classification rules are decided in the ledger ticket.
+The ledger is [`parity/ledger.tsv`](../../parity/ledger.tsv): one row per unique function address in the pinned reference. It is generated from the manifest and checked in CI. See [the ledger guide](ledger.md) for the schema, classification rules and workflow.
 
 ## Test tiers
 
@@ -52,4 +41,4 @@ The first three run in CI. The last two run where a legal game installation and 
 
 ## Current state
 
-The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The oracle harness is [issue #3](https://github.com/harzowl/openfnv/issues/3); the ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2).
+The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2); the oracle harness is [issue #3](https://github.com/harzowl/openfnv/issues/3).

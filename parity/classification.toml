@@ -1,0 +1,25 @@
+# How a unit's source path becomes a scope.
+#
+# The first matching prefix wins. Anything unmatched is game-owned.
+[scope]
+generated = ["src/generated/"]
+staging = ["src/staging/"]
+unmapped = ["src/unmapped/"]
+middleware = [
+    "src/havok/",
+    "src/gamebryo2.2/",
+    "src/speedtree/",
+    "third_party/zlib-1.2.1/",
+]
+
+[defaults]
+game = "not-started"
+middleware = "not-started"
+generated = "excluded"
+staging = "triage"
+unmapped = "triage"
+
+[notes]
+generated = "generated-or-linker-output"
+staging = "staging-unclassified"
+unmapped = "unmapped-unclassified"

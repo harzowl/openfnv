@@ -40,5 +40,6 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo run --quiet --package xtask -- check
+      - run: python3 tools/parity/ledger.py check
       - run: cargo deny check
       - run: cargo nextest run --workspace

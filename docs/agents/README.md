@@ -64,6 +64,13 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Code comments are for non-obvious logic only. Reasoning and history go in issues, ADRs or docs.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields and the `unsafe` rule.
 
+## Ledger
+
+- `parity/ledger.tsv` is generated. Edit only `status`, `rust_path`, `test` and `note` in a row.
+- Regenerate with `python3 tools/parity/ledger.py generate --reference "$OPENFNV_REFERENCE_DIR"`.
+- Update `parity/baseline.toml` with `python3 tools/parity/ledger.py baseline`, then run the checker.
+- Never commit the unit map, a reference source path or a symbol name.
+
 ## Tests
 
 - Unit, property/fuzz, synthetic golden, retail-oracle and visual-frame tests.

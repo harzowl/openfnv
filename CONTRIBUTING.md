@@ -172,6 +172,17 @@ git config core.hooksPath .githooks
 
 The pre-push hook rejects pushes to `main` and branch names that do not match the pattern.
 
+## Parity ledger
+
+Every in-scope function has a row in [`parity/ledger.tsv`](parity/ledger.tsv). The ledger is generated from the pinned reference; `status`, `rust_path`, `test` and `note` survive a regeneration.
+
+- Mark an implementation by setting `status`, `rust_path` and `test` in its row.
+- Run `python3 tools/parity/ledger.py baseline` and `python3 tools/parity/ledger.py check` in the same change.
+- The baseline is a ratchet. A change that lowers coverage fails CI.
+- Never commit the local unit map, a reference source path or a symbol name.
+
+The guide is [docs/parity/ledger.md](docs/parity/ledger.md).
+
 ## Tests
 
 Logic, 3D, behaviour and visuals need reproducible checks, not vibes.
