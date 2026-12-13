@@ -1,20 +1,30 @@
 #![deny(unsafe_code)]
 
-//! Renderer state, pipeline keys and draw order.
+//! Renderer state, pipeline keys, GPU upload and draw order.
 //!
-//! The wgpu backend consumes this state. The layer is backend-neutral so the
-//! pipeline cache and draw order can be tested without a GPU.
+//! The state layer is backend-neutral so the pipeline cache and draw order can
+//! be tested without a GPU. The wgpu backend consumes the same state.
 
+mod gpu;
 mod material;
+mod mesh;
+mod pipeline;
 mod scene;
 mod state;
+mod texture;
+mod vertex;
 
 #[cfg(test)]
 mod tests;
 
+pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;
+pub use mesh::GpuMesh;
+pub use pipeline::PipelineCache;
 pub use scene::{DrawItem, RenderScene};
 pub use state::{
     AlphaTest, BlendFactor, BlendMode, ColorFormat, Compare, CullMode, DepthFormat, DepthState,
     PipelineKey, RenderState, ShaderModel, VertexLayout,
 };
+pub use texture::{GpuTexture, texture_format};
+pub use vertex::Vertex;

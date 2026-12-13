@@ -23,6 +23,10 @@ This design follows [ADR 0011](../adr/0011-renderer-parity-contract.md). The ret
 
 `openfnv-render` first maps a NIF material to backend-neutral render state: shader model, blend factors, alpha test, depth test and write, cull mode and texture paths. It builds a pipeline key and splits a NIF scene into opaque and blended draw lists. Opaque draws keep scene order grouped by pipeline; blended draws sort back to front. The wgpu backend consumes this state.
 
+## GPU upload
+
+`Gpu` adopts a headless or host device and requests BC texture compression when the adapter offers it. `Vertex::from_mesh` bakes the NIF world transform into positions and transforms normals by the inverse transpose, so draw items share one view-projection matrix. `GpuMesh` uploads the vertex and index buffers, and `GpuTexture` uploads every DDS mip, expanding three-byte RGB rows to RGBA and skipping BC textures when the device lacks the feature. `PipelineCache` builds one `wgpu::RenderPipeline` per `PipelineKey` from the static WGSL model, with lit and unlit fragment entry points.
+
 ## Pipeline key
 
 A pipeline is cached by:
