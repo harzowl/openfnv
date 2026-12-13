@@ -1,3 +1,5 @@
+//! The open plugin: indexed records and groups, and record data access.
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
@@ -51,18 +53,34 @@ pub struct RecordInfo {
 /// The private index built in one pass over the file.
 #[derive(Default)]
 struct Index {
+    /// Groups in file order.
     groups: Vec<Group>,
+
+    /// Record headers in file order.
     records: Vec<RecordInfo>,
+
+    /// File-local FormID to record index.
     by_form_id: HashMap<FormId, usize>,
 }
 
 /// An open plugin: its bytes and a private index of groups and records.
 pub struct Plugin {
+    /// Filename used for load-order checks.
     name: String,
+
+    /// Whole plugin file.
     bytes: Vec<u8>,
+
+    /// Parsed `TES4` header.
     header: PluginHeader,
+
+    /// Indexed groups in file order.
     groups: Vec<Group>,
+
+    /// Indexed record headers in file order.
     records: Vec<RecordInfo>,
+
+    /// File-local FormID to record index.
     by_form_id: HashMap<FormId, usize>,
 }
 

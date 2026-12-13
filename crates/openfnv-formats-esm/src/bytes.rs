@@ -1,3 +1,5 @@
+//! Bounds-checked little-endian readers for plugin bytes.
+
 use std::path::Path;
 
 use crate::error::{EsmError, Result};

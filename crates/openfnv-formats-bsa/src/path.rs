@@ -1,3 +1,5 @@
+//! Canonical root-relative archive paths.
+
 use std::fmt;
 use std::path::PathBuf;
 

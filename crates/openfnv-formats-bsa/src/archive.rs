@@ -1,3 +1,5 @@
+//! The indexed archive: header data, folder and file lookup, and on-demand reads.
+
 use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -207,6 +209,7 @@ impl Archive {
         Ok(u64::from(u32::from_le_bytes(bytes)))
     }
 
+    /// Opens the archive file and seeks to one byte offset.
     fn open_at(&self, offset: u64) -> Result<File, BsaError> {
         let mut file = File::open(&self.path).map_err(|source| BsaError::Io {
             path: self.path.clone(),
@@ -244,6 +247,7 @@ impl Archive {
         out.into_iter().collect()
     }
 
+    /// Collects paths under a folder, optionally including nested folders.
     fn collect(
         &self,
         folder: Option<&ArchivePath>,
@@ -274,6 +278,7 @@ impl Archive {
     }
 }
 
+/// Groups parsed files by their folder and file hashes.
 fn build_entries(parsed: &ParsedArchive) -> HashMap<PathKey, Vec<Entry>> {
     let mut entries: HashMap<PathKey, Vec<Entry>> = HashMap::new();
 
@@ -308,6 +313,7 @@ fn build_entries(parsed: &ParsedArchive) -> HashMap<PathKey, Vec<Entry>> {
     entries
 }
 
+/// Inflates one compressed payload and checks its declared size.
 fn decompress(path: &Path, payload: &[u8]) -> Result<Vec<u8>, BsaError> {
     let Some((size_bytes, compressed)) = payload.split_first_chunk::<4>() else {
         return Err(invalid(path, "compressed record is too small"));
@@ -336,6 +342,7 @@ fn decompress(path: &Path, payload: &[u8]) -> Result<Vec<u8>, BsaError> {
     Ok(output)
 }
 
+/// Returns whether a path is the folder itself or a descendant.
 fn is_under(path: &ArchivePath, folder: &ArchivePath) -> bool {
     path.as_str() == folder.as_str()
         || path

@@ -1,3 +1,5 @@
+//! The `TES4` header record and its subrecords.
+
 use crate::bytes::{cstring, f32_le, signature, slice, u16_le, u32_le, u64_le};
 use crate::error::{EsmError, Result};
 use crate::signature::{RecordFlags, Signature};

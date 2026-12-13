@@ -1,3 +1,5 @@
+//! Errors returned by the plugin reader.
+
 use std::io;
 use std::path::PathBuf;
 

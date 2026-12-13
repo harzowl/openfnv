@@ -1,3 +1,5 @@
+//! File-local FormIDs, resolved FormIDs and load-order mapping.
+
 use std::collections::HashMap;
 
 use crate::error::{EsmError, Result};

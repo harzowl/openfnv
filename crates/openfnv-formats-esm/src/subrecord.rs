@@ -1,3 +1,5 @@
+//! Subrecord headers, payloads and `XXXX` extended sizes.
+
 use crate::bytes::{self, signature, slice};
 use crate::error::{EsmError, Result};
 use crate::signature::Signature;

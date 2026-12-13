@@ -1,3 +1,5 @@
+//! Bethesda's 64-bit folder and file name hashes.
+
 use crate::path::ArchivePath;
 
 /// Bethesda's rolling hash multiplier.
@@ -96,6 +98,7 @@ pub(crate) fn path_hashes(path: &ArchivePath) -> Option<(u64, u64)> {
     Some((folder_hash(path.folder()), file_hash(path.file_name())?))
 }
 
+/// Hashes a folder name or file stem with the prefix bytes and rolling hash.
 fn hash_directory(name: &str) -> ArchiveHash {
     let bytes = name.as_bytes();
     let mut hash = ArchiveHash::ZERO;
@@ -120,6 +123,7 @@ fn hash_directory(name: &str) -> ArchiveHash {
     hash
 }
 
+/// Hashes a file name, folding in the extension index when known.
 fn hash_file(file_name: &str) -> Option<ArchiveHash> {
     let (stem, extension) = split_extension(file_name);
 
@@ -134,6 +138,7 @@ fn hash_file(file_name: &str) -> Option<ArchiveHash> {
     Some(hash)
 }
 
+/// Splits a file name at its last dot.
 fn split_extension(file_name: &str) -> (&str, &str) {
     match file_name.rfind('.') {
         Some(index) => (&file_name[..index], &file_name[index..]),
@@ -141,6 +146,7 @@ fn split_extension(file_name: &str) -> (&str, &str) {
     }
 }
 
+/// Adjusts the prefix bytes for a known file extension.
 fn apply_extension_index(hash: &mut ArchiveHash, extension: &str) {
     let index = match extension {
         ".nif" => EXTENSION_NIF,
@@ -160,6 +166,7 @@ fn apply_extension_index(hash: &mut ArchiveHash, extension: &str) {
     hash.last2 = hash.last2.wrapping_add(index << EXTENSION_LAST2_SHIFT);
 }
 
+/// Computes the rolling hash for the middle of a name.
 fn rolling(bytes: &[u8]) -> u32 {
     let mut crc = 0u32;
 

@@ -1,3 +1,5 @@
+//! Errors returned by the BSA reader and archive-path parser.
+
 use std::io;
 use std::path::{Path, PathBuf};
 

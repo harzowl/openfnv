@@ -1,3 +1,5 @@
+//! Tests against a locally installed retail plugin.
+
 use std::path::PathBuf;
 
 use crate::plugin_set::PluginSet;
