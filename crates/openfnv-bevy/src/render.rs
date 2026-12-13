@@ -38,6 +38,9 @@ struct RenderState {
 
     /// Pipeline cache and camera globals.
     frame: FrameRenderer,
+
+    /// Center cell the scene was built for.
+    cell: openfnv_core::FormId,
 }
 
 /// The player pose and sky extracted for the camera.
@@ -89,10 +92,6 @@ fn build_scene(
     queue: Res<RenderQueue>,
     current: Option<Res<RenderState>>,
 ) {
-    if current.is_some() {
-        return;
-    }
-
     let Some(host) = main.get_resource::<SessionHost>() else {
         return;
     };
@@ -105,6 +104,14 @@ fn build_scene(
     let Some(pose) = session.pose() else {
         return;
     };
+
+    if current
+        .as_ref()
+        .is_some_and(|current| current.cell == pose.cell)
+    {
+        return;
+    }
+
     let Some(scene) = WorldScene::build(
         device.wgpu_device(),
         &queue,
@@ -116,7 +123,11 @@ fn build_scene(
     };
     let frame = FrameRenderer::new(device.wgpu_device());
 
-    commands.insert_resource(RenderState { scene, frame });
+    commands.insert_resource(RenderState {
+        scene,
+        frame,
+        cell: pose.cell,
+    });
 }
 
 /// Copies the current session pose into the render world.
@@ -172,7 +183,7 @@ fn draw_scene(
     let look = look_target(eye, pose.rotation);
     let camera = Camera::first_person(eye, look, aspect);
 
-    let RenderState { scene, frame } = &mut *state;
+    let RenderState { scene, frame, .. } = &mut *state;
 
     frame.prepare(&queue, &camera, [0.2, 0.2, -1.0]);
     frame.prepare_sky(&queue, &camera, view.sky);
