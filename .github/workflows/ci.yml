@@ -32,13 +32,18 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-nextest,taplo
+          tool: cargo-deny,cargo-nextest
 
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
 
-      - run: cargo fmt --all -- --check
-      - run: taplo fmt --check
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - run: nix develop .#format --command tools/format.sh --check
+
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Build docs

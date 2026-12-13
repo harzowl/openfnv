@@ -53,10 +53,16 @@
               pkgs.cargo-deny
               pkgs.cargo-mutants
               pkgs.cargo-nextest
+              pkgs.nixfmt
               pkgs.pkg-config
+              pkgs.prettier
+              pkgs.ruff
+              pkgs.shfmt
               pkgs.stdenv.cc
               pkgs.taplo
-            ] ++ runtime ++ (with pkgs; [
+            ]
+            ++ runtime
+            ++ (with pkgs; [
               ffmpeg
               grim
               jq
@@ -69,6 +75,17 @@
             shellHook = ''
               export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
             '';
+          };
+
+          format = pkgs.mkShell {
+            packages = [
+              rust
+              pkgs.nixfmt
+              pkgs.prettier
+              pkgs.ruff
+              pkgs.shfmt
+              pkgs.taplo
+            ];
           };
         }
       );
