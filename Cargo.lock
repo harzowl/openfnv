@@ -2199,6 +2199,7 @@ name = "openfnv-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "openfnv-assets",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-bsa",

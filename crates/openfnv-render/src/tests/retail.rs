@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use openfnv_assets::AssetSource;
 use openfnv_data::{Landscape, RecordKind};
-use openfnv_formats_bsa::{Archive, ArchivePath};
 use openfnv_formats_dds::Dds;
 use openfnv_formats_esm::PluginSet;
 use openfnv_formats_nif::{Nif, Scene};
@@ -44,76 +44,23 @@ fn renders_goodsprings_frame_when_available() {
         .expect("Goodsprings cell");
     let landscape = world.landscape(cell).expect("Goodsprings landscape");
     let grid = world.cell(cell).and_then(|cell| cell.grid()).expect("grid");
-    let archives = Archives::open(&data_dir);
+    let assets = AssetSource::open(&data_dir).expect("game archives");
 
-    render(&gpu, &world, &archives, cell, landscape, [grid.x, grid.y]);
-}
-
-/// Opens the retail mesh and texture archives.
-struct Archives {
-    /// `Fallout - Textures.bsa`.
-    primary: Option<Archive>,
-
-    /// `Fallout - Textures2.bsa`.
-    secondary: Option<Archive>,
-
-    /// `Fallout - Meshes.bsa`.
-    meshes: Option<Archive>,
-}
-
-impl Archives {
-    /// Opens the archives when present.
-    fn open(directory: &Path) -> Self {
-        let open = |name: &str| Archive::open(directory.join(name)).ok();
-
-        Self {
-            primary: open("Fallout - Textures.bsa"),
-            secondary: open("Fallout - Textures2.bsa"),
-            meshes: open("Fallout - Meshes.bsa"),
-        }
-    }
-
-    /// Reads a texture path that is relative to `Data\Textures`.
-    fn read_texture(&self, path: &str) -> Option<Vec<u8>> {
-        let path = ArchivePath::texture(path).ok()?;
-
-        self.read_path(&path)
-    }
-
-    /// Reads a path that already includes its archive folder.
-    fn read_path(&self, path: &ArchivePath) -> Option<Vec<u8>> {
-        self.primary
-            .as_ref()
-            .and_then(|archive| archive.read(path).ok())
-            .or_else(|| {
-                self.secondary
-                    .as_ref()
-                    .and_then(|archive| archive.read(path).ok())
-            })
-    }
-
-    /// Reads a model path that is relative to `Data\Meshes`.
-    fn read_model(&self, model: &str) -> Option<Vec<u8>> {
-        let path = ArchivePath::model(model).ok()?;
-
-        self.meshes
-            .as_ref()
-            .and_then(|archive| archive.read(&path).ok())
-    }
+    render(&gpu, &world, &assets, cell, landscape, [grid.x, grid.y]);
 }
 
 /// Resolves a landscape texture through its texture set.
 fn terrain_texture(
     gpu: &Gpu,
     world: &World,
-    archives: &Archives,
+    assets: &AssetSource,
     texture: openfnv_core::FormId,
 ) -> Option<GpuTexture> {
     let form = world.form(texture)?;
     let land = world.land_texture(form)?;
     let set_form = world.form(land.texture_set?)?;
     let set = world.texture_set(set_form)?;
-    let bytes = archives.read_texture(set.diffuse.as_deref()?)?;
+    let bytes = assets.read_texture(set.diffuse.as_deref()?)?;
     let dds = Dds::from_bytes(bytes).ok()?;
 
     gpu.upload_texture(&dds)
@@ -123,7 +70,7 @@ fn terrain_texture(
 fn terrain_textures(
     gpu: &Gpu,
     world: &World,
-    archives: &Archives,
+    assets: &AssetSource,
     meshes: &[crate::TerrainMesh],
 ) -> (Vec<GpuTexture>, usize) {
     let mut textured = 0;
@@ -132,7 +79,7 @@ fn terrain_textures(
         .map(|mesh| {
             let loaded = mesh
                 .base_texture
-                .and_then(|texture| terrain_texture(gpu, world, archives, texture));
+                .and_then(|texture| terrain_texture(gpu, world, assets, texture));
 
             if loaded.is_some() {
                 textured += 1;
@@ -187,7 +134,7 @@ impl StaticScene {
     }
 
     /// Returns the texture index for a NIF path, uploading the first time.
-    fn texture(&mut self, gpu: &Gpu, archives: &Archives, path: Option<&str>) -> usize {
+    fn texture(&mut self, gpu: &Gpu, assets: &AssetSource, path: Option<&str>) -> usize {
         let Some(path) = path else {
             return 0;
         };
@@ -196,13 +143,8 @@ impl StaticScene {
             return *index;
         }
 
-        let Ok(archive_path) = ArchivePath::parse(path) else {
-            self.texture_indices.insert(path.to_string(), 0);
-
-            return 0;
-        };
-        let index = archives
-            .read_path(&archive_path)
+        let index = assets
+            .read_archive_path(path)
             .and_then(|bytes| Dds::from_bytes(bytes).ok())
             .and_then(|dds| gpu.upload_texture(&dds))
             .map(|texture| {
@@ -218,14 +160,14 @@ impl StaticScene {
 }
 
 /// Loads one NIF scene from the mesh archive.
-fn load_scene(archives: &Archives, model: &str) -> Option<Scene> {
-    let nif = Nif::from_bytes(archives.read_model(model)?).ok()?;
+fn load_scene(assets: &AssetSource, model: &str) -> Option<Scene> {
+    let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
     nif.build_scene().ok()
 }
 
 /// Builds the placed static references of one cell.
-fn build_statics(gpu: &Gpu, world: &World, archives: &Archives, cell: CellHandle) -> StaticScene {
+fn build_statics(gpu: &Gpu, world: &World, assets: &AssetSource, cell: CellHandle) -> StaticScene {
     let mut result = StaticScene::new(gpu);
     let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
     let Some(cell) = world.cell(cell) else {
@@ -252,7 +194,7 @@ fn build_statics(gpu: &Gpu, world: &World, archives: &Archives, cell: CellHandle
         };
         let scene = scenes
             .entry(model.to_string())
-            .or_insert_with(|| load_scene(archives, model));
+            .or_insert_with(|| load_scene(assets, model));
         let Some(scene) = scene.as_ref() else {
             result.skipped += 1;
 
@@ -267,7 +209,7 @@ fn build_statics(gpu: &Gpu, world: &World, archives: &Archives, cell: CellHandle
                 .as_ref()
                 .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
                 .map(String::as_str);
-            let texture = result.texture(gpu, archives, path);
+            let texture = result.texture(gpu, assets, path);
             let vertices = Vertex::from_mesh(&placed);
 
             if let Some(mesh) =
@@ -287,7 +229,7 @@ fn build_statics(gpu: &Gpu, world: &World, archives: &Archives, cell: CellHandle
 fn render(
     gpu: &Gpu,
     world: &World,
-    archives: &Archives,
+    assets: &AssetSource,
     cell: CellHandle,
     landscape: &Landscape,
     grid: [i32; 2],
@@ -297,8 +239,8 @@ fn render(
         .iter()
         .filter_map(|mesh| gpu.upload_terrain(mesh))
         .collect();
-    let (textures, textured) = terrain_textures(gpu, world, archives, &meshes);
-    let statics = build_statics(gpu, world, archives, cell);
+    let (textures, textured) = terrain_textures(gpu, world, assets, &meshes);
+    let statics = build_statics(gpu, world, assets, cell);
 
     assert_eq!(uploaded.len(), 4);
     assert!(textured > 0, "no quadrant texture resolved");
