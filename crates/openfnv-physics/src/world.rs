@@ -124,6 +124,19 @@ impl PhysicsWorld {
         BodyHandle { index }
     }
 
+    /// Adds a fixed convex hull from world-space game vertices.
+    ///
+    /// Returns `None` when Rapier cannot form a hull from the points.
+    pub fn add_static_convex_hull(&mut self, vertices: &[[f32; 3]]) -> Option<BodyHandle> {
+        let points: Vec<Vec3> = vertices
+            .iter()
+            .map(|point| to_rapier_point(*point))
+            .collect();
+        let shape = ColliderBuilder::convex_hull(&points)?;
+
+        Some(self.add_fixed_shape(shape))
+    }
+
     /// Returns one body's translation.
     #[must_use]
     pub fn body_position(&self, handle: BodyHandle) -> Option<[f32; 3]> {

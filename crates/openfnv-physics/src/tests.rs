@@ -203,6 +203,31 @@ fn character_lands_on_flat_ground() {
 }
 
 #[test]
+fn character_lands_on_a_convex_hull() {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let hull = [
+        [-50.0, -50.0, 0.0],
+        [50.0, -50.0, 0.0],
+        [50.0, 50.0, 0.0],
+        [-50.0, 50.0, 0.0],
+        [-50.0, -50.0, 10.0],
+        [50.0, -50.0, 10.0],
+        [50.0, 50.0, 10.0],
+        [-50.0, 50.0, 10.0],
+    ];
+
+    assert!(world.add_static_convex_hull(&hull).is_some());
+
+    let mut character = world.add_character([0.0, 0.0, 200.0], CharacterConfig::default());
+
+    settle_character(&mut world, &mut character);
+
+    let z = world.character_position(&character).expect("character")[2];
+
+    assert!((z - 58.0).abs() < 2.0, "{z}");
+}
+
+#[test]
 fn character_walks_and_jumps() {
     let (mut world, mut character) = character_world();
 
