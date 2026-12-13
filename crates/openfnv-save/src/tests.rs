@@ -1,8 +1,10 @@
 //! Debug save codec and file tests.
 
+use std::path::PathBuf;
+
 use openfnv_core::FormId;
 
-use crate::{LEN, SaveError, State};
+use crate::{LEN, SaveError, State, read_state, write_state};
 
 fn state() -> State {
     State {
@@ -49,5 +51,22 @@ fn rejects_bad_input() {
     assert!(matches!(
         State::from_bytes(&bytes),
         Err(SaveError::WrongLength { size: 39 })
+    ));
+}
+
+#[test]
+fn round_trips_through_a_file() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path: PathBuf = directory.path().join("debug.sav");
+
+    write_state(&path, state()).expect("write");
+    assert_eq!(read_state(&path).expect("read"), state());
+}
+
+#[test]
+fn reports_a_missing_file() {
+    assert!(matches!(
+        read_state("/nonexistent/openfnv.sav"),
+        Err(SaveError::Io { .. })
     ));
 }
