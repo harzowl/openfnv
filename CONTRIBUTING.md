@@ -30,7 +30,7 @@ Wayfinder labels are used for the map and its decision tickets:
 Implementation issues use exactly one type and at least one scope:
 
 - `type:bug`, `type:enhancement`, `type:parity`
-- `scope:documentation`, `scope:build`, `scope:formats`, `scope:engine`, `scope:render`, `scope:physics`, `scope:game`, `scope:audio`, `scope:script`, `scope:ui`, `scope:input`, `scope:assets`, `scope:cli`, `scope:tools`, `scope:legal`
+- `scope:documentation`, `scope:build`, `scope:formats`, `scope:engine`, `scope:render`, `scope:physics`, `scope:game`, `scope:input`, `scope:assets`, `scope:cli`
 
 Do not invent labels.
 
@@ -44,7 +44,7 @@ The slug is lowercase words separated by hyphens.
 
 `type(scope): description`, 72 characters max. Body required; say why, not what.
 
-Scopes: `formats`, `engine`, `render`, `physics`, `game`, `audio`, `script`, `ui`, `input`, `assets`, `cli`, `tools`, `docs`, `ci`, `deps`, `xtask`, `repo`, `legal`.
+Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cli`, `docs`, `ci`, `deps`, `xtask`, `repo`.
 
 Split a PR into small commits that are easy to review. One commit carries one coherent change; unrelated edits go in separate commits.
 

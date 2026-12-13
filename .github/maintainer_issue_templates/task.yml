@@ -36,18 +36,13 @@ body:
         - render
         - physics
         - game
-        - audio
-        - script
-        - ui
         - input
         - assets
         - cli
-        - tools
         - docs
         - ci
         - deps
         - xtask
-        - legal
         - repo
     validations:
       required: true

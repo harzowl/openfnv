@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Keep it concrete. One bug per report. Do not attach game files, captures, saves or decompiled output.
+        Keep it concrete. One bug per report.
   - type: textarea
     id: summary
     attributes:
@@ -61,7 +61,7 @@ body:
     id: logs
     attributes:
       label: Logs or trace
-      description: Paste the relevant lines. Redact local paths.
+      description: Paste the relevant lines. Redact local paths if needed.
       render: text
     validations:
       required: false
@@ -73,6 +73,4 @@ body:
         - label: I searched existing issues.
           required: true
         - label: I can reproduce this on the latest build.
-          required: true
-        - label: This report contains no game files, captures or decompiled output.
           required: true

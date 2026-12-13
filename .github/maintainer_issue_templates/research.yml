@@ -22,7 +22,7 @@ body:
     id: sources
     attributes:
       label: Where should the answer come from?
-      description: Public docs, the retail oracle, or a small experiment. Explain how a reference reading will be confirmed.
+      description: Public docs, observed behaviour, or a small experiment. No decompiled code.
     validations:
       required: true
   - type: textarea
@@ -38,6 +38,4 @@ body:
       label: Before submitting
       options:
         - label: This is a question, not a request to implement something.
-          required: true
-        - label: The answer will not include game files, captures or decompiled output.
           required: true
