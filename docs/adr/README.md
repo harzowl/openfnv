@@ -10,9 +10,10 @@
 | [0006](0006-per-function-parity-evidence.md) | Per-function parity evidence | Accepted |
 | [0007](0007-visual-comparison-is-diagnostic.md) | Visual comparison is diagnostic | Accepted |
 | [0008](0008-parity-ini-configuration.md) | Read the original INI configuration during parity | Accepted |
+| [0009](0009-object-model-and-bevy-boundary.md) | Object model and Bevy boundary | Accepted |
 
 A new ADR is added when a decision is costly to reverse, surprising without context, and the result of a real trade-off. The investigation lives in the issue; the ADR is the durable summary.
 
 Prior implementation decisions for the plugin record model, asset source, world and cell model, NIF contract, physics, render baseline, LOD and Bink decoder are inputs, not accepted rules. The map's object-model, crate-graph, renderer, physics and audio tickets re-decide them. The prior own-format save model is superseded by reading original saves first and migrating to a native format later.
 
-The locked cross-cutting rules are settings and platform directories (ADR 0008), the platform and performance envelope (ADR 0003), the parity clock and value provenance (ADR 0004), and reuse of maintained crates (ADR 0005).
+The locked cross-cutting rules are settings and platform directories (ADR 0008), the platform and performance envelope (ADR 0003), the parity clock and value provenance (ADR 0004), reuse of maintained crates (ADR 0005), and the object model and Bevy boundary (ADR 0009).
