@@ -4,8 +4,9 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    CELL_SIZE, Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData,
-    Rotation, Static, StaticCollection, TextureSet, Vector3, Worldspace,
+    CELL_SIZE, Cell as CellData, Climate, Global, LandTexture, Landscape, RecordKind,
+    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Vector3, Weather,
+    Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -30,6 +31,15 @@ pub struct World {
 
     /// Worldspace components.
     worldspaces: HashMap<FormHandle, Worldspace>,
+
+    /// Weather components.
+    pub(crate) weathers: HashMap<FormHandle, Weather>,
+
+    /// Climate components.
+    pub(crate) climates: HashMap<FormHandle, Climate>,
+
+    /// Game-global components.
+    pub(crate) globals: HashMap<FormHandle, Global>,
 
     /// Landscape texture components.
     land_textures: HashMap<FormHandle, LandTexture>,
@@ -438,7 +448,7 @@ impl World {
     }
 
     /// Requires a live form of one kind.
-    fn require_kind(&self, form: FormHandle, expected: RecordKind) -> Result<()> {
+    pub(crate) fn require_kind(&self, form: FormHandle, expected: RecordKind) -> Result<()> {
         let value = self.forms.get(form).ok_or(WorldError::StaleForm)?;
 
         if value.kind() != expected {

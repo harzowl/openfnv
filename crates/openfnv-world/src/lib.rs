@@ -14,6 +14,7 @@ mod world;
 
 #[cfg(test)]
 mod tests;
+mod weather;
 
 pub use cell::{Cell, CellHandle, Spawn};
 pub use error::{Result, WorldError};
