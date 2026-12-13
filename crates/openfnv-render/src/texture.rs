@@ -1,6 +1,7 @@
 //! DDS texture upload.
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 use openfnv_formats_dds::{Dds, MipLevel, PixelFormat};
 
@@ -68,6 +69,9 @@ pub struct GpuTexture {
 
     /// A repeat sampler.
     sampler: wgpu::Sampler,
+
+    /// Cached diffuse bind group.
+    bind_group: OnceLock<wgpu::BindGroup>,
 }
 
 impl GpuTexture {
@@ -120,29 +124,32 @@ impl GpuTexture {
             texture,
             view,
             sampler,
+            bind_group: OnceLock::new(),
         })
     }
 
-    /// Builds a bind group for the default view and sampler.
+    /// Returns the cached bind group for the default view and sampler.
     #[must_use]
     pub fn bind_group(
         &self,
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
-    ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("openfnv diffuse bind group"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&self.view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-            ],
+    ) -> &wgpu::BindGroup {
+        self.bind_group.get_or_init(|| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("openfnv diffuse bind group"),
+                layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&self.view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            })
         })
     }
 
