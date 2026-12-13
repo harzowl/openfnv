@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "apps/openfnv",
   "crates/openfnv",
   "crates/openfnv-bevy",
   "crates/openfnv-core",
