@@ -8,11 +8,18 @@ repository.workspace = true
 
 [dependencies]
 bevy = { version = "0.20.1", default-features = false, features = [
-  "bevy_log",
+  "2d_bevy_render",
+  "bevy_winit",
+  "bevy_window",
+  "default_app",
   "keyboard",
+  "wayland",
+  "x11",
 ] }
+openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
+openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 
 [lints]
 workspace = true

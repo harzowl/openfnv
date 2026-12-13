@@ -1,0 +1,184 @@
+//! The Bevy render integration for the world scene.
+
+use bevy::camera::Camera3d;
+use bevy::core_pipeline::core_3d::main_opaque_pass_3d;
+use bevy::core_pipeline::schedule::Core3d;
+use bevy::prelude::*;
+use bevy::render::render_resource::{LoadOp, Operations, RenderPassDescriptor, StoreOp};
+use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
+use bevy::render::view::{Msaa, ViewDepthStencilTexture, ViewTarget};
+use bevy::render::{ExtractSchedule, MainWorld, RenderApp};
+use openfnv_assets::AssetSource;
+use openfnv_render::{Camera, ColorFormat, FrameRenderer, WorldScene};
+
+use crate::SessionHost;
+
+/// The game archives, inserted by the app.
+#[derive(Resource)]
+pub struct GameAssets {
+    /// The archive source.
+    pub source: AssetSource,
+}
+
+impl GameAssets {
+    /// Wraps the game archives as a Bevy resource.
+    #[must_use]
+    pub const fn new(source: AssetSource) -> Self {
+        Self { source }
+    }
+}
+
+/// The uploaded scene and frame state.
+#[derive(Resource)]
+struct RenderState {
+    /// Terrain and static draws.
+    scene: WorldScene,
+
+    /// Pipeline cache and camera globals.
+    frame: FrameRenderer,
+}
+
+/// The player pose extracted for the camera.
+#[derive(Resource, Default)]
+struct ViewPose {
+    /// The latest session pose.
+    pose: Option<openfnv_game::Pose>,
+}
+
+/// Builds and draws the world scene in Bevy's render world.
+pub struct OpenFnvRenderPlugin;
+
+impl Plugin for OpenFnvRenderPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, spawn_camera);
+
+        let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
+            return;
+        };
+
+        render_app
+            .init_resource::<ViewPose>()
+            .add_systems(ExtractSchedule, (build_scene, extract_pose))
+            .add_systems(Core3d, draw_scene.after(main_opaque_pass_3d));
+    }
+}
+
+/// Spawns the camera whose view target the scene draws into.
+fn spawn_camera(mut commands: Commands) {
+    commands.spawn((
+        Camera3d::default(),
+        Msaa::Off,
+        Transform::from_xyz(0.0, 0.0, 0.0),
+    ));
+}
+
+/// Uploads the scene once the render world starts.
+fn build_scene(
+    mut commands: Commands,
+    main: Res<MainWorld>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+    current: Option<Res<RenderState>>,
+) {
+    if current.is_some() {
+        return;
+    }
+
+    let Some(host) = main.get_resource::<SessionHost>() else {
+        return;
+    };
+    let Some(session) = host.session.as_ref() else {
+        return;
+    };
+    let Some(assets) = main.get_resource::<GameAssets>() else {
+        return;
+    };
+    let Some(pose) = session.pose() else {
+        return;
+    };
+    let Some(scene) = WorldScene::build(
+        device.wgpu_device(),
+        &queue,
+        session.world(),
+        pose.cell,
+        &assets.source,
+    ) else {
+        return;
+    };
+    let frame = FrameRenderer::new(device.wgpu_device());
+
+    commands.insert_resource(RenderState { scene, frame });
+}
+
+/// Copies the current session pose into the render world.
+fn extract_pose(mut commands: Commands, main: Res<MainWorld>) {
+    let Some(host) = main.get_resource::<SessionHost>() else {
+        return;
+    };
+    let Some(pose) = host.pose() else {
+        return;
+    };
+
+    commands.insert_resource(ViewPose { pose: Some(pose) });
+}
+
+/// Draws the scene into the camera's view target.
+fn draw_scene(
+    mut ctx: RenderContext,
+    view: ViewQuery<(&ViewTarget, Option<&ViewDepthStencilTexture>)>,
+    mut state: ResMut<RenderState>,
+    pose: Res<ViewPose>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    let Some(pose) = pose.pose else {
+        return;
+    };
+    let (target, depth_texture) = view.into_inner();
+    let size = target.main_texture().size();
+    let aspect = size.width as f32 / size.height as f32;
+    let yaw = pose.rotation[2];
+    let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
+    let look = [
+        eye[0] - yaw.sin() * 1000.0,
+        eye[1] + yaw.cos() * 1000.0,
+        eye[2],
+    ];
+    let camera = Camera::new(eye, look, aspect);
+
+    let RenderState { scene, frame } = &mut *state;
+
+    frame.prepare(&queue, &camera, [0.2, 0.2, -1.0]);
+
+    let format =
+        ColorFormat::from_wgpu(target.main_texture_format()).unwrap_or(ColorFormat::Rgba8Srgb);
+    let mut draws = scene.draws();
+
+    for draw in &mut draws {
+        draw.key = draw.key.with_color_format(format);
+    }
+
+    let depth = depth_texture.map(|depth| {
+        let attachment = depth.get_attachment(StoreOp::Store);
+
+        bevy::render::render_resource::RenderPassDepthStencilAttachment {
+            view: attachment.view,
+            depth_ops: Some(Operations {
+                load: LoadOp::Clear(1.0),
+                store: StoreOp::Store,
+            }),
+            stencil_ops: attachment.stencil_ops,
+        }
+    });
+    let encoder = ctx.command_encoder();
+    let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+        label: Some("openfnv scene"),
+        color_attachments: &[Some(target.get_color_attachment())],
+        depth_stencil_attachment: depth,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+
+    frame.draw(device.wgpu_device(), &mut pass, &draws);
+}

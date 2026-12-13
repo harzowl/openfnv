@@ -56,6 +56,7 @@ const fn color_format(format: ColorFormat) -> wgpu::TextureFormat {
     match format {
         ColorFormat::Rgba8Srgb => wgpu::TextureFormat::Rgba8UnormSrgb,
         ColorFormat::Bgra8Srgb => wgpu::TextureFormat::Bgra8UnormSrgb,
+        ColorFormat::Rgba16Float => wgpu::TextureFormat::Rgba16Float,
     }
 }
 
