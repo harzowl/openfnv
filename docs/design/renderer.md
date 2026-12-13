@@ -4,13 +4,13 @@ This design follows [ADR 0014](../adr/0014-bevy-first-renderer.md), which supers
 
 ## Seams
 
-- `openfnv-render` extracts backend-neutral scene data: vertices, indices, material state, DDS sources, collision, terrain and sky colours. It has no graphics device.
-- `openfnv-bevy` turns that data into Bevy `Mesh`, `Image`, `StandardMaterial` and entities, and owns the camera, lights and sky dome.
+- `openfnv-render` is the Bevy renderer. It extracts the scene, turns it into Bevy `Mesh`, `Image`, `StandardMaterial` and entities, and owns the camera, lights, sky dome and render plugin.
+- `openfnv-host` is the app host: window, input, schedules and the session plugin. It depends on `openfnv-render`.
 - Bevy owns the wgpu device, surface, pipelines and draw order. Raw wgpu is used only where Bevy has no equivalent, with the reason recorded at the call site.
 
 ## Material state
 
-`openfnv-render` maps a NIF material to `RenderMaterial`: shader model, blend factors, alpha test, depth state, cull mode and texture paths. `openfnv-bevy` maps that state onto `StandardMaterial`: alpha test becomes `AlphaMode::Mask`, blending becomes `AlphaMode::Blend`, unlit becomes `unlit`, and cull mode becomes the Bevy face setting. The mesh carries a diffuse texture index and vertex colours.
+`openfnv-render` maps a NIF material to `RenderMaterial`: shader model, blend factors, alpha test, depth state, cull mode and texture paths. It maps that state onto `StandardMaterial`: alpha test becomes `AlphaMode::Mask`, blending becomes `AlphaMode::Blend`, unlit becomes `unlit`, and cull mode becomes the Bevy face setting. The mesh carries a diffuse texture index and vertex colours.
 
 ## Terrain
 

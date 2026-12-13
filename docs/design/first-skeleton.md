@@ -53,7 +53,7 @@ Actors, AI, combat, items, interaction, scripts, audio, weather, sky, time of da
 ## Implementation order
 
 1. `openfnv-physics` device-free step/world/filter skeleton.
-2. `openfnv-render` custom phase and static pipeline.
+2. `openfnv-render` Bevy renderer and static meshes.
 3. Terrain and static extraction for the target cell.
 4. Player character on Rapier move-and-slide.
 5. Debug save/load and overlay.

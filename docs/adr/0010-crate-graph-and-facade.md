@@ -16,7 +16,7 @@ The graph must decide where identity lives, which crate owns each middleware, ho
 - `openfnv-core` owns runtime identity, generational handles, arenas and ordered containers. `openfnv-formats-esm` depends on it for `FormId` and `ResolvedFormId`; plugin-specific types such as `Master` and `LoadOrder` stay at the format boundary.
 - The domain layers are `openfnv-data` (typed plugin records), `openfnv-world` (worldspaces, cells, references), `openfnv-game` (rules and simulation) and `openfnv-save`. Dependencies flow `formats → data → world → game`, with `save` reading the layers below it.
 - Gameplay subsystems become their own crates when their contract lands: actors, AI, combat, quests, dialogue, script and UI. Until then `openfnv-game` holds the code.
-- Bevy is confined to `openfnv-bevy` and the apps. wgpu is confined to `openfnv-render`, Rapier to `openfnv-physics`, cpal to `openfnv-audio`. The core, data, world, game and save crates import none of them.
+- Bevy is confined to `openfnv-host` and the apps. wgpu is confined to `openfnv-render`, Rapier to `openfnv-physics`, cpal to `openfnv-audio`. The core, data, world, game and save crates import none of them.
 - Support crates are `openfnv-diagnostics` (tracing and logs), `openfnv-settings` (original INI and platform paths) and `openfnv-assets` (archive-versus-loose lookup).
 - Apps depend on the `openfnv` facade. Crates depend directly on each other. The facade re-exports the public crates.
 - The target graph is recorded in [`docs/design/crate-graph.md`](../design/crate-graph.md). Crates are created on first use; the target list keeps the split intentional.

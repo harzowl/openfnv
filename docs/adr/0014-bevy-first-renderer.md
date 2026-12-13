@@ -12,8 +12,8 @@ ADR 0007 keeps visual comparison diagnostic. ADR 0003 sets the platform and perf
 ## Decision
 
 - Bevy owns rendering: cameras, meshes, images, materials, lights, the clear colour and the sky.
-- `openfnv-render` extracts backend-neutral data: vertices, indices, material state, texture sources, collision, terrain and sky colours. It does not own a graphics device.
-- `openfnv-bevy` turns that data into `Mesh`, `Image`, `StandardMaterial` and entities, and maps NIF state onto Bevy material state.
+- `openfnv-render` is the Bevy renderer. It extracts the runtime scene, builds Bevy `Mesh`, `Image`, `StandardMaterial` and entities, and owns the camera, lights, sky and render plugin.
+- `openfnv-host` is the app host: window, input, schedules and the session plugin. It depends on `openfnv-render`.
 - Weather ambient and sunlight drive `GlobalAmbientLight` and `DirectionalLight`. The sky gradient is a Bevy unlit material on a large sphere.
 - Use raw wgpu only where Bevy has no equivalent. Record the reason at the call site.
 - The custom wgpu phase, shaders, pipeline cache and GPU-only tests are removed. The retail scene test runs on extracted data without a GPU.
