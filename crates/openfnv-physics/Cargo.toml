@@ -12,3 +12,10 @@ rapier3d.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
+openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
+openfnv-world = { version = "0.1.0", path = "../openfnv-world" }

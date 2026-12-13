@@ -236,3 +236,44 @@ fn character_walks_and_jumps() {
 
     assert!((landed[2] - 64.0).abs() < 1.0, "{landed:?}");
 }
+
+#[test]
+fn walks_on_goodsprings_terrain_when_available() {
+    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+        return;
+    };
+    let set = openfnv_formats_esm::PluginSet::open([path]).expect("open FalloutNV.esm");
+    let mut world = openfnv_world::World::new();
+
+    openfnv_loader::Loader::load_set(&set, &mut world).expect("load plugin set");
+
+    let cell = world
+        .cell_by_id(openfnv_core::FormId::from_raw(0x000d_aebb))
+        .expect("Goodsprings cell");
+    let landscape = world.landscape(cell).expect("landscape");
+    let grid = world.cell(cell).and_then(|cell| cell.grid()).expect("grid");
+    let heights = landscape.heights.as_ref().expect("heights");
+    let spawn = world.entry_spawn(cell).expect("spawn");
+    let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
+
+    let _ = physics.add_terrain(grid.x, grid.y, heights);
+
+    let mut character = physics.add_character(
+        [spawn.position.x, spawn.position.y, spawn.position.z + 100.0],
+        CharacterConfig::default(),
+    );
+
+    settle_character(&mut physics, &mut character);
+
+    let landed = physics.character_position(&character).expect("landed");
+
+    assert!(landed[2] > spawn.position.z, "{landed:?}");
+
+    for _ in 0..60 {
+        step_character(&mut physics, &mut character, [0.0, 1.0]);
+    }
+
+    let walked = physics.character_position(&character).expect("walked");
+
+    assert!(walked[1] > landed[1] + 50.0, "{walked:?} vs {landed:?}");
+}
