@@ -30,11 +30,24 @@ pub struct CollisionObject {
     pub body: u32,
 }
 
+/// Local offset stored on a `bhkRigidBodyT`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BodyOffset {
+    /// Translation in Havok units.
+    pub translation: [f32; 3],
+
+    /// Rotation quaternion in x, y, z, w order.
+    pub rotation: [f32; 4],
+}
+
 /// A `bhkRigidBody` or `bhkRigidBodyT` block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RigidBody {
     /// Shape reference.
     pub shape: Option<u32>,
+
+    /// Offset, only present on `bhkRigidBodyT`.
+    pub offset: Option<BodyOffset>,
 }
 
 /// A collision shape in its own space.
@@ -97,6 +110,9 @@ pub struct CollisionBody {
 
     /// NIF-space transform of the collision object's target node.
     pub transform: [[f32; 4]; 4],
+
+    /// Local body offset, only present on `bhkRigidBodyT`.
+    pub offset: Option<BodyOffset>,
 }
 
 /// Returns the identity matrix.
@@ -137,11 +153,25 @@ impl Nif {
             return Ok(None);
         }
 
+        let transformed = self.block_type(block) == Some("bhkRigidBodyT");
         let mut cursor = Cursor::new(self.block_body(block), 0);
+        let shape = optional_ref(&mut cursor, self)?;
+        let offset = if transformed {
+            cursor.take(48)?;
 
-        Ok(Some(RigidBody {
-            shape: optional_ref(&mut cursor, self)?,
-        }))
+            let translation = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+            let _translation_w = cursor.f32()?;
+            let rotation = [cursor.f32()?, cursor.f32()?, cursor.f32()?, cursor.f32()?];
+
+            Some(BodyOffset {
+                translation,
+                rotation,
+            })
+        } else {
+            None
+        };
+
+        Ok(Some(RigidBody { shape, offset }))
     }
 
     /// Parses a supported collision shape.
@@ -221,6 +251,7 @@ impl Nif {
                 target: (object.target != u32::MAX).then_some(object.target),
                 shape,
                 transform,
+                offset: body.offset,
             });
         }
 
