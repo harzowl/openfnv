@@ -1,12 +1,13 @@
 //! Renderer state and ordering tests.
 
+use openfnv_formats_dds::{Dds, PixelFormat};
 use openfnv_formats_nif::{
     Alpha, GeometryData, Material, Mesh, Scene, Shader, Stencil, TextureSet, ZBuffer,
 };
 
 use crate::{
-    BlendFactor, BlendMode, Compare, CullMode, PipelineKey, RenderMaterial, RenderScene,
-    ShaderModel,
+    BlendFactor, BlendMode, Compare, CullMode, Gpu, PipelineCache, PipelineKey, RenderMaterial,
+    RenderScene, ShaderModel, Vertex,
 };
 
 fn geometry() -> GeometryData {
@@ -174,4 +175,120 @@ fn orders_opaque_and_blended_draws() {
     assert_eq!(render.blended.len(), 2);
     assert_eq!(render.blended[0].mesh.name.as_deref(), Some("far-blended"));
     assert_eq!(render.blended[1].mesh.name.as_deref(), Some("near-blended"));
+}
+
+#[test]
+fn acquires_a_headless_device_when_available() {
+    let Some(gpu) = Gpu::headless() else {
+        return;
+    };
+
+    let info = gpu.adapter_info();
+
+    assert!(!info.name.is_empty());
+    assert!(gpu.device().limits().max_texture_dimension_2d > 0);
+}
+
+fn triangle_mesh(material: Material, x: f32) -> Mesh {
+    let mut mesh = mesh(material, x, "triangle");
+
+    mesh.geometry = GeometryData {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        normals: vec![[0.0, 0.0, 1.0]; 3],
+        uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        indices: vec![0, 1, 2],
+        ..geometry()
+    };
+    mesh
+}
+
+fn rgba_dds(width: u32, height: u32) -> Dds {
+    let payload = (width * height * 4) as usize;
+    let mut bytes = vec![0u8; 128 + payload];
+
+    bytes[..4].copy_from_slice(b"DDS ");
+    bytes[4..8].copy_from_slice(&124u32.to_le_bytes());
+    bytes[12..16].copy_from_slice(&height.to_le_bytes());
+    bytes[16..20].copy_from_slice(&width.to_le_bytes());
+    bytes[24..28].copy_from_slice(&1u32.to_le_bytes());
+    bytes[28..32].copy_from_slice(&1u32.to_le_bytes());
+    bytes[76..80].copy_from_slice(&32u32.to_le_bytes());
+    bytes[88..92].copy_from_slice(&32u32.to_le_bytes());
+
+    Dds::from_bytes(bytes).expect("dds")
+}
+
+#[test]
+fn applies_the_world_transform_to_vertices() {
+    let mesh = triangle_mesh(Material::default(), 4.0);
+    let vertices = Vertex::from_mesh(&mesh);
+
+    assert_eq!(vertices.len(), 3);
+    assert_eq!(vertices[0].position, [4.0, 0.0, 0.0]);
+    assert_eq!(vertices[1].position, [5.0, 0.0, 0.0]);
+    assert_eq!(vertices[2].normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn maps_dds_formats_to_texture_formats() {
+    assert_eq!(
+        crate::texture_format(PixelFormat::Dxt1),
+        Some(wgpu::TextureFormat::Bc1RgbaUnormSrgb)
+    );
+    assert_eq!(
+        crate::texture_format(PixelFormat::Dxt5),
+        Some(wgpu::TextureFormat::Bc3RgbaUnormSrgb)
+    );
+    assert_eq!(
+        crate::texture_format(PixelFormat::Ati2),
+        Some(wgpu::TextureFormat::Bc5RgUnorm)
+    );
+    assert_eq!(
+        crate::texture_format(PixelFormat::Uncompressed { bytes_per_pixel: 4 }),
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb)
+    );
+    assert_eq!(
+        crate::texture_format(PixelFormat::Uncompressed { bytes_per_pixel: 1 }),
+        None
+    );
+}
+
+#[test]
+fn uploads_a_mesh_and_a_texture() {
+    let Some(gpu) = Gpu::headless() else {
+        return;
+    };
+
+    let uploaded = gpu.upload_mesh(&triangle_mesh(Material::default(), 0.0));
+    let texture = gpu.upload_texture(&rgba_dds(4, 4));
+
+    let uploaded = uploaded.expect("mesh");
+    let texture = texture.expect("texture");
+
+    assert_eq!(uploaded.index_count(), 3);
+    assert_eq!(texture.texture().width(), 4);
+}
+
+#[test]
+fn caches_one_pipeline_per_key() {
+    let Some(gpu) = Gpu::headless() else {
+        return;
+    };
+
+    let mut cache = PipelineCache::new(gpu.device());
+    let key = PipelineKey::from_render(&RenderMaterial::from_nif(&Material::default()));
+    let blended = PipelineKey::from_render(&RenderMaterial::from_nif(&Material {
+        alpha: Some(Alpha {
+            flags: 0x0001,
+            threshold: 0,
+        }),
+        ..Material::default()
+    }));
+
+    let first = cache.get(gpu.device(), key) as *const _;
+    let second = cache.get(gpu.device(), key) as *const _;
+    let other = cache.get(gpu.device(), blended) as *const _;
+
+    assert_eq!(first, second);
+    assert_ne!(first, other);
 }
