@@ -2,6 +2,7 @@
 
 mod frame;
 mod retail;
+mod transform;
 
 use openfnv_formats_dds::{Dds, PixelFormat};
 use openfnv_formats_nif::{
