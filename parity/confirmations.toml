@@ -1,0 +1,11 @@
+# End-user confirmations for `verified` and `partial-verified` rows.
+#
+# Only the maintainer adds an entry, after the end-user reports that the
+# behaviour matches the retail game. A partial confirmation covers that
+# subset only; every other function stays unverified.
+#
+# [address."0x00000000"]
+# by = "github-handle"
+# date = "YYYY-MM-DD"
+# scope = "full" # or "partial"
+# evidence = "issue #123 comment 456"

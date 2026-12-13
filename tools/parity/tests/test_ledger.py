@@ -45,6 +45,7 @@ duplicate_addresses = 0
         not_started: int = 0,
         partial: int = 0,
         implemented: int = 0,
+        partial_verified: int = 0,
         verified: int = 0,
         replacement: int = 0,
         excluded: int = 0,
@@ -70,6 +71,7 @@ unmapped = 0
 not-started = {not_started}
 partial = {partial}
 implemented = {implemented}
+partial-verified = {partial_verified}
 verified = {verified}
 replacement = {replacement}
 excluded = {excluded}
@@ -116,6 +118,21 @@ triage = {triage}
                 + ([extra_row] if extra_row else [])
             )
             + "\n"
+        )
+
+    def write_confirmations(
+        self,
+        address: str = "0x00401000",
+        scope: str = "full",
+        extra: str = "",
+    ) -> None:
+        (self.root / "parity/confirmations.toml").write_text(
+            f"""[address."{address}"]
+by = "harzo"
+date = "2026-12-13"
+scope = "{scope}"
+evidence = "issue #1 comment"
+{extra}"""
         )
 
     def check(self) -> None:
@@ -195,6 +212,52 @@ triage = {triage}
             rust_path="README.md",
             test="tests/missing.py::test_ok",
         )
+        self.assert_check_fails()
+
+    def test_verified_row_requires_confirmation(self) -> None:
+        self.write_baseline(verified=1)
+        self.write_ledger(
+            status="verified",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+        )
+        self.assert_check_fails()
+
+    def test_verified_row_with_full_confirmation_passes(self) -> None:
+        self.write_baseline(verified=1)
+        self.write_ledger(
+            status="verified",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+        )
+        self.write_confirmations()
+        self.check()
+
+    def test_partial_verified_row_with_partial_confirmation_passes(self) -> None:
+        self.write_baseline(partial_verified=1)
+        self.write_ledger(
+            status="partial-verified",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+            note="first half confirmed",
+        )
+        self.write_confirmations(scope="partial")
+        self.check()
+
+    def test_partial_verified_row_needs_partial_confirmation(self) -> None:
+        self.write_baseline(partial_verified=1)
+        self.write_ledger(
+            status="partial-verified",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+            note="first half confirmed",
+        )
+        self.write_confirmations(scope="full")
+        self.assert_check_fails()
+
+    def test_confirmation_for_uncovered_row_fails(self) -> None:
+        self.write_ledger()
+        self.write_confirmations()
         self.assert_check_fails()
 
     def test_duplicate_address_fails(self) -> None:
