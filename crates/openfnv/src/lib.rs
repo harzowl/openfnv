@@ -24,4 +24,7 @@ pub mod formats {
 
     /// ESM/ESP plugin containers.
     pub use openfnv_formats_esm as esm;
+
+    /// DDS textures.
+    pub use openfnv_formats_dds as dds;
 }
