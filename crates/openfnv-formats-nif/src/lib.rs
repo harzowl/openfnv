@@ -9,9 +9,11 @@
 mod cursor;
 mod error;
 mod nif;
+mod scene;
 
 #[cfg(test)]
 mod tests;
 
 pub use error::{NifError, Result};
 pub use nif::{Block, Nif};
+pub use scene::Node;
