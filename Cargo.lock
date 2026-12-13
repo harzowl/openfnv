@@ -101,6 +101,7 @@ dependencies = [
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-bsa",
+ "openfnv-formats-dds",
  "openfnv-formats-esm",
  "openfnv-loader",
  "openfnv-world",
@@ -127,6 +128,15 @@ dependencies = [
  "flate2",
  "openfnv-test-support",
  "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "openfnv-formats-dds"
+version = "0.1.0"
+dependencies = [
+ "openfnv-formats-bsa",
+ "openfnv-test-support",
  "thiserror",
 ]
 
