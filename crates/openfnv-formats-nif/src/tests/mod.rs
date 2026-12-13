@@ -194,7 +194,7 @@ fn object_prefix(body: &mut Vec<u8>) {
     push_u32(body, u32::MAX);
 }
 
-fn av_object_prefix(body: &mut Vec<u8>) {
+fn av_object_prefix_rotated(body: &mut Vec<u8>, rotation: [[f32; 3]; 3]) {
     object_prefix(body);
     push_u32(body, 0);
 
@@ -202,8 +202,10 @@ fn av_object_prefix(body: &mut Vec<u8>) {
         push_f32(body, value);
     }
 
-    for value in [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
-        push_f32(body, value);
+    for row in rotation {
+        for value in row {
+            push_f32(body, value);
+        }
     }
 
     push_f32(body, 1.0);
@@ -212,9 +214,13 @@ fn av_object_prefix(body: &mut Vec<u8>) {
 }
 
 fn shape_body(data: u32) -> Vec<u8> {
+    shape_body_rotated(data, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+}
+
+fn shape_body_rotated(data: u32, rotation: [[f32; 3]; 3]) -> Vec<u8> {
     let mut body = Vec::new();
 
-    av_object_prefix(&mut body);
+    av_object_prefix_rotated(&mut body, rotation);
     push_u32(&mut body, data);
     push_u32(&mut body, u32::MAX);
     push_u32(&mut body, 0);

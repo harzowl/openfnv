@@ -46,6 +46,23 @@ fn composes_a_child_transform() {
     assert!((mesh.world[0][0] - 2.0).abs() < 1e-6);
 }
 
+#[test]
+fn transposes_a_rotated_shape_into_column_form() {
+    let scene = scene(
+        &[b"NiTriStrips\0", b"NiTriShapeData\0"],
+        &[0, 1],
+        &[
+            &shape_body_rotated(1, [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+            &triangle_body(),
+        ],
+    );
+    let world = only_mesh(&scene).world;
+
+    assert!(world[0][0].abs() < 1e-6);
+    assert!((world[1][0] - 1.0).abs() < 1e-6);
+    assert!(world[2][0].abs() < 1e-6);
+}
+
 fn crate_identity() -> [[f32; 4]; 4] {
     [
         [1.0, 0.0, 0.0, 0.0],
