@@ -1,6 +1,6 @@
 //! A drawable scene built from one runtime cell.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
@@ -82,7 +82,25 @@ impl WorldScene {
             }
         }
 
-        let statics = build_statics(device, queue, world, assets, &cells);
+        let mut in_cells = HashSet::new();
+
+        for handle in &cells {
+            if let Some(cell) = world.cell(*handle) {
+                in_cells.extend(cell.references().iter().copied());
+            }
+        }
+
+        let doors: Vec<_> = world
+            .references_in_window(cell_handle, DEFAULT_CELL_RADIUS)
+            .into_iter()
+            .filter(|handle| !in_cells.contains(handle))
+            .filter(|handle| {
+                world
+                    .reference(*handle)
+                    .is_some_and(|reference| reference.data().teleport.is_some())
+            })
+            .collect();
+        let statics = build_statics(device, queue, world, assets, &cells, &doors);
         let Statics {
             meshes,
             texture_for,
@@ -247,6 +265,7 @@ fn build_statics(
     world: &World,
     assets: &AssetSource,
     cells: &[openfnv_world::CellHandle],
+    doors: &[openfnv_world::ReferenceHandle],
 ) -> Statics {
     let mut result = Statics::new(device, queue);
     let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
@@ -269,6 +288,14 @@ fn build_statics(
 
             add_reference(&context, reference, &mut scenes, &mut result);
         }
+    }
+
+    for handle in doors {
+        let Some(reference) = world.reference(*handle) else {
+            continue;
+        };
+
+        add_reference(&context, reference, &mut scenes, &mut result);
     }
 
     result
@@ -301,7 +328,7 @@ fn add_reference(
     };
 
     match base.kind() {
-        RecordKind::Static => {
+        RecordKind::Static | RecordKind::Door => {
             let Some(model) = context
                 .world
                 .static_data(reference.base())
