@@ -133,14 +133,7 @@ fn decodes_a_reference() {
             z: 3.0
         }
     );
-    assert_eq!(
-        reference.rotation,
-        crate::Vector3 {
-            x: 10.0,
-            y: 20.0,
-            z: 30.0
-        }
-    );
+    assert_eq!(reference.rotation, crate::Rotation::new(10.0, 20.0, 30.0));
     assert_eq!(reference.scale, 2.0);
 }
 

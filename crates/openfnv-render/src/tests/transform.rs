@@ -1,7 +1,7 @@
 //! Reference transform tests.
 
 use openfnv_core::FormId;
-use openfnv_data::{Reference, Vector3};
+use openfnv_data::{Reference, Rotation, Vector3};
 
 use openfnv_formats_nif::{Material, Mesh, Scene};
 
@@ -16,11 +16,7 @@ fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
             y: position[1],
             z: position[2],
         },
-        rotation: Vector3 {
-            x: rotation[0],
-            y: rotation[1],
-            z: rotation[2],
-        },
+        rotation: Rotation::new(rotation[0], rotation[1], rotation[2]),
         scale,
     }
 }

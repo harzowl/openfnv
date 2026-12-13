@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
     CELL_SIZE, Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData,
-    Static, TextureSet, Vector3, Worldspace,
+    Rotation, Static, TextureSet, Vector3, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -251,7 +251,7 @@ impl World {
                 y: grid.y as f32 * CELL_SIZE + half,
                 z: height,
             },
-            rotation: Vector3::default(),
+            rotation: Rotation::default(),
         })
     }
 

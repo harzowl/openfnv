@@ -30,9 +30,9 @@ pub fn multiply(left: &[[f32; 4]; 4], right: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
 /// as `transform * point`. Scale is uniform and is applied before translation.
 #[must_use]
 pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
-    let (sine_x, cosine_x) = reference.rotation.x.sin_cos();
-    let (sine_y, cosine_y) = reference.rotation.y.sin_cos();
-    let (sine_z, cosine_z) = reference.rotation.z.sin_cos();
+    let (sine_x, cosine_x) = reference.rotation.pitch.sin_cos();
+    let (sine_y, cosine_y) = reference.rotation.roll.sin_cos();
+    let (sine_z, cosine_z) = reference.rotation.yaw.sin_cos();
     let x = [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, cosine_x, sine_x, 0.0],

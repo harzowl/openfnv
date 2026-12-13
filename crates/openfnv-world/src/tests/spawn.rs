@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::Spawn;
+use openfnv_data::Rotation;
 
 fn marker() -> Spawn {
     Spawn {
@@ -10,11 +11,7 @@ fn marker() -> Spawn {
             y: 2.0,
             z: 3.0,
         },
-        rotation: Vector3 {
-            x: 0.0,
-            y: 0.0,
-            z: 1.5,
-        },
+        rotation: Rotation::new(0.0, 0.0, 1.5),
     }
 }
 
@@ -40,7 +37,7 @@ fn rejects_a_spawn_for_a_removed_cell() {
             cell,
             Spawn {
                 position: Vector3::default(),
-                rotation: Vector3::default(),
+                rotation: Rotation::default(),
             }
         ),
         Err(WorldError::StaleCell)
@@ -60,7 +57,7 @@ fn falls_back_to_the_cell_centre_and_terrain_height() {
     assert_eq!(spawn.position.x, 4096.0 + 2048.0);
     assert_eq!(spawn.position.y, 8192.0 + 2048.0);
     assert_eq!(spawn.position.z, 800.0);
-    assert_eq!(spawn.rotation, Vector3::default());
+    assert_eq!(spawn.rotation, Rotation::default());
 }
 
 #[test]

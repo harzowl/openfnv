@@ -3783,6 +3783,7 @@ name = "openfnv-save"
 version = "0.1.0"
 dependencies = [
  "openfnv-core",
+ "openfnv-data",
  "tempfile",
  "thiserror 2.0.21",
 ]

@@ -162,7 +162,7 @@ fn a_save_from_another_cell_is_rejected() {
         openfnv_save::State {
             cell: FormId::from_raw(0x901),
             position: [0.0; 3],
-            rotation: [0.0; 3],
+            rotation: openfnv_data::Rotation::default(),
         },
     )
     .expect("write");

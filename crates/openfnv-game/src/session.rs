@@ -1,6 +1,7 @@
 //! The walking session.
 
 use openfnv_core::FormId;
+use openfnv_data::Rotation;
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_save::State;
 use openfnv_world::{CellHandle, World};
@@ -29,8 +30,8 @@ pub struct Pose {
     /// Capsule centre in world units.
     pub position: [f32; 3],
 
-    /// Yaw and pitch in radians; the first skeleton only turns around Z.
-    pub rotation: [f32; 3],
+    /// Euler rotation in radians.
+    pub rotation: Rotation,
 }
 
 /// The world, physics, character and fixed step in one unit.
@@ -53,8 +54,8 @@ pub struct Session {
     /// Fixed-step clock.
     clock: PhysicsClock,
 
-    /// Player yaw.
-    yaw: f32,
+    /// Player rotation.
+    rotation: Rotation,
 
     /// A jump request latched until a fixed step consumes it.
     ///
@@ -99,7 +100,7 @@ impl Session {
             cell,
             cell_id,
             clock: PhysicsClock::new(),
-            yaw: spawn.rotation.z,
+            rotation: spawn.rotation,
             jump_requested: false,
         })
     }
@@ -130,7 +131,7 @@ impl Session {
         Some(Pose {
             cell: self.cell_id,
             position: self.physics.character_position(&self.character)?,
-            rotation: [0.0, 0.0, self.yaw],
+            rotation: self.rotation,
         })
     }
 
@@ -175,14 +176,14 @@ impl Session {
 
         self.physics
             .teleport_character(&mut self.character, state.position);
-        self.yaw = state.rotation[2];
+        self.rotation = state.rotation;
 
         Ok(())
     }
 
     /// Maps the axes to a world-space horizontal direction.
     fn direction(&self, input: Input) -> [f32; 2] {
-        let (sine, cosine) = self.yaw.sin_cos();
+        let (sine, cosine) = self.rotation.yaw.sin_cos();
         let forward = [-sine, cosine];
         let right = [cosine, sine];
 
