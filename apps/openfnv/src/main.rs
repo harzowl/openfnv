@@ -10,10 +10,10 @@ use bevy::input::keyboard::KeyCode;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 use openfnv::assets::AssetSource;
-use openfnv::bevy::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
 use openfnv::core::FormId;
 use openfnv::formats::esm::PluginSet;
 use openfnv::game::Session;
+use openfnv::host::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
 use openfnv::loader::Loader;
 use openfnv::world::World;
 
