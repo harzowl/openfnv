@@ -3,6 +3,7 @@
 use wgpu::util::DeviceExt;
 
 use crate::camera::Camera;
+use crate::sky::{Sky, SkyPass};
 use crate::{GpuMesh, GpuTexture, PipelineCache, PipelineKey};
 
 /// The colour format of an offscreen target.
@@ -36,6 +37,18 @@ struct Globals {
 struct MaterialUniform {
     /// Alpha threshold and test flag, plus alignment padding.
     params: [f32; 4],
+}
+
+/// Camera, light and sky for one frame.
+pub struct Frame<'a> {
+    /// Camera for the frame.
+    pub camera: &'a Camera,
+
+    /// Direction the light travels.
+    pub light_direction: [f32; 3],
+
+    /// Weather sky, or no sky pass.
+    pub sky: Option<Sky>,
 }
 
 /// One mesh ready to draw.
@@ -198,6 +211,9 @@ pub struct FrameRenderer {
 
     /// Camera bind group.
     globals_bind_group: wgpu::BindGroup,
+
+    /// Sky gradient pass.
+    sky: SkyPass,
 }
 
 impl FrameRenderer {
@@ -226,6 +242,7 @@ impl FrameRenderer {
             cache,
             globals,
             globals_bind_group,
+            sky: SkyPass::new(device),
         }
     }
 
@@ -242,6 +259,21 @@ impl FrameRenderer {
         };
 
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+    }
+
+    /// Writes the sky gradient for one frame.
+    pub fn prepare_sky(&self, queue: &wgpu::Queue, camera: &Camera, sky: Sky) {
+        self.sky.prepare(queue, camera, sky);
+    }
+
+    /// Draws the sky gradient with depth testing disabled.
+    pub fn draw_sky(
+        &mut self,
+        device: &wgpu::Device,
+        pass: &mut wgpu::RenderPass<'_>,
+        format: wgpu::TextureFormat,
+    ) {
+        self.sky.draw(device, pass, format);
     }
 
     /// Encodes every draw into an existing render pass.
@@ -291,11 +323,15 @@ impl Renderer {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         target: &RenderTarget,
-        camera: &Camera,
-        light_direction: [f32; 3],
+        frame: Frame<'_>,
         draws: &[DrawCall<'_>],
     ) {
-        self.frame.prepare(queue, camera, light_direction);
+        self.frame
+            .prepare(queue, frame.camera, frame.light_direction);
+
+        if let Some(sky) = frame.sky {
+            self.frame.prepare_sky(queue, frame.camera, sky);
+        }
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("openfnv frame"),
@@ -325,6 +361,10 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+
+            if frame.sky.is_some() {
+                self.frame.draw_sky(device, &mut pass, TARGET_FORMAT);
+            }
 
             self.frame.draw(device, &mut pass, draws);
         }

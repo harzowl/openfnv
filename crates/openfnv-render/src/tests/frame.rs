@@ -4,7 +4,8 @@ use openfnv_formats_nif::Material;
 
 use super::rgba_dds;
 use crate::{
-    Camera, DrawCall, Gpu, GpuMesh, PipelineKey, RenderMaterial, RenderTarget, Renderer, Vertex,
+    Camera, DrawCall, Frame, Gpu, GpuMesh, PipelineKey, RenderMaterial, RenderTarget, Renderer,
+    Sky, Vertex,
 };
 
 #[test]
@@ -53,25 +54,19 @@ fn renders_a_lit_triangle() {
     ];
     let mesh = GpuMesh::from_parts(gpu.device(), &vertices, &[0, 1, 2]).expect("mesh");
     let texture = gpu.upload_texture(&rgba_dds(1, 1)).expect("texture");
-    let mut renderer = Renderer::new(gpu.device());
-    let target = RenderTarget::new(gpu.device(), 64, 64);
     let camera = Camera::new([0.0, 0.0, 10.0], [0.0, 0.0, 0.0], 1.0);
     let key = PipelineKey::from_render(&RenderMaterial::from_nif(&Material::default()));
-
-    renderer.render(
-        gpu.device(),
-        gpu.queue(),
-        &target,
+    let pixels = render(
+        &gpu,
+        64,
         &camera,
-        [0.0, 0.0, -1.0],
+        None,
         &[DrawCall {
             mesh: &mesh,
             texture: &texture,
             key,
         }],
     );
-
-    let pixels = target.read(gpu.device(), gpu.queue());
     let center = ((32 * 64) + 32) * 4;
 
     assert!(pixels[center] > 200, "{:?}", &pixels[center..center + 4]);
@@ -85,20 +80,63 @@ fn clears_a_target_without_draws() {
         return;
     };
 
-    let mut renderer = Renderer::new(gpu.device());
-    let target = RenderTarget::new(gpu.device(), 8, 8);
     let camera = Camera::new([0.0, 0.0, 10.0], [0.0, 0.0, 0.0], 1.0);
+    let pixels = render(&gpu, 8, &camera, None, &[]);
+
+    assert_eq!(&pixels[..4], &[0, 0, 0, 255]);
+}
+
+#[test]
+fn draws_a_sky_gradient() {
+    let Some(gpu) = Gpu::headless() else {
+        return;
+    };
+
+    let camera = Camera::first_person([0.0, 0.0, 10.0], [0.0, 100.0, 10.0], 1.0);
+    let sky = Sky {
+        upper: [0.03, 0.06, 0.24],
+        horizon: [0.72, 0.80, 0.88],
+        lower: [0.18, 0.16, 0.28],
+        fog: [0.72, 0.80, 0.88],
+    };
+
+    let pixels = render(&gpu, 64, &camera, Some(sky), &[]);
+    let row = |y: usize| {
+        let start = ((y * 64) + 32) * 4;
+
+        [pixels[start], pixels[start + 1], pixels[start + 2]]
+    };
+    let top = row(0);
+    let middle = row(32);
+    let bottom = row(63);
+
+    assert_ne!(top, bottom, "{top:?} {bottom:?}");
+    assert!(middle[0] > 180, "{middle:?}");
+    assert!(top[2] > top[0], "{top:?}");
+}
+
+/// Renders one frame and returns the RGBA pixels.
+fn render(
+    gpu: &Gpu,
+    size: u32,
+    camera: &Camera,
+    sky: Option<Sky>,
+    draws: &[DrawCall<'_>],
+) -> Vec<u8> {
+    let mut renderer = Renderer::new(gpu.device());
+    let target = RenderTarget::new(gpu.device(), size, size);
 
     renderer.render(
         gpu.device(),
         gpu.queue(),
         &target,
-        &camera,
-        [0.0, 0.0, -1.0],
-        &[],
+        Frame {
+            camera,
+            light_direction: [0.0, 0.0, -1.0],
+            sky,
+        },
+        draws,
     );
 
-    let pixels = target.read(gpu.device(), gpu.queue());
-
-    assert_eq!(&pixels[..4], &[0, 0, 0, 255]);
+    target.read(gpu.device(), gpu.queue())
 }
