@@ -15,6 +15,7 @@ mod scene;
 mod state;
 mod terrain;
 mod texture;
+mod transform;
 mod vertex;
 
 #[cfg(test)]
@@ -33,4 +34,5 @@ pub use state::{
 };
 pub use terrain::{TerrainMesh, terrain_meshes};
 pub use texture::{GpuTexture, texture_format};
+pub use transform::{multiply, reference_transform};
 pub use vertex::Vertex;
