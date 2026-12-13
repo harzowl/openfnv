@@ -22,9 +22,7 @@ F5 writes the debug save to the configured path. F9 loads it, rejecting a save f
 
 ## Render stage
 
-`OpenFnvRenderPlugin` spawns a 3D camera with MSAA off. On the first extract it reads the session and the game archives from the main world, builds `WorldScene` with Bevy's device and queue, and stores the scene with a `FrameRenderer`. Every frame it extracts the session pose, derives the eye and look point from the pose yaw and pitch, prepares the camera globals, and draws into the camera's view target after the main 3D pass. The pass clears depth to the standard range because our projection is not reverse-Z, and it selects the pipeline colour key from the actual target format.
-
-The scene is built once. A later cell change rebuilds it; streaming and instancing follow with the first cell streaming ticket.
+`OpenFnvRenderPlugin` spawns a Bevy `Camera3d`, a directional light, global ambient light and a gradient sky dome. It reads the session and the game archives from the main world, extracts `WorldScene` without a GPU, builds Bevy `Mesh`, `Image` and `StandardMaterial` assets, and spawns one entity per mesh. Every frame it aims the camera from the session transform, updates the ambient and directional light and the clear colour from the weather, and keeps the sky dome on the eye. When the session enters a new cell it despawns the old scene and its assets and builds the new window.
 
 ## Running
 
