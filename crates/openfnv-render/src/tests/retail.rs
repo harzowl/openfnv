@@ -34,7 +34,7 @@ fn renders_goodsprings_frame_when_available() {
 
     let assets = AssetSource::open(&data_dir).expect("game archives");
     let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
-    let scene = WorldScene::build(&gpu, &world, cell, &assets).expect("scene");
+    let scene = WorldScene::build(gpu.device(), gpu.queue(), &world, cell, &assets).expect("scene");
 
     assert_eq!(scene.terrain, 4);
     assert!(scene.meshes.len() > 10, "too few static meshes");
