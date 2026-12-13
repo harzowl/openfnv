@@ -191,6 +191,17 @@ fn resolves_the_wasteland_weather() {
 
     assert_eq!(climate.editor_id.as_deref(), Some("NVDefaultClimate"));
 
+    let timing = climate.timing.expect("timing");
+    assert_eq!(
+        (
+            timing.sunrise_begin,
+            timing.sunrise_end,
+            timing.sunset_begin,
+            timing.sunset_end,
+        ),
+        (36, 48, 108, 120)
+    );
+
     let night = climate
         .weathers
         .iter()
