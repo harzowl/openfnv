@@ -33,6 +33,9 @@ const SKY_RADIUS: f32 = 20_000.0;
 /// Ambient light brightness in Bevy's physical units.
 const AMBIENT_BRIGHTNESS: f32 = 250.0;
 
+/// Ambient light brightness inside a cell, in Bevy's physical units.
+const INTERIOR_AMBIENT_BRIGHTNESS: f32 = 1_200.0;
+
 /// Directional light illuminance in Bevy's physical units.
 const SUN_ILLUMINANCE: f32 = 12_000.0;
 
@@ -339,11 +342,23 @@ fn update_weather(
     let Some(host) = host else {
         return;
     };
+    let Some(session) = host.session.as_ref() else {
+        return;
+    };
     let sky = active_sky(&host);
+
+    let interior = session
+        .world()
+        .cell(session.cell())
+        .is_some_and(|cell| cell.worldspace().is_none());
 
     clear.0 = linear_color(sky.fog);
     ambient.color = linear_color(sky.ambient);
-    ambient.brightness = AMBIENT_BRIGHTNESS;
+    ambient.brightness = if interior {
+        INTERIOR_AMBIENT_BRIGHTNESS
+    } else {
+        AMBIENT_BRIGHTNESS
+    };
 
     if let Ok(mut sun) = sun.single_mut() {
         sun.color = linear_color(sky.sunlight);
