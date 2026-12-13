@@ -191,6 +191,9 @@ pub enum ColorFormat {
 
     /// Eight-bit sRGB BGRA, the usual window format.
     Bgra8Srgb,
+
+    /// Half-float linear RGBA, used by HDR targets.
+    Rgba16Float,
 }
 
 /// Depth target format.
@@ -240,6 +243,19 @@ pub struct PipelineKey {
 
     /// Depth format.
     pub depth_format: DepthFormat,
+}
+
+impl ColorFormat {
+    /// Maps a wgpu colour format used by a host target.
+    #[must_use]
+    pub const fn from_wgpu(format: wgpu::TextureFormat) -> Option<Self> {
+        match format {
+            wgpu::TextureFormat::Rgba8UnormSrgb => Some(Self::Rgba8Srgb),
+            wgpu::TextureFormat::Bgra8UnormSrgb => Some(Self::Bgra8Srgb),
+            wgpu::TextureFormat::Rgba16Float => Some(Self::Rgba16Float),
+            _ => None,
+        }
+    }
 }
 
 impl PipelineKey {
