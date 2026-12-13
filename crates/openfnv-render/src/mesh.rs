@@ -21,16 +21,19 @@ impl GpuMesh {
     /// Uploads a NIF mesh, returning `None` when it has no triangles.
     #[must_use]
     pub fn upload(device: &wgpu::Device, mesh: &Mesh) -> Option<Self> {
-        let vertices = Vertex::from_mesh(mesh);
-        let indices = &mesh.geometry.indices;
+        Self::from_parts(device, &Vertex::from_mesh(mesh), &mesh.geometry.indices)
+    }
 
+    /// Uploads prepared vertices and indices, returning `None` when empty.
+    #[must_use]
+    pub fn from_parts(device: &wgpu::Device, vertices: &[Vertex], indices: &[u32]) -> Option<Self> {
         if vertices.is_empty() || indices.is_empty() {
             return None;
         }
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("openfnv vertices"),
-            contents: bytemuck::cast_slice(&vertices),
+            contents: bytemuck::cast_slice(vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

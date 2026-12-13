@@ -11,6 +11,7 @@ mod mesh;
 mod pipeline;
 mod scene;
 mod state;
+mod terrain;
 mod texture;
 mod vertex;
 
@@ -26,5 +27,6 @@ pub use state::{
     AlphaTest, BlendFactor, BlendMode, ColorFormat, Compare, CullMode, DepthFormat, DepthState,
     PipelineKey, RenderState, ShaderModel, VertexLayout,
 };
+pub use terrain::{TerrainMesh, terrain_meshes};
 pub use texture::{GpuTexture, texture_format};
 pub use vertex::Vertex;
