@@ -1,4 +1,6 @@
-//! Renderer state and ordering tests.
+//! Renderer state, upload and frame tests.
+
+mod frame;
 
 use openfnv_formats_dds::{Dds, PixelFormat};
 use openfnv_formats_nif::{
@@ -205,6 +207,7 @@ fn triangle_mesh(material: Material, x: f32) -> Mesh {
 fn rgba_dds(width: u32, height: u32) -> Dds {
     let payload = (width * height * 4) as usize;
     let mut bytes = vec![0u8; 128 + payload];
+    bytes[128..].fill(0xff);
 
     bytes[..4].copy_from_slice(b"DDS ");
     bytes[4..8].copy_from_slice(&124u32.to_le_bytes());
