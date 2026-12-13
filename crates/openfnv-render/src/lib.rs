@@ -34,5 +34,5 @@ pub use state::{
 };
 pub use terrain::{TerrainMesh, terrain_meshes};
 pub use texture::{GpuTexture, texture_format};
-pub use transform::{multiply, reference_transform};
+pub use transform::{multiply, place_mesh, place_scene, reference_transform};
 pub use vertex::Vertex;
