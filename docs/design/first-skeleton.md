@@ -4,30 +4,30 @@ This design follows [ADR 0013](../adr/0013-first-walking-skeleton.md).
 
 ## Target
 
-| Field | Value |
-| --- | --- |
-| Worldspace | `WastelandNV`, FormID `0x000d_a726` |
-| Cell | `Goodsprings`, FormID `0x000d_aebb`, grid `(-18, 0)` |
-| Plugin | `FalloutNV.esm` only |
-| Archives | Meshes, Textures, Textures2, Misc, plus loose files |
-| References | 156 total: 124 `STAT`, 32 other |
+| Field      | Value                                                |
+| ---------- | ---------------------------------------------------- |
+| Worldspace | `WastelandNV`, FormID `0x000d_a726`                  |
+| Cell       | `Goodsprings`, FormID `0x000d_aebb`, grid `(-18, 0)` |
+| Plugin     | `FalloutNV.esm` only                                 |
+| Archives   | Meshes, Textures, Textures2, Misc, plus loose files  |
+| References | 156 total: 124 `STAT`, 32 other                      |
 
 The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `SCOL`. Supported static types render; unsupported types are logged and skipped.
 
 ## Systems
 
-| System | First proof |
-| --- | --- |
-| BSA/ESM | Load the base plugin and archives |
-| Data/world | Build the 156 references and the cell |
-| Loader | Resolve FormIDs and group context |
-| LAND | Four terrain quadrants with their textures |
-| NIF | Static meshes, transforms, materials |
-| DDS | Texture upload |
-| Renderer | Terrain and statics at a fixed camera |
-| Physics | Player capsule walks, steps and collides |
-| Save | Debug snapshot of pose and cell |
-| Oracle | `coc Goodsprings` capture and fixed-camera image |
+| System     | First proof                                      |
+| ---------- | ------------------------------------------------ |
+| BSA/ESM    | Load the base plugin and archives                |
+| Data/world | Build the 156 references and the cell            |
+| Loader     | Resolve FormIDs and group context                |
+| LAND       | Four terrain quadrants with their textures       |
+| NIF        | Static meshes, transforms, materials             |
+| DDS        | Texture upload                                   |
+| Renderer   | Terrain and statics at a fixed camera            |
+| Physics    | Player capsule walks, steps and collides         |
+| Save       | Debug snapshot of pose and cell                  |
+| Oracle     | `coc Goodsprings` capture and fixed-camera image |
 
 ## Spawn
 

@@ -61,14 +61,14 @@ A TOML settings layer for OpenFNV's own apps is post-parity; it needs a new deci
 
 ## Repository layout
 
-| Path | Purpose |
-| --- | --- |
-| `apps/` | Executable entry points: game, launcher, editor. Thin; no game rules. |
-| `crates/` | Small libraries per subsystem, including the game itself, re-exported by the `openfnv` facade. |
-| `docs/` | Human documentation: formats, parity, decisions, guides. |
-| `docs/agents/` | Working rules for AI agents. |
-| `tools/` | Python development tools: oracle runner, trace reports. |
-| `xtask/` | Repository checks for source size, nesting, duplication, spacing and safety rules. |
+| Path           | Purpose                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/`        | Executable entry points: game, launcher, editor. Thin; no game rules.                          |
+| `crates/`      | Small libraries per subsystem, including the game itself, re-exported by the `openfnv` facade. |
+| `docs/`        | Human documentation: formats, parity, decisions, guides.                                       |
+| `docs/agents/` | Working rules for AI agents.                                                                   |
+| `tools/`       | Python development tools: oracle runner, trace reports.                                        |
+| `xtask/`       | Repository checks for source size, nesting, duplication, spacing and safety rules.             |
 
 ## Roadmap
 

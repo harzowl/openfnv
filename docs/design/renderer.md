@@ -10,14 +10,14 @@ This design follows [ADR 0011](../adr/0011-renderer-parity-contract.md). The ret
 
 ## Modules
 
-| Module | Job |
-| --- | --- |
-| `device` | Adopt the host device and queue |
-| `shader` | WGSL models and shader selection from Bethesda metadata |
-| `pipeline` | Pipeline keys and state cache |
-| `texture` | DDS upload and path cache |
-| `scene` | Convert NIF meshes and world references into draw items |
-| `diagnostic` | Fixed-camera capture metadata and comparison records |
+| Module       | Job                                                     |
+| ------------ | ------------------------------------------------------- |
+| `device`     | Adopt the host device and queue                         |
+| `shader`     | WGSL models and shader selection from Bethesda metadata |
+| `pipeline`   | Pipeline keys and state cache                           |
+| `texture`    | DDS upload and path cache                               |
+| `scene`      | Convert NIF meshes and world references into draw items |
+| `diagnostic` | Fixed-camera capture metadata and comparison records    |
 
 ## State layer
 

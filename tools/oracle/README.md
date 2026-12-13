@@ -22,25 +22,34 @@ A scenario is JSON with `name`, `title`, `start` and `steps`. A query step may n
   "title": "Environment smoke",
   "start": "load the smoke save",
   "steps": [
-    {"wait": 120},
-    {"console": "player.additem 0000000F 10"},
-    {"query": "player.getitemcount 0000000F", "label": "gold", "field": "value"},
-    {"query": "player.getav health", "label": "health", "field": "value", "tolerance": 0.01},
-    {"screenshot": "smoke"}
+    { "wait": 120 },
+    { "console": "player.additem 0000000F 10" },
+    {
+      "query": "player.getitemcount 0000000F",
+      "label": "gold",
+      "field": "value"
+    },
+    {
+      "query": "player.getav health",
+      "label": "health",
+      "field": "value",
+      "tolerance": 0.01
+    },
+    { "screenshot": "smoke" }
   ]
 }
 ```
 
 A step is one of:
 
-| Step | Meaning |
-| --- | --- |
-| `wait` | Wait this many game loops. |
-| `console` | Run one console line. |
-| `query` | Run a script expression and record `label` and `field`. |
-| `screenshot` | Capture the game window with this label. |
-| `manual` | Show text and wait for End. |
-| `save` | Run the console save command. |
+| Step         | Meaning                                                 |
+| ------------ | ------------------------------------------------------- |
+| `wait`       | Wait this many game loops.                              |
+| `console`    | Run one console line.                                   |
+| `query`      | Run a script expression and record `label` and `field`. |
+| `screenshot` | Capture the game window with this label.                |
+| `manual`     | Show text and wait for End.                             |
+| `save`       | Run the console save command.                           |
 
 A query may add `function` (`0x` plus eight hex digits) and `tolerance`. The plugin job does not carry those fields; the comparator uses them.
 

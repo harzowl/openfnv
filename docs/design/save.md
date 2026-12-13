@@ -6,13 +6,13 @@ The first walking skeleton needs a debug save that restores the cell and player 
 
 A debug save is one fixed 38-byte little-endian record:
 
-| Offset | Size | Field |
-| ---: | ---: | --- |
-| 0 | 6 | magic `OFNVSV` |
-| 6 | 4 | version, currently 1 |
-| 10 | 4 | cell FormID |
-| 14 | 12 | position `f32` x, y, z |
-| 26 | 12 | rotation `f32` x, y, z |
+| Offset | Size | Field                  |
+| -----: | ---: | ---------------------- |
+|      0 |    6 | magic `OFNVSV`         |
+|      6 |    4 | version, currently 1   |
+|     10 |    4 | cell FormID            |
+|     14 |   12 | position `f32` x, y, z |
+|     26 |   12 | rotation `f32` x, y, z |
 
 The decoder requires the exact length. A shorter input reports `TooShort` before the magic check, a wrong magic reports `BadMagic`, an unknown version reports `UnsupportedVersion`, and any other length reports `WrongLength`. File reads and writes report the path and the operating-system error.
 
