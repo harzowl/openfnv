@@ -20,7 +20,7 @@ The order matters: the character move reads the colliders from the previous step
 
 ## Save and load
 
-`save` writes the debug state from `openfnv-save`: cell, capsule centre and yaw. `load` rejects a save from another cell and teleports the capsule to the stored pose. Inventory, actor values and world state are deferred with the retail save format.
+`save` writes the debug state from `openfnv-save`: cell, capsule centre and rotation (pitch, roll, yaw). `load` rejects a save from another cell and teleports the capsule to the stored pose. Inventory, actor values and world state are deferred with the retail save format.
 
 ## Host boundary
 

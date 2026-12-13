@@ -16,6 +16,7 @@
 - **Group** — a container of records or other groups inside a plugin.
 - **Base form** — the shared definition a placed object points at.
 - **Reference** — a placed instance of a base form in a cell.
+- **Rotation** — Euler angles in radians: pitch around X, roll around Y, yaw around Z. Records store them in that order and the reference transform applies X, then Y, then Z.
 - **Modding API** — the public interface that lets a mod read and change game state.
 - **Lua API** — the Lua bindings that expose the modding API, so mods can be written in Lua.
 - **Cell** — a unit of the world. Exterior cells sit on a grid; interior cells are separate spaces.
