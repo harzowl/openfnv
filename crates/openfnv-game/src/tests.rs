@@ -469,8 +469,12 @@ fn enters_an_interior_through_a_door() {
     let pose = session.pose().expect("pose");
 
     assert_eq!(pose.cell, inside);
-    assert!((pose.transform.position.x - 10.0).abs() < 1e-3);
-    assert!((pose.transform.position.y - 20.0).abs() < 1e-3);
+
+    let yaw = wrap_angle(0.5 + PI);
+    let forward = [-yaw.sin(), yaw.cos()];
+
+    assert!((pose.transform.position.x - (10.0 + forward[0] * 48.0)).abs() < 1e-3);
+    assert!((pose.transform.position.y - (20.0 + forward[1] * 48.0)).abs() < 1e-3);
     assert!((pose.transform.position.z - 94.0).abs() < 1e-3);
     assert!((pose.transform.rotation.yaw - wrap_angle(0.5 + PI)).abs() < 1e-6);
 }
