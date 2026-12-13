@@ -4,6 +4,9 @@
 //!
 //! This is not the retail save format. It stores the cell and player pose so
 //! the first walking skeleton can reload without the Gamebryo container.
+//!
+//! Temporary: tracked in [#134](https://github.com/harzowl/openfnv/issues/134)
+//! for replacement by the retail container.
 
 mod error;
 mod file;

@@ -33,6 +33,7 @@ fn main() {
     let assets = AssetSource::open(&data_dir).expect("game archives");
     let mut host = SessionHost::new(session);
 
+    // TODO(#134): use the retail save location once saves land.
     host.save_path = Some(std::env::temp_dir().join("openfnv-debug.sav"));
 
     App::new()

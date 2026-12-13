@@ -65,6 +65,7 @@ impl Plugin for OpenFnvRenderPlugin {
 }
 
 /// Spawns the camera whose view target the scene draws into.
+// TODO(#134): restore tonemapping with the retail colour path.
 fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
@@ -76,6 +77,7 @@ fn spawn_camera(mut commands: Commands) {
 }
 
 /// Uploads the scene once the render world starts.
+// TODO(#134): rebuild on cell change and add streaming.
 fn build_scene(
     mut commands: Commands,
     main: Res<MainWorld>,
