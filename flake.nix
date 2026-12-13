@@ -55,6 +55,7 @@
               pkgs.cargo-nextest
               pkgs.pkg-config
               pkgs.stdenv.cc
+              pkgs.taplo
             ] ++ runtime ++ (with pkgs; [
               ffmpeg
               grim
