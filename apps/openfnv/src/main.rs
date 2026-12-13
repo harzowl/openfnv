@@ -31,24 +31,8 @@ fn main() {
 
     Loader::load_set(&set, &mut world).expect("load plugin set");
 
-    let mut session =
-        Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
+    let session = Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
     let assets = AssetSource::open(&data_dir).expect("game archives");
-
-    let radius = openfnv::world::DEFAULT_CELL_RADIUS;
-    let colliders =
-        openfnv::render::static_colliders_around(session.world(), session.cell(), radius, &assets);
-
-    for collider in colliders {
-        match collider {
-            openfnv::render::StaticCollider::Hull { vertices } => {
-                session.add_static_hull(&vertices);
-            }
-            openfnv::render::StaticCollider::Trimesh { vertices, indices } => {
-                session.add_static_trimesh(&vertices, &indices);
-            }
-        }
-    }
 
     let sky =
         Sky::for_cell(session.world(), session.cell(), session.game_hour()).unwrap_or_default();

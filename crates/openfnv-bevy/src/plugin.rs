@@ -5,7 +5,11 @@ use bevy::input::keyboard::KeyCode;
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::log::warn;
 use bevy::prelude::*;
+use openfnv_core::FormId;
+use openfnv_render::static_colliders_around;
+use openfnv_world::DEFAULT_CELL_RADIUS;
 
+use crate::GameAssets;
 use crate::input::{look_rotation, map_input};
 use crate::session::SessionHost;
 
@@ -15,9 +19,13 @@ pub struct OpenFnvSessionPlugin;
 impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionHost>()
+            .init_resource::<CollisionCell>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
-            .add_systems(Update, (read_input, debug_save, step_session).chain());
+            .add_systems(
+                Update,
+                (read_input, debug_save, step_session, refresh_collision).chain(),
+            );
     }
 }
 
@@ -63,4 +71,53 @@ fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
 
     session.step(frame, time.delta_secs());
     input.jump = false;
+}
+
+/// The cell whose static colliders are loaded.
+#[derive(Resource, Default)]
+struct CollisionCell {
+    /// Current cell FormID.
+    cell: Option<FormId>,
+}
+
+/// Rebuilds terrain and static collision when the player enters a new cell.
+fn refresh_collision(
+    mut host: ResMut<SessionHost>,
+    assets: Option<Res<GameAssets>>,
+    mut current: ResMut<CollisionCell>,
+) {
+    let Some(assets) = assets else {
+        return;
+    };
+    let Some(session) = host.session.as_mut() else {
+        return;
+    };
+    let Some(pose) = session.pose() else {
+        return;
+    };
+
+    if current.cell == Some(pose.cell) {
+        return;
+    }
+
+    current.cell = Some(pose.cell);
+    session.reset_static_collision();
+
+    let colliders = static_colliders_around(
+        session.world(),
+        session.cell(),
+        DEFAULT_CELL_RADIUS,
+        &assets.source,
+    );
+
+    for collider in colliders {
+        match collider {
+            openfnv_render::StaticCollider::Hull { vertices } => {
+                session.add_static_hull(&vertices);
+            }
+            openfnv_render::StaticCollider::Trimesh { vertices, indices } => {
+                session.add_static_trimesh(&vertices, &indices);
+            }
+        }
+    }
 }
