@@ -6389,7 +6389,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x005341a0	971891390840	fallout-shared	game	not-started			
 0x005341e0	971891390840	fallout-shared	game	not-started			
 0x00534200	971891390840	fallout-shared	game	not-started			
-0x00534240	971891390840	fallout-shared	game	not-started			
+0x00534240	971891390840	fallout-shared	game	implemented	crates/openfnv-render/src/terrain.rs	crates/openfnv-render/src/tests.rs::builds_four_terrain_quadrants	quadrant vertex positions; oracle pending
 0x00534390	971891390840	fallout-shared	game	not-started			
 0x00534550	b588dc388a0a	fallout-shared	game	not-started			
 0x00534570	971891390840	fallout-shared	game	not-started			
@@ -6402,13 +6402,13 @@ address	unit	area	scope	status	rust_path	test	note
 0x00535aa0	6193c4277bca	staging	staging	triage			staging-unclassified
 0x00535ae0	971891390840	fallout-shared	game	not-started			
 0x00535af0	9e852b306d07	fallout-shared	game	not-started			
-0x00535b30	971891390840	fallout-shared	game	not-started			
+0x00535b30	971891390840	fallout-shared	game	implemented	crates/openfnv-render/src/terrain.rs	crates/openfnv-render/src/tests.rs::builds_four_terrain_quadrants	quadrant world offsets; oracle pending
 0x00535b90	971891390840	fallout-shared	game	implemented	crates/openfnv-loader/src/loader.rs	crates/openfnv-loader/src/tests.rs::loads_the_base_plugin	loads landscape into the owning cell; oracle pending
 0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
 0x00536d80	971891390840	fallout-shared	game	not-started			
 0x00537100	971891390840	fallout-shared	game	not-started			
 0x00537130	971891390840	fallout-shared	game	not-started			
-0x005371b0	971891390840	fallout-shared	game	not-started			
+0x005371b0	971891390840	fallout-shared	game	implemented	crates/openfnv-render/src/terrain.rs	crates/openfnv-render/src/tests.rs::builds_four_terrain_quadrants	quadrant mesh and winding; oracle pending
 0x005374f0	971891390840	fallout-shared	game	not-started			
 0x00537b10	b588dc388a0a	fallout-shared	game	not-started			
 0x00537b30	b588dc388a0a	fallout-shared	game	not-started			
