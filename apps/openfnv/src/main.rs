@@ -30,8 +30,14 @@ fn main() {
 
     Loader::load_set(&set, &mut world).expect("load plugin set");
 
-    let session = Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
+    let mut session =
+        Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
     let assets = AssetSource::open(&data_dir).expect("game archives");
+
+    for hull in openfnv::render::static_hulls(session.world(), session.cell(), &assets) {
+        session.add_static_hull(&hull.vertices);
+    }
+
     let mut host = SessionHost::new(session);
 
     // TODO(#134): use the retail save location once saves land.

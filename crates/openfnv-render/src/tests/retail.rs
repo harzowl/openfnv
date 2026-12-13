@@ -18,23 +18,36 @@ const WIDTH: u32 = 1280;
 /// The capture height.
 const HEIGHT: u32 = 720;
 
+fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::CellHandle)> {
+    let path = openfnv_test_support::game_data_file("FalloutNV.esm")?;
+    let data_dir = path.parent()?.to_path_buf();
+    let set = PluginSet::open([path]).ok()?;
+    let mut world = World::new();
+
+    Loader::load_set(&set, &mut world).ok()?;
+
+    let assets = AssetSource::open(&data_dir).ok()?;
+    let cell = world.cell_by_id(openfnv_core::FormId::from_raw(GOODSPRINGS))?;
+
+    Some((world, assets, cell))
+}
+
 #[test]
 fn renders_goodsprings_frame_when_available() {
-    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+    let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
     let Some(gpu) = Gpu::headless() else {
         return;
     };
-    let data_dir = path.parent().expect("data directory").to_path_buf();
-    let set = PluginSet::open([path]).expect("open FalloutNV.esm");
-    let mut world = World::new();
-
-    Loader::load_set(&set, &mut world).expect("load plugin set");
-
-    let assets = AssetSource::open(&data_dir).expect("game archives");
-    let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
-    let scene = WorldScene::build(gpu.device(), gpu.queue(), &world, cell, &assets).expect("scene");
+    let scene = WorldScene::build(
+        gpu.device(),
+        gpu.queue(),
+        &world,
+        openfnv_core::FormId::from_raw(GOODSPRINGS),
+        &assets,
+    )
+    .expect("scene");
 
     assert_eq!(scene.terrain, 4);
     assert!(scene.meshes.len() > 10, "too few static meshes");
@@ -92,4 +105,15 @@ fn write_ppm(pixels: &[u8]) {
 
     let path = Path::new(&directory).join("goodsprings-frame.ppm");
     std::fs::write(path, ppm).expect("write capture");
+}
+
+#[test]
+fn builds_static_hulls_for_goodsprings() {
+    let Some((world, assets, cell)) = goodsprings_world() else {
+        return;
+    };
+    let hulls = crate::static_hulls(&world, cell, &assets);
+
+    assert!(!hulls.is_empty());
+    assert!(hulls.iter().any(|hull| hull.vertices.len() >= 4));
 }

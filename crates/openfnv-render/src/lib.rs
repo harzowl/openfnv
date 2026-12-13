@@ -6,6 +6,7 @@
 //! be tested without a GPU. The wgpu backend consumes the same state.
 
 mod camera;
+mod collision;
 mod frame;
 mod gpu;
 mod material;
@@ -23,6 +24,7 @@ mod world_scene;
 mod tests;
 
 pub use camera::{Camera, transform};
+pub use collision::{StaticHull, static_hulls};
 pub use frame::{DrawCall, FrameRenderer, RenderTarget, Renderer};
 pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;
