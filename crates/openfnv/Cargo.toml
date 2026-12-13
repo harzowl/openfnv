@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
+openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 
 [lints]
 workspace = true

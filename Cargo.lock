@@ -99,10 +99,21 @@ name = "openfnv"
 version = "0.1.0"
 dependencies = [
  "openfnv-formats-bsa",
+ "openfnv-formats-esm",
 ]
 
 [[package]]
 name = "openfnv-formats-bsa"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "openfnv-test-support",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "openfnv-formats-esm"
 version = "0.1.0"
 dependencies = [
  "flate2",
