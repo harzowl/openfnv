@@ -26,7 +26,7 @@ pub use landscape::{
 };
 pub use records::{
     Cell, CellGrid, CollectionPlacement, Named, Reference, Static, StaticCollection,
-    StaticCollectionPart, Vector3, Worldspace,
+    StaticCollectionPart, Teleport, Vector3, Worldspace,
 };
 pub use rotation::Rotation;
 pub use signature::RecordKind;

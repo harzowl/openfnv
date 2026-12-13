@@ -151,6 +151,9 @@ pub(crate) const WLST: Signature = Signature::new(*b"WLST");
 /// The worldspace climate subrecord.
 pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
 
+/// The reference teleport-link subrecord.
+pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
+
 /// The game-global value subrecord.
 pub(crate) const FLTV: Signature = Signature::new(*b"FLTV");
 
