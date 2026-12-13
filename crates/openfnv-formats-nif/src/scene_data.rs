@@ -1,5 +1,7 @@
 //! Flattened renderable scene data.
 
+use std::collections::HashMap;
+
 use crate::geometry::GeometryData;
 use crate::materials::{MaterialProperty, Shader, TextureSet};
 use crate::prelude::*;
@@ -65,18 +67,60 @@ impl Nif {
     /// Builds a flattened scene from the footer roots.
     pub fn build_scene(&self) -> Result<Scene> {
         let mut scene = Scene::default();
+        self.visit_roots(&mut scene, None)?;
 
+        Ok(scene)
+    }
+
+    /// Returns every node and shape world matrix from the footer roots.
+    ///
+    /// Collision bodies use the target object's matrix, so this shares the
+    /// render scene's transform rules, including the root fade-node exception.
+    pub fn object_world_matrices(&self) -> Result<HashMap<u32, [[f32; 4]; 4]>> {
+        let mut matrices = HashMap::new();
+        let mut scene = Scene::default();
+        self.visit_roots(&mut scene, Some(&mut matrices))?;
+
+        Ok(matrices)
+    }
+
+    /// Visits every footer root.
+    fn visit_roots(
+        &self,
+        scene: &mut Scene,
+        mut matrices: Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
+    ) -> Result<()> {
         for root in self.roots() {
             self.visit(
                 *root as u32,
                 identity(),
                 &Material::default(),
-                &mut scene,
+                scene,
                 0,
+                matrices.as_deref_mut(),
             )?;
         }
 
-        Ok(scene)
+        Ok(())
+    }
+
+    /// Records one object's world matrix and resolves its material.
+    fn record_object(
+        &self,
+        index: u32,
+        world: [[f32; 4]; 4],
+        object: &Object,
+        inherited: &Material,
+        matrices: &mut Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
+    ) -> Result<Material> {
+        if let Some(map) = matrices.as_deref_mut() {
+            map.insert(index, world);
+        }
+
+        let mut material = inherited.clone();
+        self.apply_properties(&object.properties, &mut material)?;
+
+        Ok(material)
     }
 
     /// Visits one block and its children.
@@ -87,6 +131,7 @@ impl Nif {
         inherited: &Material,
         scene: &mut Scene,
         depth: usize,
+        mut matrices: Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
     ) -> Result<()> {
         if depth > MAX_DEPTH {
             return Err(NifError::SceneTooDeep { depth });
@@ -105,11 +150,18 @@ impl Nif {
                 return Ok(());
             };
             let world = multiply(parent, node_matrix(type_name, depth, &node.object));
-            let mut material = inherited.clone();
-            self.apply_properties(&node.object.properties, &mut material)?;
+            let material =
+                self.record_object(index, world, &node.object, inherited, &mut matrices)?;
 
             for child in node.children {
-                self.visit(child, world, &material, scene, depth + 1)?;
+                self.visit(
+                    child,
+                    world,
+                    &material,
+                    scene,
+                    depth + 1,
+                    matrices.as_deref_mut(),
+                )?;
             }
         } else if is_shape(type_name) {
             let Some(shape) = self.parse_shape(block)? else {
@@ -121,8 +173,8 @@ impl Nif {
             }
 
             let world = multiply(parent, object_matrix(&shape.object));
-            let mut material = inherited.clone();
-            self.apply_properties(&shape.object.properties, &mut material)?;
+            let material =
+                self.record_object(index, world, &shape.object, inherited, &mut matrices)?;
 
             let Some(data) = shape.data else {
                 return Ok(());

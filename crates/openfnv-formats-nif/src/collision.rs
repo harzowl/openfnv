@@ -49,6 +49,19 @@ pub struct CollisionBody {
 
     /// Parsed shape.
     pub shape: CollisionShape,
+
+    /// NIF-space transform of the collision object's target node.
+    pub transform: [[f32; 4]; 4],
+}
+
+/// Returns the identity matrix.
+const fn identity() -> [[f32; 4]; 4] {
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
 }
 
 impl Nif {
@@ -97,6 +110,7 @@ impl Nif {
     /// Returns every active collision object with a supported shape.
     pub fn collision_bodies(&self) -> Result<Vec<CollisionBody>> {
         let mut bodies = Vec::new();
+        let matrices = self.object_world_matrices()?;
 
         for (index, block) in self.blocks().iter().enumerate() {
             let Some(object) = self.parse_collision_object(*block)? else {
@@ -123,11 +137,21 @@ impl Nif {
                 continue;
             };
 
+            let transform = if object.target == u32::MAX {
+                identity()
+            } else {
+                matrices
+                    .get(&object.target)
+                    .copied()
+                    .unwrap_or_else(identity)
+            };
+
             bodies.push(CollisionBody {
                 collision_object: index as u32,
                 body: object.body,
                 target: (object.target != u32::MAX).then_some(object.target),
                 shape,
+                transform,
             });
         }
 
