@@ -13,6 +13,7 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
         forward: axis(keys.pressed(KeyCode::KeyW), keys.pressed(KeyCode::KeyS)),
         right: axis(keys.pressed(KeyCode::KeyD), keys.pressed(KeyCode::KeyA)),
         jump: keys.just_pressed(KeyCode::Space),
+        activate: keys.just_pressed(KeyCode::KeyE),
         ..Input::default()
     }
 }
