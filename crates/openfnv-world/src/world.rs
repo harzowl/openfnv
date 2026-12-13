@@ -24,7 +24,7 @@ pub const DEFAULT_CELL_RADIUS: i32 = 2;
 #[derive(Default)]
 pub struct World {
     /// Every form header, including cells and references.
-    forms: Arena<Form>,
+    pub(crate) forms: Arena<Form>,
 
     /// Resolved FormID to form header.
     by_form_id: HashMap<FormId, FormHandle>,
@@ -54,7 +54,7 @@ pub struct World {
     texture_sets: HashMap<FormHandle, TextureSet>,
 
     /// Cells.
-    cells: Arena<Cell>,
+    pub(crate) cells: Arena<Cell>,
 
     /// Cell form to cell data.
     by_cell_form: HashMap<FormHandle, CellHandle>,
@@ -63,7 +63,7 @@ pub struct World {
     by_reference_form: HashMap<FormHandle, ReferenceHandle>,
 
     /// Placed references.
-    references: Arena<Reference>,
+    pub(crate) references: Arena<Reference>,
 }
 
 impl World {
@@ -100,42 +100,6 @@ impl World {
     /// Iterates form headers in insertion order.
     pub fn forms(&self) -> impl Iterator<Item = (FormHandle, &Form)> {
         self.forms.iter()
-    }
-
-    /// Returns the cell at one exterior grid coordinate.
-    #[must_use]
-    pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
-        self.cells.iter().find_map(|(handle, cell)| {
-            let grid = cell.grid()?;
-
-            (cell.worldspace() == Some(worldspace) && grid.x == x && grid.y == y).then_some(handle)
-        })
-    }
-
-    /// Returns the center cell and its exterior neighbours within a radius.
-    ///
-    /// An interior cell or a cell without a grid returns only itself. Cells
-    /// keep arena order, so the result is deterministic.
-    #[must_use]
-    pub fn cells_around(&self, center: CellHandle, radius: i32) -> Vec<CellHandle> {
-        let Some(center_cell) = self.cells.get(center) else {
-            return Vec::new();
-        };
-        let Some(grid) = center_cell.grid() else {
-            return vec![center];
-        };
-        let worldspace = center_cell.worldspace();
-
-        self.cells
-            .iter()
-            .filter_map(|(handle, cell)| {
-                let candidate = cell.grid()?;
-                let inside = (candidate.x - grid.x).abs() <= radius
-                    && (candidate.y - grid.y).abs() <= radius;
-
-                (cell.worldspace() == worldspace && inside).then_some(handle)
-            })
-            .collect()
     }
 
     /// Sets a static component.
