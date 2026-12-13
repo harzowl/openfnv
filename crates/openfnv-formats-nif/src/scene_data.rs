@@ -197,7 +197,10 @@ const fn identity() -> [[f32; 4]; 4] {
     ]
 }
 
-/// Builds the object's translation-rotation-scale matrix.
+/// Builds the object's translation-rotation-scale matrix in column form.
+///
+/// The file stores rotation rows for row-vector multiplication; the transpose
+/// makes the matrix usable as `matrix * point`.
 fn object_matrix(object: &Object) -> [[f32; 4]; 4] {
     let scale = object.scale;
     let rotation = object.rotation;
@@ -206,19 +209,19 @@ fn object_matrix(object: &Object) -> [[f32; 4]; 4] {
     [
         [
             rotation[0][0] * scale,
-            rotation[0][1] * scale,
-            rotation[0][2] * scale,
+            rotation[1][0] * scale,
+            rotation[2][0] * scale,
             translation[0],
         ],
         [
-            rotation[1][0] * scale,
+            rotation[0][1] * scale,
             rotation[1][1] * scale,
-            rotation[1][2] * scale,
+            rotation[2][1] * scale,
             translation[1],
         ],
         [
-            rotation[2][0] * scale,
-            rotation[2][1] * scale,
+            rotation[0][2] * scale,
+            rotation[1][2] * scale,
             rotation[2][2] * scale,
             translation[2],
         ],
