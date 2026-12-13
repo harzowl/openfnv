@@ -1,6 +1,6 @@
 # Host
 
-`openfnv-bevy` is the thin Bevy layer over `openfnv-game::Session`. It owns the window, devices and schedules; the session owns the fixed step. The facade exposes it as `openfnv::bevy`.
+`openfnv-host` is the thin Bevy layer over `openfnv-game::Session`. It owns the window, devices and schedules; the session owns the fixed step. The facade exposes it as `openfnv::host`.
 
 ## Plugin
 
@@ -22,7 +22,7 @@ F5 writes the debug save to the configured path. F9 loads it, rejecting a save f
 
 ## Render stage
 
-`OpenFnvRenderPlugin` spawns a Bevy `Camera3d`, a directional light, global ambient light and a gradient sky dome. It reads the session and the game archives from the main world, extracts `WorldScene` without a GPU, builds Bevy `Mesh`, `Image` and `StandardMaterial` assets, and spawns one entity per mesh. Every frame it aims the camera from the session transform, updates the ambient and directional light and the clear colour from the weather, and keeps the sky dome on the eye. When the session enters a new cell it despawns the old scene and its assets and builds the new window.
+`OpenFnvRenderPlugin` in `openfnv-render` spawns a Bevy `Camera3d`, a directional light, global ambient light and a gradient sky dome. It reads the session and the game archives from the main world, extracts `WorldScene` without a GPU, builds Bevy `Mesh`, `Image` and `StandardMaterial` assets, and spawns one entity per mesh. Every frame it aims the camera from the session transform, updates the ambient and directional light and the clear colour from the weather, and keeps the sky dome on the eye. When the session enters a new cell it despawns the old scene and its assets and builds the new window.
 
 ## Running
 

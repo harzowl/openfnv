@@ -5,7 +5,7 @@ The game itself lives here. The workspace is split into small crates per subsyst
 The initial graph is decided in the crate-graph ticket on the [map](https://github.com/harzowl/openfnv/issues/1). Rules:
 
 - `openfnv-core` and the game crates stay free of Bevy.
-- `openfnv-render` and `openfnv-bevy` sit at the host edge.
+- `openfnv-render` and `openfnv-host` sit at the host edge.
 - The game rules, world model, actors, quests, save and scripting live in crates, not in the binary.
 - `apps/` holds executable entry points only and depends on the crates.
 - A crate owns one subsystem and one public vocabulary.
