@@ -93,10 +93,21 @@ fn decodes_a_cell_grid() {
 }
 
 #[test]
-fn rejects_a_short_cell_grid() {
-    let error = Cell::decode(fields([(b"XCLC", &[0u8; 8])])).expect_err("short grid");
+fn accepts_an_eight_byte_cell_grid() {
+    let mut xclc = Vec::new();
+    xclc.extend_from_slice(&4i32.to_le_bytes());
+    xclc.extend_from_slice(&5i32.to_le_bytes());
 
-    assert!(matches!(error, DataError::WrongSize { expected: 12, .. }));
+    let cell = Cell::decode(fields([(b"XCLC", &xclc)])).expect("cell");
+
+    assert_eq!(cell.grid, Some(crate::CellGrid { x: 4, y: 5 }));
+}
+
+#[test]
+fn rejects_a_short_cell_grid() {
+    let error = Cell::decode(fields([(b"XCLC", &[0u8; 4])])).expect_err("short grid");
+
+    assert!(matches!(error, DataError::WrongSize { expected: 8, .. }));
 }
 
 #[test]
@@ -177,7 +188,7 @@ fn maps_supported_record_signatures() {
         Some(RecordKind::Reference)
     );
     assert_eq!(RecordKind::from_signature(sig(b"NPC_")), None);
-    assert_eq!(RecordKind::Cell.signature(), sig(b"CELL"));
+    assert_eq!(RecordKind::Cell.signature(), Some(sig(b"CELL")));
 }
 
 fn first_record(plugin: &Plugin, signature: &[u8; 4]) -> RecordInfo {

@@ -25,6 +25,13 @@ pub enum WorldError {
     #[error("reference handle is stale")]
     StaleReference,
 
+    /// A cell with this FormID is already in the world.
+    #[error("cell {id:?} already exists")]
+    DuplicateCell {
+        /// The duplicate FormID.
+        id: FormId,
+    },
+
     /// The form has a different record kind than the operation needs.
     #[error("form is {actual:?}, expected {expected:?}")]
     WrongKind {

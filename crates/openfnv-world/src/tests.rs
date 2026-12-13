@@ -245,6 +245,25 @@ fn rejects_stale_handles() {
 }
 
 #[test]
+fn indexes_cells_by_form_and_id() {
+    let (world, _, cell_form, cell) = world_with_cell();
+
+    assert_eq!(world.cell_by_form(cell_form), Some(cell));
+    assert_eq!(world.cell_by_id(id(0x900)), Some(cell));
+    assert_eq!(world.cell_by_id(id(0x901)), None);
+}
+
+#[test]
+fn rejects_duplicate_cells() {
+    let (mut world, _, cell_form, _) = world_with_cell();
+
+    assert!(matches!(
+        world.add_cell(cell_form, cell_value(3, 4), None),
+        Err(WorldError::DuplicateCell { .. })
+    ));
+}
+
+#[test]
 fn attaches_a_cell_to_a_worldspace() {
     let mut world = World::new();
     let worldspace_form = add(&mut world, 0x800, RecordKind::Worldspace);

@@ -16,6 +16,9 @@ pub enum RecordKind {
 
     /// A placed reference.
     Reference,
+
+    /// A record type the typed layer does not decode yet.
+    Other,
 }
 
 impl RecordKind {
@@ -31,14 +34,15 @@ impl RecordKind {
         }
     }
 
-    /// Returns the record signature.
+    /// Returns the record signature, or `None` for another record type.
     #[must_use]
-    pub const fn signature(self) -> Signature {
+    pub const fn signature(self) -> Option<Signature> {
         match self {
-            Self::Static => STAT,
-            Self::Worldspace => WRLD,
-            Self::Cell => CELL,
-            Self::Reference => REFR,
+            Self::Static => Some(STAT),
+            Self::Worldspace => Some(WRLD),
+            Self::Cell => Some(CELL),
+            Self::Reference => Some(REFR),
+            Self::Other => None,
         }
     }
 }
