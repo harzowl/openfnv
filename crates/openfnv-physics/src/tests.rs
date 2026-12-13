@@ -185,6 +185,16 @@ fn settle_character(world: &mut PhysicsWorld, character: &mut Character) {
     }
 }
 
+fn assert_static_height(world: &mut PhysicsWorld) {
+    let mut character = world.add_character([0.0, 0.0, 200.0], CharacterConfig::default());
+
+    settle_character(world, &mut character);
+
+    let z = world.character_position(&character).expect("character")[2];
+
+    assert!((z - 58.0).abs() < 2.0, "{z}");
+}
+
 #[test]
 fn character_lands_on_flat_ground() {
     let (mut world, mut character) = character_world();
@@ -218,13 +228,23 @@ fn character_lands_on_a_convex_hull() {
 
     assert!(world.add_static_convex_hull(&hull).is_some());
 
-    let mut character = world.add_character([0.0, 0.0, 200.0], CharacterConfig::default());
+    assert_static_height(&mut world);
+}
 
-    settle_character(&mut world, &mut character);
+#[test]
+fn character_lands_on_a_trimesh() {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let vertices = [
+        [-50.0, -50.0, 10.0],
+        [50.0, -50.0, 10.0],
+        [50.0, 50.0, 10.0],
+        [-50.0, 50.0, 10.0],
+    ];
+    let triangles = [[0, 1, 2], [0, 2, 3]];
 
-    let z = world.character_position(&character).expect("character")[2];
+    assert!(world.add_static_trimesh(&vertices, &triangles).is_some());
 
-    assert!((z - 58.0).abs() < 2.0, "{z}");
+    assert_static_height(&mut world);
 }
 
 #[test]

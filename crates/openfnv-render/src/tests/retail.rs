@@ -108,12 +108,15 @@ fn write_ppm(pixels: &[u8]) {
 }
 
 #[test]
-fn builds_static_hulls_for_goodsprings() {
+fn builds_static_colliders_for_goodsprings() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let hulls = crate::static_hulls(&world, cell, &assets);
+    let colliders = crate::static_colliders(&world, cell, &assets);
 
-    assert!(!hulls.is_empty());
-    assert!(hulls.iter().any(|hull| hull.vertices.len() >= 4));
+    assert!(!colliders.is_empty());
+    assert!(colliders.iter().any(|collider| matches!(
+        collider,
+        crate::StaticCollider::Trimesh { indices, .. } if !indices.is_empty()
+    )));
 }

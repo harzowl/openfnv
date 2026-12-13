@@ -24,7 +24,7 @@ mod world_scene;
 mod tests;
 
 pub use camera::{Camera, transform};
-pub use collision::{StaticHull, static_hulls};
+pub use collision::{StaticCollider, static_colliders};
 pub use frame::{DrawCall, FrameRenderer, RenderTarget, Renderer};
 pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;

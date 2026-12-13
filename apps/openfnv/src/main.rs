@@ -34,8 +34,15 @@ fn main() {
         Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
     let assets = AssetSource::open(&data_dir).expect("game archives");
 
-    for hull in openfnv::render::static_hulls(session.world(), session.cell(), &assets) {
-        session.add_static_hull(&hull.vertices);
+    for collider in openfnv::render::static_colliders(session.world(), session.cell(), &assets) {
+        match collider {
+            openfnv::render::StaticCollider::Hull { vertices } => {
+                session.add_static_hull(&vertices);
+            }
+            openfnv::render::StaticCollider::Trimesh { vertices, indices } => {
+                session.add_static_trimesh(&vertices, &indices);
+            }
+        }
     }
 
     let mut host = SessionHost::new(session);
