@@ -21,6 +21,7 @@ rustc-ice-*.txt
 captures/
 goldens/
 reference/
+parity/unit-map.tsv
 logs/
 traces/
 screenshots/
