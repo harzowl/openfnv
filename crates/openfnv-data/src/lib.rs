@@ -23,7 +23,10 @@ pub use landscape::{
     NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,
     VertexWeight,
 };
-pub use records::{Cell, CellGrid, Named, Reference, Static, Vector3, Worldspace};
+pub use records::{
+    Cell, CellGrid, CollectionPlacement, Named, Reference, Static, StaticCollection,
+    StaticCollectionPart, Vector3, Worldspace,
+};
 pub use rotation::Rotation;
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};

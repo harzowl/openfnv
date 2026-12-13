@@ -1,11 +1,11 @@
 //! Reference transform tests.
 
 use openfnv_core::FormId;
-use openfnv_data::{Reference, Rotation, Vector3};
+use openfnv_data::{CollectionPlacement, Reference, Rotation, Vector3};
 
 use openfnv_formats_nif::{Material, Mesh, Scene};
 
-use crate::{place_mesh, place_scene, reference_transform};
+use crate::{multiply, place_mesh, place_scene, placement_transform, reference_transform};
 
 fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
     Reference {
@@ -148,4 +148,46 @@ fn places_a_whole_scene() {
     assert_eq!(placed.len(), 2);
     close(translation(&placed[0]), [11.0, 0.0, 0.0]);
     close(translation(&placed[1]), [10.0, 2.0, 0.0]);
+}
+
+#[test]
+fn places_a_collection_part_under_a_reference() {
+    let part = CollectionPlacement {
+        position: Vector3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        rotation: Rotation::ZERO,
+        scale: 1.0,
+    };
+    let reference = reference(
+        [10.0, 0.0, 0.0],
+        [0.0, 0.0, std::f32::consts::FRAC_PI_2],
+        1.0,
+    );
+    let transform = multiply(
+        &reference_transform(&reference),
+        &placement_transform(&part),
+    );
+
+    close(apply(&transform, [0.0, 0.0, 0.0]), [10.0, -1.0, 0.0]);
+}
+
+#[test]
+fn a_part_placement_scales_and_rotates() {
+    let part = CollectionPlacement {
+        position: Vector3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+        rotation: Rotation::yaw(std::f32::consts::FRAC_PI_2),
+        scale: 2.0,
+    };
+
+    close(
+        apply(&placement_transform(&part), [1.0, 0.0, 0.0]),
+        [1.0, 0.0, 3.0],
+    );
 }

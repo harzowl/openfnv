@@ -3,7 +3,8 @@
 use openfnv_core::FormId;
 use openfnv_data::{
     Cell as CellData, CellGrid, LandTexture, Landscape, Named, RecordKind,
-    Reference as ReferenceData, Rotation, Static, TextureSet, Vector3, Worldspace,
+    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Vector3,
+    Worldspace,
 };
 use openfnv_formats_esm::Signature;
 
@@ -426,3 +427,19 @@ fn stores_landscape_textures_and_texture_sets() {
 }
 
 mod spawn;
+
+#[test]
+fn stores_static_collections() {
+    let mut world = World::new();
+    let form = add(&mut world, 0xa40, RecordKind::StaticCollection);
+    let collection = StaticCollection {
+        editor_id: Some("Fence".to_string()),
+        parts: Vec::new(),
+    };
+
+    world
+        .set_static_collection(form, collection.clone())
+        .expect("collection");
+
+    assert_eq!(world.static_collection_data(form), Some(&collection));
+}

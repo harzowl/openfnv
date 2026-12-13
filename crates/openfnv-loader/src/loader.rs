@@ -2,7 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, DataError, LandTexture, Landscape, RecordKind, Reference, Static, TextureSet, Worldspace,
+    Cell, DataError, LandTexture, Landscape, RecordKind, Reference, Static, StaticCollection,
+    TextureSet, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -110,6 +111,20 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
                 world.set_static(form, data)?;
+            }
+            RecordKind::StaticCollection => {
+                let subrecords = plugin.subrecords(info)?;
+                let mut data = StaticCollection::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+
+                for part in &mut data.parts {
+                    part.base = Self::resolve(plugin, load_order, part.base)?;
+                }
+
+                world.set_static_collection(form, data)?;
             }
             RecordKind::Worldspace => {
                 let subrecords = plugin.subrecords(info)?;

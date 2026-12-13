@@ -10,7 +10,8 @@ use openfnv_formats_nif::{Material, Nif, Scene};
 use openfnv_world::World;
 
 use crate::{
-    DrawCall, GpuMesh, GpuTexture, PipelineKey, RenderMaterial, Vertex, place_scene, terrain_meshes,
+    DrawCall, GpuMesh, GpuTexture, PipelineKey, RenderMaterial, Vertex, multiply,
+    place_scene_with_transform, placement_transform, reference_transform, terrain_meshes,
 };
 
 /// One cell's uploaded terrain and statics.
@@ -241,6 +242,12 @@ fn build_statics(
 ) -> Statics {
     let mut result = Statics::new(device, queue);
     let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
+    let context = StaticContext {
+        device,
+        queue,
+        world,
+        assets,
+    };
     let Some(cell) = world.cell(cell) else {
         return result;
     };
@@ -250,54 +257,113 @@ fn build_statics(
             continue;
         };
 
-        add_reference(
-            device,
-            queue,
-            world,
-            assets,
-            reference,
-            &mut scenes,
-            &mut result,
-        );
+        add_reference(&context, reference, &mut scenes, &mut result);
     }
 
     result
 }
 
-/// Places one reference's model into the static list.
+/// Shared inputs for static placement and upload.
+struct StaticContext<'a> {
+    /// GPU device.
+    device: &'a wgpu::Device,
+
+    /// GPU queue.
+    queue: &'a wgpu::Queue,
+
+    /// Runtime world.
+    world: &'a World,
+
+    /// Game archives.
+    assets: &'a AssetSource,
+}
+
+/// Places one reference's models into the static list.
 fn add_reference(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    world: &World,
-    assets: &AssetSource,
+    context: &StaticContext<'_>,
     reference: &openfnv_world::Reference,
     scenes: &mut HashMap<String, Option<Scene>>,
     result: &mut Statics,
 ) {
-    let Some(base) = world.form_data(reference.base()) else {
+    let Some(base) = context.world.form_data(reference.base()) else {
         return;
     };
 
-    if base.kind() != RecordKind::Static {
-        return;
+    match base.kind() {
+        RecordKind::Static => {
+            let Some(model) = context
+                .world
+                .static_data(reference.base())
+                .and_then(|stat| stat.model.as_deref())
+            else {
+                return;
+            };
+
+            add_model(
+                context,
+                model,
+                &reference_transform(reference.data()),
+                scenes,
+                result,
+            );
+        }
+        RecordKind::StaticCollection => {
+            add_collection(context, reference, result, scenes);
+        }
+        _ => {}
     }
+}
 
-    let Some(model) = world
-        .static_data(reference.base())
-        .and_then(|stat| stat.model.as_deref())
-    else {
+/// Uploads every part placement of a static collection.
+fn add_collection(
+    context: &StaticContext<'_>,
+    reference: &openfnv_world::Reference,
+    result: &mut Statics,
+    scenes: &mut HashMap<String, Option<Scene>>,
+) {
+    let Some(collection) = context.world.static_collection_data(reference.base()) else {
         return;
     };
+    let base = reference_transform(reference.data());
+
+    for part in &collection.parts {
+        let Some(form) = context.world.form(part.base) else {
+            continue;
+        };
+        let Some(model) = context
+            .world
+            .static_data(form)
+            .and_then(|stat| stat.model.as_deref())
+        else {
+            continue;
+        };
+
+        for placement in &part.placements {
+            let transform = multiply(&base, &placement_transform(placement));
+
+            add_model(context, model, &transform, scenes, result);
+        }
+    }
+}
+
+/// Uploads one model with a world transform.
+fn add_model(
+    context: &StaticContext<'_>,
+    model: &str,
+    transform: &[[f32; 4]; 4],
+    scenes: &mut HashMap<String, Option<Scene>>,
+    result: &mut Statics,
+) {
     let scene = scenes
         .entry(model.to_string())
-        .or_insert_with(|| load_scene(assets, model));
+        .or_insert_with(|| load_scene(context.assets, model));
     let Some(scene) = scene.as_ref() else {
         result.skipped += 1;
 
         return;
     };
 
-    for placed in place_scene(scene, reference.data()) {
+    for placed in place_scene_with_transform(scene, transform) {
         let key = PipelineKey::from_material(&placed.material);
         let path = placed
             .material
@@ -305,7 +371,7 @@ fn add_reference(
             .as_ref()
             .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
             .map(String::as_str);
-        let texture = result.texture(device, queue, assets, path);
+        let texture = result.texture(context.device, context.queue, context.assets, path);
 
         if texture != 0 {
             result.textured += 1;
@@ -313,7 +379,8 @@ fn add_reference(
 
         let vertices = Vertex::from_mesh(&placed);
 
-        if let Some(mesh) = GpuMesh::from_parts(device, &vertices, &placed.geometry.indices) {
+        if let Some(mesh) = GpuMesh::from_parts(context.device, &vertices, &placed.geometry.indices)
+        {
             result.meshes.push(mesh);
             result.texture_for.push(texture);
             result.keys.push(key);

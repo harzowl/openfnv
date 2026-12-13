@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, FULL, MODL, NAME, XCLC, XSCL};
+use crate::signature::{DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL};
 
 /// A static object.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -129,6 +129,107 @@ impl Cell {
 
         Ok(Self { named, grid })
     }
+}
+
+/// A static collection: parts placed relative to a single reference.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StaticCollection {
+    /// Editor ID from `EDID`.
+    pub editor_id: Option<String>,
+
+    /// Parts in file order.
+    pub parts: Vec<StaticCollectionPart>,
+}
+
+impl StaticCollection {
+    /// Decodes an `SCOL` subrecord stream.
+    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+        let mut collection = Self::default();
+        let mut pending = None;
+
+        for (signature, data) in fields {
+            match signature {
+                EDID => collection.editor_id = Some(text(signature, data)?),
+                ONAM => pending = Some(FormId::from_raw(u32_value(signature, data)?)),
+                DATA => {
+                    if let Some(base) = pending.take() {
+                        collection.parts.push(StaticCollectionPart {
+                            base,
+                            placements: placements(signature, data)?,
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        Ok(collection)
+    }
+}
+
+/// One `STAT` part of a static collection.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StaticCollectionPart {
+    /// Base static form from `ONAM`.
+    pub base: FormId,
+
+    /// Every placement from the following `DATA`.
+    pub placements: Vec<CollectionPlacement>,
+}
+
+/// One placement of a collection part.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CollectionPlacement {
+    /// Position relative to the collection origin.
+    pub position: Vector3,
+
+    /// Rotation relative to the collection origin.
+    pub rotation: Rotation,
+
+    /// Uniform scale.
+    pub scale: f32,
+}
+
+/// Reads every 28-byte placement, falling back to the 24-byte form.
+fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlacement>> {
+    let stride = if data.len().is_multiple_of(28) {
+        28
+    } else {
+        24
+    };
+
+    if !data.len().is_multiple_of(stride) {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: stride,
+        });
+    }
+
+    let mut value = Vec::with_capacity(data.len() / stride);
+
+    for chunk in data.chunks_exact(stride) {
+        let read = |offset: usize| {
+            let bytes = chunk.get(offset..offset + 4).unwrap_or_default();
+
+            f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+        };
+        let position = Vector3 {
+            x: read(0),
+            y: read(4),
+            z: read(8),
+        };
+        let rotation = Rotation::from_array([read(12), read(16), read(20)]);
+        let scale = if stride == 28 { read(24) } else { 1.0 };
+
+        value.push(CollectionPlacement {
+            position,
+            rotation,
+            scale,
+        });
+    }
+
+    Ok(value)
 }
 
 /// A three-component vector.

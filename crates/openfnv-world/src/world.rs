@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
     CELL_SIZE, Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData,
-    Rotation, Static, TextureSet, Vector3, Worldspace,
+    Rotation, Static, StaticCollection, TextureSet, Vector3, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -24,6 +24,9 @@ pub struct World {
 
     /// Static components.
     statics: HashMap<FormHandle, Static>,
+
+    /// Static-collection components.
+    static_collections: HashMap<FormHandle, StaticCollection>,
 
     /// Worldspace components.
     worldspaces: HashMap<FormHandle, Worldspace>,
@@ -95,6 +98,24 @@ impl World {
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
         self.statics.get(&form)
+    }
+
+    /// Sets a static-collection component.
+    pub fn set_static_collection(
+        &mut self,
+        form: FormHandle,
+        value: StaticCollection,
+    ) -> Result<()> {
+        self.require_kind(form, RecordKind::StaticCollection)?;
+        self.static_collections.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a static-collection component.
+    #[must_use]
+    pub fn static_collection_data(&self, form: FormHandle) -> Option<&StaticCollection> {
+        self.static_collections.get(&form)
     }
 
     /// Sets a worldspace component.
