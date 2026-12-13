@@ -1,7 +1,4 @@
-use std::io::Write;
-
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
+use openfnv_test_support::zlib_compress;
 
 use crate::hash::{file_hash, folder_hash};
 
@@ -166,7 +163,7 @@ impl Builder {
 
     fn data_block(&self, folder: &str, file: &FileSpec) -> Vec<u8> {
         let payload = if file.compressed {
-            compress(&file.data)
+            zlib_compress(&file.data)
         } else {
             file.data.clone()
         };
@@ -277,15 +274,4 @@ impl Builder {
             }
         }
     }
-}
-
-fn compress(data: &[u8]) -> Vec<u8> {
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(data).expect("compress");
-
-    let compressed = encoder.finish().expect("finish");
-    let mut block = Vec::with_capacity(4 + compressed.len());
-    block.extend_from_slice(&(data.len() as u32).to_le_bytes());
-    block.extend_from_slice(&compressed);
-    block
 }

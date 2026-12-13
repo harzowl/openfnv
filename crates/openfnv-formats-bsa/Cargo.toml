@@ -11,6 +11,7 @@ flate2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
 tempfile.workspace = true
 
 [lints]
