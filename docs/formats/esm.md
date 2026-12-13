@@ -132,7 +132,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid |
 | `REFR` | `EDID`, `NAME` base form, `DATA` position and rotation, `XSCL` scale |
 
-The decoders are partial: subrecords outside the table are ignored until their layer lands. A deleted record flag is exposed so the world layer can skip removed references. The facade path is `openfnv::data`.
+The decoders are partial: subrecords outside the table are ignored until their layer lands. A deleted record flag is exposed so the world layer can skip removed references. The facade path is `openfnv::data`. The loader that feeds the runtime world is `openfnv::loader`; see [plugin loading](../design/plugin-loading.md).
 
 ## Compression
 

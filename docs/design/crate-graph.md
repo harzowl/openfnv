@@ -33,6 +33,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Domain | `openfnv-world` | Worldspaces, cells, references and streaming | `openfnv-core`, `openfnv-data` |
 | Domain | `openfnv-game` | Rules and simulation | `openfnv-core`, `openfnv-world` |
 | Domain | `openfnv-save` | Game-state persistence | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game` |
+| Loading | `openfnv-loader` | Builds the runtime world from plugin records | `openfnv-core`, `openfnv-data`, `openfnv-formats-esm`, `openfnv-world` |
 | Gameplay | `openfnv-actors` | Actors and actor values | `openfnv-core`, `openfnv-world`, `openfnv-game` |
 | Gameplay | `openfnv-ai` | AI packages and navigation | `openfnv-core`, `openfnv-world`, `openfnv-game` |
 | Gameplay | `openfnv-combat` | Damage, weapons and combat state | `openfnv-core`, `openfnv-world`, `openfnv-game` |
@@ -60,6 +61,7 @@ data    ──> core + formats-esm
 world   ──> core + data
 game    ──> core + world
 save    ──> core + data + world + game
+loader  ──> core + data + formats + world
 host    ──> core + world + formats
 bevy    ──> host + game
 facade  ──> public crates
@@ -70,4 +72,4 @@ No crate points back at the app. The core domain never imports a host crate. Hos
 
 ## First walking skeleton
 
-Create the crates the first skeleton needs: `openfnv-core`, `openfnv-diagnostics`, `openfnv-settings`, `openfnv-assets`, the BSA/ESM/DDS/NIF format crates, `openfnv-data`, `openfnv-world`, `openfnv-game`, `openfnv-save`, `openfnv-render`, `openfnv-physics`, `openfnv-bevy`, `openfnv` and the game app. Defer the gameplay splits, audio, input and UI until their subsystems land.
+Create the crates the first skeleton needs: `openfnv-core`, `openfnv-diagnostics`, `openfnv-settings`, `openfnv-assets`, the BSA/ESM/DDS/NIF format crates, `openfnv-data`, `openfnv-world`, `openfnv-loader`, `openfnv-game`, `openfnv-save`, `openfnv-render`, `openfnv-physics`, `openfnv-bevy`, `openfnv` and the game app. Defer the gameplay splits, audio, input and UI until their subsystems land.
