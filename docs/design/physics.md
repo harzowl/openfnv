@@ -19,7 +19,7 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 ## Current slice
 
-`openfnv-physics` currently implements the fixed-step clock, the packed filter decision and a Rapier world with static and dynamic boxes. Shape conversion, the character state machine, joints and queries follow in the order below.
+`openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail. Shape conversion for `bhk*`, the full character state machine, joints and queries follow in the order below.
 
 ## Fixed step
 
@@ -52,6 +52,12 @@ Rapier provides move-and-slide. The project adds:
 - impulse response and hit damage
 - flying and swimming modes
 - chase-biped and avoid-box modes when their first consumer lands
+
+## Terrain and character
+
+A cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
+
+The character is a capsule driven by Rapier's kinematic move-and-slide. Each move applies gravity, normalises the wish direction to the configured walk speed, casts the capsule and stores the corrected translation as the body's next kinematic position. The controller reports the support state and the character keeps an upward velocity for jumps. Snap-to-ground is disabled until the oracle records the original snap policy; the controller offset is one world unit. The default capsule is 96 units tall with a 32-unit eye offset, walks at 180 units/s, jumps at 220 units/s and falls at 800 units/s². These are first-skeleton values, not measured parity values.
 
 ## Shapes and identity
 
