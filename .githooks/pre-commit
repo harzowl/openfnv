@@ -7,18 +7,15 @@ if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1; then
     exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
 fi
 
-toml_files=$(git diff --cached --name-only --diff-filter=ACM -- '*.toml')
+staged=$(git diff --cached --name-only --diff-filter=ACM)
 
-if [ -n "$toml_files" ]; then
-    # Format the manifests in this commit and stage them again, so a commit
-    # always carries formatted TOML.
+tools/format.sh
+
+if [ -n "$staged" ]; then
     # shellcheck disable=SC2086
-    taplo fmt $toml_files
-    # shellcheck disable=SC2086
-    git add -- $toml_files
+    git add -- $staged
 fi
 
-taplo fmt --check
-cargo fmt --all -- --check
+tools/format.sh --check
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --document-private-items
 cargo run --quiet --package xtask -- check
