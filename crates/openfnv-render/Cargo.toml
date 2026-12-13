@@ -7,16 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-bytemuck.workspace = true
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
-pollster.workspace = true
-thiserror.workspace = true
-wgpu.workspace = true
 
 [lints]
 workspace = true

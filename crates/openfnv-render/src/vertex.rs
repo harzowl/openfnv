@@ -1,14 +1,11 @@
-//! Vertex data ready for upload.
+//! Vertex data ready for a host mesh.
 
 use openfnv_formats_nif::Mesh;
 
-/// Attributes accepted by the static shader, in location order.
-static ATTRIBUTES: [wgpu::VertexAttribute; 4] =
-    wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x4];
+use crate::math::normalize;
 
 /// One vertex with a world-space position, normal and the first UV set.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vertex {
     /// World-space position.
     pub position: [f32; 3],
@@ -24,16 +21,6 @@ pub struct Vertex {
 }
 
 impl Vertex {
-    /// Describes the vertex buffer layout accepted by the static shader.
-    #[must_use]
-    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
-        wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Self>() as wgpu::BufferAddress,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &ATTRIBUTES,
-        }
-    }
-
     /// Builds world-space vertices for one mesh.
     ///
     /// Missing normals become the up axis and missing UVs become zero.
@@ -146,15 +133,4 @@ fn inverse_upper_3x3(matrix: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
         ],
         [0.0, 0.0, 0.0, 1.0],
     ]
-}
-
-/// Returns a unit vector, falling back to up for a zero vector.
-fn normalize(vector: [f32; 3]) -> [f32; 3] {
-    let length = (vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]).sqrt();
-
-    if length <= f32::EPSILON {
-        return [0.0, 1.0, 0.0];
-    }
-
-    [vector[0] / length, vector[1] / length, vector[2] / length]
 }
