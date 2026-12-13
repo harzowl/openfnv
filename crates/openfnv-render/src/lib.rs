@@ -5,6 +5,8 @@
 //! The state layer is backend-neutral so the pipeline cache and draw order can
 //! be tested without a GPU. The wgpu backend consumes the same state.
 
+mod camera;
+mod frame;
 mod gpu;
 mod material;
 mod mesh;
@@ -18,6 +20,8 @@ mod vertex;
 #[cfg(test)]
 mod tests;
 
+pub use camera::{Camera, transform};
+pub use frame::{DrawCall, RenderTarget, Renderer};
 pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;
 pub use mesh::GpuMesh;
