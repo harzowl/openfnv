@@ -5,7 +5,7 @@ use openfnv_data::RecordKind;
 use openfnv_formats_esm::{Group, GroupKind, GroupLabel, PluginSet};
 use openfnv_world::World;
 
-use crate::{Loader, group};
+use crate::{LoadStats, Loader, group};
 
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)
@@ -47,15 +47,44 @@ fn finds_the_enclosing_worldspace_label() {
     assert_eq!(group::worldspace(&groups, Some(0)), None);
 }
 
+fn load_set(names: &[&str]) -> Option<(World, LoadStats)> {
+    let mut paths = Vec::new();
+
+    for name in names {
+        paths.push(openfnv_test_support::game_data_file(name)?);
+    }
+
+    let set = PluginSet::open(paths).expect("open plugin set");
+    let mut world = World::new();
+    let stats = Loader::load_set(&set, &mut world).expect("load plugin set");
+
+    Some((world, stats))
+}
+
+fn assert_live_reference(world: &World) {
+    let (_, reference) = world.references().next().expect("reference");
+
+    assert!(world.form_data(reference.base()).is_some());
+    assert!(world.cell(reference.cell()).is_some());
+}
+
 #[test]
-fn loads_the_base_plugin() {
-    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+fn loads_an_add_on_set() {
+    let Some((world, stats)) = load_set(&["FalloutNV.esm", "DeadMoney.esm"]) else {
         return;
     };
-    let set = PluginSet::open([path]).expect("open plugin set");
-    let mut world = World::new();
 
-    let stats = Loader::load_set(&set, &mut world).expect("load plugin set");
+    assert!(stats.references > 0);
+    assert!(world.forms().any(|(_, form)| form.id().plugin_index() == 1));
+
+    assert_live_reference(&world);
+}
+
+#[test]
+fn loads_the_base_plugin() {
+    let Some((world, stats)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
 
     assert!(stats.references > 0);
     assert!(!world.cells().next().is_none());
@@ -70,8 +99,5 @@ fn loads_the_base_plugin() {
 
     assert!(static_data.model.is_some());
 
-    let (_, reference) = world.references().next().expect("reference");
-
-    assert!(world.form_data(reference.base()).is_some());
-    assert!(world.cell(reference.cell()).is_some());
+    assert_live_reference(&world);
 }

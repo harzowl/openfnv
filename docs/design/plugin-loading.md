@@ -21,13 +21,17 @@ The container keeps each record's enclosing group. The loader walks the parent c
 
 Labels are file-local FormIDs and are resolved through the same load order as record IDs.
 
-## Missing bases
+## Overrides
 
-The retail base plugin contains at least one reference whose base FormID has no record. The original engine warns and keeps an invalid reference; the loader skips it and counts it in `skipped_references`. A skipped reference is not placed in a cell and will not render.
+A later `CELL` record with the same FormID replaces the cell definition and worldspace but keeps its ordered references. A later `REFR` record replaces the reference in place, moving it between cells when needed. Statics and worldspaces overwrite their components. The world upserts cells and references, so a base game plus add-on set loads without duplicate errors.
+
+## Invalid references
+
+The retail plugins contain references with no `NAME` or `DATA`, and references whose base FormID has no record. The original engine warns and keeps an invalid reference; the loader skips it and counts it in `skipped_references`. A skipped reference is not placed in a cell and will not render.
 
 ## Scope
 
-This slice loads one plugin at a time in load order. Cross-plugin override replacement, cell-reference merging and the DLC discovery path are later slices. `load_set` walks the plugins but does not yet implement override replacement.
+`load_set` walks the plugins in load order and applies overrides. DLC package discovery and mount order are still a later slice; the caller supplies the plugin set.
 
 ## Tests
 

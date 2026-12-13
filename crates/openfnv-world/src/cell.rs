@@ -69,6 +69,16 @@ impl Cell {
         &self.references
     }
 
+    /// Replaces the decoded cell definition.
+    pub(crate) fn set_data(&mut self, data: CellData) {
+        self.data = data;
+    }
+
+    /// Replaces the containing worldspace.
+    pub(crate) fn set_worldspace(&mut self, worldspace: Option<FormHandle>) {
+        self.worldspace = worldspace;
+    }
+
     /// Adds one reference to the ordered list.
     pub(crate) fn push(&mut self, reference: ReferenceHandle) {
         self.references.push(reference);
