@@ -144,17 +144,3 @@ impl Nif {
         Ok(Some(TextureSet { paths }))
     }
 }
-
-/// Reads and discards the `NiObjectNET` prefix.
-fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> {
-    let _name = cursor.u32()?;
-    let extra_count = cursor.u32()?;
-
-    for _ in 0..extra_count {
-        let _ = required_ref(cursor, nif)?;
-    }
-
-    let _ = optional_ref(cursor, nif)?;
-
-    Ok(())
-}

@@ -4,6 +4,7 @@ mod container;
 mod geometry;
 mod materials;
 mod nodes;
+mod properties;
 mod retail;
 
 use crate::{Nif, NifError};
