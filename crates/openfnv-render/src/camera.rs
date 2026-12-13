@@ -48,6 +48,23 @@ impl Camera {
         }
     }
 
+    /// Builds a first-person camera that keeps world Z as its up axis.
+    ///
+    /// The pitch clamp stops short of vertical, so no fallback axis is needed
+    /// and the view does not roll when looking down.
+    #[must_use]
+    pub fn first_person(eye: [f32; 3], target: [f32; 3], aspect: f32) -> Self {
+        Self {
+            eye,
+            target,
+            up: [0.0, 0.0, 1.0],
+            fov_y: 60.0_f32.to_radians(),
+            aspect,
+            near: 5.0,
+            far: 100_000.0,
+        }
+    }
+
     /// Returns the world-to-clip matrix in column-major order.
     #[must_use]
     pub fn view_projection(&self) -> [[f32; 4]; 4] {

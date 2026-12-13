@@ -160,7 +160,7 @@ fn draw_scene(
     let aspect = size.width as f32 / size.height as f32;
     let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
     let look = look_target(eye, pose.rotation);
-    let camera = Camera::new(eye, look, aspect);
+    let camera = Camera::first_person(eye, look, aspect);
 
     let RenderState { scene, frame } = &mut *state;
 
