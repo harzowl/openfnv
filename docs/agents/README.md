@@ -67,6 +67,11 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - A data-to-frame change therefore looks like: `feat(data): decode X`, `feat(world): store X`, `feat(loader): load X`, `feat(render): draw X`, `test(render): exercise X on retail data`, `docs: describe X`, `chore(parity): mark X`. Seven small commits, not one large one.
 - A warning or error is fixed or tracked. "Pre-existing" is not a reason to ignore it.
 
+## CI
+
+- Do not add the `ci:skip` label. It is a maintainer statement that the full local check passed, and it only takes effect on a maintainer-authored pull request.
+- When the maintainer says the local check passed, the label may be added on their instruction, with the evidence in a pull request comment.
+
 ## Temporary and debug code
 
 - Track every temporary, diagnostic or debug-only path in an issue before it lands. The issue names the removal condition and the replacement.

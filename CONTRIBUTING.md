@@ -171,7 +171,9 @@ Enable the tracked hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
-The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the workspace documentation with rustdoc warnings denied and the `xtask` repository rules. CI runs the same check under the `format` dev shell. When Nix is available and the dev shell is not already active, it re-runs itself under the flake so the pinned toolchain is used. The pre-push hook rejects pushes to `main` and branch names that do not match the pattern.
+The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the workspace documentation with rustdoc warnings denied and the `xtask` repository rules. CI runs the same check under the `format` dev shell.
+
+A maintainer who ran the full local check may add the `ci:skip` label to skip CI. The label only takes effect on a pull request authored by an owner, member or collaborator; outside pull requests always run the full check. Paste the commands and results in a pull request comment first, and add the label before the final push or cancel the running workflow. See [CI](docs/ci.md#maintainer-verification). When Nix is available and the dev shell is not already active, it re-runs itself under the flake so the pinned toolchain is used. The pre-push hook rejects pushes to `main` and branch names that do not match the pattern.
 
 ## Parity ledger
 
