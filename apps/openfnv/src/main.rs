@@ -46,7 +46,8 @@ fn main() {
         }
     }
 
-    let sky = Sky::for_cell(session.world(), session.cell()).unwrap_or_default();
+    let sky =
+        Sky::for_cell(session.world(), session.cell(), session.game_hour()).unwrap_or_default();
 
     // TODO(#204): blend the sky with the game clock and weather transitions.
     let clear = Color::linear_rgb(sky.fog[0], sky.fog[1], sky.fog[2]);

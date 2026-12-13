@@ -2,13 +2,115 @@
 
 use std::collections::HashMap;
 
-use openfnv_data::WeatherColor;
+use openfnv_data::{Climate, WeatherColor, WeatherColors};
 use openfnv_world::{CellHandle, World};
 use wgpu::util::DeviceExt;
 
 use crate::camera::{Camera, cross, normalize, subtract};
 use crate::frame::DEPTH_FORMAT;
 use crate::pipeline::uniform_layout;
+
+/// Extra colour-extension time before sunrise and after sunset, in hours.
+const DAYTIME_EXTENSION: f32 = 0.5;
+
+/// Solar noon between the day and high-noon slots.
+const NOON: f32 = 12.0;
+
+/// Latest hour the sunset blend may reach.
+const LAST_HOUR: f32 = 23.99;
+
+/// Sunrise palette slot.
+const SUNRISE: usize = 0;
+
+/// Day palette slot.
+const DAY: usize = 1;
+
+/// Sunset palette slot.
+const SUNSET: usize = 2;
+
+/// Night palette slot.
+const NIGHT: usize = 3;
+
+/// High-noon palette slot.
+const HIGH_NOON: usize = 4;
+
+/// One climate's day boundaries in hours.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Timing {
+    /// First blended sunrise hour.
+    sunrise_begin: f32,
+
+    /// End of the sunrise blend.
+    sunrise_end: f32,
+
+    /// Start of the sunset blend.
+    sunset_begin: f32,
+
+    /// Last blended sunset hour.
+    sunset_end: f32,
+}
+
+impl Timing {
+    /// Reads the climate `TNAM` bytes in 10-minute units.
+    fn from_climate(climate: &Climate) -> Self {
+        match climate.timing {
+            Some(timing) => Self {
+                sunrise_begin: f32::from(timing.sunrise_begin) / 6.0,
+                sunrise_end: f32::from(timing.sunrise_end) / 6.0,
+                sunset_begin: f32::from(timing.sunset_begin) / 6.0,
+                sunset_end: f32::from(timing.sunset_end) / 6.0,
+            },
+            None => Self {
+                sunrise_begin: 6.0,
+                sunrise_end: 8.0,
+                sunset_begin: 18.0,
+                sunset_end: 20.0,
+            },
+        }
+    }
+
+    /// Returns the two adjacent slots and the first slot's weight.
+    fn blend(self, hour: f32) -> (usize, usize, f32) {
+        let sunrise_begin = (self.sunrise_begin - DAYTIME_EXTENSION).max(0.0);
+        let sunset_end = (self.sunset_end + DAYTIME_EXTENSION).min(LAST_HOUR);
+
+        if hour > sunrise_begin && hour < self.sunrise_end {
+            let half = (self.sunrise_end - sunrise_begin) * 0.5;
+            let middle = sunrise_begin + half;
+
+            if hour < middle {
+                return (SUNRISE, NIGHT, 1.0 - (middle - hour) / half);
+            }
+
+            return (SUNRISE, DAY, 1.0 - (hour - middle) / half);
+        }
+
+        if hour >= self.sunrise_end && hour <= NOON {
+            let span = NOON - self.sunrise_end;
+
+            return (HIGH_NOON, DAY, 1.0 - (NOON - hour) / span);
+        }
+
+        if hour > NOON && hour <= self.sunset_begin {
+            let span = self.sunset_begin - NOON;
+
+            return (DAY, HIGH_NOON, 1.0 - (self.sunset_begin - hour) / span);
+        }
+
+        if hour > self.sunset_begin && hour < sunset_end {
+            let half = (sunset_end - self.sunset_begin) * 0.5;
+            let middle = self.sunset_begin + half;
+
+            if hour < middle {
+                return (SUNSET, DAY, 1.0 - (middle - hour) / half);
+            }
+
+            return (SUNSET, NIGHT, 1.0 - (hour - middle) / half);
+        }
+
+        (NIGHT, NIGHT, 1.0)
+    }
+}
 
 /// Sky colours from the active weather, in linear RGB.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,20 +146,35 @@ impl Sky {
         }
     }
 
-    /// Resolves the day sky from the cell worldspace weather.
+    /// Resolves the sky for a game hour from the cell worldspace weather.
     #[must_use]
-    pub fn for_cell(world: &World, cell: CellHandle) -> Option<Self> {
+    pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
         let worldspace = world.cell(cell)?.worldspace()?;
         let climate = world.worldspace_data(worldspace)?.climate?;
-        let weather = world.active_weather(world.form(climate)?)?;
+        let climate_form = world.form(climate)?;
+        let weather = world.active_weather(climate_form)?;
+        let (first, second, weight) =
+            Timing::from_climate(world.climate_data(climate_form)?).blend(hour);
 
         Some(Self {
-            upper: color(weather.sky_upper.day()),
-            horizon: color(weather.horizon.day()),
-            lower: color(weather.sky_lower.day()),
-            fog: color(weather.fog.day()),
+            upper: blend(weather.sky_upper, first, second, weight),
+            horizon: blend(weather.horizon, first, second, weight),
+            lower: blend(weather.sky_lower, first, second, weight),
+            fog: blend(weather.fog, first, second, weight),
         })
     }
+}
+
+/// Blends two palette slots in linear space.
+fn blend(colors: WeatherColors, first: usize, second: usize, weight: f32) -> [f32; 3] {
+    let first = color(colors.values[first]);
+    let second = color(colors.values[second]);
+
+    [
+        first[0] * weight + second[0] * (1.0 - weight),
+        first[1] * weight + second[1] * (1.0 - weight),
+        first[2] * weight + second[2] * (1.0 - weight),
+    ]
 }
 
 /// Converts a weather colour into linear RGB.
@@ -96,6 +213,46 @@ mod tests {
         assert!(sky.upper[2] > sky.upper[0]);
         assert!(sky.horizon[0] > sky.upper[0]);
         assert!(sky.lower[0] < sky.horizon[0]);
+    }
+
+    #[test]
+    fn dawn_blends_night_into_day() {
+        let timing = Timing {
+            sunrise_begin: 6.0,
+            sunrise_end: 8.0,
+            sunset_begin: 18.0,
+            sunset_end: 20.0,
+        };
+
+        let (first, second, weight) = timing.blend(5.6);
+
+        assert_eq!((first, second), (SUNRISE, NIGHT));
+        assert!(weight > 0.0 && weight < 0.2, "{weight}");
+
+        let (first, second, weight) = timing.blend(7.0);
+
+        assert_eq!((first, second), (SUNRISE, DAY));
+        assert!((weight - 0.8).abs() < 0.01, "{weight}");
+    }
+
+    #[test]
+    fn day_and_night_slots_follow_noon_and_sunset() {
+        let timing = Timing {
+            sunrise_begin: 6.0,
+            sunrise_end: 8.0,
+            sunset_begin: 18.0,
+            sunset_end: 20.0,
+        };
+
+        assert_eq!(timing.blend(12.0), (HIGH_NOON, DAY, 1.0));
+        assert_eq!(timing.blend(15.0), (DAY, HIGH_NOON, 0.5));
+
+        let (first, second, weight) = timing.blend(18.5);
+
+        assert_eq!((first, second), (SUNSET, DAY));
+        assert!((weight - 0.4).abs() < 0.01, "{weight}");
+
+        assert_eq!(timing.blend(22.0), (NIGHT, NIGHT, 1.0));
     }
 
     #[test]
