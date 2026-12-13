@@ -38,12 +38,13 @@ STATUSES = (
     "not-started",
     "partial",
     "implemented",
+    "partial-verified",
     "verified",
     "replacement",
     "excluded",
     "triage",
 )
-EVIDENCE = ("partial", "implemented", "verified", "replacement")
+EVIDENCE = ("partial", "implemented", "partial-verified", "verified", "replacement")
 ADDRESS = re.compile(r"^0x[0-9a-f]{8}$")
 UNIT = re.compile(r"^[0-9a-f]{12}$")
 AREA = re.compile(r"^[a-z0-9-]+$")
@@ -404,6 +405,61 @@ def baseline(args: argparse.Namespace) -> None:
     print("statuses: " + ", ".join(f"{key}={value}" for key, value in statuses.items()))
 
 
+def read_confirmations(root: Path) -> dict:
+    path = root / "parity/confirmations.toml"
+
+    if not path.exists():
+        return {}
+
+    data = read_toml(path)
+    entries = data.get("address", {})
+
+    if not isinstance(entries, dict):
+        fail(f"{path}: [address] must be a table")
+
+    return entries
+
+
+def validate_confirmations(root: Path, rows: list[dict]) -> None:
+    entries = read_confirmations(root)
+    known = {row["address"] for row in rows}
+
+    for address, entry in entries.items():
+        if not ADDRESS.match(address):
+            fail(f"{address}: invalid confirmation address")
+        if address not in known:
+            fail(f"{address}: confirmation for an unknown function")
+        if not isinstance(entry, dict):
+            fail(f"{address}: confirmation must be a table")
+
+        for field in ("by", "date", "scope", "evidence"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value:
+                fail(f"{address}: confirmation needs {field}")
+
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", entry["date"]):
+            fail(f"{address}: confirmation date must be YYYY-MM-DD")
+        if entry["scope"] not in ("full", "partial"):
+            fail(f"{address}: confirmation scope must be full or partial")
+
+    for row in rows:
+        address = row["address"]
+        status = row["status"]
+        entry = entries.get(address)
+
+        if status in ("verified", "partial-verified"):
+            if entry is None:
+                fail(f"{address}: {status} needs an end-user confirmation")
+            expected = "full" if status == "verified" else "partial"
+            if entry["scope"] != expected:
+                fail(
+                    f"{address}: {status} needs a {expected} confirmation, "
+                    f"found {entry['scope']}"
+                )
+        elif entry is not None:
+            fail(f"{address}: confirmation exists but status is {status}")
+
+
 def check(args: argparse.Namespace) -> None:
     root = Path(args.root).resolve()
     pin = read_toml(root / "parity/pin.toml")
@@ -453,12 +509,14 @@ def check(args: argparse.Namespace) -> None:
             "not-started",
             "partial",
             "implemented",
+            "partial-verified",
             "verified",
         ):
             fail(f"{address}: invalid game status {status!r}")
         if scope == "middleware" and status not in (
             "not-started",
             "partial",
+            "partial-verified",
             "replacement",
             "verified",
         ):
@@ -486,8 +544,13 @@ def check(args: argparse.Namespace) -> None:
             if row["rust_path"] or row["test"]:
                 fail(f"{address}: {status} must not have a rust_path or test")
 
-        if status in ("excluded", "triage", "partial") and not row["note"]:
+        if (
+            status in ("excluded", "triage", "partial", "partial-verified")
+            and not row["note"]
+        ):
             fail(f"{address}: {status} needs a note")
+
+    validate_confirmations(root, rows)
 
     units = {row["unit"] for row in rows}
 
