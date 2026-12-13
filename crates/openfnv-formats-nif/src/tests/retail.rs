@@ -119,6 +119,7 @@ fn parses_the_ammo_collision_hull() {
 
     assert_eq!(body.body, 4);
     assert_eq!(body.target, Some(0));
+    assert_eq!(body.transform, crate::tests::identity_matrix());
 
     let vertices = match &body.shape {
         crate::CollisionShape::ConvexHull { vertices } => vertices,
