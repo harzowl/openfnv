@@ -121,6 +121,19 @@ A record body is a run of subrecords, each with a six-byte header:
 
 An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows. Its own size must be 4. The following subrecord's 16-bit size is then ignored; the extended value is authoritative. This lets a subrecord exceed the 65,535-byte limit of the 16-bit field.
 
+## Typed records
+
+`openfnv-data` turns the raw subrecords into the forms the world layer needs. The first slice covers the first-cell types:
+
+| Record | Fields |
+| --- | --- |
+| `STAT` | `EDID` editor ID, `MODL` model path |
+| `WRLD` | `EDID`, `FULL`, `DATA` flags |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and rotation, `XSCL` scale |
+
+The decoders are partial: subrecords outside the table are ignored until their layer lands. A deleted record flag is exposed so the world layer can skip removed references. The facade path is `openfnv::data`.
+
 ## Compression
 
 A record with flag `0x40000` stores a `u32` uncompressed size followed by a zlib stream. The four-byte prefix is included in the record's data size. The reader caps the output at the declared size plus one byte, so a stream that expands to more or less than declared is an error.
@@ -150,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
+- Typed record tests cover the decoded first-cell fields, missing required subrecords, wrong sizes and invalid text.
 - Synthetic plugins cover the retail header values, the version gate, master lists, record and group indexing, nested groups, every group label layout, subrecords, `XXXX` extended sizes, compressed records, bad compressed sizes, load-order resolution, reserved object IDs, plugin-set linking, case-insensitive master names and malformed containers.
 - The real-plugin tests assert the retail header, the record-plus-group count, a decompressed record and a base-plus-add-on plugin set. They run only when `OPENFNV_GAME_DATA_DIR` points at a legally owned installation. No game data is committed.
 - The ignored real-data audit inflates every compressed record and records the one corrupt trailer.
