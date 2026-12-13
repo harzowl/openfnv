@@ -65,6 +65,18 @@ Rules the checker enforces:
 - A covered row has an existing `rust_path` and a non-empty `test`.
 - An excluded or triage row has no `rust_path`, no `test` and a `note`.
 
+## Per-function tests
+
+Every row marked `implemented`, `verified` or `replacement` names a test. The test must exercise that function's observable behaviour; compiling the function or rendering a scene is not enough unless that is its behaviour.
+
+- Rust test: `<path>::<test_name>`.
+- Oracle test: `<scenario>#<label>`.
+- One test may cover several functions only when it asserts each function's output. Every row names it.
+- Visual-frame comparison is one tier. It does not substitute for a behaviour test on a non-visual function.
+- The checker requires a non-empty `test` and, when the value contains a path, checks that the file exists. Review and the oracle verify the assertion itself.
+
+The rule is [ADR 0006](../adr/0006-per-function-parity-evidence.md).
+
 ## Unit ids
 
 The public ledger does not publish reference source paths or symbol names. A unit is a 12-hex prefix of the SHA-256 of its source path. To map the ids back locally:
