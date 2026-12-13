@@ -6,10 +6,10 @@ generated = ["src/generated/"]
 staging = ["src/staging/"]
 unmapped = ["src/unmapped/"]
 middleware = [
-    "src/havok/",
-    "src/gamebryo2.2/",
-    "src/speedtree/",
-    "third_party/zlib-1.2.1/",
+  "src/havok/",
+  "src/gamebryo2.2/",
+  "src/speedtree/",
+  "third_party/zlib-1.2.1/",
 ]
 
 [defaults]
