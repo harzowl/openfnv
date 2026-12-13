@@ -35,7 +35,7 @@ impl RecordKind {
     #[must_use]
     pub fn from_signature(signature: Signature) -> Option<Self> {
         match signature {
-            STAT => Some(Self::Static),
+            STAT | SCOL | MSTT => Some(Self::Static),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -64,6 +64,12 @@ impl RecordKind {
 
 /// The `STAT` record signature.
 const STAT: Signature = Signature::new(*b"STAT");
+
+/// The static-collection record signature.
+const SCOL: Signature = Signature::new(*b"SCOL");
+
+/// The movable-static record signature.
+const MSTT: Signature = Signature::new(*b"MSTT");
 
 /// The `WRLD` record signature.
 const WRLD: Signature = Signature::new(*b"WRLD");
