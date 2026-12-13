@@ -14,6 +14,12 @@ use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
 
+/// Exterior cells loaded on each side of the player cell.
+///
+/// The retail `uGridsToLoad` default of 5 gives a 5 by 5 window.
+// TODO(#209): stream the window and read uGridsToLoad from the INI.
+pub const DEFAULT_CELL_RADIUS: i32 = 2;
+
 /// The runtime world.
 #[derive(Default)]
 pub struct World {
@@ -94,6 +100,32 @@ impl World {
     /// Iterates form headers in insertion order.
     pub fn forms(&self) -> impl Iterator<Item = (FormHandle, &Form)> {
         self.forms.iter()
+    }
+
+    /// Returns the center cell and its exterior neighbours within a radius.
+    ///
+    /// An interior cell or a cell without a grid returns only itself. Cells
+    /// keep arena order, so the result is deterministic.
+    #[must_use]
+    pub fn cells_around(&self, center: CellHandle, radius: i32) -> Vec<CellHandle> {
+        let Some(center_cell) = self.cells.get(center) else {
+            return Vec::new();
+        };
+        let Some(grid) = center_cell.grid() else {
+            return vec![center];
+        };
+        let worldspace = center_cell.worldspace();
+
+        self.cells
+            .iter()
+            .filter_map(|(handle, cell)| {
+                let candidate = cell.grid()?;
+                let inside = (candidate.x - grid.x).abs() <= radius
+                    && (candidate.y - grid.y).abs() <= radius;
+
+                (cell.worldspace() == worldspace && inside).then_some(handle)
+            })
+            .collect()
     }
 
     /// Sets a static component.
