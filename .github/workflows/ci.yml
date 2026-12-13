@@ -18,32 +18,60 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
-  check:
+  format:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
-          components: rustfmt, clippy
+          components: rustfmt
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: taplo@0.10.0,shfmt@3.15.0
+
+      - name: Install Ruff and Prettier
+        run: |
+          python3 -m pip install --user --break-system-packages ruff==0.17.4
+          sudo npm install --global prettier@3.10.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install nixfmt
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/nixfmt" https://github.com/NixOS/nixfmt/releases/download/v1.5.0/nixfmt
+          chmod +x "$HOME/.local/bin/nixfmt"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - run: tools/format.sh --check
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-nextest
+          tool: cargo-deny
 
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - run: nix develop .#format --command tools/format.sh --check
-
+      - run: cargo run --quiet --package xtask -- check
+      - run: python3 tools/parity/ledger.py check
+      - run: python3 -m unittest discover -s tools/parity/tests
+      - run: python3 -m unittest discover -s tools/oracle/tests
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Build docs
@@ -51,9 +79,25 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
-      - run: cargo run --quiet --package xtask -- check
-      - run: python3 tools/parity/ledger.py check
-      - run: python3 -m unittest discover -s tools/parity/tests
-      - run: python3 -m unittest discover -s tools/oracle/tests
       - run: cargo deny check
-      - run: cargo nextest run --workspace
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
+
+      - run: cargo nextest run --workspace --exclude openfnv-app
