@@ -129,6 +129,7 @@ impl Loader {
                 world.upsert_cell(form, data, worldspace)?;
             }
             RecordKind::Reference => {}
+            RecordKind::Landscape => {}
             RecordKind::Other => {}
         }
 

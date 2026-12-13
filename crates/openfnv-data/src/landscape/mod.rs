@@ -1,0 +1,320 @@
+//! Landscape heights, normals, colours and texture layers.
+
+use openfnv_core::FormId;
+use openfnv_formats_esm::Signature;
+
+mod grid;
+
+use crate::bytes::u32_value;
+use crate::error::{DataError, Result};
+use crate::signature::{ATXT, BTXT, DATA, VTXT};
+
+pub(super) use crate::signature::{VCLR, VHGT, VNML};
+
+pub use grid::{ColorGrid, HeightGrid, NormalGrid};
+
+/// The number of samples along one cell edge.
+pub const GRID_SIDE: usize = 33;
+
+/// The number of samples in one cell grid.
+pub const SAMPLE_COUNT: usize = GRID_SIDE * GRID_SIDE;
+
+/// The number of samples along one quadrant edge.
+pub const QUADRANT_SIDE: usize = 17;
+
+/// The number of samples in one quadrant grid.
+pub const QUADRANT_SAMPLE_COUNT: usize = QUADRANT_SIDE * QUADRANT_SIDE;
+
+/// The distance between neighbouring samples in world units.
+pub const SAMPLE_SPACING: f32 = 128.0;
+
+/// The width of one exterior cell in world units.
+pub const CELL_SIZE: f32 = 4096.0;
+
+/// The height unit stored by the format.
+pub(super) const HEIGHT_SCALE: f32 = 8.0;
+
+/// The divisor that maps a signed byte to the `-1..1` normal range.
+pub(super) const NORMAL_SCALE: f32 = 127.0;
+
+/// The offset of the first height delta in `VHGT`.
+pub(super) const VHGT_BASE: usize = 4;
+
+/// The stored length of `VHGT`.
+pub(super) const VHGT_LENGTH: usize = VHGT_BASE + SAMPLE_COUNT + 3;
+
+/// The stored length of `VNML`.
+pub(super) const VNML_LENGTH: usize = SAMPLE_COUNT * 3;
+
+/// The stored length of `VCLR`.
+pub(super) const VCLR_LENGTH: usize = SAMPLE_COUNT * 3;
+
+/// The stored length of one `VTXT` entry.
+const VTXT_ENTRY: usize = 8;
+
+/// The offset of the layer number in an eight-byte `ATXT`.
+const ATXT_LAYER: usize = 6;
+
+/// The highest alpha layer the original engine addresses.
+const MAX_ALPHA_LAYER: i16 = 5;
+
+/// The presence bits in the `LAND` data field.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LandscapeFlags {
+    /// The raw presence word.
+    raw: u32,
+}
+
+impl LandscapeFlags {
+    /// The height and normal presence bit.
+    const HEIGHTS: u32 = 0x0001;
+
+    /// The vertex-colour presence bit.
+    const COLORS: u32 = 0x0002;
+
+    /// The texture-layer presence bit.
+    const TEXTURES: u32 = 0x0004;
+
+    /// Wraps the raw presence word.
+    #[must_use]
+    pub const fn from_raw(raw: u32) -> Self {
+        Self { raw }
+    }
+
+    /// Returns the raw presence word.
+    #[must_use]
+    pub const fn raw(self) -> u32 {
+        self.raw
+    }
+
+    /// Returns whether heights and normals are present.
+    #[must_use]
+    pub const fn has_heights(self) -> bool {
+        self.raw & Self::HEIGHTS != 0
+    }
+
+    /// Returns whether vertex colours are present.
+    #[must_use]
+    pub const fn has_colors(self) -> bool {
+        self.raw & Self::COLORS != 0
+    }
+
+    /// Returns whether texture layers are present.
+    #[must_use]
+    pub const fn has_textures(self) -> bool {
+        self.raw & Self::TEXTURES != 0
+    }
+}
+
+/// One quarter of a cell's terrain, ordered south to north and west to east.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Quadrant {
+    /// South-west, raw index zero.
+    BottomLeft,
+
+    /// South-east, raw index one.
+    BottomRight,
+
+    /// North-west, raw index two.
+    TopLeft,
+
+    /// North-east, raw index three.
+    TopRight,
+}
+
+impl Quadrant {
+    /// Decodes the raw quadrant byte.
+    pub const fn from_raw(raw: u8) -> Result<Self> {
+        match raw {
+            0 => Ok(Self::BottomLeft),
+            1 => Ok(Self::BottomRight),
+            2 => Ok(Self::TopLeft),
+            3 => Ok(Self::TopRight),
+            quadrant => Err(DataError::InvalidQuadrant { quadrant }),
+        }
+    }
+
+    /// Returns the raw index.
+    #[must_use]
+    pub const fn index(self) -> u8 {
+        match self {
+            Self::BottomLeft => 0,
+            Self::BottomRight => 1,
+            Self::TopLeft => 2,
+            Self::TopRight => 3,
+        }
+    }
+
+    /// Returns the north-south quadrant row.
+    #[must_use]
+    pub const fn row(self) -> usize {
+        (self.index() / 2) as usize
+    }
+
+    /// Returns the west-east quadrant column.
+    #[must_use]
+    pub const fn column(self) -> usize {
+        (self.index() % 2) as usize
+    }
+
+    /// Returns the first cell-grid sample of this quadrant.
+    #[must_use]
+    pub const fn start(self) -> (usize, usize) {
+        (
+            self.column() * (QUADRANT_SIDE - 1),
+            self.row() * (QUADRANT_SIDE - 1),
+        )
+    }
+}
+
+/// One `BTXT` base texture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BaseLayer {
+    /// The landscape texture form.
+    pub texture: FormId,
+
+    /// The quadrant the texture covers.
+    pub quadrant: Quadrant,
+}
+
+/// One sparse `VTXT` weight.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VertexWeight {
+    /// The vertex index in the quadrant's 17 by 17 grid.
+    pub vertex: u16,
+
+    /// The layer opacity.
+    pub opacity: f32,
+}
+
+/// One `ATXT` alpha texture and its weights.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlphaLayer {
+    /// The landscape texture form.
+    pub texture: FormId,
+
+    /// The quadrant the texture covers.
+    pub quadrant: Quadrant,
+
+    /// The layer number within the quadrant.
+    pub layer: i16,
+
+    /// Sparse weights, one per painted vertex.
+    pub weights: Vec<VertexWeight>,
+}
+
+/// A decoded `LAND` record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Landscape {
+    /// Presence bits from `DATA`.
+    pub flags: LandscapeFlags,
+
+    /// Reconstructed heights from `VHGT`.
+    pub heights: Option<HeightGrid>,
+
+    /// Vertex normals from `VNML`.
+    pub normals: Option<NormalGrid>,
+
+    /// Vertex colours from `VCLR`.
+    pub colors: Option<ColorGrid>,
+
+    /// Base textures from `BTXT`.
+    pub base_layers: Vec<BaseLayer>,
+
+    /// Alpha textures and weights from `ATXT` and `VTXT`.
+    pub alpha_layers: Vec<AlphaLayer>,
+}
+
+impl Landscape {
+    /// Decodes a `LAND` subrecord stream.
+    pub fn decode<'a>(subrecords: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+        let mut landscape = Self::default();
+
+        for (signature, payload) in subrecords {
+            landscape.apply(signature, payload)?;
+        }
+
+        Ok(landscape)
+    }
+
+    /// Applies one subrecord.
+    fn apply(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
+        match signature {
+            DATA => self.flags = LandscapeFlags::from_raw(u32_value(signature, data)?),
+            VHGT => self.heights = Some(HeightGrid::decode(data)?),
+            VNML => self.normals = Some(NormalGrid::decode(data)?),
+            VCLR => self.colors = Some(ColorGrid::decode(data)?),
+            BTXT => self.base_layers.push(base_layer(data)?),
+            ATXT => self.alpha_layers.push(alpha_layer(data)?),
+            VTXT => append_weights(self.alpha_layers.last_mut(), data)?,
+            _ => {}
+        }
+
+        Ok(())
+    }
+}
+
+/// Decodes one eight-byte `BTXT`.
+fn base_layer(data: &[u8]) -> Result<BaseLayer> {
+    check_size(BTXT, data, 8)?;
+
+    Ok(BaseLayer {
+        texture: FormId::from_raw(u32_value(BTXT, &data[..4])?),
+        quadrant: Quadrant::from_raw(data[4])?,
+    })
+}
+
+/// Decodes one eight-byte `ATXT`.
+fn alpha_layer(data: &[u8]) -> Result<AlphaLayer> {
+    check_size(ATXT, data, 8)?;
+
+    Ok(AlphaLayer {
+        texture: FormId::from_raw(u32_value(ATXT, &data[..4])?),
+        quadrant: Quadrant::from_raw(data[4])?,
+        layer: i16::from_le_bytes([data[ATXT_LAYER], data[ATXT_LAYER + 1]]).min(MAX_ALPHA_LAYER),
+        weights: Vec::new(),
+    })
+}
+
+/// Appends the weights of a `VTXT` to the alpha layer it follows.
+fn append_weights(layer: Option<&mut AlphaLayer>, data: &[u8]) -> Result<()> {
+    let Some(layer) = layer else {
+        return Ok(());
+    };
+
+    if !data.len().is_multiple_of(VTXT_ENTRY) {
+        return Err(DataError::WrongSize {
+            signature: VTXT,
+            size: data.len(),
+            expected: VTXT_ENTRY,
+        });
+    }
+
+    for entry in data.as_chunks::<VTXT_ENTRY>().0 {
+        let vertex = u16::from_le_bytes([entry[0], entry[1]]);
+
+        if usize::from(vertex) >= QUADRANT_SAMPLE_COUNT {
+            return Err(DataError::InvalidWeight { vertex });
+        }
+
+        layer.weights.push(VertexWeight {
+            vertex,
+            opacity: f32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
+        });
+    }
+
+    Ok(())
+}
+
+/// Checks a subrecord length exactly.
+pub(super) fn check_size(signature: Signature, data: &[u8], expected: usize) -> Result<()> {
+    if data.len() == expected {
+        Ok(())
+    } else {
+        Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected,
+        })
+    }
+}

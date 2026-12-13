@@ -8,6 +8,7 @@
 
 mod bytes;
 mod error;
+mod landscape;
 mod records;
 mod signature;
 
@@ -15,5 +16,10 @@ mod signature;
 mod tests;
 
 pub use error::{DataError, Result};
+pub use landscape::{
+    AlphaLayer, BaseLayer, CELL_SIZE, ColorGrid, GRID_SIDE, HeightGrid, Landscape, LandscapeFlags,
+    NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,
+    VertexWeight,
+};
 pub use records::{Cell, CellGrid, Named, Reference, Static, Vector3, Worldspace};
 pub use signature::RecordKind;
