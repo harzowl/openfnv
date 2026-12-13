@@ -2712,12 +2712,12 @@ address	unit	area	scope	status	rust_path	test	note
 0x00470ca0	6d602aa036f8	fallout-shared	game	not-started			
 0x00471110	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x00471130	991c85fb968a	fallout-shared	game	not-started			
-0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests.rs::header_matches_the_retail_values	plugin container core; oracle pending
+0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::header_matches_the_retail_values	plugin container core; oracle pending
 0x004717f0	991c85fb968a	fallout-shared	game	not-started			
 0x00471820	991c85fb968a	fallout-shared	game	not-started			
 0x00471840	7fbc33fc56f9	bsmain	game	not-started			
 0x00471850	991c85fb968a	fallout-shared	game	not-started			
-0x00471870	991c85fb968a	fallout-shared	game	not-started			
+0x00471870	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin_set.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_links_master_names_case_insensitively	master linking; oracle pending
 0x00471a10	991c85fb968a	fallout-shared	game	not-started			
 0x00471a60	991c85fb968a	fallout-shared	game	not-started			
 0x00471ad0	991c85fb968a	fallout-shared	game	not-started			
@@ -2737,8 +2737,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00472000	991c85fb968a	fallout-shared	game	not-started			
 0x004720a0	991c85fb968a	fallout-shared	game	not-started			
 0x004720d0	991c85fb968a	fallout-shared	game	not-started			
-0x00472100	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/signature.rs	crates/openfnv-formats-esm/src/tests.rs::decompresses_records	plugin container core; oracle pending
-0x00472150	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests.rs::indexes_records_and_groups	plugin container core; oracle pending
+0x00472100	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/signature.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
+0x00472150	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
 0x004721d0	991c85fb968a	fallout-shared	game	not-started			
 0x00472380	991c85fb968a	fallout-shared	game	not-started			
 0x004723a0	991c85fb968a	fallout-shared	game	not-started			
@@ -2752,8 +2752,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x004727f0	77f9b4d2f301	top-level	game	not-started			
 0x00472840	991c85fb968a	fallout-shared	game	not-started			
 0x00472890	991c85fb968a	fallout-shared	game	not-started			
-0x00472bc0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests.rs::indexes_records_and_groups	plugin container core; oracle pending
-0x00472d30	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/subrecord.rs	crates/openfnv-formats-esm/src/tests.rs::parses_subrecords_and_extended_sizes	plugin container core; oracle pending
+0x00472bc0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
+0x00472d30	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/subrecord.rs	crates/openfnv-formats-esm/src/tests/container.rs::parses_subrecords_and_extended_sizes	plugin container core; oracle pending
 0x00472e60	991c85fb968a	fallout-shared	game	not-started			
 0x00472f60	991c85fb968a	fallout-shared	game	not-started			
 0x00472fe0	991c85fb968a	fallout-shared	game	not-started			
@@ -2770,7 +2770,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x004732f0	991c85fb968a	fallout-shared	game	not-started			
 0x00473310	991c85fb968a	fallout-shared	game	not-started			
 0x004733a0	991c85fb968a	fallout-shared	game	not-started			
-0x00473440	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests.rs::indexes_nested_groups	plugin container core; oracle pending
+0x00473440	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_nested_groups	plugin container core; oracle pending
 0x00473490	991c85fb968a	fallout-shared	game	not-started			
 0x004734d0	991c85fb968a	fallout-shared	game	not-started			
 0x00473640	991c85fb968a	fallout-shared	game	not-started			
@@ -2778,14 +2778,14 @@ address	unit	area	scope	status	rust_path	test	note
 0x004736c0	991c85fb968a	fallout-shared	game	not-started			
 0x00473830	991c85fb968a	fallout-shared	game	not-started			
 0x00473880	991c85fb968a	fallout-shared	game	not-started			
-0x004738a0	991c85fb968a	fallout-shared	game	not-started			
+0x004738a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/header.rs	crates/openfnv-formats-esm/src/tests/container.rs::rejects_plugins_newer_than_the_engine	version gate; oracle pending
 0x00473930	991c85fb968a	fallout-shared	game	not-started			
 0x00473960	dab27ebff3c1	bscore	game	not-started			
 0x004739b0	991c85fb968a	fallout-shared	game	not-started			
 0x00473a10	991c85fb968a	fallout-shared	game	not-started			
 0x00473ae0	991c85fb968a	fallout-shared	game	not-started			
 0x00473c70	991c85fb968a	fallout-shared	game	not-started			
-0x00473cb0	991c85fb968a	fallout-shared	game	not-started			
+0x00473cb0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/form_id.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_resolves_master_and_self	master indexing; oracle pending
 0x00473ce0	991c85fb968a	fallout-shared	game	not-started			
 0x00473d00	991c85fb968a	fallout-shared	game	not-started			
 0x00473d20	991c85fb968a	fallout-shared	game	not-started			
@@ -2795,7 +2795,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00473f20	991c85fb968a	fallout-shared	game	not-started			
 0x00473ff0	e35e6114d671	fallout-shared	game	not-started			
 0x00474060	991c85fb968a	fallout-shared	game	not-started			
-0x004740a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/compression.rs	crates/openfnv-formats-esm/src/tests.rs::decompresses_records	plugin container core; oracle pending
+0x004740a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/compression.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
 0x00474460	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x00474480	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x004744a0	3d3d032edfea	bssystem	game	not-started			
@@ -3247,7 +3247,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00484a70	19d6f3887a63	fallout-shared	game	not-started			
 0x00484ab0	19d6f3887a63	fallout-shared	game	not-started			
 0x00484af0	59097dfe3b9e	fallout-shared	game	not-started			
-0x00484b40	19d6f3887a63	fallout-shared	game	not-started			
+0x00484b40	19d6f3887a63	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/form_id.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::resolves_reserved_ids_to_the_base_plugin	reserved IDs; oracle pending
 0x00484b60	19d6f3887a63	fallout-shared	game	not-started			
 0x00484b90	19d6f3887a63	fallout-shared	game	not-started			
 0x00484bc0	19d6f3887a63	fallout-shared	game	not-started			
