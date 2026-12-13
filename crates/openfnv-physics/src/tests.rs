@@ -238,6 +238,18 @@ fn character_walks_and_jumps() {
 }
 
 #[test]
+fn teleports_a_character() {
+    let (mut world, mut character) = character_world();
+
+    world.teleport_character(&mut character, [10.0, 20.0, 30.0]);
+
+    assert_eq!(
+        world.character_position(&character),
+        Some([10.0, 20.0, 30.0])
+    );
+}
+
+#[test]
 fn walks_on_goodsprings_terrain_when_available() {
     let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
         return;

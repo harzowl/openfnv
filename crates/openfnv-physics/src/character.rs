@@ -179,6 +179,19 @@ impl PhysicsWorld {
         }
     }
 
+    /// Teleports a character and clears its velocity and support.
+    pub fn teleport_character(&mut self, character: &mut Character, position: [f32; 3]) {
+        if let Some(body) = self.bodies.get_mut(character.body) {
+            let target = to_rapier_point(position);
+
+            body.set_translation(target, true);
+            body.set_next_kinematic_translation(target);
+        }
+
+        character.vertical_velocity = 0.0;
+        character.grounded = false;
+    }
+
     /// Returns a character's centre in game coordinates.
     #[must_use]
     pub fn character_position(&self, character: &Character) -> Option<[f32; 3]> {
