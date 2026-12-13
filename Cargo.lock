@@ -793,6 +793,7 @@ dependencies = [
  "openfnv-loader",
  "openfnv-physics",
  "openfnv-render",
+ "openfnv-save",
  "openfnv-world",
 ]
 
@@ -891,6 +892,14 @@ dependencies = [
  "pollster",
  "thiserror",
  "wgpu",
+]
+
+[[package]]
+name = "openfnv-save"
+version = "0.1.0"
+dependencies = [
+ "openfnv-core",
+ "thiserror",
 ]
 
 [[package]]
