@@ -875,6 +875,7 @@ dependencies = [
  "bytemuck",
  "openfnv-core",
  "openfnv-data",
+ "openfnv-formats-bsa",
  "openfnv-formats-dds",
  "openfnv-formats-esm",
  "openfnv-formats-nif",
