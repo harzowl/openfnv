@@ -10,6 +10,7 @@ use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery
 use bevy::render::view::{Msaa, ViewDepthStencilTexture, ViewTarget};
 use bevy::render::{ExtractSchedule, MainWorld, RenderApp};
 use openfnv_assets::AssetSource;
+use openfnv_data::Rotation;
 use openfnv_render::{Camera, ColorFormat, FrameRenderer, WorldScene};
 
 use crate::SessionHost;
@@ -127,6 +128,21 @@ fn extract_pose(mut commands: Commands, main: Res<MainWorld>) {
     commands.insert_resource(ViewPose { pose: Some(pose) });
 }
 
+/// Returns the point 1000 units along the pose rotation.
+///
+/// The heading turns the level forward vector and pitch raises it, matching
+/// `NiMatrix3::FromEulerAnglesXYZ` applied to the local +Y axis.
+fn look_target(eye: [f32; 3], rotation: Rotation) -> [f32; 3] {
+    let (yaw_sine, yaw_cosine) = rotation.yaw.sin_cos();
+    let (pitch_sine, pitch_cosine) = rotation.pitch.sin_cos();
+
+    [
+        eye[0] - yaw_sine * pitch_cosine * 1000.0,
+        eye[1] + yaw_cosine * pitch_cosine * 1000.0,
+        eye[2] + pitch_sine * 1000.0,
+    ]
+}
+
 /// Draws the scene into the camera's view target.
 fn draw_scene(
     mut ctx: RenderContext,
@@ -142,13 +158,8 @@ fn draw_scene(
     let (target, depth_texture) = view.into_inner();
     let size = target.main_texture().size();
     let aspect = size.width as f32 / size.height as f32;
-    let yaw = pose.rotation.yaw;
     let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
-    let look = [
-        eye[0] - yaw.sin() * 1000.0,
-        eye[1] + yaw.cos() * 1000.0,
-        eye[2],
-    ];
+    let look = look_target(eye, pose.rotation);
     let camera = Camera::new(eye, look, aspect);
 
     let RenderState { scene, frame } = &mut *state;
@@ -186,4 +197,33 @@ fn draw_scene(
     });
 
     frame.draw(device.wgpu_device(), &mut pass, &draws);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::FRAC_PI_2;
+
+    use openfnv_data::Rotation;
+
+    use super::look_target;
+
+    #[test]
+    fn look_target_follows_yaw_and_pitch() {
+        let eye = [1.0, 2.0, 3.0];
+
+        let level = look_target(eye, Rotation::ZERO);
+
+        assert!((level[0] - eye[0]).abs() < 1e-3);
+        assert!((level[1] - eye[1] - 1000.0).abs() < 1e-3);
+        assert!((level[2] - eye[2]).abs() < 1e-3);
+
+        let up = look_target(eye, Rotation::new(FRAC_PI_2, 0.0, 0.0));
+
+        assert!((up[2] - eye[2] - 1000.0).abs() < 1e-3);
+
+        let right = look_target(eye, Rotation::yaw(-FRAC_PI_2));
+
+        assert!((right[0] - eye[0] - 1000.0).abs() < 1e-3);
+        assert!((right[1] - eye[1]).abs() < 1e-3);
+    }
 }

@@ -8,6 +8,7 @@ use bevy::app::AppExit;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, CursorOptions};
 use openfnv::assets::AssetSource;
 use openfnv::bevy::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
 use openfnv::core::FormId;
@@ -42,6 +43,11 @@ fn main() {
             primary_window: Some(Window {
                 title: "OpenFNV".to_string(),
                 ..Window::default()
+            }),
+            primary_cursor_options: Some(CursorOptions {
+                visible: false,
+                grab_mode: CursorGrabMode::Locked,
+                ..CursorOptions::default()
             }),
             ..WindowPlugin::default()
         }))

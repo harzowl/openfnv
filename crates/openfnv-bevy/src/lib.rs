@@ -13,7 +13,7 @@ mod session;
 #[cfg(test)]
 mod tests;
 
-pub use input::map_input;
+pub use input::{look_rotation, map_input};
 pub use plugin::OpenFnvSessionPlugin;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use session::SessionHost;

@@ -11,7 +11,7 @@ use openfnv_formats_esm::Signature;
 use openfnv_game::Session;
 use openfnv_world::World;
 
-use crate::{OpenFnvSessionPlugin, SessionHost, map_input};
+use crate::{OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
 
 fn flat_cell() -> (World, FormId) {
     let mut world = World::new();
@@ -111,6 +111,19 @@ fn maps_forward_right_and_jump() {
     keys.clear();
 
     assert_eq!(map_input(&keys), openfnv_game::Input::default());
+}
+
+#[test]
+fn maps_mouse_motion_to_the_retail_look_delta() {
+    let look = look_rotation(Vec2::new(100.0, -50.0));
+
+    assert!((look.yaw + 0.2).abs() < 1e-6, "{look:?}");
+    assert!((look.pitch - 0.1).abs() < 1e-6, "{look:?}");
+    assert_eq!(look.roll, 0.0);
+
+    let down = look_rotation(Vec2::new(0.0, 50.0));
+
+    assert!((down.pitch + 0.1).abs() < 1e-6, "{down:?}");
 }
 
 #[test]

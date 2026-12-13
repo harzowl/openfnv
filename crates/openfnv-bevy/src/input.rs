@@ -1,8 +1,10 @@
-//! Keyboard to session-axis mapping.
+//! Keyboard and mouse to session input.
 
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
-use openfnv_game::Input;
+use bevy::math::Vec2;
+use openfnv_data::Rotation;
+use openfnv_game::{Input, MOUSE_SENSITIVITY};
 
 /// Maps the current keyboard state to session axes.
 #[must_use]
@@ -11,7 +13,22 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
         forward: axis(keys.pressed(KeyCode::KeyW), keys.pressed(KeyCode::KeyS)),
         right: axis(keys.pressed(KeyCode::KeyD), keys.pressed(KeyCode::KeyA)),
         jump: keys.just_pressed(KeyCode::Space),
+        ..Input::default()
     }
+}
+
+/// Converts accumulated mouse motion into a look delta in radians.
+///
+/// The host reports X to the right and Y down. The original adds the axis
+/// times `fMouseSensitivity` to yaw and pitch, so both axes are negated here
+/// to turn right and look up.
+#[must_use]
+pub fn look_rotation(delta: Vec2) -> Rotation {
+    Rotation::new(
+        -delta.y * MOUSE_SENSITIVITY,
+        0.0,
+        -delta.x * MOUSE_SENSITIVITY,
+    )
 }
 
 /// Returns one axis from a positive and a negative key.
