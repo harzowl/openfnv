@@ -7,7 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bytemuck.workspace = true
+openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
+pollster.workspace = true
+thiserror.workspace = true
+wgpu.workspace = true
 
 [lints]
 workspace = true
