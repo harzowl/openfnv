@@ -70,7 +70,7 @@ More detail: [parity](docs/parity/), [formats](docs/formats/), [architecture dec
 4. Co-op.
 5. VR.
 6. An editor that goes beyond the GECK.
-7. A modding API that can change any part of the game, including Lua.
+7. A modding API that can change any part of the game, with a Lua API so mods can be written in Lua.
 
 Steps 3 to 7 are out of scope until step 1 is complete.
 

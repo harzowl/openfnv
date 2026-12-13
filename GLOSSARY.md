@@ -16,6 +16,8 @@
 - **Group** — a container of records or other groups inside a plugin.
 - **Base form** — the shared definition a placed object points at.
 - **Reference** — a placed instance of a base form in a cell.
+- **Modding API** — the public interface that lets a mod read and change game state.
+- **Lua API** — the Lua bindings that expose the modding API, so mods can be written in Lua.
 - **Cell** — a unit of the world. Exterior cells sit on a grid; interior cells are separate spaces.
 - **Worldspace** — a named exterior world, such as the Mojave.
 - **Archive** — a BSA file holding assets.
