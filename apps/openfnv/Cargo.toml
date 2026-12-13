@@ -1,0 +1,26 @@
+[package]
+name = "openfnv-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "openfnv"
+path = "src/main.rs"
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+  "2d_bevy_render",
+  "bevy_winit",
+  "bevy_window",
+  "default_app",
+  "keyboard",
+  "wayland",
+  "x11",
+] }
+openfnv = { version = "0.1.0", path = "../../crates/openfnv" }
+
+[lints]
+workspace = true
