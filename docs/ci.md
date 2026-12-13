@@ -1,6 +1,12 @@
 # CI
 
-Pull requests run the fast check: format, clippy, the workspace docs, including private items, with rustdoc warnings denied, `xtask check`, `cargo deny` and the workspace tests. The check also runs on manual dispatch. It does not run on a `main` push: a rebase merge lands the same tree the pull request check already validated.
+Pull requests run three parallel jobs:
+
+- **format:** Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook still uses the dev shell, so local and CI versions must be moved together.
+- **lint:** `xtask check`, the parity ledger, the Python tests, clippy, the workspace docs with private items and rustdoc warnings denied, and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
+- **test:** the workspace tests through nextest, excluding the app binary, which has no tests.
+
+The jobs also run on manual dispatch. They do not run on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel jobs trade extra runner minutes for a shorter wall time; the single sequential job took about five minutes, the split takes about two and a half.
 
 Release builds are not automated yet.
 
