@@ -169,6 +169,14 @@ fn maps_supported_record_signatures() {
         Some(RecordKind::Static)
     );
     assert_eq!(
+        RecordKind::from_signature(sig(b"SCOL")),
+        Some(RecordKind::Static)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"MSTT")),
+        Some(RecordKind::Static)
+    );
+    assert_eq!(
         RecordKind::from_signature(sig(b"WRLD")),
         Some(RecordKind::Worldspace)
     );
