@@ -23,7 +23,7 @@ The oracle captures:
 - frames, for visual comparison;
 - logs and errors, because a crash is behaviour too.
 
-The retail runs happen under a headless compositor and are muted. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data. The run rules are in [running the oracle](oracle-runs.md).
+The retail runs happen under a headless compositor and are muted. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data. The run rules are in [running the oracle](oracle-runs.md), and the harness code is in [`tools/oracle/`](../../tools/oracle/README.md).
 
 ## The ledger
 
