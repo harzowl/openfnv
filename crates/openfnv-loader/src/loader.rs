@@ -1,7 +1,7 @@
 //! Walks plugin records into the runtime world.
 
 use openfnv_core::FormId;
-use openfnv_data::{Cell, RecordKind, Reference, Static, Worldspace};
+use openfnv_data::{Cell, DataError, RecordKind, Reference, Static, Worldspace};
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{FormHandle, World};
 
@@ -126,7 +126,7 @@ impl Loader {
                         })
                     })
                     .transpose()?;
-                world.add_cell(form, data, worldspace)?;
+                world.upsert_cell(form, data, worldspace)?;
             }
             RecordKind::Reference => {}
             RecordKind::Other => {}
@@ -155,11 +155,19 @@ impl Loader {
             .cell_by_id(cell_id)
             .ok_or(LoadError::MissingCell { cell: cell_id })?;
         let subrecords = plugin.subrecords(info)?;
-        let mut data = Reference::decode(
+        let mut data = match Reference::decode(
             subrecords
                 .iter()
                 .map(|item| (item.signature(), item.data())),
-        )?;
+        ) {
+            Ok(data) => data,
+            Err(DataError::MissingBase | DataError::MissingTransform) => {
+                stats.skipped_references += 1;
+
+                return Ok(());
+            }
+            Err(error) => return Err(error.into()),
+        };
         let base_id = Self::resolve(plugin, load_order, data.base)?;
         let Some(base) = world.form(base_id) else {
             stats.skipped_references += 1;

@@ -64,8 +64,18 @@ impl Reference {
         &self.data
     }
 
+    /// Updates the base form.
+    pub(crate) fn set_base(&mut self, base: FormHandle) {
+        self.base = base;
+    }
+
     /// Updates the parent cell.
     pub(crate) fn set_cell(&mut self, cell: CellHandle) {
         self.cell = cell;
+    }
+
+    /// Replaces the decoded reference definition.
+    pub(crate) fn set_data(&mut self, data: ReferenceData) {
+        self.data = data;
     }
 }

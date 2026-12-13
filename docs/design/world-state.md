@@ -13,8 +13,9 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 
 - `add_form` rejects a duplicate FormID; the plugin loader resolves overrides before it reaches the world.
 - `set_static` and `set_worldspace` require the matching record kind.
-- `add_cell` stores a cell and its optional worldspace.
-- `place_reference` validates the reference kind, the base form and the cell, and checks that the definition's base FormID matches the base handle.
+- `add_cell` stores a new cell and rejects a duplicate cell form.
+- `upsert_cell` replaces an existing cell's definition and worldspace while keeping its references.
+- `place_reference` validates the reference kind, the base form and the cell, and checks that the definition's base FormID matches the base handle. An existing reference form is replaced in place and moved between cells when needed.
 - `move_reference` removes the handle from the old cell, updates the reference and appends it to the target cell.
 - `remove_reference` removes the reference from its cell, then removes the reference form header.
 - `remove_cell` removes the cell and cascades to its references and their form headers.

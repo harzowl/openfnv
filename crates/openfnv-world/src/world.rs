@@ -31,6 +31,9 @@ pub struct World {
     /// Cell form to cell data.
     by_cell_form: HashMap<FormHandle, CellHandle>,
 
+    /// Reference form to reference data.
+    by_reference_form: HashMap<FormHandle, ReferenceHandle>,
+
     /// Placed references.
     references: Arena<Reference>,
 }
@@ -106,11 +109,7 @@ impl World {
         data: CellData,
         worldspace: Option<FormHandle>,
     ) -> Result<CellHandle> {
-        self.require_kind(form, RecordKind::Cell)?;
-
-        if let Some(worldspace) = worldspace {
-            self.require_kind(worldspace, RecordKind::Worldspace)?;
-        }
+        self.require_cell(form, worldspace)?;
 
         if self.by_cell_form.contains_key(&form) {
             let id = self.forms.get(form).ok_or(WorldError::StaleForm)?.id();
@@ -128,6 +127,26 @@ impl World {
     #[must_use]
     pub fn cell(&self, cell: CellHandle) -> Option<&Cell> {
         self.cells.get(cell)
+    }
+
+    /// Adds or replaces a cell, keeping its reference list.
+    pub fn upsert_cell(
+        &mut self,
+        form: FormHandle,
+        data: CellData,
+        worldspace: Option<FormHandle>,
+    ) -> Result<CellHandle> {
+        self.require_cell(form, worldspace)?;
+
+        if let Some(existing) = self.by_cell_form.get(&form).copied() {
+            let cell = self.cells.get_mut(existing).ok_or(WorldError::StaleCell)?;
+            cell.set_data(data);
+            cell.set_worldspace(worldspace);
+
+            return Ok(existing);
+        }
+
+        self.add_cell(form, data, worldspace)
     }
 
     /// Returns the cell for a form header.
@@ -149,7 +168,7 @@ impl World {
         self.cells.iter()
     }
 
-    /// Places a reference in a cell.
+    /// Places a reference in a cell, replacing an existing reference form.
     pub fn place_reference(
         &mut self,
         form: FormHandle,
@@ -172,15 +191,46 @@ impl World {
             });
         }
 
+        if let Some(existing) = self.by_reference_form.get(&form).copied() {
+            let previous = self.references.get(existing).map(Reference::cell);
+
+            if previous != Some(cell) {
+                if let Some(previous) = previous.and_then(|value| self.cells.get_mut(value)) {
+                    previous.remove(existing);
+                }
+
+                if let Some(target) = self.cells.get_mut(cell) {
+                    target.push(existing);
+                }
+            }
+
+            let value = self
+                .references
+                .get_mut(existing)
+                .ok_or(WorldError::StaleReference)?;
+            value.set_base(base);
+            value.set_cell(cell);
+            value.set_data(data);
+
+            return Ok(existing);
+        }
+
         let reference = self
             .references
             .insert(Reference::new(form, base, cell, data));
+        self.by_reference_form.insert(form, reference);
 
         if let Some(cell) = self.cells.get_mut(cell) {
             cell.push(reference);
         }
 
         Ok(reference)
+    }
+
+    /// Returns the reference for a form header.
+    #[must_use]
+    pub fn reference_by_form(&self, form: FormHandle) -> Option<ReferenceHandle> {
+        self.by_reference_form.get(&form).copied()
     }
 
     /// Returns one reference.
@@ -233,6 +283,7 @@ impl World {
         }
 
         let value = self.references.remove(reference)?;
+        self.by_reference_form.remove(&value.form());
         self.remove_form(form);
 
         Some(value)
@@ -260,6 +311,17 @@ impl World {
         self.by_form_id.remove(&value.id());
 
         Some(value)
+    }
+
+    /// Requires a cell form and an optional worldspace form.
+    fn require_cell(&self, form: FormHandle, worldspace: Option<FormHandle>) -> Result<()> {
+        self.require_kind(form, RecordKind::Cell)?;
+
+        if let Some(worldspace) = worldspace {
+            self.require_kind(worldspace, RecordKind::Worldspace)?;
+        }
+
+        Ok(())
     }
 
     /// Requires a live form of one kind.

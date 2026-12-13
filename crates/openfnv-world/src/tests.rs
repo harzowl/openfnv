@@ -76,6 +76,20 @@ struct Scene {
     reference_form: FormHandle,
 }
 
+fn assert_moved(world: &World, from: CellHandle, to: CellHandle, reference: ReferenceHandle) {
+    assert!(world.cell(from).expect("from").references().is_empty());
+    assert_eq!(world.cell(to).expect("to").references(), [reference]);
+    assert_eq!(world.reference(reference).expect("reference").cell(), to);
+}
+
+fn add_second_cell(world: &mut World) -> CellHandle {
+    let cell_form = add(world, 0x901, RecordKind::Cell);
+
+    world
+        .add_cell(cell_form, cell_value(3, 4), None)
+        .expect("second")
+}
+
 fn scene() -> Scene {
     let (mut world, stat, cell_form, cell) = world_with_cell();
     let reference_form = add(&mut world, 0xa00, RecordKind::Reference);
@@ -131,10 +145,7 @@ fn places_references_in_order() {
 #[test]
 fn moves_a_reference_between_cells() {
     let (mut world, stat, _, first) = world_with_cell();
-    let second_form = add(&mut world, 0x901, RecordKind::Cell);
-    let second = world
-        .add_cell(second_form, cell_value(3, 4), None)
-        .expect("second");
+    let second = add_second_cell(&mut world);
     let reference_form = add(&mut world, 0xa00, RecordKind::Reference);
     let reference = world
         .place_reference(reference_form, stat, first, reference_value(id(0x800)))
@@ -142,15 +153,7 @@ fn moves_a_reference_between_cells() {
 
     world.move_reference(reference, second).expect("move");
 
-    assert!(world.cell(first).expect("first").references().is_empty());
-    assert_eq!(
-        world.cell(second).expect("second").references(),
-        [reference]
-    );
-    assert_eq!(
-        world.reference(reference).expect("reference").cell(),
-        second
-    );
+    assert_moved(&world, first, second, reference);
 }
 
 #[test]
@@ -242,6 +245,69 @@ fn rejects_stale_handles() {
         Err(WorldError::StaleReference)
     ));
     assert!(world.form_data(stat).is_some());
+}
+
+#[test]
+fn upserts_a_cell_and_keeps_references() {
+    let Scene {
+        mut world,
+        cell_form,
+        cell,
+        reference,
+        ..
+    } = scene();
+
+    let updated = world
+        .upsert_cell(cell_form, cell_value(9, 9), None)
+        .expect("upsert");
+    let value = world.cell(updated).expect("cell");
+
+    assert_eq!(updated, cell);
+    assert_eq!(value.grid(), Some(CellGrid { x: 9, y: 9 }));
+    assert_eq!(value.references(), [reference]);
+}
+
+#[test]
+fn replaces_a_reference_in_place() {
+    let Scene {
+        mut world,
+        stat,
+        cell,
+        reference,
+        reference_form,
+        ..
+    } = scene();
+    let second = add_second_cell(&mut world);
+    let mut data = reference_value(id(0x800));
+    data.position.x = 9.0;
+
+    let replaced = world
+        .place_reference(reference_form, stat, second, data)
+        .expect("replace");
+
+    assert_eq!(replaced, reference);
+    assert_moved(&world, cell, second, reference);
+    assert_eq!(
+        world
+            .reference(reference)
+            .expect("reference")
+            .data()
+            .position
+            .x,
+        9.0
+    );
+}
+
+#[test]
+fn indexes_references_by_form() {
+    let Scene {
+        world,
+        reference,
+        reference_form,
+        ..
+    } = scene();
+
+    assert_eq!(world.reference_by_form(reference_form), Some(reference));
 }
 
 #[test]
