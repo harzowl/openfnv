@@ -74,6 +74,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 ## Tests
 
 - Unit, property/fuzz, synthetic golden, retail-oracle and visual-frame tests.
+- Every covered function names a test in its ledger row. Visual comparison is one tier, not a substitute for a behaviour test.
 - Every claim about behaviour, 3D or visuals needs a reproducible check.
 - End every phase with a concrete user test list and a note on how it moves toward a working engine. Wait for approval before starting the next phase.
 
