@@ -25,9 +25,11 @@ In the retail `FalloutNV.esm` the header record has data size 30, flags `0x1`, F
 | `CNAM` | variable | author, NUL-terminated |
 | `SNAM` | variable | description, NUL-terminated |
 | `MAST` | variable | one master filename, NUL-terminated |
-| `DATA` | 8 | size data for the preceding master |
+| `DATA` | 8 | `u64` file size for the preceding master |
 
 The retail header is version 1.34, record count 542,016, next object ID `0xff17ba48`, author `ipely`, and no masters. The record count includes groups: the file has 465,016 records and 77,000 groups.
+
+A `DATA` subrecord without a preceding `MAST` is malformed and rejected. A `MAST` without `DATA` keeps a zero size and is not size-checked, matching the engine's parallel list walk. Every installed official add-on stores a zero master size; the engine only checks the size for non-master plugins, so vanilla data never trips the changed-master warning.
 
 A plugin whose `HEDR` version exceeds 1.34 is rejected. The engine reports that the file is a higher version than the executable can load and aborts the load.
 
