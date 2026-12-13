@@ -130,7 +130,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `STAT` | `EDID` editor ID, `MODL` model path                                                                |
 | `WRLD` | `EDID`, `FULL`, `DATA` flags                                                                       |
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid                                                          |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and rotation, `XSCL` scale                               |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale                         |
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers |
 | `LTEX` | `EDID`, `TNAM` texture set                                                                         |
 | `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                    |
@@ -144,6 +144,8 @@ A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT`
 `VNML` and `VCLR` hold 1089 entries of three bytes. Normals are signed bytes divided by 127 and normalised; colours are unsigned RGB with an opaque alpha. A landscape texture is an `LTEX` record whose `TNAM` points at a `TXST` texture set; `TX00` holds the diffuse path relative to `Data\Textures`. Goodsprings' first base layer is `LTEX 0x00038a28` (`LRockCanyonRubbleDirt01`), whose set names `Landscape\RockCanyonRubbleDirt01.dds` and its normal.
 
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.
+
+Rotations use one `Rotation` value: pitch around X, roll around Y and yaw around Z, all in radians. The original `NiMatrix3::FromEulerAnglesXYZ` composes X, then Y, then Z, and the reference transform follows the same order.
 
 The decoders are partial: subrecords outside the table are ignored until their layer lands. A deleted record flag is exposed so the world layer can skip removed references. The facade path is `openfnv::data`. The loader that feeds the runtime world is `openfnv::loader`; see [plugin loading](../design/plugin-loading.md).
 
