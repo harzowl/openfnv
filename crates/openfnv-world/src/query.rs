@@ -73,7 +73,7 @@ impl World {
                     return None;
                 }
 
-                let point = reference.data().position;
+                let point = reference.data().transform.position;
                 (point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y)
                     .then_some(handle)
             })

@@ -3,15 +3,17 @@
 use std::path::PathBuf;
 
 use openfnv_core::FormId;
-use openfnv_data::Rotation;
+use openfnv_data::{Rotation, Transform, Vector3};
 
 use crate::{LEN, SaveError, State, read_state, write_state};
 
 fn state() -> State {
     State {
         cell: FormId::from_raw(0x000d_aebb),
-        position: [-71_680.0, 2048.0, 8368.0],
-        rotation: Rotation::new(0.0, 0.0, 1.25),
+        transform: Transform::new(
+            Vector3::new(-71_680.0, 2048.0, 8368.0),
+            Rotation::new(0.0, 0.0, 1.25),
+        ),
     }
 }
 

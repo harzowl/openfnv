@@ -30,13 +30,21 @@ pub fn multiply(left: &[[f32; 4]; 4], right: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
 /// X * Y * Z order. Scale is uniform and is applied before translation.
 #[must_use]
 pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
-    pose_transform(reference.position, reference.rotation, reference.scale)
+    pose_transform(
+        reference.transform.position,
+        reference.transform.rotation,
+        reference.scale,
+    )
 }
 
 /// Builds the column-vector transform of one collection part placement.
 #[must_use]
 pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
-    pose_transform(placement.position, placement.rotation, placement.scale)
+    pose_transform(
+        placement.transform.position,
+        placement.transform.rotation,
+        placement.scale,
+    )
 }
 
 /// Builds the column-vector transform of a position, Euler rotation and scale.

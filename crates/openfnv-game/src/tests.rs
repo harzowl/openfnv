@@ -5,7 +5,7 @@ use std::f32::consts::{PI, TAU};
 use openfnv_core::FormId;
 use openfnv_data::{
     Cell as CellData, CellGrid, Landscape, Named, RecordKind, Reference as ReferenceData, Rotation,
-    Static, Teleport, Vector3, Worldspace,
+    Static, Teleport, Transform, Vector3, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
@@ -133,7 +133,7 @@ fn look(session: &mut Session, pitch: f32, yaw: f32) {
 }
 
 fn wrapped_yaw(session: &Session) -> f32 {
-    let yaw = session.pose().expect("pose").rotation.yaw;
+    let yaw = session.pose().expect("pose").transform.rotation.yaw;
 
     assert!((-PI..PI).contains(&yaw), "{yaw}");
 
@@ -157,13 +157,13 @@ fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
 
-    assert!((start.position[2] - 64.0).abs() < 2.0, "{start:?}");
+    assert!((start.transform.position.z - 64.0).abs() < 2.0, "{start:?}");
 
     walk(&mut session, 60);
 
     let walked = session.pose().expect("pose");
 
-    let distance = walked.position[1] - start.position[1];
+    let distance = walked.transform.position.y - start.transform.position.y;
 
     assert!(
         (170.0..190.0).contains(&distance),
@@ -174,7 +174,7 @@ fn session_lands_and_walks() {
 #[test]
 fn buffers_a_jump_until_a_fixed_step() {
     let mut session = settled_session();
-    let ground = session.pose().expect("pose").position[2];
+    let ground = session.pose().expect("pose").transform.position.z;
 
     // A frame without a fixed step latches the press for the next step.
     session.step(
@@ -190,7 +190,7 @@ fn buffers_a_jump_until_a_fixed_step() {
 
     for _ in 0..10 {
         session.step(Input::default(), 1.0 / 60.0);
-        peak = peak.max(session.pose().expect("pose").position[2]);
+        peak = peak.max(session.pose().expect("pose").transform.position.z);
     }
 
     assert!(peak > ground + 2.0, "{peak} from {ground}");
@@ -199,11 +199,11 @@ fn buffers_a_jump_until_a_fixed_step() {
 #[test]
 fn look_applies_on_a_frame_without_a_fixed_step() {
     let mut session = settled_session();
-    let start = session.pose().expect("pose").rotation;
+    let start = session.pose().expect("pose").transform.rotation;
 
     look(&mut session, 0.25, -0.5);
 
-    let looked = session.pose().expect("pose").rotation;
+    let looked = session.pose().expect("pose").transform.rotation;
 
     assert!((looked.pitch - start.pitch - 0.25).abs() < 1e-6);
     assert!((looked.yaw - wrap_angle(start.yaw - 0.5)).abs() < 1e-6);
@@ -214,16 +214,22 @@ fn look_clamps_pitch_to_the_retail_limit() {
     let mut session = settled_session();
 
     look(&mut session, 10.0, 0.0);
-    assert_eq!(session.pose().expect("pose").rotation.pitch, LOOK_LIMIT);
+    assert_eq!(
+        session.pose().expect("pose").transform.rotation.pitch,
+        LOOK_LIMIT
+    );
 
     look(&mut session, -20.0, 0.0);
-    assert_eq!(session.pose().expect("pose").rotation.pitch, -LOOK_LIMIT);
+    assert_eq!(
+        session.pose().expect("pose").transform.rotation.pitch,
+        -LOOK_LIMIT
+    );
 }
 
 #[test]
 fn look_wraps_yaw() {
     let mut session = settled_session();
-    let start = session.pose().expect("pose").rotation.yaw;
+    let start = session.pose().expect("pose").transform.rotation.yaw;
 
     look(&mut session, 0.0, TAU * 2.0);
 
@@ -240,7 +246,7 @@ fn look_wraps_yaw() {
 fn static_hulls_block_the_character() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
-    let [x, y, z] = start.position;
+    let [x, y, z] = start.transform.position.to_array();
     let hull = [
         [x - 200.0, y + 80.0, z - 50.0],
         [x + 200.0, y + 80.0, z - 50.0],
@@ -257,7 +263,7 @@ fn static_hulls_block_the_character() {
     walk(&mut session, 60);
 
     let end = session.pose().expect("pose");
-    let moved = end.position[1] - start.position[1];
+    let moved = end.transform.position.y - start.transform.position.y;
 
     assert!((20.0..120.0).contains(&moved), "{moved}");
 }
@@ -281,9 +287,9 @@ fn session_saves_and_restores_the_pose() {
 
     let restored = session.pose().expect("pose");
 
-    assert!((restored.position[0] - saved.position[0]).abs() < 1e-4);
-    assert!((restored.position[1] - saved.position[1]).abs() < 1e-4);
-    assert!((restored.position[2] - saved.position[2]).abs() < 1e-4);
+    assert!((restored.transform.position.x - saved.transform.position.x).abs() < 1e-4);
+    assert!((restored.transform.position.y - saved.transform.position.y).abs() < 1e-4);
+    assert!((restored.transform.position.z - saved.transform.position.z).abs() < 1e-4);
     assert_eq!(restored.cell, saved.cell);
 }
 
@@ -306,8 +312,7 @@ fn a_save_from_another_cell_is_rejected() {
         &path,
         openfnv_save::State {
             cell: FormId::from_raw(0x901),
-            position: [0.0; 3],
-            rotation: openfnv_data::Rotation::default(),
+            transform: Transform::default(),
         },
     )
     .expect("write");
@@ -339,9 +344,9 @@ fn runs_on_goodsprings_when_available() {
 
     let walked = session.pose().expect("pose");
 
-    assert!(start.position[2] > 8000.0, "{start:?}");
+    assert!(start.transform.position.z > 8000.0, "{start:?}");
     assert!(
-        (walked.position[1] - start.position[1]).abs() > 50.0,
+        (walked.transform.position.y - start.transform.position.y).abs() > 50.0,
         "{walked:?} from {start:?}"
     );
 }
@@ -357,8 +362,7 @@ fn follows_the_cell_under_the_player() {
         &path,
         openfnv_save::State {
             cell: start,
-            position: [-69_000.0, 0.0, 64.0],
-            rotation: Rotation::ZERO,
+            transform: Transform::new(Vector3::new(-69_000.0, 0.0, 64.0), Rotation::ZERO),
         },
     )
     .expect("write state");
@@ -376,8 +380,7 @@ fn teleport_reference(
     ReferenceData {
         editor_id: None,
         base,
-        position,
-        rotation: Rotation::ZERO,
+        transform: Transform::new(position, Rotation::ZERO),
         scale: 1.0,
         teleport,
     }
@@ -402,12 +405,7 @@ fn place_door(world: &mut World, base: FormHandle, cell: CellHandle, destination
                 },
                 Some(Teleport {
                     door: destination,
-                    position: Vector3 {
-                        x: 10.0,
-                        y: 20.0,
-                        z: 30.0,
-                    },
-                    rotation: Rotation::yaw(0.5),
+                    transform: Transform::new(Vector3::new(10.0, 20.0, 30.0), Rotation::yaw(0.5)),
                 }),
             ),
         )
@@ -471,8 +469,8 @@ fn enters_an_interior_through_a_door() {
     let pose = session.pose().expect("pose");
 
     assert_eq!(pose.cell, inside);
-    assert!((pose.position[0] - 10.0).abs() < 1e-3);
-    assert!((pose.position[1] - 20.0).abs() < 1e-3);
-    assert!((pose.position[2] - 94.0).abs() < 1e-3);
-    assert!((pose.rotation.yaw - wrap_angle(0.5 + PI)).abs() < 1e-6);
+    assert!((pose.transform.position.x - 10.0).abs() < 1e-3);
+    assert!((pose.transform.position.y - 20.0).abs() < 1e-3);
+    assert!((pose.transform.position.z - 94.0).abs() < 1e-3);
+    assert!((pose.transform.rotation.yaw - wrap_angle(0.5 + PI)).abs() < 1e-6);
 }

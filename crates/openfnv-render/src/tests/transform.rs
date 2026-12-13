@@ -1,7 +1,7 @@
 //! Reference transform tests.
 
 use openfnv_core::FormId;
-use openfnv_data::{CollectionPlacement, Reference, Rotation, Vector3};
+use openfnv_data::{CollectionPlacement, Reference, Rotation, Transform, Vector3};
 
 use openfnv_formats_nif::{Material, Mesh, Scene};
 
@@ -11,12 +11,14 @@ fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
     Reference {
         editor_id: None,
         base: FormId::from_raw(1),
-        position: Vector3 {
-            x: position[0],
-            y: position[1],
-            z: position[2],
-        },
-        rotation: Rotation::new(rotation[0], rotation[1], rotation[2]),
+        transform: Transform::new(
+            Vector3 {
+                x: position[0],
+                y: position[1],
+                z: position[2],
+            },
+            Rotation::new(rotation[0], rotation[1], rotation[2]),
+        ),
         scale,
         teleport: None,
     }
@@ -154,12 +156,14 @@ fn places_a_whole_scene() {
 #[test]
 fn places_a_collection_part_under_a_reference() {
     let part = CollectionPlacement {
-        position: Vector3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        rotation: Rotation::ZERO,
+        transform: Transform::new(
+            Vector3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            Rotation::ZERO,
+        ),
         scale: 1.0,
     };
     let reference = reference(
@@ -178,12 +182,14 @@ fn places_a_collection_part_under_a_reference() {
 #[test]
 fn a_part_placement_scales_and_rotates() {
     let part = CollectionPlacement {
-        position: Vector3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-        rotation: Rotation::yaw(std::f32::consts::FRAC_PI_2),
+        transform: Transform::new(
+            Vector3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            Rotation::yaw(std::f32::consts::FRAC_PI_2),
+        ),
         scale: 2.0,
     };
 

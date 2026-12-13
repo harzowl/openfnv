@@ -301,8 +301,7 @@ impl Loader {
             world.set_spawn(
                 cell,
                 Spawn {
-                    position: data.position,
-                    rotation: data.rotation,
+                    transform: data.transform,
                 },
             )?;
         }

@@ -3,7 +3,7 @@
 use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;
-use openfnv_data::{CELL_SIZE, Rotation};
+use openfnv_data::{CELL_SIZE, Rotation, Transform, Vector3};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_save::State;
 use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, FormHandle, World};
@@ -54,11 +54,8 @@ pub struct Pose {
     /// The cell FormID.
     pub cell: FormId,
 
-    /// Capsule centre in world units.
-    pub position: [f32; 3],
-
-    /// Euler rotation in radians.
-    pub rotation: Rotation,
+    /// Capsule centre and rotation.
+    pub transform: Transform,
 
     /// Eye offset above the capsule centre.
     pub eye_height: f32,
@@ -133,7 +130,11 @@ impl Session {
 
         Self::add_window_terrain(&mut physics, &world, cell);
 
-        let eye = [spawn.position.x, spawn.position.y, spawn.position.z + 64.0];
+        let eye = [
+            spawn.transform.position.x,
+            spawn.transform.position.y,
+            spawn.transform.position.z + 64.0,
+        ];
         let character = physics.add_character(eye, CharacterConfig::default());
 
         Ok(Self {
@@ -144,7 +145,7 @@ impl Session {
             cell_id,
             worldspace,
             clock: PhysicsClock::new(),
-            rotation: spawn.rotation,
+            rotation: spawn.transform.rotation,
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
             hours_per_second: time_scale / 3600.0,
@@ -195,7 +196,7 @@ impl Session {
             let Some(teleport) = reference.data().teleport else {
                 continue;
             };
-            let point = reference.data().position;
+            let point = reference.data().transform.position;
             let distance = ((point.x - position[0]).powi(2)
                 + (point.y - position[1]).powi(2)
                 + (point.z - position[2]).powi(2))
@@ -228,9 +229,9 @@ impl Session {
             return false;
         };
         let position = [
-            teleport.position.x,
-            teleport.position.y,
-            teleport.position.z + 64.0,
+            teleport.transform.position.x,
+            teleport.transform.position.y,
+            teleport.transform.position.z + 64.0,
         ];
 
         self.physics
@@ -239,8 +240,8 @@ impl Session {
         self.cell_id = form.id();
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
         self.rotation = Rotation {
-            yaw: wrap_angle(teleport.rotation.yaw + PI),
-            ..teleport.rotation
+            yaw: wrap_angle(teleport.transform.rotation.yaw + PI),
+            ..teleport.transform.rotation
         };
 
         true
@@ -328,10 +329,11 @@ impl Session {
     /// Returns the current cell and pose.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
+        let position = self.physics.character_position(&self.character)?;
+
         Some(Pose {
             cell: self.cell_id,
-            position: self.physics.character_position(&self.character)?,
-            rotation: self.rotation,
+            transform: Transform::new(Vector3::from_array(position), self.rotation),
             eye_height: self.character.eye_height(),
         })
     }
@@ -362,8 +364,7 @@ impl Session {
             path,
             State {
                 cell: pose.cell,
-                position: pose.position,
-                rotation: pose.rotation,
+                transform: pose.transform,
             },
         )?;
 
@@ -382,8 +383,8 @@ impl Session {
         }
 
         self.physics
-            .teleport_character(&mut self.character, state.position);
-        self.rotation = state.rotation;
+            .teleport_character(&mut self.character, state.transform.position.to_array());
+        self.rotation = state.transform.rotation;
 
         Ok(())
     }

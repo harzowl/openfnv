@@ -2,16 +2,18 @@
 
 use super::*;
 use crate::Spawn;
-use openfnv_data::Rotation;
+use openfnv_data::{Rotation, Transform};
 
 fn marker() -> Spawn {
     Spawn {
-        position: Vector3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-        rotation: Rotation::new(0.0, 0.0, 1.5),
+        transform: Transform::new(
+            Vector3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            Rotation::new(0.0, 0.0, 1.5),
+        ),
     }
 }
 
@@ -36,8 +38,7 @@ fn rejects_a_spawn_for_a_removed_cell() {
         world.set_spawn(
             cell,
             Spawn {
-                position: Vector3::default(),
-                rotation: Rotation::default(),
+                transform: Transform::default(),
             }
         ),
         Err(WorldError::StaleCell)
@@ -54,10 +55,10 @@ fn falls_back_to_the_cell_centre_and_terrain_height() {
 
     let spawn = world.entry_spawn(cell).expect("spawn");
 
-    assert_eq!(spawn.position.x, 4096.0 + 2048.0);
-    assert_eq!(spawn.position.y, 8192.0 + 2048.0);
-    assert_eq!(spawn.position.z, 800.0);
-    assert_eq!(spawn.rotation, Rotation::default());
+    assert_eq!(spawn.transform.position.x, 4096.0 + 2048.0);
+    assert_eq!(spawn.transform.position.y, 8192.0 + 2048.0);
+    assert_eq!(spawn.transform.position.z, 800.0);
+    assert_eq!(spawn.transform.rotation, Rotation::default());
 }
 
 #[test]

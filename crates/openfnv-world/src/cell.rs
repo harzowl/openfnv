@@ -1,7 +1,7 @@
 //! Cells and their ordered reference lists.
 
 use openfnv_core::Handle;
-use openfnv_data::{Cell as CellData, CellGrid, CellLighting, Landscape, Rotation, Vector3};
+use openfnv_data::{Cell as CellData, CellGrid, CellLighting, Landscape, Transform};
 
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
@@ -12,11 +12,8 @@ pub type CellHandle = Handle<Cell>;
 /// A pose where the player can enter a cell.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spawn {
-    /// World position.
-    pub position: Vector3,
-
-    /// World rotation in radians.
-    pub rotation: Rotation,
+    /// World position and rotation.
+    pub transform: Transform,
 }
 
 /// A runtime cell.
