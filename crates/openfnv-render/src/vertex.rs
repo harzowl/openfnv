@@ -3,8 +3,8 @@
 use openfnv_formats_nif::Mesh;
 
 /// Attributes accepted by the static shader, in location order.
-static ATTRIBUTES: [wgpu::VertexAttribute; 3] =
-    wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
+static ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+    wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x4];
 
 /// One vertex with a world-space position, normal and the first UV set.
 #[repr(C)]
@@ -18,6 +18,9 @@ pub struct Vertex {
 
     /// First texture coordinate.
     pub uv: [f32; 2],
+
+    /// Vertex colour, white when the source has none.
+    pub color: [f32; 4],
 }
 
 impl Vertex {
@@ -52,6 +55,11 @@ impl Vertex {
                         normalize(transform_vector(&normal_matrix, *normal))
                     }),
                 uv: geometry.uvs.get(index).copied().unwrap_or([0.0, 0.0]),
+                color: geometry
+                    .colors
+                    .get(index)
+                    .copied()
+                    .unwrap_or([1.0, 1.0, 1.0, 1.0]),
             })
             .collect()
     }
