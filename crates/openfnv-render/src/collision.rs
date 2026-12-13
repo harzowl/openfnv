@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use openfnv_assets::AssetSource;
 use openfnv_data::{RecordKind, StaticCollectionPart};
-use openfnv_formats_nif::{CollisionShape, Nif};
+use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
 use openfnv_world::{CellHandle, World};
 
 use crate::camera::{cross, normalize};
@@ -252,7 +252,12 @@ fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
                     },
                 };
 
-                (body.transform, shape)
+                let transform = match body.offset {
+                    Some(offset) => multiply(&body.transform, &body_offset_matrix(offset)),
+                    None => body.transform,
+                };
+
+                (transform, shape)
             })
             .collect(),
     )
@@ -270,6 +275,42 @@ fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
             ]
         })
         .collect()
+}
+
+/// Builds a body-local offset matrix.
+fn body_offset_matrix(offset: BodyOffset) -> [[f32; 4]; 4] {
+    let [x, y, z, w] = offset.rotation;
+    let xx = x * x;
+    let yy = y * y;
+    let zz = z * z;
+    let xy = x * y;
+    let xz = x * z;
+    let yz = y * z;
+    let wx = w * x;
+    let wy = w * y;
+    let wz = w * z;
+
+    [
+        [
+            1.0 - 2.0 * (yy + zz),
+            2.0 * (xy - wz),
+            2.0 * (xz + wy),
+            offset.translation[0] * HAVOK_SCALE,
+        ],
+        [
+            2.0 * (xy + wz),
+            1.0 - 2.0 * (xx + zz),
+            2.0 * (yz - wx),
+            offset.translation[1] * HAVOK_SCALE,
+        ],
+        [
+            2.0 * (xz - wy),
+            2.0 * (yz + wx),
+            1.0 - 2.0 * (xx + yy),
+            offset.translation[2] * HAVOK_SCALE,
+        ],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
 }
 
 /// Builds the eight corners of a box.
@@ -366,6 +407,22 @@ fn apply(matrix: &[[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn body_offset_rotates_and_scales_its_translation() {
+        let half = std::f32::consts::FRAC_PI_4;
+        let offset = BodyOffset {
+            translation: [1.0, 0.0, 0.0],
+            rotation: [0.0, 0.0, half.sin(), half.cos()],
+        };
+        let matrix = body_offset_matrix(offset);
+
+        assert!((matrix[0][3] - 7.0).abs() < 1e-6);
+
+        let rotated = apply(&matrix, [1.0, 0.0, 0.0]);
+        assert!((rotated[0] - 7.0).abs() < 1e-6, "{rotated:?}");
+        assert!((rotated[1] - 1.0).abs() < 1e-6, "{rotated:?}");
+    }
 
     #[test]
     fn primitive_hulls_have_sample_points() {
