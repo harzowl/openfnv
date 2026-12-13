@@ -76,6 +76,9 @@ pub struct PipelineCache {
     /// The diffuse texture bind group layout.
     texture_layout: wgpu::BindGroupLayout,
 
+    /// The per-draw material bind group layout.
+    material_layout: wgpu::BindGroupLayout,
+
     /// Ready pipelines.
     pipelines: HashMap<PipelineKey, wgpu::RenderPipeline>,
 }
@@ -88,19 +91,11 @@ impl PipelineCache {
             label: Some("openfnv static"),
             source: wgpu::ShaderSource::Wgsl(STATIC_SHADER.into()),
         });
-        let globals_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("openfnv globals"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
+        let globals_layout = uniform_layout(
+            device,
+            "openfnv globals",
+            wgpu::ShaderStages::VERTEX_FRAGMENT,
+        );
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("openfnv diffuse"),
             entries: &[
@@ -123,10 +118,14 @@ impl PipelineCache {
             ],
         });
 
+        let material_layout =
+            uniform_layout(device, "openfnv material", wgpu::ShaderStages::FRAGMENT);
+
         Self {
             shader,
             globals_layout,
             texture_layout,
+            material_layout,
             pipelines: HashMap::new(),
         }
     }
@@ -143,6 +142,12 @@ impl PipelineCache {
         &self.texture_layout
     }
 
+    /// Returns the material bind group layout.
+    #[must_use]
+    pub const fn material_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.material_layout
+    }
+
     /// Returns the cached pipeline for a key, building it once.
     pub fn get(&mut self, device: &wgpu::Device, key: PipelineKey) -> &wgpu::RenderPipeline {
         if !self.pipelines.contains_key(&key) {
@@ -150,8 +155,11 @@ impl PipelineCache {
                 device,
                 key,
                 &self.shader,
-                &self.globals_layout,
-                &self.texture_layout,
+                [
+                    &self.globals_layout,
+                    &self.texture_layout,
+                    &self.material_layout,
+                ],
             );
 
             self.pipelines.insert(key, pipeline);
@@ -168,12 +176,11 @@ fn build_pipeline(
     device: &wgpu::Device,
     key: PipelineKey,
     shader: &wgpu::ShaderModule,
-    globals_layout: &wgpu::BindGroupLayout,
-    texture_layout: &wgpu::BindGroupLayout,
+    layouts: [&wgpu::BindGroupLayout; 3],
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("openfnv static layout"),
-        bind_group_layouts: &[Some(globals_layout), Some(texture_layout)],
+        bind_group_layouts: &layouts.map(Some),
         immediate_size: 0,
     });
     let blend = blend_state(key.state.blend);
@@ -250,4 +257,25 @@ fn depth_state(key: &PipelineKey) -> wgpu::DepthStencilState {
         stencil: wgpu::StencilState::default(),
         bias: wgpu::DepthBiasState::default(),
     }
+}
+
+/// Creates a one-binding uniform buffer layout.
+fn uniform_layout(
+    device: &wgpu::Device,
+    label: &str,
+    visibility: wgpu::ShaderStages,
+) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(label),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
 }

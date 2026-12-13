@@ -3,14 +3,17 @@
 struct Globals {
     view_projection: mat4x4<f32>,
     light_direction: vec4<f32>,
+};
+
+struct Material {
     // x: alpha threshold, y: alpha test enabled
     params: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
-
 @group(1) @binding(0) var diffuse: texture_2d<f32>;
 @group(1) @binding(1) var diffuse_sampler: sampler;
+@group(2) @binding(0) var<uniform> material: Material;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -33,11 +36,15 @@ fn vs(input: VertexInput) -> VertexOutput {
     return output;
 }
 
+fn alpha_passes(albedo: vec4<f32>) -> bool {
+    return material.params.y < 0.5 || albedo.a > material.params.x;
+}
+
 @fragment
 fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
     let albedo = textureSample(diffuse, diffuse_sampler, input.uv);
 
-    if (globals.params.y > 0.5 && albedo.a <= globals.params.x) {
+    if (!alpha_passes(albedo)) {
         discard;
     }
 
@@ -52,7 +59,7 @@ fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
 fn fs_unlit(input: VertexOutput) -> @location(0) vec4<f32> {
     let albedo = textureSample(diffuse, diffuse_sampler, input.uv);
 
-    if (globals.params.y > 0.5 && albedo.a <= globals.params.x) {
+    if (!alpha_passes(albedo)) {
         discard;
     }
 
