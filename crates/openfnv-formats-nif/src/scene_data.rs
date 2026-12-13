@@ -115,6 +115,11 @@ impl Nif {
             let Some(shape) = self.parse_shape(block)? else {
                 return Ok(());
             };
+
+            if is_editor_marker(shape.object.name.as_deref()) {
+                return Ok(());
+            }
+
             let world = multiply(parent, object_matrix(&shape.object));
             let mut material = inherited.clone();
             self.apply_properties(&shape.object.properties, &mut material)?;
@@ -242,6 +247,18 @@ fn object_translation_scale(object: &Object) -> [[f32; 4]; 4] {
     ]
 }
 
+/// Returns whether a shape is an editor-only marker.
+///
+/// Ambient effect NIFs carry a box named `EditorMarker` next to the visible
+/// card. The game hides it; drawing it leaves a large white frame.
+fn is_editor_marker(name: Option<&str>) -> bool {
+    name.is_some_and(|name| {
+        let stem = name.split(':').next().unwrap_or(name);
+
+        stem.to_ascii_lowercase().starts_with("editormarker")
+    })
+}
+
 /// Builds a node's local matrix.
 ///
 /// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
@@ -286,6 +303,14 @@ mod tests {
             properties: Vec::new(),
             collision: None,
         }
+    }
+
+    #[test]
+    fn recognizes_editor_markers() {
+        assert!(is_editor_marker(Some("EditorMarker:0")));
+        assert!(is_editor_marker(Some("EditorMarker")));
+        assert!(!is_editor_marker(Some("FXGlowSimpFillRnd02:1")));
+        assert!(!is_editor_marker(None));
     }
 
     #[test]
