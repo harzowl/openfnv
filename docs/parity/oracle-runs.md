@@ -16,3 +16,5 @@ The retail game is a test tool. It must never take the desktop from the person u
 The runner writes observations as JSON lines and captures images separately. Each artefact is named by scenario, step and time, and hashed. The comparison tool reads the hash, not a hand-copied value.
 
 Exact launch commands are environment-specific. Keep them in local notes, not in the repository.
+
+The harness code is in [`tools/oracle/`](../../tools/oracle/README.md): the scenario format, the runner and the comparator. A query step can name the decomp function it exercises, so the comparator reports a pass or fail per function.
