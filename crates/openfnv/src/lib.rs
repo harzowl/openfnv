@@ -9,4 +9,7 @@
 pub mod formats {
     /// BSA archive reading.
     pub use openfnv_formats_bsa as bsa;
+
+    /// ESM/ESP plugin containers.
+    pub use openfnv_formats_esm as esm;
 }

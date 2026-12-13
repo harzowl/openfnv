@@ -1,0 +1,191 @@
+use std::io;
+use std::path::PathBuf;
+
+use crate::signature::Signature;
+
+/// A plugin could not be read or interpreted.
+#[derive(Debug, thiserror::Error)]
+pub enum EsmError {
+    /// Reading the plugin file failed.
+    #[error("cannot read {path}: {source}")]
+    Io {
+        /// Plugin path.
+        path: PathBuf,
+
+        /// Underlying I/O error.
+        #[source]
+        source: io::Error,
+    },
+
+    /// A field runs past the end of its buffer.
+    #[error("unexpected end of data at offset {offset}")]
+    UnexpectedEof {
+        /// Byte offset where reading failed.
+        offset: usize,
+    },
+
+    /// A NUL-terminated string has no terminator.
+    #[error("missing NUL terminator at offset {offset}")]
+    MissingNul {
+        /// Byte offset where the string starts.
+        offset: usize,
+    },
+
+    /// The file does not start with a `TES4` header record.
+    #[error("missing TES4 header record, found {signature}")]
+    MissingHeader {
+        /// Signature found at offset zero.
+        signature: Signature,
+    },
+
+    /// The header record is compressed.
+    #[error("the TES4 header record is compressed")]
+    CompressedHeader,
+
+    /// The plugin uses localized string tables.
+    #[error("localized plugins are not supported yet")]
+    LocalizedUnsupported,
+
+    /// The `TES4` header has no `HEDR` subrecord.
+    #[error("the TES4 header has no HEDR subrecord")]
+    MissingHedr,
+
+    /// A record extends past its container.
+    #[error("record at offset {offset} with size {size} runs past its container")]
+    RecordOverrun {
+        /// Record header offset.
+        offset: usize,
+
+        /// Declared data size.
+        size: u32,
+    },
+
+    /// A group extends past its container.
+    #[error("group at offset {offset} with size {size} runs past its container")]
+    GroupOverrun {
+        /// Group header offset.
+        offset: usize,
+
+        /// Declared group size.
+        size: u32,
+    },
+
+    /// A group is smaller than its 24-byte header.
+    #[error("group at offset {offset} is smaller than its header")]
+    GroupTooSmall {
+        /// Group header offset.
+        offset: usize,
+    },
+
+    /// A group type is outside the documented set.
+    #[error("unknown group type {kind} at offset {offset}")]
+    UnknownGroupType {
+        /// Group header offset.
+        offset: usize,
+
+        /// Raw group type.
+        kind: i32,
+    },
+
+    /// Groups nest deeper than the reader allows.
+    #[error("group nesting is too deep at offset {offset}")]
+    NestingTooDeep {
+        /// Group header offset.
+        offset: usize,
+    },
+
+    /// A subrecord header is truncated.
+    #[error("truncated subrecord header at offset {offset}")]
+    TruncatedSubrecord {
+        /// Subrecord header offset.
+        offset: usize,
+    },
+
+    /// A subrecord payload runs past the record data.
+    #[error("subrecord {signature} at offset {offset} runs past the record")]
+    SubrecordOverrun {
+        /// Subrecord header offset.
+        offset: usize,
+
+        /// Subrecord signature.
+        signature: Signature,
+    },
+
+    /// An `XXXX` subrecord does not carry a four-byte size.
+    #[error("XXXX at offset {offset} carries {size} bytes, expected 4")]
+    InvalidExtendedSize {
+        /// `XXXX` header offset.
+        offset: usize,
+
+        /// Declared `XXXX` data size.
+        size: u16,
+    },
+
+    /// A compressed record is not a valid zlib stream.
+    #[error("cannot decompress the record at offset {offset}: {source}")]
+    Decompression {
+        /// Record header offset.
+        offset: usize,
+
+        /// Underlying zlib error.
+        #[source]
+        source: io::Error,
+    },
+
+    /// A compressed record expands to the wrong size.
+    #[error("record at offset {offset} expands to {actual} bytes, expected {expected}")]
+    DecompressedSizeMismatch {
+        /// Record header offset.
+        offset: usize,
+
+        /// Declared uncompressed size.
+        expected: u32,
+
+        /// Actual output size.
+        actual: usize,
+    },
+
+    /// A declared master is not in the load order.
+    #[error("missing master plugin: {name}")]
+    MissingMaster {
+        /// Master filename.
+        name: String,
+    },
+
+    /// The plugin itself is not in the load order.
+    #[error("plugin is not in the load order: {name}")]
+    PluginNotInLoadOrder {
+        /// Plugin filename.
+        name: String,
+    },
+
+    /// A file-local FormID cannot be mapped into the load order.
+    #[error("cannot resolve FormID {form_id:?} in {plugin}")]
+    UnresolvableFormId {
+        /// The file-local FormID.
+        form_id: crate::form_id::FormId,
+
+        /// Plugin filename.
+        plugin: String,
+    },
+
+    /// The load order exceeds what a FormID high byte can address.
+    #[error("load order has {count} plugins, limit {limit}")]
+    TooManyPlugins {
+        /// Number of plugins.
+        count: usize,
+
+        /// Maximum supported count.
+        limit: usize,
+    },
+
+    /// The same plugin name appears twice.
+    #[error("duplicate plugin in load order: {name}")]
+    DuplicatePlugin {
+        /// Plugin filename.
+        name: String,
+    },
+}
+
+/// A result with the format error type.
+pub type Result<T> = std::result::Result<T, EsmError>;
