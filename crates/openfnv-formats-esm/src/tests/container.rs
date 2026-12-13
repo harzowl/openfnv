@@ -1,59 +1,11 @@
-use std::path::PathBuf;
-
 use openfnv_test_support::zlib_compress;
-use tempfile::TempDir;
 
-use crate::form_id::{FormId, LoadOrder};
+use crate::error::EsmError;
 use crate::group::{GroupKind, GroupLabel};
-use crate::plugin::{Plugin, PluginHeader, RecordInfo};
-use crate::signature::{RecordFlags, Signature};
-use crate::synthetic::{HeaderSpec, group, header, record, sub, xxxx};
+use crate::plugin::RecordInfo;
+use crate::synthetic::{group, record, sub, xxxx};
 
-fn signature(value: &[u8; 4]) -> Signature {
-    Signature::new(*value)
-}
-
-fn flags(raw: u32) -> RecordFlags {
-    RecordFlags::from_raw(raw)
-}
-
-fn form(raw: u32) -> FormId {
-    FormId::from_raw(raw)
-}
-
-fn open(name: &str, bytes: Vec<u8>) -> (TempDir, Plugin) {
-    let (dir, path) = openfnv_test_support::write_temp(name, &bytes);
-    let plugin = Plugin::open(&path).expect("open plugin");
-    (dir, plugin)
-}
-
-fn spec(flags_raw: u32) -> HeaderSpec {
-    HeaderSpec {
-        flags: flags(flags_raw),
-        version: 1.34,
-        record_count: 0,
-        next_object_id: 0,
-        form_version: 2,
-        masters: Vec::new(),
-        author: None,
-        description: None,
-    }
-}
-
-fn hdr(flags_raw: u32, record_count: u32, next_object_id: u32) -> Vec<u8> {
-    let mut value = spec(flags_raw);
-    value.record_count = record_count;
-    value.next_object_id = next_object_id;
-    header(value)
-}
-
-fn open_header(value: HeaderSpec) -> (TempDir, Plugin) {
-    open("test.esp", header(value))
-}
-
-fn open_body(body: Vec<u8>) -> (TempDir, Plugin) {
-    open("test.esp", [hdr(0, 0, 0), body].concat())
-}
+use super::*;
 
 fn stat(id: u32, data: Vec<u8>) -> Vec<u8> {
     record(signature(b"STAT"), flags(0), form(id), 15, data)
@@ -81,16 +33,6 @@ fn record_data(plugin: &Plugin, info: &RecordInfo) -> Vec<u8> {
     plugin.record_data(info).expect("record data").into_owned()
 }
 
-fn assert_retail_header(header: &PluginHeader) {
-    assert!((header.version - 1.34).abs() < 1e-5);
-    assert_eq!(header.record_count, 542_016);
-    assert_eq!(header.next_object_id, 0xff17_ba48);
-    assert_eq!(header.form_version, 2);
-    assert_eq!(header.author.as_deref(), Some("ipely"));
-    assert!(header.masters.is_empty());
-    assert!(header.is_master());
-}
-
 #[test]
 fn header_matches_the_retail_values() {
     let value = HeaderSpec {
@@ -102,6 +44,20 @@ fn header_matches_the_retail_values() {
     let (_dir, plugin) = open_header(value);
 
     assert_retail_header(plugin.header());
+}
+
+#[test]
+fn rejects_plugins_newer_than_the_engine() {
+    let mut newer = spec(0);
+    newer.version = 1.35;
+
+    let at_limit = spec(0);
+
+    assert!(matches!(
+        Plugin::from_bytes("newer.esp", header(newer)),
+        Err(EsmError::VersionTooHigh { .. })
+    ));
+    assert!(Plugin::from_bytes("limit.esp", header(at_limit)).is_ok());
 }
 
 #[test]
@@ -272,116 +228,4 @@ fn rejects_bad_compression_size() {
     let (_dir, plugin, info) = open_stat(block, 0x40000);
 
     assert!(plugin.record_data(&info).is_err());
-}
-
-#[test]
-fn resolves_masters_and_self() {
-    let order = LoadOrder::new(vec![
-        "FalloutNV.esm".to_string(),
-        "DeadMoney.esm".to_string(),
-    ])
-    .expect("load order");
-    let value = HeaderSpec {
-        record_count: 1,
-        next_object_id: 16,
-        masters: vec!["FalloutNV.esm".to_string()],
-        ..spec(0)
-    };
-    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
-
-    assert_eq!(
-        plugin
-            .resolve(&order, form(0x0000_0800))
-            .expect("master")
-            .plugin_index(),
-        0
-    );
-    assert_eq!(
-        plugin
-            .resolve(&order, form(0x0100_0800))
-            .expect("self")
-            .plugin_index(),
-        1
-    );
-}
-
-#[test]
-fn rejects_missing_masters_and_out_of_range_ids() {
-    let order = LoadOrder::new(vec!["DeadMoney.esm".to_string()]).expect("load order");
-    let value = HeaderSpec {
-        next_object_id: 16,
-        masters: vec!["Missing.esm".to_string()],
-        ..spec(0)
-    };
-    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
-
-    assert!(plugin.resolve(&order, form(0x0200_0800)).is_err());
-    assert!(plugin.resolve(&order, form(0x0000_0800)).is_err());
-}
-
-#[test]
-fn rejects_duplicate_and_oversized_load_orders() {
-    assert!(LoadOrder::new(vec!["a.esp".to_string(), "A.ESP".to_string()]).is_err());
-
-    let names = (0..256).map(|index| format!("{index}.esp")).collect();
-
-    assert!(LoadOrder::new(names).is_err());
-}
-
-fn retail_plugin() -> Option<Plugin> {
-    let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")?;
-    let path = PathBuf::from(data_dir).join("FalloutNV.esm");
-
-    if !path.is_file() {
-        return None;
-    }
-
-    Some(Plugin::open(&path).expect("open FalloutNV.esm"))
-}
-
-#[test]
-#[ignore = "reads every compressed record in the retail plugin"]
-fn retail_compressed_record_audit() {
-    let Some(plugin) = retail_plugin() else {
-        return;
-    };
-    let mut inflated = 0;
-    let mut rejected = Vec::new();
-
-    for info in plugin.records() {
-        if info.flags.is_compressed() {
-            match plugin.record_data(info) {
-                Ok(_) => inflated += 1,
-                Err(_) => rejected.push(info),
-            }
-        }
-    }
-
-    assert_eq!(inflated, 33_178);
-    assert_eq!(rejected.len(), 1);
-    assert_eq!(rejected[0].signature, signature(b"LAND"));
-}
-
-#[test]
-fn real_plugin_when_available() {
-    let Some(plugin) = retail_plugin() else {
-        return;
-    };
-
-    assert_retail_header(plugin.header());
-    assert!(!plugin.groups().is_empty());
-    assert!(!plugin.records().is_empty());
-    assert_eq!(
-        plugin.records().len() + plugin.groups().len(),
-        usize::try_from(plugin.header().record_count).expect("record count")
-    );
-
-    let compressed = plugin
-        .records()
-        .iter()
-        .find(|record| record.flags.is_compressed());
-
-    if let Some(info) = compressed {
-        assert!(!plugin.record_data(info).expect("decompress").is_empty());
-    }
 }

@@ -1,0 +1,154 @@
+use tempfile::TempDir;
+
+use openfnv_test_support::write_files;
+
+use crate::form_id::LoadOrder;
+use crate::plugin::Plugin;
+use crate::plugin_set::PluginSet;
+use crate::synthetic::header;
+
+use super::*;
+
+fn open_set(files: &[(&str, Vec<u8>)]) -> (TempDir, PluginSet) {
+    let borrowed = files
+        .iter()
+        .map(|(name, bytes)| (*name, bytes.as_slice()))
+        .collect::<Vec<_>>();
+    let (dir, paths) = openfnv_test_support::write_files(&borrowed);
+    let set = PluginSet::open(&paths).expect("open plugin set");
+    (dir, set)
+}
+
+#[test]
+fn resolves_reserved_ids_to_the_base_plugin() {
+    let order = LoadOrder::new(vec![
+        "FalloutNV.esm".to_string(),
+        "DeadMoney.esm".to_string(),
+    ])
+    .expect("load order");
+    let plugin = Plugin::from_bytes("DeadMoney.esm", header(with_masters(&["FalloutNV.esm"])))
+        .expect("plugin");
+
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0100_00c8))
+            .expect("reserved")
+            .raw(),
+        0x0000_00c8
+    );
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0100_0000))
+            .expect("self")
+            .raw(),
+        0x0100_0000
+    );
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0000_00c8))
+            .expect("base reserved")
+            .raw(),
+        0x0000_00c8
+    );
+}
+
+#[test]
+fn plugin_set_resolves_master_and_self() {
+    let base = hdr(1, 1, 16);
+    let addon = header(HeaderSpec {
+        next_object_id: 16,
+        ..with_masters(&["FalloutNV.esm"])
+    });
+    let (_dir, set) = open_set(&[("FalloutNV.esm", base), ("Addon.esp", addon)]);
+
+    assert_eq!(set.plugins().len(), 2);
+    assert!(set.plugin("Addon.esp").is_some());
+    assert_eq!(
+        set.resolve("Addon.esp", form(0x0000_0800))
+            .expect("master")
+            .plugin_index(),
+        0
+    );
+    assert_eq!(
+        set.resolve("Addon.esp", form(0x0100_0800))
+            .expect("self")
+            .plugin_index(),
+        1
+    );
+}
+
+#[test]
+fn plugin_set_links_master_names_case_insensitively() {
+    let base = hdr(1, 0, 16);
+    let (_dir, set) = open_set(&[
+        ("FalloutNV.esm", base),
+        ("Addon.esp", header(with_masters(&["falloutnv.ESM"]))),
+    ]);
+
+    assert_eq!(
+        set.resolve("addon.ESP", form(0x0000_0800))
+            .expect("master")
+            .plugin_index(),
+        0
+    );
+}
+
+#[test]
+fn plugin_set_rejects_a_missing_master() {
+    let (_dir, paths) = write_files(&[("Addon.esp", &header(with_masters(&["Missing.esm"])))]);
+
+    assert!(PluginSet::open(&paths).is_err());
+}
+
+#[test]
+fn resolves_masters_and_self() {
+    let order = LoadOrder::new(vec![
+        "FalloutNV.esm".to_string(),
+        "DeadMoney.esm".to_string(),
+    ])
+    .expect("load order");
+    let value = HeaderSpec {
+        record_count: 1,
+        next_object_id: 16,
+        ..with_masters(&["FalloutNV.esm"])
+    };
+    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
+
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0000_0800))
+            .expect("master")
+            .plugin_index(),
+        0
+    );
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0100_0800))
+            .expect("self")
+            .plugin_index(),
+        1
+    );
+}
+
+#[test]
+fn rejects_missing_masters_and_out_of_range_ids() {
+    let order = LoadOrder::new(vec!["DeadMoney.esm".to_string()]).expect("load order");
+    let value = HeaderSpec {
+        next_object_id: 16,
+        masters: vec!["Missing.esm".to_string()],
+        ..spec(0)
+    };
+    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
+
+    assert!(plugin.resolve(&order, form(0x0200_0800)).is_err());
+    assert!(plugin.resolve(&order, form(0x0000_0800)).is_err());
+}
+
+#[test]
+fn rejects_duplicate_and_oversized_load_orders() {
+    assert!(LoadOrder::new(vec!["a.esp".to_string(), "A.ESP".to_string()]).is_err());
+
+    let names = (0..256).map(|index| format!("{index}.esp")).collect();
+
+    assert!(LoadOrder::new(names).is_err());
+}

@@ -32,3 +32,20 @@ pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {
     fs::write(&path, bytes).expect("write temporary file");
     (dir, path)
 }
+
+/// Writes several named files into one fresh temporary directory.
+///
+/// The returned paths follow the input order.
+#[must_use]
+pub fn write_files(files: &[(&str, &[u8])]) -> (TempDir, Vec<PathBuf>) {
+    let dir = tempdir().expect("temp dir");
+    let mut paths = Vec::with_capacity(files.len());
+
+    for (name, bytes) in files {
+        let path = dir.path().join(name);
+        fs::write(&path, bytes).expect("write temporary file");
+        paths.push(path);
+    }
+
+    (dir, paths)
+}
