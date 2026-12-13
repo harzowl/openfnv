@@ -11,6 +11,15 @@ pub enum RecordKind {
     /// A static collection: parts and their placements.
     StaticCollection,
 
+    /// A weather record.
+    Weather,
+
+    /// A climate record.
+    Climate,
+
+    /// A game global.
+    Global,
+
     /// A worldspace.
     Worldspace,
 
@@ -40,6 +49,9 @@ impl RecordKind {
         match signature {
             STAT | MSTT => Some(Self::Static),
             SCOL => Some(Self::StaticCollection),
+            WTHR => Some(Self::Weather),
+            CLMT => Some(Self::Climate),
+            GLOB => Some(Self::Global),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -56,6 +68,9 @@ impl RecordKind {
         match self {
             Self::Static => Some(STAT),
             Self::StaticCollection => Some(SCOL),
+            Self::Weather => Some(WTHR),
+            Self::Climate => Some(CLMT),
+            Self::Global => Some(GLOB),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
@@ -78,6 +93,15 @@ const MSTT: Signature = Signature::new(*b"MSTT");
 
 /// The `WRLD` record signature.
 const WRLD: Signature = Signature::new(*b"WRLD");
+
+/// The weather record signature.
+const WTHR: Signature = Signature::new(*b"WTHR");
+
+/// The climate record signature.
+const CLMT: Signature = Signature::new(*b"CLMT");
+
+/// The game-global record signature.
+const GLOB: Signature = Signature::new(*b"GLOB");
 
 /// The `CELL` record signature.
 const CELL: Signature = Signature::new(*b"CELL");
@@ -117,6 +141,18 @@ pub(crate) const MODL: Signature = Signature::new(*b"MODL");
 
 /// The static-collection part base-form subrecord.
 pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
+
+/// The weather colour group subrecord.
+pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
+
+/// The climate weather-list subrecord.
+pub(crate) const WLST: Signature = Signature::new(*b"WLST");
+
+/// The worldspace climate subrecord.
+pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
+
+/// The game-global value subrecord.
+pub(crate) const FLTV: Signature = Signature::new(*b"FLTV");
 
 /// The landscape height field.
 pub(crate) const VHGT: Signature = Signature::new(*b"VHGT");

@@ -13,6 +13,7 @@ mod records;
 mod rotation;
 mod signature;
 mod textures;
+mod weather;
 
 #[cfg(test)]
 mod tests;
@@ -30,3 +31,4 @@ pub use records::{
 pub use rotation::Rotation;
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};
+pub use weather::{Climate, ClimateWeather, Global, Weather, WeatherColor, WeatherColors};
