@@ -184,6 +184,32 @@ fn look_wraps_yaw() {
 }
 
 #[test]
+fn static_hulls_block_the_character() {
+    let mut session = settled_session();
+    let start = session.pose().expect("pose");
+    let [x, y, z] = start.position;
+    let hull = [
+        [x - 200.0, y + 80.0, z - 50.0],
+        [x + 200.0, y + 80.0, z - 50.0],
+        [x + 200.0, y + 80.0, z + 100.0],
+        [x - 200.0, y + 80.0, z + 100.0],
+        [x - 200.0, y + 120.0, z - 50.0],
+        [x + 200.0, y + 120.0, z - 50.0],
+        [x + 200.0, y + 120.0, z + 100.0],
+        [x - 200.0, y + 120.0, z + 100.0],
+    ];
+
+    assert!(session.add_static_hull(&hull));
+
+    walk(&mut session, 60);
+
+    let end = session.pose().expect("pose");
+    let moved = end.position[1] - start.position[1];
+
+    assert!((20.0..120.0).contains(&moved), "{moved}");
+}
+
+#[test]
 fn session_saves_and_restores_the_pose() {
     let (mut session, directory) = session_with_directory();
     let path = directory.path().join("debug.sav");

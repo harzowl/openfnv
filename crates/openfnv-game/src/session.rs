@@ -137,6 +137,13 @@ impl Session {
         }
     }
 
+    /// Adds one world-space convex hull as static collision.
+    ///
+    /// Returns whether Rapier accepted the hull.
+    pub fn add_static_hull(&mut self, vertices: &[[f32; 3]]) -> bool {
+        self.physics.add_static_convex_hull(vertices).is_some()
+    }
+
     /// Returns the current cell and pose.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
