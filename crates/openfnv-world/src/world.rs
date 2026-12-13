@@ -17,7 +17,7 @@ use crate::reference::{Reference, ReferenceHandle};
 /// Exterior cells loaded on each side of the player cell.
 ///
 /// The retail `uGridsToLoad` default of 5 gives a 5 by 5 window.
-// TODO(#209): stream the window and read uGridsToLoad from the INI.
+// TODO(#211): read uGridsToLoad from the retail INI.
 pub const DEFAULT_CELL_RADIUS: i32 = 2;
 
 /// The runtime world.
@@ -100,6 +100,16 @@ impl World {
     /// Iterates form headers in insertion order.
     pub fn forms(&self) -> impl Iterator<Item = (FormHandle, &Form)> {
         self.forms.iter()
+    }
+
+    /// Returns the cell at one exterior grid coordinate.
+    #[must_use]
+    pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
+        self.cells.iter().find_map(|(handle, cell)| {
+            let grid = cell.grid()?;
+
+            (cell.worldspace() == Some(worldspace) && grid.x == x && grid.y == y).then_some(handle)
+        })
     }
 
     /// Returns the center cell and its exterior neighbours within a radius.
