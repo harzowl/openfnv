@@ -9,7 +9,7 @@ The original is a 32-bit Direct3D 9 game for Windows. OpenFNV targets 64-bit Lin
 
 ## Decision
 
-- Current targets: Linux x86_64 with Vulkan 1.3, and Windows 10 22H2 or later with DX12. macOS is planned; it is not a supported target until it is tested and added to this ADR. Windows XP, Vista and 7 are out of scope.
+- Current targets: Linux x86_64 with Vulkan 1.3, and Windows 10 22H2 or later with DX12 or Vulkan. macOS is planned; it is not a supported target until it is tested and added to this ADR. Windows XP, Vista and 7 are out of scope.
 - Provisional performance tiers, until measured on a release build:
   - minimum: 4 cores, 8 GB RAM, 2 GB VRAM, 1080p at 30 fps
   - reference: 6 cores, 16 GB RAM, 6 GB VRAM, 1080p at 60 fps
