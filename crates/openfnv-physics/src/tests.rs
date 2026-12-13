@@ -2,7 +2,10 @@
 
 use openfnv_data::HeightGrid;
 
-use crate::{BodyHandle, CollisionFilter, GroupFilter, PhysicsClock, PhysicsWorld};
+use crate::{
+    BodyHandle, Character, CharacterConfig, CollisionFilter, GroupFilter, PhysicsClock,
+    PhysicsWorld,
+};
 
 fn filter(raw: u32) -> CollisionFilter {
     CollisionFilter::from_raw(raw)
@@ -159,4 +162,77 @@ fn drops_a_box_onto_terrain() {
     let position = settle(&mut world, body);
 
     assert!((position[2] - 0.5).abs() < 0.1, "{position:?}");
+}
+
+fn character_world() -> (PhysicsWorld, Character) {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+
+    world.add_static_box([0.0, 0.0, 0.0], [500.0, 500.0, 16.0]);
+
+    let character = world.add_character([0.0, 0.0, 200.0], CharacterConfig::default());
+
+    (world, character)
+}
+
+fn step_character(world: &mut PhysicsWorld, character: &mut Character, direction: [f32; 2]) {
+    world.move_character(character, direction, false, 1.0 / 60.0);
+    world.step(1.0 / 60.0);
+}
+
+fn settle_character(world: &mut PhysicsWorld, character: &mut Character) {
+    for _ in 0..180 {
+        step_character(world, character, [0.0, 0.0]);
+    }
+}
+
+#[test]
+fn character_lands_on_flat_ground() {
+    let (mut world, mut character) = character_world();
+
+    settle_character(&mut world, &mut character);
+
+    let state = world.move_character(&mut character, [0.0, 0.0], false, 1.0 / 60.0);
+
+    assert!(state.grounded);
+    assert!(
+        (state.position[2] - 64.0).abs() < 1.0,
+        "{:?}",
+        state.position
+    );
+    assert_eq!(world.character_position(&character), Some(state.position));
+}
+
+#[test]
+fn character_walks_and_jumps() {
+    let (mut world, mut character) = character_world();
+
+    settle_character(&mut world, &mut character);
+
+    let start = world.character_position(&character).expect("character");
+
+    for _ in 0..60 {
+        step_character(&mut world, &mut character, [0.0, 1.0]);
+    }
+
+    let walked = world.character_position(&character).expect("character");
+
+    assert!((walked[1] - start[1] - 180.0).abs() < 5.0, "{walked:?}");
+
+    world.move_character(&mut character, [0.0, 0.0], true, 1.0 / 60.0);
+    world.step(1.0 / 60.0);
+
+    let mut peak = world.character_position(&character).expect("character")[2];
+
+    for _ in 0..40 {
+        step_character(&mut world, &mut character, [0.0, 0.0]);
+        peak = peak.max(world.character_position(&character).expect("character")[2]);
+    }
+
+    assert!(peak > walked[2] + 10.0, "{peak} vs {walked:?}");
+
+    settle_character(&mut world, &mut character);
+
+    let landed = world.character_position(&character).expect("character");
+
+    assert!((landed[2] - 64.0).abs() < 1.0, "{landed:?}");
 }

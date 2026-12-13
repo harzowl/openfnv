@@ -5,6 +5,7 @@
 //! Rapier is behind project types; the world, game and host crates never see
 //! Rapier handles.
 
+mod character;
 mod clock;
 mod filter;
 mod terrain;
@@ -13,6 +14,7 @@ mod world;
 #[cfg(test)]
 mod tests;
 
+pub use character::{Character, CharacterConfig, CharacterState};
 pub use clock::{PhysicsClock, StepPlan};
 pub use filter::{CollisionFilter, GroupFilter};
 pub use terrain::terrain_collider;

@@ -1,0 +1,189 @@
+//! A kinematic capsule on Rapier's move-and-slide controller.
+
+use rapier3d::control::{CharacterLength, KinematicCharacterController};
+use rapier3d::prelude::*;
+
+use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
+
+/// Character tuning in game units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharacterConfig {
+    /// Capsule radius.
+    pub radius: f32,
+
+    /// Half height of the capsule's cylinder section.
+    pub half_height: f32,
+
+    /// Eye offset above the capsule centre.
+    pub eye_height: f32,
+
+    /// Horizontal speed.
+    pub walk_speed: f32,
+
+    /// Upward speed applied on a jump.
+    pub jump_speed: f32,
+
+    /// Downward acceleration.
+    pub gravity: f32,
+}
+
+impl Default for CharacterConfig {
+    fn default() -> Self {
+        Self {
+            radius: 16.0,
+            half_height: 32.0,
+            eye_height: 32.0,
+            walk_speed: 180.0,
+            jump_speed: 220.0,
+            gravity: -800.0,
+        }
+    }
+}
+
+/// A kinematic character capsule.
+pub struct Character {
+    /// Body handle.
+    body: RigidBodyHandle,
+
+    /// Collider handle.
+    collider: ColliderHandle,
+
+    /// The query shape.
+    shape: Capsule,
+
+    /// Move-and-slide controller.
+    controller: KinematicCharacterController,
+
+    /// Tuning values.
+    config: CharacterConfig,
+
+    /// Current upward velocity.
+    vertical_velocity: f32,
+
+    /// Whether the last move touched the ground.
+    grounded: bool,
+}
+
+/// The result of one character move.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharacterState {
+    /// Capsule centre in game coordinates.
+    pub position: [f32; 3],
+
+    /// Whether the character touched the ground.
+    pub grounded: bool,
+
+    /// Current upward velocity.
+    pub vertical_velocity: f32,
+}
+
+impl PhysicsWorld {
+    /// Adds a kinematic capsule centred at a game-space position.
+    #[must_use]
+    pub fn add_character(&mut self, position: [f32; 3], config: CharacterConfig) -> Character {
+        let body = self.bodies.insert(
+            RigidBodyBuilder::kinematic_position_based()
+                .translation(to_rapier_point(position))
+                .build(),
+        );
+        let collider = self.colliders.insert_with_parent(
+            ColliderBuilder::capsule_y(config.half_height, config.radius).build(),
+            body,
+            &mut self.bodies,
+        );
+        let controller = KinematicCharacterController {
+            offset: CharacterLength::Absolute(1.0),
+            snap_to_ground: None,
+            ..KinematicCharacterController::default()
+        };
+
+        Character {
+            body,
+            collider,
+            shape: Capsule::new_y(config.half_height, config.radius),
+            controller,
+            config,
+            vertical_velocity: 0.0,
+            grounded: false,
+        }
+    }
+
+    /// Moves a character and returns its new state.
+    ///
+    /// `direction` is a game-space horizontal wish direction in `(x, y)`;
+    /// `jump` requests a jump when the character is grounded.
+    pub fn move_character(
+        &mut self,
+        character: &mut Character,
+        direction: [f32; 2],
+        jump: bool,
+        dt: f32,
+    ) -> CharacterState {
+        if jump && character.grounded {
+            character.vertical_velocity = character.config.jump_speed;
+        }
+
+        character.vertical_velocity += character.config.gravity * dt;
+
+        let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
+        let (wish_x, wish_y) = if length > f32::EPSILON {
+            (
+                direction[0] / length * character.config.walk_speed,
+                direction[1] / length * character.config.walk_speed,
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        let desired = to_rapier_point([wish_x * dt, wish_y * dt, character.vertical_velocity * dt]);
+        let Some(body) = self.bodies.get(character.body) else {
+            return CharacterState {
+                position: from_rapier_point(Vec3::ZERO),
+                grounded: false,
+                vertical_velocity: character.vertical_velocity,
+            };
+        };
+        let position = body.translation();
+        let movement = {
+            let pipeline = self.broad_phase.as_query_pipeline(
+                self.narrow_phase.query_dispatcher(),
+                &self.bodies,
+                &self.colliders,
+                QueryFilter::default().exclude_collider(character.collider),
+            );
+
+            character.controller.move_shape(
+                dt,
+                &pipeline,
+                &character.shape,
+                &Pose::from_translation(position),
+                desired,
+                |_| {},
+            )
+        };
+        let target = position + movement.translation;
+
+        if let Some(body) = self.bodies.get_mut(character.body) {
+            body.set_next_kinematic_translation(target);
+        }
+
+        character.grounded = movement.grounded;
+
+        if character.grounded && character.vertical_velocity < 0.0 {
+            character.vertical_velocity = 0.0;
+        }
+
+        CharacterState {
+            position: from_rapier_point(target),
+            grounded: character.grounded,
+            vertical_velocity: character.vertical_velocity,
+        }
+    }
+
+    /// Returns a character's centre in game coordinates.
+    #[must_use]
+    pub fn character_position(&self, character: &Character) -> Option<[f32; 3]> {
+        let body = self.bodies.get(character.body)?;
+
+        Some(from_rapier_point(body.translation()))
+    }
+}
