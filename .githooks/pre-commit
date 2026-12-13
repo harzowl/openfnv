@@ -1,13 +1,12 @@
 #!/usr/bin/env sh
 set -eu
 
-cargo fmt --all -- --check
-
-if command -v cc >/dev/null 2>&1; then
-    cargo run --quiet --package xtask -- check
-elif command -v nix >/dev/null 2>&1; then
-    nix --extra-experimental-features 'nix-command flakes' develop --command cargo run --quiet --package xtask -- check
-else
-    echo "pre-commit: no C toolchain; install one or use the Nix dev shell" >&2
-    exit 1
+# Run under the pinned toolchain when Nix is available and the dev shell is not
+# already active. The flake's Rust version is the one CI uses.
+if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1; then
+    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
 fi
+
+cargo fmt --all -- --check
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet
+cargo run --quiet --package xtask -- check
