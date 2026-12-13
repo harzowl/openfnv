@@ -13,6 +13,7 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 
 - `add_form` rejects a duplicate FormID; the plugin loader resolves overrides before it reaches the world.
 - `cell_in_grid` finds an exterior cell by worldspace and grid coordinate.
+- `references_in_window` selects references by world position, so the worldspace persistent cell's map-wide references are filtered to the loaded window.
 - `cells_around` returns the center cell and its exterior neighbours within a grid radius, in arena order. Interior cells return only themselves.
 - `set_static` and `set_worldspace` require the matching record kind.
 - `add_cell` stores a new cell and rejects a duplicate cell form.

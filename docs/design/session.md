@@ -19,9 +19,9 @@ The order matters: the character move reads the colliders from the previous step
 
 ## Input
 
-`Input` carries forward, right, jump and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
+`Input` carries forward, right, jump, use and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
 
-The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
+The use request activates the nearest load door within reach. The session resolves `XTEL` to the linked reference, switches to the destination cell, teleports the capsule and sets the rotation so the player faces into the destination. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain. The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
 
 ## Save and load
 
