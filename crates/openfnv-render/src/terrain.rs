@@ -1,7 +1,9 @@
 //! Landscape quadrant meshes.
 
 use openfnv_core::FormId;
-use openfnv_data::{CELL_SIZE, HeightGrid, Landscape, NormalGrid, Quadrant, SAMPLE_SPACING};
+use openfnv_data::{
+    CELL_SIZE, ColorGrid, HeightGrid, Landscape, NormalGrid, Quadrant, SAMPLE_SPACING,
+};
 
 use crate::vertex::Vertex;
 
@@ -49,6 +51,7 @@ pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Te
             build_quadrant(
                 heights,
                 landscape.normals.as_ref(),
+                landscape.colors.as_ref(),
                 origin,
                 quadrant,
                 base_texture,
@@ -61,6 +64,7 @@ pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Te
 fn build_quadrant(
     heights: &HeightGrid,
     normals: Option<&NormalGrid>,
+    colors: Option<&ColorGrid>,
     origin: [f32; 3],
     quadrant: Quadrant,
     base_texture: Option<FormId>,
@@ -76,6 +80,16 @@ fn build_quadrant(
             let normal = normals
                 .and_then(|grid| grid.normal(cell_column, cell_row))
                 .unwrap_or([0.0, 0.0, 1.0]);
+            let color = colors
+                .and_then(|grid| grid.color(cell_column, cell_row))
+                .map_or([1.0; 4], |value| {
+                    [
+                        f32::from(value[0]) / 255.0,
+                        f32::from(value[1]) / 255.0,
+                        f32::from(value[2]) / 255.0,
+                        f32::from(value[3]) / 255.0,
+                    ]
+                });
 
             vertices.push(Vertex {
                 position: [
@@ -88,6 +102,7 @@ fn build_quadrant(
                     column as f32 / QUADRANT_QUADS as f32,
                     row as f32 / QUADRANT_QUADS as f32,
                 ],
+                color,
             });
         }
     }

@@ -36,16 +36,19 @@ fn renders_a_lit_triangle() {
             position: [-2.0, -2.0, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [0.0, 0.0],
+            color: [1.0; 4],
         },
         Vertex {
             position: [2.0, -2.0, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [1.0, 0.0],
+            color: [1.0; 4],
         },
         Vertex {
             position: [0.0, 2.0, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [0.5, 1.0],
+            color: [1.0; 4],
         },
     ];
     let mesh = GpuMesh::from_parts(gpu.device(), &vertices, &[0, 1, 2]).expect("mesh");
