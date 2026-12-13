@@ -65,11 +65,14 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Before committing, run `git diff --cached --stat`. If the staged paths span unrelated crates or concerns, unstage everything and split until each staged group answers one question.
 - When a change needs several layers, stack the commits in dependency order: formats and data, world, loader, host crate, tests, docs, ledger. Each layer lands buildable.
 - A data-to-frame change therefore looks like: `feat(data): decode X`, `feat(world): store X`, `feat(loader): load X`, `feat(render): draw X`, `test(render): exercise X on retail data`, `docs: describe X`, `chore(parity): mark X`. Seven small commits, not one large one.
-- A warning or error is fixed or tracked. "Pre-existing" is not a reason to ignore it.
+- A warning or error is fixed or tracked in a GitHub issue. "Pre-existing" is not a reason to ignore it.
+- If a check fails and you believe the cause predates the change, open an issue with the command, the full output and the commit you saw it on, then link it from the change. Do not suppress it or bypass the hook.
 
-## CI
+## CI and hooks
 
-- A maintainer-authored pull request skips CI by default. The pre-commit hook is the gate: it formats, builds the docs and runs `xtask check`. Run clippy and the tests for the crates the change touches before merging, and note the result in the pull request.
+- A maintainer-authored pull request skips CI by default. The pre-commit hook runs the fast gate and the pre-push hook runs `tools/check.sh`, which matches the workflows. Do not merge until that check passes.
+- A commit or push is valid only if the hooks actually ran. Never make a hook not run, or return success without running its checks. That includes `git commit -n`/`--no-verify`, `git push --no-verify`, skip variables such as `SKIP` or `SKIP_CHECK`, `[skip ci]`/`[ci skip]`, a changed `core.hooksPath`, deleting a hook, or editing one into a no-op.
+- If a hook fails, fix the cause. If the hook itself is wrong, change the hook in its own commit and explain why.
 - Do not add `ci:run` unless the maintainer asks for the hosted check.
 - Do not try to skip CI on an outside pull request; it always runs.
 
