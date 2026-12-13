@@ -6,6 +6,7 @@
 //! string table, groups, block extents and footer roots. Typed block bodies
 //! and the scene graph come later.
 
+mod collision;
 mod cursor;
 mod error;
 mod geometry;
@@ -22,6 +23,7 @@ mod shape;
 #[cfg(test)]
 mod tests;
 
+pub use collision::{CollisionBody, CollisionObject, CollisionShape, RigidBody};
 pub use error::{NifError, Result};
 pub use geometry::GeometryData;
 pub use materials::{MaterialProperty, Shader, TextureSet};

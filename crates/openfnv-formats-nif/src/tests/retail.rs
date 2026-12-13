@@ -105,3 +105,29 @@ fn parses_retail_materials() {
     assert_eq!(material.glossiness, 60.0);
     assert_eq!(material.alpha, 1.0);
 }
+
+#[test]
+fn parses_the_ammo_collision_hull() {
+    let Some(nif) = retail_mesh() else {
+        return;
+    };
+    let bodies = nif.collision_bodies().expect("collision bodies");
+
+    assert_eq!(bodies.len(), 1);
+
+    let body = &bodies[0];
+
+    assert_eq!(body.body, 4);
+    assert_eq!(body.target, Some(0));
+
+    let vertices = match &body.shape {
+        crate::CollisionShape::ConvexHull { vertices } => vertices,
+    };
+
+    assert_eq!(vertices.len(), 8);
+    assert!(
+        vertices
+            .iter()
+            .all(|vertex| vertex.iter().all(|value| value.abs() < 100.0))
+    );
+}
