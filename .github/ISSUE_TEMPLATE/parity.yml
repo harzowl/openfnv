@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this for work that closes the gap with the original game. New ideas that go beyond it go in the enhancement form. Do not attach game files, captures, saves or decompiled output.
+        Use this for work that closes the gap with the original game. New ideas that go beyond it go in the enhancement form.
   - type: textarea
     id: feature
     attributes:
@@ -18,7 +18,7 @@ body:
     id: original
     attributes:
       label: How does the original game handle it?
-      description: Describe the behaviour, inputs, outputs and edge cases. State the source: retail observation, public documentation, or a reference reading that still needs confirmation.
+      description: Describe the behaviour, inputs, outputs, and edge cases you know about. No game files.
     validations:
       required: true
   - type: textarea
@@ -60,19 +60,10 @@ body:
       description: Base game, official DLC, or mod setup. Do not attach game files.
     validations:
       required: true
-  - type: textarea
-    id: evidence
-    attributes:
-      label: Evidence
-      description: The test, capture or public source that establishes the original behaviour. Do not paste captures.
-    validations:
-      required: true
   - type: checkboxes
     id: checks
     attributes:
       label: Before submitting
       options:
         - label: I searched existing issues.
-          required: true
-        - label: This report contains no game files, captures or decompiled output.
           required: true
