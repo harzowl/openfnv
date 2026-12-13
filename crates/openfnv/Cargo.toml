@@ -11,6 +11,7 @@ openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
 openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
+openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }

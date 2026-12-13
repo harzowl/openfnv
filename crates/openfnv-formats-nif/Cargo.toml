@@ -1,0 +1,17 @@
+[package]
+name = "openfnv-formats-nif"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
+
+[lints]
+workspace = true

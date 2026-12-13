@@ -103,6 +103,7 @@ dependencies = [
  "openfnv-formats-bsa",
  "openfnv-formats-dds",
  "openfnv-formats-esm",
+ "openfnv-formats-nif",
  "openfnv-loader",
  "openfnv-world",
 ]
@@ -148,6 +149,15 @@ dependencies = [
  "openfnv-core",
  "openfnv-test-support",
  "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "openfnv-formats-nif"
+version = "0.1.0"
+dependencies = [
+ "openfnv-formats-bsa",
+ "openfnv-test-support",
  "thiserror",
 ]
 

@@ -27,4 +27,7 @@ pub mod formats {
 
     /// DDS textures.
     pub use openfnv_formats_dds as dds;
+
+    /// NIF meshes.
+    pub use openfnv_formats_nif as nif;
 }

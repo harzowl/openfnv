@@ -1,0 +1,17 @@
+#![deny(unsafe_code)]
+
+//! Reader for the Gamebryo NIF container used by Fallout: New Vegas.
+//!
+//! The first slice parses the header, block type names, per-block index,
+//! string table, groups, block extents and footer roots. Typed block bodies
+//! and the scene graph come later.
+
+mod cursor;
+mod error;
+mod nif;
+
+#[cfg(test)]
+mod tests;
+
+pub use error::{NifError, Result};
+pub use nif::{Block, Nif};
