@@ -1,0 +1,20 @@
+[meta]
+total = 68657
+units = 2989
+unique_units = 2979
+duplicate_addresses = 10
+
+[scopes]
+game = 22001
+middleware = 11086
+generated = 21936
+staging = 13302
+unmapped = 332
+
+[statuses]
+not-started = 33087
+implemented = 0
+verified = 0
+replacement = 0
+excluded = 21936
+triage = 13634

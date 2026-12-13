@@ -1,0 +1,21 @@
+[reference]
+repository = "momusdigital/fnv_decomp"
+commit = "091be58e3187654bc499bb8827dd26da43e92f06"
+game = "1.4.0.525"
+steam_app = 22380
+manifest = "build/units.json"
+manifest_sha256 = "2480b5f982db573f3385413d001a9c060836254dfeb84636dbc254db5225fcac"
+
+[manifest]
+units = 2989
+unique_units = 2979
+function_rows = 68667
+unique_functions = 68657
+duplicate_addresses = 10
+bytes = 11458056
+eh_tails = 1954
+eh_tail_bytes = 138526
+
+[dlc]
+executable_units = 0
+note = "Official add-ons are plugins and archives. They add no executable units; tracked by the DLC tickets."
