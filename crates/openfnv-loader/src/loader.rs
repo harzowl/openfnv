@@ -1,7 +1,9 @@
 //! Walks plugin records into the runtime world.
 
 use openfnv_core::FormId;
-use openfnv_data::{Cell, DataError, Landscape, RecordKind, Reference, Static, Worldspace};
+use openfnv_data::{
+    Cell, DataError, LandTexture, Landscape, RecordKind, Reference, Static, TextureSet, Worldspace,
+};
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, World};
 
@@ -153,8 +155,34 @@ impl Loader {
 
                     return Ok(());
                 };
+                let data = Self::resolve_landscape(plugin, load_order, data)?;
                 world.set_landscape(cell, data)?;
                 stats.landscapes += 1;
+            }
+            RecordKind::LandTexture => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = LandTexture::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                let data = LandTexture {
+                    texture_set: data
+                        .texture_set
+                        .map(|id| Self::resolve(plugin, load_order, id))
+                        .transpose()?,
+                    ..data
+                };
+                world.set_land_texture(form, data)?;
+            }
+            RecordKind::TextureSet => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = TextureSet::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_texture_set(form, data)?;
             }
             RecordKind::Reference => {}
             RecordKind::Other => {}
@@ -205,6 +233,23 @@ impl Loader {
         stats.references += 1;
 
         Ok(())
+    }
+
+    /// Resolves the texture FormIDs inside one landscape.
+    fn resolve_landscape(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        mut data: Landscape,
+    ) -> Result<Landscape> {
+        for layer in &mut data.base_layers {
+            layer.texture = Self::resolve(plugin, load_order, layer.texture)?;
+        }
+
+        for layer in &mut data.alpha_layers {
+            layer.texture = Self::resolve(plugin, load_order, layer.texture)?;
+        }
+
+        Ok(data)
     }
 
     /// Returns the cell that owns a child record.

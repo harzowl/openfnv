@@ -23,6 +23,24 @@ pub fn texture_format(format: PixelFormat) -> Option<wgpu::TextureFormat> {
     }
 }
 
+/// Returns the mip levels that can be uploaded.
+///
+/// Compressed mips smaller than one four-by-four block or not block aligned
+/// are dropped; their stored texels cannot be copied with a block-aligned
+/// extent.
+fn usable_levels(dds: &Dds, format: wgpu::TextureFormat) -> Vec<(u32, MipLevel)> {
+    let compressed = needs_bc(format);
+
+    dds.levels()
+        .iter()
+        .enumerate()
+        .take_while(|(_, mip)| {
+            !compressed || (mip.width % BLOCK_EDGE == 0 && mip.height % BLOCK_EDGE == 0)
+        })
+        .map(|(level, mip)| (level as u32, *mip))
+        .collect()
+}
+
 /// Returns whether a wgpu format requires BC texture support.
 const fn needs_bc(format: wgpu::TextureFormat) -> bool {
     matches!(
@@ -66,6 +84,7 @@ impl GpuTexture {
             return None;
         }
 
+        let levels = usable_levels(dds, format);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("dds texture"),
             size: wgpu::Extent3d {
@@ -73,7 +92,7 @@ impl GpuTexture {
                 height: dds.height(),
                 depth_or_array_layers: dds.depth(),
             },
-            mip_level_count: dds.mipmap_count(),
+            mip_level_count: levels.len() as u32,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
@@ -81,8 +100,8 @@ impl GpuTexture {
             view_formats: &[],
         });
 
-        for (level, mip) in dds.levels().iter().enumerate() {
-            write_mip(queue, &texture, dds, *mip, level as u32, format);
+        for (level, mip) in levels {
+            write_mip(queue, &texture, dds, mip, level, format);
         }
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());

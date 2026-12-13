@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    Cell as CellData, Landscape, RecordKind, Reference as ReferenceData, Static, Worldspace,
+    Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData, Static,
+    TextureSet, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle};
@@ -26,6 +27,12 @@ pub struct World {
 
     /// Worldspace components.
     worldspaces: HashMap<FormHandle, Worldspace>,
+
+    /// Landscape texture components.
+    land_textures: HashMap<FormHandle, LandTexture>,
+
+    /// Texture set components.
+    texture_sets: HashMap<FormHandle, TextureSet>,
 
     /// Cells.
     cells: Arena<Cell>,
@@ -102,6 +109,34 @@ impl World {
     #[must_use]
     pub fn worldspace_data(&self, form: FormHandle) -> Option<&Worldspace> {
         self.worldspaces.get(&form)
+    }
+
+    /// Sets a landscape texture component.
+    pub fn set_land_texture(&mut self, form: FormHandle, value: LandTexture) -> Result<()> {
+        self.require_kind(form, RecordKind::LandTexture)?;
+        self.land_textures.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a landscape texture component.
+    #[must_use]
+    pub fn land_texture(&self, form: FormHandle) -> Option<&LandTexture> {
+        self.land_textures.get(&form)
+    }
+
+    /// Sets a texture set component.
+    pub fn set_texture_set(&mut self, form: FormHandle, value: TextureSet) -> Result<()> {
+        self.require_kind(form, RecordKind::TextureSet)?;
+        self.texture_sets.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a texture set component.
+    #[must_use]
+    pub fn texture_set(&self, form: FormHandle) -> Option<&TextureSet> {
+        self.texture_sets.get(&form)
     }
 
     /// Adds a cell and returns its handle.
