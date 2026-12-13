@@ -7,11 +7,12 @@ use std::path::Path;
 use crate::bytes::{read_file, signature, u16_le, u32_le};
 use crate::compression::record_data;
 use crate::error::{EsmError, Result};
-use crate::form_id::{FormId, LoadOrder, ResolvedFormId};
 use crate::group::{Group, GroupKind, GroupLabel};
 use crate::header::{HEADER_SIZE, PluginHeader, parse_header};
+use crate::load_order::LoadOrder;
 use crate::signature::{RecordFlags, Signature};
 use crate::subrecord::{Subrecord, Subrecords};
+use openfnv_core::{FormId, ResolvedFormId};
 
 /// Maximum group nesting.
 const MAX_GROUP_DEPTH: usize = 32;

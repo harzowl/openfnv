@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use openfnv_test_support::write_files;
 
-use crate::form_id::LoadOrder;
+use crate::load_order::LoadOrder;
 use crate::plugin::Plugin;
 use crate::plugin_set::PluginSet;
 use crate::synthetic::header;

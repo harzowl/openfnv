@@ -3,8 +3,9 @@
 use std::path::Path;
 
 use crate::error::{EsmError, Result};
-use crate::form_id::{FormId, LoadOrder, ResolvedFormId};
+use crate::load_order::LoadOrder;
 use crate::plugin::Plugin;
+use openfnv_core::{FormId, ResolvedFormId};
 
 /// A set of plugins opened together in load order.
 ///
