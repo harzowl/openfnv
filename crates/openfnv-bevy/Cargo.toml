@@ -1,0 +1,17 @@
+[package]
+name = "openfnv-bevy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+  "bevy_log",
+  "keyboard",
+] }
+openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
+
+[lints]
+workspace = true

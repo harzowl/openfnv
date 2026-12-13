@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/openfnv",
+  "crates/openfnv-bevy",
   "crates/openfnv-core",
   "crates/openfnv-data",
   "crates/openfnv-game",
