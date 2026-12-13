@@ -29,6 +29,8 @@ In the retail `FalloutNV.esm` the header record has data size 30, flags `0x1`, F
 
 The retail header is version 1.34, record count 542,016, next object ID `0xff17ba48`, author `ipely`, and no masters. The record count includes groups: the file has 465,016 records and 77,000 groups.
 
+A plugin whose `HEDR` version exceeds 1.34 is rejected. The engine reports that the file is a higher version than the executable can load and aborts the load.
+
 Flags interpreted by the reader:
 
 | Flag | Meaning |
@@ -52,6 +54,24 @@ let resolved = plugin.resolve(&order, FormId::from_raw(0x0000_0800))?;
 ```
 
 The original engine rewrites the FormID while reading the header. The reader keeps it file-local and resolves it through the explicit load order, which keeps the file bytes authoritative and makes a missing master an error instead of a silent remap.
+
+## Load order and plugin sets
+
+A FileID is only meaningful in a load order. The position of a plugin in that order is its compile index, and the high byte of a resolved FormID is that index.
+
+`PluginSet` opens several plugins in the order the caller supplies. It matches each plugin's `MAST` list against the loaded filenames case-insensitively and fails if a master is absent. It does not discover or sort plugins itself.
+
+```rust
+use openfnv::formats::esm::{FormId, PluginSet};
+
+let set = PluginSet::open(["FalloutNV.esm", "DeadMoney.esm"])?;
+let addon = set.plugin("DeadMoney.esm").expect("add-on");
+
+let master_owned = set.resolve("DeadMoney.esm", FormId::from_raw(0x0000_0800))?;
+let addon_owned = set.resolve("DeadMoney.esm", FormId::from_raw(0x0100_0800))?;
+```
+
+Object IDs from 1 through `0x7ff` are reserved. A record with such an object ID always belongs to the base plugin, whatever its stored high byte says, so the reader clears the high byte before resolving it.
 
 ## Groups
 
@@ -128,6 +148,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-- Synthetic plugins cover the retail header values, master lists, record and group indexing, nested groups, every group label layout, subrecords, `XXXX` extended sizes, compressed records, bad compressed sizes, load-order resolution and malformed containers.
-- The real-plugin test asserts the retail header, the record-plus-group count and a decompressed record. It runs only when `OPENFNV_GAME_DATA_DIR` points at a legally owned installation. No game data is committed.
+- Synthetic plugins cover the retail header values, the version gate, master lists, record and group indexing, nested groups, every group label layout, subrecords, `XXXX` extended sizes, compressed records, bad compressed sizes, load-order resolution, reserved object IDs, plugin-set linking, case-insensitive master names and malformed containers.
+- The real-plugin tests assert the retail header, the record-plus-group count, a decompressed record and a base-plus-add-on plugin set. They run only when `OPENFNV_GAME_DATA_DIR` points at a legally owned installation. No game data is committed.
 - The ignored real-data audit inflates every compressed record and records the one corrupt trailer.
