@@ -10,8 +10,7 @@ use openfnv_formats_nif::{Material, Nif, Scene};
 use openfnv_world::World;
 
 use crate::{
-    DrawCall, Gpu, GpuMesh, GpuTexture, PipelineKey, RenderMaterial, Vertex, place_scene,
-    terrain_meshes,
+    DrawCall, GpuMesh, GpuTexture, PipelineKey, RenderMaterial, Vertex, place_scene, terrain_meshes,
 };
 
 /// One cell's uploaded terrain and statics.
@@ -40,20 +39,26 @@ pub struct WorldScene {
 
 impl WorldScene {
     /// Builds a cell scene from the runtime world and the game archives.
-    pub fn build(gpu: &Gpu, world: &World, cell: FormId, assets: &AssetSource) -> Option<Self> {
+    pub fn build(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        world: &World,
+        cell: FormId,
+        assets: &AssetSource,
+    ) -> Option<Self> {
         let cell_handle = world.cell_by_id(cell)?;
         let landscape = world.landscape(cell_handle)?;
         let grid = world.cell(cell_handle).and_then(|cell| cell.grid())?;
-        let mut scene = Self::new(gpu);
+        let mut scene = Self::new(device, queue);
         let terrain = terrain_meshes(landscape, grid.x, grid.y);
 
         for mesh in &terrain {
-            let Some(uploaded) = gpu.upload_terrain(mesh) else {
+            let Some(uploaded) = GpuMesh::from_parts(device, &mesh.vertices, &mesh.indices) else {
                 continue;
             };
             let texture = mesh
                 .base_texture
-                .and_then(|texture| terrain_texture(gpu, world, assets, texture));
+                .and_then(|texture| terrain_texture(device, queue, world, assets, texture));
             let index = match texture {
                 Some(texture) => {
                     scene.textured += 1;
@@ -68,7 +73,7 @@ impl WorldScene {
             scene.terrain += 1;
         }
 
-        let statics = build_statics(gpu, world, assets, cell_handle);
+        let statics = build_statics(device, queue, world, assets, cell_handle);
         let Statics {
             meshes,
             texture_for,
@@ -113,11 +118,11 @@ impl WorldScene {
     }
 
     /// Creates a scene with the white fallback texture.
-    fn new(gpu: &Gpu) -> Self {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         Self {
             meshes: Vec::new(),
             keys: Vec::new(),
-            textures: vec![white_texture(gpu)],
+            textures: vec![white_texture(device, queue)],
             texture_for: Vec::new(),
             terrain: 0,
             textured: 0,
@@ -140,7 +145,8 @@ fn default_key() -> PipelineKey {
 
 /// Resolves a landscape texture through its texture set.
 fn terrain_texture(
-    gpu: &Gpu,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
     world: &World,
     assets: &AssetSource,
     texture: FormId,
@@ -152,7 +158,7 @@ fn terrain_texture(
     let bytes = assets.read_texture(set.diffuse.as_deref()?)?;
     let dds = Dds::from_bytes(bytes).ok()?;
 
-    gpu.upload_texture(&dds)
+    GpuTexture::upload(device, queue, &dds)
 }
 
 /// Statics uploaded before their textures are merged into the scene.
@@ -181,12 +187,12 @@ struct Statics {
 
 impl Statics {
     /// Creates the static list with a white fallback.
-    fn new(gpu: &Gpu) -> Self {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         Self {
             meshes: Vec::new(),
             texture_for: Vec::new(),
             keys: Vec::new(),
-            textures: vec![white_texture(gpu)],
+            textures: vec![white_texture(device, queue)],
             texture_indices: HashMap::new(),
             textured: 0,
             skipped: 0,
@@ -194,7 +200,13 @@ impl Statics {
     }
 
     /// Returns the texture index for a NIF path, uploading the first time.
-    fn texture(&mut self, gpu: &Gpu, assets: &AssetSource, path: Option<&str>) -> usize {
+    fn texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        assets: &AssetSource,
+        path: Option<&str>,
+    ) -> usize {
         let Some(path) = path else {
             return 0;
         };
@@ -206,7 +218,7 @@ impl Statics {
         let index = assets
             .read_archive_path(path)
             .and_then(|bytes| Dds::from_bytes(bytes).ok())
-            .and_then(|dds| gpu.upload_texture(&dds))
+            .and_then(|dds| GpuTexture::upload(device, queue, &dds))
             .map(|texture| {
                 self.textures.push(texture);
 
@@ -221,12 +233,13 @@ impl Statics {
 
 /// Builds the placed static references of one cell.
 fn build_statics(
-    gpu: &Gpu,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
     world: &World,
     assets: &AssetSource,
     cell: openfnv_world::CellHandle,
 ) -> Statics {
-    let mut result = Statics::new(gpu);
+    let mut result = Statics::new(device, queue);
     let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
     let Some(cell) = world.cell(cell) else {
         return result;
@@ -237,7 +250,15 @@ fn build_statics(
             continue;
         };
 
-        add_reference(gpu, world, assets, reference, &mut scenes, &mut result);
+        add_reference(
+            device,
+            queue,
+            world,
+            assets,
+            reference,
+            &mut scenes,
+            &mut result,
+        );
     }
 
     result
@@ -245,7 +266,8 @@ fn build_statics(
 
 /// Places one reference's model into the static list.
 fn add_reference(
-    gpu: &Gpu,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
     world: &World,
     assets: &AssetSource,
     reference: &openfnv_world::Reference,
@@ -283,7 +305,7 @@ fn add_reference(
             .as_ref()
             .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
             .map(String::as_str);
-        let texture = result.texture(gpu, assets, path);
+        let texture = result.texture(device, queue, assets, path);
 
         if texture != 0 {
             result.textured += 1;
@@ -291,7 +313,7 @@ fn add_reference(
 
         let vertices = Vertex::from_mesh(&placed);
 
-        if let Some(mesh) = GpuMesh::from_parts(gpu.device(), &vertices, &placed.geometry.indices) {
+        if let Some(mesh) = GpuMesh::from_parts(device, &vertices, &placed.geometry.indices) {
             result.meshes.push(mesh);
             result.texture_for.push(texture);
             result.keys.push(key);
@@ -307,9 +329,8 @@ fn load_scene(assets: &AssetSource, model: &str) -> Option<Scene> {
 }
 
 /// Uploads the one-pixel white fallback texture.
-fn white_texture(gpu: &Gpu) -> GpuTexture {
-    gpu.upload_texture(&white_dds())
-        .expect("white fallback texture")
+fn white_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
+    GpuTexture::upload(device, queue, &white_dds()).expect("white fallback texture")
 }
 
 /// Returns a one-pixel white DDS payload.
