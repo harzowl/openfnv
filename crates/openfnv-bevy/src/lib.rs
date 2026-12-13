@@ -6,8 +6,12 @@
 //! step, so a headless test and the app run the same order.
 
 mod input;
+mod plugin;
+mod session;
 
 #[cfg(test)]
 mod tests;
 
 pub use input::map_input;
+pub use plugin::OpenFnvSessionPlugin;
+pub use session::SessionHost;

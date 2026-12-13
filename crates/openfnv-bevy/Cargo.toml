@@ -11,7 +11,14 @@ bevy = { version = "0.20.1", default-features = false, features = [
   "bevy_log",
   "keyboard",
 ] }
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
+openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
+openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
+tempfile.workspace = true

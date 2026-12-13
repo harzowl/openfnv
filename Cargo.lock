@@ -2082,7 +2082,12 @@ name = "openfnv-bevy"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-formats-esm",
  "openfnv-game",
+ "openfnv-world",
+ "tempfile",
 ]
 
 [[package]]
