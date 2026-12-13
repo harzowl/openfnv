@@ -1,7 +1,7 @@
 //! Group lookup and retail loading tests.
 
 use openfnv_core::FormId;
-use openfnv_data::RecordKind;
+use openfnv_data::{ClimateWeather, RecordKind};
 use openfnv_formats_esm::{Group, GroupKind, GroupLabel, PluginSet};
 use openfnv_world::World;
 
@@ -166,4 +166,45 @@ fn loads_static_collections_with_parts() {
     let part_form = world.form(part.base).expect("part form");
 
     assert!(world.static_data(part_form).is_some());
+}
+
+fn weather_name<'a>(world: &'a World, entry: &ClimateWeather) -> Option<&'a str> {
+    world
+        .form(entry.weather)
+        .and_then(|form| world.weather_data(form))
+        .and_then(|weather| weather.editor_id.as_deref())
+}
+
+#[test]
+fn resolves_the_wasteland_weather() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+    let worldspace = world
+        .form(id(0x000d_a726))
+        .and_then(|form| world.worldspace_data(form))
+        .expect("WastelandNV");
+    let climate_form = world
+        .form(worldspace.climate.expect("climate"))
+        .expect("climate form");
+    let climate = world.climate_data(climate_form).expect("climate");
+
+    assert_eq!(climate.editor_id.as_deref(), Some("NVDefaultClimate"));
+
+    let night = climate
+        .weathers
+        .iter()
+        .find(|entry| weather_name(&world, entry) == Some("NVWastelandClearNight"))
+        .expect("night weather");
+    let night_global = world
+        .form(night.global.expect("night global"))
+        .and_then(|form| world.global_data(form))
+        .expect("global");
+    assert_eq!(night_global.value, 0.0);
+
+    let clear = world.active_weather(climate_form).expect("active weather");
+    assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
+    assert_eq!(clear.sky_upper.day().to_array(), [50, 71, 135, 0]);
+    assert_eq!(clear.horizon.day().to_array(), [221, 233, 236, 0]);
+    assert_eq!(clear.fog.day().to_array(), [150, 168, 190, 0]);
 }

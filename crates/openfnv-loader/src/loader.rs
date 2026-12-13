@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, DataError, LandTexture, Landscape, RecordKind, Reference, Static, StaticCollection,
-    TextureSet, Worldspace,
+    Cell, Climate, DataError, Global, LandTexture, Landscape, RecordKind, Reference, Static,
+    StaticCollection, TextureSet, Weather, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -128,12 +128,53 @@ impl Loader {
             }
             RecordKind::Worldspace => {
                 let subrecords = plugin.subrecords(info)?;
-                let data = Worldspace::decode(
+                let mut data = Worldspace::decode(
                     subrecords
                         .iter()
                         .map(|item| (item.signature(), item.data())),
                 )?;
+
+                if let Some(climate) = data.climate {
+                    data.climate = Some(Self::resolve(plugin, load_order, climate)?);
+                }
+
                 world.set_worldspace(form, data)?;
+            }
+            RecordKind::Weather => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = Weather::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_weather(form, data)?;
+            }
+            RecordKind::Climate => {
+                let subrecords = plugin.subrecords(info)?;
+                let mut data = Climate::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+
+                for entry in &mut data.weathers {
+                    entry.weather = Self::resolve(plugin, load_order, entry.weather)?;
+                    entry.global = entry
+                        .global
+                        .map(|global| Self::resolve(plugin, load_order, global))
+                        .transpose()?;
+                }
+
+                world.set_climate(form, data)?;
+            }
+            RecordKind::Global => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = Global::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_global(form, data)?;
             }
             RecordKind::Cell => {
                 let subrecords = plugin.subrecords(info)?;
