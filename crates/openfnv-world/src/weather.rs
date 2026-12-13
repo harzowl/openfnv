@@ -49,6 +49,14 @@ impl World {
         self.globals.get(&form)
     }
 
+    /// Returns a game global by editor ID.
+    #[must_use]
+    pub fn global_by_editor_id(&self, editor_id: &str) -> Option<&Global> {
+        self.globals
+            .values()
+            .find(|global| global.editor_id.as_deref() == Some(editor_id))
+    }
+
     /// Returns the first climate weather with a positive weight.
     ///
     /// A weather entry's global replaces its static chance when present.
