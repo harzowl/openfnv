@@ -8,15 +8,18 @@ A `Session` owns the runtime `World`, the `PhysicsWorld`, the player `Character`
 
 ## Step order
 
-1. Advance the clock by the host delta. The clock clamps and returns zero to three fixed steps.
-2. For each step, map the input axes through the player yaw and move the capsule with the step quantum.
-3. Step physics with the same quantum.
+1. Apply the look delta to the player rotation. This runs on every host frame, including frames where the clock returns no fixed step.
+2. Advance the clock by the host delta. The clock clamps and returns zero to three fixed steps.
+3. For each step, map the input axes through the player yaw and move the capsule with the step quantum.
+4. Step physics with the same quantum.
 
 The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position.
 
 ## Input
 
-`Input` carries forward, right and jump. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
+`Input` carries forward, right, jump and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
+
+The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
 
 ## Save and load
 
