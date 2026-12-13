@@ -468,9 +468,13 @@ def check(args: argparse.Namespace) -> None:
             if not rust_path.exists():
                 fail(f"{address}: rust_path does not exist: {row['rust_path']}")
 
-            if "/" in row["test"] and row["test"].endswith(".rs"):
-                if not (root / row["test"]).exists():
-                    fail(f"{address}: test path does not exist: {row['test']}")
+            test_path = row["test"].split("::", 1)[0].split("#", 1)[0]
+            looks_like_path = "/" in test_path or test_path.endswith(
+                (".rs", ".json", ".toml", ".py")
+            )
+
+            if looks_like_path and not (root / test_path).exists():
+                fail(f"{address}: test path does not exist: {test_path}")
         else:
             if row["rust_path"] or row["test"]:
                 fail(f"{address}: {status} must not have a rust_path or test")

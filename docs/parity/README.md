@@ -39,6 +39,8 @@ The ledger is [`parity/ledger.tsv`](../../parity/ledger.tsv): one row per unique
 
 The first three run in CI. The last two run where a legal game installation and a capture store are available.
 
+Every covered function names its test in the ledger. Visual comparison is one tier; it is not a substitute for a behaviour test on a non-visual function. The rule is [ADR 0006](../adr/0006-per-function-parity-evidence.md).
+
 ## Current state
 
 The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2); the oracle harness is [issue #3](https://github.com/harzowl/openfnv/issues/3).
