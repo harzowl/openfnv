@@ -1,6 +1,7 @@
 //! Renderer state, upload and frame tests.
 
 mod frame;
+mod retail;
 
 use openfnv_formats_dds::{Dds, PixelFormat};
 use openfnv_formats_nif::{
