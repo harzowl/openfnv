@@ -19,6 +19,10 @@ This design follows [ADR 0011](../adr/0011-renderer-parity-contract.md). The ret
 | `scene` | Convert NIF meshes and world references into draw items |
 | `diagnostic` | Fixed-camera capture metadata and comparison records |
 
+## State layer
+
+`openfnv-render` first maps a NIF material to backend-neutral render state: shader model, blend factors, alpha test, depth test and write, cull mode and texture paths. It builds a pipeline key and splits a NIF scene into opaque and blended draw lists. Opaque draws keep scene order grouped by pipeline; blended draws sort back to front. The wgpu backend consumes this state.
+
 ## Pipeline key
 
 A pipeline is cached by:
