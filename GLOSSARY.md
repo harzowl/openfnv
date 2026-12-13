@@ -10,7 +10,7 @@
 - **Master** — a plugin listed by another plugin and loaded before it.
 - **DLC** — an official content plugin and its archives: Dead Money, Honest Hearts, Old World Blues, Lonesome Road, Gun Runners' Arsenal, Courier's Stash.
 - **Load order** — the order in which masters and plugins are read.
-- **FormID** — a 32-bit record identifier. The high byte is the load-order index; the low 24 bits are the object ID.
+- **FormID** — a 32-bit record identifier. The high byte is a `PluginId` (a master-list position in a file-local ID, or a load-order position once resolved); the low 24 bits are an `ObjectId`.
 - **Record** — a typed item in a plugin, such as `CELL` or `STAT`.
 - **Subrecord** — a typed field inside a record, such as `DATA` or `MODL`.
 - **Group** — a container of records or other groups inside a plugin.

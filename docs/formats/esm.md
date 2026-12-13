@@ -45,7 +45,7 @@ A localized plugin stores 32-bit string-table indices instead of inline strings.
 
 ## Records
 
-A record header uses the shared layout. The FormID in the file is file-local. Its high byte selects a position in the plugin's `MAST` list, or the plugin itself when it equals the master count. The `LoadOrder` type maps that position to the load-order index:
+A record header uses the shared layout. The FormID in the file is file-local. Its high byte selects a position in the plugin's `MAST` list, or the plugin itself when it equals the master count. The reader keeps the two halves as `PluginId` and `ObjectId`; `ObjectId` keeps only the low 24 bits. The `LoadOrder` type maps the high byte to the load-order index:
 
 ```rust
 use openfnv::formats::esm::{FormId, LoadOrder, Plugin};
@@ -53,6 +53,8 @@ use openfnv::formats::esm::{FormId, LoadOrder, Plugin};
 let plugin = Plugin::open("FalloutNV.esm")?;
 let order = LoadOrder::new(vec!["FalloutNV.esm".to_string()])?;
 let resolved = plugin.resolve(&order, FormId::from_raw(0x0000_0800))?;
+assert_eq!(resolved.plugin_id().raw(), 0);
+assert_eq!(resolved.object_id().raw(), 0x0000_0800);
 ```
 
 The original engine rewrites the FormID while reading the header. The reader keeps it file-local and resolves it through the explicit load order, which keeps the file bytes authoritative and makes a missing master an error instead of a silent remap.
