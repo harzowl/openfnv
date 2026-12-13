@@ -156,6 +156,7 @@ impl Loader {
                 world.set_landscape(cell, data)?;
                 stats.landscapes += 1;
             }
+            RecordKind::LandTexture | RecordKind::TextureSet => {}
             RecordKind::Reference => {}
             RecordKind::Other => {}
         }

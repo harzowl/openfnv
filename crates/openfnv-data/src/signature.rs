@@ -20,6 +20,12 @@ pub enum RecordKind {
     /// A cell's landscape.
     Landscape,
 
+    /// A landscape texture.
+    LandTexture,
+
+    /// A texture set.
+    TextureSet,
+
     /// A record type the typed layer does not decode yet.
     Other,
 }
@@ -34,6 +40,8 @@ impl RecordKind {
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
             LAND => Some(Self::Landscape),
+            LTEX => Some(Self::LandTexture),
+            TXST => Some(Self::TextureSet),
             _ => None,
         }
     }
@@ -47,6 +55,8 @@ impl RecordKind {
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
             Self::Landscape => Some(LAND),
+            Self::LandTexture => Some(LTEX),
+            Self::TextureSet => Some(TXST),
             Self::Other => None,
         }
     }
@@ -63,6 +73,12 @@ const CELL: Signature = Signature::new(*b"CELL");
 
 /// The `LAND` record signature.
 const LAND: Signature = Signature::new(*b"LAND");
+
+/// The `LTEX` record signature.
+const LTEX: Signature = Signature::new(*b"LTEX");
+
+/// The `TXST` record signature.
+const TXST: Signature = Signature::new(*b"TXST");
 
 /// The `REFR` record signature.
 const REFR: Signature = Signature::new(*b"REFR");
@@ -105,3 +121,12 @@ pub(crate) const ATXT: Signature = Signature::new(*b"ATXT");
 
 /// Sparse landscape texture weights.
 pub(crate) const VTXT: Signature = Signature::new(*b"VTXT");
+
+/// A landscape texture's texture set.
+pub(crate) const TNAM: Signature = Signature::new(*b"TNAM");
+
+/// A texture set's diffuse path.
+pub(crate) const TX00: Signature = Signature::new(*b"TX00");
+
+/// A texture set's normal path.
+pub(crate) const TX01: Signature = Signature::new(*b"TX01");

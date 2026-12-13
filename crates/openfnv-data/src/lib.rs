@@ -11,6 +11,7 @@ mod error;
 mod landscape;
 mod records;
 mod signature;
+mod textures;
 
 #[cfg(test)]
 mod tests;
@@ -23,3 +24,4 @@ pub use landscape::{
 };
 pub use records::{Cell, CellGrid, Named, Reference, Static, Vector3, Worldspace};
 pub use signature::RecordKind;
+pub use textures::{LandTexture, TextureSet};
