@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL};
+use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL};
 
 /// A static object.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -83,14 +83,24 @@ fn decode_named<'a>(
 pub struct Worldspace {
     /// Shared editor ID, name and flags.
     pub named: Named,
+
+    /// Climate from `CNAM`.
+    pub climate: Option<FormId>,
 }
 
 impl Worldspace {
     /// Decodes a `WRLD` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        Ok(Self {
-            named: decode_named(fields, |_, _| Ok(()))?,
-        })
+        let mut climate = None;
+        let named = decode_named(fields, |signature, data| {
+            if signature == CNAM {
+                climate = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
+            }
+
+            Ok(())
+        })?;
+
+        Ok(Self { named, climate })
     }
 }
 

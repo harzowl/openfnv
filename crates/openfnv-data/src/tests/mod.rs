@@ -3,7 +3,10 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::{Plugin, RecordInfo, Signature};
 
-use crate::{Cell, DataError, RecordKind, Reference, Static, StaticCollection, Worldspace};
+use crate::{
+    Cell, Climate, ClimateWeather, DataError, Global, RecordKind, Reference, Static,
+    StaticCollection, Weather, Worldspace,
+};
 
 fn sig(value: &[u8; 4]) -> Signature {
     Signature::new(*value)
@@ -313,4 +316,54 @@ fn decodes_a_static_collection_with_every_placement() {
     assert_eq!(collection.parts[1].placements.len(), 1);
     assert_eq!(collection.parts[1].placements[0].position.z, 9.0);
     assert_eq!(collection.parts[1].placements[0].scale, 1.0);
+}
+
+#[test]
+fn decodes_weather_and_climate() {
+    let mut colors = vec![0u8; 10 * 24];
+    colors[4..8].copy_from_slice(&[10, 20, 30, 0]);
+    colors[8 * 24 + 4..8 * 24 + 8].copy_from_slice(&[1, 2, 3, 0]);
+
+    let weather = Weather::decode(fields([
+        (b"EDID", b"NVWastelandClear\0"),
+        (b"NAM0", &colors),
+    ]))
+    .expect("weather");
+
+    assert_eq!(weather.sky_upper.day().to_array(), [10, 20, 30, 0]);
+    assert_eq!(weather.horizon.day().to_array(), [1, 2, 3, 0]);
+
+    let mut old = vec![0u8; 10 * 16];
+    old[4..8].copy_from_slice(&[40, 50, 60, 0]);
+
+    let old = Weather::decode(fields([(b"NAM0", &old)])).expect("old weather");
+
+    assert_eq!(old.sky_upper.day().to_array(), [40, 50, 60, 0]);
+    assert_eq!(old.sky_upper.values[4], Default::default());
+
+    let mut list = Vec::new();
+    list.extend_from_slice(&0x800u32.to_le_bytes());
+    list.extend_from_slice(&100u32.to_le_bytes());
+    list.extend_from_slice(&0x801u32.to_le_bytes());
+
+    let climate =
+        Climate::decode(fields([(b"EDID", b"NVWasteland\0"), (b"WLST", &list)])).expect("climate");
+
+    assert_eq!(
+        climate.weathers,
+        [ClimateWeather {
+            weather: FormId::from_raw(0x800),
+            chance: 100,
+            global: Some(FormId::from_raw(0x801)),
+        }]
+    );
+
+    let global = Global::decode(fields([
+        (b"EDID", b"VNig\0"),
+        (b"FLTV", &0.0f32.to_le_bytes()),
+    ]))
+    .expect("global");
+
+    assert_eq!(global.editor_id.as_deref(), Some("VNig"));
+    assert_eq!(global.value, 0.0);
 }
