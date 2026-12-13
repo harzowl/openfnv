@@ -271,4 +271,5 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 }
 
 mod landscape;
+mod rotation;
 mod textures;
