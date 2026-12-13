@@ -19,7 +19,7 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 ## Current slice
 
-`openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The NIF reader extracts the static `bhkCollisionObject` -> `bhkRigidBody` -> `bhkConvexVerticesShape` chain. The physics world turns a world-space hull into a fixed Rapier collider; a character landing test covers the conversion. Cell wiring is the next step. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail. Shape conversion for `bhk*`, the full character state machine, joints and queries follow in the order below.
+`openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The NIF reader extracts the static `bhkCollisionObject` -> `bhkRigidBody` -> `bhkConvexVerticesShape` chain. The physics world turns a world-space hull into a fixed Rapier collider. The app builds those hulls from the cell's `STAT`/`MSTT` NIFs, scales Havok dimensions by seven and adds them to the session; a session test pins a hull blocking the character. `SCOL` parts, body offsets and the other shapes follow. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail. Shape conversion for `bhk*`, the full character state machine, joints and queries follow in the order below.
 
 ## Fixed step
 
