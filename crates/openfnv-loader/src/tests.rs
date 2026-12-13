@@ -205,6 +205,7 @@ fn resolves_the_wasteland_weather() {
     let clear = world.active_weather(climate_form).expect("active weather");
     assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
     assert_eq!(clear.sky_upper.day().to_array(), [50, 71, 135, 0]);
+    assert_eq!(clear.sky_lower.day().to_array(), [122, 115, 148, 0]);
     assert_eq!(clear.horizon.day().to_array(), [221, 233, 236, 0]);
     assert_eq!(clear.fog.day().to_array(), [150, 168, 190, 0]);
 }
