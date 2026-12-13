@@ -1,0 +1,34 @@
+#![deny(unsafe_code)]
+
+//! Test-only helpers shared by the format crates.
+
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+use tempfile::{TempDir, tempdir};
+
+/// Compresses `data` into the four-byte size prefix plus zlib stream used by
+/// both BSA and ESM synthetic records.
+#[must_use]
+pub fn zlib_compress(data: &[u8]) -> Vec<u8> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(data).expect("compress");
+
+    let stream = encoder.finish().expect("finish");
+    let mut block = Vec::with_capacity(4 + stream.len());
+    block.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    block.extend_from_slice(&stream);
+    block
+}
+
+/// Writes `bytes` to a fresh temporary directory and returns both.
+#[must_use]
+pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join(name);
+    fs::write(&path, bytes).expect("write temporary file");
+    (dir, path)
+}

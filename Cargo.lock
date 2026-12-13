@@ -106,8 +106,17 @@ name = "openfnv-formats-bsa"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "openfnv-test-support",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "openfnv-test-support"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "tempfile",
 ]
 
 [[package]]

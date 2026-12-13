@@ -3,10 +3,10 @@
 //! The builder writes the same layout as the reader: folder name, file records,
 //! file-name table and data. No game files are involved.
 
-use std::fs;
 use std::path::PathBuf;
 
-use tempfile::{TempDir, tempdir};
+use openfnv_test_support::write_temp;
+use tempfile::TempDir;
 
 use crate::path::ArchivePath;
 use crate::synthetic::Builder;
@@ -16,15 +16,8 @@ fn apath(value: &str) -> ArchivePath {
     ArchivePath::parse(value).expect("path")
 }
 
-fn write_bytes(bytes: Vec<u8>, name: &str) -> (TempDir, PathBuf) {
-    let dir = tempdir().expect("temp dir");
-    let path = dir.path().join(name);
-    fs::write(&path, bytes).expect("write archive");
-    (dir, path)
-}
-
 fn archive(builder: &Builder) -> (TempDir, PathBuf) {
-    write_bytes(builder.write(), "test.bsa")
+    write_temp("test.bsa", &builder.write())
 }
 
 fn open(builder: &Builder) -> (TempDir, Archive) {
@@ -137,7 +130,7 @@ fn rejects_bad_signature() {
     let mut bytes = builder.write();
     bytes[0] = b'X';
 
-    let (_dir, path) = write_bytes(bytes, "bad.bsa");
+    let (_dir, path) = write_temp("bad.bsa", &bytes);
 
     assert!(Archive::open(&path).is_err());
 }
@@ -168,7 +161,7 @@ fn rejects_truncated_file_data() {
     let mut bytes = builder.write();
     bytes.truncate(bytes.len() - 1);
 
-    let (_dir, path) = write_bytes(bytes, "truncated.bsa");
+    let (_dir, path) = write_temp("truncated.bsa", &bytes);
     let archive = Archive::open(&path).expect("open");
 
     assert!(archive.read(&apath("textures\\foo.dds")).is_err());
