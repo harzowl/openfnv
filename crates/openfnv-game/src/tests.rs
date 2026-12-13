@@ -3,7 +3,9 @@
 use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rotation};
+use openfnv_data::{
+    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rotation, Worldspace,
+};
 use openfnv_formats_esm::Signature;
 use openfnv_world::World;
 
@@ -39,6 +41,42 @@ fn world() -> (World, FormId) {
         .expect("landscape");
 
     (world, id)
+}
+
+fn streaming_world() -> (World, FormId, FormId) {
+    let mut world = World::new();
+    let space_form = world
+        .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
+        .expect("worldspace form");
+    world
+        .set_worldspace(
+            space_form,
+            Worldspace {
+                named: Named::default(),
+                climate: None,
+            },
+        )
+        .expect("worldspace");
+
+    for (raw, x) in [(0x900, -18), (0x901, -17)] {
+        let id = FormId::from_raw(raw);
+        let form = world.add_form(id, RecordKind::Cell, 0).expect("cell form");
+        let cell = world
+            .add_cell(
+                form,
+                CellData {
+                    named: Named::default(),
+                    grid: Some(CellGrid { x, y: 0 }),
+                },
+                Some(space_form),
+            )
+            .expect("cell");
+        world
+            .set_landscape(cell, flat_landscape())
+            .expect("landscape");
+    }
+
+    (world, FormId::from_raw(0x900), FormId::from_raw(0x901))
 }
 
 fn settle(session: &mut Session) {
@@ -303,4 +341,26 @@ fn runs_on_goodsprings_when_available() {
         (walked.position[1] - start.position[1]).abs() > 50.0,
         "{walked:?} from {start:?}"
     );
+}
+
+#[test]
+fn follows_the_cell_under_the_player() {
+    let (world, start, next) = streaming_world();
+    let mut session = Session::new(world, start).expect("session");
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("state.sav");
+
+    openfnv_save::write_state(
+        &path,
+        openfnv_save::State {
+            cell: start,
+            position: [-69_000.0, 0.0, 64.0],
+            rotation: Rotation::ZERO,
+        },
+    )
+    .expect("write state");
+    session.load(&path).expect("load");
+    session.step(Input::default(), 0.0);
+
+    assert_eq!(session.pose().expect("pose").cell, next);
 }
