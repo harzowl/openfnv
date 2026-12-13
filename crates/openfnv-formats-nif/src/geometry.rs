@@ -114,11 +114,6 @@ impl Nif {
     }
 }
 
-/// Reads one vec3.
-fn read_vector(cursor: &mut Cursor<'_>) -> Result<[f32; 3]> {
-    Ok([cursor.f32()?, cursor.f32()?, cursor.f32()?])
-}
-
 /// Reads an array of float tuples.
 fn read_arrays<const N: usize>(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; N]>> {
     let mut out = Vec::with_capacity(count);

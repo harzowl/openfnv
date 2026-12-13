@@ -1,0 +1,160 @@
+//! Shader, texture-set and material properties.
+
+use crate::prelude::*;
+
+/// A `BSShaderPPLightingProperty` block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shader {
+    /// Property flags before the shader fields.
+    pub property_flags: u16,
+
+    /// Shader type.
+    pub shader_type: u32,
+
+    /// First shader flag word.
+    pub shader_flags: u32,
+
+    /// Second shader flag word.
+    pub shader_flags2: u32,
+
+    /// Environment-map scale.
+    pub environment_scale: f32,
+
+    /// Texture clamp mode.
+    pub clamp_mode: u32,
+
+    /// Texture-set block reference.
+    pub texture_set: Option<u32>,
+
+    /// Refraction strength.
+    pub refraction_strength: f32,
+
+    /// Refraction fire period.
+    pub refraction_fire_period: i32,
+
+    /// Parallax maximum passes.
+    pub parallax_max_passes: f32,
+
+    /// Parallax scale.
+    pub parallax_scale: f32,
+}
+
+/// A `NiMaterialProperty` block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialProperty {
+    /// Specular colour.
+    pub specular: [f32; 3],
+
+    /// Emissive colour.
+    pub emissive: [f32; 3],
+
+    /// Glossiness.
+    pub glossiness: f32,
+
+    /// Alpha.
+    pub alpha: f32,
+
+    /// Emissive multiplier.
+    pub emissive_multiplier: f32,
+}
+
+/// A `BSShaderTextureSet` block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureSet {
+    /// Texture paths in slot order.
+    pub paths: Vec<String>,
+}
+
+impl Nif {
+    /// Parses a `BSShaderPPLightingProperty`.
+    pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
+        if self.block_type(block) != Some("BSShaderPPLightingProperty") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        read_object_net(&mut cursor, self)?;
+
+        let property_flags = cursor.u16()?;
+        let shader_type = cursor.u32()?;
+        let shader_flags = cursor.u32()?;
+        let shader_flags2 = cursor.u32()?;
+        let environment_scale = cursor.f32()?;
+        let clamp_mode = cursor.u32()?;
+        let texture_set = optional_ref(&mut cursor, self)?;
+        let refraction_strength = cursor.f32()?;
+        let refraction_fire_period = cursor.u32()? as i32;
+        let parallax_max_passes = cursor.f32()?;
+        let parallax_scale = cursor.f32()?;
+
+        Ok(Some(Shader {
+            property_flags,
+            shader_type,
+            shader_flags,
+            shader_flags2,
+            environment_scale,
+            clamp_mode,
+            texture_set,
+            refraction_strength,
+            refraction_fire_period,
+            parallax_max_passes,
+            parallax_scale,
+        }))
+    }
+
+    /// Parses a `NiMaterialProperty`.
+    pub fn parse_material_property(&self, block: Block) -> Result<Option<MaterialProperty>> {
+        if self.block_type(block) != Some("NiMaterialProperty") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        read_object_net(&mut cursor, self)?;
+
+        let specular = read_vector(&mut cursor)?;
+        let emissive = read_vector(&mut cursor)?;
+        let glossiness = cursor.f32()?;
+        let alpha = cursor.f32()?;
+        let emissive_multiplier = cursor.f32()?;
+
+        Ok(Some(MaterialProperty {
+            specular,
+            emissive,
+            glossiness,
+            alpha,
+            emissive_multiplier,
+        }))
+    }
+
+    /// Parses a `BSShaderTextureSet`.
+    pub fn parse_texture_set(&self, block: Block) -> Result<Option<TextureSet>> {
+        if self.block_type(block) != Some("BSShaderTextureSet") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let count = cursor.u32()?;
+        let mut paths = Vec::with_capacity(count as usize);
+
+        for _ in 0..count {
+            let (raw, offset) = cursor.string_u32()?;
+            paths.push(decode_text(raw, offset)?);
+        }
+
+        Ok(Some(TextureSet { paths }))
+    }
+}
+
+/// Reads and discards the `NiObjectNET` prefix.
+fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> {
+    let _name = cursor.u32()?;
+    let extra_count = cursor.u32()?;
+
+    for _ in 0..extra_count {
+        let _ = required_ref(cursor, nif)?;
+    }
+
+    let _ = optional_ref(cursor, nif)?;
+
+    Ok(())
+}

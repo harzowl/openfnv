@@ -62,6 +62,14 @@ A null reference is `0xFFFFFFFF`. String and block indices are validated. The re
 
 Indices are 16-bit and every point is checked against the vertex count. The retail `10mmammo.nif` geometry block has 24 vertices, normals, tangents, bitangents and UVs, and one strip whose expanded triangles are non-degenerate.
 
+## Materials and textures
+
+`Nif::parse_shader` reads `BSShaderPPLightingProperty`: the `NiObjectNET` prefix, a 16-bit property flag word, shader type, the two 32-bit shader flag words, environment scale, clamp mode, a texture-set reference, refraction strength and fire period, and the parallax maximum-passes and scale values.
+
+`Nif::parse_texture_set` reads `BSShaderTextureSet`: a `u32` count followed by that many length-prefixed paths. The normal six slots are diffuse, normal/gloss, glow, height/parallax, environment and environment mask.
+
+`Nif::parse_material_property` reads `NiMaterialProperty`: specular and emissive colours, glossiness, alpha and emissive multiplier.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
@@ -86,4 +94,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node, triangle and strip geometry, and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`, checks its root node and parses its geometry block. No game data is committed.
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node, triangle and strip geometry, shader, texture set and material blocks, and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`, checks its root node, geometry, shader, texture set and material. No game data is committed.

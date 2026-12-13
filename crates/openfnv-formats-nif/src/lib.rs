@@ -9,8 +9,10 @@
 mod cursor;
 mod error;
 mod geometry;
+mod materials;
 mod nif;
 mod prelude;
+mod refs;
 mod scene;
 
 #[cfg(test)]
@@ -18,5 +20,6 @@ mod tests;
 
 pub use error::{NifError, Result};
 pub use geometry::GeometryData;
+pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
 pub use scene::Node;
