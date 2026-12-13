@@ -8,9 +8,9 @@
 mod bytes;
 mod compression;
 mod error;
-mod form_id;
 mod group;
 mod header;
+mod load_order;
 mod plugin;
 mod plugin_set;
 mod signature;
@@ -23,9 +23,10 @@ mod synthetic;
 mod tests;
 
 pub use error::{EsmError, Result};
-pub use form_id::{FormId, LoadOrder, ResolvedFormId};
 pub use group::{Group, GroupKind, GroupLabel};
 pub use header::{Master, PluginHeader};
+pub use load_order::LoadOrder;
+pub use openfnv_core::{FormId, ResolvedFormId};
 pub use plugin::{Plugin, RecordInfo};
 pub use plugin_set::PluginSet;
 pub use signature::{RecordFlags, Signature};

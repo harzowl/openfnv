@@ -1,6 +1,8 @@
-//! File-local FormIDs, resolved FormIDs and load-order mapping.
+//! Plugin load order and master resolution.
 
 use std::collections::HashMap;
+
+use openfnv_core::{FormId, ResolvedFormId};
 
 use crate::error::{EsmError, Result};
 use crate::header::Master;
@@ -10,85 +12,6 @@ const MAX_PLUGINS: usize = 255;
 
 /// The highest object ID reserved for built-in forms in the base plugin.
 const RESERVED_OBJECT_ID_MAX: u32 = 0x7ff;
-
-/// A file-local FormID.
-///
-/// The high byte indexes the plugin's own master list or its own record space.
-/// It is not a load-order index until [`LoadOrder::resolve`] maps it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FormId {
-    /// The stored 32-bit value.
-    raw: u32,
-}
-
-impl FormId {
-    /// Wraps a raw value.
-    #[must_use]
-    pub const fn from_raw(raw: u32) -> Self {
-        Self { raw }
-    }
-
-    /// Builds a value from a plugin index and an object ID.
-    #[must_use]
-    pub const fn from_parts(plugin_index: u8, object_id: u32) -> Self {
-        Self {
-            raw: (plugin_index as u32) << 24 | (object_id & 0x00FF_FFFF),
-        }
-    }
-
-    /// Returns the raw value.
-    #[must_use]
-    pub const fn raw(self) -> u32 {
-        self.raw
-    }
-
-    /// Returns the file-local plugin index in the high byte.
-    #[must_use]
-    pub const fn plugin_index(self) -> u8 {
-        (self.raw >> 24) as u8
-    }
-
-    /// Returns the object ID in the low 24 bits.
-    #[must_use]
-    pub const fn object_id(self) -> u32 {
-        self.raw & 0x00FF_FFFF
-    }
-}
-
-/// A FormID whose high byte is a load-order index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ResolvedFormId {
-    /// The resolved value, stored with the same layout as a file-local ID.
-    id: FormId,
-}
-
-impl ResolvedFormId {
-    /// Builds a value from a load-order index and an object ID.
-    #[must_use]
-    pub const fn from_parts(plugin_index: u8, object_id: u32) -> Self {
-        Self {
-            id: FormId::from_parts(plugin_index, object_id),
-        }
-    }
-
-    /// Returns the raw value.
-    #[must_use]
-    pub const fn raw(self) -> u32 {
-        self.id.raw()
-    }
-
-    /// Returns the load-order index in the high byte.
-    #[must_use]
-    pub const fn plugin_index(self) -> u8 {
-        self.id.plugin_index()
-    }
-
-    /// Returns the object ID in the low 24 bits.
-    #[must_use]
-    pub const fn object_id(self) -> u32 {
-        self.id.object_id()
-    }
-}
 
 /// An ordered set of plugin names with master resolution.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

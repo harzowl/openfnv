@@ -1,7 +1,7 @@
 //! Builders for the synthetic plugins used by the tests.
 
-use crate::form_id::FormId;
 use crate::signature::{RecordFlags, Signature};
+use openfnv_core::FormId;
 
 /// Builds one record.
 pub(crate) fn record(

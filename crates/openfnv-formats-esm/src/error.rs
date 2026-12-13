@@ -179,7 +179,7 @@ pub enum EsmError {
     #[error("cannot resolve FormID {form_id:?} in {plugin}")]
     UnresolvableFormId {
         /// The file-local FormID.
-        form_id: crate::form_id::FormId,
+        form_id: openfnv_core::FormId,
 
         /// Plugin filename.
         plugin: String,

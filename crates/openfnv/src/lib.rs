@@ -5,6 +5,9 @@
 //! The facade re-exports the small subsystem crates so the public path stays
 //! stable while the implementation moves behind it.
 
+/// Core identity and storage.
+pub use openfnv_core as core;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.

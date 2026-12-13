@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 flate2.workspace = true
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 thiserror.workspace = true
 
 [dev-dependencies]
