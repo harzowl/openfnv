@@ -126,6 +126,12 @@ pub struct Sky {
 
     /// Fog colour used for the clear fallback.
     pub fog: [f32; 3],
+
+    /// Ambient light colour.
+    pub ambient: [f32; 3],
+
+    /// Directional light colour.
+    pub sunlight: [f32; 3],
 }
 
 impl Default for Sky {
@@ -143,6 +149,8 @@ impl Sky {
             horizon: linear(0.72, 0.80, 0.88),
             lower: linear(0.35, 0.38, 0.42),
             fog: linear(0.55, 0.68, 0.82),
+            ambient: [0.25; 3],
+            sunlight: [0.75; 3],
         }
     }
 
@@ -161,6 +169,8 @@ impl Sky {
             horizon: blend(weather.horizon, first, second, weight),
             lower: blend(weather.sky_lower, first, second, weight),
             fog: blend(weather.fog, first, second, weight),
+            ambient: blend(weather.ambient, first, second, weight),
+            sunlight: blend(weather.sunlight, first, second, weight),
         })
     }
 }
