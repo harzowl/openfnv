@@ -63,20 +63,43 @@ pub fn static_colliders(
     cell: CellHandle,
     assets: &AssetSource,
 ) -> Vec<StaticCollider> {
+    colliders_for_cells(world, &[cell], assets)
+}
+
+/// Builds world-space collision geometry for an exterior cell window.
+#[must_use]
+pub fn static_colliders_around(
+    world: &World,
+    cell: CellHandle,
+    radius: i32,
+    assets: &AssetSource,
+) -> Vec<StaticCollider> {
+    colliders_for_cells(world, &world.cells_around(cell, radius), assets)
+}
+
+/// Builds the colliders of several cells with one model cache.
+fn colliders_for_cells(
+    world: &World,
+    cells: &[CellHandle],
+    assets: &AssetSource,
+) -> Vec<StaticCollider> {
     let mut result = Vec::new();
     let mut cache: HashMap<String, Option<LocalColliders>> = HashMap::new();
-    let Some(cell) = world.cell(cell) else {
-        return result;
-    };
 
-    for reference_handle in cell.references() {
-        let Some(reference) = world.reference(*reference_handle) else {
+    for handle in cells {
+        let Some(cell) = world.cell(*handle) else {
             continue;
         };
 
-        result.extend(colliders_for_reference(
-            world, reference, assets, &mut cache,
-        ));
+        for reference_handle in cell.references() {
+            let Some(reference) = world.reference(*reference_handle) else {
+                continue;
+            };
+
+            result.extend(colliders_for_reference(
+                world, reference, assets, &mut cache,
+            ));
+        }
     }
 
     result
