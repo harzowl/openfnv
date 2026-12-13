@@ -55,7 +55,7 @@ Rapier provides move-and-slide. The project adds:
 
 ## Terrain and character
 
-Each cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin, and the session adds the meshes of the 5 by 5 exterior window. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
+Each cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin, and the session adds the meshes of the 5 by 5 exterior window. Crossing a grid border rebuilds the window: terrain and static bodies are replaced, and the capsule keeps its position but loses its velocity. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
 
 The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The first skeleton latches the input request until a fixed step and applies a fixed upward speed. Settings-driven height, actor scale and the full jumping state are tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
 
