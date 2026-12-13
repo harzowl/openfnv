@@ -19,7 +19,7 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 ## Current slice
 
-`openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The NIF reader extracts the static `bhkCollisionObject` -> `bhkRigidBody` chain for convex hulls and packed triangle meshes, unwrapping MOPP. The physics world turns a world-space hull or mesh into a fixed Rapier collider. The app builds them from the cell's `STAT`/`MSTT` NIFs, scales Havok dimensions by seven and adds them to the session; tests pin a character landing on a hull and on a mesh. `SCOL` collections expand their part placements onto the same collider path; Box, sphere and capsule shapes sample into convex hulls on the same path. A `bhkRigidBodyT` offset composes under the target node transform, with its Havok translation scaled to game units. Wrapper and list shapes follow. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail. Shape conversion for `bhk*`, the full character state machine, joints and queries follow in the order below.
+`openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The NIF reader extracts the static `bhkCollisionObject` -> `bhkRigidBody` chain for convex hulls and packed triangle meshes, unwrapping MOPP. The physics world turns a world-space hull or mesh into a fixed Rapier collider. The app builds them from the `STAT`/`MSTT` NIFs of the 5 by 5 exterior cell window, scales Havok dimensions by seven and adds them to the session; tests pin a character landing on a hull and on a mesh. `SCOL` collections expand their part placements onto the same collider path; Box, sphere and capsule shapes sample into convex hulls on the same path. A `bhkRigidBodyT` offset composes under the target node transform, with its Havok translation scaled to game units. Wrapper and list shapes follow. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail. Shape conversion for `bhk*`, the full character state machine, joints and queries follow in the order below.
 
 ## Fixed step
 
@@ -55,7 +55,7 @@ Rapier provides move-and-slide. The project adds:
 
 ## Terrain and character
 
-A cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
+Each cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin, and the session adds the meshes of the 5 by 5 exterior window. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
 
 The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The first skeleton latches the input request until a fixed step and applies a fixed upward speed. Settings-driven height, actor scale and the full jumping state are tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
 
