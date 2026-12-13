@@ -5,7 +5,7 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 ## Ownership
 
 - `World` owns a form arena. Every record, including cells and references, has a `Form` header with its resolved FormID, record kind and raw flags.
-- Typed tables hold static and worldspace components keyed by the form handle.
+- Typed tables hold static, worldspace, weather, climate and global components keyed by the form handle.
 - Cell data is a separate arena. A cell stores its form handle, its worldspace, its decoded definition and its references in load order.
 - Reference data is a separate arena. A reference stores its own form handle, its base form, its parent cell and its decoded transform.
 
@@ -24,7 +24,7 @@ Handles are runtime-only. Saves use FormID, RefID and aliases; a lookup by FormI
 
 ## Tests
 
-Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles and worldspace attachment.
+Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles, worldspace attachment and climate weather selection.
 
 ## Spawn
 
