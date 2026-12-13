@@ -137,9 +137,9 @@ fn loads_the_base_plugin() {
 
     let spawn = world.entry_spawn(cell).expect("fallback spawn");
 
-    assert_eq!(spawn.position.x, -71680.0);
-    assert_eq!(spawn.position.y, 2048.0);
-    assert!((spawn.position.z - 8368.0).abs() < 0.5);
+    assert_eq!(spawn.transform.position.x, -71680.0);
+    assert_eq!(spawn.transform.position.y, 2048.0);
+    assert!((spawn.transform.position.z - 8368.0).abs() < 0.5);
     assert_live_reference(&world);
 }
 

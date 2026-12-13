@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 use openfnv_data::{
     Cell as CellData, CellGrid, LandTexture, Landscape, Named, RecordKind,
-    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Vector3,
+    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform, Vector3,
     Worldspace,
 };
 use openfnv_formats_esm::Signature;
@@ -44,12 +44,14 @@ fn reference_value(base: FormId) -> ReferenceData {
     ReferenceData {
         editor_id: Some("RockRef".to_string()),
         base,
-        position: Vector3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-        rotation: Rotation::new(0.0, 90.0, 0.0),
+        transform: Transform::new(
+            Vector3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            Rotation::new(0.0, 90.0, 0.0),
+        ),
         scale: 1.0,
         teleport: None,
     }
@@ -283,7 +285,7 @@ fn replaces_a_reference_in_place() {
     } = scene();
     let second = add_second_cell(&mut world);
     let mut data = reference_value(id(0x800));
-    data.position.x = 9.0;
+    data.transform.position.x = 9.0;
 
     let replaced = world
         .place_reference(reference_form, stat, second, data)
@@ -296,6 +298,7 @@ fn replaces_a_reference_in_place() {
             .reference(reference)
             .expect("reference")
             .data()
+            .transform
             .position
             .x,
         9.0

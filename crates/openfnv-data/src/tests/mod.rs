@@ -130,14 +130,17 @@ fn decodes_a_reference() {
     assert_eq!(reference.editor_id.as_deref(), Some("RockRef"));
     assert_eq!(reference.base.raw(), 0x0000_0800);
     assert_eq!(
-        reference.position,
+        reference.transform.position,
         crate::Vector3 {
             x: 1.0,
             y: 2.0,
             z: 3.0
         }
     );
-    assert_eq!(reference.rotation, crate::Rotation::new(10.0, 20.0, 30.0));
+    assert_eq!(
+        reference.transform.rotation,
+        crate::Rotation::new(10.0, 20.0, 30.0)
+    );
     assert_eq!(reference.scale, 2.0);
 }
 
@@ -310,11 +313,11 @@ fn decodes_a_static_collection_with_every_placement() {
     assert_eq!(collection.parts.len(), 2);
     assert_eq!(collection.parts[0].base, FormId::from_raw(0x800));
     assert_eq!(collection.parts[0].placements.len(), 2);
-    assert_eq!(collection.parts[0].placements[1].position.x, 4.0);
+    assert_eq!(collection.parts[0].placements[1].transform.position.x, 4.0);
     assert_eq!(collection.parts[0].placements[1].scale, 3.0);
     assert_eq!(collection.parts[1].base, FormId::from_raw(0x801));
     assert_eq!(collection.parts[1].placements.len(), 1);
-    assert_eq!(collection.parts[1].placements[0].position.z, 9.0);
+    assert_eq!(collection.parts[1].placements[0].transform.position.z, 9.0);
     assert_eq!(collection.parts[1].placements[0].scale, 1.0);
 }
 
@@ -401,8 +404,8 @@ fn decodes_a_reference_teleport() {
     let teleport = reference.teleport.expect("teleport");
 
     assert_eq!(teleport.door, FormId::from_raw(0x801));
-    assert_eq!(teleport.position.z, 3.0);
-    assert_eq!(teleport.rotation.yaw, 0.3);
+    assert_eq!(teleport.transform.position.z, 3.0);
+    assert_eq!(teleport.transform.rotation.yaw, 0.3);
 }
 
 #[test]

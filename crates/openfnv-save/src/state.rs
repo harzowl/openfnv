@@ -1,7 +1,7 @@
 //! Cell and player pose encoding.
 
 use openfnv_core::FormId;
-use openfnv_data::Rotation;
+use openfnv_data::{Rotation, Transform, Vector3};
 
 use crate::error::{Result, SaveError};
 
@@ -20,11 +20,8 @@ pub struct State {
     /// The cell FormID.
     pub cell: FormId,
 
-    /// Player position in world units.
-    pub position: [f32; 3],
-
-    /// Player rotation in radians.
-    pub rotation: Rotation,
+    /// Player position and rotation.
+    pub transform: Transform,
 }
 
 impl State {
@@ -37,7 +34,13 @@ impl State {
         bytes.extend_from_slice(&VERSION.to_le_bytes());
         bytes.extend_from_slice(&self.cell.raw().to_le_bytes());
 
-        for value in self.position.into_iter().chain(self.rotation.to_array()) {
+        for value in self
+            .transform
+            .position
+            .to_array()
+            .into_iter()
+            .chain(self.transform.rotation.to_array())
+        {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
 
@@ -74,8 +77,10 @@ impl State {
 
         Ok(Self {
             cell,
-            position: [values[0], values[1], values[2]],
-            rotation: Rotation::from_array([values[3], values[4], values[5]]),
+            transform: Transform::new(
+                Vector3::from_array([values[0], values[1], values[2]]),
+                Rotation::from_array([values[3], values[4], values[5]]),
+            ),
         })
     }
 }

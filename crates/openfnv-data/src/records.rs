@@ -7,6 +7,7 @@ use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XCLL, XSCL, XTEL};
+use crate::transform::Transform;
 use crate::weather::WeatherColor;
 
 /// A static object.
@@ -271,11 +272,8 @@ pub struct StaticCollectionPart {
 /// One placement of a collection part.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CollectionPlacement {
-    /// Position relative to the collection origin.
-    pub position: Vector3,
-
-    /// Rotation relative to the collection origin.
-    pub rotation: Rotation,
+    /// Position and rotation relative to the collection origin.
+    pub transform: Transform,
 
     /// Uniform scale.
     pub scale: f32,
@@ -314,8 +312,7 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
         let scale = if stride == 28 { read(24) } else { 1.0 };
 
         value.push(CollectionPlacement {
-            position,
-            rotation,
+            transform: Transform::new(position, rotation),
             scale,
         });
     }
@@ -336,6 +333,30 @@ pub struct Vector3 {
     pub z: f32,
 }
 
+impl Vector3 {
+    /// Builds a vector from its components.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z }
+    }
+
+    /// Returns the X, Y, Z array used by the file and save formats.
+    #[must_use]
+    pub const fn to_array(self) -> [f32; 3] {
+        [self.x, self.y, self.z]
+    }
+
+    /// Builds a vector from the X, Y, Z array used by the formats.
+    #[must_use]
+    pub const fn from_array(values: [f32; 3]) -> Self {
+        Self {
+            x: values[0],
+            y: values[1],
+            z: values[2],
+        }
+    }
+}
+
 /// A placed reference.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
@@ -345,11 +366,8 @@ pub struct Reference {
     /// Base form from `NAME`.
     pub base: FormId,
 
-    /// World position from `DATA`.
-    pub position: Vector3,
-
-    /// World rotation from `DATA`.
-    pub rotation: Rotation,
+    /// World position and rotation from `DATA`.
+    pub transform: Transform,
 
     /// Uniform scale from `XSCL`, or `1.0` when absent.
     pub scale: f32,
@@ -364,11 +382,8 @@ pub struct Teleport {
     /// Linked reference in the destination cell.
     pub door: FormId,
 
-    /// Destination position.
-    pub position: Vector3,
-
-    /// Destination rotation.
-    pub rotation: Rotation,
+    /// Destination position and rotation.
+    pub transform: Transform,
 }
 
 impl Reference {
@@ -376,8 +391,7 @@ impl Reference {
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut editor_id = None;
         let mut base = None;
-        let mut position = None;
-        let mut rotation = None;
+        let mut pose = None;
         let mut scale = 1.0;
         let mut teleport = None;
 
@@ -387,12 +401,10 @@ impl Reference {
                 NAME => base = Some(FormId::from_raw(u32_value(signature, data)?)),
                 DATA => {
                     let values = transform(signature, data)?;
-                    position = Some(Vector3 {
-                        x: values[0],
-                        y: values[1],
-                        z: values[2],
-                    });
-                    rotation = Some(Rotation::from_array([values[3], values[4], values[5]]));
+                    pose = Some(Transform::new(
+                        Vector3::new(values[0], values[1], values[2]),
+                        Rotation::from_array([values[3], values[4], values[5]]),
+                    ));
                 }
                 XSCL => scale = f32_value(signature, data)?,
                 XTEL => {
@@ -406,16 +418,18 @@ impl Reference {
 
                     teleport = Some(Teleport {
                         door: FormId::from_raw(u32_value(signature, &data[..4])?),
-                        position: Vector3 {
-                            x: f32_value(signature, &data[4..8])?,
-                            y: f32_value(signature, &data[8..12])?,
-                            z: f32_value(signature, &data[12..16])?,
-                        },
-                        rotation: Rotation::from_array([
-                            f32_value(signature, &data[16..20])?,
-                            f32_value(signature, &data[20..24])?,
-                            f32_value(signature, &data[24..28])?,
-                        ]),
+                        transform: Transform::new(
+                            Vector3::new(
+                                f32_value(signature, &data[4..8])?,
+                                f32_value(signature, &data[8..12])?,
+                                f32_value(signature, &data[12..16])?,
+                            ),
+                            Rotation::from_array([
+                                f32_value(signature, &data[16..20])?,
+                                f32_value(signature, &data[20..24])?,
+                                f32_value(signature, &data[24..28])?,
+                            ]),
+                        ),
                     });
                 }
                 _ => {}
@@ -425,8 +439,7 @@ impl Reference {
         Ok(Self {
             editor_id,
             base: base.ok_or(DataError::MissingBase)?,
-            position: position.ok_or(DataError::MissingTransform)?,
-            rotation: rotation.ok_or(DataError::MissingTransform)?,
+            transform: pose.ok_or(DataError::MissingTransform)?,
             scale,
             teleport,
         })

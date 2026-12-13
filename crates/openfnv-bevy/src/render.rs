@@ -180,11 +180,11 @@ fn draw_scene(
     let size = target.main_texture().size();
     let aspect = size.width as f32 / size.height as f32;
     let eye = [
-        pose.position[0],
-        pose.position[1],
-        pose.position[2] + pose.eye_height,
+        pose.transform.position.x,
+        pose.transform.position.y,
+        pose.transform.position.z + pose.eye_height,
     ];
-    let look = look_target(eye, pose.rotation);
+    let look = look_target(eye, pose.transform.rotation);
     let camera = Camera::first_person(eye, look, aspect);
 
     let RenderState { scene, frame, .. } = &mut *state;

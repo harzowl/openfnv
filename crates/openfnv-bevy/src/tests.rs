@@ -143,7 +143,7 @@ fn steps_the_session_and_consumes_the_jump() {
     let walked = pose(&app);
 
     assert!(
-        (walked.position[1] - start.position[1] - 180.0).abs() < 10.0,
+        (walked.transform.position.y - start.transform.position.y - 180.0).abs() < 10.0,
         "{walked:?} from {start:?}"
     );
     assert!(!app.world().resource::<SessionHost>().input.jump);
@@ -185,5 +185,5 @@ fn saves_and_loads_with_the_debug_keys() {
 
     let restored = pose(&app);
 
-    assert!((restored.position[1] - saved.position[1]).abs() < 1e-3);
+    assert!((restored.transform.position.y - saved.transform.position.y).abs() < 1e-3);
 }

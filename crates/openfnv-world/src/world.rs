@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
     CELL_SIZE, Cell as CellData, Climate, Global, LandTexture, Landscape, RecordKind,
-    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Vector3, Weather,
-    Worldspace,
+    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform, Vector3,
+    Weather, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -291,12 +291,14 @@ impl World {
         let height = heights.sample(half, half)?;
 
         Some(Spawn {
-            position: Vector3 {
-                x: grid.x as f32 * CELL_SIZE + half,
-                y: grid.y as f32 * CELL_SIZE + half,
-                z: height,
-            },
-            rotation: Rotation::default(),
+            transform: Transform::new(
+                Vector3::new(
+                    grid.x as f32 * CELL_SIZE + half,
+                    grid.y as f32 * CELL_SIZE + half,
+                    height,
+                ),
+                Rotation::default(),
+            ),
         })
     }
 

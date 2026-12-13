@@ -316,7 +316,11 @@ fn walks_on_goodsprings_terrain_when_available() {
     let _ = physics.add_terrain(grid.x, grid.y, heights);
 
     let mut character = physics.add_character(
-        [spawn.position.x, spawn.position.y, spawn.position.z + 100.0],
+        [
+            spawn.transform.position.x,
+            spawn.transform.position.y,
+            spawn.transform.position.z + 100.0,
+        ],
         CharacterConfig::default(),
     );
 
@@ -324,7 +328,7 @@ fn walks_on_goodsprings_terrain_when_available() {
 
     let landed = physics.character_position(&character).expect("landed");
 
-    assert!(landed[2] > spawn.position.z, "{landed:?}");
+    assert!(landed[2] > spawn.transform.position.z, "{landed:?}");
 
     for _ in 0..60 {
         step_character(&mut physics, &mut character, [0.0, 1.0]);
