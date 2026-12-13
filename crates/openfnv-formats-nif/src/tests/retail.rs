@@ -29,8 +29,8 @@ fn parses_a_retail_mesh() {
         .expect("parse root")
         .expect("root node");
 
-    assert_eq!(root.name.as_deref(), Some("44MagnumAmmoBox"));
-    assert_eq!(root.collision, Some(5));
+    assert_eq!(root.object.name.as_deref(), Some("44MagnumAmmoBox"));
+    assert_eq!(root.object.collision, Some(5));
     assert!(root.children.contains(&6));
 
     let data = nif
@@ -46,6 +46,26 @@ fn parses_a_retail_mesh() {
     assert!(data.colors.is_empty());
     assert!(!data.indices.is_empty());
     assert_eq!(data.indices.len() % 3, 0);
+
+    let scene = nif.build_scene().expect("scene");
+
+    assert_eq!(scene.meshes.len(), 1);
+
+    let mesh = &scene.meshes[0];
+
+    assert_eq!(mesh.geometry.positions.len(), 24);
+    assert!(mesh.material.shader.is_some());
+    assert_eq!(
+        mesh.material
+            .textures
+            .as_ref()
+            .expect("textures")
+            .paths
+            .len(),
+        6
+    );
+    assert!(mesh.material.material.is_some());
+    assert!((mesh.world[2][3] - 6.528).abs() < 0.01);
 }
 
 #[test]
