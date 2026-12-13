@@ -29,6 +29,10 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 `Gpu` adopts a headless or host device and requests BC texture compression when the adapter offers it. `Vertex::from_mesh` bakes the NIF world transform into positions and transforms normals by the inverse transpose, so draw items share one view-projection matrix. `GpuMesh` uploads the vertex and index buffers, and `GpuTexture` uploads every DDS mip, expanding three-byte RGB rows to RGBA and skipping BC textures when the device lacks the feature. `PipelineCache` builds one `wgpu::RenderPipeline` per `PipelineKey` from the static WGSL model, with lit and unlit fragment entry points.
 
+## World scene
+
+`WorldScene::build` turns one runtime cell into uploaded draws: four terrain quadrants first, then every static reference whose model loads. It resolves landscape textures through `LTEX`/`TXST` and static textures from the NIF material, all through `openfnv-assets`. One texture list with a white fallback is shared by both. The retail frame test builds this scene and draws it; the Bevy host will build the same scene in the render world.
+
 ## Placed references
 
 `reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the original X, then Y, then Z Euler order. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference. This is how a `REFR` turns a model in the mesh archive into a world-space draw.
