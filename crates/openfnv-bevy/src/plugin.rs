@@ -25,6 +25,7 @@ fn read_input(keys: Res<ButtonInput<KeyCode>>, mut host: ResMut<SessionHost>) {
 }
 
 /// Handles the debug save and load keys.
+// TODO(#134): remove the debug keys with the retail save path.
 fn debug_save(keys: Res<ButtonInput<KeyCode>>, mut host: ResMut<SessionHost>) {
     let Some(path) = host.save_path.clone() else {
         return;

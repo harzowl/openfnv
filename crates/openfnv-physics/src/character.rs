@@ -29,6 +29,7 @@ pub struct CharacterConfig {
 
 impl Default for CharacterConfig {
     fn default() -> Self {
+        // TODO(#134): replace with settings and actor-scale values from the oracle.
         Self {
             radius: 16.0,
             half_height: 32.0,

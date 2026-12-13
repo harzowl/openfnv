@@ -329,6 +329,7 @@ fn load_scene(assets: &AssetSource, model: &str) -> Option<Scene> {
 }
 
 /// Uploads the one-pixel white fallback texture.
+// TODO(#134): replace with the missing-texture diagnostic.
 fn white_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
     GpuTexture::upload(device, queue, &white_dds()).expect("white fallback texture")
 }

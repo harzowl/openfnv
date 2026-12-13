@@ -230,7 +230,8 @@ impl World {
 
     /// Returns the marker pose, or the cell centre at the terrain height.
     ///
-    /// Cells without a marker or a landscape have no entry pose.
+    /// Cells without a marker or a landscape have no entry pose. The centre
+    /// fallback is temporary; see #134.
     #[must_use]
     pub fn entry_spawn(&self, cell: CellHandle) -> Option<Spawn> {
         let cell = self.cells.get(cell)?;
