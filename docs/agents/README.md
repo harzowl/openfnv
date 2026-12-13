@@ -69,8 +69,9 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## CI
 
-- Do not add the `ci:skip` label. It is a maintainer statement that the full local check passed, and it only takes effect on a maintainer-authored pull request.
-- When the maintainer says the local check passed, the label may be added on their instruction, with the evidence in a pull request comment.
+- A maintainer-authored pull request skips CI by default. The pre-commit hook is the gate: it formats, builds the docs and runs `xtask check`. Run clippy and the tests for the crates the change touches before merging, and note the result in the pull request.
+- Do not add `ci:run` unless the maintainer asks for the hosted check.
+- Do not try to skip CI on an outside pull request; it always runs.
 
 ## Temporary and debug code
 
