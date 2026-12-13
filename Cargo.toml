@@ -21,6 +21,11 @@ thiserror = "2.0.21"
 unsafe_code = "deny"
 missing_docs = "warn"
 
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+unescaped_backticks = "deny"
+
 [workspace.lints.clippy]
 all = "deny"
 dbg_macro = "deny"
