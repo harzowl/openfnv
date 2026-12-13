@@ -35,16 +35,16 @@ pub struct PhysicsWorld {
     islands: IslandManager,
 
     /// Broad phase.
-    broad_phase: BroadPhaseBvh,
+    pub(crate) broad_phase: BroadPhaseBvh,
 
     /// Narrow phase.
-    narrow_phase: NarrowPhase,
+    pub(crate) narrow_phase: NarrowPhase,
 
     /// Rigid bodies.
-    bodies: RigidBodySet,
+    pub(crate) bodies: RigidBodySet,
 
     /// Colliders.
-    colliders: ColliderSet,
+    pub(crate) colliders: ColliderSet,
 
     /// Impulse joints.
     impulse_joints: ImpulseJointSet,
@@ -179,7 +179,7 @@ pub(crate) fn to_rapier_point(point: [f32; 3]) -> Vec3 {
 }
 
 /// Maps a Rapier Y-up point back to the game frame.
-fn from_rapier_point(point: Vec3) -> [f32; 3] {
+pub(crate) fn from_rapier_point(point: Vec3) -> [f32; 3] {
     [point.x, -point.z, point.y]
 }
 
