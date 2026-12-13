@@ -44,6 +44,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - At the start and end of a task, read the issue that covers the work, update it, and close it only when its exit test passes.
 - Open a PR with auto-merge enabled and continue with independent work. Merge with a rebase merge, never a squash or merge commit.
 - Do not wait on CI with sleep loops. Continue with independent work; the harness reports completion.
+- When asking a design question, include a concrete code example for each option when one clarifies the choice.
 
 ## Commits
 
@@ -54,9 +55,12 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 ## Code and dependencies
 
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
+- Settings and platform directories follow [ADR 0002](../adr/0002-settings-and-platform-directories.md): per-app TOML, `etcetera` for directories, `figment` for layering. Never read or write the original Fallout INI files as configuration.
+- The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
 - Name the crate and its licence compatibility in the PR when a dependency is new.
-- No duplicated logic. If a pattern repeats, find the data source that already knows it and derive from it.
+- No duplicated logic. If a pattern repeats, find the data source that already knows it and derive from it. A schema struct can drive its own check output; a category list can drive its own warnings.
+- Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
 - Code comments are for non-obvious logic only. Reasoning and history go in issues, ADRs or docs.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields and the `unsafe` rule.
 
@@ -71,3 +75,4 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Development tools live in `tools/` and are Python with the standard library.
 - Parity harnesses, dataset scans, evidence writers and comparisons never go into the Rust workspace or the game binary.
 - Tools must be read-only with respect to the game installation, must not print host paths, and must have tests.
+- Use `tools/trace_report.py` for Trace Event Format reports. Do not paste one-off Python into the shell for trace analysis.

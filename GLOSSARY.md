@@ -2,7 +2,7 @@
 
 - **Vanilla** — the unmodified Fallout: New Vegas 1.4.0.525 release, base game and official DLC.
 - **Parity** — the state where OpenFNV reproduces a vanilla behaviour observably and the retail oracle confirms it.
-- **Reference** — the public decompilation checkout used to establish what the original does. It is not a source tree.
+- **Reference checkout** — the public decompilation checkout used to establish what the original does. It is not a source tree.
 - **Oracle** — the retail game running a scripted scenario and recording observations.
 - **Capture** — the recorded output of an oracle run: state, transforms, saves, screenshots or audio.
 - **Ledger** — the per-function record that maps an in-scope original function to its Rust implementation or replacement and its test.
@@ -22,8 +22,14 @@
 - **Worldspace** — a named exterior world, such as the Mojave.
 - **Archive** — a BSA file holding assets.
 - **Asset** — a mesh, texture, sound, animation, menu file or other non-record file.
+- **ObScript** — the TES4-era script language Fallout: New Vegas uses, compiled to `SCDA` bytecode in `SCPT` records. It is not Papyrus.
+- **SCPT** — the script record. `SCTX` holds source text, `SCDA` holds compiled bytecode, `SCHR` holds the header, and local variables and references have their own subrecords.
+- **XML tile UI** — Fallout: New Vegas's menu and HUD system: XML documents under `Data\Menus`, typed tiles and traits, DDS textures and bitmap fonts. It is not Scaleform.
 - **Behavioral parity** — same observable behaviour, including timing, ordering, values and bugs, even when the Rust implementation differs.
 - **Middleware** — third-party engine code the game links: Havok, Gamebryo, SpeedTree, zlib.
 - **Replacement** — an OpenFNV implementation that provides the observable behaviour of a middleware component without translating its source.
 - **Bevy host** — the Bevy application shell that owns the window, input, schedules and asset loading. It does not own game semantics.
 - **Core** — the Bevy-free Rust crates that hold the game model and rules.
+- **Settings file** — the per-app TOML file in the platform config directory, such as `openfnv.toml` or `openfnv-editor.toml`.
+- **Config directory** — the platform directory for settings files, resolved with `etcetera`.
+- **Data directory** — the platform directory for saves, logs, screenshots and traces, resolved with `etcetera`.
