@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 
 use openfnv_assets::AssetSource;
-use openfnv_data::RecordKind;
+use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_formats_nif::{CollisionShape, Nif};
 use openfnv_world::{CellHandle, World};
 
-use crate::{multiply, reference_transform};
+use crate::{multiply, placement_transform, reference_transform};
 
 /// Game units per Havok unit for collision dimensions and local offsets.
 const HAVOK_SCALE: f32 = 7.0;
@@ -92,33 +92,107 @@ fn colliders_for_reference(
         return Vec::new();
     };
 
-    if form.kind() != RecordKind::Static {
-        return Vec::new();
+    match form.kind() {
+        RecordKind::Static => reference_colliders(world, reference, assets, cache),
+        RecordKind::StaticCollection => collection_colliders(reference, world, assets, cache),
+        _ => Vec::new(),
     }
+}
 
-    let Some(model) = world
-        .static_data(reference.base())
-        .and_then(|stat| stat.model.as_deref())
-    else {
-        return Vec::new();
-    };
-    let Some(colliders) = cache
-        .entry(model.to_string())
-        .or_insert_with(|| load_colliders(assets, model))
-        .as_ref()
-    else {
+/// Builds the colliders of one static reference.
+fn reference_colliders(
+    world: &World,
+    reference: &openfnv_world::Reference,
+    assets: &AssetSource,
+    models: &mut HashMap<String, Option<LocalColliders>>,
+) -> Vec<StaticCollider> {
+    let Some(colliders) = form_colliders(world, reference.base(), assets, models) else {
         return Vec::new();
     };
     let transform = reference_transform(reference.data());
+
+    colliders
+        .iter()
+        .map(|(local, shape)| place_shape(shape, &multiply(&transform, local)))
+        .collect()
+}
+
+/// Builds the colliders of every placement in a static collection.
+fn collection_colliders(
+    reference: &openfnv_world::Reference,
+    world: &World,
+    assets: &AssetSource,
+    models: &mut HashMap<String, Option<LocalColliders>>,
+) -> Vec<StaticCollider> {
+    let Some(collection) = world.static_collection_data(reference.base()) else {
+        return Vec::new();
+    };
+    let base = reference_transform(reference.data());
     let mut result = Vec::new();
 
-    for (local, shape) in colliders {
-        let world_matrix = multiply(&transform, local);
-
-        result.push(place_shape(shape, &world_matrix));
+    for part in &collection.parts {
+        result.extend(part_colliders(part, &base, world, assets, models));
     }
 
     result
+}
+
+/// Builds the colliders of one collection part placement.
+fn part_colliders(
+    part: &StaticCollectionPart,
+    base: &[[f32; 4]; 4],
+    world: &World,
+    assets: &AssetSource,
+    cache: &mut HashMap<String, Option<LocalColliders>>,
+) -> Vec<StaticCollider> {
+    let Some(form) = world.form(part.base) else {
+        return Vec::new();
+    };
+    let Some(colliders) = form_colliders(world, form, assets, cache) else {
+        return Vec::new();
+    };
+    let mut result = Vec::new();
+
+    for placement in &part.placements {
+        let transform = multiply(base, &placement_transform(placement));
+
+        for (local, shape) in colliders {
+            result.push(place_shape(shape, &multiply(&transform, local)));
+        }
+    }
+
+    result
+}
+
+/// Returns a static form's model path.
+fn static_model(world: &World, form: openfnv_world::FormHandle) -> Option<&str> {
+    world
+        .static_data(form)
+        .and_then(|stat| stat.model.as_deref())
+}
+
+/// Returns one static form's cached colliders.
+fn form_colliders<'a>(
+    world: &World,
+    form: openfnv_world::FormHandle,
+    assets: &AssetSource,
+    cache: &'a mut HashMap<String, Option<LocalColliders>>,
+) -> Option<&'a LocalColliders> {
+    let model = static_model(world, form)?;
+
+    model_colliders(model, assets, cache)
+}
+
+/// Returns one model's cached colliders.
+fn model_colliders<'a>(
+    model: &str,
+    assets: &AssetSource,
+    cache: &'a mut HashMap<String, Option<LocalColliders>>,
+) -> Option<&'a LocalColliders> {
+    cache
+        .entry(model.to_string())
+        .or_insert_with(|| load_colliders(assets, model))
+        .as_ref()
 }
 
 /// Transforms one local shape into world space.
