@@ -32,6 +32,9 @@ pub use openfnv_game as game;
 /// The Bevy host.
 pub use openfnv_bevy as bevy;
 
+/// Game data archives.
+pub use openfnv_assets as assets;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.
