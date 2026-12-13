@@ -3,6 +3,7 @@
 use bevy::camera::Camera3d;
 use bevy::core_pipeline::core_3d::main_opaque_pass_3d;
 use bevy::core_pipeline::schedule::Core3d;
+use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::prelude::*;
 use bevy::render::render_resource::{LoadOp, Operations, RenderPassDescriptor, StoreOp};
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
@@ -68,6 +69,8 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Msaa::Off,
+        Tonemapping::None,
+        DebandDither::Disabled,
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
 }
