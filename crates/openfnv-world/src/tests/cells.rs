@@ -37,3 +37,31 @@ fn selects_cells_within_the_exterior_window() {
     assert_eq!(around, [cells[0], cells[1]]);
     assert_eq!(world.cells_around(cells[2], 1), [cells[2]]);
 }
+
+#[test]
+fn finds_a_cell_by_grid_coordinate() {
+    let mut world = World::new();
+    let space_form = add(&mut world, 0x900, RecordKind::Worldspace);
+    world
+        .set_worldspace(
+            space_form,
+            openfnv_data::Worldspace {
+                named: Named::default(),
+                climate: None,
+            },
+        )
+        .expect("worldspace");
+
+    let form = add(&mut world, 0x800, RecordKind::Cell);
+    let cell = world
+        .add_cell(form, cell_value(-18, 0), Some(space_form))
+        .expect("cell");
+
+    assert_eq!(world.cell_in_grid(space_form, -18, 0), Some(cell));
+    assert_eq!(world.cell_in_grid(space_form, -17, 0), None);
+}
+
+#[test]
+fn reports_the_exterior_window_radius() {
+    assert_eq!(crate::DEFAULT_CELL_RADIUS, 2);
+}
