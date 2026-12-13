@@ -16,6 +16,15 @@ pub const MOUSE_SENSITIVITY: f32 = 0.002;
 /// The `MobileObject::SetLooking` pitch limit, 89 degrees in radians.
 pub const LOOK_LIMIT: f32 = 1.553_343;
 
+/// The retail sky's starting game hour.
+pub const DEFAULT_GAME_HOUR: f32 = 10.0;
+
+/// The retail `TimeScale` fallback, in game minutes per real minute.
+pub const DEFAULT_TIME_SCALE: f32 = 30.0;
+
+/// Downward acceleration in world units per second squared.
+const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
+
 /// Input for one host frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Input {
@@ -73,6 +82,12 @@ pub struct Session {
     /// The original controller stores the request as a flag; latching it here
     /// keeps a press made on a frame with no fixed step.
     jump_requested: bool,
+
+    /// Game hour in `0..24`.
+    game_hour: f32,
+
+    /// Game hours per real second from `TimeScale`.
+    hours_per_second: f32,
 }
 
 impl Session {
@@ -95,14 +110,15 @@ impl Session {
         let spawn = world
             .entry_spawn(cell)
             .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
-        let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
+        let time_scale = world
+            .global_by_editor_id("TimeScale")
+            .map_or(DEFAULT_TIME_SCALE, |global| global.value);
+        let mut physics = PhysicsWorld::new(GRAVITY);
 
         let _ = physics.add_terrain(grid.x, grid.y, heights);
 
-        let character = physics.add_character(
-            [spawn.position.x, spawn.position.y, spawn.position.z + 64.0],
-            CharacterConfig::default(),
-        );
+        let eye = [spawn.position.x, spawn.position.y, spawn.position.z + 64.0];
+        let character = physics.add_character(eye, CharacterConfig::default());
 
         Ok(Self {
             world,
@@ -113,12 +129,15 @@ impl Session {
             clock: PhysicsClock::new(),
             rotation: spawn.rotation,
             jump_requested: false,
+            game_hour: DEFAULT_GAME_HOUR,
+            hours_per_second: time_scale / 3600.0,
         })
     }
 
     /// Advances the fixed step for one host frame.
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
+        self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
         self.jump_requested |= input.jump;
 
         let plan = self.clock.advance(delta);
@@ -161,6 +180,12 @@ impl Session {
             position: self.physics.character_position(&self.character)?,
             rotation: self.rotation,
         })
+    }
+
+    /// Returns the current game hour in `0..24`.
+    #[must_use]
+    pub const fn game_hour(&self) -> f32 {
+        self.game_hour
     }
 
     /// Returns the current cell.

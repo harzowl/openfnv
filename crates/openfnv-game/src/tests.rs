@@ -7,7 +7,7 @@ use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rot
 use openfnv_formats_esm::Signature;
 use openfnv_world::World;
 
-use crate::{Input, LOOK_LIMIT, Session, SessionError};
+use crate::{DEFAULT_GAME_HOUR, Input, LOOK_LIMIT, Session, SessionError};
 
 fn flat_landscape() -> Landscape {
     let mut heights = Vec::with_capacity(1096);
@@ -97,6 +97,18 @@ fn wrapped_yaw(session: &Session) -> f32 {
     assert!((-PI..PI).contains(&yaw), "{yaw}");
 
     yaw
+}
+
+#[test]
+fn starts_at_ten_and_advances_time() {
+    let (world, id) = world();
+    let mut session = Session::new(world, id).expect("session");
+
+    assert!((session.game_hour() - DEFAULT_GAME_HOUR).abs() < 1e-6);
+
+    session.step(Input::default(), 1.0);
+
+    assert!((session.game_hour() - (DEFAULT_GAME_HOUR + 30.0 / 3600.0)).abs() < 1e-4);
 }
 
 #[test]
