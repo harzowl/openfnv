@@ -1,0 +1,83 @@
+# OpenFNV
+
+OpenFNV is an independent engine for **Fallout: New Vegas**, written in Rust. It runs on the data files of a copy of the game you own. No Bethesda or Obsidian content is included.
+
+The first goal is exact vanilla behaviour: the base game and every official DLC, version 1.4.0.525. After that is proven, the project can grow what the original engine never had: a launcher, mod profiles, co-op, VR, a better editor, and a modding API with Lua.
+
+## Status
+
+Pre-alpha. There is no playable build yet.
+
+The repository currently holds the project rules, the parity method, and the architecture map. The first milestone is one exterior cell: load its archives and plugins, draw its static geometry, walk with collision, and save and load that state.
+
+Parity work is tracked on the [project map](https://github.com/harzowl/openfnv/issues/1). Subsystems are not declared done because they compile; they are done when the retail game and our implementation agree.
+
+## Requirements
+
+- A legally owned copy of Fallout: New Vegas, Steam app **22380**, version **1.4.0.525**.
+- Linux or Windows. macOS support is planned but not tested yet.
+- A Vulkan-capable GPU on Linux. Windows can use DX12 or Vulkan.
+- Rust 1.100 or newer, or the Nix dev shell.
+
+No game files are in this repository and none will be.
+
+## Build
+
+The supported development environment is the Nix flake:
+
+```sh
+nix develop
+cargo build
+```
+
+The flake provides the pinned Rust toolchain, format and lint tools, and the Linux libraries the engine needs. See [docs/nix.md](docs/nix.md).
+
+Run the repository checks:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo xtask check
+cargo deny check
+```
+
+## How it works
+
+- **Behaviour, not source.** The project reads the public Fallout: New Vegas decompilation to establish what the original does. The Rust code is an independent, organised implementation of that behaviour. No decompiled source is committed.
+- **The retail game is the oracle.** Scripted scenarios run the original game under a headless compositor, muted, and record state, transforms, saves and screenshots. Our engine replays the same scenario and a differential harness compares the results. A model does not decide parity; the capture does.
+- **The ledger proves coverage.** Every in-scope function has a ledger entry: its address, its Rust location or replacement, and its test.
+- **Middleware is replaced, not translated.** Havok, Gamebryo, SpeedTree and zlib are third-party engines. OpenFNV provides its own implementations behind clean interfaces and validates their observable behaviour against the original.
+- **Modern internals.** The runtime is 64-bit and data-oriented, with Bevy hosting the app and a custom `wgpu` renderer. Where a 32-bit detail changes behaviour, the detail is preserved.
+
+More detail: [parity](docs/parity/), [formats](docs/formats/), [architecture decisions](docs/adr/).
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `apps/` | The playable application, once the crate graph is settled. |
+| `crates/` | Small libraries per subsystem, re-exported by the `openfnv` facade. |
+| `docs/` | Human documentation: formats, parity, decisions, guides. |
+| `docs/agents/` | Working rules for AI agents. |
+| `tools/` | Python development tools: oracle runner, trace reports. |
+| `xtask/` | Repository checks that are cheaper to run than to explain. |
+
+## Roadmap
+
+1. Vanilla parity: base game and all DLC.
+2. A maintainability pass over the parity implementation, with the tests kept green.
+3. Launcher and mod manager with profiles.
+4. Co-op.
+5. VR.
+6. An editor that goes beyond the GECK.
+7. A modding API that can change any part of the game, including Lua.
+
+Steps 3 to 7 are out of scope until step 1 is complete.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). The project uses rebase merges, conventional commits, and a review process that expects evidence rather than confidence.
+
+## Legal
+
+OpenFNV is not affiliated with or endorsed by ZeniMax Media, Bethesda Softworks or Obsidian Entertainment. You need your own copy of the game. Read [LEGAL.md](LEGAL.md) before distributing anything built from this repository.
