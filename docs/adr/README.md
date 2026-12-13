@@ -3,15 +3,16 @@
 | ADR | Title | Status |
 | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-settings-and-platform-directories.md) | Settings and platform directories | Accepted |
+| [0002](0002-settings-and-platform-directories.md) | Settings and platform directories | Superseded by 0008 |
 | [0003](0003-platform-and-performance-envelope.md) | Platform and performance envelope | Accepted |
 | [0004](0004-parity-clock-determinism-and-value-provenance.md) | Parity clock, determinism and value provenance | Accepted |
 | [0005](0005-reuse-maintained-crates.md) | Reuse maintained crates before writing plumbing | Accepted |
 | [0006](0006-per-function-parity-evidence.md) | Per-function parity evidence | Accepted |
 | [0007](0007-visual-comparison-is-diagnostic.md) | Visual comparison is diagnostic | Accepted |
+| [0008](0008-parity-ini-configuration.md) | Read the original INI configuration during parity | Accepted |
 
 A new ADR is added when a decision is costly to reverse, surprising without context, and the result of a real trade-off. The investigation lives in the issue; the ADR is the durable summary.
 
 Prior implementation decisions for the plugin record model, asset source, world and cell model, NIF contract, physics, render baseline, LOD and Bink decoder are inputs, not accepted rules. The map's object-model, crate-graph, renderer, physics and audio tickets re-decide them. The prior own-format save model is superseded by reading original saves first and migrating to a native format later.
 
-The locked cross-cutting rules are the ones in ADRs 0002 to 0005: settings and platform directories, the platform and performance envelope, the parity clock and value provenance, and reuse of maintained crates.
+The locked cross-cutting rules are settings and platform directories (ADR 0008), the platform and performance envelope (ADR 0003), the parity clock and value provenance (ADR 0004), and reuse of maintained crates (ADR 0005).

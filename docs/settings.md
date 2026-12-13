@@ -1,19 +1,12 @@
 # Settings and directories
 
-OpenFNV follows the platform convention for its files. The decision is recorded in [ADR 0002](adr/0002-settings-and-platform-directories.md).
+During parity, game settings come from the original Fallout INI files. The decision is recorded in [ADR 0008](adr/0008-parity-ini-configuration.md). The platform directory rules remain from [ADR 0002](adr/0002-settings-and-platform-directories.md).
 
-## Settings files
+## Game settings
 
-Each app has its own typed TOML file in the platform config directory:
+The game reads and writes `Fallout.ini`, `FalloutPrefs.ini` and `FalloutCustom.ini` with the retail file set, precedence and built-in defaults. Console commands and scripts that read or change an INI key act on the same settings and persist the same way as the original.
 
-| App | File |
-| --- | --- |
-| Game | `openfnv.toml` |
-| Editor | `openfnv-editor.toml` |
-| Launcher | `openfnv-launcher.toml` |
-| Other tools | `openfnv-<tool>.toml` |
-
-The files are versioned with the app. Unknown keys warn; invalid values fail with a precise error. The original `Fallout.ini`, `FalloutPrefs.ini` and `FalloutCustom.ini` are reference sources, not our configuration.
+OpenFNV does not add a parallel TOML game-settings schema during parity. A TOML layer is post-parity and needs a new decision.
 
 ## Directories
 
@@ -31,25 +24,15 @@ Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand
 
 macOS uses its platform application-support directories when support lands.
 
-## Precedence
-
-1. Compiled defaults
-2. The app's TOML file
-3. `OPENFNV_*` environment variables
-4. Command-line flags
-
-`figment` provides the layering. One settings crate owns the schema, so every app validates the same types.
-
 ## Overrides
 
 | What | Flag | Environment |
 | --- | --- | --- |
-| Settings file | `--config <path>` | `OPENFNV_CONFIG` |
 | Data directory | `--data-dir <path>` | `OPENFNV_DATA_DIR` |
 | Cache directory | `--cache-dir <path>` | `OPENFNV_CACHE_DIR` |
 
-The editor and launcher use their own settings file and their own environment prefix.
+The editor and launcher use their own prefix when they exist.
 
 ## Writes
 
-User data is written atomically: temporary file, flush, rename, then backup rotation where the file is user data. Settings carry a stable hash for diagnostics and captures.
+OpenFNV's own user data is written atomically: temporary file, flush, rename, then backup rotation where the file is user data. INI writes preserve the file's layout, ordering, comments and unknown keys.

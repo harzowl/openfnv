@@ -53,17 +53,11 @@ More detail: [parity](docs/parity/), [formats](docs/formats/), [settings](docs/s
 
 ## Configuration
 
-Each app has its own TOML settings file in the platform config directory:
+During parity, the game reads and writes the original Fallout INI files (`Fallout.ini`, `FalloutPrefs.ini`, `FalloutCustom.ini`) with the retail file set, precedence and defaults. This keeps the retail oracle and OpenFNV on the same inputs. See [docs/settings.md](docs/settings.md) and [ADR 0008](docs/adr/0008-parity-ini-configuration.md).
 
-| App | File |
-| --- | --- |
-| Game | `openfnv.toml` |
-| Editor | `openfnv-editor.toml` |
-| Launcher | `openfnv-launcher.toml` |
+Saves, logs, screenshots and traces live in the platform data directory. The paths are resolved with `etcetera`.
 
-Saves, logs, screenshots and traces live in the platform data directory. The paths are resolved with `etcetera`, and configuration is layered with `figment`: defaults, then the file, then `OPENFNV_*` variables, then command-line flags.
-
-The game does not read or write the original Fallout INI files as its configuration. See [docs/settings.md](docs/settings.md) and [ADR 0002](docs/adr/0002-settings-and-platform-directories.md).
+A TOML settings layer for OpenFNV's own apps is post-parity; it needs a new decision.
 
 ## Repository layout
 

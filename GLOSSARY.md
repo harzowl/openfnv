@@ -30,6 +30,7 @@
 - **Replacement** — an OpenFNV implementation that provides the observable behaviour of a middleware component without translating its source.
 - **Bevy host** — the Bevy application shell that owns the window, input, schedules and asset loading. It does not own game semantics.
 - **Core** — the Bevy-free Rust crates that hold the game model and rules.
-- **Settings file** — the per-app TOML file in the platform config directory, such as `openfnv.toml` or `openfnv-editor.toml`.
-- **Config directory** — the platform directory for settings files, resolved with `etcetera`.
+- **INI file** — the original Fallout configuration file read and written by the game during parity.
+- **Settings file** — a post-parity per-app TOML file in the platform config directory, such as `openfnv.toml` or `openfnv-editor.toml`.
+- **Config directory** — the platform directory for OpenFNV's own configuration files, resolved with `etcetera`.
 - **Data directory** — the platform directory for saves, logs, screenshots and traces, resolved with `etcetera`.

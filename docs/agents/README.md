@@ -55,7 +55,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 ## Code and dependencies
 
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
-- Settings and platform directories follow [ADR 0002](../adr/0002-settings-and-platform-directories.md): per-app TOML, `etcetera` for directories, `figment` for layering. Never read or write the original Fallout INI files as configuration.
+- Settings and platform directories follow [ADR 0008](../adr/0008-parity-ini-configuration.md): during parity the game reads and writes the original Fallout INI files with the retail file set, precedence, defaults and write behaviour. Do not add a TOML game-settings schema until parity ends. Use `etcetera` for OpenFNV's own directories.
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
 - Name the crate and its licence compatibility in the PR when a dependency is new.

@@ -66,7 +66,7 @@ A mismatch with the original game is a parity issue. Establish the original beha
 
 Use the latest stable release and the features it provides.
 
-- Before writing plumbing, check whether a maintained crate already does it. Platform directories, config layering, path handling and diagnostics come from crates such as `etcetera`, `figment` and `tracing`. Do not hand-roll them.
+- Before writing plumbing, check whether a maintained crate already does it. Platform directories, path handling and diagnostics come from crates such as `etcetera` and `tracing`. A later TOML settings layer can use `figment` and `toml`. Do not hand-roll them.
 - Read the release notes for every version between the locked and target versions, not only the newest one.
 - Search our code for custom implementations that the new version now provides, and adopt the upstream feature when it does the same job.
 - Do not wrap a crate in a thin abstraction unless the wrapper buys testability or isolates a boundary we may replace.
@@ -79,12 +79,12 @@ The decision is recorded in [ADR 0005](docs/adr/0005-reuse-maintained-crates.md)
 
 ## Settings and platform
 
-Settings and writable files follow [ADR 0002](docs/adr/0002-settings-and-platform-directories.md) and the [settings guide](docs/settings.md).
+Settings and writable files follow [ADR 0008](docs/adr/0008-parity-ini-configuration.md) and the [settings guide](docs/settings.md).
 
-- Each app has its own TOML file: `openfnv.toml`, `openfnv-editor.toml`, `openfnv-launcher.toml`.
-- Resolve config, data and cache directories with `etcetera`; layer configuration with `figment`.
-- Do not read or write the original Fallout INI files as configuration.
-- User-data writes are atomic. Unknown keys warn; invalid values fail with a precise error.
+- During parity, the game reads and writes the original Fallout INI files as its configuration. Reproduce the retail file set, precedence, defaults and write behaviour.
+- Do not add a parallel TOML game-settings schema during parity. A TOML layer is post-parity and needs a new decision.
+- Resolve OpenFNV's own config, data and cache directories with `etcetera`.
+- User-data writes are atomic. INI writes preserve layout, ordering, comments and unknown keys.
 
 ## Tools
 
