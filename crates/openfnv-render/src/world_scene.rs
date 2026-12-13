@@ -30,6 +30,23 @@ pub struct SceneMesh {
     pub texture: Option<usize>,
 }
 
+/// Parsed NIF scenes kept across cell rebuilds.
+#[derive(Default)]
+pub struct SceneCache {
+    /// Model path to parsed scene.
+    scenes: HashMap<String, Option<Scene>>,
+}
+
+impl SceneCache {
+    /// Parses a model once and reuses it.
+    fn scene(&mut self, assets: &AssetSource, model: &str) -> Option<&Scene> {
+        self.scenes
+            .entry(model.to_string())
+            .or_insert_with(|| load_scene(assets, model))
+            .as_ref()
+    }
+}
+
 /// One cell's terrain and statics, ready for a host.
 #[derive(Default)]
 pub struct WorldScene {
@@ -52,7 +69,12 @@ pub struct WorldScene {
 impl WorldScene {
     /// Builds a cell scene from the runtime world and the game archives.
     #[must_use]
-    pub fn build(world: &World, cell: FormId, assets: &AssetSource) -> Option<Self> {
+    pub fn build(
+        world: &World,
+        cell: FormId,
+        assets: &AssetSource,
+        scenes: &mut SceneCache,
+    ) -> Option<Self> {
         let cell_handle = world.cell_by_id(cell)?;
         let cells = world.cells_around(cell_handle, DEFAULT_CELL_RADIUS);
         let mut scene = Self::default();
@@ -103,7 +125,7 @@ impl WorldScene {
                     .is_some_and(|reference| reference.data().teleport.is_some())
             })
             .collect();
-        let statics = build_statics(world, assets, &cells, &doors);
+        let statics = build_statics(world, assets, &cells, &doors, scenes);
         scene.textured += statics.textured;
         scene.skipped = statics.skipped;
 
@@ -197,9 +219,9 @@ fn build_statics(
     assets: &AssetSource,
     cells: &[openfnv_world::CellHandle],
     doors: &[ReferenceHandle],
+    scenes: &mut SceneCache,
 ) -> Statics {
     let mut result = Statics::default();
-    let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
     let context = StaticContext { world, assets };
 
     for handle in cells {
@@ -212,7 +234,7 @@ fn build_statics(
                 continue;
             };
 
-            add_reference(&context, reference, &mut scenes, &mut result);
+            add_reference(&context, reference, scenes, &mut result);
         }
     }
 
@@ -221,7 +243,7 @@ fn build_statics(
             continue;
         };
 
-        add_reference(&context, reference, &mut scenes, &mut result);
+        add_reference(&context, reference, scenes, &mut result);
     }
 
     result
@@ -240,7 +262,7 @@ struct StaticContext<'a> {
 fn add_reference(
     context: &StaticContext<'_>,
     reference: &openfnv_world::Reference,
-    scenes: &mut HashMap<String, Option<Scene>>,
+    scenes: &mut SceneCache,
     result: &mut Statics,
 ) {
     let Some(base) = context.world.form_data(reference.base()) else {
@@ -277,7 +299,7 @@ fn add_collection(
     context: &StaticContext<'_>,
     reference: &openfnv_world::Reference,
     result: &mut Statics,
-    scenes: &mut HashMap<String, Option<Scene>>,
+    scenes: &mut SceneCache,
 ) {
     let Some(collection) = context.world.static_collection_data(reference.base()) else {
         return;
@@ -309,13 +331,10 @@ fn add_model(
     context: &StaticContext<'_>,
     model: &str,
     transform: &[[f32; 4]; 4],
-    scenes: &mut HashMap<String, Option<Scene>>,
+    scenes: &mut SceneCache,
     result: &mut Statics,
 ) {
-    let scene = scenes
-        .entry(model.to_string())
-        .or_insert_with(|| load_scene(context.assets, model));
-    let Some(scene) = scene.as_ref() else {
+    let Some(scene) = scenes.scene(context.assets, model) else {
         result.skipped += 1;
 
         return;

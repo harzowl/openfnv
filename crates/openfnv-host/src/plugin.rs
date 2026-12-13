@@ -6,7 +6,7 @@ use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::log::warn;
 use bevy::prelude::*;
 use openfnv_core::FormId;
-use openfnv_render::static_colliders_around;
+use openfnv_render::{ColliderCache, static_colliders_around_cached};
 use openfnv_world::DEFAULT_CELL_RADIUS;
 
 use crate::GameAssets;
@@ -20,6 +20,7 @@ impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionHost>()
             .init_resource::<CollisionCell>()
+            .init_resource::<ColliderCache>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
             .add_systems(
@@ -85,6 +86,7 @@ fn refresh_collision(
     mut host: ResMut<SessionHost>,
     assets: Option<Res<GameAssets>>,
     mut current: ResMut<CollisionCell>,
+    mut cache: ResMut<ColliderCache>,
 ) {
     let Some(assets) = assets else {
         return;
@@ -103,7 +105,8 @@ fn refresh_collision(
     current.cell = Some(pose.cell);
     session.reset_static_collision();
 
-    let colliders = static_colliders_around(
+    let colliders = static_colliders_around_cached(
+        &mut cache,
         session.world(),
         session.cell(),
         DEFAULT_CELL_RADIUS,

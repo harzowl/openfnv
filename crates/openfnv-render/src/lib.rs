@@ -6,6 +6,7 @@
 //! cell scene, and owns the camera, lights and sky.
 
 mod collision;
+mod collision_shapes;
 mod material;
 mod math;
 mod render;
@@ -21,7 +22,10 @@ mod world_scene;
 #[cfg(test)]
 mod tests;
 
-pub use collision::{StaticCollider, static_colliders, static_colliders_around};
+pub use collision::{
+    ColliderCache, StaticCollider, static_colliders, static_colliders_around,
+    static_colliders_around_cached,
+};
 pub use material::RenderMaterial;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use session::SessionHost;
@@ -35,4 +39,4 @@ pub use transform::{
     reference_transform,
 };
 pub use vertex::Vertex;
-pub use world_scene::{SceneMesh, WorldScene};
+pub use world_scene::{SceneCache, SceneMesh, WorldScene};

@@ -1,7 +1,7 @@
 //! Bevy scene, camera, lighting and sky for the world.
 
 use crate::sky::Sky;
-use crate::world_scene::WorldScene;
+use crate::world_scene::{SceneCache, WorldScene};
 use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
@@ -71,6 +71,9 @@ struct SceneState {
 
     /// Image handles.
     images: Vec<Handle<Image>>,
+
+    /// Parsed NIF scenes kept across cell rebuilds.
+    scenes: SceneCache,
 }
 
 /// A mesh entity owned by the current scene.
@@ -220,7 +223,12 @@ fn rebuild_scene(
         &mut images,
     );
 
-    let Some(scene) = WorldScene::build(session.world(), pose.cell, &assets.source) else {
+    let Some(scene) = WorldScene::build(
+        session.world(),
+        pose.cell,
+        &assets.source,
+        &mut state.scenes,
+    ) else {
         return;
     };
 
