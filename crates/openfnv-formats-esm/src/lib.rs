@@ -25,7 +25,7 @@ mod tests;
 pub use error::{EsmError, Result};
 pub use form_id::{FormId, LoadOrder, ResolvedFormId};
 pub use group::{Group, GroupKind, GroupLabel};
-pub use header::PluginHeader;
+pub use header::{Master, PluginHeader};
 pub use plugin::{Plugin, RecordInfo};
 pub use plugin_set::PluginSet;
 pub use signature::{RecordFlags, Signature};

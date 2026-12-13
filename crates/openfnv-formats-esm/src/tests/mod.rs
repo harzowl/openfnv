@@ -55,7 +55,10 @@ fn hdr(flags_raw: u32, record_count: u32, next_object_id: u32) -> Vec<u8> {
 
 fn with_masters(masters: &[&str]) -> HeaderSpec {
     HeaderSpec {
-        masters: masters.iter().map(|name| (*name).to_string()).collect(),
+        masters: masters
+            .iter()
+            .map(|name| ((*name).to_string(), 0))
+            .collect(),
         ..spec(0)
     }
 }

@@ -135,7 +135,7 @@ fn rejects_missing_masters_and_out_of_range_ids() {
     let order = LoadOrder::new(vec!["DeadMoney.esm".to_string()]).expect("load order");
     let value = HeaderSpec {
         next_object_id: 16,
-        masters: vec!["Missing.esm".to_string()],
+        masters: vec![("Missing.esm".to_string(), 0)],
         ..spec(0)
     };
     let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");

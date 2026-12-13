@@ -15,6 +15,14 @@ pub(crate) fn u32_le(bytes: &[u8], offset: usize) -> Result<u32> {
     Ok(u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]))
 }
 
+/// Reads a little-endian `u64` at `offset`.
+pub(crate) fn u64_le(bytes: &[u8], offset: usize) -> Result<u64> {
+    let raw = slice(bytes, offset, 8)?;
+    Ok(u64::from_le_bytes([
+        raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
+    ]))
+}
+
 /// Reads a little-endian `f32` at `offset`.
 pub(crate) fn f32_le(bytes: &[u8], offset: usize) -> Result<f32> {
     let raw = slice(bytes, offset, 4)?;

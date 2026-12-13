@@ -21,7 +21,11 @@ fn real_add_on_plugin_set_when_available() {
     let addon = set.plugin("DeadMoney.esm").expect("add-on");
 
     assert_eq!(set.plugins().len(), 2);
-    assert_eq!(addon.header().masters, ["FalloutNV.esm"]);
+    assert_eq!(
+        addon.header().master_names().collect::<Vec<_>>(),
+        ["FalloutNV.esm"]
+    );
+    assert_eq!(addon.header().masters[0].size(), 0);
 
     let reserved = addon
         .records()

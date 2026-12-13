@@ -70,8 +70,8 @@ pub(crate) struct HeaderSpec {
     /// Header record form version.
     pub(crate) form_version: u16,
 
-    /// Master filenames.
-    pub(crate) masters: Vec<String>,
+    /// Master filenames and declared sizes.
+    pub(crate) masters: Vec<(String, u64)>,
 
     /// Optional author.
     pub(crate) author: Option<String>,
@@ -89,9 +89,9 @@ pub(crate) fn header(spec: HeaderSpec) -> Vec<u8> {
 
     let mut data = sub(Signature::HEDR, &hed);
 
-    for master in &spec.masters {
+    for (master, size) in &spec.masters {
         data.extend_from_slice(&sub(Signature::MAST, &cstring(master)));
-        data.extend_from_slice(&sub(Signature::DATA, &[0u8; 8]));
+        data.extend_from_slice(&sub(Signature::DATA, &size.to_le_bytes()));
     }
 
     if let Some(author) = &spec.author {

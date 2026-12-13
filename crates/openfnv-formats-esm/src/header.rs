@@ -1,7 +1,7 @@
-use crate::bytes::{cstring, f32_le, signature, slice, u16_le, u32_le};
+use crate::bytes::{cstring, f32_le, signature, slice, u16_le, u32_le, u64_le};
 use crate::error::{EsmError, Result};
 use crate::signature::{RecordFlags, Signature};
-use crate::subrecord::Subrecords;
+use crate::subrecord::{Subrecord, Subrecords};
 
 /// The common header length for records and groups.
 pub(crate) const HEADER_SIZE: usize = 24;
@@ -39,8 +39,8 @@ pub struct PluginHeader {
     /// The optional `SNAM` description.
     pub description: Option<String>,
 
-    /// The ordered `MAST` filenames.
-    pub masters: Vec<String>,
+    /// The ordered master files with their declared sizes.
+    pub masters: Vec<Master>,
 }
 
 impl PluginHeader {
@@ -48,6 +48,35 @@ impl PluginHeader {
     #[must_use]
     pub const fn is_master(&self) -> bool {
         self.flags.is_master()
+    }
+
+    /// Returns the master filenames in declaration order.
+    pub fn master_names(&self) -> impl Iterator<Item = &str> {
+        self.masters.iter().map(Master::name)
+    }
+}
+
+/// One master file declared by a plugin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Master {
+    /// The filename stored in `MAST`.
+    name: String,
+
+    /// The size stored in the following `DATA`, or zero when it is absent.
+    size: u64,
+}
+
+impl Master {
+    /// Returns the filename stored in the plugin.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Returns the declared master file size from `DATA`.
+    #[must_use]
+    pub const fn size(&self) -> u64 {
+        self.size
     }
 }
 
@@ -122,8 +151,51 @@ struct HeaderFields {
     /// Optional `SNAM` description.
     description: Option<String>,
 
-    /// Ordered `MAST` filenames.
-    masters: Vec<String>,
+    /// Ordered masters with their declared sizes.
+    masters: Vec<Master>,
+
+    /// Whether a `HEDR` subrecord has been seen.
+    has_hedr: bool,
+}
+
+impl HeaderFields {
+    /// Applies one header subrecord to the collected fields.
+    fn apply(&mut self, subrecord: &Subrecord) -> Result<()> {
+        match subrecord.signature() {
+            Signature::HEDR => {
+                let data = subrecord.data();
+
+                self.version = f32_le(data, 0)?;
+                self.record_count = u32_le(data, 4)?;
+                self.next_object_id = u32_le(data, 8)?;
+                self.has_hedr = true;
+            }
+            Signature::MAST => {
+                self.masters.push(Master {
+                    name: cstring(subrecord.data(), 0)?.0,
+                    size: 0,
+                });
+            }
+            Signature::DATA => {
+                let offset = subrecord.offset();
+                let master = self
+                    .masters
+                    .last_mut()
+                    .ok_or(EsmError::MasterDataWithoutMaster { offset })?;
+
+                master.size = u64_le(subrecord.data(), 0)?;
+            }
+            Signature::CNAM => {
+                self.author = Some(cstring(subrecord.data(), 0)?.0);
+            }
+            Signature::SNAM => {
+                self.description = Some(cstring(subrecord.data(), 0)?.0);
+            }
+            _ => {}
+        }
+
+        Ok(())
+    }
 }
 
 /// Reads the `TES4` subrecords into [`HeaderFields`].
@@ -137,34 +209,16 @@ fn header_subrecords(bytes: &[u8], data_len: usize) -> Result<HeaderFields> {
         author: None,
         description: None,
         masters: Vec::new(),
+        has_hedr: false,
     };
-    let mut hedr = None;
 
     while let Some(subrecord) = cursor.next()? {
-        match subrecord.signature() {
-            Signature::HEDR => {
-                let data = subrecord.data();
-
-                hedr = Some((f32_le(data, 0)?, u32_le(data, 4)?, u32_le(data, 8)?));
-            }
-            Signature::MAST => {
-                fields.masters.push(cstring(subrecord.data(), 0)?.0);
-            }
-            Signature::CNAM => {
-                fields.author = Some(cstring(subrecord.data(), 0)?.0);
-            }
-            Signature::SNAM => {
-                fields.description = Some(cstring(subrecord.data(), 0)?.0);
-            }
-            _ => {}
-        }
+        fields.apply(&subrecord)?;
     }
 
-    let (version, record_count, next_object_id) = hedr.ok_or(EsmError::MissingHedr)?;
-
-    fields.version = version;
-    fields.record_count = record_count;
-    fields.next_object_id = next_object_id;
+    if !fields.has_hedr {
+        return Err(EsmError::MissingHedr);
+    }
 
     Ok(fields)
 }
