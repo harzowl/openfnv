@@ -5,6 +5,9 @@ use crate::error::{EsmError, Result};
 /// The largest load order the high byte of a FormID can address.
 const MAX_PLUGINS: usize = 255;
 
+/// The highest object ID reserved for built-in forms in the base plugin.
+const RESERVED_OBJECT_ID_MAX: u32 = 0x7ff;
+
 /// A file-local FormID.
 ///
 /// The high byte indexes the plugin's own master list or its own record space.
@@ -135,7 +138,9 @@ impl LoadOrder {
     ///
     /// The high byte of the FormID selects a master by its position in the
     /// plugin's `MAST` list, or the plugin itself when it equals the master
-    /// count. A missing master is a hard error.
+    /// count. Object IDs from 1 through `0x7ff` are reserved: the engine
+    /// clears their high byte, so they always belong to the base plugin. A
+    /// missing master is a hard error.
     pub fn resolve(
         &self,
         plugin: &str,
@@ -147,6 +152,12 @@ impl LoadOrder {
             .ok_or_else(|| EsmError::PluginNotInLoadOrder {
                 name: plugin.to_string(),
             })?;
+        let object_id = form_id.object_id();
+
+        if object_id != 0 && object_id <= RESERVED_OBJECT_ID_MAX {
+            return Ok(ResolvedFormId::from_parts(0, object_id));
+        }
+
         let owner = usize::from(form_id.plugin_index());
         let owner_position = if owner < masters.len() {
             let master = &masters[owner];

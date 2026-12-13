@@ -46,6 +46,13 @@ pub enum EsmError {
     #[error("localized plugins are not supported yet")]
     LocalizedUnsupported,
 
+    /// The plugin claims a version newer than the engine supports.
+    #[error("plugin version {version} is newer than the supported 1.34")]
+    VersionTooHigh {
+        /// The `HEDR` version.
+        version: f32,
+    },
+
     /// The `TES4` header has no `HEDR` subrecord.
     #[error("the TES4 header has no HEDR subrecord")]
     MissingHedr,
