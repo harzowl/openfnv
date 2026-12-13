@@ -292,3 +292,98 @@ fn caches_one_pipeline_per_key() {
     assert_eq!(first, second);
     assert_ne!(first, other);
 }
+
+fn terrain_landscape() -> openfnv_data::Landscape {
+    let mut heights = Vec::new();
+    heights.extend_from_slice(&100.0f32.to_le_bytes());
+    heights.extend_from_slice(&[0u8; 1089]);
+    heights.extend_from_slice(&[0, 0, 0]);
+
+    let base = [0x21u8, 0x43, 0, 0, 2, 9, 0xff, 0xff];
+
+    openfnv_data::Landscape::decode([
+        (
+            openfnv_formats_esm::Signature::new(*b"VHGT"),
+            heights.as_slice(),
+        ),
+        (
+            openfnv_formats_esm::Signature::new(*b"VCLR"),
+            vec![0u8; 3267].as_slice(),
+        ),
+        (
+            openfnv_formats_esm::Signature::new(*b"BTXT"),
+            base.as_slice(),
+        ),
+    ])
+    .expect("landscape")
+}
+
+#[test]
+fn builds_four_terrain_quadrants() {
+    let landscape = terrain_landscape();
+    let meshes = crate::terrain_meshes(&landscape, 2, 3);
+
+    assert_eq!(meshes.len(), 4);
+    assert_eq!(meshes[0].quadrant, openfnv_data::Quadrant::BottomLeft);
+    assert_eq!(meshes[3].quadrant, openfnv_data::Quadrant::TopRight);
+
+    for mesh in &meshes {
+        assert_eq!(mesh.vertices.len(), 289);
+        assert_eq!(mesh.indices.len(), 1536);
+    }
+
+    assert_eq!(
+        meshes[0].vertices[0].position,
+        [2.0 * 4096.0, 3.0 * 4096.0, 800.0]
+    );
+    assert_eq!(
+        meshes[0].vertices[288].position,
+        [2.0 * 4096.0 + 2048.0, 3.0 * 4096.0 + 2048.0, 800.0]
+    );
+    assert_eq!(
+        meshes[3].vertices[0].position,
+        [2.0 * 4096.0 + 2048.0, 3.0 * 4096.0 + 2048.0, 800.0]
+    );
+    assert_eq!(meshes[2].base_texture.map(|id| id.raw()), Some(0x4321));
+    assert_eq!(&meshes[0].indices[..6], &[0, 1, 17, 1, 18, 17]);
+}
+
+#[test]
+fn terrain_triangles_face_up() {
+    let landscape = terrain_landscape();
+    let mesh = &crate::terrain_meshes(&landscape, 0, 0)[0];
+    let first = mesh.vertices[0].position;
+    let second = mesh.vertices[1].position;
+    let third = mesh.vertices[17].position;
+    let edge_a = [
+        second[0] - first[0],
+        second[1] - first[1],
+        second[2] - first[2],
+    ];
+    let edge_b = [
+        third[0] - first[0],
+        third[1] - first[1],
+        third[2] - first[2],
+    ];
+    let normal_z = edge_a[0] * edge_b[1] - edge_a[1] * edge_b[0];
+
+    assert!(normal_z > 0.0);
+}
+
+#[test]
+fn a_landscape_without_heights_has_no_meshes() {
+    assert!(crate::terrain_meshes(&openfnv_data::Landscape::default(), 0, 0).is_empty());
+}
+
+#[test]
+fn uploads_a_terrain_quadrant() {
+    let Some(gpu) = Gpu::headless() else {
+        return;
+    };
+
+    let landscape = terrain_landscape();
+    let meshes = crate::terrain_meshes(&landscape, 0, 0);
+    let mesh = gpu.upload_terrain(&meshes[0]).expect("terrain");
+
+    assert_eq!(mesh.index_count(), 1536);
+}

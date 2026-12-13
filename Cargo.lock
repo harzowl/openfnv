@@ -873,7 +873,10 @@ name = "openfnv-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "openfnv-core",
+ "openfnv-data",
  "openfnv-formats-dds",
+ "openfnv-formats-esm",
  "openfnv-formats-nif",
  "pollster",
  "thiserror",

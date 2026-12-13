@@ -3,7 +3,7 @@
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Mesh;
 
-use crate::{GpuMesh, GpuTexture};
+use crate::{GpuMesh, GpuTexture, TerrainMesh};
 
 /// A renderer GPU could not be created.
 #[derive(Debug, thiserror::Error)]
@@ -101,6 +101,12 @@ impl Gpu {
     #[must_use]
     pub fn upload_mesh(&self, mesh: &Mesh) -> Option<GpuMesh> {
         GpuMesh::upload(&self.device, mesh)
+    }
+
+    /// Uploads one terrain quadrant.
+    #[must_use]
+    pub fn upload_terrain(&self, mesh: &TerrainMesh) -> Option<GpuMesh> {
+        GpuMesh::from_parts(&self.device, &mesh.vertices, &mesh.indices)
     }
 
     /// Uploads every mip level of a DDS texture.
