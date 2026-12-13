@@ -185,7 +185,7 @@ The guide is [docs/parity/ledger.md](docs/parity/ledger.md).
 
 ## Tests
 
-Logic, 3D, behaviour and visuals need reproducible checks, not vibes.
+Logic, 3D, behaviour and visuals need reproducible checks, not subjective impressions.
 
 - Every implemented function has a test named in its ledger row. A subsystem smoke test or a screenshot is not per-function coverage.
 - Choose the test tier by the observable output: unit, property or synthetic golden for logic and formats; retail oracle for game state and timing; visual frame for visual output. Visual comparison is one tier, not the default.
