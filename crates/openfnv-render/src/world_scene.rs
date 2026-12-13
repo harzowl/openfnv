@@ -7,7 +7,7 @@ use openfnv_core::FormId;
 use openfnv_data::RecordKind;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::{Material, Nif, Scene};
-use openfnv_world::World;
+use openfnv_world::{DEFAULT_CELL_RADIUS, World};
 
 use crate::{
     DrawCall, GpuMesh, GpuTexture, PipelineKey, RenderMaterial, Vertex, multiply,
@@ -48,33 +48,44 @@ impl WorldScene {
         assets: &AssetSource,
     ) -> Option<Self> {
         let cell_handle = world.cell_by_id(cell)?;
-        let landscape = world.landscape(cell_handle)?;
-        let grid = world.cell(cell_handle).and_then(|cell| cell.grid())?;
-        let mut scene = Self::new(device, queue);
-        let terrain = terrain_meshes(landscape, grid.x, grid.y);
 
-        for mesh in &terrain {
-            let Some(uploaded) = GpuMesh::from_parts(device, &mesh.vertices, &mesh.indices) else {
+        world.landscape(cell_handle)?;
+
+        let cells = world.cells_around(cell_handle, DEFAULT_CELL_RADIUS);
+        let mut scene = Self::new(device, queue);
+
+        for handle in &cells {
+            let Some(landscape) = world.landscape(*handle) else {
                 continue;
             };
-            let texture = mesh
-                .base_texture
-                .and_then(|texture| terrain_texture(device, queue, world, assets, texture));
-            let index = match texture {
-                Some(texture) => {
-                    scene.textured += 1;
-                    scene.push_texture(texture)
-                }
-                None => 0,
+            let Some(grid) = world.cell(*handle).and_then(|cell| cell.grid()) else {
+                continue;
             };
 
-            scene.meshes.push(uploaded);
-            scene.keys.push(default_key());
-            scene.texture_for.push(index);
-            scene.terrain += 1;
+            for mesh in &terrain_meshes(landscape, grid.x, grid.y) {
+                let Some(uploaded) = GpuMesh::from_parts(device, &mesh.vertices, &mesh.indices)
+                else {
+                    continue;
+                };
+                let texture = mesh
+                    .base_texture
+                    .and_then(|texture| terrain_texture(device, queue, world, assets, texture));
+                let index = match texture {
+                    Some(texture) => {
+                        scene.textured += 1;
+                        scene.push_texture(texture)
+                    }
+                    None => 0,
+                };
+
+                scene.meshes.push(uploaded);
+                scene.keys.push(default_key());
+                scene.texture_for.push(index);
+                scene.terrain += 1;
+            }
         }
 
-        let statics = build_statics(device, queue, world, assets, cell_handle);
+        let statics = build_statics(device, queue, world, assets, &cells);
         let Statics {
             meshes,
             texture_for,
@@ -238,7 +249,7 @@ fn build_statics(
     queue: &wgpu::Queue,
     world: &World,
     assets: &AssetSource,
-    cell: openfnv_world::CellHandle,
+    cells: &[openfnv_world::CellHandle],
 ) -> Statics {
     let mut result = Statics::new(device, queue);
     let mut scenes: HashMap<String, Option<Scene>> = HashMap::new();
@@ -248,16 +259,19 @@ fn build_statics(
         world,
         assets,
     };
-    let Some(cell) = world.cell(cell) else {
-        return result;
-    };
 
-    for handle in cell.references() {
-        let Some(reference) = world.reference(*handle) else {
+    for handle in cells {
+        let Some(cell) = world.cell(*handle) else {
             continue;
         };
 
-        add_reference(&context, reference, &mut scenes, &mut result);
+        for reference in cell.references() {
+            let Some(reference) = world.reference(*reference) else {
+                continue;
+            };
+
+            add_reference(&context, reference, &mut scenes, &mut result);
+        }
     }
 
     result
