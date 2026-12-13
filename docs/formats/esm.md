@@ -148,7 +148,7 @@ A `SCOL` collection places `STAT` parts relative to the reference. Each `ONAM` n
 
 ### Weather
 
-A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1, 7 and 8 are the sky upper, fog, sky lower and horizon colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
+A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1, 3, 4, 7 and 8 are the sky upper, fog, ambient light, sunlight, sky lower and horizon colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
 
 A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. When the global is present its value replaces the static weight; a zero weight skips the entry. `TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00. A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
 
