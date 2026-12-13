@@ -99,6 +99,7 @@ name = "openfnv"
 version = "0.1.0"
 dependencies = [
  "openfnv-core",
+ "openfnv-data",
  "openfnv-formats-bsa",
  "openfnv-formats-esm",
 ]
@@ -106,6 +107,16 @@ dependencies = [
 [[package]]
 name = "openfnv-core"
 version = "0.1.0"
+
+[[package]]
+name = "openfnv-data"
+version = "0.1.0"
+dependencies = [
+ "openfnv-core",
+ "openfnv-formats-esm",
+ "openfnv-test-support",
+ "thiserror",
+]
 
 [[package]]
 name = "openfnv-formats-bsa"

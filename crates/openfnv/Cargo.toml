@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 

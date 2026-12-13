@@ -1,0 +1,88 @@
+//! Fixed-size and text decoding helpers for subrecord payloads.
+
+use openfnv_formats_esm::Signature;
+
+use crate::error::{DataError, Result};
+
+/// Reads a NUL-terminated UTF-8 string.
+pub(crate) fn text(signature: Signature, data: &[u8]) -> Result<String> {
+    let end = data
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(data.len());
+    let bytes = data.get(..end).unwrap_or(data);
+
+    std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .map_err(|_| DataError::InvalidText { signature })
+}
+
+/// Reads the low byte of a flag word, accepting the one- and four-byte forms.
+pub(crate) fn flag(data: &[u8]) -> u8 {
+    data.first().copied().unwrap_or(0)
+}
+
+/// Reads a little-endian `i32`.
+pub(crate) fn i32_value(signature: Signature, data: &[u8]) -> Result<i32> {
+    let bytes = fixed::<4>(signature, data)?;
+
+    Ok(i32::from_le_bytes(bytes))
+}
+
+/// Reads a little-endian `u32`.
+pub(crate) fn u32_value(signature: Signature, data: &[u8]) -> Result<u32> {
+    let bytes = fixed::<4>(signature, data)?;
+
+    Ok(u32::from_le_bytes(bytes))
+}
+
+/// Reads a little-endian `f32`.
+pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
+    let bytes = fixed::<4>(signature, data)?;
+
+    Ok(f32::from_le_bytes(bytes))
+}
+
+/// Reads the two signed grid words from a twelve-byte `XCLC` payload.
+pub(crate) fn grid(signature: Signature, data: &[u8]) -> Result<(i32, i32)> {
+    if data.len() != 12 {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 12,
+        });
+    }
+
+    let x = i32_value(signature, data.get(..4).unwrap_or_default())?;
+    let y = i32_value(signature, data.get(4..8).unwrap_or_default())?;
+
+    Ok((x, y))
+}
+
+/// Reads six little-endian floats: position then rotation.
+pub(crate) fn transform(signature: Signature, data: &[u8]) -> Result<[f32; 6]> {
+    let bytes = fixed::<24>(signature, data)?;
+    let mut values = [0.0f32; 6];
+
+    for (index, value) in values.iter_mut().enumerate() {
+        let start = index * 4;
+        let chunk = bytes.get(start..start + 4).ok_or(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 24,
+        })?;
+
+        *value = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    }
+
+    Ok(values)
+}
+
+/// Reads exactly `N` bytes or reports the stored length.
+fn fixed<const N: usize>(signature: Signature, data: &[u8]) -> Result<[u8; N]> {
+    data.try_into().map_err(|_| DataError::WrongSize {
+        signature,
+        size: data.len(),
+        expected: N,
+    })
+}
