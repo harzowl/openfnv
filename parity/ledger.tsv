@@ -30236,8 +30236,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af3c40	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af3fd0	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af4070	7dc5d490763d	staging	staging	triage			staging-unclassified
-0x00af4170	f0e4f61d5644	bssystem	game	not-started			
-0x00af4200	f0e4f61d5644	bssystem	game	not-started			
+0x00af4170	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00af4200	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/path.rs	crates/openfnv-formats-bsa/src/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
 0x00af4250	2733ad541ac2	bsmenu	game	not-started			
 0x00af4310	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af4390	f328b2cbf912	fallout	game	not-started			
@@ -30248,7 +30248,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af44f0	f0e4f61d5644	bssystem	game	not-started			
 0x00af4540	f0e4f61d5644	bssystem	game	not-started			
 0x00af4550	f0e4f61d5644	bssystem	game	not-started			
-0x00af4be0	f0e4f61d5644	bssystem	game	not-started			
+0x00af4be0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00af5320	f0e4f61d5644	bssystem	game	not-started			
 0x00af5480	f0e4f61d5644	bssystem	game	not-started			
 0x00af5550	f0e4f61d5644	bssystem	game	not-started			
@@ -30284,17 +30284,17 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af92f0	f0e4f61d5644	bssystem	game	not-started			
 0x00af9410	f0e4f61d5644	bssystem	game	not-started			
 0x00af94c0	f0e4f61d5644	bssystem	game	not-started			
-0x00af96d0	f0e4f61d5644	bssystem	game	not-started			
-0x00af9ad0	f0e4f61d5644	bssystem	game	not-started			
-0x00af9b60	f0e4f61d5644	bssystem	game	not-started			
-0x00af9ba0	f0e4f61d5644	bssystem	game	not-started			
-0x00af9bf0	f0e4f61d5644	bssystem	game	not-started			
-0x00af9c50	f0e4f61d5644	bssystem	game	not-started			
-0x00afa120	f0e4f61d5644	bssystem	game	not-started			
-0x00afa550	f0e4f61d5644	bssystem	game	not-started			
-0x00afa6e0	f0e4f61d5644	bssystem	game	not-started			
-0x00afa750	f0e4f61d5644	bssystem	game	not-started			
-0x00afa8e0	f0e4f61d5644	bssystem	game	not-started			
+0x00af96d0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9ad0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9b60	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9ba0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9bf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::works_without_file_names	single-archive core; oracle pending
+0x00af9c50	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa120	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa550	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa6e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa750	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa8e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/path.rs	crates/openfnv-formats-bsa/src/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
 0x00afac20	f0e4f61d5644	bssystem	game	not-started			
 0x00afac90	f0e4f61d5644	bssystem	game	not-started			
 0x00afad00	f0e4f61d5644	bssystem	game	not-started			
@@ -30304,22 +30304,22 @@ address	unit	area	scope	status	rust_path	test	note
 0x00afb300	f0e4f61d5644	bssystem	game	not-started			
 0x00afb520	f0e4f61d5644	bssystem	game	not-started			
 0x00afb5f0	ae8d5616d795	bssystem	game	not-started			
-0x00afb670	f0e4f61d5644	bssystem	game	not-started			
+0x00afb670	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afb780	ae8d5616d795	bssystem	game	not-started			
-0x00afb7a0	f0e4f61d5644	bssystem	game	not-started			
-0x00afbbf0	f0e4f61d5644	bssystem	game	not-started			
-0x00afbc70	f0e4f61d5644	bssystem	game	not-started			
-0x00afbde0	f0e4f61d5644	bssystem	game	not-started			
+0x00afb7a0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbbf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbc70	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbde0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afbf50	f0e4f61d5644	bssystem	game	not-started			
 0x00afbf60	ae8d5616d795	bssystem	game	not-started			
-0x00afbf80	f0e4f61d5644	bssystem	game	not-started			
+0x00afbf80	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afbfa0	f0e4f61d5644	bssystem	game	not-started			
 0x00afbfe0	f0e4f61d5644	bssystem	game	not-started			
-0x00afc060	f0e4f61d5644	bssystem	game	not-started			
+0x00afc060	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_compressed_files	single-archive core; oracle pending
 0x00afc080	f0e4f61d5644	bssystem	game	not-started			
 0x00afc0a0	ae8d5616d795	bssystem	game	not-started			
 0x00afc0c0	cb63aa7288c6	fallout-shared	game	not-started			
-0x00afc0e0	f0e4f61d5644	bssystem	game	not-started			
+0x00afc0e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_compressed_files	single-archive core; oracle pending
 0x00afc3e0	f0e4f61d5644	bssystem	game	not-started			
 0x00afc3f0	f0e4f61d5644	bssystem	game	not-started			
 0x00afc400	f0e4f61d5644	bssystem	game	not-started			
@@ -30347,13 +30347,13 @@ address	unit	area	scope	status	rust_path	test	note
 0x00afce80	f0e4f61d5644	bssystem	game	not-started			
 0x00afce90	f0e4f61d5644	bssystem	game	not-started			
 0x00afcf00	f0e4f61d5644	bssystem	game	not-started			
-0x00afcfe0	f0e4f61d5644	bssystem	game	not-started			
+0x00afcfe0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
 0x00afd020	f0e4f61d5644	bssystem	game	not-started			
 0x00afd1b0	f0e4f61d5644	bssystem	game	not-started			
 0x00afd230	f0e4f61d5644	bssystem	game	not-started			
-0x00afd270	f0e4f61d5644	bssystem	game	not-started			
-0x00afd390	f0e4f61d5644	bssystem	game	not-started			
-0x00afd4e0	f0e4f61d5644	bssystem	game	not-started			
+0x00afd270	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afd390	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afd4e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
 0x00afd860	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00afd8b0	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00afd920	7dc5d490763d	staging	staging	triage			staging-unclassified
