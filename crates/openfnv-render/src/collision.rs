@@ -7,6 +7,7 @@ use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_formats_nif::{CollisionShape, Nif};
 use openfnv_world::{CellHandle, World};
 
+use crate::camera::{cross, normalize};
 use crate::{multiply, placement_transform, reference_transform};
 
 /// Game units per Havok unit for collision dimensions and local offsets.
@@ -236,6 +237,19 @@ fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
                         vertices: scale(vertices),
                         indices: triangles,
                     },
+                    CollisionShape::Cuboid { half_extents } => LocalShape::Hull {
+                        vertices: scale(box_hull(half_extents)),
+                    },
+                    CollisionShape::Sphere { radius } => LocalShape::Hull {
+                        vertices: scale(sphere_hull(radius)),
+                    },
+                    CollisionShape::Capsule {
+                        first,
+                        second,
+                        radius,
+                    } => LocalShape::Hull {
+                        vertices: scale(capsule_hull(first, second, radius)),
+                    },
                 };
 
                 (body.transform, shape)
@@ -258,6 +272,88 @@ fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
         .collect()
 }
 
+/// Builds the eight corners of a box.
+fn box_hull(half_extents: [f32; 3]) -> Vec<[f32; 3]> {
+    let [x, y, z] = half_extents;
+    let mut vertices = Vec::with_capacity(8);
+
+    for sx in [-1.0, 1.0] {
+        for sy in [-1.0, 1.0] {
+            for sz in [-1.0, 1.0] {
+                vertices.push([x * sx, y * sy, z * sz]);
+            }
+        }
+    }
+
+    vertices
+}
+
+/// Builds a sampled sphere hull.
+fn sphere_hull(radius: f32) -> Vec<[f32; 3]> {
+    let diagonal = radius / 3.0f32.sqrt();
+    let mut vertices = vec![
+        [radius, 0.0, 0.0],
+        [-radius, 0.0, 0.0],
+        [0.0, radius, 0.0],
+        [0.0, -radius, 0.0],
+        [0.0, 0.0, radius],
+        [0.0, 0.0, -radius],
+    ];
+
+    for sx in [-1.0, 1.0] {
+        for sy in [-1.0, 1.0] {
+            for sz in [-1.0, 1.0] {
+                vertices.push([diagonal * sx, diagonal * sy, diagonal * sz]);
+            }
+        }
+    }
+
+    vertices
+}
+
+/// Builds a sampled capsule hull.
+fn capsule_hull(first: [f32; 3], second: [f32; 3], radius: f32) -> Vec<[f32; 3]> {
+    let axis = normalize([
+        second[0] - first[0],
+        second[1] - first[1],
+        second[2] - first[2],
+    ]);
+    let helper = if axis[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let right = normalize(cross(axis, helper));
+    let up = cross(axis, right);
+    let mut vertices = Vec::with_capacity(18);
+
+    for endpoint in [first, second] {
+        for step in 0..8 {
+            let angle = step as f32 * std::f32::consts::TAU / 8.0;
+            let (sine, cosine) = angle.sin_cos();
+
+            vertices.push([
+                endpoint[0] + (right[0] * cosine + up[0] * sine) * radius,
+                endpoint[1] + (right[1] * cosine + up[1] * sine) * radius,
+                endpoint[2] + (right[2] * cosine + up[2] * sine) * radius,
+            ]);
+        }
+    }
+
+    vertices.push([
+        first[0] - axis[0] * radius,
+        first[1] - axis[1] * radius,
+        first[2] - axis[2] * radius,
+    ]);
+    vertices.push([
+        second[0] + axis[0] * radius,
+        second[1] + axis[1] * radius,
+        second[2] + axis[2] * radius,
+    ]);
+
+    vertices
+}
+
 /// Applies a column-vector matrix to a point.
 fn apply(matrix: &[[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
     [
@@ -265,4 +361,16 @@ fn apply(matrix: &[[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
         matrix[1][0] * point[0] + matrix[1][1] * point[1] + matrix[1][2] * point[2] + matrix[1][3],
         matrix[2][0] * point[0] + matrix[2][1] * point[1] + matrix[2][2] * point[2] + matrix[2][3],
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn primitive_hulls_have_sample_points() {
+        assert_eq!(box_hull([1.0; 3]).len(), 8);
+        assert!(sphere_hull(1.0).len() >= 6);
+        assert!(capsule_hull([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 0.5).len() >= 10);
+    }
 }
