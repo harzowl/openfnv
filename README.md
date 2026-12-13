@@ -47,7 +47,7 @@ cargo deny check
 - **The retail game is the oracle.** Scripted scenarios run the original game under a headless compositor, muted, and record state, transforms, saves and screenshots. Our engine replays the same scenario and a differential harness compares the results. A model does not decide parity; the capture does.
 - **The ledger proves coverage.** Every in-scope function has a ledger entry: its address, its Rust location or replacement, and its test.
 - **Middleware is replaced, not translated.** Havok, Gamebryo, SpeedTree and zlib are third-party engines. OpenFNV provides its own implementations behind clean interfaces and validates their observable behaviour against the original.
-- **Modern internals.** The runtime is 64-bit and data-oriented, with Bevy hosting the app and a custom `wgpu` renderer. Where a 32-bit detail changes behaviour, the detail is preserved.
+- **Modern internals.** The runtime is 64-bit and data-oriented, with Bevy hosting the app and rendering the world. Where a 32-bit detail changes behaviour, the detail is preserved.
 
 More detail: [parity](docs/parity/), [formats](docs/formats/), [settings](docs/settings.md), [architecture decisions](docs/adr/).
 

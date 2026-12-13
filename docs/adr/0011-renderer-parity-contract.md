@@ -1,6 +1,6 @@
 # 0011 Renderer parity contract
 
-- **Status:** Accepted
+- **Status:** Superseded by [0014](0014-bevy-first-renderer.md)
 - **Date:** 2026-12-13
 
 ## Context
