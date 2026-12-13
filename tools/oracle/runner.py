@@ -70,9 +70,7 @@ def find_trace(capture_dir: Path, name: str, since: float) -> Path | None:
     return max(candidates, key=lambda path: path.stat().st_mtime)
 
 
-def wait_for_trace(
-    capture_dir: Path, name: str, since: float, timeout: int
-) -> Path:
+def wait_for_trace(capture_dir: Path, name: str, since: float, timeout: int) -> Path:
     deadline = time.monotonic() + timeout
 
     while time.monotonic() < deadline:

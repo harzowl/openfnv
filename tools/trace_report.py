@@ -187,12 +187,11 @@ def print_frames(spans: list[Span], threshold_ms: float, limit: int) -> None:
 def main() -> None:
     args = parse_args()
     events = load_events(args.trace)
-    spans = [span for span in completed_spans(events) if span.start_seconds >= args.after]
+    spans = [
+        span for span in completed_spans(events) if span.start_seconds >= args.after
+    ]
 
-    print(
-        f"Events: {len(events)}  Spans: {len(spans)}  "
-        f"After: {args.after:g}s"
-    )
+    print(f"Events: {len(events)}  Spans: {len(spans)}  After: {args.after:g}s")
 
     if args.frames:
         print_frames(spans, args.frame_threshold_ms, args.limit)
