@@ -6,10 +6,12 @@
 //! the first walking skeleton can reload without the Gamebryo container.
 
 mod error;
+mod file;
 mod state;
 
 #[cfg(test)]
 mod tests;
 
 pub use error::{Result, SaveError};
+pub use file::{read_state, write_state};
 pub use state::{LEN, State};

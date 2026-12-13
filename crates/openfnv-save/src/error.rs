@@ -1,5 +1,7 @@
 //! Errors returned by the debug save layer.
 
+use std::path::PathBuf;
+
 /// A debug save could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
@@ -26,6 +28,17 @@ pub enum SaveError {
     WrongLength {
         /// The stored length.
         size: usize,
+    },
+
+    /// The file could not be read or written.
+    #[error("cannot access {path:?}: {source}")]
+    Io {
+        /// The file path.
+        path: PathBuf,
+
+        /// The operating-system error.
+        #[source]
+        source: std::io::Error,
     },
 }
 
