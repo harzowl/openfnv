@@ -2712,7 +2712,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00470ca0	6d602aa036f8	fallout-shared	game	not-started			
 0x00471110	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x00471130	991c85fb968a	fallout-shared	game	not-started			
-0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::header_matches_the_retail_values	plugin container core; oracle pending
+0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::header_parses_masters	plugin container core; oracle pending
 0x004717f0	991c85fb968a	fallout-shared	game	not-started			
 0x00471820	991c85fb968a	fallout-shared	game	not-started			
 0x00471840	7fbc33fc56f9	bsmain	game	not-started			
