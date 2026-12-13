@@ -1,0 +1,12 @@
+# Docs
+
+- [Parity](parity/) — what parity means, how the oracle works, and where the ledger lives.
+- [Formats](formats/) — what the game's data files contain.
+- [Architecture decisions](adr/) — settled decisions and why they were made.
+- [Design](design/) — designs that follow from decisions.
+- [Agents](agents/) — working rules for AI agents.
+- [Nix](nix.md) — the development shell.
+- [CI](ci.md) — checks and merge rules.
+- [Glossary](../GLOSSARY.md)
+
+Rules for branches, commits and code live in [CONTRIBUTING.md](../CONTRIBUTING.md). The project map is [issue #1](https://github.com/harzowl/openfnv/issues/1).

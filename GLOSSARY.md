@@ -1,0 +1,27 @@
+# Glossary
+
+- **Vanilla** — the unmodified Fallout: New Vegas 1.4.0.525 release, base game and official DLC.
+- **Parity** — the state where OpenFNV reproduces a vanilla behaviour observably and the retail oracle confirms it.
+- **Reference** — the public decompilation checkout used to establish what the original does. It is not a source tree.
+- **Oracle** — the retail game running a scripted scenario and recording observations.
+- **Capture** — the recorded output of an oracle run: state, transforms, saves, screenshots or audio.
+- **Ledger** — the per-function record that maps an in-scope original function to its Rust implementation or replacement and its test.
+- **Plugin** — an ESM or ESP file that holds records. `FalloutNV.esm` is the base-game master.
+- **Master** — a plugin listed by another plugin and loaded before it.
+- **DLC** — an official content plugin and its archives: Dead Money, Honest Hearts, Old World Blues, Lonesome Road, Gun Runners' Arsenal, Courier's Stash.
+- **Load order** — the order in which masters and plugins are read.
+- **FormID** — a 32-bit record identifier. The high byte is the load-order index; the low 24 bits are the object ID.
+- **Record** — a typed item in a plugin, such as `CELL` or `STAT`.
+- **Subrecord** — a typed field inside a record, such as `DATA` or `MODL`.
+- **Group** — a container of records or other groups inside a plugin.
+- **Base form** — the shared definition a placed object points at.
+- **Reference** — a placed instance of a base form in a cell.
+- **Cell** — a unit of the world. Exterior cells sit on a grid; interior cells are separate spaces.
+- **Worldspace** — a named exterior world, such as the Mojave.
+- **Archive** — a BSA file holding assets.
+- **Asset** — a mesh, texture, sound, animation, menu file or other non-record file.
+- **Behavioral parity** — same observable behaviour, including timing, ordering, values and bugs, even when the Rust implementation differs.
+- **Middleware** — third-party engine code the game links: Havok, Gamebryo, SpeedTree, zlib.
+- **Replacement** — an OpenFNV implementation that provides the observable behaviour of a middleware component without translating its source.
+- **Bevy host** — the Bevy application shell that owns the window, input, schedules and asset loading. It does not own game semantics.
+- **Core** — the Bevy-free Rust crates that hold the game model and rules.

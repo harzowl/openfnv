@@ -1,0 +1,40 @@
+# Cargo output
+target/
+debug/
+**/*.rs.bk
+
+# Windows debug information
+*.pdb
+
+# Mutation testing
+**/mutants.out*/
+
+# Rust internal compiler errors
+rustc-ice-*.txt
+
+# IDE
+.idea/
+.vscode/
+
+# Local working notes and evidence
+.scratch/
+captures/
+goldens/
+reference/
+logs/
+traces/
+screenshots/
+*.log
+
+# Nix
+.direnv/
+result
+result-*
+
+# Python developer tools
+__pycache__/
+*.pyc
+
+# Local configuration
+openfnv.toml
+.env

@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+
+cargo fmt --all -- --check
+
+if command -v cc >/dev/null 2>&1; then
+    cargo run --quiet --package xtask -- check
+elif command -v nix >/dev/null 2>&1; then
+    nix --extra-experimental-features 'nix-command flakes' develop --command cargo run --quiet --package xtask -- check
+else
+    echo "pre-commit: no C toolchain; install one or use the Nix dev shell" >&2
+    exit 1
+fi

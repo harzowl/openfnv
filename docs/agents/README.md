@@ -1,0 +1,73 @@
+# Agent notes
+
+This folder is the agent-only layer. Rules that humans also need belong in `CONTRIBUTING.md` or `docs/`, not here. This folder links to shared docs; it does not duplicate them.
+
+Read, in this order:
+
+1. [CONTRIBUTING.md](../../CONTRIBUTING.md) — branches, commits, code, reference and writing rules.
+2. [docs/README.md](../README.md) — the shared docs index.
+3. [docs/parity/](../parity/) — the oracle, the ledger and the evidence rules.
+4. [docs/formats/](../formats/) — format facts.
+5. [docs/adr/](../adr/) — settled decisions.
+6. This file — agent-only navigation and working rules.
+
+Local working memory lives in `.scratch/` at the repository root, which is gitignored. Do not copy shared facts into `.scratch/` or this folder.
+
+## Working the map
+
+- The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). It holds decisions, not implementation work.
+- An open, unblocked, unassigned child is takeable. Claim it by assigning it to yourself **before** any work.
+- Resolve a ticket as the type its `wayfinder:` label names. Record the answer as a resolution comment, close the issue, and append a one-line decision to the map's **Decisions so far**.
+- Do not resolve more than one ticket per session, except research tickets.
+- Add newly surfaced tickets as children, then wire blocking edges. Keep the fog in **Not yet specified** until it is sharp enough to ticket.
+- When a ticket sits beyond the destination, close it and record it under **Out of scope**.
+
+## Reference
+
+- The decompilation checkout is external and machine-local. Never commit it, its output or its file layout.
+- The pinned revision lives in [docs/parity/reference.md](../parity/reference.md).
+- Read it to establish behaviour. Do not copy code, comments, structure or decompiler identifiers.
+- A reference reading is a hypothesis until the retail oracle or public documentation confirms it.
+- Never put line references, local paths or decompiler addresses in public issues, commits or docs. Keep them in `.scratch`.
+
+## Oracle
+
+- The retail game is the oracle. Run scripted scenarios headless and muted; never take the user's desktop focus.
+- Raw captures, saves and screenshots stay outside the repository. Never publish them.
+- The oracle decides parity. An AI-written test is not evidence until it is anchored to a capture, a public format or a reproducible observation.
+- A failing oracle run is a finding, not a reason to relax the test.
+
+## Issues and PRs
+
+- Issues and pull requests are public. Never include local paths, machine-specific values, capture directories or private logs.
+- Create issues the way a human does: same forms, titles and labels. There is no AI-only label or format.
+- At the start and end of a task, read the issue that covers the work, update it, and close it only when its exit test passes.
+- Open a PR with auto-merge enabled and continue with independent work. Merge with a rebase merge, never a squash or merge commit.
+- Do not wait on CI with sleep loops. Continue with independent work; the harness reports completion.
+
+## Commits
+
+- Do not commit until the user confirms the change works. Present the change and wait.
+- Once approved, split the work into atomic commits.
+- A warning or error is fixed or tracked. "Pre-existing" is not a reason to ignore it.
+
+## Code and dependencies
+
+- Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
+- Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
+- Name the crate and its licence compatibility in the PR when a dependency is new.
+- No duplicated logic. If a pattern repeats, find the data source that already knows it and derive from it.
+- Code comments are for non-obvious logic only. Reasoning and history go in issues, ADRs or docs.
+- `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields and the `unsafe` rule.
+
+## Tests
+
+- Unit, property/fuzz, synthetic golden, retail-oracle and visual-frame tests.
+- Every claim about behaviour, 3D or visuals needs a reproducible check.
+- End every phase with a concrete user test list and a note on how it moves toward a working engine. Wait for approval before starting the next phase.
+
+## Tools
+
+- Development tools live in `tools/` and are Python with the standard library.
+- Parity harnesses, dataset scans, evidence writers and comparisons never go into the Rust workspace or the game binary.
+- Tools must be read-only with respect to the game installation, must not print host paths, and must have tests.

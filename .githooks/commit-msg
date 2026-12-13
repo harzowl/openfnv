@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+set -eu
+
+file=$1
+subject=$(sed -n '1p' "$file")
+
+case "$subject" in
+    "chore: init" | Merge\ * | Revert\ *) exit 0 ;;
+esac
+
+length=$(printf '%s' "$subject" | wc -c)
+if [ "$length" -gt 72 ]; then
+    echo "commit-msg: subject is $length characters, limit 72" >&2
+    exit 1
+fi
+
+if ! printf '%s' "$subject" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|research|style|test)(\([a-z0-9_-]+\))?: .+'; then
+    echo "commit-msg: use type(scope): description" >&2
+    exit 1
+fi
+
+body=$(grep -v '^#' "$file" | sed '/^[[:space:]]*$/d' | wc -l)
+if [ "$body" -lt 2 ]; then
+    echo "commit-msg: add a body" >&2
+    exit 1
+fi
