@@ -128,11 +128,22 @@ impl PhysicsWorld {
     ///
     /// Returns `None` when Rapier cannot form a hull from the points.
     pub fn add_static_convex_hull(&mut self, vertices: &[[f32; 3]]) -> Option<BodyHandle> {
-        let points: Vec<Vec3> = vertices
-            .iter()
-            .map(|point| to_rapier_point(*point))
-            .collect();
+        let points = rapier_points(vertices);
         let shape = ColliderBuilder::convex_hull(&points)?;
+
+        Some(self.add_fixed_shape(shape))
+    }
+
+    /// Adds a fixed triangle mesh from world-space game vertices.
+    ///
+    /// Returns `None` when Rapier rejects the mesh.
+    pub fn add_static_trimesh(
+        &mut self,
+        vertices: &[[f32; 3]],
+        triangles: &[[u32; 3]],
+    ) -> Option<BodyHandle> {
+        let points = rapier_points(vertices);
+        let shape = ColliderBuilder::trimesh(points, triangles.to_vec()).ok()?;
 
         Some(self.add_fixed_shape(shape))
     }
@@ -184,6 +195,14 @@ impl PhysicsWorld {
             &(),
         );
     }
+}
+
+/// Maps game vertices to Rapier points.
+fn rapier_points(vertices: &[[f32; 3]]) -> Vec<Vec3> {
+    vertices
+        .iter()
+        .map(|point| to_rapier_point(*point))
+        .collect()
 }
 
 /// Maps a game Z-up point to Rapier's Y-up frame.

@@ -1,4 +1,4 @@
-//! Static collision hulls from a runtime cell.
+//! Static collision geometry from a runtime cell.
 
 use std::collections::HashMap;
 
@@ -12,24 +12,58 @@ use crate::{multiply, reference_transform};
 /// Game units per Havok unit for collision dimensions and local offsets.
 const HAVOK_SCALE: f32 = 7.0;
 
-/// One world-space convex hull.
+/// World-space collision geometry for one static body.
 #[derive(Debug, Clone, PartialEq)]
-pub struct StaticHull {
-    /// Hull vertices in game space.
-    pub vertices: Vec<[f32; 3]>,
+pub enum StaticCollider {
+    /// A convex hull.
+    Hull {
+        /// Hull vertices in game space.
+        vertices: Vec<[f32; 3]>,
+    },
+
+    /// A triangle mesh.
+    Trimesh {
+        /// Mesh vertices in game space.
+        vertices: Vec<[f32; 3]>,
+
+        /// Triangle indices.
+        indices: Vec<[u32; 3]>,
+    },
 }
 
-/// Local body transform and vertices, cached per model.
-type LocalHulls = Vec<([[f32; 4]; 4], Vec<[f32; 3]>)>;
+/// One collision shape in NIF space.
+enum LocalShape {
+    /// Convex hull vertices.
+    Hull {
+        /// Hull vertices.
+        vertices: Vec<[f32; 3]>,
+    },
 
-/// Builds world-space convex hulls for a cell's static references.
+    /// Mesh vertices and triangles.
+    Mesh {
+        /// Mesh vertices.
+        vertices: Vec<[f32; 3]>,
+
+        /// Triangle indices.
+        indices: Vec<[u32; 3]>,
+    },
+}
+
+/// Local body transform and shape, cached per model.
+type LocalColliders = Vec<([[f32; 4]; 4], LocalShape)>;
+
+/// Builds world-space collision geometry for a cell's static references.
 ///
 /// The first slice covers `STAT` and `MSTT` models. `SCOL` parts, body offsets
-/// and the other shapes follow.
+/// and wrapper transforms follow.
 #[must_use]
-pub fn static_hulls(world: &World, cell: CellHandle, assets: &AssetSource) -> Vec<StaticHull> {
+pub fn static_colliders(
+    world: &World,
+    cell: CellHandle,
+    assets: &AssetSource,
+) -> Vec<StaticCollider> {
     let mut result = Vec::new();
-    let mut cache: HashMap<String, Option<LocalHulls>> = HashMap::new();
+    let mut cache: HashMap<String, Option<LocalColliders>> = HashMap::new();
     let Some(cell) = world.cell(cell) else {
         return result;
     };
@@ -39,19 +73,21 @@ pub fn static_hulls(world: &World, cell: CellHandle, assets: &AssetSource) -> Ve
             continue;
         };
 
-        result.extend(hulls_for_reference(world, reference, assets, &mut cache));
+        result.extend(colliders_for_reference(
+            world, reference, assets, &mut cache,
+        ));
     }
 
     result
 }
 
-/// Builds the world-space hulls of one static reference.
-fn hulls_for_reference(
+/// Builds the world-space colliders of one static reference.
+fn colliders_for_reference(
     world: &World,
     reference: &openfnv_world::Reference,
     assets: &AssetSource,
-    cache: &mut HashMap<String, Option<LocalHulls>>,
-) -> Vec<StaticHull> {
+    cache: &mut HashMap<String, Option<LocalColliders>>,
+) -> Vec<StaticCollider> {
     let Some(form) = world.form_data(reference.base()) else {
         return Vec::new();
     };
@@ -66,9 +102,9 @@ fn hulls_for_reference(
     else {
         return Vec::new();
     };
-    let Some(hulls) = cache
+    let Some(colliders) = cache
         .entry(model.to_string())
-        .or_insert_with(|| load_hulls(assets, model))
+        .or_insert_with(|| load_colliders(assets, model))
         .as_ref()
     else {
         return Vec::new();
@@ -76,22 +112,38 @@ fn hulls_for_reference(
     let transform = reference_transform(reference.data());
     let mut result = Vec::new();
 
-    for (local, vertices) in hulls {
+    for (local, shape) in colliders {
         let world_matrix = multiply(&transform, local);
 
-        result.push(StaticHull {
-            vertices: vertices
-                .iter()
-                .map(|vertex| apply(&world_matrix, *vertex))
-                .collect(),
-        });
+        result.push(place_shape(shape, &world_matrix));
     }
 
     result
 }
 
-/// Loads the convex hulls of one model in NIF space.
-fn load_hulls(assets: &AssetSource, model: &str) -> Option<LocalHulls> {
+/// Transforms one local shape into world space.
+fn place_shape(shape: &LocalShape, world_matrix: &[[f32; 4]; 4]) -> StaticCollider {
+    match shape {
+        LocalShape::Hull { vertices } => StaticCollider::Hull {
+            vertices: transform_vertices(vertices, world_matrix),
+        },
+        LocalShape::Mesh { vertices, indices } => StaticCollider::Trimesh {
+            vertices: transform_vertices(vertices, world_matrix),
+            indices: indices.clone(),
+        },
+    }
+}
+
+/// Applies a matrix to every vertex.
+fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) -> Vec<[f32; 3]> {
+    vertices
+        .iter()
+        .map(|vertex| apply(matrix, *vertex))
+        .collect()
+}
+
+/// Loads the collision shapes of one model in NIF space.
+fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
     Some(
@@ -99,23 +151,37 @@ fn load_hulls(assets: &AssetSource, model: &str) -> Option<LocalHulls> {
             .ok()?
             .into_iter()
             .map(|body| {
-                let vertices = match body.shape {
-                    CollisionShape::ConvexHull { vertices } => vertices,
-                }
-                .into_iter()
-                .map(|vertex| {
-                    [
-                        vertex[0] * HAVOK_SCALE,
-                        vertex[1] * HAVOK_SCALE,
-                        vertex[2] * HAVOK_SCALE,
-                    ]
-                })
-                .collect();
+                let shape = match body.shape {
+                    CollisionShape::ConvexHull { vertices } => LocalShape::Hull {
+                        vertices: scale(vertices),
+                    },
+                    CollisionShape::Trimesh {
+                        vertices,
+                        triangles,
+                    } => LocalShape::Mesh {
+                        vertices: scale(vertices),
+                        indices: triangles,
+                    },
+                };
 
-                (body.transform, vertices)
+                (body.transform, shape)
             })
             .collect(),
     )
+}
+
+/// Scales Havok vertices to game units.
+fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
+    vertices
+        .into_iter()
+        .map(|vertex| {
+            [
+                vertex[0] * HAVOK_SCALE,
+                vertex[1] * HAVOK_SCALE,
+                vertex[2] * HAVOK_SCALE,
+            ]
+        })
+        .collect()
 }
 
 /// Applies a column-vector matrix to a point.

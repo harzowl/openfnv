@@ -144,6 +144,15 @@ impl Session {
         self.physics.add_static_convex_hull(vertices).is_some()
     }
 
+    /// Adds one world-space triangle mesh as static collision.
+    ///
+    /// Returns whether Rapier accepted the mesh.
+    pub fn add_static_trimesh(&mut self, vertices: &[[f32; 3]], triangles: &[[u32; 3]]) -> bool {
+        self.physics
+            .add_static_trimesh(vertices, triangles)
+            .is_some()
+    }
+
     /// Returns the current cell and pose.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
