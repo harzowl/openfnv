@@ -5,7 +5,7 @@ Each page describes what a file format contains and the rules a parser must foll
 | Format | Purpose | Status |
 | --- | --- | --- |
 | ESM/ESP | Plugins, records, groups, load order | Not documented yet |
-| BSA | Asset archives | Not documented yet |
+| BSA | Asset archives | [Documented](bsa.md); reader implemented |
 | DDS | Textures | Not documented yet |
 | NIF | Meshes, materials, scene graph | Not documented yet |
 | KF | Animations | Not documented yet |
