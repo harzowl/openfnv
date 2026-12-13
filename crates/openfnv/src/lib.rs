@@ -11,6 +11,9 @@ pub use openfnv_core as core;
 /// Typed plugin records.
 pub use openfnv_data as data;
 
+/// Runtime world state.
+pub use openfnv_world as world;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.

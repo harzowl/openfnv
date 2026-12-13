@@ -1,0 +1,26 @@
+# World state
+
+This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bevy-boundary.md). The crate is `openfnv-world`, exposed as `openfnv::world`.
+
+## Ownership
+
+- `World` owns a form arena. Every record, including cells and references, has a `Form` header with its resolved FormID, record kind and raw flags.
+- Typed tables hold static and worldspace components keyed by the form handle.
+- Cell data is a separate arena. A cell stores its form handle, its worldspace, its decoded definition and its references in load order.
+- Reference data is a separate arena. A reference stores its own form handle, its base form, its parent cell and its decoded transform.
+
+## Operations
+
+- `add_form` rejects a duplicate FormID; the plugin loader resolves overrides before it reaches the world.
+- `set_static` and `set_worldspace` require the matching record kind.
+- `add_cell` stores a cell and its optional worldspace.
+- `place_reference` validates the reference kind, the base form and the cell, and checks that the definition's base FormID matches the base handle.
+- `move_reference` removes the handle from the old cell, updates the reference and appends it to the target cell.
+- `remove_reference` removes the reference from its cell, then removes the reference form header.
+- `remove_cell` removes the cell and cascades to its references and their form headers.
+
+Handles are runtime-only. Saves use FormID, RefID and aliases; a lookup by FormID goes through the world index.
+
+## Tests
+
+Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles and worldspace attachment.

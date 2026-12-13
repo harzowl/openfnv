@@ -1,0 +1,81 @@
+//! Cells and their ordered reference lists.
+
+use openfnv_core::Handle;
+use openfnv_data::{Cell as CellData, CellGrid};
+
+use crate::form::FormHandle;
+use crate::reference::ReferenceHandle;
+
+/// A handle to one cell.
+pub type CellHandle = Handle<Cell>;
+
+/// A runtime cell.
+pub struct Cell {
+    /// The cell's form header.
+    form: FormHandle,
+
+    /// The containing worldspace, if the cell is exterior.
+    worldspace: Option<FormHandle>,
+
+    /// The decoded cell definition.
+    data: CellData,
+
+    /// References in load order.
+    references: Vec<ReferenceHandle>,
+}
+
+impl Cell {
+    /// Builds a cell from its form, definition and worldspace.
+    pub(crate) const fn new(
+        form: FormHandle,
+        worldspace: Option<FormHandle>,
+        data: CellData,
+    ) -> Self {
+        Self {
+            form,
+            worldspace,
+            data,
+            references: Vec::new(),
+        }
+    }
+
+    /// Returns the cell's form header.
+    #[must_use]
+    pub const fn form(&self) -> FormHandle {
+        self.form
+    }
+
+    /// Returns the containing worldspace.
+    #[must_use]
+    pub const fn worldspace(&self) -> Option<FormHandle> {
+        self.worldspace
+    }
+
+    /// Returns the decoded cell definition.
+    #[must_use]
+    pub const fn data(&self) -> &CellData {
+        &self.data
+    }
+
+    /// Returns the exterior grid, or `None` for an interior cell.
+    #[must_use]
+    pub const fn grid(&self) -> Option<CellGrid> {
+        self.data.grid
+    }
+
+    /// Returns the references in load order.
+    #[must_use]
+    pub fn references(&self) -> &[ReferenceHandle] {
+        &self.references
+    }
+
+    /// Adds one reference to the ordered list.
+    pub(crate) fn push(&mut self, reference: ReferenceHandle) {
+        self.references.push(reference);
+    }
+
+    /// Removes one reference from the ordered list.
+    pub(crate) fn remove(&mut self, reference: ReferenceHandle) {
+        self.references.retain(|entry| *entry != reference);
+    }
+}

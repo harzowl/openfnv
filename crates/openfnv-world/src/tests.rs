@@ -1,0 +1,269 @@
+//! World state tests with synthetic forms.
+
+use openfnv_core::FormId;
+use openfnv_data::{
+    Cell as CellData, CellGrid, Named, RecordKind, Reference as ReferenceData, Static, Vector3,
+    Worldspace,
+};
+
+use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
+
+fn id(raw: u32) -> FormId {
+    FormId::from_raw(raw)
+}
+
+fn named(editor_id: &str) -> Named {
+    Named {
+        editor_id: Some(editor_id.to_string()),
+        name: None,
+        flags: 0,
+    }
+}
+
+fn static_value() -> Static {
+    Static {
+        editor_id: Some("Rock".to_string()),
+        model: Some("meshes\\rocks\\rock.nif".to_string()),
+    }
+}
+
+fn cell_value(x: i32, y: i32) -> CellData {
+    CellData {
+        named: named("Cell"),
+        grid: Some(CellGrid { x, y }),
+    }
+}
+
+fn reference_value(base: FormId) -> ReferenceData {
+    ReferenceData {
+        editor_id: Some("RockRef".to_string()),
+        base,
+        position: Vector3 {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+        rotation: Vector3 {
+            x: 0.0,
+            y: 90.0,
+            z: 0.0,
+        },
+        scale: 1.0,
+    }
+}
+
+fn add(world: &mut World, raw: u32, kind: RecordKind) -> FormHandle {
+    world.add_form(id(raw), kind, 0).expect("form")
+}
+
+fn world_with_cell() -> (World, FormHandle, FormHandle, CellHandle) {
+    let mut world = World::new();
+    let stat = add(&mut world, 0x800, RecordKind::Static);
+    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
+    let cell = world
+        .add_cell(cell_form, cell_value(1, 2), None)
+        .expect("cell");
+
+    (world, stat, cell_form, cell)
+}
+
+struct Scene {
+    world: World,
+    stat: FormHandle,
+    cell_form: FormHandle,
+    cell: CellHandle,
+    reference: ReferenceHandle,
+    reference_form: FormHandle,
+}
+
+fn scene() -> Scene {
+    let (mut world, stat, cell_form, cell) = world_with_cell();
+    let reference_form = add(&mut world, 0xa00, RecordKind::Reference);
+    let reference = world
+        .place_reference(reference_form, stat, cell, reference_value(id(0x800)))
+        .expect("reference");
+
+    Scene {
+        world,
+        stat,
+        cell_form,
+        cell,
+        reference,
+        reference_form,
+    }
+}
+
+#[test]
+fn adds_components_and_finds_forms() {
+    let mut world = World::new();
+    let stat = add(&mut world, 0x800, RecordKind::Static);
+    world.set_static(stat, static_value()).expect("static");
+
+    assert_eq!(world.form(id(0x800)), Some(stat));
+    assert_eq!(
+        world.static_data(stat).map(|value| value.model.as_deref()),
+        Some(Some("meshes\\rocks\\rock.nif"))
+    );
+    assert_eq!(world.forms().count(), 1);
+}
+
+#[test]
+fn places_references_in_order() {
+    let (mut world, stat, _, cell) = world_with_cell();
+    let first_form = add(&mut world, 0xa00, RecordKind::Reference);
+    let second_form = add(&mut world, 0xa01, RecordKind::Reference);
+    let first = world
+        .place_reference(first_form, stat, cell, reference_value(id(0x800)))
+        .expect("first");
+    let second = world
+        .place_reference(second_form, stat, cell, reference_value(id(0x800)))
+        .expect("second");
+
+    assert_eq!(
+        world.cell(cell).expect("cell").references(),
+        [first, second]
+    );
+    assert_eq!(world.reference(first).expect("reference").base(), stat);
+    assert_eq!(world.reference(first).expect("reference").cell(), cell);
+    assert_eq!(world.reference(first).expect("reference").data().scale, 1.0);
+}
+
+#[test]
+fn moves_a_reference_between_cells() {
+    let (mut world, stat, _, first) = world_with_cell();
+    let second_form = add(&mut world, 0x901, RecordKind::Cell);
+    let second = world
+        .add_cell(second_form, cell_value(3, 4), None)
+        .expect("second");
+    let reference_form = add(&mut world, 0xa00, RecordKind::Reference);
+    let reference = world
+        .place_reference(reference_form, stat, first, reference_value(id(0x800)))
+        .expect("reference");
+
+    world.move_reference(reference, second).expect("move");
+
+    assert!(world.cell(first).expect("first").references().is_empty());
+    assert_eq!(
+        world.cell(second).expect("second").references(),
+        [reference]
+    );
+    assert_eq!(
+        world.reference(reference).expect("reference").cell(),
+        second
+    );
+}
+
+#[test]
+fn removes_a_reference_and_its_form() {
+    let Scene {
+        mut world,
+        cell,
+        reference,
+        reference_form,
+        ..
+    } = scene();
+
+    let removed = world.remove_reference(reference).expect("removed");
+
+    assert_eq!(removed.form(), reference_form);
+    assert!(world.reference(reference).is_none());
+    assert!(world.form(id(0xa00)).is_none());
+    assert!(world.cell(cell).expect("cell").references().is_empty());
+    assert!(world.remove_reference(reference).is_none());
+}
+
+#[test]
+fn removes_a_cell_and_cascades_to_references() {
+    let Scene {
+        mut world,
+        cell_form,
+        cell,
+        reference,
+        ..
+    } = scene();
+
+    let removed = world.remove_cell(cell).expect("cell");
+
+    assert_eq!(removed.form(), cell_form);
+    assert!(world.cell(cell).is_none());
+    assert!(world.reference(reference).is_none());
+    assert!(world.form(id(0x900)).is_none());
+    assert!(world.form(id(0xa00)).is_none());
+}
+
+#[test]
+fn rejects_duplicate_forms_and_wrong_kinds() {
+    let (mut world, stat, cell_form, _) = world_with_cell();
+
+    assert!(matches!(
+        world.add_form(id(0x800), RecordKind::Static, 0),
+        Err(WorldError::DuplicateForm { .. })
+    ));
+    assert!(matches!(
+        world.set_static(cell_form, static_value()),
+        Err(WorldError::WrongKind { .. })
+    ));
+    assert!(matches!(
+        world.set_worldspace(
+            stat,
+            Worldspace {
+                named: named("World")
+            }
+        ),
+        Err(WorldError::WrongKind { .. })
+    ));
+}
+
+#[test]
+fn rejects_a_base_mismatch() {
+    let (mut world, stat, _, cell) = world_with_cell();
+    let reference_form = add(&mut world, 0xa00, RecordKind::Reference);
+
+    assert!(matches!(
+        world.place_reference(reference_form, stat, cell, reference_value(id(0x801))),
+        Err(WorldError::BaseMismatch { .. })
+    ));
+}
+
+#[test]
+fn rejects_stale_handles() {
+    let Scene {
+        mut world,
+        stat,
+        cell,
+        reference,
+        ..
+    } = scene();
+
+    world.remove_cell(cell).expect("cell");
+
+    assert!(matches!(
+        world.move_reference(reference, cell),
+        Err(WorldError::StaleReference)
+    ));
+    assert!(world.form_data(stat).is_some());
+}
+
+#[test]
+fn attaches_a_cell_to_a_worldspace() {
+    let mut world = World::new();
+    let worldspace_form = add(&mut world, 0x800, RecordKind::Worldspace);
+    world
+        .set_worldspace(
+            worldspace_form,
+            Worldspace {
+                named: named("WastelandNV"),
+            },
+        )
+        .expect("worldspace");
+
+    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
+    let cell = world
+        .add_cell(cell_form, cell_value(1, 2), Some(worldspace_form))
+        .expect("cell");
+
+    assert_eq!(
+        world.cell(cell).expect("cell").worldspace(),
+        Some(worldspace_form)
+    );
+}
