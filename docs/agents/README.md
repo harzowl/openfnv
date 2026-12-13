@@ -50,6 +50,21 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 - Do not commit until the user confirms the change works. Present the change and wait.
 - Once approved, split the work into atomic commits.
+- Plan the commit list before writing code. Each commit has one purpose, one `type(scope)` and a file set you can describe without the word "and".
+- Every commit builds and passes its own tests on its own. Never make a later commit repair an earlier one in the same series.
+- Keep the file set narrow. A commit that touches several crates is a signal to split. The only exceptions are a coordinated interface change (the signature plus every caller in one step), a workspace-wide rename, or a dependency that the same change requires.
+- Never bundle:
+  - two subsystems, such as data, world, loader and render;
+  - a feature with an unrelated refactor or cleanup;
+  - formatting with behaviour;
+  - a dependency bump with feature work that does not need it;
+  - a feature with the retail test that exercises it, when the feature can land first;
+  - docs or ledger rows with code, when they can follow.
+- Put tests with the behaviour they prove. Put documentation in its own `docs:` commit and parity rows in a `chore(parity):` commit.
+- A commit touching dozens of files is presumed non-atomic. Split it, or justify each file group in the body.
+- Before committing, run `git diff --cached --stat`. If the staged paths span unrelated crates or concerns, unstage everything and split until each staged group answers one question.
+- When a change needs several layers, stack the commits in dependency order: formats and data, world, loader, host crate, tests, docs, ledger. Each layer lands buildable.
+- A data-to-frame change therefore looks like: `feat(data): decode X`, `feat(world): store X`, `feat(loader): load X`, `feat(render): draw X`, `test(render): exercise X on retail data`, `docs: describe X`, `chore(parity): mark X`. Seven small commits, not one large one.
 - A warning or error is fixed or tracked. "Pre-existing" is not a reason to ignore it.
 
 ## Code and dependencies
