@@ -133,7 +133,7 @@ impl Nif {
 
         for _ in 0..type_count {
             let (raw, offset) = cursor.string_u32()?;
-            block_types.push(text(raw, offset)?);
+            block_types.push(decode_text(raw, offset)?);
         }
 
         let mut type_indices = Vec::with_capacity(block_count as usize);
@@ -153,7 +153,7 @@ impl Nif {
 
         for _ in 0..string_count {
             let (raw, offset) = cursor.string_u32()?;
-            strings.push(text(raw, offset)?);
+            strings.push(decode_text(raw, offset)?);
         }
 
         let group_count = cursor.u32()?;
@@ -310,7 +310,7 @@ fn skip_script(cursor: &mut Cursor<'_>) -> Result<()> {
 }
 
 /// Decodes a name, trimming trailing NULs.
-fn text(bytes: &[u8], offset: usize) -> Result<String> {
+pub(crate) fn decode_text(bytes: &[u8], offset: usize) -> Result<String> {
     let end = bytes
         .iter()
         .rposition(|byte| *byte != 0)

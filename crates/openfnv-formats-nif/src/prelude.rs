@@ -2,4 +2,5 @@
 
 pub(crate) use crate::cursor::Cursor;
 pub(crate) use crate::error::{NifError, Result};
-pub(crate) use crate::nif::{Block, Nif};
+pub(crate) use crate::nif::{Block, Nif, decode_text};
+pub(crate) use crate::refs::{optional_ref, read_vector, required_ref};

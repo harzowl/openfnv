@@ -1,0 +1,47 @@
+//! Shader and material tests.
+
+use super::*;
+
+#[test]
+fn parses_a_shader() {
+    let nif = one_block(b"BSShaderPPLightingProperty\0", &shader_body());
+    let shader = nif
+        .parse_shader(nif.blocks()[0])
+        .expect("parse")
+        .expect("shader");
+
+    assert_eq!(shader.property_flags, 1);
+    assert_eq!(shader.shader_type, 1);
+    assert_eq!(shader.shader_flags, 0x100);
+    assert_eq!(shader.shader_flags2, 0x0001_8200);
+    assert_eq!(shader.environment_scale, 1.0);
+    assert_eq!(shader.clamp_mode, 3);
+    assert_eq!(shader.texture_set, None);
+    assert_eq!(shader.parallax_max_passes, 4.0);
+}
+
+#[test]
+fn parses_a_material_property() {
+    let nif = one_block(b"NiMaterialProperty\0", &material_body());
+    let material = nif
+        .parse_material_property(nif.blocks()[0])
+        .expect("parse")
+        .expect("material");
+
+    assert_eq!(material.specular, [0.1, 0.2, 0.3]);
+    assert_eq!(material.emissive, [0.4, 0.5, 0.6]);
+    assert_eq!(material.glossiness, 60.0);
+    assert_eq!(material.alpha, 0.5);
+    assert_eq!(material.emissive_multiplier, 2.0);
+}
+
+#[test]
+fn parses_a_texture_set() {
+    let nif = one_block(b"BSShaderTextureSet\0", &texture_set_body());
+    let textures = nif
+        .parse_texture_set(nif.blocks()[0])
+        .expect("parse")
+        .expect("textures");
+
+    assert_eq!(textures.paths, ["textures\\a.dds", "textures\\b.dds"]);
+}
