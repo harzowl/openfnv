@@ -3,10 +3,10 @@
 use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;
-use openfnv_data::Rotation;
+use openfnv_data::{CELL_SIZE, Rotation};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_save::State;
-use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, World};
+use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, FormHandle, World};
 
 use crate::error::{Result, SessionError};
 
@@ -71,6 +71,9 @@ pub struct Session {
     /// Current cell FormID.
     cell_id: FormId,
 
+    /// Worldspace containing the cell.
+    worldspace: Option<FormHandle>,
+
     /// Fixed-step clock.
     clock: PhysicsClock,
 
@@ -115,21 +118,10 @@ impl Session {
         let time_scale = world
             .global_by_editor_id("TimeScale")
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
+        let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
         let mut physics = PhysicsWorld::new(GRAVITY);
 
-        for handle in world.cells_around(cell, DEFAULT_CELL_RADIUS) {
-            let Some(landscape) = world.landscape(handle) else {
-                continue;
-            };
-            let Some(heights) = landscape.heights.as_ref() else {
-                continue;
-            };
-            let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
-                continue;
-            };
-
-            let _ = physics.add_terrain(grid.x, grid.y, heights);
-        }
+        Self::add_window_terrain(&mut physics, &world, cell);
 
         let eye = [spawn.position.x, spawn.position.y, spawn.position.z + 64.0];
         let character = physics.add_character(eye, CharacterConfig::default());
@@ -140,6 +132,7 @@ impl Session {
             character,
             cell,
             cell_id,
+            worldspace,
             clock: PhysicsClock::new(),
             rotation: spawn.rotation,
             jump_requested: false,
@@ -168,6 +161,71 @@ impl Session {
         if plan.steps > 0 {
             self.jump_requested = false;
         }
+
+        self.update_cell();
+    }
+
+    /// Rebuilds terrain and clears the static colliders for the current window.
+    ///
+    /// The host adds the new window's static colliders after this call. The
+    /// character keeps its position and loses its velocity across the rebuild.
+    pub fn reset_static_collision(&mut self) {
+        let Some(position) = self.physics.character_position(&self.character) else {
+            return;
+        };
+
+        self.physics = PhysicsWorld::new(GRAVITY);
+        Self::add_window_terrain(&mut self.physics, &self.world, self.cell);
+        self.character = self
+            .physics
+            .add_character(position, CharacterConfig::default());
+    }
+
+    /// Adds terrain for every cell in the current exterior window.
+    fn add_window_terrain(physics: &mut PhysicsWorld, world: &World, cell: CellHandle) {
+        for handle in world.cells_around(cell, DEFAULT_CELL_RADIUS) {
+            let Some(landscape) = world.landscape(handle) else {
+                continue;
+            };
+            let Some(heights) = landscape.heights.as_ref() else {
+                continue;
+            };
+            let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
+                continue;
+            };
+
+            let _ = physics.add_terrain(grid.x, grid.y, heights);
+        }
+    }
+
+    /// Moves the current cell to the grid square under the character.
+    fn update_cell(&mut self) {
+        let Some(worldspace) = self.worldspace else {
+            return;
+        };
+        let Some(position) = self.physics.character_position(&self.character) else {
+            return;
+        };
+        let x = (position[0] / CELL_SIZE).floor() as i32;
+        let y = (position[1] / CELL_SIZE).floor() as i32;
+        let Some(cell) = self.world.cell_in_grid(worldspace, x, y) else {
+            return;
+        };
+
+        if cell == self.cell {
+            return;
+        }
+
+        let Some(form) = self
+            .world
+            .cell(cell)
+            .and_then(|cell| self.world.form_data(cell.form()))
+        else {
+            return;
+        };
+
+        self.cell = cell;
+        self.cell_id = form.id();
     }
 
     /// Adds one world-space convex hull as static collision.
