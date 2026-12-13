@@ -13,3 +13,6 @@ thiserror.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }

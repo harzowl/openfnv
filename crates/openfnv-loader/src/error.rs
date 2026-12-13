@@ -32,11 +32,11 @@ pub enum LoadError {
         source: WorldError,
     },
 
-    /// A reference has no enclosing cell-children group.
-    #[error("reference {reference:?} has no enclosing cell group")]
+    /// A cell child has no enclosing cell-children group.
+    #[error("record {record:?} has no enclosing cell group")]
     MissingCellGroup {
-        /// The reference's resolved FormID.
-        reference: FormId,
+        /// The record's resolved FormID.
+        record: FormId,
     },
 
     /// A record's form header is missing from the world.

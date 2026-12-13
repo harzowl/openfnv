@@ -7,7 +7,7 @@
 A load has three passes over the plugin's records:
 
 1. Add a form header for every record. Unsupported record types get `RecordKind::Other`; they still exist for references and saves.
-2. Decode the supported components: `STAT`, `WRLD` and `CELL`. Cells find their worldspace through the enclosing world-children group.
+2. Decode the supported components: `STAT`, `WRLD`, `CELL` and `LAND`. Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
 3. Decode and place `REFR` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and checks that both exist.
 
 The passes make file order irrelevant for references that point at forms later in the file, matching the data handler's separation of form loading from reference construction.
@@ -20,6 +20,10 @@ The container keeps each record's enclosing group. The loader walks the parent c
 - The nearest cell-children, persistent, temporary or visible-distant group label is the reference's cell.
 
 Labels are file-local FormIDs and are resolved through the same load order as record IDs.
+
+## Landscapes
+
+A `LAND` record is a form header with no place in the reference list, so the loader stores its decoded terrain on the owning cell. A later `LAND` replaces the earlier one for that cell. The base plugin contains one `LAND` whose deflate stream is corrupt; the reader rejects it, and the loader skips and counts it in `skipped_landscapes`, matching the engine's warning-and-continue path. Every other landscape attaches to its cell.
 
 ## Overrides
 
@@ -35,4 +39,4 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Tests
 
-Group lookup has unit tests. The env-gated retail test loads `FalloutNV.esm` and checks that statics, cells and references exist, that a static has a model, and that a sampled reference has a live base and cell.
+Group lookup has unit tests, and the world stores and retrieves a cell landscape. The env-gated retail test loads `FalloutNV.esm` and checks that statics, cells and references exist, that a static has a model, that Goodsprings has its landscape with the expected corner height and four base layers, that the corrupt landscape is counted, and that a sampled reference has a live base and cell.

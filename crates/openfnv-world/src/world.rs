@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
-use openfnv_data::{Cell as CellData, RecordKind, Reference as ReferenceData, Static, Worldspace};
+use openfnv_data::{
+    Cell as CellData, Landscape, RecordKind, Reference as ReferenceData, Static, Worldspace,
+};
 
 use crate::cell::{Cell, CellHandle};
 use crate::error::{Result, WorldError};
@@ -161,6 +163,20 @@ impl World {
         let form = self.form(id)?;
 
         self.cell_by_form(form)
+    }
+
+    /// Sets a cell's decoded landscape.
+    pub fn set_landscape(&mut self, cell: CellHandle, value: Landscape) -> Result<()> {
+        let target = self.cells.get_mut(cell).ok_or(WorldError::StaleCell)?;
+        target.set_landscape(value);
+
+        Ok(())
+    }
+
+    /// Returns a cell's decoded landscape.
+    #[must_use]
+    pub fn landscape(&self, cell: CellHandle) -> Option<&Landscape> {
+        self.cells.get(cell)?.landscape()
     }
 
     /// Iterates cells in insertion order.
