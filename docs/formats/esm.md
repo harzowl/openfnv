@@ -147,7 +147,7 @@ A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT`
 
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.
 
-Rotations use one `Rotation` value: pitch around X, roll around Y and yaw around Z, all in radians. The original `NiMatrix3::FromEulerAnglesXYZ` composes X, then Y, then Z, and the reference transform follows the same order.
+Rotations use one `Rotation` value: pitch around X, roll around Y and yaw around Z, all in radians. The original `NiMatrix3::FromEulerAnglesXYZ` builds clockwise axis matrices and composes them X, then Y, then Z; the reference transform follows the same order.
 
 The decoders are partial: subrecords outside the table are ignored until their layer lands. A deleted record flag is exposed so the world layer can skip removed references. The facade path is `openfnv::data`. The loader that feeds the runtime world is `openfnv::loader`; see [plugin loading](../design/plugin-loading.md).
 
