@@ -39,7 +39,7 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 ## Frame path
 
-`Camera` builds a right-handed view-projection for a Z-up world with WebGPU's 0..1 depth range, switching to a Y-up axis when the view looks straight down. The host aims it from the session pose: yaw turns the level forward vector and pitch raises the target, so the camera can look up and down without changing the up axis. `RenderTarget` owns an sRGB colour texture and a depth texture and copies the colour back to unpadded RGBA rows. `Renderer` writes camera globals, binds the diffuse texture and a per-draw material uniform for alpha test, and draws `DrawCall`s in the supplied order. The Bevy custom phase will pass its device, queue and render pass through the same functions; the offscreen path exists so the frame can be tested without a window.
+`Camera` builds a right-handed view-projection for a Z-up world with WebGPU's 0..1 depth range, switching to a Y-up axis when the view looks straight down. The host aims it from the session pose: yaw turns the level forward vector and pitch raises the target, so the camera can look up and down without changing the up axis. The first-person camera keeps world Z up; the 89-degree pitch clamp stops short of the singularity, so neither end rolls. `RenderTarget` owns an sRGB colour texture and a depth texture and copies the colour back to unpadded RGBA rows. `Renderer` writes camera globals, binds the diffuse texture and a per-draw material uniform for alpha test, and draws `DrawCall`s in the supplied order. The Bevy custom phase will pass its device, queue and render pass through the same functions; the offscreen path exists so the frame can be tested without a window.
 
 ## Pipeline key
 
