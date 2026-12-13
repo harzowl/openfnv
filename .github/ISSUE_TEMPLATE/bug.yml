@@ -65,6 +65,14 @@ body:
       render: text
     validations:
       required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or capture
+      description: Recommended when the bug is visual. Drag in an image or a short clip, for example the original game next to OpenFNV. Do not attach game files.
+      placeholder: Drag a screenshot or clip here.
+    validations:
+      required: false
   - type: checkboxes
     id: checks
     attributes:

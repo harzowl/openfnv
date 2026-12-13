@@ -21,6 +21,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or mockups
+      description: Optional, but recommended when the change is visual. Drag in an image or a clip.
+      placeholder: A mockup, a reference from another game, or the current state.
+    validations:
+      required: false
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered
