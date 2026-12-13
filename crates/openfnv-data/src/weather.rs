@@ -5,7 +5,7 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, text};
 use crate::error::{DataError, Result};
-use crate::signature::{EDID, FLTV, NAM0, WLST};
+use crate::signature::{EDID, FLTV, NAM0, TNAM, WLST};
 
 /// One RGBA weather colour.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -103,6 +103,28 @@ pub struct ClimateWeather {
     pub global: Option<FormId>,
 }
 
+/// A climate's day boundaries and moon settings from `TNAM`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClimateTiming {
+    /// Sunrise begin in 10-minute units.
+    pub sunrise_begin: u8,
+
+    /// Sunrise end in 10-minute units.
+    pub sunrise_end: u8,
+
+    /// Sunset begin in 10-minute units.
+    pub sunset_begin: u8,
+
+    /// Sunset end in 10-minute units.
+    pub sunset_end: u8,
+
+    /// Weather-change volatility.
+    pub volatility: u8,
+
+    /// Moon enable bits and phase length.
+    pub moons_and_phase: u8,
+}
+
 /// A `CLMT` climate record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Climate {
@@ -111,6 +133,9 @@ pub struct Climate {
 
     /// Weather entries from `WLST`, in file order.
     pub weathers: Vec<ClimateWeather>,
+
+    /// Day boundaries from `TNAM`.
+    pub timing: Option<ClimateTiming>,
 }
 
 impl Climate {
@@ -121,6 +146,22 @@ impl Climate {
         for (signature, data) in fields {
             match signature {
                 EDID => climate.editor_id = Some(text(signature, data)?),
+                TNAM => {
+                    let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {
+                        signature,
+                        size: data.len(),
+                        expected: 6,
+                    })?;
+
+                    climate.timing = Some(ClimateTiming {
+                        sunrise_begin: bytes[0],
+                        sunrise_end: bytes[1],
+                        sunset_begin: bytes[2],
+                        sunset_end: bytes[3],
+                        volatility: bytes[4],
+                        moons_and_phase: bytes[5],
+                    });
+                }
                 WLST => {
                     for entry in data.as_chunks::<12>().0 {
                         let weather = crate::bytes::u32_value(signature, &entry[..4])?;
