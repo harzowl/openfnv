@@ -1,0 +1,13 @@
+#![deny(unsafe_code)]
+
+//! The Bevy host for the walking session.
+//!
+//! The host owns the window, input and schedules. The session owns the fixed
+//! step, so a headless test and the app run the same order.
+
+mod input;
+
+#[cfg(test)]
+mod tests;
+
+pub use input::map_input;
