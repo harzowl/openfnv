@@ -47,27 +47,29 @@ The six official add-ons add no executable units. DLC parity is plugin and archi
 
 ## Statuses
 
-| Status        | Meaning                                         | Required fields     |
-| ------------- | ----------------------------------------------- | ------------------- |
-| `not-started` | In scope, no implementation yet.                | None.               |
-| `implemented` | A Rust implementation exists.                   | `rust_path`, `test` |
-| `verified`    | The retail oracle confirms the implementation.  | `rust_path`, `test` |
-| `replacement` | A middleware replacement covers the function.   | `rust_path`, `test` |
-| `excluded`    | Compiler or linker output, outside game scope.  | `note`              |
-| `triage`      | Staging or unmapped code with no subsystem yet. | `note`              |
+| Status        | Meaning                                          | Required fields             |
+| ------------- | ------------------------------------------------ | --------------------------- |
+| `not-started` | In scope, no implementation yet.                 | None.                       |
+| `partial`     | A tested subset exists; the note names the gaps. | `rust_path`, `test`, `note` |
+| `implemented` | A Rust implementation exists.                    | `rust_path`, `test`         |
+| `verified`    | The retail oracle confirms the implementation.   | `rust_path`, `test`         |
+| `replacement` | A middleware replacement covers the function.    | `rust_path`, `test`         |
+| `excluded`    | Compiler or linker output, outside game scope.   | `note`                      |
+| `triage`      | Staging or unmapped code with no subsystem yet.  | `note`                      |
 
 Rules the checker enforces:
 
 - `generated` rows are always `excluded`.
 - `staging` and `unmapped` rows are always `triage` until they are reclassified into a real scope.
-- `game` rows are `not-started`, `implemented` or `verified`.
-- `middleware` rows are `not-started`, `replacement` or `verified`.
+- `game` rows are `not-started`, `partial`, `implemented` or `verified`.
+- `middleware` rows are `not-started`, `partial`, `replacement` or `verified`.
+- A `partial` row names the test for the implemented subset and the missing behaviour in `note`. It is progress, not parity.
 - A covered row has an existing `rust_path` and a non-empty `test`.
 - An excluded or triage row has no `rust_path`, no `test` and a `note`.
 
 ## Per-function tests
 
-Every row marked `implemented`, `verified` or `replacement` names a test. The test must exercise that function's observable behaviour; compiling the function or rendering a scene is not enough unless that is its behaviour.
+Every row marked `partial`, `implemented`, `verified` or `replacement` names a test. The test must exercise that function's observable behaviour; compiling the function or rendering a scene is not enough unless that is its behaviour. A `partial` test covers the subset the row claims and the note names the rest.
 
 - Rust test: `<path>::<test_name>`.
 - Oracle test: `<scenario>#<label>`.
@@ -97,7 +99,7 @@ Generate from the pinned checkout:
 python3 tools/parity/ledger.py generate --reference "$OPENFNV_REFERENCE_DIR"
 ```
 
-Mark an implementation in the TSV row: set `status`, `rust_path` and `test`. The generator preserves those fields when the ledger is regenerated; it only resets them when a function's unit, area or scope changes.
+Mark an implementation in the TSV row: set `status`, `rust_path` and `test`; a `partial` row also needs `note`. The generator preserves those fields when the ledger is regenerated; it only resets them when a function's unit, area or scope changes.
 
 Update the coverage ratchet and check the result:
 
@@ -112,11 +114,14 @@ CI runs `check`. The baseline is exact: any coverage change updates [`parity/bas
 
 | Status        |  Count |
 | ------------- | -----: |
-| `not-started` | 33,087 |
+| `not-started` | 33,039 |
+| `partial`     |      3 |
+| `implemented` |     44 |
+| `verified`    |      0 |
+| `replacement` |      1 |
 | `excluded`    | 21,936 |
 | `triage`      | 13,634 |
-| `implemented` |      0 |
-| `verified`    |      0 |
-| `replacement` |      0 |
+
+`verified` is the only count that means "matches the retail game exactly". `implemented` and `partial` are progress toward it.
 
 The ledger is the output of [issue #2](https://github.com/harzowl/openfnv/issues/2). The first implementation rows land with the first skeleton.

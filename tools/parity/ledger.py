@@ -36,13 +36,14 @@ HEADER = ["address", "unit", "area", "scope", "status", "rust_path", "test", "no
 SCOPES = ("game", "middleware", "generated", "staging", "unmapped")
 STATUSES = (
     "not-started",
+    "partial",
     "implemented",
     "verified",
     "replacement",
     "excluded",
     "triage",
 )
-COVERED = ("implemented", "verified", "replacement")
+EVIDENCE = ("partial", "implemented", "verified", "replacement")
 ADDRESS = re.compile(r"^0x[0-9a-f]{8}$")
 UNIT = re.compile(r"^[0-9a-f]{12}$")
 AREA = re.compile(r"^[a-z0-9-]+$")
@@ -448,16 +449,22 @@ def check(args: argparse.Namespace) -> None:
             fail(f"{address}: generated rows must be excluded")
         if scope in ("staging", "unmapped") and status != "triage":
             fail(f"{address}: {scope} rows must be triaged")
-        if scope == "game" and status not in ("not-started", "implemented", "verified"):
+        if scope == "game" and status not in (
+            "not-started",
+            "partial",
+            "implemented",
+            "verified",
+        ):
             fail(f"{address}: invalid game status {status!r}")
         if scope == "middleware" and status not in (
             "not-started",
+            "partial",
             "replacement",
             "verified",
         ):
             fail(f"{address}: invalid middleware status {status!r}")
 
-        if status in COVERED:
+        if status in EVIDENCE:
             if not row["rust_path"]:
                 fail(f"{address}: {status} needs a rust_path")
             if not row["test"]:
@@ -479,7 +486,7 @@ def check(args: argparse.Namespace) -> None:
             if row["rust_path"] or row["test"]:
                 fail(f"{address}: {status} must not have a rust_path or test")
 
-        if status in ("excluded", "triage") and not row["note"]:
+        if status in ("excluded", "triage", "partial") and not row["note"]:
             fail(f"{address}: {status} needs a note")
 
     units = {row["unit"] for row in rows}

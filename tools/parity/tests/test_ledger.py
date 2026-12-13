@@ -43,11 +43,14 @@ duplicate_addresses = 0
     def write_baseline(
         self,
         not_started: int = 0,
+        partial: int = 0,
         implemented: int = 0,
         verified: int = 0,
         replacement: int = 0,
         excluded: int = 0,
         triage: int = 0,
+        game: int = 1,
+        middleware: int = 0,
     ) -> None:
         (self.root / "parity/baseline.toml").write_text(
             f"""[meta]
@@ -57,14 +60,15 @@ unique_units = 1
 duplicate_addresses = 0
 
 [scopes]
-game = 1
-middleware = 0
+game = {game}
+middleware = {middleware}
 generated = 0
 staging = 0
 unmapped = 0
 
 [statuses]
 not-started = {not_started}
+partial = {partial}
 implemented = {implemented}
 verified = {verified}
 replacement = {replacement}
@@ -129,6 +133,45 @@ triage = {triage}
 
     def test_not_started_row_passes(self) -> None:
         self.write_ledger()
+        self.check()
+
+    def test_partial_row_with_evidence_and_note_passes(self) -> None:
+        self.write_baseline(partial=1)
+        self.write_ledger(
+            status="partial",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+            note="first-person path only",
+        )
+        self.check()
+
+    def test_partial_row_without_note_fails(self) -> None:
+        self.write_baseline(partial=1)
+        self.write_ledger(
+            status="partial",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+        )
+        self.assert_check_fails()
+
+    def test_partial_row_without_test_fails(self) -> None:
+        self.write_baseline(partial=1)
+        self.write_ledger(
+            status="partial",
+            rust_path="README.md",
+            note="first-person path only",
+        )
+        self.assert_check_fails()
+
+    def test_partial_middleware_row_passes(self) -> None:
+        self.write_baseline(partial=1, game=0, middleware=1)
+        self.write_ledger(
+            status="partial",
+            rust_path="README.md",
+            test="tests/example.py::test_ok",
+            note="matrix path only",
+            scope="middleware",
+        )
         self.check()
 
     def test_implemented_row_with_existing_test_path_passes(self) -> None:

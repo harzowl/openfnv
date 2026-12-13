@@ -7356,7 +7356,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0056f6b0	72764e43840d	fallout	game	not-started			
 0x0056f700	f856d51599c0	fallout-shared	game	not-started			
 0x0056f930	f856d51599c0	fallout-shared	game	not-started			
-0x0056fa00	f856d51599c0	fallout-shared	game	implemented	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::rotates_around_each_axis	reference Euler orientation; oracle pending
+0x0056fa00	f856d51599c0	fallout-shared	game	partial	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::keeps_wall_art_vertical	clockwise X*Y*Z orientation; special only-yaw object flag missing; oracle pending
 0x0056fa90	f856d51599c0	fallout-shared	game	not-started			
 0x0056fac0	f856d51599c0	fallout-shared	game	not-started			
 0x0056fb10	f856d51599c0	fallout-shared	game	not-started			
@@ -22463,7 +22463,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00931cc0	72764e43840d	fallout	game	not-started			
 0x00931d30	72764e43840d	fallout	game	not-started			
 0x00931d70	72764e43840d	fallout	game	not-started			
-0x00931d90	72764e43840d	fallout	game	not-started			
+0x00931d90	72764e43840d	fallout	game	partial	crates/openfnv-game/src/session.rs	crates/openfnv-game/src/tests.rs::look_clamps_pitch_to_the_retail_limit	standing player pitch clamp; sitting and actor-type limits missing; oracle pending
 0x00931e50	72764e43840d	fallout	game	not-started			
 0x00931e80	72764e43840d	fallout	game	not-started			
 0x00931ed0	33271970351c	bshavok	game	not-started			
@@ -22650,7 +22650,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00944480	77f9b4d2f301	top-level	game	not-started			
 0x009444a0	786245685ad6	staging	staging	triage			staging-unclassified
 0x009444d0	d555cd84e80e	fallout	game	not-started			
-0x009445b0	d555cd84e80e	fallout	game	not-started			
+0x009445b0	d555cd84e80e	fallout	game	partial	crates/openfnv-game/src/session.rs	crates/openfnv-game/src/tests.rs::look_applies_on_a_frame_without_a_fixed_step	first-person mouse path; VATS, aim, gamepad, wheel and third-person missing; oracle pending
 0x00946020	d555cd84e80e	fallout	game	not-started			
 0x00946140	d555cd84e80e	fallout	game	not-started			
 0x00946190	d555cd84e80e	fallout	game	not-started			
@@ -27231,7 +27231,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00a58b00	1887bc63428c	gamebryo	middleware	not-started			
 0x00a592c0	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59400	ae28bb886bd6	fallout-shared	game	not-started			
-0x00a59540	1887bc63428c	gamebryo	middleware	replacement	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::rotates_around_each_axis	column-form Euler matrix; oracle pending
+0x00a59540	1887bc63428c	gamebryo	middleware	replacement	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::applies_x_before_z	clockwise X*Y*Z Euler matrix; oracle pending
 0x00a59660	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59780	1887bc63428c	gamebryo	middleware	not-started			
 0x00a598a0	1887bc63428c	gamebryo	middleware	not-started			
