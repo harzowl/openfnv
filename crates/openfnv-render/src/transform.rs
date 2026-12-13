@@ -1,6 +1,7 @@
 //! Reference transforms for placed models.
 
 use openfnv_data::Reference;
+use openfnv_formats_nif::{Mesh, Scene};
 
 /// Multiplies two column-vector 4x4 matrices stored row-major.
 #[must_use]
@@ -64,4 +65,25 @@ pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
     transform[2][3] = reference.position.z;
     transform[3][3] = 1.0;
     transform
+}
+
+/// Places a NIF mesh by a reference transform.
+#[must_use]
+pub fn place_mesh(mesh: &Mesh, transform: &[[f32; 4]; 4]) -> Mesh {
+    Mesh {
+        world: multiply(transform, &mesh.world),
+        ..mesh.clone()
+    }
+}
+
+/// Places every mesh of a NIF scene by a reference.
+#[must_use]
+pub fn place_scene(scene: &Scene, reference: &Reference) -> Vec<Mesh> {
+    let transform = reference_transform(reference);
+
+    scene
+        .meshes
+        .iter()
+        .map(|mesh| place_mesh(mesh, &transform))
+        .collect()
 }

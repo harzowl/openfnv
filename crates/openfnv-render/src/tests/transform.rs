@@ -3,7 +3,9 @@
 use openfnv_core::FormId;
 use openfnv_data::{Reference, Vector3};
 
-use crate::reference_transform;
+use openfnv_formats_nif::{Material, Mesh, Scene};
+
+use crate::{place_mesh, place_scene, reference_transform};
 
 fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
     Reference {
@@ -76,4 +78,51 @@ fn scales_then_translates() {
     let transform = reference_transform(&reference([10.0, 20.0, 30.0], [0.0; 3], 2.0));
 
     close(apply(&transform, [1.0, 1.0, 1.0]), [12.0, 22.0, 32.0]);
+}
+
+fn mesh(translation: [f32; 3]) -> Mesh {
+    Mesh {
+        name: Some("mesh".to_string()),
+        world: [
+            [1.0, 0.0, 0.0, translation[0]],
+            [0.0, 1.0, 0.0, translation[1]],
+            [0.0, 0.0, 1.0, translation[2]],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+        geometry: super::geometry(),
+        material: Material::default(),
+    }
+}
+
+fn translation(mesh: &Mesh) -> [f32; 3] {
+    [mesh.world[0][3], mesh.world[1][3], mesh.world[2][3]]
+}
+
+#[test]
+fn places_a_mesh_under_a_reference() {
+    let reference = reference([10.0, 20.0, 30.0], [0.0; 3], 1.0);
+    let placed = place_mesh(&mesh([1.0, 0.0, 0.0]), &reference_transform(&reference));
+
+    close(translation(&placed), [11.0, 20.0, 30.0]);
+}
+
+#[test]
+fn rotates_a_mesh_with_its_reference() {
+    let quarter = std::f32::consts::FRAC_PI_2;
+    let reference = reference([0.0; 3], [0.0, 0.0, quarter], 1.0);
+    let placed = place_mesh(&mesh([1.0, 0.0, 0.0]), &reference_transform(&reference));
+
+    close(translation(&placed), [0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn places_a_whole_scene() {
+    let scene = Scene {
+        meshes: vec![mesh([1.0, 0.0, 0.0]), mesh([0.0, 2.0, 0.0])],
+    };
+    let placed = place_scene(&scene, &reference([10.0, 0.0, 0.0], [0.0; 3], 1.0));
+
+    assert_eq!(placed.len(), 2);
+    close(translation(&placed[0]), [11.0, 0.0, 0.0]);
+    close(translation(&placed[1]), [10.0, 2.0, 0.0]);
 }
