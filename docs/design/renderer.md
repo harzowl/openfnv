@@ -1,0 +1,60 @@
+# Renderer
+
+This design follows [ADR 0011](../adr/0011-renderer-parity-contract.md). The retail path is a D3D9 Gamebryo renderer; OpenFNV uses a custom wgpu renderer hosted by Bevy.
+
+## Seams
+
+- `openfnv-render` owns the wgpu pipelines, passes, state cache and draw order. It depends on `openfnv-core`, `openfnv-world`, the NIF and DDS readers, and wgpu.
+- `openfnv-bevy` owns the Bevy app, window, input and schedules. It extracts the visible scene, passes Bevy's device and queue to the renderer, and registers a custom render phase.
+- The wgpu version is the one Bevy 0.20 pins. There is one device and one surface.
+
+## Modules
+
+| Module | Job |
+| --- | --- |
+| `device` | Adopt the host device and queue |
+| `shader` | WGSL models and shader selection from Bethesda metadata |
+| `pipeline` | Pipeline keys and state cache |
+| `texture` | DDS upload and path cache |
+| `scene` | Convert NIF meshes and world references into draw items |
+| `diagnostic` | Fixed-camera capture metadata and comparison records |
+
+## Pipeline key
+
+A pipeline is cached by:
+
+- shader model
+- blend enable, source and destination
+- alpha-test enable and function
+- depth test, depth write and depth function
+- cull mode and front-face winding
+- vertex layout
+- colour and depth formats
+
+## Draw order
+
+1. Opaque meshes, including alpha-tested ones, grouped by pipeline in scene order.
+2. Blended meshes, back to front.
+3. Decals, post-processing and UI are later slices.
+
+The renderer owns this order. The Bevy host supplies data and never reorders draws.
+
+## Shader models
+
+The first models are static lit and unlit surfaces with one diffuse texture and alpha test/blend. Normal, glow, environment, parallax and decal models follow when their evidence lands. Each model is WGSL selected by shader type and flags; there is no HLSL translator.
+
+## First frame
+
+One exterior cell with static architecture and props, fixed camera and time of day. Actors, weather, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
+
+## Diagnostics
+
+The maintainer captures the retail frame at the same camera and time. The project records a side-by-side image, mean absolute error and a perceptual score as trends. Visual comparison is diagnostic, not an acceptance gate (ADR 0007).
+
+## Implementation order
+
+1. Device adoption and custom Bevy render phase.
+2. Static mesh pipeline and WGSL model.
+3. DDS upload and texture cache.
+4. NIF scene conversion and state mapping.
+5. First-cell camera and retail diagnostic.
