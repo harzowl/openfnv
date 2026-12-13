@@ -1,0 +1,47 @@
+name: Format
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  format:
+    if: ${{ !(contains(github.event.pull_request.labels.*.name, 'ci:skip') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: taplo@0.10.0,shfmt@3.15.0
+
+      - name: Install Ruff and Prettier
+        run: |
+          python3 -m pip install --user --break-system-packages ruff==0.17.4
+          sudo npm install --global prettier@3.10.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install nixfmt
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/nixfmt" https://github.com/NixOS/nixfmt/releases/download/v1.5.0/nixfmt
+          chmod +x "$HOME/.local/bin/nixfmt"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - run: tools/format.sh --check
