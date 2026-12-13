@@ -23,7 +23,7 @@ mod world_scene;
 mod tests;
 
 pub use camera::{Camera, transform};
-pub use frame::{DrawCall, RenderTarget, Renderer};
+pub use frame::{DrawCall, FrameRenderer, RenderTarget, Renderer};
 pub use gpu::{Gpu, GpuError};
 pub use material::RenderMaterial;
 pub use mesh::GpuMesh;

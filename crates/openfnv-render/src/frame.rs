@@ -188,8 +188,8 @@ impl RenderTarget {
     }
 }
 
-/// Draws meshes into an offscreen target.
-pub struct Renderer {
+/// Draws meshes into a prepared render pass.
+pub struct FrameRenderer {
     /// Cached pipelines.
     cache: PipelineCache,
 
@@ -200,8 +200,8 @@ pub struct Renderer {
     globals_bind_group: wgpu::BindGroup,
 }
 
-impl Renderer {
-    /// Creates the renderer and its camera resources.
+impl FrameRenderer {
+    /// Creates the frame renderer and its camera resources.
     #[must_use]
     pub fn new(device: &wgpu::Device) -> Self {
         let cache = PipelineCache::new(device);
@@ -229,16 +229,8 @@ impl Renderer {
         }
     }
 
-    /// Renders a frame and leaves the result in the target.
-    pub fn render(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        target: &RenderTarget,
-        camera: &Camera,
-        light_direction: [f32; 3],
-        draws: &[DrawCall<'_>],
-    ) {
+    /// Writes the camera globals for one frame.
+    pub fn prepare(&self, queue: &wgpu::Queue, camera: &Camera, light_direction: [f32; 3]) {
         let globals = Globals {
             view_projection: camera.view_projection(),
             light_direction: [
@@ -250,6 +242,60 @@ impl Renderer {
         };
 
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+    }
+
+    /// Encodes every draw into an existing render pass.
+    pub fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        pass: &mut wgpu::RenderPass<'_>,
+        draws: &[DrawCall<'_>],
+    ) {
+        for draw in draws {
+            pass.set_pipeline(self.cache.get(device, draw.key));
+            pass.set_bind_group(0, &self.globals_bind_group, &[]);
+
+            let texture_layout = self.cache.texture_layout().clone();
+            let texture = draw.texture.bind_group(device, &texture_layout);
+            pass.set_bind_group(1, &texture, &[]);
+
+            let material_layout = self.cache.material_layout().clone();
+            let material = material_bind_group(device, &material_layout, draw.key);
+            pass.set_bind_group(2, &material, &[]);
+
+            pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
+            pass.set_index_buffer(draw.mesh.indices().slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
+        }
+    }
+}
+
+/// Draws meshes into an offscreen target.
+pub struct Renderer {
+    /// Shared frame state.
+    frame: FrameRenderer,
+}
+
+impl Renderer {
+    /// Creates the renderer and its camera resources.
+    #[must_use]
+    pub fn new(device: &wgpu::Device) -> Self {
+        Self {
+            frame: FrameRenderer::new(device),
+        }
+    }
+
+    /// Renders a frame and leaves the result in the target.
+    pub fn render(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &RenderTarget,
+        camera: &Camera,
+        light_direction: [f32; 3],
+        draws: &[DrawCall<'_>],
+    ) {
+        self.frame.prepare(queue, camera, light_direction);
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("openfnv frame"),
@@ -280,22 +326,7 @@ impl Renderer {
                 multiview_mask: None,
             });
 
-            for draw in draws {
-                pass.set_pipeline(self.cache.get(device, draw.key));
-                pass.set_bind_group(0, &self.globals_bind_group, &[]);
-
-                let texture_layout = self.cache.texture_layout().clone();
-                let texture = draw.texture.bind_group(device, &texture_layout);
-                pass.set_bind_group(1, &texture, &[]);
-
-                let material_layout = self.cache.material_layout().clone();
-                let material = material_bind_group(device, &material_layout, draw.key);
-                pass.set_bind_group(2, &material, &[]);
-
-                pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
-                pass.set_index_buffer(draw.mesh.indices().slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
-            }
+            self.frame.draw(device, &mut pass, draws);
         }
 
         queue.submit(Some(encoder.finish()));

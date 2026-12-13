@@ -188,6 +188,9 @@ pub enum CullMode {
 pub enum ColorFormat {
     /// Eight-bit sRGB RGBA.
     Rgba8Srgb,
+
+    /// Eight-bit sRGB BGRA, the usual window format.
+    Bgra8Srgb,
 }
 
 /// Depth target format.
@@ -240,6 +243,13 @@ pub struct PipelineKey {
 }
 
 impl PipelineKey {
+    /// Returns this key with another colour target format.
+    #[must_use]
+    pub const fn with_color_format(mut self, format: ColorFormat) -> Self {
+        self.color_format = format;
+        self
+    }
+
     /// Builds a default key from one NIF material.
     #[must_use]
     pub fn from_material(material: &Material) -> Self {
