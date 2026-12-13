@@ -170,7 +170,7 @@ Enable the tracked hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
-The pre-push hook rejects pushes to `main` and branch names that do not match the pattern.
+The pre-commit hook checks formatting, the workspace documentation with rustdoc warnings denied, and the `xtask` repository rules. When Nix is available and the dev shell is not already active, it re-runs itself under the flake so the pinned toolchain is used. The pre-push hook rejects pushes to `main` and branch names that do not match the pattern.
 
 ## Parity ledger
 
