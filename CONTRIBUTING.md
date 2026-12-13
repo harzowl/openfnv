@@ -100,6 +100,7 @@ Data-related tools live in `tools/` and are written in Python with the standard 
 - Rust, with Bevy at the host edge and a Bevy-free game core.
 - No duplicated logic. Shared helpers live in a crate, not copied into callers.
 - Do not make local copies of a subsystem. Build the crate API and share it.
+- Temporary and debug code is tracked in an issue with a removal condition and marked with `TODO(#issue):` at the site.
 - Comment non-obvious logic: format quirks, bit tricks, parity rules, and anything a senior developer would have to reverse-engineer. Do not restate the code. Put reasoning, tradeoffs, history and bug context in the issue, ADR or docs, not in a comment.
 - Blank lines separate ideas and nested blocks.
 - Put a blank line before a doc comment or outer attribute that starts a new item, field or section. `xtask check` enforces this.
