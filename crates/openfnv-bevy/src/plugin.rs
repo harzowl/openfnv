@@ -2,10 +2,11 @@
 
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
+use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::log::warn;
 use bevy::prelude::*;
 
-use crate::input::map_input;
+use crate::input::{look_rotation, map_input};
 use crate::session::SessionHost;
 
 /// Adds the session resources and systems.
@@ -15,13 +16,19 @@ impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionHost>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<AccumulatedMouseMotion>()
             .add_systems(Update, (read_input, debug_save, step_session).chain());
     }
 }
 
-/// Reads the keyboard into the session input.
-fn read_input(keys: Res<ButtonInput<KeyCode>>, mut host: ResMut<SessionHost>) {
+/// Reads the keyboard and accumulated mouse motion into the session input.
+fn read_input(
+    keys: Res<ButtonInput<KeyCode>>,
+    motion: Res<AccumulatedMouseMotion>,
+    mut host: ResMut<SessionHost>,
+) {
     host.input = map_input(&keys);
+    host.input.look = look_rotation(motion.delta);
 }
 
 /// Handles the debug save and load keys.

@@ -17,6 +17,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
   "bevy_window",
   "default_app",
   "keyboard",
+  "mouse",
   "wayland",
   "x11",
 ] }
