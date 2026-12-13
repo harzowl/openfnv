@@ -21,3 +21,6 @@ workspace = true
 
 [dev-dependencies]
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
+openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
+openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
