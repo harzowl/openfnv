@@ -43,7 +43,7 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 ## Sky
 
-`Sky` resolves the cell worldspace's active weather and converts its day sky-upper, horizon, sky-lower and fog colours from sRGB into linear RGB. The frame renderer draws a full-screen triangle before the scene: the fragment shader rebuilds a camera ray from the forward, right and up basis, blends horizon to sky-upper above the horizon and horizon to sky-lower below it, and writes colour without depth. The scene then draws over it with normal depth testing. The clear colour remains the weather fog colour for frames that have no sky pass, and the neutral reference sky covers a cell with no resolvable weather. The game clock and weather blending are not wired yet, so the day slots are fixed.
+`Sky` resolves the cell worldspace's active weather and blends its sky-upper, horizon, sky-lower and fog colours for the current game hour. It reads the climate's `TNAM` sunrise and sunset boundaries, extends the sunrise start and sunset end by half an hour, and picks the two adjacent slots and weight: sunrise to night then day, high noon to day around midday, day to high noon toward sunset, sunset to day then night. Colours blend in linear RGB. The frame renderer draws a full-screen triangle before the scene: the fragment shader rebuilds a camera ray from the forward, right and up basis, blends horizon to sky-upper above the horizon and horizon to sky-lower below it, and writes colour without depth. The scene then draws over it with normal depth testing. The clear colour remains the weather fog colour for frames that have no sky pass, and the neutral reference sky covers a cell with no resolvable weather. Weather transitions between two weather records are still absent.
 
 ## Pipeline key
 
@@ -71,7 +71,7 @@ The first models are static lit and unlit surfaces with one diffuse texture and 
 
 ## First frame
 
-One exterior cell with static architecture, props and a weather-derived day sky at a fixed camera and time of day. Actors, weather transitions, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
+One exterior cell with static architecture, props and a weather-derived sky that follows the session clock. Actors, weather transitions, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
 
 ## Retail frame test
 
