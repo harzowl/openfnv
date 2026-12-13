@@ -348,8 +348,12 @@ fn decodes_weather_and_climate() {
     list.extend_from_slice(&100u32.to_le_bytes());
     list.extend_from_slice(&0x801u32.to_le_bytes());
 
-    let climate =
-        Climate::decode(fields([(b"EDID", b"NVWasteland\0"), (b"WLST", &list)])).expect("climate");
+    let climate = Climate::decode(fields([
+        (b"EDID", b"NVWasteland\0"),
+        (b"WLST", &list),
+        (b"TNAM", &[36, 48, 108, 120, 0, 131]),
+    ]))
+    .expect("climate");
 
     assert_eq!(
         climate.weathers,
@@ -359,6 +363,7 @@ fn decodes_weather_and_climate() {
             global: Some(FormId::from_raw(0x801)),
         }]
     );
+    assert_eq!(climate.timing.expect("timing").sunset_end, 120);
 
     let global = Global::decode(fields([
         (b"EDID", b"VNig\0"),
