@@ -67,6 +67,14 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - A data-to-frame change therefore looks like: `feat(data): decode X`, `feat(world): store X`, `feat(loader): load X`, `feat(render): draw X`, `test(render): exercise X on retail data`, `docs: describe X`, `chore(parity): mark X`. Seven small commits, not one large one.
 - A warning or error is fixed or tracked. "Pre-existing" is not a reason to ignore it.
 
+## Temporary and debug code
+
+- Track every temporary, diagnostic or debug-only path in an issue before it lands. The issue names the removal condition and the replacement.
+- Mark the site with `TODO(#issue):` when it is easy to miss. Keep the marker short; the issue carries the reasoning.
+- This covers debug keys, debug save formats, fixed cameras, fallbacks, diagnostic overlays, test-only shims in production paths and copied retail numbers that still need oracle measurement.
+- When the replacement lands, delete the path and close the item in the same or a directly linked change.
+- A shortcut that survives is promoted explicitly in a design or ADR, not left silent.
+
 ## Code and dependencies
 
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
