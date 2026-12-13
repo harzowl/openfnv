@@ -29,6 +29,10 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 `Gpu` adopts a headless or host device and requests BC texture compression when the adapter offers it. `Vertex::from_mesh` bakes the NIF world transform into positions and transforms normals by the inverse transpose, so draw items share one view-projection matrix. `GpuMesh` uploads the vertex and index buffers, and `GpuTexture` uploads every DDS mip, expanding three-byte RGB rows to RGBA and skipping BC textures when the device lacks the feature. `PipelineCache` builds one `wgpu::RenderPipeline` per `PipelineKey` from the static WGSL model, with lit and unlit fragment entry points.
 
+## Frame path
+
+`Camera` builds a right-handed view-projection for a Z-up world with WebGPU's 0..1 depth range, switching to a Y-up axis when the view looks straight down. `RenderTarget` owns an sRGB colour texture and a depth texture and copies the colour back to unpadded RGBA rows. `Renderer` writes camera globals, binds the diffuse texture and a per-draw material uniform for alpha test, and draws `DrawCall`s in the supplied order. The Bevy custom phase will pass its device, queue and render pass through the same functions; the offscreen path exists so the frame can be tested without a window.
+
 ## Pipeline key
 
 A pipeline is cached by:
@@ -66,5 +70,6 @@ The maintainer captures the retail frame at the same camera and time. The projec
 1. Device adoption and custom Bevy render phase.
 2. Static mesh pipeline and WGSL model.
 3. DDS upload and texture cache.
-4. NIF scene conversion and state mapping.
-5. First-cell camera and retail diagnostic.
+4. NIF scene conversion, terrain meshes and state mapping.
+5. Offscreen frame and camera.
+6. Bevy phase, first-cell camera and retail diagnostic.
