@@ -11,7 +11,7 @@ use bevy::render::view::{Msaa, ViewDepthStencilTexture, ViewTarget};
 use bevy::render::{ExtractSchedule, MainWorld, RenderApp};
 use openfnv_assets::AssetSource;
 use openfnv_data::Rotation;
-use openfnv_render::{Camera, ColorFormat, FrameRenderer, WorldScene};
+use openfnv_render::{Camera, ColorFormat, FrameRenderer, Sky, WorldScene};
 
 use crate::SessionHost;
 
@@ -40,11 +40,14 @@ struct RenderState {
     frame: FrameRenderer,
 }
 
-/// The player pose extracted for the camera.
+/// The player pose and sky extracted for the camera.
 #[derive(Resource, Default)]
 struct ViewPose {
     /// The latest session pose.
     pose: Option<openfnv_game::Pose>,
+
+    /// The active weather sky.
+    sky: Sky,
 }
 
 /// Builds and draws the world scene in Bevy's render world.
@@ -124,8 +127,14 @@ fn extract_pose(mut commands: Commands, main: Res<MainWorld>) {
     let Some(pose) = host.pose() else {
         return;
     };
+    let sky = host.session.as_ref().map_or_else(Sky::neutral, |session| {
+        Sky::for_cell(session.world(), session.cell()).unwrap_or_else(Sky::neutral)
+    });
 
-    commands.insert_resource(ViewPose { pose: Some(pose) });
+    commands.insert_resource(ViewPose {
+        pose: Some(pose),
+        sky,
+    });
 }
 
 /// Returns the point 1000 units along the pose rotation.
@@ -146,16 +155,16 @@ fn look_target(eye: [f32; 3], rotation: Rotation) -> [f32; 3] {
 /// Draws the scene into the camera's view target.
 fn draw_scene(
     mut ctx: RenderContext,
-    view: ViewQuery<(&ViewTarget, Option<&ViewDepthStencilTexture>)>,
+    targets: ViewQuery<(&ViewTarget, Option<&ViewDepthStencilTexture>)>,
     mut state: ResMut<RenderState>,
-    pose: Res<ViewPose>,
+    view: Res<ViewPose>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
-    let Some(pose) = pose.pose else {
+    let Some(pose) = view.pose else {
         return;
     };
-    let (target, depth_texture) = view.into_inner();
+    let (target, depth_texture) = targets.into_inner();
     let size = target.main_texture().size();
     let aspect = size.width as f32 / size.height as f32;
     let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
@@ -165,6 +174,7 @@ fn draw_scene(
     let RenderState { scene, frame } = &mut *state;
 
     frame.prepare(&queue, &camera, [0.2, 0.2, -1.0]);
+    frame.prepare_sky(&queue, &camera, view.sky);
 
     let format =
         ColorFormat::from_wgpu(target.main_texture_format()).unwrap_or(ColorFormat::Rgba8Srgb);
@@ -174,18 +184,7 @@ fn draw_scene(
         draw.key = draw.key.with_color_format(format);
     }
 
-    let depth = depth_texture.map(|depth| {
-        let attachment = depth.get_attachment(StoreOp::Store);
-
-        bevy::render::render_resource::RenderPassDepthStencilAttachment {
-            view: attachment.view,
-            depth_ops: Some(Operations {
-                load: LoadOp::Clear(1.0),
-                store: StoreOp::Store,
-            }),
-            stencil_ops: attachment.stencil_ops,
-        }
-    });
+    let depth = depth_attachment(depth_texture);
     let encoder = ctx.command_encoder();
     let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
         label: Some("openfnv scene"),
@@ -196,7 +195,31 @@ fn draw_scene(
         multiview_mask: None,
     });
 
+    frame.draw_sky(
+        device.wgpu_device(),
+        &mut pass,
+        target.main_texture_format(),
+    );
     frame.draw(device.wgpu_device(), &mut pass, &draws);
+}
+
+/// Builds the scene depth attachment from the view texture.
+fn depth_attachment(
+    depth_texture: Option<&ViewDepthStencilTexture>,
+) -> Option<bevy::render::render_resource::RenderPassDepthStencilAttachment<'_>> {
+    let depth = depth_texture?;
+    let attachment = depth.get_attachment(StoreOp::Store);
+
+    Some(
+        bevy::render::render_resource::RenderPassDepthStencilAttachment {
+            view: attachment.view,
+            depth_ops: Some(Operations {
+                load: LoadOp::Clear(1.0),
+                store: StoreOp::Store,
+            }),
+            stencil_ops: attachment.stencil_ops,
+        },
+    )
 }
 
 #[cfg(test)]
