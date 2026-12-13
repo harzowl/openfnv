@@ -1,7 +1,7 @@
 //! Cells and their ordered reference lists.
 
 use openfnv_core::Handle;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape, Rotation, Vector3};
+use openfnv_data::{Cell as CellData, CellGrid, CellLighting, Landscape, Rotation, Vector3};
 
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
@@ -73,6 +73,12 @@ impl Cell {
     #[must_use]
     pub const fn data(&self) -> &CellData {
         &self.data
+    }
+
+    /// Returns the interior lighting from `XCLL`.
+    #[must_use]
+    pub const fn lighting(&self) -> Option<CellLighting> {
+        self.data.lighting
     }
 
     /// Returns the exterior grid, or `None` for an interior cell.

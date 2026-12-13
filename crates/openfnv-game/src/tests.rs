@@ -32,6 +32,7 @@ fn world() -> (World, FormId) {
             CellData {
                 named: Named::default(),
                 grid: Some(CellGrid { x: 0, y: 0 }),
+                lighting: None,
             },
             None,
         )
@@ -68,6 +69,7 @@ fn streaming_world() -> (World, FormId, FormId) {
                 CellData {
                     named: Named::default(),
                     grid: Some(CellGrid { x, y: 0 }),
+                    lighting: None,
                 },
                 Some(space_form),
             )
@@ -155,7 +157,7 @@ fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
 
-    assert!((start.position[2] - 49.0).abs() < 2.0, "{start:?}");
+    assert!((start.position[2] - 64.0).abs() < 2.0, "{start:?}");
 
     walk(&mut session, 60);
 
@@ -424,6 +426,7 @@ fn door_world() -> (World, FormId, FormId) {
             CellData {
                 named: Named::default(),
                 grid: None,
+                lighting: None,
             },
             None,
         )

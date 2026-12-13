@@ -103,7 +103,7 @@ impl Loader {
         let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
 
         match kind {
-            RecordKind::Static => {
+            RecordKind::Static | RecordKind::Door => {
                 let subrecords = plugin.subrecords(info)?;
                 let data = Static::decode(
                     subrecords

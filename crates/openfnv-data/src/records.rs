@@ -6,7 +6,8 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL, XTEL};
+use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XCLL, XSCL, XTEL};
+use crate::weather::WeatherColor;
 
 /// A static object.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -115,20 +116,62 @@ pub struct CellGrid {
 }
 
 /// A cell.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cell {
     /// Shared editor ID, name and flags.
     pub named: Named,
 
     /// Exterior grid from `XCLC`.
     pub grid: Option<CellGrid>,
+
+    /// Interior lighting from `XCLL`.
+    pub lighting: Option<CellLighting>,
+}
+
+/// Interior cell lighting from `XCLL`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CellLighting {
+    /// Ambient colour.
+    pub ambient: WeatherColor,
+
+    /// Directional colour.
+    pub directional: WeatherColor,
+
+    /// Fog colour.
+    pub fog: WeatherColor,
+
+    /// Near fog distance.
+    pub fog_near: f32,
+
+    /// Far fog distance.
+    pub fog_far: f32,
+
+    /// Directional rotation around XY.
+    pub directional_xy: u32,
+
+    /// Directional rotation around Z.
+    pub directional_z: u32,
+
+    /// Directional fade.
+    pub directional_fade: f32,
+
+    /// Fog clip distance.
+    pub fog_clip: f32,
+
+    /// Fog power.
+    pub fog_power: f32,
 }
 
 impl Cell {
     /// Decodes a `CELL` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut grid = None;
+        let mut lighting = None;
         let named = decode_named(fields, |signature, data| {
+            if signature == XCLL {
+                lighting = Some(cell_lighting(signature, data)?);
+            }
+
             if signature == XCLC {
                 let (x, y) = crate::bytes::grid(signature, data)?;
                 grid = Some(CellGrid { x, y });
@@ -137,8 +180,46 @@ impl Cell {
             Ok(())
         })?;
 
-        Ok(Self { named, grid })
+        Ok(Self {
+            named,
+            grid,
+            lighting,
+        })
     }
+}
+
+/// Reads the interior lighting payload.
+///
+/// Retail files store the 40-byte form; the save path appends a trailing
+/// value for 44 bytes. The trailing value is not lighting.
+fn cell_lighting(signature: Signature, data: &[u8]) -> Result<CellLighting> {
+    if data.len() < 40 {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 40,
+        });
+    }
+
+    let color = |offset: usize| WeatherColor {
+        red: data[offset],
+        green: data[offset + 1],
+        blue: data[offset + 2],
+        alpha: data[offset + 3],
+    };
+
+    Ok(CellLighting {
+        ambient: color(0),
+        directional: color(4),
+        fog: color(8),
+        fog_near: f32_value(signature, &data[12..16])?,
+        fog_far: f32_value(signature, &data[16..20])?,
+        directional_xy: crate::bytes::u32_value(signature, &data[20..24])?,
+        directional_z: crate::bytes::u32_value(signature, &data[24..28])?,
+        directional_fade: f32_value(signature, &data[28..32])?,
+        fog_clip: f32_value(signature, &data[32..36])?,
+        fog_power: f32_value(signature, &data[36..40])?,
+    })
 }
 
 /// A static collection: parts placed relative to a single reference.

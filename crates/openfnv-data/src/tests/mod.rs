@@ -404,3 +404,34 @@ fn decodes_a_reference_teleport() {
     assert_eq!(teleport.position.z, 3.0);
     assert_eq!(teleport.rotation.yaw, 0.3);
 }
+
+#[test]
+fn decodes_interior_lighting() {
+    let mut lighting = Vec::new();
+    lighting.extend_from_slice(&[10, 20, 30, 0]);
+    lighting.extend_from_slice(&[40, 50, 60, 0]);
+    lighting.extend_from_slice(&[70, 80, 90, 0]);
+    lighting.extend_from_slice(&100.0f32.to_le_bytes());
+    lighting.extend_from_slice(&200.0f32.to_le_bytes());
+    lighting.extend_from_slice(&0x1234u32.to_le_bytes());
+    lighting.extend_from_slice(&0x5678u32.to_le_bytes());
+    lighting.extend_from_slice(&0.5f32.to_le_bytes());
+    lighting.extend_from_slice(&300.0f32.to_le_bytes());
+    lighting.extend_from_slice(&1.2f32.to_le_bytes());
+    lighting.extend_from_slice(&0u32.to_le_bytes());
+
+    let cell = Cell::decode(fields([(b"XCLL", &lighting)])).expect("cell");
+    let lighting = cell.lighting.expect("lighting");
+
+    assert_eq!(lighting.ambient.to_array(), [10, 20, 30, 0]);
+    assert_eq!(lighting.fog_far, 200.0);
+    assert_eq!(lighting.directional_z, 0x5678);
+}
+
+#[test]
+fn classifies_doors_separately() {
+    assert_eq!(
+        RecordKind::from_signature(sig(b"DOOR")),
+        Some(RecordKind::Door)
+    );
+}

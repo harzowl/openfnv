@@ -179,7 +179,11 @@ fn draw_scene(
     let (target, depth_texture) = targets.into_inner();
     let size = target.main_texture().size();
     let aspect = size.width as f32 / size.height as f32;
-    let eye = [pose.position[0], pose.position[1], pose.position[2] + 32.0];
+    let eye = [
+        pose.position[0],
+        pose.position[1],
+        pose.position[2] + pose.eye_height,
+    ];
     let look = look_target(eye, pose.rotation);
     let camera = Camera::first_person(eye, look, aspect);
 
