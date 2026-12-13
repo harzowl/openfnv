@@ -25,6 +25,10 @@ The numeric fields follow, little-endian:
 
 The reader rejects another version, a big-endian file, another user version and a stream version outside the range.
 
+## Collision
+
+`Nif::collision_bodies` follows the static Havok chain: `bhkCollisionObject` (target, flags, body reference), `bhkRigidBody`/`bhkRigidBodyT` (shape reference) and `bhkConvexVerticesShape`. The convex reader skips the 24 header bytes after the surface and shell, reads the vertex count and vector4 vertices, then the normal count and 12-byte normals. Only active collision objects with a supported shape are returned. Box, sphere, capsule, packed triangles, transforms and MOPP data follow.
+
 ## Tables
 
 After the header:
