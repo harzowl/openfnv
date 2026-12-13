@@ -383,6 +383,7 @@ dependencies = [
  "openfnv-formats-nif",
  "openfnv-loader",
  "openfnv-physics",
+ "openfnv-render",
  "openfnv-world",
 ]
 
@@ -456,6 +457,13 @@ name = "openfnv-physics"
 version = "0.1.0"
 dependencies = [
  "rapier3d",
+]
+
+[[package]]
+name = "openfnv-render"
+version = "0.1.0"
+dependencies = [
+ "openfnv-formats-nif",
 ]
 
 [[package]]
