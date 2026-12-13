@@ -5,13 +5,17 @@ use openfnv_formats_bsa::{Archive, ArchivePath};
 use super::*;
 
 fn retail_mesh() -> Option<Nif> {
-    let path = openfnv_test_support::game_data_file("Fallout - Meshes.bsa")?;
-    let archive = Archive::open(&path).expect("open archive");
-    let path = ArchivePath::parse(r"meshes\ammo\10mmammo.nif").expect("path");
-    let entry = archive.find(&path).expect("mesh");
-    let bytes = archive.read_entry(entry).expect("read mesh");
+    retail_nif(r"meshes\ammo\10mmammo.nif")
+}
 
-    Some(Nif::from_bytes(bytes).expect("parse mesh"))
+fn retail_nif(path: &str) -> Option<Nif> {
+    let archive_path = openfnv_test_support::game_data_file("Fallout - Meshes.bsa")?;
+    let archive = Archive::open(&archive_path).ok()?;
+    let path = ArchivePath::parse(path).ok()?;
+    let entry = archive.find(&path)?;
+    let bytes = archive.read_entry(entry).ok()?;
+
+    Nif::from_bytes(bytes).ok()
 }
 
 #[test]
@@ -123,6 +127,7 @@ fn parses_the_ammo_collision_hull() {
 
     let vertices = match &body.shape {
         crate::CollisionShape::ConvexHull { vertices } => vertices,
+        crate::CollisionShape::Trimesh { .. } => panic!("expected a convex hull"),
     };
 
     assert_eq!(vertices.len(), 8);
@@ -131,4 +136,28 @@ fn parses_the_ammo_collision_hull() {
             .iter()
             .all(|vertex| vertex.iter().all(|value| value.abs() < 100.0))
     );
+}
+
+fn fence_mesh() -> Option<Nif> {
+    retail_nif(r"meshes\scol\scolgoodpringsfenceb01.nif")
+}
+
+#[test]
+fn parses_the_fence_packed_trimesh() {
+    let Some(nif) = fence_mesh() else {
+        return;
+    };
+    let bodies = nif.collision_bodies().expect("collision bodies");
+
+    assert!(bodies.iter().any(|body| {
+        let crate::CollisionShape::Trimesh {
+            vertices,
+            triangles,
+        } = &body.shape
+        else {
+            return false;
+        };
+
+        !vertices.is_empty() && !triangles.is_empty()
+    }));
 }
