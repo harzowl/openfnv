@@ -152,9 +152,7 @@ def compare(
         function = functions.get(key[1])
 
         if function:
-            function_state.setdefault(function, []).append(
-                (key[1], passed, detail)
-            )
+            function_state.setdefault(function, []).append((key[1], passed, detail))
 
     for label in sorted(set(retail.screenshots) | set(candidate.screenshots)):
         expected = retail.screenshots.get(label)
