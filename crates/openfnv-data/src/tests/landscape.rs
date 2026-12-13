@@ -200,3 +200,28 @@ fn decodes_goodsprings_landscape_when_available() {
     assert!((maximum - 8776.0).abs() < 0.5, "{maximum}");
     assert_eq!(colors.color(0, 0), Some([198, 184, 175, 0xff]));
 }
+
+#[test]
+fn samples_heights_bilinearly() {
+    let mut deltas = [0i8; 1089];
+    deltas[1] = 1;
+
+    let payload = height_payload(0.0, &deltas);
+    let heights = HeightGrid::decode(&payload).expect("heights");
+
+    assert_eq!(heights.sample(0.0, 0.0), Some(0.0));
+    assert_eq!(heights.sample(64.0, 0.0), Some(4.0));
+    assert_eq!(heights.sample(128.0, 0.0), Some(8.0));
+    assert_eq!(heights.sample(64.0, 64.0), Some(2.0));
+    assert_eq!(heights.sample(4096.0, 4096.0), Some(0.0));
+}
+
+#[test]
+fn rejects_samples_outside_the_cell() {
+    let payload = height_payload(0.0, &[0i8; 1089]);
+    let heights = HeightGrid::decode(&payload).expect("heights");
+
+    assert_eq!(heights.sample(-1.0, 0.0), None);
+    assert_eq!(heights.sample(0.0, 4097.0), None);
+    assert_eq!(heights.sample(f32::NAN, 0.0), None);
+}
