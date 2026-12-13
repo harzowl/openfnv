@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/openfnv", "crates/openfnv-core", "crates/openfnv-data", "crates/openfnv-formats-bsa", "crates/openfnv-physics", "crates/openfnv-render", "crates/openfnv-formats-dds", "crates/openfnv-formats-nif", "crates/openfnv-loader", "crates/openfnv-world", "crates/openfnv-formats-esm", "crates/openfnv-test-support", "xtask"]
+members = ["crates/openfnv", "crates/openfnv-core", "crates/openfnv-data", "crates/openfnv-formats-bsa", "crates/openfnv-physics", "crates/openfnv-render", "crates/openfnv-save", "crates/openfnv-formats-dds", "crates/openfnv-formats-nif", "crates/openfnv-loader", "crates/openfnv-world", "crates/openfnv-formats-esm", "crates/openfnv-test-support", "xtask"]
 
 [workspace.package]
 version = "0.1.0"

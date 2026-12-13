@@ -1,0 +1,92 @@
+//! Cell and player pose encoding.
+
+use openfnv_core::FormId;
+
+use crate::error::{Result, SaveError};
+
+/// The file magic.
+const MAGIC: [u8; 6] = *b"OFNVSV";
+
+/// The current format version.
+pub const VERSION: u32 = 1;
+
+/// The encoded length.
+pub const LEN: usize = 38;
+
+/// The state restored by a debug save.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct State {
+    /// The cell FormID.
+    pub cell: FormId,
+
+    /// Player position in world units.
+    pub position: [f32; 3],
+
+    /// Player rotation in radians.
+    pub rotation: [f32; 3],
+}
+
+impl State {
+    /// Encodes the state.
+    #[must_use]
+    pub fn to_bytes(self) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(LEN);
+
+        bytes.extend_from_slice(&MAGIC);
+        bytes.extend_from_slice(&VERSION.to_le_bytes());
+        bytes.extend_from_slice(&self.cell.raw().to_le_bytes());
+
+        for value in self.position.into_iter().chain(self.rotation) {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+
+        bytes
+    }
+
+    /// Decodes a state from exactly one encoded record.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() < MAGIC.len() {
+            return Err(SaveError::TooShort { size: bytes.len() });
+        }
+
+        if bytes[..MAGIC.len()] != MAGIC {
+            return Err(SaveError::BadMagic);
+        }
+
+        if bytes.len() != LEN {
+            return Err(SaveError::WrongLength { size: bytes.len() });
+        }
+
+        let version = read_u32(bytes, 6);
+
+        if version != VERSION {
+            return Err(SaveError::UnsupportedVersion { version });
+        }
+
+        let cell = FormId::from_raw(read_u32(bytes, 10));
+        let mut values = [0.0f32; 6];
+
+        for (index, value) in values.iter_mut().enumerate() {
+            let start = 14 + index * 4;
+            *value = f32::from_le_bytes(read_array(bytes, start));
+        }
+
+        Ok(Self {
+            cell,
+            position: [values[0], values[1], values[2]],
+            rotation: [values[3], values[4], values[5]],
+        })
+    }
+}
+
+/// Reads a little-endian `u32` at an offset.
+fn read_u32(bytes: &[u8], offset: usize) -> u32 {
+    u32::from_le_bytes(read_array(bytes, offset))
+}
+
+/// Reads four bytes at an offset.
+fn read_array(bytes: &[u8], offset: usize) -> [u8; 4] {
+    let mut value = [0u8; 4];
+    value.copy_from_slice(&bytes[offset..offset + 4]);
+    value
+}
