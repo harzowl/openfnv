@@ -17,9 +17,12 @@ impl BodyHandle {
     }
 }
 
-/// A simple Rapier world.
+/// A simple Rapier world in the game's Z-up frame.
+///
+/// Every public point, extent and gravity vector uses the game frame. Rapier
+/// sees the same space rotated so that the game's Z axis is its Y axis.
 pub struct PhysicsWorld {
-    /// Gravity vector.
+    /// Gravity vector in game coordinates.
     gravity: Vector,
 
     /// Integration parameters.
@@ -64,7 +67,7 @@ impl PhysicsWorld {
     #[must_use]
     pub fn new(gravity: [f32; 3]) -> Self {
         Self {
-            gravity: Vec3::new(gravity[0], gravity[1], gravity[2]),
+            gravity: to_rapier_point(gravity),
             integration: IntegrationParameters::default(),
             pipeline: PhysicsPipeline::new(),
             islands: IslandManager::new(),
@@ -106,13 +109,11 @@ impl PhysicsWorld {
             Some(_) => RigidBodyBuilder::dynamic(),
             None => RigidBodyBuilder::fixed(),
         };
-        let body = self.bodies.insert(
-            builder
-                .translation(Vec3::new(position[0], position[1], position[2]))
-                .build(),
-        );
-        let collider =
-            ColliderBuilder::cuboid(half_extents[0], half_extents[1], half_extents[2]).build();
+        let extents = to_rapier_extents(half_extents);
+        let body = self
+            .bodies
+            .insert(builder.translation(to_rapier_point(position)).build());
+        let collider = ColliderBuilder::cuboid(extents[0], extents[1], extents[2]).build();
 
         self.colliders
             .insert_with_parent(collider, body, &mut self.bodies);
@@ -129,7 +130,7 @@ impl PhysicsWorld {
         let body = self.handles.get(handle.index)?;
         let position = self.bodies.get(*body)?.translation();
 
-        Some([position.x, position.y, position.z])
+        Some(from_rapier_point(position))
     }
 
     /// Returns the number of bodies.
@@ -157,4 +158,19 @@ impl PhysicsWorld {
             &(),
         );
     }
+}
+
+/// Maps a game Z-up point to Rapier's Y-up frame.
+fn to_rapier_point(point: [f32; 3]) -> Vec3 {
+    Vec3::new(point[0], point[2], -point[1])
+}
+
+/// Maps a Rapier Y-up point back to the game frame.
+fn from_rapier_point(point: Vec3) -> [f32; 3] {
+    [point.x, -point.z, point.y]
+}
+
+/// Maps game axis extents to Rapier axes.
+fn to_rapier_extents(extents: [f32; 3]) -> [f32; 3] {
+    [extents[0], extents[2], extents[1]]
 }

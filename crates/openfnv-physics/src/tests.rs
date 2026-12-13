@@ -119,10 +119,10 @@ fn bitfields_reenable_layer_pairs() {
 
 #[test]
 fn drops_a_box_onto_the_floor() {
-    let mut world = PhysicsWorld::new([0.0, -9.81, 0.0]);
-    world.add_static_box([0.0, 0.0, 0.0], [10.0, 0.5, 10.0]);
+    let mut world = PhysicsWorld::new([0.0, 0.0, -9.81]);
+    world.add_static_box([0.0, 0.0, 0.0], [10.0, 10.0, 0.5]);
 
-    let body = world.add_dynamic_box([0.0, 3.0, 0.0], [0.5, 0.5, 0.5], 1.0);
+    let body = world.add_dynamic_box([0.0, 0.0, 3.0], [0.5, 0.5, 0.5], 1.0);
 
     for _ in 0..300 {
         world.step(1.0 / 60.0);
@@ -131,5 +131,5 @@ fn drops_a_box_onto_the_floor() {
     let position = world.body_position(body).expect("body");
 
     assert_eq!(world.body_count(), 2);
-    assert!((position[1] - 1.0).abs() < 0.1, "{position:?}");
+    assert!((position[2] - 1.0).abs() < 0.1, "{position:?}");
 }
