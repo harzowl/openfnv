@@ -76,6 +76,14 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Do not add `ci:run` unless the maintainer asks for the hosted check.
 - Do not try to skip CI on an outside pull request; it always runs.
 
+## Parity claims
+
+- Never set `verified` or `partial-verified`. Only the maintainer adds an entry to `parity/confirmations.toml`, after the end-user reports that the function matches the game.
+- A confirmation is per function. Confirming part of A makes A `partial-verified`; B and every other row stay as they were.
+- Never create or edit a confirmation without an explicit end-user report naming the function and what was tested.
+- When a commit changes a Rust file named by a covered ledger row, update the row or add a `Parity: reviewed` trailer. The commit-msg hook enforces the decision.
+- The pre-commit hook runs the ledger checker, including confirmation scope. Do not bypass it.
+
 ## Temporary and debug code
 
 - Track every temporary, diagnostic or debug-only path in an issue before it lands. The issue names the removal condition and the replacement.

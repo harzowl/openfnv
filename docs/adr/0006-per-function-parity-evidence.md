@@ -10,7 +10,7 @@ The reference lists 68,657 functions. The ledger gives each one a row, but a row
 ## Decision
 
 - Every in-scope function has a ledger row.
-- Every row marked `partial`, `implemented`, `verified` or `replacement` names a test in its `test` field.
+- Every row marked `partial`, `implemented`, `partial-verified`, `verified` or `replacement` names a test in its `test` field.
 - The test must exercise the function's observable behaviour. Compiling the function, loading a cell or rendering a scene is not enough unless that is the function's behaviour.
 - Choose the tier by the observable output:
   - pure logic, formats and arithmetic: a unit test, property test or synthetic golden test with captured cases;
@@ -19,7 +19,7 @@ The reference lists 68,657 functions. The ledger gives each one a row, but a row
 - Visual comparison is one tier. It is not the default and it does not substitute for a non-visual function's test.
 - One test may cover several functions only when it asserts each function's output. Every covered row names that test.
 - `partial` means a tested subset exists and the `note` names the missing behaviour. It is progress, not parity.
-- `implemented` means the named test exists and passes. `verified` means the retail oracle also confirms the behaviour where the test is not self-evident.
+- `implemented` means the named test exists and passes. `partial-verified` means the end-user confirmed a tested subset, recorded with scope and evidence in `parity/confirmations.toml`. `verified` means the end-user confirmed the whole function. A partial confirmation never verifies another function.
 - Test identifiers are specific and stable:
   - Rust: `<path>::<test_name>`;
   - oracle: `<scenario>#<label>`.

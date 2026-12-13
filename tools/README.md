@@ -10,6 +10,10 @@ Runs the full local check: the same commands as the CI workflows, inside the pin
 tools/check.sh
 ```
 
+## Parity guard
+
+`tools/parity/guard.py` runs from the commit-msg hook. It requires a staged ledger update or a `Parity:` trailer when a Rust file named by a covered row changes.
+
 ## `trace_report.py`
 
 Summarises a Trace Event Format report from an OpenFNV run.
