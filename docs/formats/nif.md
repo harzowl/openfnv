@@ -70,6 +70,20 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 `Nif::parse_material_property` reads `NiMaterialProperty`: specular and emissive colours, glossiness, alpha and emissive multiplier.
 
+## State properties
+
+`Nif::parse_property` reads the small render-state properties:
+
+| Block | Fields |
+| --- | --- |
+| `NiAlphaProperty` | `u16` flags, `u8` threshold |
+| `NiStencilProperty` | `u16` flags, `u32` reference, `u32` mask |
+| `NiZBufferProperty` | `u16` flags |
+| `NiShadeProperty` | `u16` flags |
+| `NiSpecularProperty` | `u16` flags |
+
+The raw flags are kept. Accessors expose the documented bits: alpha blending, source and destination blend, alpha test and function, no-sort; stencil enable and draw mode; depth test, write and function; smooth shading; specular enable. `NiCullingProperty` and the legacy texturing property are not parsed yet.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.

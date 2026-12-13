@@ -12,6 +12,7 @@ mod geometry;
 mod materials;
 mod nif;
 mod prelude;
+mod properties;
 mod refs;
 mod scene;
 
@@ -22,4 +23,5 @@ pub use error::{NifError, Result};
 pub use geometry::GeometryData;
 pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
+pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;
