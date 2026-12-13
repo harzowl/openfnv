@@ -55,8 +55,8 @@ More detail: [parity](docs/parity/), [formats](docs/formats/), [architecture dec
 
 | Path | Purpose |
 | --- | --- |
-| `apps/` | The playable application, once the crate graph is settled. |
-| `crates/` | Small libraries per subsystem, re-exported by the `openfnv` facade. |
+| `apps/` | Executable entry points: game, launcher, editor. Thin; no game rules. |
+| `crates/` | Small libraries per subsystem, including the game itself, re-exported by the `openfnv` facade. |
 | `docs/` | Human documentation: formats, parity, decisions, guides. |
 | `docs/agents/` | Working rules for AI agents. |
 | `tools/` | Python development tools: oracle runner, trace reports. |
