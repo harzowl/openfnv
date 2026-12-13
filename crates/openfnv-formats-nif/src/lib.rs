@@ -8,12 +8,15 @@
 
 mod cursor;
 mod error;
+mod geometry;
 mod nif;
+mod prelude;
 mod scene;
 
 #[cfg(test)]
 mod tests;
 
 pub use error::{NifError, Result};
+pub use geometry::GeometryData;
 pub use nif::{Block, Nif};
 pub use scene::Node;

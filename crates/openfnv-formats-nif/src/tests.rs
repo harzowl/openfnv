@@ -90,6 +90,79 @@ fn nif(version: u32, endian: u8, user: u32, bs: u32, type_index: u16, root: u32)
     })
 }
 
+fn geometry_prefix(vertex_count: u16) -> Vec<u8> {
+    let mut body = Vec::new();
+
+    push_u32(&mut body, 0);
+    push_u16(&mut body, vertex_count);
+    body.push(0);
+    body.push(0);
+    body.push(1);
+
+    body
+}
+
+fn push_vec3(body: &mut Vec<u8>, value: [f32; 3]) {
+    for part in value {
+        push_f32(body, part);
+    }
+}
+
+fn finish_geometry(body: &mut Vec<u8>, center: [f32; 3], radius: f32) {
+    push_u16(body, 0);
+    body.push(0);
+    push_vec3(body, center);
+    push_f32(body, radius);
+    body.push(0);
+    push_u16(body, 0);
+    push_u32(body, u32::MAX);
+}
+
+fn push_points(body: &mut Vec<u8>, points: &[u16]) {
+    body.push(1);
+
+    for point in points {
+        push_u16(body, *point);
+    }
+}
+
+fn triangle_body() -> Vec<u8> {
+    let mut body = geometry_prefix(3);
+
+    for value in [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        push_vec3(&mut body, value);
+    }
+
+    finish_geometry(&mut body, [0.0, 0.0, 0.0], 1.0);
+    push_u16(&mut body, 1);
+    push_u32(&mut body, 3);
+    push_points(&mut body, &[0, 1, 2]);
+    push_u16(&mut body, 0);
+
+    body
+}
+
+fn strips_body() -> Vec<u8> {
+    let mut body = geometry_prefix(4);
+
+    for value in [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 1.0, 0.0],
+    ] {
+        push_vec3(&mut body, value);
+    }
+
+    finish_geometry(&mut body, [0.0, 0.0, 0.0], 2.0);
+    push_u16(&mut body, 2);
+    push_u16(&mut body, 1);
+    push_u16(&mut body, 4);
+    push_points(&mut body, &[0, 1, 2, 3]);
+
+    body
+}
+
 fn node_body() -> Vec<u8> {
     let mut body = Vec::new();
 
@@ -157,6 +230,38 @@ fn parses_a_scene_node() {
     assert_eq!(node.collision, None);
     assert_eq!(node.children, [0]);
     assert!(node.effects.is_empty());
+}
+
+fn geometry(type_name: &[u8], body: &[u8]) -> crate::GeometryData {
+    let bytes = build_nif(Spec {
+        type_name,
+        body,
+        ..Spec::default()
+    });
+    let nif = Nif::from_bytes(bytes).expect("nif");
+
+    nif.parse_geometry_data(nif.blocks()[0])
+        .expect("parse")
+        .expect("geometry")
+}
+
+#[test]
+fn parses_triangle_geometry() {
+    let data = geometry(b"NiTriShapeData\0", &triangle_body());
+
+    assert_eq!(data.positions.len(), 3);
+    assert!(data.normals.is_empty());
+    assert!(data.uvs.is_empty());
+    assert_eq!(data.indices, [0, 1, 2]);
+    assert_eq!(data.bound_radius, 1.0);
+}
+
+#[test]
+fn expands_a_strip() {
+    let data = geometry(b"NiTriStripsData\0", &strips_body());
+
+    assert_eq!(data.positions.len(), 4);
+    assert_eq!(data.indices, [0, 1, 2, 1, 3, 2]);
 }
 
 #[test]
@@ -263,4 +368,24 @@ fn reads_a_real_mesh_from_the_retail_archive() {
     assert_eq!(root.name.as_deref(), Some("44MagnumAmmoBox"));
     assert_eq!(root.collision, Some(5));
     assert!(root.children.contains(&6));
+
+    let data_block = nif
+        .blocks()
+        .iter()
+        .copied()
+        .find(|block| nif.block_type(*block) == Some("NiTriStripsData"))
+        .expect("geometry data");
+    let data = nif
+        .parse_geometry_data(data_block)
+        .expect("parse geometry")
+        .expect("geometry");
+
+    assert_eq!(data.positions.len(), 24);
+    assert_eq!(data.normals.len(), 24);
+    assert_eq!(data.tangents.len(), 24);
+    assert_eq!(data.bitangents.len(), 24);
+    assert_eq!(data.uvs.len(), 24);
+    assert!(data.colors.is_empty());
+    assert!(!data.indices.is_empty());
+    assert_eq!(data.indices.len() % 3, 0);
 }

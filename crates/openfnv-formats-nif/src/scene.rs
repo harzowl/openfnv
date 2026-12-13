@@ -1,8 +1,6 @@
 //! Typed scene-graph nodes parsed from NIF blocks.
 
-use crate::cursor::Cursor;
-use crate::error::{NifError, Result};
-use crate::nif::{Block, Nif};
+use crate::prelude::*;
 
 /// A parsed scene-graph node.
 #[derive(Debug, Clone, PartialEq)]
