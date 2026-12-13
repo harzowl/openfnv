@@ -7,7 +7,6 @@ on:
       - "docs/**"
       - "LICENSE"
       - ".github/ISSUE_TEMPLATE/**"
-      - ".github/maintainer_issue_templates/**"
   workflow_dispatch:
 
 concurrency:
