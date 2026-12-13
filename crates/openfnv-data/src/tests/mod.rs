@@ -378,3 +378,29 @@ fn decodes_weather_and_climate() {
     assert_eq!(global.editor_id.as_deref(), Some("VNig"));
     assert_eq!(global.value, 0.0);
 }
+
+#[test]
+fn decodes_a_reference_teleport() {
+    let base = 0x900u32.to_le_bytes();
+    let transform = [0.0f32; 6].map(f32::to_le_bytes).concat();
+    let mut xtel = Vec::new();
+    xtel.extend_from_slice(&0x801u32.to_le_bytes());
+
+    for value in [1.0f32, 2.0, 3.0, 0.1, 0.2, 0.3] {
+        xtel.extend_from_slice(&value.to_le_bytes());
+    }
+
+    xtel.extend_from_slice(&[0, 0, 0, 0]);
+
+    let reference = Reference::decode(fields([
+        (b"NAME", &base),
+        (b"DATA", &transform),
+        (b"XTEL", &xtel),
+    ]))
+    .expect("reference");
+    let teleport = reference.teleport.expect("teleport");
+
+    assert_eq!(teleport.door, FormId::from_raw(0x801));
+    assert_eq!(teleport.position.z, 3.0);
+    assert_eq!(teleport.rotation.yaw, 0.3);
+}

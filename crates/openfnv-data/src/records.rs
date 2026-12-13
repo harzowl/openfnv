@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL};
+use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XSCL, XTEL};
 
 /// A static object.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -272,6 +272,22 @@ pub struct Reference {
 
     /// Uniform scale from `XSCL`, or `1.0` when absent.
     pub scale: f32,
+
+    /// Load-door link from `XTEL`.
+    pub teleport: Option<Teleport>,
+}
+
+/// A load-door destination from `XTEL`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Teleport {
+    /// Linked reference in the destination cell.
+    pub door: FormId,
+
+    /// Destination position.
+    pub position: Vector3,
+
+    /// Destination rotation.
+    pub rotation: Rotation,
 }
 
 impl Reference {
@@ -282,6 +298,7 @@ impl Reference {
         let mut position = None;
         let mut rotation = None;
         let mut scale = 1.0;
+        let mut teleport = None;
 
         for (signature, data) in fields {
             match signature {
@@ -297,6 +314,29 @@ impl Reference {
                     rotation = Some(Rotation::from_array([values[3], values[4], values[5]]));
                 }
                 XSCL => scale = f32_value(signature, data)?,
+                XTEL => {
+                    if data.len() < 32 {
+                        return Err(DataError::WrongSize {
+                            signature,
+                            size: data.len(),
+                            expected: 32,
+                        });
+                    }
+
+                    teleport = Some(Teleport {
+                        door: FormId::from_raw(u32_value(signature, &data[..4])?),
+                        position: Vector3 {
+                            x: f32_value(signature, &data[4..8])?,
+                            y: f32_value(signature, &data[8..12])?,
+                            z: f32_value(signature, &data[12..16])?,
+                        },
+                        rotation: Rotation::from_array([
+                            f32_value(signature, &data[16..20])?,
+                            f32_value(signature, &data[20..24])?,
+                            f32_value(signature, &data[24..28])?,
+                        ]),
+                    });
+                }
                 _ => {}
             }
         }
@@ -307,6 +347,7 @@ impl Reference {
             position: position.ok_or(DataError::MissingTransform)?,
             rotation: rotation.ok_or(DataError::MissingTransform)?,
             scale,
+            teleport,
         })
     }
 }
