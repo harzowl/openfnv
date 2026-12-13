@@ -133,6 +133,19 @@ impl PhysicsWorld {
         Some(from_rapier_point(position))
     }
 
+    /// Adds a fixed body with one prepared collider.
+    pub(crate) fn add_fixed_shape(&mut self, shape: ColliderBuilder) -> BodyHandle {
+        let body = self.bodies.insert(RigidBodyBuilder::fixed().build());
+
+        self.colliders
+            .insert_with_parent(shape.build(), body, &mut self.bodies);
+
+        let index = self.handles.len();
+        self.handles.push(body);
+
+        BodyHandle { index }
+    }
+
     /// Returns the number of bodies.
     #[must_use]
     pub fn body_count(&self) -> usize {
@@ -161,7 +174,7 @@ impl PhysicsWorld {
 }
 
 /// Maps a game Z-up point to Rapier's Y-up frame.
-fn to_rapier_point(point: [f32; 3]) -> Vec3 {
+pub(crate) fn to_rapier_point(point: [f32; 3]) -> Vec3 {
     Vec3::new(point[0], point[2], -point[1])
 }
 

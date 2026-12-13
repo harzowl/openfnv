@@ -7,6 +7,7 @@
 
 mod clock;
 mod filter;
+mod terrain;
 mod world;
 
 #[cfg(test)]
@@ -14,4 +15,5 @@ mod tests;
 
 pub use clock::{PhysicsClock, StepPlan};
 pub use filter::{CollisionFilter, GroupFilter};
+pub use terrain::terrain_collider;
 pub use world::{BodyHandle, PhysicsWorld};
