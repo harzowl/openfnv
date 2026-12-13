@@ -25,9 +25,9 @@ pub fn multiply(left: &[[f32; 4]; 4], right: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
 
 /// Builds the column-vector transform of a placed reference.
 ///
-/// Angles are radians and follow the original X, then Y, then Z convention.
-/// The file's row-vector rotation is transposed so the matrix can be applied
-/// as `transform * point`. Scale is uniform and is applied before translation.
+/// Angles are radians. The original `NiMatrix3::FromEulerAnglesXYZ` builds
+/// clockwise axis matrices from the positive angles and composes them in
+/// X * Y * Z order. Scale is uniform and is applied before translation.
 #[must_use]
 pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
     let (sine_x, cosine_x) = reference.rotation.pitch.sin_cos();
@@ -56,7 +56,7 @@ pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
 
     for row in 0..3 {
         for column in 0..3 {
-            transform[row][column] = rotation[column][row] * reference.scale;
+            transform[row][column] = rotation[row][column] * reference.scale;
         }
     }
 

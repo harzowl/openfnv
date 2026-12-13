@@ -21,6 +21,18 @@ fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
     }
 }
 
+fn corner() -> Reference {
+    reference(
+        [0.0; 3],
+        [
+            std::f32::consts::FRAC_PI_2,
+            0.0,
+            std::f32::consts::FRAC_PI_2,
+        ],
+        1.0,
+    )
+}
+
 fn apply(transform: &[[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
     [
         transform[0][0] * point[0]
@@ -57,16 +69,31 @@ fn rotates_around_each_axis() {
     let x = reference_transform(&reference([0.0; 3], [quarter, 0.0, 0.0], 1.0));
     let z = reference_transform(&reference([0.0; 3], [0.0, 0.0, quarter], 1.0));
 
-    close(apply(&x, [0.0, 1.0, 0.0]), [0.0, 0.0, 1.0]);
-    close(apply(&z, [1.0, 0.0, 0.0]), [0.0, 1.0, 0.0]);
+    close(apply(&x, [0.0, 1.0, 0.0]), [0.0, 0.0, -1.0]);
+    close(apply(&z, [1.0, 0.0, 0.0]), [0.0, -1.0, 0.0]);
 }
 
 #[test]
 fn applies_x_before_z() {
-    let quarter = std::f32::consts::FRAC_PI_2;
-    let transform = reference_transform(&reference([0.0; 3], [quarter, 0.0, quarter], 1.0));
+    let transform = reference_transform(&corner());
 
-    close(apply(&transform, [0.0, 1.0, 0.0]), [0.0, 0.0, 1.0]);
+    close(apply(&transform, [0.0, 1.0, 0.0]), [1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn keeps_wall_art_vertical() {
+    let transform = reference_transform(&corner());
+    let normal = apply(&transform, [0.0, -1.0, 0.0]);
+
+    assert!(normal[2].abs() < 1e-5, "{normal:?}");
+}
+
+#[test]
+fn keeps_a_long_prop_horizontal() {
+    let transform = reference_transform(&reference([0.0; 3], [4.824, -0.559, 4.624], 1.0));
+    let long_axis = apply(&transform, [0.0, 1.0, 0.0]);
+
+    assert!(long_axis[2].abs() < 0.1, "{long_axis:?}");
 }
 
 #[test]
@@ -108,7 +135,7 @@ fn rotates_a_mesh_with_its_reference() {
     let reference = reference([0.0; 3], [0.0, 0.0, quarter], 1.0);
     let placed = place_mesh(&mesh([1.0, 0.0, 0.0]), &reference_transform(&reference));
 
-    close(translation(&placed), [0.0, 1.0, 0.0]);
+    close(translation(&placed), [0.0, -1.0, 0.0]);
 }
 
 #[test]
