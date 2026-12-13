@@ -1,5 +1,7 @@
 //! Comment and attribute spacing rules.
 
+use syn::spanned::Spanned;
+
 /// Returns line numbers and messages for spacing failures.
 pub(crate) fn failures(text: &str) -> Vec<(usize, &'static str)> {
     let lines: Vec<&str> = text.lines().collect();
@@ -38,4 +40,71 @@ pub(crate) fn failures(text: &str) -> Vec<(usize, &'static str)> {
     }
 
     failures
+}
+
+/// Collects statement-spacing failures for one file.
+struct StatementSpacing {
+    /// Line and message for each failure.
+    failures: Vec<(usize, String)>,
+}
+
+/// Returns line numbers and messages for statement-spacing failures.
+pub(crate) fn statement_failures(file: &syn::File) -> Vec<(usize, String)> {
+    let mut visitor = StatementSpacing {
+        failures: Vec::new(),
+    };
+    syn::visit::Visit::visit_file(&mut visitor, file);
+    visitor.failures
+}
+
+impl<'ast> syn::visit::Visit<'ast> for StatementSpacing {
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        for pair in block.stmts.windows(2) {
+            let [previous, next] = pair else {
+                continue;
+            };
+            let previous_end = previous.span().end().line;
+            let next_start = next.span().start().line;
+            let no_blank = next_start < previous_end + 2;
+
+            if !no_blank {
+                continue;
+            }
+
+            if is_block_statement(next) {
+                self.failures
+                    .push((next_start, "put a blank line before this block".to_string()));
+            } else if is_block_statement(previous) {
+                self.failures.push((
+                    previous_end + 1,
+                    "put a blank line after this block".to_string(),
+                ));
+            } else if matches!(next, syn::Stmt::Local(_))
+                && !matches!(previous, syn::Stmt::Local(_))
+            {
+                self.failures.push((
+                    next_start,
+                    "put a blank line before this let statement".to_string(),
+                ));
+            }
+        }
+
+        syn::visit::visit_block(self, block);
+    }
+}
+
+/// Returns whether a statement is a block-like expression.
+fn is_block_statement(statement: &syn::Stmt) -> bool {
+    matches!(
+        statement,
+        syn::Stmt::Expr(
+            syn::Expr::Match(_)
+                | syn::Expr::If(_)
+                | syn::Expr::ForLoop(_)
+                | syn::Expr::While(_)
+                | syn::Expr::Loop(_)
+                | syn::Expr::Block(_),
+            _,
+        )
+    )
 }

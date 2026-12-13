@@ -62,7 +62,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - No duplicated logic. If a pattern repeats, find the data source that already knows it and derive from it. A schema struct can drive its own check output; a category list can drive its own warnings.
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
 - Code comments are for non-obvious logic only. Reasoning and history go in issues, ADRs or docs.
-- `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields and the `unsafe` rule.
+- `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item and the `unsafe` rule.
 
 ## Ledger
 

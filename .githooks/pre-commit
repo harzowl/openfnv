@@ -8,5 +8,5 @@ if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1; then
 fi
 
 cargo fmt --all -- --check
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --document-private-items
 cargo run --quiet --package xtask -- check

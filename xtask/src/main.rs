@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
-use syn::visit::{self, Visit};
 
+mod docs;
 mod spacing;
 
 /// Maximum non-blank lines in one source file.
@@ -49,26 +49,45 @@ fn main() -> std::process::ExitCode {
     std::process::ExitCode::FAILURE
 }
 
+/// Accumulated failures and duplicate windows for one repository scan.
 #[derive(Default)]
 struct Check {
+    /// Messages already reported.
     failures: Vec<String>,
+
+    /// Token windows seen so far, keyed by their hash.
     windows: HashMap<u64, Vec<Window>>,
+
+    /// Hashes of duplicate runs already reported.
     reported: HashSet<u64>,
 }
 
+/// One token window recorded for duplicate detection.
 struct Window {
+    /// File that contains the window.
     path: PathBuf,
+
+    /// Line where the window starts.
     line: usize,
+
+    /// Flattened token text.
     tokens: Vec<String>,
 }
 
+/// One flattened token with its source line.
 struct FlatToken {
+    /// Token text.
     text: String,
+
+    /// Line where the token starts.
     line: usize,
+
+    /// Whether the token is an identifier.
     ident: bool,
 }
 
 impl Check {
+    /// Walks a directory and checks every Rust source file under it.
     fn walk(&mut self, dir: &Path) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
@@ -87,6 +106,7 @@ impl Check {
         }
     }
 
+    /// Checks one Rust source file.
     fn file(&mut self, path: &Path) {
         let Ok(text) = fs::read_to_string(path) else {
             return;
@@ -123,6 +143,12 @@ impl Check {
             self.unsafe_justified(path, &text);
         }
 
+        if !is_test_support(path) {
+            for (line, message) in docs::failures(&parsed) {
+                self.fail(path, line, message);
+            }
+        }
+
         self.block_spacing(path, &parsed);
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
@@ -134,16 +160,12 @@ impl Check {
 
     /// Requires blank lines around a statement-level `match` block.
     fn block_spacing(&mut self, path: &Path, file: &syn::File) {
-        let mut visitor = StatementSpacing {
-            failures: Vec::new(),
-        };
-        visitor.visit_file(file);
-
-        for (line, message) in visitor.failures {
+        for (line, message) in spacing::statement_failures(file) {
             self.fail(path, line, message);
         }
     }
 
+    /// Requires a justification for every file that uses `unsafe`.
     fn unsafe_justified(&mut self, path: &Path, text: &str) {
         if !text.contains("#[allow(unsafe_code)]") {
             self.fail(path, 1, "unsafe needs #[allow(unsafe_code)] on the item");
@@ -154,6 +176,7 @@ impl Check {
         }
     }
 
+    /// Checks the shape rules for the items in one module.
     fn items(&mut self, path: &Path, items: &[syn::Item]) {
         for item in items {
             match item {
@@ -170,6 +193,7 @@ impl Check {
         }
     }
 
+    /// Checks function length and brace nesting.
     fn function(&mut self, path: &Path, function: &syn::ItemFn) {
         let span = function.span();
         let line = span.start().line;
@@ -194,6 +218,7 @@ impl Check {
         }
     }
 
+    /// Rejects unnamed struct fields.
     fn struct_fields(&mut self, path: &Path, item: &syn::ItemStruct) {
         if matches!(&item.fields, syn::Fields::Unnamed(_)) {
             self.fail(
@@ -204,6 +229,7 @@ impl Check {
         }
     }
 
+    /// Rejects unnamed enum variant fields.
     fn enum_fields(&mut self, path: &Path, item: &syn::ItemEnum) {
         for variant in &item.variants {
             if matches!(&variant.fields, syn::Fields::Unnamed(_)) {
@@ -216,6 +242,7 @@ impl Check {
         }
     }
 
+    /// Reports repeated token windows inside and across files.
     fn duplicates(&mut self, path: &Path, text: &str) {
         let Ok(stream) = text.parse::<TokenStream>() else {
             return;
@@ -240,6 +267,7 @@ impl Check {
         }
     }
 
+    /// Records one token window and reports it when the same run already exists.
     fn record(&mut self, path: &Path, line: usize, tokens: Vec<String>) {
         let mut hasher = DefaultHasher::new();
 
@@ -281,12 +309,23 @@ impl Check {
         self.windows.entry(hash).or_default().push(window);
     }
 
+    /// Records one failure for a file and line.
     fn fail(&mut self, path: &Path, line: usize, message: impl Into<String>) {
         self.failures
             .push(format!("{}:{line}: {}", path.display(), message.into()));
     }
 }
 
+/// Returns whether the file holds test-only support code.
+fn is_test_support(path: &Path) -> bool {
+    path.components().any(|part| part.as_os_str() == "tests")
+        || matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("synthetic.rs" | "tests.rs")
+        )
+}
+
+/// Returns whether the file is a crate root (`src/lib.rs` or `src/main.rs`).
 fn is_crate_root(path: &Path) -> bool {
     let is_root_file = matches!(
         path.file_name().and_then(|name| name.to_str()),
@@ -300,10 +339,12 @@ fn is_crate_root(path: &Path) -> bool {
     is_root_file && in_src
 }
 
+/// Builds one flattened token.
 fn flat(text: String, line: usize, ident: bool) -> FlatToken {
     FlatToken { text, line, ident }
 }
 
+/// Flattens a token stream, keeping group delimiters and source lines.
 fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
     for token in stream {
         let line = token.span().start().line;
@@ -322,61 +363,7 @@ fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
     }
 }
 
-struct StatementSpacing {
-    failures: Vec<(usize, String)>,
-}
-
-impl<'ast> Visit<'ast> for StatementSpacing {
-    fn visit_block(&mut self, block: &'ast syn::Block) {
-        for pair in block.stmts.windows(2) {
-            let [previous, next] = pair else {
-                continue;
-            };
-            let previous_end = previous.span().end().line;
-            let next_start = next.span().start().line;
-            let no_blank = next_start < previous_end + 2;
-
-            if !no_blank {
-                continue;
-            }
-
-            if is_block_statement(next) {
-                self.failures
-                    .push((next_start, "put a blank line before this block".to_string()));
-            } else if is_block_statement(previous) {
-                self.failures.push((
-                    previous_end + 1,
-                    "put a blank line after this block".to_string(),
-                ));
-            } else if matches!(next, syn::Stmt::Local(_))
-                && !matches!(previous, syn::Stmt::Local(_))
-            {
-                self.failures.push((
-                    next_start,
-                    "put a blank line before this let statement".to_string(),
-                ));
-            }
-        }
-
-        visit::visit_block(self, block);
-    }
-}
-
-fn is_block_statement(statement: &syn::Stmt) -> bool {
-    matches!(
-        statement,
-        syn::Stmt::Expr(
-            syn::Expr::Match(_)
-                | syn::Expr::If(_)
-                | syn::Expr::ForLoop(_)
-                | syn::Expr::While(_)
-                | syn::Expr::Loop(_)
-                | syn::Expr::Block(_),
-            _,
-        )
-    )
-}
-
+/// Returns whether the source contains a clippy allow or expect attribute.
 fn contains_clippy_suppression(text: &str) -> bool {
     let allow = concat!("allow(clippy", "::");
     let expect = concat!("expect(clippy", "::");
@@ -384,6 +371,7 @@ fn contains_clippy_suppression(text: &str) -> bool {
     text.contains(allow) || text.contains(expect)
 }
 
+/// Returns whether the token stream contains the `unsafe` keyword.
 fn contains_unsafe(stream: TokenStream) -> bool {
     stream.into_iter().any(|token| match token {
         TokenTree::Ident(ident) => ident == "unsafe",
@@ -392,6 +380,7 @@ fn contains_unsafe(stream: TokenStream) -> bool {
     })
 }
 
+/// Returns the deepest brace nesting in a token stream.
 fn max_brace_depth(stream: TokenStream) -> usize {
     let mut max = 0;
 

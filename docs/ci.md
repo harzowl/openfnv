@@ -1,6 +1,6 @@
 # CI
 
-Pull requests run the fast check: format, clippy, the workspace docs with rustdoc warnings denied, `xtask check`, `cargo deny` and the workspace tests. The check also runs on manual dispatch. It does not run on a `main` push: a rebase merge lands the same tree the pull request check already validated.
+Pull requests run the fast check: format, clippy, the workspace docs, including private items, with rustdoc warnings denied, `xtask check`, `cargo deny` and the workspace tests. The check also runs on manual dispatch. It does not run on a `main` push: a rebase merge lands the same tree the pull request check already validated.
 
 Release builds are not automated yet.
 
