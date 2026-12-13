@@ -48,9 +48,6 @@ impl WorldScene {
         assets: &AssetSource,
     ) -> Option<Self> {
         let cell_handle = world.cell_by_id(cell)?;
-
-        world.landscape(cell_handle)?;
-
         let cells = world.cells_around(cell_handle, DEFAULT_CELL_RADIUS);
         let mut scene = Self::new(device, queue);
 
