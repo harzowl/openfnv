@@ -39,6 +39,18 @@ Block bodies follow the tables in order. The type index's high bit `0x8000` mark
 
 Block bodies contain `u32` references to other blocks; `0xFFFFFFFF` is null. `NiFixedString` values are `u32` indices into the string table, not C strings in the body.
 
+## Scene nodes
+
+`Nif::parse_node` reads the node types: `NiNode`, `BSFadeNode`, `BSMultiBoundNode`, `BSOrderedNode`, `BSTreeNode`, `BSLeafAnimNode`, `NiBillboardNode`, `NiSwitchNode` and `NiLODNode`. Bethesda subclasses share the `NiNode` prefix; fields after the parsed prefix are ignored.
+
+A node body is:
+
+1. `NiObjectNET`: name string index, extra-data references, controller reference.
+2. `NiAVObject`: a 32-bit flags word, translation as three floats, rotation as nine floats in row-major order, scale, property references and a collision-object reference.
+3. `NiNode`: child references and effect references.
+
+A null reference is `0xFFFFFFFF`. String and block indices are validated. The retail `10mmammo.nif` root is a `BSFadeNode` named `44MagnumAmmoBox`, with one child and a collision-object reference.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
@@ -63,4 +75,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`. No game data is committed.
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa` and checks its root node. No game data is committed.

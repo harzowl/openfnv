@@ -70,6 +70,20 @@ pub enum NifError {
         index: u16,
     },
 
+    /// A block reference is outside the block table.
+    #[error("block reference {index} is outside the block table")]
+    InvalidReference {
+        /// The stored block index.
+        index: u32,
+    },
+
+    /// A string index is outside the string table.
+    #[error("string index {index} is outside the string table")]
+    InvalidString {
+        /// The stored string index.
+        index: u32,
+    },
+
     /// A footer root index is outside the block table.
     #[error("root index {index} is outside the block table")]
     InvalidRoot {

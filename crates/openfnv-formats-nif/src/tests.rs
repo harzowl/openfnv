@@ -22,30 +22,98 @@ fn push_u32_string(bytes: &mut Vec<u8>, value: &[u8]) {
     bytes.extend_from_slice(value);
 }
 
-fn nif(version: u32, endian: u8, user: u32, bs: u32, type_index: u16, root: u32) -> Vec<u8> {
+fn push_f32(bytes: &mut Vec<u8>, value: f32) {
+    bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+struct Spec<'a> {
+    version: u32,
+    endian: u8,
+    user: u32,
+    bs: u32,
+    type_index: u16,
+    root: u32,
+    type_name: &'a [u8],
+    body: &'a [u8],
+}
+
+impl Default for Spec<'static> {
+    fn default() -> Self {
+        Self {
+            version: 0x1402_0007,
+            endian: 1,
+            user: 11,
+            bs: 34,
+            type_index: 0,
+            root: 0,
+            type_name: b"NiNode\0",
+            body: &[1, 2, 3, 4],
+        }
+    }
+}
+
+fn build_nif(spec: Spec<'_>) -> Vec<u8> {
     let mut bytes = b"Gamebryo File Format, Version 20.2.0.7\n".to_vec();
 
-    push_u32(&mut bytes, version);
-    bytes.push(endian);
-    push_u32(&mut bytes, user);
+    push_u32(&mut bytes, spec.version);
+    bytes.push(spec.endian);
+    push_u32(&mut bytes, spec.user);
     push_u32(&mut bytes, 1);
-    push_u32(&mut bytes, bs);
+    push_u32(&mut bytes, spec.bs);
     push_u8_string(&mut bytes, b"a\0");
     push_u8_string(&mut bytes, b"\0");
     push_u8_string(&mut bytes, b"\0");
     push_u16(&mut bytes, 1);
-    push_u32_string(&mut bytes, b"NiNode\0");
-    push_u16(&mut bytes, type_index);
-    push_u32(&mut bytes, 4);
+    push_u32_string(&mut bytes, spec.type_name);
+    push_u16(&mut bytes, spec.type_index);
+    push_u32(&mut bytes, spec.body.len() as u32);
     push_u32(&mut bytes, 1);
     push_u32(&mut bytes, 16);
     push_u32_string(&mut bytes, b"Root\0");
     push_u32(&mut bytes, 0);
-    bytes.extend_from_slice(&[1, 2, 3, 4]);
+    bytes.extend_from_slice(spec.body);
     push_u32(&mut bytes, 1);
-    push_u32(&mut bytes, root);
+    push_u32(&mut bytes, spec.root);
 
     bytes
+}
+
+fn nif(version: u32, endian: u8, user: u32, bs: u32, type_index: u16, root: u32) -> Vec<u8> {
+    build_nif(Spec {
+        version,
+        endian,
+        user,
+        bs,
+        type_index,
+        root,
+        ..Spec::default()
+    })
+}
+
+fn node_body() -> Vec<u8> {
+    let mut body = Vec::new();
+
+    push_u32(&mut body, 0);
+    push_u32(&mut body, 0);
+    push_u32(&mut body, u32::MAX);
+    push_u32(&mut body, 0x0008_000e);
+
+    for value in [1.0f32, 2.0, 3.0] {
+        push_f32(&mut body, value);
+    }
+
+    for value in [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
+        push_f32(&mut body, value);
+    }
+
+    push_f32(&mut body, 2.0);
+    push_u32(&mut body, 0);
+    push_u32(&mut body, u32::MAX);
+    push_u32(&mut body, 1);
+    push_u32(&mut body, 0);
+    push_u32(&mut body, 0);
+
+    body
 }
 
 #[test]
@@ -62,6 +130,33 @@ fn parses_the_minimal_container() {
     assert_eq!(nif.block_type(nif.blocks()[0]), Some("NiNode"));
     assert_eq!(nif.block_body(nif.blocks()[0]), [1, 2, 3, 4]);
     assert!(!nif.blocks()[0].skipped());
+}
+
+#[test]
+fn parses_a_scene_node() {
+    let bytes = build_nif(Spec {
+        body: &node_body(),
+        ..Spec::default()
+    });
+    let nif = Nif::from_bytes(bytes).expect("nif");
+    let node = nif
+        .parse_node(nif.blocks()[0])
+        .expect("parse")
+        .expect("node");
+
+    assert_eq!(node.name.as_deref(), Some("Root"));
+    assert!(node.extra_data.is_empty());
+    assert_eq!(node.controller, None);
+    assert_eq!(node.flags, 0x0008_000e);
+    assert_eq!(node.translation, [1.0, 2.0, 3.0]);
+    assert_eq!(node.rotation[0], [1.0, 0.0, 0.0]);
+    assert_eq!(node.rotation[1], [0.0, 1.0, 0.0]);
+    assert_eq!(node.rotation[2], [0.0, 0.0, 1.0]);
+    assert_eq!(node.scale, 2.0);
+    assert!(node.properties.is_empty());
+    assert_eq!(node.collision, None);
+    assert_eq!(node.children, [0]);
+    assert!(node.effects.is_empty());
 }
 
 #[test]
@@ -159,4 +254,13 @@ fn reads_a_real_mesh_from_the_retail_archive() {
     assert_eq!(nif.version(), 0x1402_0007);
     assert!(!nif.block_types().is_empty());
     assert!(!nif.blocks().is_empty());
+
+    let root = nif
+        .parse_node(nif.blocks()[nif.roots()[0]])
+        .expect("parse root")
+        .expect("root node");
+
+    assert_eq!(root.name.as_deref(), Some("44MagnumAmmoBox"));
+    assert_eq!(root.collision, Some(5));
+    assert!(root.children.contains(&6));
 }
