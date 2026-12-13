@@ -187,6 +187,14 @@ fn maps_supported_record_signatures() {
         RecordKind::from_signature(sig(b"REFR")),
         Some(RecordKind::Reference)
     );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"LTEX")),
+        Some(RecordKind::LandTexture)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"TXST")),
+        Some(RecordKind::TextureSet)
+    );
     assert_eq!(RecordKind::from_signature(sig(b"NPC_")), None);
     assert_eq!(RecordKind::Cell.signature(), Some(sig(b"CELL")));
 }
@@ -263,3 +271,4 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 }
 
 mod landscape;
+mod textures;

@@ -105,6 +105,19 @@ fn loads_the_base_plugin() {
 
     assert_eq!(heights.height(0, 0), Some(8344.0));
     assert_eq!(landscape.base_layers.len(), 4);
+
+    let texture = landscape.base_layers[0].texture;
+    let texture_form = world.form(texture).expect("landscape texture");
+    let texture_data = world.land_texture(texture_form).expect("ltex");
+    let set_form = world
+        .form(texture_data.texture_set.expect("texture set"))
+        .expect("texture set form");
+    let set = world.texture_set(set_form).expect("txst");
+
+    assert_eq!(
+        set.diffuse.as_deref(),
+        Some("Landscape\\RockCanyonRubbleDirt01.dds")
+    );
     assert!(stats.landscapes > 0);
     assert_eq!(stats.skipped_landscapes, 1);
     assert_live_reference(&world);

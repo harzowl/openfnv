@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Reference as ReferenceData, Static,
-    Vector3, Worldspace,
+    Cell as CellData, CellGrid, LandTexture, Landscape, Named, RecordKind,
+    Reference as ReferenceData, Static, TextureSet, Vector3, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 
@@ -389,4 +389,42 @@ fn rejects_a_landscape_for_a_removed_cell() {
         world.set_landscape(cell, landscape_value()),
         Err(WorldError::StaleCell)
     ));
+}
+
+#[test]
+fn stores_landscape_textures_and_texture_sets() {
+    let mut world = World::new();
+    let ltex = add(&mut world, 0x1000, RecordKind::LandTexture);
+    let txst = add(&mut world, 0x1001, RecordKind::TextureSet);
+
+    world
+        .set_land_texture(
+            ltex,
+            LandTexture {
+                editor_id: Some("LAsphalt".to_string()),
+                texture_set: Some(id(0x1001)),
+            },
+        )
+        .expect("ltex");
+    world
+        .set_texture_set(
+            txst,
+            TextureSet {
+                editor_id: Some("Asphalt".to_string()),
+                diffuse: Some("Landscape\\Asphalt.dds".to_string()),
+                normal: None,
+            },
+        )
+        .expect("txst");
+
+    assert_eq!(
+        world.land_texture(ltex).and_then(|value| value.texture_set),
+        Some(id(0x1001))
+    );
+    assert_eq!(
+        world
+            .texture_set(txst)
+            .and_then(|value| value.diffuse.as_deref()),
+        Some("Landscape\\Asphalt.dds")
+    );
 }

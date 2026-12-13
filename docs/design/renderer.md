@@ -63,7 +63,7 @@ One exterior cell with static architecture and props, fixed camera and time of d
 
 ## Retail frame test
 
-`renders_goodsprings_terrain_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, uploads all four quadrants, and renders from a fixed camera. It asserts at least ten percent terrain coverage. With `OPENFNV_CAPTURE_DIR` set it writes `goodsprings-terrain.ppm` outside the repository for the maintainer's comparison.
+`renders_goodsprings_terrain_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, resolves each quadrant's base texture through `LTEX`/`TXST` and the retail texture archives, uploads all four quadrants, and renders from a fixed camera. It asserts at least ten percent terrain coverage. With `OPENFNV_CAPTURE_DIR` set it writes `goodsprings-terrain.ppm` outside the repository for the maintainer's comparison.
 
 ## Diagnostics
 

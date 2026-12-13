@@ -6537,7 +6537,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00540ec0	ece20dda2466	top-level	game	not-started			
 0x00540fe0	ece20dda2466	top-level	game	not-started			
 0x00541250	ece20dda2466	top-level	game	not-started			
-0x005412a0	ece20dda2466	top-level	game	not-started			
+0x005412a0	ece20dda2466	top-level	game	implemented	crates/openfnv-data/src/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	LTEX decode and texture set link; oracle pending
 0x00541440	ece20dda2466	top-level	game	not-started			
 0x00541540	971891390840	fallout-shared	game	not-started			
 0x00541570	8c603708de3a	fallout	game	not-started			
@@ -8015,7 +8015,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00592560	4b21c0c89f81	fallout-shared	game	not-started			
 0x005926f0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592810	4b21c0c89f81	fallout-shared	game	not-started			
-0x005928a0	4b21c0c89f81	fallout-shared	game	not-started			
+0x005928a0	4b21c0c89f81	fallout-shared	game	implemented	crates/openfnv-data/src/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	TXST diffuse and normal paths; oracle pending
 0x00592cc0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592cf0	971891390840	fallout-shared	game	not-started			
 0x00592d20	ab2aa5a8bcd1	bsmenu	game	not-started			
