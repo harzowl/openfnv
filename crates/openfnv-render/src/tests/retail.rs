@@ -114,7 +114,7 @@ fn builds_static_colliders_for_goodsprings() {
     };
     let colliders = crate::static_colliders(&world, cell, &assets);
 
-    assert!(!colliders.is_empty());
+    assert!(colliders.len() > 100, "{}", colliders.len());
     assert!(colliders.iter().any(|collider| matches!(
         collider,
         crate::StaticCollider::Trimesh { indices, .. } if !indices.is_empty()
