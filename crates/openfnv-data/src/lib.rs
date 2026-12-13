@@ -10,6 +10,7 @@ mod bytes;
 mod error;
 mod landscape;
 mod records;
+mod rotation;
 mod signature;
 mod textures;
 
@@ -23,5 +24,6 @@ pub use landscape::{
     VertexWeight,
 };
 pub use records::{Cell, CellGrid, Named, Reference, Static, Vector3, Worldspace};
+pub use rotation::Rotation;
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};
