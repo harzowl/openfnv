@@ -1,13 +1,23 @@
 //! Cells and their ordered reference lists.
 
 use openfnv_core::Handle;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape};
+use openfnv_data::{Cell as CellData, CellGrid, Landscape, Vector3};
 
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
 
 /// A handle to one cell.
 pub type CellHandle = Handle<Cell>;
+
+/// A pose where the player can enter a cell.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spawn {
+    /// World position.
+    pub position: Vector3,
+
+    /// World rotation in radians.
+    pub rotation: Vector3,
+}
 
 /// A runtime cell.
 pub struct Cell {
@@ -25,6 +35,9 @@ pub struct Cell {
 
     /// Decoded terrain, when the cell has a `LAND` record.
     landscape: Option<Landscape>,
+
+    /// The preferred entry pose, when a marker supplied one.
+    spawn: Option<Spawn>,
 }
 
 impl Cell {
@@ -40,6 +53,7 @@ impl Cell {
             data,
             references: Vec::new(),
             landscape: None,
+            spawn: None,
         }
     }
 
@@ -81,6 +95,17 @@ impl Cell {
     /// Replaces the containing worldspace.
     pub(crate) fn set_worldspace(&mut self, worldspace: Option<FormHandle>) {
         self.worldspace = worldspace;
+    }
+
+    /// Returns the cell's preferred entry pose.
+    #[must_use]
+    pub const fn spawn(&self) -> Option<Spawn> {
+        self.spawn
+    }
+
+    /// Replaces the cell's preferred entry pose.
+    pub(crate) fn set_spawn(&mut self, spawn: Spawn) {
+        self.spawn = Some(spawn);
     }
 
     /// Returns the cell's decoded landscape.

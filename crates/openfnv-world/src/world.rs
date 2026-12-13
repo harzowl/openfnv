@@ -8,7 +8,7 @@ use openfnv_data::{
     TextureSet, Worldspace,
 };
 
-use crate::cell::{Cell, CellHandle};
+use crate::cell::{Cell, CellHandle, Spawn};
 use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
@@ -212,6 +212,20 @@ impl World {
     #[must_use]
     pub fn landscape(&self, cell: CellHandle) -> Option<&Landscape> {
         self.cells.get(cell)?.landscape()
+    }
+
+    /// Sets a cell's preferred entry pose.
+    pub fn set_spawn(&mut self, cell: CellHandle, spawn: Spawn) -> Result<()> {
+        let target = self.cells.get_mut(cell).ok_or(WorldError::StaleCell)?;
+        target.set_spawn(spawn);
+
+        Ok(())
+    }
+
+    /// Returns a cell's preferred entry pose.
+    #[must_use]
+    pub fn spawn(&self, cell: CellHandle) -> Option<Spawn> {
+        self.cells.get(cell)?.spawn()
     }
 
     /// Iterates cells in insertion order.
