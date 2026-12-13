@@ -32,4 +32,4 @@ The scene is built once. A later cell change rebuilds it; streaming and instanci
 OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data"   cargo run --release -p openfnv-app
 ```
 
-WASD walks, Space jumps, F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. No HUD, sky, actors or interaction are present yet.
+WASD walks, Space jumps, F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. No HUD, weather sky, actors or interaction are present yet; the window uses the reference neutral sky colour until weather resolves.
