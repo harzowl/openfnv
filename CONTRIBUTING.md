@@ -126,7 +126,7 @@ Name things by the game concept they represent. A struct should read the same in
 - `Result` with typed errors at boundaries. No panics for bad input.
 - Borrow instead of cloning. Take `&str` rather than `String` in APIs.
 - `unsafe` only when it buys a measured speed or memory win that safe code cannot. Put `#[allow(unsafe_code)]` and a `// SAFETY:` comment on the item. Crate roots use `#![deny(unsafe_code)]`. The full policy is decided in the unsafe-policy ticket.
-- Public items get complete rustdoc. Crate roots explain the crate's job. `missing_docs` is denied, so an undocumented public item fails compilation; CI also builds the docs with rustdoc warnings denied, so broken intra-doc links fail the check.
+- Every module and every item rustdoc can show has a description, including private items. Crate roots explain the crate's job. `xtask check` enforces the item and module comments; `missing_docs` is denied for the public API; CI builds the docs with rustdoc warnings denied, so broken intra-doc links fail the check.
 
 ## Diagnostics
 
