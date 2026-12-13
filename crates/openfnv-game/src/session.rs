@@ -55,6 +55,12 @@ pub struct Session {
 
     /// Player yaw.
     yaw: f32,
+
+    /// A jump request latched until a fixed step consumes it.
+    ///
+    /// The original controller stores the request as a flag; latching it here
+    /// keeps a press made on a frame with no fixed step.
+    jump_requested: bool,
 }
 
 impl Session {
@@ -94,19 +100,27 @@ impl Session {
             cell_id,
             clock: PhysicsClock::new(),
             yaw: spawn.rotation.z,
+            jump_requested: false,
         })
     }
 
     /// Advances the fixed step for one host frame.
     pub fn step(&mut self, input: Input, delta: f32) {
+        self.jump_requested |= input.jump;
+
         let plan = self.clock.advance(delta);
 
-        for _ in 0..plan.steps {
+        for index in 0..plan.steps {
             let direction = self.direction(input);
+            let jump = self.jump_requested && index == 0;
 
             self.physics
-                .move_character(&mut self.character, direction, input.jump, plan.quantum);
+                .move_character(&mut self.character, direction, jump, plan.quantum);
             self.physics.step(plan.quantum);
+        }
+
+        if plan.steps > 0 {
+            self.jump_requested = false;
         }
     }
 

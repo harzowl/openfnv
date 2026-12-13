@@ -52,6 +52,15 @@ fn session_with_directory() -> (Session, tempfile::TempDir) {
     (session, tempfile::tempdir().expect("temp dir"))
 }
 
+fn settled_session() -> Session {
+    let (world, id) = world();
+    let mut session = Session::new(world, id).expect("session");
+
+    settle(&mut session);
+
+    session
+}
+
 fn walk(session: &mut Session, frames: usize) {
     for _ in 0..frames {
         session.step(
@@ -66,11 +75,7 @@ fn walk(session: &mut Session, frames: usize) {
 
 #[test]
 fn session_lands_and_walks() {
-    let (world, id) = world();
-    let mut session = Session::new(world, id).expect("session");
-
-    settle(&mut session);
-
+    let mut session = settled_session();
     let start = session.pose().expect("pose");
 
     assert!((start.position[2] - 49.0).abs() < 2.0, "{start:?}");
@@ -85,6 +90,31 @@ fn session_lands_and_walks() {
         (170.0..190.0).contains(&distance),
         "{walked:?} from {start:?}"
     );
+}
+
+#[test]
+fn buffers_a_jump_until_a_fixed_step() {
+    let mut session = settled_session();
+    let ground = session.pose().expect("pose").position[2];
+
+    // A frame without a fixed step latches the press for the next step.
+    session.step(
+        Input {
+            jump: true,
+            ..Input::default()
+        },
+        0.0,
+    );
+    session.step(Input::default(), 1.0 / 60.0);
+
+    let mut peak = ground;
+
+    for _ in 0..10 {
+        session.step(Input::default(), 1.0 / 60.0);
+        peak = peak.max(session.pose().expect("pose").position[2]);
+    }
+
+    assert!(peak > ground + 2.0, "{peak} from {ground}");
 }
 
 #[test]
