@@ -31,11 +31,11 @@ impl Default for CharacterConfig {
     fn default() -> Self {
         // TODO(#134): replace with settings and actor-scale values from the oracle.
         Self {
-            radius: 16.0,
-            half_height: 32.0,
-            eye_height: 32.0,
+            radius: 24.0,
+            half_height: 40.0,
+            eye_height: 56.0,
             walk_speed: 180.0,
-            jump_speed: 220.0,
+            jump_speed: 320.0,
             gravity: -800.0,
         }
     }
@@ -76,6 +76,14 @@ pub struct CharacterState {
 
     /// Current upward velocity.
     pub vertical_velocity: f32,
+}
+
+impl Character {
+    /// Returns the eye offset above the capsule centre.
+    #[must_use]
+    pub const fn eye_height(&self) -> f32 {
+        self.config.eye_height
+    }
 }
 
 impl PhysicsWorld {

@@ -11,6 +11,9 @@ pub enum RecordKind {
     /// A static collection: parts and their placements.
     StaticCollection,
 
+    /// A load door.
+    Door,
+
     /// A weather record.
     Weather,
 
@@ -49,6 +52,7 @@ impl RecordKind {
         match signature {
             STAT | MSTT => Some(Self::Static),
             SCOL => Some(Self::StaticCollection),
+            DOOR => Some(Self::Door),
             WTHR => Some(Self::Weather),
             CLMT => Some(Self::Climate),
             GLOB => Some(Self::Global),
@@ -68,6 +72,7 @@ impl RecordKind {
         match self {
             Self::Static => Some(STAT),
             Self::StaticCollection => Some(SCOL),
+            Self::Door => Some(DOOR),
             Self::Weather => Some(WTHR),
             Self::Climate => Some(CLMT),
             Self::Global => Some(GLOB),
@@ -90,6 +95,9 @@ const SCOL: Signature = Signature::new(*b"SCOL");
 
 /// The movable-static record signature.
 const MSTT: Signature = Signature::new(*b"MSTT");
+
+/// The door record signature.
+const DOOR: Signature = Signature::new(*b"DOOR");
 
 /// The `WRLD` record signature.
 const WRLD: Signature = Signature::new(*b"WRLD");
@@ -153,6 +161,9 @@ pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
 
 /// The reference teleport-link subrecord.
 pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
+
+/// The interior cell lighting subrecord.
+pub(crate) const XCLL: Signature = Signature::new(*b"XCLL");
 
 /// The game-global value subrecord.
 pub(crate) const FLTV: Signature = Signature::new(*b"FLTV");

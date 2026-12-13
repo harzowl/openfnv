@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use openfnv_data::{Climate, WeatherColor, WeatherColors};
+use openfnv_data::{CellLighting, Climate, WeatherColor, WeatherColors};
 use openfnv_world::{CellHandle, World};
 use wgpu::util::DeviceExt;
 
@@ -18,6 +18,10 @@ const NOON: f32 = 12.0;
 
 /// Latest hour the sunset blend may reach.
 const LAST_HOUR: f32 = 23.99;
+
+/// Scale for cell lighting until point lights and emissive surfaces land.
+// TODO(#217): replace with the real interior light path.
+const INTERIOR_LIGHT_SCALE: f32 = 4.0;
 
 /// Sunrise palette slot.
 const SUNRISE: usize = 0;
@@ -154,26 +158,38 @@ impl Sky {
         }
     }
 
-    // TODO(#217): use the cell XCLL ambient, directional and fog colours.
-
-    /// Returns the black interior sky until cell lighting is read.
+    /// Returns the interior sky from the cell lighting, or a neutral fallback.
     #[must_use]
-    pub fn interior() -> Self {
+    pub fn interior(lighting: Option<CellLighting>) -> Self {
+        let Some(lighting) = lighting else {
+            return Self {
+                upper: [0.0; 3],
+                horizon: [0.0; 3],
+                lower: [0.0; 3],
+                fog: [0.0; 3],
+                ambient: [0.25; 3],
+                sunlight: [0.75; 3],
+            };
+        };
+        let fog = color(lighting.fog);
+        let scale = |value: [f32; 3]| value.map(|channel| channel * INTERIOR_LIGHT_SCALE);
+
         Self {
-            upper: [0.0; 3],
-            horizon: [0.0; 3],
-            lower: [0.0; 3],
-            fog: [0.0; 3],
-            ambient: [0.25; 3],
-            sunlight: [0.75; 3],
+            upper: fog,
+            horizon: fog,
+            lower: fog,
+            fog,
+            ambient: scale(color(lighting.ambient)),
+            sunlight: scale(color(lighting.directional)),
         }
     }
 
     /// Resolves the sky for a game hour from the cell worldspace weather.
     #[must_use]
     pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
-        let Some(worldspace) = world.cell(cell)?.worldspace() else {
-            return Some(Self::interior());
+        let cell = world.cell(cell)?;
+        let Some(worldspace) = cell.worldspace() else {
+            return Some(Self::interior(cell.lighting()));
         };
         let climate = world.worldspace_data(worldspace)?.climate?;
         let climate_form = world.form(climate)?;

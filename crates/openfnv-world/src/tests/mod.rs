@@ -36,6 +36,7 @@ fn cell_value(x: i32, y: i32) -> CellData {
     CellData {
         named: named("Cell"),
         grid: Some(CellGrid { x, y }),
+        lighting: None,
     }
 }
 

@@ -25,7 +25,7 @@ pub use landscape::{
     VertexWeight,
 };
 pub use records::{
-    Cell, CellGrid, CollectionPlacement, Named, Reference, Static, StaticCollection,
+    Cell, CellGrid, CellLighting, CollectionPlacement, Named, Reference, Static, StaticCollection,
     StaticCollectionPart, Teleport, Vector3, Worldspace,
 };
 pub use rotation::Rotation;

@@ -27,6 +27,7 @@ fn selects_cells_within_the_exterior_window() {
             CellData {
                 named: Named::default(),
                 grid: None,
+                lighting: None,
             },
             None,
         )

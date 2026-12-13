@@ -59,6 +59,9 @@ pub struct Pose {
 
     /// Euler rotation in radians.
     pub rotation: Rotation,
+
+    /// Eye offset above the capsule centre.
+    pub eye_height: f32,
 }
 
 /// The world, physics, character and fixed step in one unit.
@@ -329,6 +332,7 @@ impl Session {
             cell: self.cell_id,
             position: self.physics.character_position(&self.character)?,
             rotation: self.rotation,
+            eye_height: self.character.eye_height(),
         })
     }
 

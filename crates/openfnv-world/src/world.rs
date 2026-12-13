@@ -102,9 +102,17 @@ impl World {
         self.forms.iter()
     }
 
-    /// Sets a static component.
+    /// Sets a static or door model component.
     pub fn set_static(&mut self, form: FormHandle, value: Static) -> Result<()> {
-        self.require_kind(form, RecordKind::Static)?;
+        let kind = self.forms.get(form).ok_or(WorldError::StaleForm)?.kind();
+
+        if !matches!(kind, RecordKind::Static | RecordKind::Door) {
+            return Err(WorldError::WrongKind {
+                expected: RecordKind::Static,
+                actual: kind,
+            });
+        }
+
         self.statics.insert(form, value);
 
         Ok(())
