@@ -13,6 +13,12 @@ const QUADRANT_SIDE: usize = 17;
 /// The number of quads along one quadrant edge.
 const QUADRANT_QUADS: usize = QUADRANT_SIDE - 1;
 
+/// Landscape texture repeats across one cell edge.
+///
+/// The original maps samples through `4 / fLandTextureTilingMult`; the shipped
+/// multiplier of 2 gives 16 repeats across a 4096-unit cell.
+const LANDSCAPE_TILES_PER_CELL: f32 = 16.0;
+
 /// One quadrant's renderable geometry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainMesh {
@@ -70,6 +76,7 @@ fn build_quadrant(
     base_texture: Option<FormId>,
 ) -> TerrainMesh {
     let (start_column, start_row) = quadrant.start();
+    let uv_scale = LANDSCAPE_TILES_PER_CELL / CELL_SIZE;
     let mut vertices = Vec::with_capacity(QUADRANT_SIDE * QUADRANT_SIDE);
 
     for row in 0..QUADRANT_SIDE {
@@ -99,8 +106,8 @@ fn build_quadrant(
                 ],
                 normal,
                 uv: [
-                    column as f32 / QUADRANT_QUADS as f32,
-                    row as f32 / QUADRANT_QUADS as f32,
+                    cell_column as f32 * SAMPLE_SPACING * uv_scale,
+                    cell_row as f32 * SAMPLE_SPACING * uv_scale,
                 ],
                 color,
             });
