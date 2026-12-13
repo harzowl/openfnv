@@ -4,7 +4,7 @@
 
 ## Ownership
 
-A `Session` owns the runtime `World`, the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock` and the game hour. It builds terrain colliders from the `LAND` heights of the current cell and its 5 by 5 exterior window, places the capsule above the entry pose and starts the clock at one. Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour starts at 10:00, the retail sky's initial hour, and advances by the `TimeScale` global (30 game minutes per real minute in retail).
+The session pose carries the capsule centre, rotation and the current eye height. The host adds the eye height for the first-person camera., the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock` and the game hour. It builds terrain colliders from the `LAND` heights of the current cell and its 5 by 5 exterior window, places the capsule above the entry pose and starts the clock at one. Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour starts at 10:00, the retail sky's initial hour, and advances by the `TimeScale` global (30 game minutes per real minute in retail).
 
 ## Step order
 

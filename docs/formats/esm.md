@@ -130,11 +130,12 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `STAT` | `EDID` editor ID, `MODL` model path                                                                |
 | `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                           |
 | `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                            |
+| `DOOR` | `EDID`, `MODL` model path                                                                          |
 | `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                       |
 | `WTHR` | `EDID`, `NAM0` colour groups                                                                       |
 | `CLMT` | `EDID`, `WLST` weather entries                                                                     |
 | `GLOB` | `EDID`, `FLTV` value                                                                               |
-| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid                                                          |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting                                |
 | `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XTEL` door link       |
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers |
 | `LTEX` | `EDID`, `TNAM` texture set                                                                         |
@@ -161,6 +162,8 @@ A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static cha
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.
 
 A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
+
+An interior `CELL` carries `XCLL`: ambient, directional and fog colours, fog near/far, directional rotation XY and Z, directional fade, fog clip distance and fog power. Retail files store 40 bytes; the save path appends a trailing value for 44.
 
 Rotations use one `Rotation` value: pitch around X, roll around Y and yaw around Z, all in radians. The original `NiMatrix3::FromEulerAnglesXYZ` builds clockwise axis matrices and composes them X, then Y, then Z; the reference transform follows the same order.
 
