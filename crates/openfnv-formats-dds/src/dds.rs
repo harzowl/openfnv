@@ -206,7 +206,7 @@ impl Header {
 
         let depth = u32_at(bytes, 24).max(1);
         let mipmap_count = u32_at(bytes, 28).max(1);
-        let max_levels = 32 - width.min(height).leading_zeros();
+        let max_levels = 32 - width.max(height).leading_zeros();
 
         if mipmap_count > max_levels {
             return Err(DdsError::InvalidMipmapCount {

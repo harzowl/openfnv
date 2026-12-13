@@ -164,6 +164,11 @@ fn rejects_an_invalid_uncompressed_bit_count() {
 }
 
 #[test]
+fn accepts_mips_below_the_shorter_dimension() {
+    assert!(Dds::from_bytes(texture(8, 4, 4, four_cc(b"DXT1"), 0, 40)).is_ok());
+}
+
+#[test]
 fn rejects_too_many_mips() {
     assert!(matches!(
         Dds::from_bytes(texture(4, 4, 10, four_cc(b"DXT1"), 0, 8)),
