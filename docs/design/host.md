@@ -22,4 +22,14 @@ F5 writes the debug save to the configured path. F9 loads it, rejecting a save f
 
 ## Render stage
 
-This slice has no render output. The next stage creates the window camera and registers the `openfnv-render` frame as a custom Bevy render node, using Bevy's device and queue. The plugin stays the only place that maps keys and frames to the session.
+`OpenFnvRenderPlugin` spawns a 3D camera with MSAA off. On the first extract it reads the session and the game archives from the main world, builds `WorldScene` with Bevy's device and queue, and stores the scene with a `FrameRenderer`. Every frame it extracts the session pose, derives the eye and look point, prepares the camera globals, and draws into the camera's view target after the main 3D pass. The pass clears depth to the standard range because our projection is not reverse-Z, and it selects the pipeline colour key from the actual target format.
+
+The scene is built once. A later cell change rebuilds it; streaming and instancing follow with the first cell streaming ticket.
+
+## Running
+
+```sh
+OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data"   cargo run --release -p openfnv-app
+```
+
+WASD walks, Space jumps, F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. No HUD, sky, actors or interaction are present yet.
