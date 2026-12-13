@@ -5,32 +5,8 @@ use crate::prelude::*;
 /// A parsed scene-graph node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
-    /// Node name from the string table.
-    pub name: Option<String>,
-
-    /// Extra-data block references.
-    pub extra_data: Vec<u32>,
-
-    /// Controller block reference.
-    pub controller: Option<u32>,
-
-    /// Raw `NiAVObject` flags.
-    pub flags: u32,
-
-    /// Object-space translation.
-    pub translation: [f32; 3],
-
-    /// Object-space rotation, row-major.
-    pub rotation: [[f32; 3]; 3],
-
-    /// Uniform scale.
-    pub scale: f32,
-
-    /// Property block references.
-    pub properties: Vec<u32>,
-
-    /// Collision-object block reference.
-    pub collision: Option<u32>,
+    /// Shared object fields.
+    pub object: Object,
 
     /// Child node references.
     pub children: Vec<u32>,
@@ -53,45 +29,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
-        let name_index = cursor.u32()?;
-        let name = if name_index == u32::MAX {
-            None
-        } else {
-            Some(
-                self.strings()
-                    .get(name_index as usize)
-                    .ok_or(NifError::InvalidString { index: name_index })?
-                    .clone(),
-            )
-        };
-        let extra_count = cursor.u32()?;
-        let mut extra_data = Vec::with_capacity(extra_count as usize);
-
-        for _ in 0..extra_count {
-            extra_data.push(required_ref(&mut cursor, self)?);
-        }
-
-        let controller = optional_ref(&mut cursor, self)?;
-        let flags = cursor.u32()?;
-        let translation = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
-        let mut rotation = [[0.0f32; 3]; 3];
-
-        for row in &mut rotation {
-            for value in row {
-                *value = cursor.f32()?;
-            }
-        }
-
-        let scale = cursor.f32()?;
-        let property_count = cursor.u32()?;
-        let mut properties = Vec::with_capacity(property_count as usize);
-
-        for _ in 0..property_count {
-            properties.push(required_ref(&mut cursor, self)?);
-        }
-
-        let collision = optional_ref(&mut cursor, self)?;
+        let (object, mut cursor) = self.read_object_prefix(block)?;
         let child_count = cursor.u32()?;
         let mut children = Vec::with_capacity(child_count as usize);
 
@@ -107,15 +45,7 @@ impl Nif {
         }
 
         Ok(Some(Node {
-            name,
-            extra_data,
-            controller,
-            flags,
-            translation,
-            rotation,
-            scale,
-            properties,
-            collision,
+            object,
             children,
             effects,
         }))
@@ -123,7 +53,7 @@ impl Nif {
 }
 
 /// Returns whether a block type name is a scene node.
-fn is_node(type_name: &str) -> bool {
+pub(crate) fn is_node(type_name: &str) -> bool {
     matches!(
         type_name,
         "NiNode"

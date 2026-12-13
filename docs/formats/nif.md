@@ -84,6 +84,14 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 The raw flags are kept. Accessors expose the documented bits: alpha blending, source and destination blend, alpha test and function, no-sort; stencil enable and draw mode; depth test, write and function; smooth shading; specular enable. `NiCullingProperty` and the legacy texturing property are not parsed yet.
 
+## Scene building
+
+`NiTriShape` and `NiTriStrips` blocks carry the shared object prefix, a geometry-data reference, a skin-instance reference and an inline material list. `Nif::parse_shape` reads them.
+
+`Nif::build_scene` follows the footer roots, composes each object's translation, row-major rotation and scale into a world matrix, and resolves the property list from the root down. A shape's own property overrides an inherited one. The shader's texture-set reference is resolved into the texture paths. The result is a `Scene` of world-space `Mesh` values, each with geometry, a 4x4 transform and a resolved `Material`.
+
+A shape without a geometry reference, an invalid block reference or nesting deeper than 64 levels fails the build.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
@@ -108,4 +116,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node, triangle and strip geometry, shader, texture set and material blocks, and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`, checks its root node, geometry, shader, texture set and material. No game data is committed.
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, scene nodes, shapes, triangle and strip geometry, shader, texture set, material and state blocks, scene building and transforms, and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`, checks its root node, geometry, shader, texture set and material, and builds the scene. No game data is committed.

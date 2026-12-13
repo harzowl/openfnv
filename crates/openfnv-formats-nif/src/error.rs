@@ -70,6 +70,13 @@ pub enum NifError {
         index: u16,
     },
 
+    /// Scene traversal nested too deeply.
+    #[error("scene nesting is too deep at depth {depth}")]
+    SceneTooDeep {
+        /// The depth that tripped the limit.
+        depth: usize,
+    },
+
     /// A block reference is outside the block table.
     #[error("block reference {index} is outside the block table")]
     InvalidReference {

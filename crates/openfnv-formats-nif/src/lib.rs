@@ -11,10 +11,13 @@ mod error;
 mod geometry;
 mod materials;
 mod nif;
+mod object;
 mod prelude;
 mod properties;
 mod refs;
 mod scene;
+mod scene_data;
+mod shape;
 
 #[cfg(test)]
 mod tests;
@@ -23,5 +26,8 @@ pub use error::{NifError, Result};
 pub use geometry::GeometryData;
 pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
+pub use object::Object;
 pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;
+pub use scene_data::{Material, Mesh, Scene};
+pub use shape::Shape;

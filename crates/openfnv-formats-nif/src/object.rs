@@ -1,0 +1,98 @@
+//! Shared `NiObjectNET` and `NiAVObject` fields.
+
+use crate::prelude::*;
+
+/// Fields shared by nodes and shapes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Object {
+    /// Object name from the string table.
+    pub name: Option<String>,
+
+    /// Extra-data block references.
+    pub extra_data: Vec<u32>,
+
+    /// Controller block reference.
+    pub controller: Option<u32>,
+
+    /// Raw `NiAVObject` flags.
+    pub flags: u32,
+
+    /// Object-space translation.
+    pub translation: [f32; 3],
+
+    /// Object-space rotation, row-major.
+    pub rotation: [[f32; 3]; 3],
+
+    /// Uniform scale.
+    pub scale: f32,
+
+    /// Property block references.
+    pub properties: Vec<u32>,
+
+    /// Collision-object block reference.
+    pub collision: Option<u32>,
+}
+
+impl Nif {
+    /// Reads the shared object prefix and returns the cursor after it.
+    pub(crate) fn read_object_prefix<'a>(&'a self, block: Block) -> Result<(Object, Cursor<'a>)> {
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let object = read_object(&mut cursor, self)?;
+
+        Ok((object, cursor))
+    }
+}
+
+/// Reads the shared object prefix.
+pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> {
+    let name_index = cursor.u32()?;
+    let name = if name_index == u32::MAX {
+        None
+    } else {
+        Some(
+            nif.strings()
+                .get(name_index as usize)
+                .ok_or(NifError::InvalidString { index: name_index })?
+                .clone(),
+        )
+    };
+    let extra_count = cursor.u32()?;
+    let mut extra_data = Vec::with_capacity(extra_count as usize);
+
+    for _ in 0..extra_count {
+        extra_data.push(required_ref(cursor, nif)?);
+    }
+
+    let controller = optional_ref(cursor, nif)?;
+    let flags = cursor.u32()?;
+    let translation = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+    let mut rotation = [[0.0f32; 3]; 3];
+
+    for row in &mut rotation {
+        for value in row {
+            *value = cursor.f32()?;
+        }
+    }
+
+    let scale = cursor.f32()?;
+    let property_count = cursor.u32()?;
+    let mut properties = Vec::with_capacity(property_count as usize);
+
+    for _ in 0..property_count {
+        properties.push(required_ref(cursor, nif)?);
+    }
+
+    let collision = optional_ref(cursor, nif)?;
+
+    Ok(Object {
+        name,
+        extra_data,
+        controller,
+        flags,
+        translation,
+        rotation,
+        scale,
+        properties,
+        collision,
+    })
+}

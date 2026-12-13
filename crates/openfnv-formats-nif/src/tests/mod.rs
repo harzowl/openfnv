@@ -6,6 +6,8 @@ mod materials;
 mod nodes;
 mod properties;
 mod retail;
+mod scene;
+mod shapes;
 
 use crate::{Nif, NifError};
 
@@ -192,6 +194,76 @@ fn object_prefix(body: &mut Vec<u8>) {
     push_u32(body, u32::MAX);
 }
 
+fn av_object_prefix(body: &mut Vec<u8>) {
+    object_prefix(body);
+    push_u32(body, 0);
+
+    for value in [0.0f32, 0.0, 0.0] {
+        push_f32(body, value);
+    }
+
+    for value in [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
+        push_f32(body, value);
+    }
+
+    push_f32(body, 1.0);
+    push_u32(body, 0);
+    push_u32(body, u32::MAX);
+}
+
+fn shape_body(data: u32) -> Vec<u8> {
+    let mut body = Vec::new();
+
+    av_object_prefix(&mut body);
+    push_u32(&mut body, data);
+    push_u32(&mut body, u32::MAX);
+    push_u32(&mut body, 0);
+    push_u32(&mut body, 0);
+    body.push(0);
+
+    body
+}
+
+fn multi_nif(types: &[&[u8]], indices: &[u16], bodies: &[&[u8]], root: u32) -> Vec<u8> {
+    let mut bytes = b"Gamebryo File Format, Version 20.2.0.7\n".to_vec();
+
+    push_u32(&mut bytes, 0x1402_0007);
+    bytes.push(1);
+    push_u32(&mut bytes, 11);
+    push_u32(&mut bytes, bodies.len() as u32);
+    push_u32(&mut bytes, 34);
+    push_u8_string(&mut bytes, b"a\0");
+    push_u8_string(&mut bytes, b"\0");
+    push_u8_string(&mut bytes, b"\0");
+    push_u16(&mut bytes, types.len() as u16);
+
+    for name in types {
+        push_u32_string(&mut bytes, name);
+    }
+
+    for index in indices {
+        push_u16(&mut bytes, *index);
+    }
+
+    for body in bodies {
+        push_u32(&mut bytes, body.len() as u32);
+    }
+
+    push_u32(&mut bytes, 1);
+    push_u32(&mut bytes, 16);
+    push_u32_string(&mut bytes, b"Root\0");
+    push_u32(&mut bytes, 0);
+
+    for body in bodies {
+        bytes.extend_from_slice(body);
+    }
+
+    push_u32(&mut bytes, 1);
+    push_u32(&mut bytes, root);
+
+    bytes
+}
+
 fn shader_body() -> Vec<u8> {
     let mut body = Vec::new();
 
@@ -241,7 +313,7 @@ fn texture_set_body() -> Vec<u8> {
     body
 }
 
-fn node_body() -> Vec<u8> {
+fn node_body(child: u32) -> Vec<u8> {
     let mut body = Vec::new();
 
     push_u32(&mut body, 0);
@@ -261,7 +333,7 @@ fn node_body() -> Vec<u8> {
     push_u32(&mut body, 0);
     push_u32(&mut body, u32::MAX);
     push_u32(&mut body, 1);
-    push_u32(&mut body, 0);
+    push_u32(&mut body, child);
     push_u32(&mut body, 0);
 
     body
