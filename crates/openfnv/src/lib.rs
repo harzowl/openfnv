@@ -26,6 +26,9 @@ pub use openfnv_render as render;
 /// Debug save state.
 pub use openfnv_save as save;
 
+/// The playable session loop.
+pub use openfnv_game as game;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.
