@@ -21,6 +21,10 @@ The container keeps each record's enclosing group. The loader walks the parent c
 
 Labels are file-local FormIDs and are resolved through the same load order as record IDs.
 
+## Spawn
+
+The first `XMarkerHeading` reference in a cell sets its entry pose. The loader checks the base static's editor ID and stores the reference position and rotation on the cell. A cell without a marker keeps no pose; the world supplies the centre fallback when asked for an entry point.
+
 ## Landscape textures
 
 `LTEX` and `TXST` decode in the component pass. Landscape base and alpha layer FormIDs are resolved through the load order as the terrain is attached, and the `LTEX` texture set link is resolved the same way. The renderer can then follow a quadrant's base texture to its diffuse path; archive lookup is currently performed by the retail frame test.
