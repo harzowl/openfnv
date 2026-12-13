@@ -8,6 +8,9 @@ pub enum RecordKind {
     /// A static object.
     Static,
 
+    /// A static collection: parts and their placements.
+    StaticCollection,
+
     /// A worldspace.
     Worldspace,
 
@@ -35,7 +38,8 @@ impl RecordKind {
     #[must_use]
     pub fn from_signature(signature: Signature) -> Option<Self> {
         match signature {
-            STAT | SCOL | MSTT => Some(Self::Static),
+            STAT | MSTT => Some(Self::Static),
+            SCOL => Some(Self::StaticCollection),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -51,6 +55,7 @@ impl RecordKind {
     pub const fn signature(self) -> Option<Signature> {
         match self {
             Self::Static => Some(STAT),
+            Self::StaticCollection => Some(SCOL),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
@@ -109,6 +114,9 @@ pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
 
 /// The static model-path subrecord.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");
+
+/// The static-collection part base-form subrecord.
+pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 
 /// The landscape height field.
 pub(crate) const VHGT: Signature = Signature::new(*b"VHGT");

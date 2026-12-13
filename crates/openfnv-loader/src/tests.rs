@@ -138,3 +138,32 @@ fn loads_the_base_plugin() {
     assert!((spawn.position.z - 8368.0).abs() < 0.5);
     assert_live_reference(&world);
 }
+
+#[test]
+fn loads_static_collections_with_parts() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+
+    let collection = world
+        .forms()
+        .filter_map(|(form, _)| world.static_collection_data(form))
+        .find(|collection| !collection.parts.is_empty())
+        .expect("static collection");
+
+    assert!(
+        collection
+            .parts
+            .iter()
+            .any(|part| !part.placements.is_empty())
+    );
+
+    let part = collection
+        .parts
+        .iter()
+        .find(|part| !part.placements.is_empty())
+        .expect("placement");
+    let part_form = world.form(part.base).expect("part form");
+
+    assert!(world.static_data(part_form).is_some());
+}

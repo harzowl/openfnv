@@ -1,8 +1,9 @@
 //! Synthetic and retail tests for the typed record decoders.
 
+use openfnv_core::FormId;
 use openfnv_formats_esm::{Plugin, RecordInfo, Signature};
 
-use crate::{Cell, DataError, RecordKind, Reference, Static, Worldspace};
+use crate::{Cell, DataError, RecordKind, Reference, Static, StaticCollection, Worldspace};
 
 fn sig(value: &[u8; 4]) -> Signature {
     Signature::new(*value)
@@ -170,7 +171,7 @@ fn maps_supported_record_signatures() {
     );
     assert_eq!(
         RecordKind::from_signature(sig(b"SCOL")),
-        Some(RecordKind::Static)
+        Some(RecordKind::StaticCollection)
     );
     assert_eq!(
         RecordKind::from_signature(sig(b"MSTT")),
@@ -274,3 +275,42 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 mod landscape;
 mod rotation;
 mod textures;
+
+#[test]
+fn decodes_a_static_collection_with_every_placement() {
+    let mut first = Vec::new();
+
+    for value in [
+        1.0f32, 2.0, 3.0, 0.1, 0.2, 0.3, 2.0, 4.0, 5.0, 6.0, 0.4, 0.5, 0.6, 3.0,
+    ] {
+        first.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let mut second = Vec::new();
+
+    for value in [7.0f32, 8.0, 9.0, 0.7, 0.8, 0.9] {
+        second.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let first_base = 0x800u32.to_le_bytes();
+    let second_base = 0x801u32.to_le_bytes();
+    let collection = StaticCollection::decode(fields([
+        (b"EDID", b"SCOLTest\0"),
+        (b"ONAM", &first_base),
+        (b"DATA", &first),
+        (b"ONAM", &second_base),
+        (b"DATA", &second),
+    ]))
+    .expect("collection");
+
+    assert_eq!(collection.editor_id.as_deref(), Some("SCOLTest"));
+    assert_eq!(collection.parts.len(), 2);
+    assert_eq!(collection.parts[0].base, FormId::from_raw(0x800));
+    assert_eq!(collection.parts[0].placements.len(), 2);
+    assert_eq!(collection.parts[0].placements[1].position.x, 4.0);
+    assert_eq!(collection.parts[0].placements[1].scale, 3.0);
+    assert_eq!(collection.parts[1].base, FormId::from_raw(0x801));
+    assert_eq!(collection.parts[1].placements.len(), 1);
+    assert_eq!(collection.parts[1].placements[0].position.z, 9.0);
+    assert_eq!(collection.parts[1].placements[0].scale, 1.0);
+}
