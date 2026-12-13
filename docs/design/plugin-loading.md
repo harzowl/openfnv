@@ -21,6 +21,10 @@ The container keeps each record's enclosing group. The loader walks the parent c
 
 Labels are file-local FormIDs and are resolved through the same load order as record IDs.
 
+## Landscape textures
+
+`LTEX` and `TXST` decode in the component pass. Landscape base and alpha layer FormIDs are resolved through the load order as the terrain is attached, and the `LTEX` texture set link is resolved the same way. The renderer can then follow a quadrant's base texture to its diffuse path; archive lookup is currently performed by the retail frame test.
+
 ## Landscapes
 
 A `LAND` record is a form header with no place in the reference list, so the loader stores its decoded terrain on the owning cell. A later `LAND` replaces the earlier one for that cell. The base plugin contains one `LAND` whose deflate stream is corrupt; the reader rejects it, and the loader skips and counts it in `skipped_landscapes`, matching the engine's warning-and-continue path. Every other landscape attaches to its cell.
