@@ -35,7 +35,7 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 ## Placed references
 
-`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields in the original X, then Y, then Z order. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference. This is how a `REFR` turns a model in the mesh archive into a world-space draw.
+`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference. This is how a `REFR` turns a model in the mesh archive into a world-space draw.
 
 ## Frame path
 

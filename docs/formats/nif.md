@@ -88,7 +88,7 @@ The raw flags are kept. Accessors expose the documented bits: alpha blending, so
 
 `NiTriShape` and `NiTriStrips` blocks carry the shared object prefix, a geometry-data reference, a skin-instance reference and an inline material list. `Nif::parse_shape` reads them.
 
-`Nif::build_scene` follows the footer roots, composes each object's translation, rotation and scale into a column-vector world matrix, and resolves the property list from the root down. The file stores rotation rows for row-vector multiplication, so the builder transposes the rotation when it builds the matrix; otherwise every rotated node would turn the wrong way. A shape's own property overrides an inherited one. The shader's texture-set reference is resolved into the texture paths. The result is a `Scene` of world-space `Mesh` values, each with geometry, a 4x4 transform and a resolved `Material`.
+`Nif::build_scene` follows the footer roots, composes each object's translation, rotation and scale into a column-vector world matrix, and resolves the property list from the root down. The file stores rotation rows for row-vector multiplication, so the builder transposes the rotation when it builds the matrix; otherwise every rotated node would turn the wrong way. A root `BSFadeNode` rotation is a bounding and coordinate marker, not a render transform; the builder keeps its translation and scale but ignores the rotation. A shape's own property overrides an inherited one. The shader's texture-set reference is resolved into the texture paths. The result is a `Scene` of world-space `Mesh` values, each with geometry, a 4x4 transform and a resolved `Material`.
 
 A shape without a geometry reference, an invalid block reference or nesting deeper than 64 levels fails the build.
 
