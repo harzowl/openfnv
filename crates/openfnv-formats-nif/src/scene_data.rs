@@ -104,7 +104,7 @@ impl Nif {
             let Some(node) = self.parse_node(block)? else {
                 return Ok(());
             };
-            let world = multiply(parent, object_matrix(&node.object));
+            let world = multiply(parent, node_matrix(type_name, depth, &node.object));
             let mut material = inherited.clone();
             self.apply_properties(&node.object.properties, &mut material)?;
 
@@ -229,6 +229,32 @@ fn object_matrix(object: &Object) -> [[f32; 4]; 4] {
     ]
 }
 
+/// Builds the object's translation and scale matrix without rotation.
+fn object_translation_scale(object: &Object) -> [[f32; 4]; 4] {
+    let scale = object.scale;
+    let translation = object.translation;
+
+    [
+        [scale, 0.0, 0.0, translation[0]],
+        [0.0, scale, 0.0, translation[1]],
+        [0.0, 0.0, scale, translation[2]],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+}
+
+/// Builds a node's local matrix.
+///
+/// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
+/// render transform. Applying it turns whole room tiles; keep its translation
+/// and scale instead.
+fn node_matrix(type_name: &str, depth: usize, object: &Object) -> [[f32; 4]; 4] {
+    if depth == 0 && type_name == "BSFadeNode" {
+        object_translation_scale(object)
+    } else {
+        object_matrix(object)
+    }
+}
+
 /// Multiplies two row-major matrices.
 fn multiply(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut out = [[0.0f32; 4]; 4];
@@ -242,4 +268,40 @@ fn multiply(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     }
 
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn object() -> Object {
+        Object {
+            name: None,
+            extra_data: Vec::new(),
+            controller: None,
+            flags: 0,
+            translation: [1.0, 2.0, 3.0],
+            rotation: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            scale: 2.0,
+            properties: Vec::new(),
+            collision: None,
+        }
+    }
+
+    #[test]
+    fn root_fade_node_ignores_rotation() {
+        let matrix = node_matrix("BSFadeNode", 0, &object());
+
+        assert_eq!(matrix[0], [2.0, 0.0, 0.0, 1.0]);
+        assert_eq!(matrix[1], [0.0, 2.0, 0.0, 2.0]);
+        assert_eq!(matrix[2], [0.0, 0.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn child_fade_node_keeps_rotation() {
+        let matrix = node_matrix("BSFadeNode", 1, &object());
+
+        assert_eq!(matrix[0], [0.0, -2.0, 0.0, 1.0]);
+        assert_eq!(matrix[1], [2.0, 0.0, 0.0, 2.0]);
+    }
 }
