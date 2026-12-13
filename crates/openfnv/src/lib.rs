@@ -20,6 +20,9 @@ pub use openfnv_loader as loader;
 /// Physics stepping, filtering and bodies.
 pub use openfnv_physics as physics;
 
+/// Renderer state and pipeline keys.
+pub use openfnv_render as render;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.
