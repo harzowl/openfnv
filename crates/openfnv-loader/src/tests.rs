@@ -23,6 +23,15 @@ fn group(kind: GroupKind, form_id: FormId, parent: Option<usize>) -> Group {
 }
 
 #[test]
+fn recognises_the_spawn_marker() {
+    assert!(crate::loader::Loader::is_spawn_marker(Some(
+        "XMarkerHeading"
+    )));
+    assert!(!crate::loader::Loader::is_spawn_marker(Some("XMarker")));
+    assert!(!crate::loader::Loader::is_spawn_marker(None));
+}
+
+#[test]
 fn finds_the_nearest_cell_label() {
     let groups = [
         group(GroupKind::TopLevel, id(0x800), None),
@@ -120,5 +129,6 @@ fn loads_the_base_plugin() {
     );
     assert!(stats.landscapes > 0);
     assert_eq!(stats.skipped_landscapes, 1);
+    assert!(world.spawn(cell).is_none(), "Goodsprings has no marker");
     assert_live_reference(&world);
 }
