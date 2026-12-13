@@ -394,3 +394,14 @@ fn uploads_a_terrain_quadrant() {
 
     assert_eq!(mesh.index_count(), 1536);
 }
+
+#[test]
+fn first_person_keeps_world_up_near_vertical() {
+    for target in [[0.017, 0.0, -0.999], [0.017, 0.0, 0.999]] {
+        let camera = crate::Camera::first_person([0.0; 3], target, 1.0);
+        let view = camera.view();
+
+        assert_eq!(camera.up, [0.0, 0.0, 1.0]);
+        assert!(view[0][2].abs() < 0.05, "{view:?}");
+    }
+}
