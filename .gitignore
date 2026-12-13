@@ -39,3 +39,6 @@ __pycache__/
 # Local configuration
 openfnv.toml
 .env
+
+# Local agent documentation
+.wayfinder/
