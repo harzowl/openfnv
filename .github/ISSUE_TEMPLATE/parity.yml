@@ -28,6 +28,22 @@ body:
     validations:
       required: true
   - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or capture
+      description: Recommended for visual gaps. Show the original game and this project side by side if you can. Drag in an image or a clip; do not attach game files.
+      placeholder: Drag a screenshot or clip here.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or trace
+      description: Optional. Paste the relevant lines or attach a trace.
+      render: text
+    validations:
+      required: false
+  - type: textarea
     id: steps
     attributes:
       label: How to reach it
