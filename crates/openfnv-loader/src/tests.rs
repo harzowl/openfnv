@@ -99,5 +99,13 @@ fn loads_the_base_plugin() {
 
     assert!(static_data.model.is_some());
 
+    let cell = world.cell_by_id(id(0x000d_aebb)).expect("Goodsprings");
+    let landscape = world.landscape(cell).expect("Goodsprings landscape");
+    let heights = landscape.heights.as_ref().expect("heights");
+
+    assert_eq!(heights.height(0, 0), Some(8344.0));
+    assert_eq!(landscape.base_layers.len(), 4);
+    assert!(stats.landscapes > 0);
+    assert_eq!(stats.skipped_landscapes, 1);
     assert_live_reference(&world);
 }

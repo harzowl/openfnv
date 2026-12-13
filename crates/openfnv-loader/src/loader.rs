@@ -1,9 +1,9 @@
 //! Walks plugin records into the runtime world.
 
 use openfnv_core::FormId;
-use openfnv_data::{Cell, DataError, RecordKind, Reference, Static, Worldspace};
+use openfnv_data::{Cell, DataError, Landscape, RecordKind, Reference, Static, Worldspace};
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
-use openfnv_world::{FormHandle, World};
+use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::error::{LoadError, Result};
 use crate::group;
@@ -16,6 +16,12 @@ pub struct LoadStats {
 
     /// References skipped because their base form is missing.
     pub skipped_references: usize,
+
+    /// Landscapes attached to cells.
+    pub landscapes: usize,
+
+    /// Landscapes skipped because the record could not be decoded.
+    pub skipped_landscapes: usize,
 }
 
 /// Builds runtime worlds from plugin records.
@@ -31,11 +37,11 @@ impl Loader {
             Self::add_form(plugin, load_order, world, info)?;
         }
 
-        for info in plugin.records() {
-            Self::load_component(plugin, load_order, world, info)?;
-        }
-
         let mut stats = LoadStats::default();
+
+        for info in plugin.records() {
+            Self::load_component(plugin, load_order, world, info, &mut stats)?;
+        }
 
         for info in plugin.records() {
             Self::load_reference(plugin, load_order, world, info, &mut stats)?;
@@ -54,6 +60,8 @@ impl Loader {
             let loaded = Self::load(plugin, set.load_order(), world)?;
             stats.references += loaded.references;
             stats.skipped_references += loaded.skipped_references;
+            stats.landscapes += loaded.landscapes;
+            stats.skipped_landscapes += loaded.skipped_landscapes;
         }
 
         Ok(stats)
@@ -83,6 +91,7 @@ impl Loader {
         load_order: &LoadOrder,
         world: &mut World,
         info: &RecordInfo,
+        stats: &mut LoadStats,
     ) -> Result<()> {
         let Some(kind) = RecordKind::from_signature(info.signature) else {
             return Ok(());
@@ -128,8 +137,26 @@ impl Loader {
                     .transpose()?;
                 world.upsert_cell(form, data, worldspace)?;
             }
+            RecordKind::Landscape => {
+                let cell = Self::cell_of(plugin, load_order, world, id, info.group)?;
+                let Ok(subrecords) = plugin.subrecords(info) else {
+                    stats.skipped_landscapes += 1;
+
+                    return Ok(());
+                };
+                let Ok(data) = Landscape::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                ) else {
+                    stats.skipped_landscapes += 1;
+
+                    return Ok(());
+                };
+                world.set_landscape(cell, data)?;
+                stats.landscapes += 1;
+            }
             RecordKind::Reference => {}
-            RecordKind::Landscape => {}
             RecordKind::Other => {}
         }
 
@@ -149,12 +176,7 @@ impl Loader {
         }
 
         let id = Self::resolve(plugin, load_order, info.form_id)?;
-        let cell_label = group::cell(plugin.groups(), info.group)
-            .ok_or(LoadError::MissingCellGroup { reference: id })?;
-        let cell_id = Self::resolve(plugin, load_order, cell_label)?;
-        let cell = world
-            .cell_by_id(cell_id)
-            .ok_or(LoadError::MissingCell { cell: cell_id })?;
+        let cell = Self::cell_of(plugin, load_order, world, id, info.group)?;
         let subrecords = plugin.subrecords(info)?;
         let mut data = match Reference::decode(
             subrecords
@@ -183,6 +205,23 @@ impl Loader {
         stats.references += 1;
 
         Ok(())
+    }
+
+    /// Returns the cell that owns a child record.
+    fn cell_of(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        world: &World,
+        id: FormId,
+        group_index: Option<usize>,
+    ) -> Result<CellHandle> {
+        let cell_label = group::cell(plugin.groups(), group_index)
+            .ok_or(LoadError::MissingCellGroup { record: id })?;
+        let cell_id = Self::resolve(plugin, load_order, cell_label)?;
+
+        world
+            .cell_by_id(cell_id)
+            .ok_or(LoadError::MissingCell { cell: cell_id })
     }
 
     /// Resolves a file-local FormID through the load order.
