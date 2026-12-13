@@ -128,7 +128,8 @@ fn extract_pose(mut commands: Commands, main: Res<MainWorld>) {
         return;
     };
     let sky = host.session.as_ref().map_or_else(Sky::neutral, |session| {
-        Sky::for_cell(session.world(), session.cell()).unwrap_or_else(Sky::neutral)
+        Sky::for_cell(session.world(), session.cell(), session.game_hour())
+            .unwrap_or_else(Sky::neutral)
     });
 
     commands.insert_resource(ViewPose {
