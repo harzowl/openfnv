@@ -12,8 +12,8 @@ staging = 13302
 unmapped = 332
 
 [statuses]
-not-started = 33061
-implemented = 26
+not-started = 33054
+implemented = 33
 verified = 0
 replacement = 0
 excluded = 21936
