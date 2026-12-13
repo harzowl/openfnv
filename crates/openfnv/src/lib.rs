@@ -30,7 +30,7 @@ pub use openfnv_save as save;
 pub use openfnv_game as game;
 
 /// The Bevy host.
-pub use openfnv_bevy as bevy;
+pub use openfnv_host as host;
 
 /// Game data archives.
 pub use openfnv_assets as assets;

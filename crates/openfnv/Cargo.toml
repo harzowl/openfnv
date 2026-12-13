@@ -16,7 +16,7 @@ openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
-openfnv-bevy = { version = "0.1.0", path = "../openfnv-bevy" }
+openfnv-host = { version = "0.1.0", path = "../openfnv-host" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }

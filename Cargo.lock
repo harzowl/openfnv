@@ -3623,7 +3623,6 @@ name = "openfnv"
 version = "0.1.0"
 dependencies = [
  "openfnv-assets",
- "openfnv-bevy",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-bsa",
@@ -3631,6 +3630,7 @@ dependencies = [
  "openfnv-formats-esm",
  "openfnv-formats-nif",
  "openfnv-game",
+ "openfnv-host",
  "openfnv-loader",
  "openfnv-physics",
  "openfnv-render",
@@ -3653,20 +3653,6 @@ dependencies = [
  "openfnv-formats-bsa",
  "openfnv-test-support",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "openfnv-bevy"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "openfnv-core",
- "openfnv-data",
- "openfnv-formats-esm",
- "openfnv-game",
- "openfnv-render",
- "openfnv-world",
- "tempfile",
 ]
 
 [[package]]
@@ -3736,6 +3722,20 @@ dependencies = [
  "openfnv-world",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "openfnv-host"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-formats-esm",
+ "openfnv-game",
+ "openfnv-render",
+ "openfnv-world",
+ "tempfile",
 ]
 
 [[package]]
