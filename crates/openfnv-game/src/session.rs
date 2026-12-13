@@ -6,7 +6,7 @@ use openfnv_core::FormId;
 use openfnv_data::Rotation;
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_save::State;
-use openfnv_world::{CellHandle, World};
+use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, World};
 
 use crate::error::{Result, SessionError};
 
@@ -99,14 +99,16 @@ impl Session {
         let landscape = world
             .landscape(cell)
             .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
-        let heights = landscape
-            .heights
-            .as_ref()
-            .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
-        let grid = world
+
+        if landscape.heights.is_none() {
+            return Err(SessionError::MissingLandscape { cell: cell_id });
+        }
+
+        world
             .cell(cell)
             .and_then(|cell| cell.grid())
             .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
+
         let spawn = world
             .entry_spawn(cell)
             .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
@@ -115,7 +117,19 @@ impl Session {
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
         let mut physics = PhysicsWorld::new(GRAVITY);
 
-        let _ = physics.add_terrain(grid.x, grid.y, heights);
+        for handle in world.cells_around(cell, DEFAULT_CELL_RADIUS) {
+            let Some(landscape) = world.landscape(handle) else {
+                continue;
+            };
+            let Some(heights) = landscape.heights.as_ref() else {
+                continue;
+            };
+            let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
+                continue;
+            };
+
+            let _ = physics.add_terrain(grid.x, grid.y, heights);
+        }
 
         let eye = [spawn.position.x, spawn.position.y, spawn.position.z + 64.0];
         let character = physics.add_character(eye, CharacterConfig::default());
