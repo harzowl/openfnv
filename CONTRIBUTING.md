@@ -10,7 +10,9 @@ Each PR comes from one branch and names the issue it advances.
 4. Open a PR whose body starts with `Closes #<issue>` when the issue is done, or `Part of #<issue>` while work remains.
 5. Merge with a rebase merge when the issue's done condition is met.
 
-Do not push to `main`. Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history.
+Do not push to `main`. A PR that closes an issue is merged only when the issue's done condition is met. A partial PR says `Part of #<issue>` and leaves the issue open.
+
+Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history, and a squash replaces them with one PR title.
 
 ## Public issues and pull requests
 
@@ -27,12 +29,12 @@ Wayfinder labels are used for the map and its decision tickets:
 
 - `wayfinder:map`, `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, `wayfinder:task`
 
-Implementation issues use exactly one type and at least one scope:
+Every implementation issue has exactly one type label and at least one scope label:
 
 - `type:bug`, `type:enhancement`, `type:parity`
 - `scope:documentation`, `scope:build`, `scope:formats`, `scope:engine`, `scope:render`, `scope:physics`, `scope:game`, `scope:input`, `scope:assets`, `scope:cli`
 
-Do not invent labels.
+Do not invent labels. A map or decision ticket uses its `wayfinder:` label instead of a type and scope.
 
 ## Branches
 
@@ -64,22 +66,46 @@ A mismatch with the original game is a parity issue. Establish the original beha
 
 Use the latest stable release and the features it provides.
 
+- Before writing plumbing, check whether a maintained crate already does it. Platform directories, config layering, path handling and diagnostics come from crates such as `etcetera`, `figment` and `tracing`. Do not hand-roll them.
 - Read the release notes for every version between the locked and target versions, not only the newest one.
 - Search our code for custom implementations that the new version now provides, and adopt the upstream feature when it does the same job.
+- Do not wrap a crate in a thin abstraction unless the wrapper buys testability or isolates a boundary we may replace.
 - Move coupled crates together.
 - Record a hold with the reason and the condition that unblocks it when a crate cannot move.
 - A blind `cargo update` is not an upgrade.
 - Dependencies must be GPLv3-compatible. `cargo-deny` enforces the allowlist.
 
+The decision is recorded in [ADR 0005](docs/adr/0005-reuse-maintained-crates.md).
+
+## Settings and platform
+
+Settings and writable files follow [ADR 0002](docs/adr/0002-settings-and-platform-directories.md) and the [settings guide](docs/settings.md).
+
+- Each app has its own TOML file: `openfnv.toml`, `openfnv-editor.toml`, `openfnv-launcher.toml`.
+- Resolve config, data and cache directories with `etcetera`; layer configuration with `figment`.
+- Do not read or write the original Fallout INI files as configuration.
+- User-data writes are atomic. Unknown keys warn; invalid values fail with a precise error.
+
+## Tools
+
+Data-related tools live in `tools/` and are written in Python with the standard library. They are development tools, not part of the game binary.
+
+- Parity harnesses, dataset scans, evidence writers, fingerprints and comparisons go under `tools/`, not into a Rust crate.
+- The game binary keeps only runtime behaviour.
+- Tools must be read-only with respect to the game installation, must not print or commit host paths, and must have runnable tests.
+- Add a Python dependency only when the standard library cannot do the job, and make the licence GPLv3-compatible.
+
 ## Code
 
 - Rust, with Bevy at the host edge and a Bevy-free game core.
 - No duplicated logic. Shared helpers live in a crate, not copied into callers.
+- Do not make local copies of a subsystem. Build the crate API and share it.
 - Comment non-obvious logic: format quirks, bit tricks, parity rules, and anything a senior developer would have to reverse-engineer. Do not restate the code. Put reasoning, tradeoffs, history and bug context in the issue, ADR or docs, not in a comment.
 - Blank lines separate ideas and nested blocks.
 - Put a blank line before a doc comment or outer attribute that starts a new item, field or section. `xtask check` enforces this.
 - No original game assets. No copied code or identifiers.
-- No assumed or invented values. A behaviour or constant needs a source; if none exists, leave the gap visible and open an issue.
+- Every numeric gameplay constant has a source: a public documented default, a reference initializer or formula confirmed against the retail game, or a recorded retail measurement. Mark a provisional value and track it. No round-number guesses.
+- A behaviour with no source stays visible as a gap and an issue. It is never filled with a plausible guess.
 
 ## Naming
 
@@ -94,13 +120,22 @@ Name things by the game concept they represent. A struct should read the same in
 
 - Model closed sets as enums and handle them with `match`. Do not pass strings or raw integers through the codebase.
 - Newtypes for IDs, units and indices that could be swapped silently.
-- Name every structure. Every field has a name, including single-field newtypes. No tuple structs, tuple enum variants or anonymous tuples in public APIs or stored data. A local tuple is fine when a name adds nothing.
-- No magic numbers inline. Name masks, limits and bit flags in a `const` with a doc comment, or wrap them in a newtype with named accessors.
+- Name every structure. Every field has a name, including single-field newtypes (`pub struct FormId { raw: u32 }`). No tuple structs, tuple enum variants or anonymous tuples in public APIs or stored data. A local tuple is fine when a name adds nothing.
+- No magic numbers inline. Name masks, limits and bit flags in a `const` with a doc comment, or wrap them in a newtype with named accessors. Constants inline, so there is no runtime cost.
 - No `#[allow(clippy::...)]` or `#[expect(clippy::...)]`. If clippy complains, fix the code. `xtask check` rejects both.
 - `Result` with typed errors at boundaries. No panics for bad input.
 - Borrow instead of cloning. Take `&str` rather than `String` in APIs.
-- `unsafe` is denied by default. An exception needs a measured reason, `#[allow(unsafe_code)]`, and a `// SAFETY:` comment that a reviewer can check. The full policy is decided in the unsafe-policy ticket.
+- `unsafe` only when it buys a measured speed or memory win that safe code cannot. Put `#[allow(unsafe_code)]` and a `// SAFETY:` comment on the item. Crate roots use `#![deny(unsafe_code)]`. The full policy is decided in the unsafe-policy ticket.
 - Public items get complete rustdoc. Crate roots explain the crate's job.
+
+## Diagnostics
+
+- Use structured `tracing` spans with subsystem targets.
+- Write the console log and a daily file log under the data directory.
+- Install a panic hook that logs before the default handler runs.
+- The game exposes an in-game console and a debug overlay.
+- A log or trace intended for sharing contains no retail path, user name or asset contents.
+- Crash reports and minidumps stay local. There is no telemetry.
 
 ## One home per fact
 
@@ -119,10 +154,12 @@ Docs are written for someone who wants to do a thing.
 
 - No filler sentences. If a sentence can go without losing information, delete it.
 - Say it once. Do not restate the previous sentence.
-- Prefer concrete nouns and verbs.
+- Prefer concrete nouns and verbs. "The flake pins Rust 1.100" beats "The flake is a nice way to get Rust".
 - One idea per sentence.
-- No slogans or headline fragments.
+- No slogans or headline fragments. Write the rule as a sentence with a subject and a verb, not a list of nouns.
 - No filler openers: "It's worth noting", "In other words", "Note that".
+- Write like a person. No AI tells, padded intros or summaries that repeat the section.
+- Do not quote the user's words or reproduce their private examples in public writing.
 - The README is for a new user. The docs index is for navigation. Do not turn either into a changelog.
 
 ## Hooks
@@ -144,6 +181,9 @@ Logic, 3D, behaviour and visuals need reproducible checks, not vibes.
 - Synthetic golden tests cover deterministic transformations.
 - Retail-oracle tests compare our behaviour with captured original behaviour. Raw captures stay outside the repository.
 - Visual-frame tests compare renders with explicit tolerances.
+- Headless Bevy tests cover the app shell. Offscreen render snapshots cover visual changes. Windows smoke tests cover the platform edge.
+- Mutation tests cover parser invariants where practical.
+- The debug viewer is a development tool, not a shipping feature.
 
 The retail oracle decides parity. A test written by a model is not evidence until it is anchored to a capture, a public format, or a reproducible observation.
 

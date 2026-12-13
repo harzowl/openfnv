@@ -8,6 +8,8 @@ OpenFNV reproduces behaviour, not source. A subsystem is in parity when the reta
 - A reading from the decompilation reference is a hypothesis until the oracle or public documentation confirms it.
 - No guessed constants, fallbacks or placements. If a behaviour has no source, the gap stays visible as an issue.
 - Middleware behaviour counts. Havok, Gamebryo, SpeedTree and zlib may be replaced, but their observable effect must match.
+- Retail shader packages and menu XML are reference material. They are never loaded or shipped at runtime.
+- Timing, determinism, substitutes and numeric constants follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 
 ## The oracle
 

@@ -49,7 +49,21 @@ cargo deny check
 - **Middleware is replaced, not translated.** Havok, Gamebryo, SpeedTree and zlib are third-party engines. OpenFNV provides its own implementations behind clean interfaces and validates their observable behaviour against the original.
 - **Modern internals.** The runtime is 64-bit and data-oriented, with Bevy hosting the app and a custom `wgpu` renderer. Where a 32-bit detail changes behaviour, the detail is preserved.
 
-More detail: [parity](docs/parity/), [formats](docs/formats/), [architecture decisions](docs/adr/).
+More detail: [parity](docs/parity/), [formats](docs/formats/), [settings](docs/settings.md), [architecture decisions](docs/adr/).
+
+## Configuration
+
+Each app has its own TOML settings file in the platform config directory:
+
+| App | File |
+| --- | --- |
+| Game | `openfnv.toml` |
+| Editor | `openfnv-editor.toml` |
+| Launcher | `openfnv-launcher.toml` |
+
+Saves, logs, screenshots and traces live in the platform data directory. The paths are resolved with `etcetera`, and configuration is layered with `figment`: defaults, then the file, then `OPENFNV_*` variables, then command-line flags.
+
+The game does not read or write the original Fallout INI files as its configuration. See [docs/settings.md](docs/settings.md) and [ADR 0002](docs/adr/0002-settings-and-platform-directories.md).
 
 ## Repository layout
 
@@ -65,7 +79,7 @@ More detail: [parity](docs/parity/), [formats](docs/formats/), [architecture dec
 ## Roadmap
 
 1. Vanilla parity: base game and all DLC.
-2. A maintainability pass over the parity implementation, with the tests kept green.
+2. A maintainability pass over the parity implementation, with the tests kept green. This is where a fixed-step clock and a native save format can be considered.
 3. Launcher and mod manager with profiles.
 4. Co-op.
 5. VR.
