@@ -1,3 +1,5 @@
+//! Parsing of folder records, file records and the name tables.
+
 use std::fs::File;
 use std::io::{BufReader, Seek, SeekFrom};
 use std::path::Path;
@@ -120,6 +122,7 @@ pub(crate) fn parse(path: &Path) -> Result<ParsedArchive, BsaError> {
     })
 }
 
+/// Rejects impossible folder and file counts and tables that cannot fit.
 fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), BsaError> {
     if header.folder_count > MAX_FOLDERS {
         return Err(invalid(path, "too many folder records"));
@@ -141,6 +144,7 @@ fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), Bs
     Ok(())
 }
 
+/// Reads the fixed folder records.
 fn read_folders(
     reader: &mut impl std::io::Read,
     path: &Path,
@@ -158,6 +162,7 @@ fn read_folders(
     Ok(folders)
 }
 
+/// Reads each folder name and its file records.
 fn read_file_blocks(
     reader: &mut impl std::io::Read,
     path: &Path,
@@ -195,6 +200,7 @@ fn read_file_blocks(
     Ok((names, files))
 }
 
+/// Reads one length-prefixed folder name when names are present.
 fn read_folder_name(
     reader: &mut impl std::io::Read,
     path: &Path,
@@ -223,6 +229,7 @@ fn read_folder_name(
     Ok(Some(normalize_name(path, name)?))
 }
 
+/// Reads the NUL-terminated file-name table when names are present.
 fn read_file_name_table(
     reader: &mut impl std::io::Read,
     path: &Path,
@@ -278,6 +285,7 @@ fn split_file_names<'a>(
     Ok(names)
 }
 
+/// Removes each embedded path prefix from its payload offset.
 fn apply_embedded_names(
     reader: &mut (impl std::io::Read + Seek),
     path: &Path,
@@ -313,6 +321,7 @@ fn apply_embedded_names(
     Ok(files)
 }
 
+/// Checks the declared folder-name byte total.
 fn validate_folder_name_bytes(
     path: &Path,
     header: &Header,
@@ -338,11 +347,13 @@ fn validate_folder_name_bytes(
     Ok(())
 }
 
+/// Resolves the per-file compression toggle against the archive default.
 fn is_compressed(header: &Header, size_word: u32) -> bool {
     let toggled = size_word & SIZE_COMPRESSION_TOGGLE != 0;
     toggled != header.compressed_default()
 }
 
+/// Converts a stored name to the canonical lowercase namespace.
 fn normalize_name(path: &Path, bytes: &[u8]) -> Result<String, BsaError> {
     let text = std::str::from_utf8(bytes).map_err(|_| invalid(path, "name is not UTF-8"))?;
 

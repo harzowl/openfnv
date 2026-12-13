@@ -1,3 +1,5 @@
+//! Group headers, kinds and labels in the plugin tree.
+
 use crate::error::{EsmError, Result};
 use crate::form_id::FormId;
 use crate::signature::Signature;

@@ -1,3 +1,5 @@
+//! A set of plugins in load order with linked masters.
+
 use std::path::Path;
 
 use crate::error::{EsmError, Result};

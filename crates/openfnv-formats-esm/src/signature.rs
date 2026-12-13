@@ -1,3 +1,5 @@
+//! Record and subrecord signatures, and record flags.
+
 use std::fmt;
 
 /// A four-character record or subrecord signature.

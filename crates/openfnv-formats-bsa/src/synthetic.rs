@@ -1,3 +1,5 @@
+//! Builders for the synthetic archives used by the tests.
+
 use openfnv_test_support::zlib_compress;
 
 use crate::hash::{file_hash, folder_hash};

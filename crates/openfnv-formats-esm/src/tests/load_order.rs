@@ -1,3 +1,5 @@
+//! Load-order tests: master linking, FormID resolution and reserved IDs.
+
 use tempfile::TempDir;
 
 use openfnv_test_support::write_files;

@@ -1,3 +1,5 @@
+//! Builders for the synthetic plugins used by the tests.
+
 use crate::form_id::FormId;
 use crate::signature::{RecordFlags, Signature};
 

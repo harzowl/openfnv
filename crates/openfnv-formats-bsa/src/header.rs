@@ -1,3 +1,5 @@
+//! The fixed BSA header and the archive flags that change how bytes are read.
+
 use std::io::Read;
 use std::path::Path;
 

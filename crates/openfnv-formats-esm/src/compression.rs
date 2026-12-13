@@ -1,3 +1,5 @@
+//! Inflation of compressed record data.
+
 use std::borrow::Cow;
 use std::io::Read;
 

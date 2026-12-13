@@ -1,3 +1,5 @@
+//! Primitive byte readers shared by the archive parser.
+
 use std::io::Read;
 use std::path::Path;
 
@@ -53,6 +55,7 @@ pub(crate) fn read_bytes(
     Ok(bytes)
 }
 
+/// Fills a buffer exactly or reports the archive path.
 fn fill(reader: &mut impl Read, path: &Path, bytes: &mut [u8]) -> Result<(), BsaError> {
     reader.read_exact(bytes).map_err(|source| BsaError::Io {
         path: path.to_path_buf(),

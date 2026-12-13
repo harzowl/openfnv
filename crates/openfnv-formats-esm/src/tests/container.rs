@@ -1,3 +1,5 @@
+//! Container tests: header, records, groups, subrecords and compression.
+
 use openfnv_test_support::zlib_compress;
 
 use crate::error::EsmError;
