@@ -355,6 +355,9 @@ impl Loader {
     fn resolve(plugin: &Plugin, load_order: &LoadOrder, id: FormId) -> Result<FormId> {
         let resolved = load_order.resolve(plugin.name(), &plugin.header().masters, id)?;
 
-        Ok(FormId::from_raw(resolved.raw()))
+        Ok(FormId::from_parts(
+            resolved.plugin_id(),
+            resolved.object_id(),
+        ))
     }
 }

@@ -26,7 +26,7 @@ pub use error::{EsmError, Result};
 pub use group::{Group, GroupKind, GroupLabel};
 pub use header::{Master, PluginHeader};
 pub use load_order::LoadOrder;
-pub use openfnv_core::{FormId, ResolvedFormId};
+pub use openfnv_core::{FormId, ObjectId, PluginId, ResolvedFormId};
 pub use plugin::{Plugin, RecordInfo};
 pub use plugin_set::PluginSet;
 pub use signature::{RecordFlags, Signature};

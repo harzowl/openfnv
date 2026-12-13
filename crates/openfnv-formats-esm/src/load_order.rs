@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use openfnv_core::{FormId, ResolvedFormId};
+use openfnv_core::{FormId, ObjectId, PluginId, ResolvedFormId};
 
 use crate::error::{EsmError, Result};
 use crate::header::Master;
@@ -80,11 +80,11 @@ impl LoadOrder {
             })?;
         let object_id = form_id.object_id();
 
-        if object_id != 0 && object_id <= RESERVED_OBJECT_ID_MAX {
-            return Ok(ResolvedFormId::from_parts(0, object_id));
+        if object_id != ObjectId::ZERO && object_id.raw() <= RESERVED_OBJECT_ID_MAX {
+            return Ok(ResolvedFormId::from_parts(PluginId::from_raw(0), object_id));
         }
 
-        let owner = usize::from(form_id.plugin_index());
+        let owner = usize::from(form_id.plugin_id().raw());
         let owner_position = if owner < masters.len() {
             let master = &masters[owner];
             self.index_of(master.name())
@@ -107,7 +107,7 @@ impl LoadOrder {
             })?;
 
         Ok(ResolvedFormId::from_parts(
-            plugin_index,
+            PluginId::from_raw(plugin_index),
             form_id.object_id(),
         ))
     }

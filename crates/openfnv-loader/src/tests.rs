@@ -1,6 +1,6 @@
 //! Group lookup and retail loading tests.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, PluginId};
 use openfnv_data::{ClimateWeather, RecordKind};
 use openfnv_formats_esm::{Group, GroupKind, GroupLabel, PluginSet};
 use openfnv_world::World;
@@ -84,7 +84,11 @@ fn loads_an_add_on_set() {
     };
 
     assert!(stats.references > 0);
-    assert!(world.forms().any(|(_, form)| form.id().plugin_index() == 1));
+    assert!(
+        world
+            .forms()
+            .any(|(_, form)| form.id().plugin_id() == PluginId::from_raw(1))
+    );
 
     assert_live_reference(&world);
 }

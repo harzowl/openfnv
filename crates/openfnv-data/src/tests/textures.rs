@@ -1,6 +1,6 @@
 //! Landscape texture decoding tests.
 
-use openfnv_formats_esm::Plugin;
+use openfnv_formats_esm::{ObjectId, Plugin};
 
 use super::field;
 use crate::{LandTexture, TextureSet};
@@ -42,7 +42,7 @@ fn decodes_a_texture_set() {
     );
 }
 
-fn retail_record(plugin: &Plugin, object_id: u32) -> openfnv_formats_esm::RecordInfo {
+fn retail_record(plugin: &Plugin, object_id: ObjectId) -> openfnv_formats_esm::RecordInfo {
     *plugin
         .records()
         .iter()
@@ -56,14 +56,14 @@ fn decodes_retail_landscape_textures_when_available() {
         return;
     };
     let plugin = Plugin::open(path).expect("open FalloutNV.esm");
-    let ltex = retail_record(&plugin, 0x0003_8a28);
+    let ltex = retail_record(&plugin, ObjectId::from_raw(0x0003_8a28));
     let fields = plugin.subrecords(&ltex).expect("ltex fields");
     let texture = LandTexture::decode(fields.iter().map(|field| (field.signature(), field.data())))
         .expect("ltex");
 
     assert_eq!(texture.texture_set.map(|id| id.raw()), Some(0x0003_8a27));
 
-    let txst = retail_record(&plugin, 0x0003_8a27);
+    let txst = retail_record(&plugin, ObjectId::from_raw(0x0003_8a27));
     let fields = plugin.subrecords(&txst).expect("txst fields");
     let set = TextureSet::decode(fields.iter().map(|field| (field.signature(), field.data())))
         .expect("txst");

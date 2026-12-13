@@ -35,27 +35,29 @@ fn real_add_on_plugin_set_when_available() {
         .find(|record| {
             let object_id = record.form_id.object_id();
 
-            object_id != 0 && object_id <= 0x7ff
+            object_id != ObjectId::ZERO && object_id.raw() <= 0x7ff
         })
         .expect("reserved record");
 
     assert_eq!(
         set.resolve("DeadMoney.esm", reserved.form_id)
             .expect("reserved")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         0
     );
 
     let owned = addon
         .records()
         .iter()
-        .find(|record| record.form_id.plugin_index() == 1)
+        .find(|record| record.form_id.plugin_id() == PluginId::from_raw(1))
         .expect("owned record");
 
     assert_eq!(
         set.resolve("DeadMoney.esm", owned.form_id)
             .expect("owned")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         1
     );
 }
