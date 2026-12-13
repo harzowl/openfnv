@@ -32,8 +32,8 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## Oracle
 
-- The retail game is the oracle. Run scripted scenarios headless and muted; never take the user's desktop focus.
-- Raw captures, saves and screenshots stay outside the repository. Never publish them.
+- The retail game is the oracle. The maintainer runs it. Do not automate the graphical launch, send input or change the user's Steam configuration.
+- Prepare the job and consume the trace. Raw captures, saves and screenshots stay outside the repository. Never publish them.
 - The oracle decides parity. An AI-written test is not evidence until it is anchored to a capture, a public format or a reproducible observation.
 - A failing oracle run is a finding, not a reason to relax the test.
 
@@ -74,7 +74,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 ## Tests
 
 - Unit, property/fuzz, synthetic golden, retail-oracle and visual-frame tests.
-- Every covered function names a test in its ledger row. Visual comparison is one tier, not a substitute for a behaviour test.
+- Every covered function names a test in its ledger row. Visual comparison is diagnostic, used when the maintainer reports a mismatch; it is not a required gate.
 - Every claim about behaviour, 3D or visuals needs a reproducible check.
 - End every phase with a concrete user test list and a note on how it moves toward a working engine. Wait for approval before starting the next phase.
 

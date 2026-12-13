@@ -8,8 +8,9 @@ This is the harness, not the capture plugin. The plugin is an xNVSE plugin insid
 
 - Raw captures, saves, screenshots and traces stay outside the repository. Use `OPENFNV_ORACLE_CAPTURE_DIR` or `--capture-dir`.
 - Never commit a retail path, a capture, a save or a screenshot.
-- The retail game is the ground truth. A candidate trace that differs is a failure until a reviewer accepts a known difference.
-- A visual comparison is one tier. It does not replace per-function behaviour tests.
+- The retail game is the ground truth. The maintainer runs it. The harness prepares the job and consumes the trace; it does not automate the retail graphical launch.
+- A candidate trace that differs is a failure until a reviewer accepts a known difference.
+- Visual comparison is diagnostic. Use it when the maintainer reports a visual mismatch; it is not a required gate.
 
 ## Scenario
 
@@ -65,7 +66,7 @@ python3 tools/oracle/compare.py \
   --candidate "$OPENFNV_ORACLE_CAPTURE_DIR/traces/smoke.openfnv.jsonl"
 ```
 
-`runner.py run` combines prepare, an external `--launch` command and wait. The launch command is environment-specific and is never committed.
+`runner.py run` combines prepare, an external `--launch` command and wait. The `--launch` command is for a candidate build such as OpenFNV; the retail game is started by the maintainer. Launch commands are environment-specific and are never committed.
 
 ## Capture plugin
 

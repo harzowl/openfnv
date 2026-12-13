@@ -193,8 +193,8 @@ Logic, 3D, behaviour and visuals need reproducible checks, not vibes.
 - Property and fuzz tests cover formats and hostile input.
 - Synthetic golden tests cover deterministic transformations.
 - Retail-oracle tests compare our behaviour with captured original behaviour. Raw captures stay outside the repository.
-- Visual-frame tests compare renders with explicit tolerances.
-- Headless Bevy tests cover the app shell. Offscreen render snapshots cover visual changes. Windows smoke tests cover the platform edge.
+- Visual comparison is diagnostic. Use it when the maintainer reports a visual mismatch; it is not a required acceptance gate.
+- Headless Bevy tests cover the app shell. Windows smoke tests cover the platform edge.
 - Mutation tests cover parser invariants where practical.
 - The debug viewer is a development tool, not a shipping feature.
 

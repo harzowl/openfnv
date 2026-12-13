@@ -72,7 +72,7 @@ Every row marked `implemented`, `verified` or `replacement` names a test. The te
 - Rust test: `<path>::<test_name>`.
 - Oracle test: `<scenario>#<label>`.
 - One test may cover several functions only when it asserts each function's output. Every row names it.
-- Visual-frame comparison is one tier. It does not substitute for a behaviour test on a non-visual function.
+- Visual comparison is diagnostic. Use it when the maintainer reports a visual mismatch; it is not a required gate.
 - The checker requires a non-empty `test` and, when the value contains a path, checks that the file exists. Review and the oracle verify the assertion itself.
 
 The rule is [ADR 0006](../adr/0006-per-function-parity-evidence.md).

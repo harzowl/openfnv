@@ -8,6 +8,7 @@
 | [0004](0004-parity-clock-determinism-and-value-provenance.md) | Parity clock, determinism and value provenance | Accepted |
 | [0005](0005-reuse-maintained-crates.md) | Reuse maintained crates before writing plumbing | Accepted |
 | [0006](0006-per-function-parity-evidence.md) | Per-function parity evidence | Accepted |
+| [0007](0007-visual-comparison-is-diagnostic.md) | Visual comparison is diagnostic | Accepted |
 
 A new ADR is added when a decision is costly to reverse, surprising without context, and the result of a real trade-off. The investigation lives in the issue; the ADR is the durable summary.
 

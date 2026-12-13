@@ -23,7 +23,7 @@ The oracle captures:
 - frames, for visual comparison;
 - logs and errors, because a crash is behaviour too.
 
-The retail runs happen under a headless compositor and are muted. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data. The run rules are in [running the oracle](oracle-runs.md), and the harness code is in [`tools/oracle/`](../../tools/oracle/README.md).
+The maintainer runs the retail game; the harness prepares the job and consumes the trace. The project does not automate the graphical launch. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data. The run rules are in [running the oracle](oracle-runs.md), and the harness code is in [`tools/oracle/`](../../tools/oracle/README.md).
 
 ## The ledger
 
@@ -35,11 +35,11 @@ The ledger is [`parity/ledger.tsv`](../../parity/ledger.tsv): one row per unique
 2. **Property and fuzz** — hostile and truncated input, invariants, round trips.
 3. **Synthetic golden** — deterministic transformations with fixtures the project owns.
 4. **Retail oracle** — the original game and our engine on the same scenario.
-5. **Visual frame** — rendered output compared with explicit tolerances.
+5. **Visual frame** — diagnostic only: used when the maintainer reports a visual mismatch, not a required gate.
 
-The first three run in CI. The last two run where a legal game installation and a capture store are available.
+The first three run in CI. The retail-oracle tier runs where a legal game installation and a capture store are available. Visual comparison is diagnostic and needs the maintainer's report.
 
-Every covered function names its test in the ledger. Visual comparison is one tier; it is not a substitute for a behaviour test on a non-visual function. The rule is [ADR 0006](../adr/0006-per-function-parity-evidence.md).
+Every covered function names its test in the ledger. The rules are [ADR 0006](../adr/0006-per-function-parity-evidence.md) and [ADR 0007](../adr/0007-visual-comparison-is-diagnostic.md).
 
 ## Current state
 
