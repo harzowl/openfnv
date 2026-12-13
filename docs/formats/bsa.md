@@ -29,7 +29,7 @@ Archive flags that change how bytes are read: `0x1` folder names, `0x2` file nam
 4. File-name table when the file-name flag is set.
 5. File data.
 
-The folder name is interleaved with that folder's file-record block. It is not a single table after every file record. The reader was checked against a retail archive; the old note that placed all folder names after the file blocks was wrong for this version.
+The folder name is interleaved with that folder's file-record block; it is not a single table after every file record. The reader was checked against a retail archive.
 
 ## Records
 

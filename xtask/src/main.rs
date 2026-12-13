@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
 
-//! Repository checks that are cheaper to run here than to explain.
+//! Repository checks for source size, nesting, duplication, spacing and safety rules.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};

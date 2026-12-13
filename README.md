@@ -74,7 +74,7 @@ The game does not read or write the original Fallout INI files as its configurat
 | `docs/` | Human documentation: formats, parity, decisions, guides. |
 | `docs/agents/` | Working rules for AI agents. |
 | `tools/` | Python development tools: oracle runner, trace reports. |
-| `xtask/` | Repository checks that are cheaper to run than to explain. |
+| `xtask/` | Repository checks for source size, nesting, duplication, spacing and safety rules. |
 
 ## Roadmap
 

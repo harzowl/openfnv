@@ -5,7 +5,7 @@
 
 ## Context
 
-OpenFNV is starting over with a new implementation strategy: the public decompilation is used to establish behaviour, and the Rust code is an independent, organised implementation of that behaviour. Many choices are costly to reverse: the crate graph, the object model, the renderer boundary, the physics replacement and the save format.
+OpenFNV uses a behaviour-first implementation strategy: the public decompilation is used to establish behaviour, and the Rust code is an independent, organised implementation of that behaviour. Many choices are costly to reverse: the crate graph, the object model, the renderer boundary, the physics replacement and the save format.
 
 A future contributor will need to know why a choice was made, not only what the code does. Issues disappear from view; a decision log stays searchable.
 
