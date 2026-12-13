@@ -14,6 +14,9 @@ pub use openfnv_data as data;
 /// Runtime world state.
 pub use openfnv_world as world;
 
+/// Plugin-to-world loading.
+pub use openfnv_loader as loader;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.

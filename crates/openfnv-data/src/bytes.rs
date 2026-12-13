@@ -43,13 +43,16 @@ pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
     Ok(f32::from_le_bytes(bytes))
 }
 
-/// Reads the two signed grid words from a twelve-byte `XCLC` payload.
+/// Reads the two signed grid words from an `XCLC` payload.
+///
+/// Retail files use eight-byte and twelve-byte forms; the last four bytes of
+/// the longer form are not part of the grid.
 pub(crate) fn grid(signature: Signature, data: &[u8]) -> Result<(i32, i32)> {
-    if data.len() != 12 {
+    if data.len() < 8 {
         return Err(DataError::WrongSize {
             signature,
             size: data.len(),
-            expected: 12,
+            expected: 8,
         });
     }
 

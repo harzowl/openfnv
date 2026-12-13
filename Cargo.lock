@@ -102,6 +102,7 @@ dependencies = [
  "openfnv-data",
  "openfnv-formats-bsa",
  "openfnv-formats-esm",
+ "openfnv-loader",
  "openfnv-world",
 ]
 
@@ -137,6 +138,18 @@ dependencies = [
  "openfnv-core",
  "openfnv-test-support",
  "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "openfnv-loader"
+version = "0.1.0"
+dependencies = [
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-formats-esm",
+ "openfnv-test-support",
+ "openfnv-world",
  "thiserror",
 ]
 

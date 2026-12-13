@@ -28,6 +28,9 @@ pub struct World {
     /// Cells.
     cells: Arena<Cell>,
 
+    /// Cell form to cell data.
+    by_cell_form: HashMap<FormHandle, CellHandle>,
+
     /// Placed references.
     references: Arena<Reference>,
 }
@@ -109,13 +112,36 @@ impl World {
             self.require_kind(worldspace, RecordKind::Worldspace)?;
         }
 
-        Ok(self.cells.insert(Cell::new(form, worldspace, data)))
+        if self.by_cell_form.contains_key(&form) {
+            let id = self.forms.get(form).ok_or(WorldError::StaleForm)?.id();
+
+            return Err(WorldError::DuplicateCell { id });
+        }
+
+        let cell = self.cells.insert(Cell::new(form, worldspace, data));
+        self.by_cell_form.insert(form, cell);
+
+        Ok(cell)
     }
 
     /// Returns one cell.
     #[must_use]
     pub fn cell(&self, cell: CellHandle) -> Option<&Cell> {
         self.cells.get(cell)
+    }
+
+    /// Returns the cell for a form header.
+    #[must_use]
+    pub fn cell_by_form(&self, form: FormHandle) -> Option<CellHandle> {
+        self.by_cell_form.get(&form).copied()
+    }
+
+    /// Returns the cell with this FormID.
+    #[must_use]
+    pub fn cell_by_id(&self, id: FormId) -> Option<CellHandle> {
+        let form = self.form(id)?;
+
+        self.cell_by_form(form)
     }
 
     /// Iterates cells in insertion order.
@@ -218,6 +244,7 @@ impl World {
         let form = value.form();
         let references = value.references().to_vec();
 
+        self.by_cell_form.remove(&form);
         self.remove_form(form);
 
         for reference in references {

@@ -1,0 +1,185 @@
+//! Walks plugin records into the runtime world.
+
+use openfnv_core::FormId;
+use openfnv_data::{Cell, RecordKind, Reference, Static, Worldspace};
+use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
+use openfnv_world::{FormHandle, World};
+
+use crate::error::{LoadError, Result};
+use crate::group;
+
+/// Counts produced while loading.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LoadStats {
+    /// References placed in a cell.
+    pub references: usize,
+
+    /// References skipped because their base form is missing.
+    pub skipped_references: usize,
+}
+
+/// Builds runtime worlds from plugin records.
+pub struct Loader;
+
+impl Loader {
+    /// Loads one plugin into the world.
+    ///
+    /// Form headers are added first, then components, then references, so
+    /// references can point at forms that appear later in the file.
+    pub fn load(plugin: &Plugin, load_order: &LoadOrder, world: &mut World) -> Result<LoadStats> {
+        for info in plugin.records() {
+            Self::add_form(plugin, load_order, world, info)?;
+        }
+
+        for info in plugin.records() {
+            Self::load_component(plugin, load_order, world, info)?;
+        }
+
+        let mut stats = LoadStats::default();
+
+        for info in plugin.records() {
+            Self::load_reference(plugin, load_order, world, info, &mut stats)?;
+        }
+
+        Ok(stats)
+    }
+
+    /// Loads every plugin in a set in load order.
+    ///
+    /// Override replacement across plugins is not part of this slice.
+    pub fn load_set(set: &PluginSet, world: &mut World) -> Result<LoadStats> {
+        let mut stats = LoadStats::default();
+
+        for plugin in set.plugins() {
+            let loaded = Self::load(plugin, set.load_order(), world)?;
+            stats.references += loaded.references;
+            stats.skipped_references += loaded.skipped_references;
+        }
+
+        Ok(stats)
+    }
+
+    /// Adds the form header for one record.
+    fn add_form(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        world: &mut World,
+        info: &RecordInfo,
+    ) -> Result<FormHandle> {
+        let id = Self::resolve(plugin, load_order, info.form_id)?;
+
+        if let Some(form) = world.form(id) {
+            return Ok(form);
+        }
+
+        let kind = RecordKind::from_signature(info.signature).unwrap_or(RecordKind::Other);
+
+        Ok(world.add_form(id, kind, info.flags.raw())?)
+    }
+
+    /// Decodes the component for a supported record.
+    fn load_component(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        world: &mut World,
+        info: &RecordInfo,
+    ) -> Result<()> {
+        let Some(kind) = RecordKind::from_signature(info.signature) else {
+            return Ok(());
+        };
+        let id = Self::resolve(plugin, load_order, info.form_id)?;
+        let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
+
+        match kind {
+            RecordKind::Static => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = Static::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_static(form, data)?;
+            }
+            RecordKind::Worldspace => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = Worldspace::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_worldspace(form, data)?;
+            }
+            RecordKind::Cell => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = Cell::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                let worldspace = group::worldspace(plugin.groups(), info.group)
+                    .map(|label| Self::resolve(plugin, load_order, label))
+                    .transpose()?
+                    .map(|worldspace| {
+                        world.form(worldspace).ok_or(LoadError::MissingWorldspace {
+                            cell: id,
+                            worldspace,
+                        })
+                    })
+                    .transpose()?;
+                world.add_cell(form, data, worldspace)?;
+            }
+            RecordKind::Reference => {}
+            RecordKind::Other => {}
+        }
+
+        Ok(())
+    }
+
+    /// Decodes and places one reference.
+    fn load_reference(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        world: &mut World,
+        info: &RecordInfo,
+        stats: &mut LoadStats,
+    ) -> Result<()> {
+        if RecordKind::from_signature(info.signature) != Some(RecordKind::Reference) {
+            return Ok(());
+        }
+
+        let id = Self::resolve(plugin, load_order, info.form_id)?;
+        let cell_label = group::cell(plugin.groups(), info.group)
+            .ok_or(LoadError::MissingCellGroup { reference: id })?;
+        let cell_id = Self::resolve(plugin, load_order, cell_label)?;
+        let cell = world
+            .cell_by_id(cell_id)
+            .ok_or(LoadError::MissingCell { cell: cell_id })?;
+        let subrecords = plugin.subrecords(info)?;
+        let mut data = Reference::decode(
+            subrecords
+                .iter()
+                .map(|item| (item.signature(), item.data())),
+        )?;
+        let base_id = Self::resolve(plugin, load_order, data.base)?;
+        let Some(base) = world.form(base_id) else {
+            stats.skipped_references += 1;
+
+            return Ok(());
+        };
+
+        data.base = base_id;
+
+        let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
+        world.place_reference(form, base, cell, data)?;
+        stats.references += 1;
+
+        Ok(())
+    }
+
+    /// Resolves a file-local FormID through the load order.
+    fn resolve(plugin: &Plugin, load_order: &LoadOrder, id: FormId) -> Result<FormId> {
+        let resolved = load_order.resolve(plugin.name(), &plugin.header().masters, id)?;
+
+        Ok(FormId::from_raw(resolved.raw()))
+    }
+}
