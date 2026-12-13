@@ -428,3 +428,5 @@ fn stores_landscape_textures_and_texture_sets() {
         Some("Landscape\\Asphalt.dds")
     );
 }
+
+mod spawn;
