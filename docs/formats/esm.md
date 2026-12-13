@@ -128,9 +128,12 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | Record | Fields                                                                                             |
 | ------ | -------------------------------------------------------------------------------------------------- |
 | `STAT` | `EDID` editor ID, `MODL` model path                                                                |
-| `SCOL` | `EDID`, `MODL` model path; the `ONAM`/`DATA` part list is ignored                                  |
+| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                           |
 | `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                            |
-| `WRLD` | `EDID`, `FULL`, `DATA` flags                                                                       |
+| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                       |
+| `WTHR` | `EDID`, `NAM0` colour groups                                                                       |
+| `CLMT` | `EDID`, `WLST` weather entries                                                                     |
+| `GLOB` | `EDID`, `FLTV` value                                                                               |
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid                                                          |
 | `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale                         |
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers |
@@ -142,6 +145,14 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT` is 1096 bytes: a base height, 1089 signed deltas and three unused bytes. Each sample is the previous height plus its delta, and a row starts from its own west sample rather than the previous row's east sample. The reconstructed value is truncated and multiplied by eight to give world units. Goodsprings (`0x000db00e`) runs from 8112 to 8776 and its south-west corner is 8344, matching the placed references around it.
 
 A `SCOL` collection places `STAT` parts relative to the reference. Each `ONAM` names a part and the following `DATA` holds one or more placements: position, rotation and, for the 28-byte form, uniform scale. Every placement is kept; the first one is not representative.
+
+### Weather
+
+A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1 and 8 are the sky upper, fog and horizon colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
+
+A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. When the global is present its value replaces the static weight; a zero weight skips the entry. A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
+
+`GLOB` records store their value in `FLTV`. The climate picker reads that value as the entry weight.
 
 `HeightGrid::sample` interpolates bilinearly inside the cell, clamping at the outer samples and rejecting points outside `0..4096`. This is the height used by spawn fallbacks and terrain physics.
 
