@@ -42,7 +42,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Issues and pull requests are public. Never include local paths, machine-specific values, capture directories or private logs.
 - Create issues the way a human does: same forms, titles and labels. There is no AI-only label or format.
 - At the start and end of a task, read the issue that covers the work, update it, and close it only when its exit test passes.
-- Open a PR with auto-merge enabled and continue with independent work. Merge with a rebase merge, never a squash or merge commit.
+- Open a PR and continue with independent work. Merge with a rebase merge, never a squash or merge commit.
 - Do not wait on CI with sleep loops. Continue with independent work; the harness reports completion.
 - When asking a design question, include a concrete code example for each option when one clarifies the choice.
 
