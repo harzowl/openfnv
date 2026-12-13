@@ -61,6 +61,10 @@ The first models are static lit and unlit surfaces with one diffuse texture and 
 
 One exterior cell with static architecture and props, fixed camera and time of day. Actors, weather, LOD, particles, decals, post-processing and UI are absent. The cell comes from the first walking skeleton (#18).
 
+## Retail frame test
+
+`renders_goodsprings_terrain_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, uploads all four quadrants, and renders from a fixed camera. It asserts at least ten percent terrain coverage. With `OPENFNV_CAPTURE_DIR` set it writes `goodsprings-terrain.ppm` outside the repository for the maintainer's comparison.
+
 ## Diagnostics
 
 The maintainer captures the retail frame at the same camera and time. The project records a side-by-side image, mean absolute error and a perceptual score as trends. Visual comparison is diagnostic, not an acceptance gate (ADR 0007).
