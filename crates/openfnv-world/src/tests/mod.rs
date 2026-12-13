@@ -10,6 +10,8 @@ use openfnv_formats_esm::Signature;
 
 use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 
+mod weather;
+
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)
 }
@@ -208,7 +210,8 @@ fn rejects_duplicate_forms_and_wrong_kinds() {
         world.set_worldspace(
             stat,
             Worldspace {
-                named: named("World")
+                named: named("World"),
+                climate: None,
             }
         ),
         Err(WorldError::WrongKind { .. })
@@ -336,6 +339,7 @@ fn attaches_a_cell_to_a_worldspace() {
             worldspace_form,
             Worldspace {
                 named: named("WastelandNV"),
+                climate: None,
             },
         )
         .expect("worldspace");
