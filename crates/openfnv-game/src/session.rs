@@ -22,6 +22,10 @@ pub const DEFAULT_GAME_HOUR: f32 = 10.0;
 /// The retail `TimeScale` fallback, in game minutes per real minute.
 pub const DEFAULT_TIME_SCALE: f32 = 30.0;
 
+/// Door activation reach until the activation settings are read.
+// TODO(#216): read fActivatePickLength and fActivatePickSphereRadius.
+const ACTIVATE_RANGE: f32 = 160.0;
+
 /// Downward acceleration in world units per second squared.
 const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
 
@@ -39,6 +43,9 @@ pub struct Input {
 
     /// Look delta in radians for this frame.
     pub look: Rotation,
+
+    /// Use request.
+    pub activate: bool,
 }
 
 /// A cell and player pose.
@@ -162,7 +169,78 @@ impl Session {
             self.jump_requested = false;
         }
 
+        if input.activate {
+            self.activate();
+        }
+
         self.update_cell();
+    }
+
+    /// Activates the nearest load door in reach.
+    ///
+    /// Returns whether a door moved the player.
+    pub fn activate(&mut self) -> bool {
+        let Some(position) = self.physics.character_position(&self.character) else {
+            return false;
+        };
+        let mut nearest: Option<(openfnv_data::Teleport, f32)> = None;
+
+        for handle in self.world.references_in_window(self.cell, 0) {
+            let Some(reference) = self.world.reference(handle) else {
+                continue;
+            };
+            let Some(teleport) = reference.data().teleport else {
+                continue;
+            };
+            let point = reference.data().position;
+            let distance = ((point.x - position[0]).powi(2)
+                + (point.y - position[1]).powi(2)
+                + (point.z - position[2]).powi(2))
+            .sqrt();
+
+            if distance <= ACTIVATE_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
+                nearest = Some((teleport, distance));
+            }
+        }
+
+        nearest.is_some_and(|(teleport, _)| self.teleport(teleport))
+    }
+
+    /// Moves the player through one load-door link.
+    fn teleport(&mut self, teleport: openfnv_data::Teleport) -> bool {
+        let Some(destination) = self
+            .world
+            .form(teleport.door)
+            .and_then(|form| self.world.reference_by_form(form))
+            .and_then(|handle| self.world.reference(handle))
+        else {
+            return false;
+        };
+        let cell = destination.cell();
+        let Some(form) = self
+            .world
+            .cell(cell)
+            .and_then(|cell| self.world.form_data(cell.form()))
+        else {
+            return false;
+        };
+        let position = [
+            teleport.position.x,
+            teleport.position.y,
+            teleport.position.z + 64.0,
+        ];
+
+        self.physics
+            .teleport_character(&mut self.character, position);
+        self.cell = cell;
+        self.cell_id = form.id();
+        self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
+        self.rotation = Rotation {
+            yaw: wrap_angle(teleport.rotation.yaw + PI),
+            ..teleport.rotation
+        };
+
+        true
     }
 
     /// Rebuilds terrain and clears the static colliders for the current window.
