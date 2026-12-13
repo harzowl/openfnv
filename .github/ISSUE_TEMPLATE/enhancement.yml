@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this for quality-of-life changes, tooling and ideas the original game does not have. Parity gaps use the parity form. Parity comes before enhancements.
+        Use this for quality-of-life changes, tooling, and ideas the original game does not have.
   - type: textarea
     id: problem
     attributes:
@@ -46,6 +46,4 @@ body:
       label: Before submitting
       options:
         - label: I searched existing issues.
-          required: true
-        - label: This is not a parity gap.
           required: true
