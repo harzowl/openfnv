@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData, Static,
-    TextureSet, Worldspace,
+    CELL_SIZE, Cell as CellData, LandTexture, Landscape, RecordKind, Reference as ReferenceData,
+    Static, TextureSet, Vector3, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -226,6 +226,32 @@ impl World {
     #[must_use]
     pub fn spawn(&self, cell: CellHandle) -> Option<Spawn> {
         self.cells.get(cell)?.spawn()
+    }
+
+    /// Returns the marker pose, or the cell centre at the terrain height.
+    ///
+    /// Cells without a marker or a landscape have no entry pose.
+    #[must_use]
+    pub fn entry_spawn(&self, cell: CellHandle) -> Option<Spawn> {
+        let cell = self.cells.get(cell)?;
+
+        if let Some(spawn) = cell.spawn() {
+            return Some(spawn);
+        }
+
+        let grid = cell.grid()?;
+        let heights = cell.landscape()?.heights.as_ref()?;
+        let half = CELL_SIZE / 2.0;
+        let height = heights.sample(half, half)?;
+
+        Some(Spawn {
+            position: Vector3 {
+                x: grid.x as f32 * CELL_SIZE + half,
+                y: grid.y as f32 * CELL_SIZE + half,
+                z: height,
+            },
+            rotation: Vector3::default(),
+        })
     }
 
     /// Iterates cells in insertion order.

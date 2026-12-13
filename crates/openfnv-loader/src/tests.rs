@@ -130,5 +130,11 @@ fn loads_the_base_plugin() {
     assert!(stats.landscapes > 0);
     assert_eq!(stats.skipped_landscapes, 1);
     assert!(world.spawn(cell).is_none(), "Goodsprings has no marker");
+
+    let spawn = world.entry_spawn(cell).expect("fallback spawn");
+
+    assert_eq!(spawn.position.x, -71680.0);
+    assert_eq!(spawn.position.y, 2048.0);
+    assert!((spawn.position.z - 8368.0).abs() < 0.5);
     assert_live_reference(&world);
 }
