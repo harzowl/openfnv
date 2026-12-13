@@ -5,7 +5,7 @@ use std::path::Path;
 use openfnv_assets::AssetSource;
 use openfnv_formats_esm::PluginSet;
 use openfnv_loader::Loader;
-use openfnv_world::World;
+use openfnv_world::{DEFAULT_CELL_RADIUS, World};
 
 use crate::{Camera, Frame, Gpu, RenderTarget, Renderer, WorldScene};
 
@@ -122,4 +122,9 @@ fn builds_static_colliders_for_goodsprings() {
         collider,
         crate::StaticCollider::Trimesh { indices, .. } if !indices.is_empty()
     )));
+
+    let around = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+
+    assert!(around.len() > colliders.len(), "{}", around.len());
+    assert!(around.len() > 400, "{}", around.len());
 }
