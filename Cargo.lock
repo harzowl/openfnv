@@ -894,6 +894,7 @@ version = "0.1.0"
 dependencies = [
  "openfnv-core",
  "openfnv-data",
+ "openfnv-formats-esm",
  "thiserror",
 ]
 

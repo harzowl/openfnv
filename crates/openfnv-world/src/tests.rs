@@ -2,9 +2,10 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, CellGrid, Named, RecordKind, Reference as ReferenceData, Static, Vector3,
-    Worldspace,
+    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Reference as ReferenceData, Static,
+    Vector3, Worldspace,
 };
+use openfnv_formats_esm::Signature;
 
 use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 
@@ -351,4 +352,41 @@ fn attaches_a_cell_to_a_worldspace() {
         world.cell(cell).expect("cell").worldspace(),
         Some(worldspace_form)
     );
+}
+
+fn landscape_value() -> Landscape {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&100.0f32.to_le_bytes());
+    payload.extend_from_slice(&[0u8; 1089]);
+    payload.extend_from_slice(&[0, 0, 0]);
+
+    Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape")
+}
+
+#[test]
+fn stores_a_cell_landscape() {
+    let (mut world, _, _, cell) = world_with_cell();
+
+    world
+        .set_landscape(cell, landscape_value())
+        .expect("landscape");
+
+    let landscape = world.landscape(cell).expect("stored");
+    let heights = landscape.heights.as_ref().expect("heights");
+
+    assert_eq!(heights.height(0, 0), Some(800.0));
+    assert_eq!(heights.height(32, 32), Some(800.0));
+}
+
+#[test]
+fn rejects_a_landscape_for_a_removed_cell() {
+    let (mut world, _, _, cell) = world_with_cell();
+
+    world.remove_cell(cell);
+
+    assert!(world.landscape(cell).is_none());
+    assert!(matches!(
+        world.set_landscape(cell, landscape_value()),
+        Err(WorldError::StaleCell)
+    ));
 }

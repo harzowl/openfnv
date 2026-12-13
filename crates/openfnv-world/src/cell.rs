@@ -1,7 +1,7 @@
 //! Cells and their ordered reference lists.
 
 use openfnv_core::Handle;
-use openfnv_data::{Cell as CellData, CellGrid};
+use openfnv_data::{Cell as CellData, CellGrid, Landscape};
 
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
@@ -22,6 +22,9 @@ pub struct Cell {
 
     /// References in load order.
     references: Vec<ReferenceHandle>,
+
+    /// Decoded terrain, when the cell has a `LAND` record.
+    landscape: Option<Landscape>,
 }
 
 impl Cell {
@@ -36,6 +39,7 @@ impl Cell {
             worldspace,
             data,
             references: Vec::new(),
+            landscape: None,
         }
     }
 
@@ -77,6 +81,17 @@ impl Cell {
     /// Replaces the containing worldspace.
     pub(crate) fn set_worldspace(&mut self, worldspace: Option<FormHandle>) {
         self.worldspace = worldspace;
+    }
+
+    /// Returns the cell's decoded landscape.
+    #[must_use]
+    pub const fn landscape(&self) -> Option<&Landscape> {
+        self.landscape.as_ref()
+    }
+
+    /// Replaces the cell's decoded landscape.
+    pub(crate) fn set_landscape(&mut self, landscape: Landscape) {
+        self.landscape = Some(landscape);
     }
 
     /// Adds one reference to the ordered list.
