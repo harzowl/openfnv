@@ -1,5 +1,11 @@
 # Apps
 
-The playable application lives here once the crate graph is settled. Until then, the map and the crate-graph ticket are the source of truth.
+`apps/` holds executable entry points only. The game itself lives in `crates/`.
 
-The app is a thin host: it wires the Bevy shell, the game core and the renderer together. It does not contain game rules.
+This is the OpenMW-style split: executables here, libraries in `crates/`. It keeps the entry points visible and gives the launcher and editor a clear home. The alternative, a pure-Rust all-crates workspace, was considered and rejected for this project.
+
+The game binary is a thin host: it parses the command line, starts the Bevy shell, and wires the facade to the renderer and platform layers. It carries no game rules, no world model and no save logic.
+
+Launcher and editor binaries will live here too. They use the same crates as the game; they are not separate implementations.
+
+The final package graph is decided by the crate-graph ticket on the [map](https://github.com/harzowl/openfnv/issues/1).
