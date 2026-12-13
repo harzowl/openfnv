@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 bytemuck.workspace = true
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 pollster.workspace = true
@@ -16,3 +18,6 @@ wgpu.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }

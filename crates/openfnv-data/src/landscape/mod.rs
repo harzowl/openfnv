@@ -123,6 +123,14 @@ pub enum Quadrant {
 }
 
 impl Quadrant {
+    /// Every quadrant, south row first and west column first.
+    pub const ALL: [Self; 4] = [
+        Self::BottomLeft,
+        Self::BottomRight,
+        Self::TopLeft,
+        Self::TopRight,
+    ];
+
     /// Decodes the raw quadrant byte.
     pub const fn from_raw(raw: u8) -> Result<Self> {
         match raw {
