@@ -17,6 +17,10 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 | `query` | Rays, shape casts and phantoms with identity |
 | `save` | Saved body, ragdoll and collision-layer state |
 
+## Current slice
+
+`openfnv-physics` currently implements the fixed-step clock, the packed filter decision and a Rapier world with static and dynamic boxes. Shape conversion, the character state machine, joints and queries follow in the order below.
+
 ## Fixed step
 
 - Accumulate frame delta and clamp the accumulator to 166.67 ms.
