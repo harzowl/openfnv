@@ -1,0 +1,180 @@
+//! The walking session.
+
+use openfnv_core::FormId;
+use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
+use openfnv_save::State;
+use openfnv_world::{CellHandle, World};
+
+use crate::error::{Result, SessionError};
+
+/// Input for one host frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Input {
+    /// Forward axis, positive is forward.
+    pub forward: f32,
+
+    /// Right axis, positive is right.
+    pub right: f32,
+
+    /// Jump request.
+    pub jump: bool,
+}
+
+/// A cell and player pose.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    /// The cell FormID.
+    pub cell: FormId,
+
+    /// Capsule centre in world units.
+    pub position: [f32; 3],
+
+    /// Yaw and pitch in radians; the first skeleton only turns around Z.
+    pub rotation: [f32; 3],
+}
+
+/// The world, physics, character and fixed step in one unit.
+pub struct Session {
+    /// Runtime world.
+    world: World,
+
+    /// Physics world.
+    physics: PhysicsWorld,
+
+    /// Player capsule.
+    character: Character,
+
+    /// Current cell.
+    cell: CellHandle,
+
+    /// Current cell FormID.
+    cell_id: FormId,
+
+    /// Fixed-step clock.
+    clock: PhysicsClock,
+
+    /// Player yaw.
+    yaw: f32,
+}
+
+impl Session {
+    /// Builds a session for one exterior cell.
+    pub fn new(world: World, cell_id: FormId) -> Result<Self> {
+        let cell = world
+            .cell_by_id(cell_id)
+            .ok_or(SessionError::MissingCell { cell: cell_id })?;
+        let landscape = world
+            .landscape(cell)
+            .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
+        let heights = landscape
+            .heights
+            .as_ref()
+            .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
+        let grid = world
+            .cell(cell)
+            .and_then(|cell| cell.grid())
+            .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
+        let spawn = world
+            .entry_spawn(cell)
+            .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
+        let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
+
+        let _ = physics.add_terrain(grid.x, grid.y, heights);
+
+        let character = physics.add_character(
+            [spawn.position.x, spawn.position.y, spawn.position.z + 64.0],
+            CharacterConfig::default(),
+        );
+
+        Ok(Self {
+            world,
+            physics,
+            character,
+            cell,
+            cell_id,
+            clock: PhysicsClock::new(),
+            yaw: spawn.rotation.z,
+        })
+    }
+
+    /// Advances the fixed step for one host frame.
+    pub fn step(&mut self, input: Input, delta: f32) {
+        let plan = self.clock.advance(delta);
+
+        for _ in 0..plan.steps {
+            let direction = self.direction(input);
+
+            self.physics
+                .move_character(&mut self.character, direction, input.jump, plan.quantum);
+            self.physics.step(plan.quantum);
+        }
+    }
+
+    /// Returns the current cell and pose.
+    #[must_use]
+    pub fn pose(&self) -> Option<Pose> {
+        Some(Pose {
+            cell: self.cell_id,
+            position: self.physics.character_position(&self.character)?,
+            rotation: [0.0, 0.0, self.yaw],
+        })
+    }
+
+    /// Returns the current cell.
+    #[must_use]
+    pub const fn cell(&self) -> CellHandle {
+        self.cell
+    }
+
+    /// Returns the runtime world.
+    #[must_use]
+    pub const fn world(&self) -> &World {
+        &self.world
+    }
+
+    /// Writes a debug save.
+    pub fn save(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        let pose = self.pose().ok_or(SessionError::MissingPose)?;
+
+        openfnv_save::write_state(
+            path,
+            State {
+                cell: pose.cell,
+                position: pose.position,
+                rotation: pose.rotation,
+            },
+        )?;
+
+        Ok(())
+    }
+
+    /// Restores a debug save that belongs to this cell.
+    pub fn load(&mut self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        let state = openfnv_save::read_state(path)?;
+
+        if state.cell != self.cell_id {
+            return Err(SessionError::WrongCell {
+                saved: state.cell,
+                current: self.cell_id,
+            });
+        }
+
+        self.physics
+            .teleport_character(&mut self.character, state.position);
+        self.yaw = state.rotation[2];
+
+        Ok(())
+    }
+
+    /// Maps the axes to a world-space horizontal direction.
+    fn direction(&self, input: Input) -> [f32; 2] {
+        let (sine, cosine) = self.yaw.sin_cos();
+        let forward = [-sine, cosine];
+        let right = [cosine, sine];
+
+        [
+            forward[0] * input.forward + right[0] * input.right,
+            forward[1] * input.forward + right[1] * input.right,
+        ]
+    }
+}

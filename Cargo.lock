@@ -790,6 +790,7 @@ dependencies = [
  "openfnv-formats-dds",
  "openfnv-formats-esm",
  "openfnv-formats-nif",
+ "openfnv-game",
  "openfnv-loader",
  "openfnv-physics",
  "openfnv-render",
@@ -847,6 +848,22 @@ version = "0.1.0"
 dependencies = [
  "openfnv-formats-bsa",
  "openfnv-test-support",
+ "thiserror",
+]
+
+[[package]]
+name = "openfnv-game"
+version = "0.1.0"
+dependencies = [
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-formats-esm",
+ "openfnv-loader",
+ "openfnv-physics",
+ "openfnv-save",
+ "openfnv-test-support",
+ "openfnv-world",
+ "tempfile",
  "thiserror",
 ]
 
