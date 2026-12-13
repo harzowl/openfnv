@@ -29,6 +29,10 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 `Gpu` adopts a headless or host device and requests BC texture compression when the adapter offers it. `Vertex::from_mesh` bakes the NIF world transform into positions and transforms normals by the inverse transpose, so draw items share one view-projection matrix. `GpuMesh` uploads the vertex and index buffers, and `GpuTexture` uploads every DDS mip, expanding three-byte RGB rows to RGBA and skipping BC textures when the device lacks the feature. `PipelineCache` builds one `wgpu::RenderPipeline` per `PipelineKey` from the static WGSL model, with lit and unlit fragment entry points.
 
+## Placed references
+
+`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the original X, then Y, then Z Euler order. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference. This is how a `REFR` turns a model in the mesh archive into a world-space draw.
+
 ## Frame path
 
 `Camera` builds a right-handed view-projection for a Z-up world with WebGPU's 0..1 depth range, switching to a Y-up axis when the view looks straight down. `RenderTarget` owns an sRGB colour texture and a depth texture and copies the colour back to unpadded RGBA rows. `Renderer` writes camera globals, binds the diffuse texture and a per-draw material uniform for alpha test, and draws `DrawCall`s in the supplied order. The Bevy custom phase will pass its device, queue and render pass through the same functions; the offscreen path exists so the frame can be tested without a window.
@@ -63,7 +67,7 @@ One exterior cell with static architecture and props, fixed camera and time of d
 
 ## Retail frame test
 
-`renders_goodsprings_terrain_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, resolves each quadrant's base texture through `LTEX`/`TXST` and the retail texture archives, uploads all four quadrants, and renders from a fixed camera. It asserts at least ten percent terrain coverage. With `OPENFNV_CAPTURE_DIR` set it writes `goodsprings-terrain.ppm` outside the repository for the maintainer's comparison.
+`renders_goodsprings_frame_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, resolves each quadrant's base texture through `LTEX`/`TXST` and the retail texture archives, and uploads all four quadrants. It then walks the cell's static references, reads each model from `Fallout - Meshes.bsa`, places the NIF scene by the reference transform and binds the mesh's diffuse texture. The fixed camera renders the whole frame and the test asserts at least ten percent coverage, more than ten static meshes and at least one static texture. With `OPENFNV_CAPTURE_DIR` set it writes `goodsprings-frame.ppm` outside the repository for the maintainer's comparison.
 
 ## Diagnostics
 
