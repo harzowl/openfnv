@@ -154,10 +154,27 @@ impl Sky {
         }
     }
 
+    // TODO(#217): use the cell XCLL ambient, directional and fog colours.
+
+    /// Returns the black interior sky until cell lighting is read.
+    #[must_use]
+    pub fn interior() -> Self {
+        Self {
+            upper: [0.0; 3],
+            horizon: [0.0; 3],
+            lower: [0.0; 3],
+            fog: [0.0; 3],
+            ambient: [0.25; 3],
+            sunlight: [0.75; 3],
+        }
+    }
+
     /// Resolves the sky for a game hour from the cell worldspace weather.
     #[must_use]
     pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
-        let worldspace = world.cell(cell)?.worldspace()?;
+        let Some(worldspace) = world.cell(cell)?.worldspace() else {
+            return Some(Self::interior());
+        };
         let climate = world.worldspace_data(worldspace)?.climate?;
         let climate_form = world.form(climate)?;
         let weather = world.active_weather(climate_form)?;
