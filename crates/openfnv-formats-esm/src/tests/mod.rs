@@ -13,7 +13,7 @@ use crate::header::PluginHeader;
 use crate::plugin::Plugin;
 use crate::signature::{RecordFlags, Signature};
 use crate::synthetic::{HeaderSpec, header};
-use openfnv_core::FormId;
+use openfnv_core::{FormId, ObjectId, PluginId};
 
 fn signature(value: &[u8; 4]) -> Signature {
     Signature::new(*value)

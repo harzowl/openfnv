@@ -9,4 +9,4 @@ mod arena;
 mod form_id;
 
 pub use arena::{Arena, Handle};
-pub use form_id::{FormId, ResolvedFormId};
+pub use form_id::{FormId, ObjectId, PluginId, ResolvedFormId};

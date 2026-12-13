@@ -68,13 +68,15 @@ fn plugin_set_resolves_master_and_self() {
     assert_eq!(
         set.resolve("Addon.esp", form(0x0000_0800))
             .expect("master")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         0
     );
     assert_eq!(
         set.resolve("Addon.esp", form(0x0100_0800))
             .expect("self")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         1
     );
 }
@@ -90,7 +92,8 @@ fn plugin_set_links_master_names_case_insensitively() {
     assert_eq!(
         set.resolve("addon.ESP", form(0x0000_0800))
             .expect("master")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         0
     );
 }
@@ -120,14 +123,16 @@ fn resolves_masters_and_self() {
         plugin
             .resolve(&order, form(0x0000_0800))
             .expect("master")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         0
     );
     assert_eq!(
         plugin
             .resolve(&order, form(0x0100_0800))
             .expect("self")
-            .plugin_index(),
+            .plugin_id()
+            .raw(),
         1
     );
 }

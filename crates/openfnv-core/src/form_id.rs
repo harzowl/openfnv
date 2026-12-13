@@ -1,46 +1,104 @@
 //! A file-local FormID and its load-order-resolved form.
 
-/// A file-local FormID.
+/// The high byte of a FormID.
 ///
-/// The high byte indexes the plugin's own master list or its own record space.
-/// It is not a load-order index until a plugin resolves it.
+/// In a file-local FormID it selects a position in the plugin's `MAST` list, or
+/// the plugin itself when it equals the master count. In a resolved FormID it
+/// is the owning plugin's position in the load order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FormId {
-    /// The stored 32-bit value.
-    raw: u32,
+pub struct PluginId {
+    /// The stored 8-bit index.
+    raw: u8,
 }
 
-impl FormId {
-    /// Wraps a raw value.
+impl PluginId {
+    /// Wraps a raw index.
     #[must_use]
-    pub const fn from_raw(raw: u32) -> Self {
+    pub const fn from_raw(raw: u8) -> Self {
         Self { raw }
     }
 
-    /// Builds a value from a plugin index and an object ID.
+    /// Returns the raw index.
     #[must_use]
-    pub const fn from_parts(plugin_index: u8, object_id: u32) -> Self {
+    pub const fn raw(self) -> u8 {
+        self.raw
+    }
+}
+
+/// The low 24 bits of a FormID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ObjectId {
+    /// The stored value, masked to 24 bits.
+    raw: u32,
+}
+
+impl ObjectId {
+    /// The bits of a FormID that hold the object ID.
+    const MASK: u32 = 0x00FF_FFFF;
+
+    /// The zero object ID.
+    pub const ZERO: Self = Self::from_raw(0);
+
+    /// Wraps a raw value and keeps its low 24 bits.
+    #[must_use]
+    pub const fn from_raw(raw: u32) -> Self {
         Self {
-            raw: (plugin_index as u32) << 24 | (object_id & 0x00FF_FFFF),
+            raw: raw & Self::MASK,
         }
     }
 
-    /// Returns the raw value.
+    /// Returns the raw 24-bit value.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw
     }
+}
 
-    /// Returns the file-local plugin index in the high byte.
+/// A file-local FormID.
+///
+/// The high byte is a [`PluginId`]. It is not a load-order index until a plugin
+/// resolves it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FormId {
+    /// The file-local plugin index.
+    plugin: PluginId,
+
+    /// The object ID.
+    object: ObjectId,
+}
+
+impl FormId {
+    /// Splits a stored value into its plugin and object parts.
     #[must_use]
-    pub const fn plugin_index(self) -> u8 {
-        (self.raw >> 24) as u8
+    pub const fn from_raw(raw: u32) -> Self {
+        Self {
+            plugin: PluginId::from_raw((raw >> 24) as u8),
+            object: ObjectId::from_raw(raw),
+        }
     }
 
-    /// Returns the object ID in the low 24 bits.
+    /// Builds a value from a plugin index and an object ID.
     #[must_use]
-    pub const fn object_id(self) -> u32 {
-        self.raw & 0x00FF_FFFF
+    pub const fn from_parts(plugin: PluginId, object: ObjectId) -> Self {
+        Self { plugin, object }
+    }
+
+    /// Returns the stored 32-bit value.
+    #[must_use]
+    pub const fn raw(self) -> u32 {
+        (self.plugin.raw() as u32) << 24 | self.object.raw()
+    }
+
+    /// Returns the file-local plugin index.
+    #[must_use]
+    pub const fn plugin_id(self) -> PluginId {
+        self.plugin
+    }
+
+    /// Returns the object ID.
+    #[must_use]
+    pub const fn object_id(self) -> ObjectId {
+        self.object
     }
 }
 
@@ -54,27 +112,27 @@ pub struct ResolvedFormId {
 impl ResolvedFormId {
     /// Builds a value from a load-order index and an object ID.
     #[must_use]
-    pub const fn from_parts(plugin_index: u8, object_id: u32) -> Self {
+    pub const fn from_parts(plugin: PluginId, object: ObjectId) -> Self {
         Self {
-            id: FormId::from_parts(plugin_index, object_id),
+            id: FormId::from_parts(plugin, object),
         }
     }
 
-    /// Returns the raw value.
+    /// Returns the stored 32-bit value.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.id.raw()
     }
 
-    /// Returns the load-order index in the high byte.
+    /// Returns the load-order index.
     #[must_use]
-    pub const fn plugin_index(self) -> u8 {
-        self.id.plugin_index()
+    pub const fn plugin_id(self) -> PluginId {
+        self.id.plugin_id()
     }
 
-    /// Returns the object ID in the low 24 bits.
+    /// Returns the object ID.
     #[must_use]
-    pub const fn object_id(self) -> u32 {
+    pub const fn object_id(self) -> ObjectId {
         self.id.object_id()
     }
 }
@@ -84,28 +142,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn packs_and_unpacks_a_form_id() {
-        let id = FormId::from_parts(0x12, 0x00ab_cdef);
+    fn splits_and_recombines_a_form_id() {
+        let id = FormId::from_raw(0x12ab_cdef);
 
+        assert_eq!(id.plugin_id(), PluginId::from_raw(0x12));
+        assert_eq!(id.object_id(), ObjectId::from_raw(0x00ab_cdef));
         assert_eq!(id.raw(), 0x12ab_cdef);
-        assert_eq!(id.plugin_index(), 0x12);
-        assert_eq!(id.object_id(), 0x00ab_cdef);
+        assert_eq!(FormId::from_parts(id.plugin_id(), id.object_id()), id);
     }
 
     #[test]
     fn masks_the_object_id_to_24_bits() {
-        let id = FormId::from_parts(1, 0xffff_ffff);
+        assert_eq!(ObjectId::from_raw(0xffff_ffff).raw(), 0x00ff_ffff);
+
+        let id = FormId::from_parts(PluginId::from_raw(1), ObjectId::from_raw(0xffff_ffff));
 
         assert_eq!(id.raw(), 0x01ff_ffff);
-        assert_eq!(id.object_id(), 0x00ff_ffff);
     }
 
     #[test]
     fn resolved_ids_use_the_same_layout() {
-        let id = ResolvedFormId::from_parts(3, 0x0000_0800);
+        let id = ResolvedFormId::from_parts(PluginId::from_raw(3), ObjectId::from_raw(0x0000_0800));
 
         assert_eq!(id.raw(), 0x0300_0800);
-        assert_eq!(id.plugin_index(), 3);
-        assert_eq!(id.object_id(), 0x0000_0800);
+        assert_eq!(id.object_id(), ObjectId::from_raw(0x0000_0800));
     }
 }

@@ -1,6 +1,6 @@
 //! Landscape decoding tests.
 
-use openfnv_formats_esm::Plugin;
+use openfnv_formats_esm::{ObjectId, Plugin};
 
 use super::{field, sig};
 use crate::{DataError, HeightGrid, Landscape, Quadrant};
@@ -163,7 +163,8 @@ fn retail_landscape() -> Option<Landscape> {
         .records()
         .iter()
         .find(|record| {
-            record.signature == sig(b"LAND") && record.form_id.object_id() == 0x000d_b00e
+            record.signature == sig(b"LAND")
+                && record.form_id.object_id() == ObjectId::from_raw(0x000d_b00e)
         })
         .expect("Goodsprings landscape");
     let subrecords = plugin.subrecords(record).expect("subrecords");
