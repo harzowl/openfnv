@@ -191,6 +191,8 @@ The guide is [docs/parity/ledger.md](docs/parity/ledger.md).
 Logic, 3D, behaviour and visuals need reproducible checks, not subjective impressions.
 
 - Every partial, implemented or verified function has a test named in its ledger row; a partial row also names the missing behaviour. A subsystem smoke test or a screenshot is not per-function coverage.
+- Only the maintainer adds an entry to `parity/confirmations.toml`, after the end-user reports a result. `partial-verified` covers that function's confirmed subset; the other rows stay unchanged.
+- A commit that changes a Rust file named by a covered row updates the row or carries a `Parity:` trailer explaining that the claim is unchanged.
 - Choose the test tier by the observable output: unit, property or synthetic golden for logic and formats; retail oracle for game state and timing; visual frame for visual output. Visual comparison is one tier, not the default.
 - Unit tests cover pure logic and each parser rule.
 - Property and fuzz tests cover formats and hostile input.
