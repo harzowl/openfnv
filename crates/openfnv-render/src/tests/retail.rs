@@ -29,8 +29,14 @@ fn builds_the_goodsprings_scene_when_available() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let scene = WorldScene::build(&world, openfnv_core::FormId::from_raw(GOODSPRINGS), &assets)
-        .expect("scene");
+    let mut scenes = crate::SceneCache::default();
+    let scene = WorldScene::build(
+        &world,
+        openfnv_core::FormId::from_raw(GOODSPRINGS),
+        &assets,
+        &mut scenes,
+    )
+    .expect("scene");
 
     assert!(scene.terrain >= 4, "{} terrain meshes", scene.terrain);
     assert!(scene.meshes.len() > 10, "too few meshes");
