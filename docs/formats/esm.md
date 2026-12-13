@@ -135,7 +135,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `CLMT` | `EDID`, `WLST` weather entries                                                                     |
 | `GLOB` | `EDID`, `FLTV` value                                                                               |
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid                                                          |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale                         |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XTEL` door link       |
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers |
 | `LTEX` | `EDID`, `TNAM` texture set                                                                         |
 | `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                    |
@@ -159,6 +159,8 @@ A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static cha
 `VNML` and `VCLR` hold 1089 entries of three bytes. Normals are signed bytes divided by 127 and normalised; colours are unsigned RGB with an opaque alpha. A landscape texture is an `LTEX` record whose `TNAM` points at a `TXST` texture set; `TX00` holds the diffuse path relative to `Data\Textures`. Goodsprings' first base layer is `LTEX 0x00038a28` (`LRockCanyonRubbleDirt01`), whose set names `Landscape\RockCanyonRubbleDirt01.dds` and its normal.
 
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.
+
+A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
 
 Rotations use one `Rotation` value: pitch around X, roll around Y and yaw around Z, all in radians. The original `NiMatrix3::FromEulerAnglesXYZ` builds clockwise axis matrices and composes them X, then Y, then Z; the reference transform follows the same order.
 

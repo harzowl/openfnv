@@ -31,7 +31,7 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 ## World scene
 
-`WorldScene::build` turns the 5 by 5 exterior cell window around one runtime cell into uploaded draws: four terrain quadrants per cell first, then every static reference whose model loads. It resolves landscape textures through `LTEX`/`TXST` and static textures from the NIF material, all through `openfnv-assets`. One texture list with a white fallback is shared by both. The model cache spans the whole window, so repeated references reuse one parsed scene. The retail frame test builds this scene and draws it; the Bevy host builds the same scene in the render world. When the session enters a new cell, the host rebuilds the scene around it.
+`WorldScene::build` turns the runtime cell window into uploaded draws: four terrain quadrants per cell first, then every static reference whose model loads. It resolves landscape textures through `LTEX`/`TXST` and static textures from the NIF material, all through `openfnv-assets`. One texture list with a white fallback is shared by both. The model cache spans the whole window, so repeated references reuse one parsed scene. The retail frame test builds this scene and draws it; the Bevy host builds the same scene in the render world. When the session enters a new cell, the host rebuilds the scene around it. An interior cell has no landscape, so the scene has no terrain and the sky pass draws the black interior fallback until `XCLL` lighting lands (#217).
 
 ## Placed references
 
