@@ -17,6 +17,7 @@ mod terrain;
 mod texture;
 mod transform;
 mod vertex;
+mod world_scene;
 
 #[cfg(test)]
 mod tests;
@@ -36,3 +37,4 @@ pub use terrain::{TerrainMesh, terrain_meshes};
 pub use texture::{GpuTexture, texture_format};
 pub use transform::{multiply, place_mesh, place_scene, reference_transform};
 pub use vertex::Vertex;
+pub use world_scene::WorldScene;
