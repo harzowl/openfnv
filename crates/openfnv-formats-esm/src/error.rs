@@ -53,6 +53,13 @@ pub enum EsmError {
         version: f32,
     },
 
+    /// A `DATA` subrecord has no preceding `MAST`.
+    #[error("DATA at offset {offset} has no preceding MAST")]
+    MasterDataWithoutMaster {
+        /// `DATA` header offset.
+        offset: usize,
+    },
+
     /// The `TES4` header has no `HEDR` subrecord.
     #[error("the TES4 header has no HEDR subrecord")]
     MissingHedr,

@@ -65,16 +65,35 @@ fn header_parses_masters() {
     let value = HeaderSpec {
         record_count: 2,
         next_object_id: 16,
-        masters: vec!["FalloutNV.esm".to_string(), "DeadMoney.esm".to_string()],
+        masters: vec![
+            ("FalloutNV.esm".to_string(), 246_000_000),
+            ("DeadMoney.esm".to_string(), 30_000_000),
+        ],
         description: Some("test".to_string()),
         ..spec(0)
     };
     let (_dir, plugin) = open_header(value);
     let header = plugin.header();
 
-    assert_eq!(header.masters, ["FalloutNV.esm", "DeadMoney.esm"]);
+    assert_eq!(
+        header.master_names().collect::<Vec<_>>(),
+        ["FalloutNV.esm", "DeadMoney.esm"]
+    );
+    assert_eq!(header.masters[0].size(), 246_000_000);
+    assert_eq!(header.masters[1].size(), 30_000_000);
     assert_eq!(header.description.as_deref(), Some("test"));
     assert!(!header.is_master());
+}
+
+#[test]
+fn rejects_master_data_without_a_master() {
+    let data = sub(signature(b"DATA"), &0u64.to_le_bytes());
+    let bytes = record(signature(b"TES4"), flags(0), form(0), 2, data);
+
+    assert!(matches!(
+        Plugin::from_bytes("bad.esp", bytes),
+        Err(EsmError::MasterDataWithoutMaster { .. })
+    ));
 }
 
 #[test]

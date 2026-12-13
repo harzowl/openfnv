@@ -39,9 +39,9 @@ impl PluginSet {
 
         for plugin in &plugins {
             for master in &plugin.header().masters {
-                if load_order.index_of(master).is_none() {
+                if load_order.index_of(master.name()).is_none() {
                     return Err(EsmError::MissingMaster {
-                        name: master.clone(),
+                        name: master.name().to_string(),
                     });
                 }
             }

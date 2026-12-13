@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::error::{EsmError, Result};
+use crate::header::Master;
 
 /// The largest load order the high byte of a FormID can address.
 const MAX_PLUGINS: usize = 255;
@@ -144,7 +145,7 @@ impl LoadOrder {
     pub fn resolve(
         &self,
         plugin: &str,
-        masters: &[String],
+        masters: &[Master],
         form_id: FormId,
     ) -> Result<ResolvedFormId> {
         let current = self
@@ -161,9 +162,9 @@ impl LoadOrder {
         let owner = usize::from(form_id.plugin_index());
         let owner_position = if owner < masters.len() {
             let master = &masters[owner];
-            self.index_of(master)
+            self.index_of(master.name())
                 .ok_or_else(|| EsmError::MissingMaster {
-                    name: master.clone(),
+                    name: master.name().to_string(),
                 })?
         } else if owner == masters.len() {
             current
