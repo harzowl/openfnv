@@ -9,6 +9,7 @@
 mod cell;
 mod error;
 mod form;
+mod query;
 mod reference;
 mod world;
 
