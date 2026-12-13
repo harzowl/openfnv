@@ -185,7 +185,7 @@ fn draw_scene(
 
     let RenderState { scene, frame, .. } = &mut *state;
 
-    frame.prepare(&queue, &camera, [0.2, 0.2, -1.0]);
+    frame.prepare(&queue, &camera, [0.2, 0.2, -1.0], Some(view.sky));
     frame.prepare_sky(&queue, &camera, view.sky);
 
     let format =

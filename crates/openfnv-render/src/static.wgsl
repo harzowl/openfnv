@@ -3,6 +3,8 @@
 struct Globals {
     view_projection: mat4x4<f32>,
     light_direction: vec4<f32>,
+    ambient: vec4<f32>,
+    sunlight: vec4<f32>,
 };
 
 struct Material {
@@ -55,7 +57,7 @@ fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
     let light = normalize(-globals.light_direction.xyz);
     let lambert = max(dot(normal, light), 0.0);
     let tint = albedo.rgb * input.color.rgb;
-    let lit = tint * (0.25 + 0.75 * lambert);
+    let lit = tint * (globals.ambient.rgb + globals.sunlight.rgb * lambert);
     return vec4<f32>(lit, albedo.a * input.color.a);
 }
 

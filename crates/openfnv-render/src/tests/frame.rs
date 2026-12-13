@@ -98,6 +98,8 @@ fn draws_a_sky_gradient() {
         horizon: [0.72, 0.80, 0.88],
         lower: [0.18, 0.16, 0.28],
         fog: [0.72, 0.80, 0.88],
+        ambient: [0.25; 3],
+        sunlight: [0.75; 3],
     };
 
     let pixels = render(&gpu, 64, &camera, Some(sky), &[]);

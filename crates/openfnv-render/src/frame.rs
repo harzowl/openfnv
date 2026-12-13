@@ -29,6 +29,12 @@ struct Globals {
 
     /// Direction the light travels.
     light_direction: [f32; 4],
+
+    /// Ambient light colour.
+    ambient: [f32; 4],
+
+    /// Directional light colour.
+    sunlight: [f32; 4],
 }
 
 /// Per-draw material data.
@@ -226,6 +232,8 @@ impl FrameRenderer {
             contents: bytemuck::bytes_of(&Globals {
                 view_projection: identity(),
                 light_direction: [0.0, 0.0, -1.0, 0.0],
+                ambient: [0.25; 4],
+                sunlight: [0.75; 4],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -247,7 +255,15 @@ impl FrameRenderer {
     }
 
     /// Writes the camera globals for one frame.
-    pub fn prepare(&self, queue: &wgpu::Queue, camera: &Camera, light_direction: [f32; 3]) {
+    pub fn prepare(
+        &self,
+        queue: &wgpu::Queue,
+        camera: &Camera,
+        light_direction: [f32; 3],
+        sky: Option<Sky>,
+    ) {
+        let ambient = sky.map_or([0.25; 3], |sky| sky.ambient);
+        let sunlight = sky.map_or([0.75; 3], |sky| sky.sunlight);
         let globals = Globals {
             view_projection: camera.view_projection(),
             light_direction: [
@@ -256,6 +272,8 @@ impl FrameRenderer {
                 light_direction[2],
                 0.0,
             ],
+            ambient: [ambient[0], ambient[1], ambient[2], 0.0],
+            sunlight: [sunlight[0], sunlight[1], sunlight[2], 0.0],
         };
 
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
@@ -327,7 +345,7 @@ impl Renderer {
         draws: &[DrawCall<'_>],
     ) {
         self.frame
-            .prepare(queue, frame.camera, frame.light_direction);
+            .prepare(queue, frame.camera, frame.light_direction, frame.sky);
 
         if let Some(sky) = frame.sky {
             self.frame.prepare_sky(queue, frame.camera, sky);
