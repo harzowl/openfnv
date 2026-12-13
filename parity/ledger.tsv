@@ -7356,7 +7356,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0056f6b0	72764e43840d	fallout	game	not-started			
 0x0056f700	f856d51599c0	fallout-shared	game	not-started			
 0x0056f930	f856d51599c0	fallout-shared	game	not-started			
-0x0056fa00	f856d51599c0	fallout-shared	game	not-started			
+0x0056fa00	f856d51599c0	fallout-shared	game	implemented	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::rotates_around_each_axis	reference Euler orientation; oracle pending
 0x0056fa90	f856d51599c0	fallout-shared	game	not-started			
 0x0056fac0	f856d51599c0	fallout-shared	game	not-started			
 0x0056fb10	f856d51599c0	fallout-shared	game	not-started			
@@ -27231,7 +27231,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00a58b00	1887bc63428c	gamebryo	middleware	not-started			
 0x00a592c0	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59400	ae28bb886bd6	fallout-shared	game	not-started			
-0x00a59540	1887bc63428c	gamebryo	middleware	not-started			
+0x00a59540	1887bc63428c	gamebryo	middleware	replacement	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::rotates_around_each_axis	column-form Euler matrix; oracle pending
 0x00a59660	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59780	1887bc63428c	gamebryo	middleware	not-started			
 0x00a598a0	1887bc63428c	gamebryo	middleware	not-started			
