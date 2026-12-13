@@ -139,6 +139,8 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 
 A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT` is 1096 bytes: a base height, 1089 signed deltas and three unused bytes. Each sample is the previous height plus its delta, and a row starts from its own west sample rather than the previous row's east sample. The reconstructed value is truncated and multiplied by eight to give world units. Goodsprings (`0x000db00e`) runs from 8112 to 8776 and its south-west corner is 8344, matching the placed references around it.
 
+`HeightGrid::sample` interpolates bilinearly inside the cell, clamping at the outer samples and rejecting points outside `0..4096`. This is the height used by spawn fallbacks and terrain physics.
+
 `VNML` and `VCLR` hold 1089 entries of three bytes. Normals are signed bytes divided by 127 and normalised; colours are unsigned RGB with an opaque alpha. A landscape texture is an `LTEX` record whose `TNAM` points at a `TXST` texture set; `TX00` holds the diffuse path relative to `Data\Textures`. Goodsprings' first base layer is `LTEX 0x00038a28` (`LRockCanyonRubbleDirt01`), whose set names `Landscape\RockCanyonRubbleDirt01.dds` and its normal.
 
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.

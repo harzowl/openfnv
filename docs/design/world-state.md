@@ -25,3 +25,7 @@ Handles are runtime-only. Saves use FormID, RefID and aliases; a lookup by FormI
 ## Tests
 
 Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles and worldspace attachment.
+
+## Spawn
+
+A cell can carry a preferred entry pose. The loader fills it from `XMarkerHeading`; `entry_spawn` returns the marker pose when present, otherwise the cell centre at the bilinearly sampled `LAND` height. A cell without a landscape has no fallback. Goodsprings has no marker, so its entry pose is the centre of grid `(-18, 0)` at the sampled terrain height.
