@@ -230,6 +230,7 @@ fn applies_the_world_transform_to_vertices() {
     assert_eq!(vertices[0].position, [4.0, 0.0, 0.0]);
     assert_eq!(vertices[1].position, [5.0, 0.0, 0.0]);
     assert_eq!(vertices[2].normal, [0.0, 0.0, 1.0]);
+    assert_eq!(vertices[0].color, [1.0; 4]);
 }
 
 #[test]
@@ -348,6 +349,7 @@ fn builds_four_terrain_quadrants() {
         [2.0 * 4096.0 + 2048.0, 3.0 * 4096.0 + 2048.0, 800.0]
     );
     assert_eq!(meshes[2].base_texture.map(|id| id.raw()), Some(0x4321));
+    assert_eq!(meshes[0].vertices[0].color, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(&meshes[0].indices[..6], &[0, 1, 17, 1, 18, 17]);
 }
 
