@@ -1,0 +1,66 @@
+# NIF meshes
+
+Fallout: New Vegas stores meshes as Gamebryo NIF files, usually inside BSA archives. The reader in [`openfnv-formats-nif`](../../crates/openfnv-formats-nif/) starts with the container: header, block type names, block index, string table, groups and footer roots. Typed blocks and the scene graph come later.
+
+## Header
+
+The file starts with an ASCII line ending in `\n`:
+
+```text
+Gamebryo File Format, Version 20.2.0.7
+```
+
+The numeric fields follow, little-endian:
+
+| Field | Type | Value |
+| --- | --- | --- |
+| Version | `u32` | `0x14020007` (20.2.0.7) |
+| Endian flag | `u8` | `1` for little-endian |
+| User version | `u32` | `11` for Fallout 3 and New Vegas |
+| Block count | `u32` | Number of blocks |
+| Stream version | `u32` | Accept `21` through `34`; retail `34` |
+| Author | `u8` length + bytes | Length includes the NUL |
+| Process script | same | Skipped |
+| Export script | same | Skipped |
+
+The reader rejects another version, a big-endian file, another user version and a stream version outside the range.
+
+## Tables
+
+After the header:
+
+1. A `u16` block type count, then each type name as a `u32` length and bytes.
+2. One `u16` type index per block.
+3. One `u32` body size per block.
+4. A `u32` string count, a `u32` maximum-length hint, then each string as a `u32` length and bytes.
+5. A `u32` group count and one `u32` size per group.
+
+Block bodies follow the tables in order. The type index's high bit `0x8000` marks a block the engine does not instantiate, usually a Havok block. Mask the flag before looking up the type and always use the size table to skip the body.
+
+Block bodies contain `u32` references to other blocks; `0xFFFFFFFF` is null. `NiFixedString` values are `u32` indices into the string table, not C strings in the body.
+
+## Footer
+
+After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
+
+## Reader
+
+```rust
+use openfnv::formats::nif::Nif;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mesh = Nif::open("mesh.nif")?;
+
+    for block in mesh.blocks() {
+        let _type = mesh.block_type(*block);
+        let _body = mesh.block_body(*block);
+    }
+
+    let _roots = mesh.roots();
+    Ok(())
+}
+```
+
+## Tests
+
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`. No game data is committed.
