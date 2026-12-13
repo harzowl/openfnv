@@ -1,8 +1,8 @@
 //! Height, normal and colour grids decoded from `LAND` subrecords.
 
 use super::{
-    GRID_SIDE, HEIGHT_SCALE, NORMAL_SCALE, Result, SAMPLE_COUNT, VCLR, VCLR_LENGTH, VHGT,
-    VHGT_BASE, VHGT_LENGTH, VNML, VNML_LENGTH, check_size,
+    CELL_SIZE, GRID_SIDE, HEIGHT_SCALE, NORMAL_SCALE, Result, SAMPLE_COUNT, SAMPLE_SPACING, VCLR,
+    VCLR_LENGTH, VHGT, VHGT_BASE, VHGT_LENGTH, VNML, VNML_LENGTH, check_size,
 };
 use openfnv_formats_esm::Signature;
 
@@ -26,6 +26,36 @@ impl HeightGrid {
     #[must_use]
     pub fn samples(&self) -> &[f32] {
         &self.samples
+    }
+
+    /// Samples the grid bilinearly at a cell-local point.
+    ///
+    /// `x` and `y` are world units from the cell's south-west corner, in
+    /// `0..=CELL_SIZE`. Returns `None` outside the cell.
+    #[must_use]
+    pub fn sample(&self, x: f32, y: f32) -> Option<f32> {
+        if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+            return None;
+        }
+
+        if x > CELL_SIZE || y > CELL_SIZE {
+            return None;
+        }
+
+        let column = (x / SAMPLE_SPACING).clamp(0.0, 32.0);
+        let row = (y / SAMPLE_SPACING).clamp(0.0, 32.0);
+        let left = column.floor().min(31.0) as usize;
+        let lower = row.floor().min(31.0) as usize;
+        let tx = column - left as f32;
+        let ty = row - lower as f32;
+        let south_west = self.height(left, lower)?;
+        let south_east = self.height(left + 1, lower)?;
+        let north_west = self.height(left, lower + 1)?;
+        let north_east = self.height(left + 1, lower + 1)?;
+        let south = south_west + (south_east - south_west) * tx;
+        let north = north_west + (north_east - north_west) * tx;
+
+        Some(south + (north - south) * ty)
     }
 
     /// Reconstructs the grid from a `VHGT` payload.
