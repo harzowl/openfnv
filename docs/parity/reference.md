@@ -12,12 +12,12 @@ OpenFNV reads the public [momusdigital/fnv_decomp](https://github.com/momusdigit
 
 ## Pin
 
-| Field | Value |
-| --- | --- |
-| Repository | `momusdigital/fnv_decomp` |
-| Commit | `091be58e3187654bc499bb8827dd26da43e92f06` |
-| Game version | 1.4.0.525, Steam app 22380 |
-| Manifest | `build/units.json` |
+| Field            | Value                                                              |
+| ---------------- | ------------------------------------------------------------------ |
+| Repository       | `momusdigital/fnv_decomp`                                          |
+| Commit           | `091be58e3187654bc499bb8827dd26da43e92f06`                         |
+| Game version     | 1.4.0.525, Steam app 22380                                         |
+| Manifest         | `build/units.json`                                                 |
 | Manifest SHA-256 | `2480b5f982db573f3385413d001a9c060836254dfeb84636dbc254db5225fcac` |
 
 The ledger is generated from this manifest. See [the ledger guide](ledger.md).

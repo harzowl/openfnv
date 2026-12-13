@@ -6,33 +6,33 @@ Fallout: New Vegas stores textures as DirectDraw Surface files, usually inside B
 
 The header is 128 bytes, little-endian.
 
-| Offset | Size | Field |
-| --- | ---: | --- |
-| 0x00 | 4 | signature `DDS ` |
-| 0x04 | 4 | header size, 124 |
-| 0x08 | 4 | flags |
-| 0x0c | 4 | height |
-| 0x10 | 4 | width |
-| 0x14 | 4 | pitch or linear size |
-| 0x18 | 4 | depth |
-| 0x1c | 4 | mip count |
-| 0x20 | 44 | reserved |
-| 0x4c | 32 | pixel format |
-| 0x6c | 4 | caps |
-| 0x70 | 16 | caps 2 to 4 and reserved |
+| Offset | Size | Field                    |
+| ------ | ---: | ------------------------ |
+| 0x00   |    4 | signature `DDS `         |
+| 0x04   |    4 | header size, 124         |
+| 0x08   |    4 | flags                    |
+| 0x0c   |    4 | height                   |
+| 0x10   |    4 | width                    |
+| 0x14   |    4 | pitch or linear size     |
+| 0x18   |    4 | depth                    |
+| 0x1c   |    4 | mip count                |
+| 0x20   |   44 | reserved                 |
+| 0x4c   |   32 | pixel format             |
+| 0x6c   |    4 | caps                     |
+| 0x70   |   16 | caps 2 to 4 and reserved |
 
 The pixel format block starts at 0x4c: a 32-byte size, flags, a four-character code, the RGB bit count and four channel masks.
 
 ## Pixel formats
 
-| Code | Format | Bytes per 4x4 block |
-| --- | --- | ---: |
-| `DXT1` | BC1 | 8 |
-| `DXT3` | BC2 | 16 |
-| `DXT5` | BC3 | 16 |
-| `ATI1` | BC4 | 8 |
-| `ATI2` | BC5 | 16 |
-| 0 | Uncompressed true colour | `bit count / 8` per pixel |
+| Code   | Format                   |       Bytes per 4x4 block |
+| ------ | ------------------------ | ------------------------: |
+| `DXT1` | BC1                      |                         8 |
+| `DXT3` | BC2                      |                        16 |
+| `DXT5` | BC3                      |                        16 |
+| `ATI1` | BC4                      |                         8 |
+| `ATI2` | BC5                      |                        16 |
+| 0      | Uncompressed true colour | `bit count / 8` per pixel |
 
 The reader rejects an unknown four-character code. A zero code with a positive bit count that is a multiple of eight is treated as uncompressed.
 

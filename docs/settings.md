@@ -12,23 +12,23 @@ OpenFNV does not add a parallel TOML game-settings schema during parity. A TOML 
 
 Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand.
 
-| Purpose | Linux | Windows |
-| --- | --- | --- |
-| Config | `$XDG_CONFIG_HOME/openfnv` or `~/.config/openfnv` | `%APPDATA%\openfnv` |
-| Data | `$XDG_DATA_HOME/openfnv` or `~/.local/share/openfnv` | `%LOCALAPPDATA%\openfnv` |
-| Cache | `$XDG_CACHE_HOME/openfnv` or `~/.cache/openfnv` | `%LOCALAPPDATA%\openfnv\cache` |
-| Saves | data directory | data directory |
-| Logs | data directory | data directory |
-| Screenshots | data directory | data directory |
-| Traces | data directory | data directory |
+| Purpose     | Linux                                                | Windows                        |
+| ----------- | ---------------------------------------------------- | ------------------------------ |
+| Config      | `$XDG_CONFIG_HOME/openfnv` or `~/.config/openfnv`    | `%APPDATA%\openfnv`            |
+| Data        | `$XDG_DATA_HOME/openfnv` or `~/.local/share/openfnv` | `%LOCALAPPDATA%\openfnv`       |
+| Cache       | `$XDG_CACHE_HOME/openfnv` or `~/.cache/openfnv`      | `%LOCALAPPDATA%\openfnv\cache` |
+| Saves       | data directory                                       | data directory                 |
+| Logs        | data directory                                       | data directory                 |
+| Screenshots | data directory                                       | data directory                 |
+| Traces      | data directory                                       | data directory                 |
 
 macOS uses its platform application-support directories when support lands.
 
 ## Overrides
 
-| What | Flag | Environment |
-| --- | --- | --- |
-| Data directory | `--data-dir <path>` | `OPENFNV_DATA_DIR` |
+| What            | Flag                 | Environment         |
+| --------------- | -------------------- | ------------------- |
+| Data directory  | `--data-dir <path>`  | `OPENFNV_DATA_DIR`  |
 | Cache directory | `--cache-dir <path>` | `OPENFNV_CACHE_DIR` |
 
 The editor and launcher use their own prefix when they exist.

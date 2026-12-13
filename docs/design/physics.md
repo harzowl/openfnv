@@ -6,16 +6,16 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 `openfnv-physics` wraps Rapier behind project types. The world, game and host stay Rapier-free.
 
-| Module | Job |
-| --- | --- |
-| `step` | Original time accumulator and substepping |
-| `filter` | Packed layer, part and group filter |
-| `shape` | `bhk*` shapes to colliders |
-| `world` | Per-cell and exterior worlds, batched mutation |
+| Module      | Job                                             |
+| ----------- | ----------------------------------------------- |
+| `step`      | Original time accumulator and substepping       |
+| `filter`    | Packed layer, part and group filter             |
+| `shape`     | `bhk*` shapes to colliders                      |
+| `world`     | Per-cell and exterior worlds, batched mutation  |
 | `character` | Kinematic controller and Gamebryo state machine |
-| `body` | Rigid bodies, keyframing, constraints |
-| `query` | Rays, shape casts and phantoms with identity |
-| `save` | Saved body, ragdoll and collision-layer state |
+| `body`      | Rigid bodies, keyframing, constraints           |
+| `query`     | Rays, shape casts and phantoms with identity    |
+| `save`      | Saved body, ragdoll and collision-layer state   |
 
 ## Current slice
 
@@ -33,11 +33,11 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 The packed word is:
 
-| Bits | Field |
-| --- | --- |
-| 0–6 | layer |
-| 8–12 | body part |
-| 16–31 | group |
+| Bits  | Field     |
+| ----- | --------- |
+| 0–6   | layer     |
+| 8–12  | body part |
+| 16–31 | group     |
 
 The decision is group equality first, then the layer table fallback, including linked-group, no-collision and biped rules. Gameplay reads the layer and part back, so a plain collision mask is not enough.
 

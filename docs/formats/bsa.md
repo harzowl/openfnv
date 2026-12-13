@@ -6,18 +6,18 @@ Fallout: New Vegas ships assets in BSA archives, version `0x68`. The reader inde
 
 The header is 36 bytes, little-endian:
 
-| Offset | Size | Field |
-| --- | ---: | --- |
-| 0x00 | 4 | signature `BSA\0` |
-| 0x04 | 4 | version, `0x68` |
-| 0x08 | 4 | folder-record offset, `0x24` |
-| 0x0c | 4 | archive flags |
-| 0x10 | 4 | folder count |
-| 0x14 | 4 | file count |
-| 0x18 | 4 | folder-name bytes, excluding the length prefixes |
-| 0x1c | 4 | file-name bytes, including NUL terminators |
-| 0x20 | 2 | content-type flags |
-| 0x22 | 2 | padding |
+| Offset | Size | Field                                            |
+| ------ | ---: | ------------------------------------------------ |
+| 0x00   |    4 | signature `BSA\0`                                |
+| 0x04   |    4 | version, `0x68`                                  |
+| 0x08   |    4 | folder-record offset, `0x24`                     |
+| 0x0c   |    4 | archive flags                                    |
+| 0x10   |    4 | folder count                                     |
+| 0x14   |    4 | file count                                       |
+| 0x18   |    4 | folder-name bytes, excluding the length prefixes |
+| 0x1c   |    4 | file-name bytes, including NUL terminators       |
+| 0x20   |    2 | content-type flags                               |
+| 0x22   |    2 | padding                                          |
 
 Archive flags that change how bytes are read: `0x1` folder names, `0x2` file names, `0x4` compressed by default, `0x100` embedded names in each data block. `0x40` marks an Xbox 360 archive; this reader rejects it.
 
@@ -49,13 +49,13 @@ When archive flag `0x100` is set, every data block starts with a one-byte length
 
 The 64-bit hash stores four prefix bytes and a 32-bit rolling value:
 
-| Byte | Field |
-| --- | --- |
-| 0 | last character |
-| 1 | second-to-last character |
-| 2 | length before the extension |
-| 3 | first character |
-| 4..7 | rolling hash |
+| Byte | Field                       |
+| ---- | --------------------------- |
+| 0    | last character              |
+| 1    | second-to-last character    |
+| 2    | length before the extension |
+| 3    | first character             |
+| 4..7 | rolling hash                |
 
 The rolling hash is `hash * 0x1003F + byte` over the middle of the name. A file hash hashes the stem and adds the extension's rolling hash. The extension also adjusts the prefix bytes. Known vectors are tested in the crate, including `foo.dds`, `foo.nif`, `foo.kf`, `foo.wav` and `race_sex_menu.xml`.
 

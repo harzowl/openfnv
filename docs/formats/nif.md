@@ -12,16 +12,16 @@ Gamebryo File Format, Version 20.2.0.7
 
 The numeric fields follow, little-endian:
 
-| Field | Type | Value |
-| --- | --- | --- |
-| Version | `u32` | `0x14020007` (20.2.0.7) |
-| Endian flag | `u8` | `1` for little-endian |
-| User version | `u32` | `11` for Fallout 3 and New Vegas |
-| Block count | `u32` | Number of blocks |
-| Stream version | `u32` | Accept `21` through `34`; retail `34` |
-| Author | `u8` length + bytes | Length includes the NUL |
-| Process script | same | Skipped |
-| Export script | same | Skipped |
+| Field          | Type                | Value                                 |
+| -------------- | ------------------- | ------------------------------------- |
+| Version        | `u32`               | `0x14020007` (20.2.0.7)               |
+| Endian flag    | `u8`                | `1` for little-endian                 |
+| User version   | `u32`               | `11` for Fallout 3 and New Vegas      |
+| Block count    | `u32`               | Number of blocks                      |
+| Stream version | `u32`               | Accept `21` through `34`; retail `34` |
+| Author         | `u8` length + bytes | Length includes the NUL               |
+| Process script | same                | Skipped                               |
+| Export script  | same                | Skipped                               |
 
 The reader rejects another version, a big-endian file, another user version and a stream version outside the range.
 
@@ -74,13 +74,13 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 `Nif::parse_property` reads the small render-state properties:
 
-| Block | Fields |
-| --- | --- |
-| `NiAlphaProperty` | `u16` flags, `u8` threshold |
-| `NiStencilProperty` | `u16` flags, `u32` reference, `u32` mask |
-| `NiZBufferProperty` | `u16` flags |
-| `NiShadeProperty` | `u16` flags |
-| `NiSpecularProperty` | `u16` flags |
+| Block                | Fields                                   |
+| -------------------- | ---------------------------------------- |
+| `NiAlphaProperty`    | `u16` flags, `u8` threshold              |
+| `NiStencilProperty`  | `u16` flags, `u32` reference, `u32` mask |
+| `NiZBufferProperty`  | `u16` flags                              |
+| `NiShadeProperty`    | `u16` flags                              |
+| `NiSpecularProperty` | `u16` flags                              |
 
 The raw flags are kept. Accessors expose the documented bits: alpha blending, source and destination blend, alpha test and function, no-sort; stencil enable and draw mode; depth test, write and function; smooth shading; specular enable. `NiCullingProperty` and the legacy texturing property are not parsed yet.
 

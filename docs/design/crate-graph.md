@@ -14,42 +14,42 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 
 ## Target graph
 
-| Layer | Crate | Purpose | May depend on |
-| --- | --- | --- | --- |
-| Foundation | `openfnv-core` | Identity, generational handles, arenas, ordered containers | Nothing but the standard library |
-| Foundation | `openfnv-diagnostics` | Structured tracing, logs and panic reporting | `openfnv-core` |
-| Foundation | `openfnv-settings` | Original INI access, platform directories and paths | `openfnv-diagnostics` |
-| Foundation | `openfnv-assets` | Archive-versus-loose lookup and byte access | `openfnv-formats-bsa`, `openfnv-settings` |
-| Formats | `openfnv-formats-bsa` | BSA archives | Nothing |
-| Formats | `openfnv-formats-esm` | ESM/ESP plugins and load order | `openfnv-core` for identity |
-| Formats | `openfnv-formats-dds` | Texture headers and payloads | Nothing |
-| Formats | `openfnv-formats-nif` | Meshes, materials and scene data | Nothing |
-| Formats | `openfnv-formats-kf` | Animations | `openfnv-formats-nif` |
-| Formats | `openfnv-formats-land` | Terrain | Nothing |
-| Formats | `openfnv-formats-navm` | Navmesh | Nothing |
-| Formats | `openfnv-formats-sav` | Save container | Nothing |
-| Formats | `openfnv-formats-audio` | Audio file decoding | Nothing |
-| Domain | `openfnv-data` | Typed plugin records from ESM subrecords | `openfnv-core`, `openfnv-formats-esm` |
-| Domain | `openfnv-world` | Worldspaces, cells, references and streaming | `openfnv-core`, `openfnv-data` |
-| Domain | `openfnv-game` | Rules, session loop and simulation | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-physics`, `openfnv-save` |
-| Domain | `openfnv-save` | Game-state persistence | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game` |
-| Loading | `openfnv-loader` | Builds the runtime world from plugin records | `openfnv-core`, `openfnv-data`, `openfnv-formats-esm`, `openfnv-world` |
-| Gameplay | `openfnv-actors` | Actors and actor values | `openfnv-core`, `openfnv-world`, `openfnv-game` |
-| Gameplay | `openfnv-ai` | AI packages and navigation | `openfnv-core`, `openfnv-world`, `openfnv-game` |
-| Gameplay | `openfnv-combat` | Damage, weapons and combat state | `openfnv-core`, `openfnv-world`, `openfnv-game` |
-| Gameplay | `openfnv-quests` | Quests and objectives | `openfnv-core`, `openfnv-world`, `openfnv-game` |
-| Gameplay | `openfnv-dialogue` | Dialogue, topics and scenes | `openfnv-core`, `openfnv-world`, `openfnv-game` |
-| Gameplay | `openfnv-script` | ObScript runtime and compiler | `openfnv-core`, `openfnv-game` |
-| Gameplay | `openfnv-ui` | XML tile menus and HUD | `openfnv-core` |
-| Host | `openfnv-render` | wgpu renderer | `openfnv-core`, `openfnv-world`, `openfnv-formats-nif`, `openfnv-formats-dds` |
-| Host | `openfnv-physics` | Rapier collision and character motion | `openfnv-core`, `openfnv-world` |
-| Host | `openfnv-audio` | cpal mixer and playback | `openfnv-core`, `openfnv-formats-audio` |
-| Host | `openfnv-input` | Action mapping | `openfnv-settings` |
-| Host | `openfnv-bevy` | Bevy host, schedules, mirror and input | All host crates and `openfnv-game` |
-| Facade | `openfnv` | Stable public paths over the subsystem crates | Public crates |
-| App | `apps/openfnv` | Game executable | `openfnv`, `openfnv-bevy` |
-| Dev | `openfnv-test-support` | Shared test fixtures | Dev only |
-| Dev | `xtask` | Repository checks | Dev only |
+| Layer      | Crate                   | Purpose                                                    | May depend on                                                                      |
+| ---------- | ----------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Foundation | `openfnv-core`          | Identity, generational handles, arenas, ordered containers | Nothing but the standard library                                                   |
+| Foundation | `openfnv-diagnostics`   | Structured tracing, logs and panic reporting               | `openfnv-core`                                                                     |
+| Foundation | `openfnv-settings`      | Original INI access, platform directories and paths        | `openfnv-diagnostics`                                                              |
+| Foundation | `openfnv-assets`        | Archive-versus-loose lookup and byte access                | `openfnv-formats-bsa`, `openfnv-settings`                                          |
+| Formats    | `openfnv-formats-bsa`   | BSA archives                                               | Nothing                                                                            |
+| Formats    | `openfnv-formats-esm`   | ESM/ESP plugins and load order                             | `openfnv-core` for identity                                                        |
+| Formats    | `openfnv-formats-dds`   | Texture headers and payloads                               | Nothing                                                                            |
+| Formats    | `openfnv-formats-nif`   | Meshes, materials and scene data                           | Nothing                                                                            |
+| Formats    | `openfnv-formats-kf`    | Animations                                                 | `openfnv-formats-nif`                                                              |
+| Formats    | `openfnv-formats-land`  | Terrain                                                    | Nothing                                                                            |
+| Formats    | `openfnv-formats-navm`  | Navmesh                                                    | Nothing                                                                            |
+| Formats    | `openfnv-formats-sav`   | Save container                                             | Nothing                                                                            |
+| Formats    | `openfnv-formats-audio` | Audio file decoding                                        | Nothing                                                                            |
+| Domain     | `openfnv-data`          | Typed plugin records from ESM subrecords                   | `openfnv-core`, `openfnv-formats-esm`                                              |
+| Domain     | `openfnv-world`         | Worldspaces, cells, references and streaming               | `openfnv-core`, `openfnv-data`                                                     |
+| Domain     | `openfnv-game`          | Rules, session loop and simulation                         | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-physics`, `openfnv-save` |
+| Domain     | `openfnv-save`          | Game-state persistence                                     | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game`                    |
+| Loading    | `openfnv-loader`        | Builds the runtime world from plugin records               | `openfnv-core`, `openfnv-data`, `openfnv-formats-esm`, `openfnv-world`             |
+| Gameplay   | `openfnv-actors`        | Actors and actor values                                    | `openfnv-core`, `openfnv-world`, `openfnv-game`                                    |
+| Gameplay   | `openfnv-ai`            | AI packages and navigation                                 | `openfnv-core`, `openfnv-world`, `openfnv-game`                                    |
+| Gameplay   | `openfnv-combat`        | Damage, weapons and combat state                           | `openfnv-core`, `openfnv-world`, `openfnv-game`                                    |
+| Gameplay   | `openfnv-quests`        | Quests and objectives                                      | `openfnv-core`, `openfnv-world`, `openfnv-game`                                    |
+| Gameplay   | `openfnv-dialogue`      | Dialogue, topics and scenes                                | `openfnv-core`, `openfnv-world`, `openfnv-game`                                    |
+| Gameplay   | `openfnv-script`        | ObScript runtime and compiler                              | `openfnv-core`, `openfnv-game`                                                     |
+| Gameplay   | `openfnv-ui`            | XML tile menus and HUD                                     | `openfnv-core`                                                                     |
+| Host       | `openfnv-render`        | wgpu renderer                                              | `openfnv-core`, `openfnv-world`, `openfnv-formats-nif`, `openfnv-formats-dds`      |
+| Host       | `openfnv-physics`       | Rapier collision and character motion                      | `openfnv-core`, `openfnv-world`                                                    |
+| Host       | `openfnv-audio`         | cpal mixer and playback                                    | `openfnv-core`, `openfnv-formats-audio`                                            |
+| Host       | `openfnv-input`         | Action mapping                                             | `openfnv-settings`                                                                 |
+| Host       | `openfnv-bevy`          | Bevy host, schedules, mirror and input                     | All host crates and `openfnv-game`                                                 |
+| Facade     | `openfnv`               | Stable public paths over the subsystem crates              | Public crates                                                                      |
+| App        | `apps/openfnv`          | Game executable                                            | `openfnv`, `openfnv-bevy`                                                          |
+| Dev        | `openfnv-test-support`  | Shared test fixtures                                       | Dev only                                                                           |
+| Dev        | `xtask`                 | Repository checks                                          | Dev only                                                                           |
 
 The gameplay rows are target crates. They appear when their contract lands; until then `openfnv-game` holds the code. The editor, launcher and further app crates follow the same rule.
 

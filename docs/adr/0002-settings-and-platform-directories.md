@@ -28,6 +28,7 @@ Each executable needs its own settings and its own writable files. Paths must fo
   - macOS: the platform application-support directory, when macOS support lands
 
   Logs, saves, screenshots and traces live there. Caches go in the platform cache directory.
+
 - Overrides: `--config <path>` or `OPENFNV_CONFIG`; `--data-dir <path>` or `OPENFNV_DATA_DIR`; `--cache-dir <path>` or `OPENFNV_CACHE_DIR`. Each app uses its own prefix for its own settings file.
 - The original INI files are reference sources. OpenFNV does not read or write them as configuration. Every original option that changes observable behaviour is carried as a typed setting; launcher, installer and editor-only options are documented but need not be exposed.
 - Plugin activation is structured TOML. GMST values come from game data. Console and script commands that read or set an original INI key act on the session settings view and never write the original files.

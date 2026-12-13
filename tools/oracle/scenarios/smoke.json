@@ -3,10 +3,19 @@
   "title": "Environment smoke: load, query, screenshot",
   "start": "Load a vanilla save in Goodsprings, or start a new game and move to Goodsprings.",
   "steps": [
-    {"wait": 120},
-    {"console": "player.additem 0000000F 10"},
-    {"query": "player.getitemcount 0000000F", "label": "gold", "field": "value"},
-    {"query": "player.getav health", "label": "health", "field": "value", "tolerance": 0.01},
-    {"screenshot": "smoke"}
+    { "wait": 120 },
+    { "console": "player.additem 0000000F 10" },
+    {
+      "query": "player.getitemcount 0000000F",
+      "label": "gold",
+      "field": "value"
+    },
+    {
+      "query": "player.getav health",
+      "label": "health",
+      "field": "value",
+      "tolerance": 0.01
+    },
+    { "screenshot": "smoke" }
   ]
 }
