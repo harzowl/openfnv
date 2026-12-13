@@ -19,7 +19,7 @@ thiserror = "2.0.21"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
-missing_docs = "warn"
+missing_docs = "deny"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"
