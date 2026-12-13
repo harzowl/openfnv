@@ -51,6 +51,17 @@ A node body is:
 
 A null reference is `0xFFFFFFFF`. String and block indices are validated. The retail `10mmammo.nif` root is a `BSFadeNode` named `44MagnumAmmoBox`, with one child and a collision-object reference.
 
+## Geometry data
+
+`Nif::parse_geometry_data` reads `NiTriShapeData` and `NiTriStripsData`:
+
+1. Group ID, vertex count, keep/compress flags and the vertex-presence byte.
+2. Positions, data flags, normals, then tangents and bitangents when the tangent bit is set.
+3. Bound centre and radius, optional vertex colours, one UV set when bit 0 is set, consistency and the additional-data reference.
+4. A triangle list or a strip list. Strips expand to triangles with the alternating parity rule and degenerate triangles are dropped.
+
+Indices are 16-bit and every point is checked against the vertex count. The retail `10mmammo.nif` geometry block has 24 vertices, normals, tangents, bitangents and UVs, and one strip whose expanded triangles are non-degenerate.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
@@ -75,4 +86,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa` and checks its root node. No game data is committed.
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, a scene node, triangle and strip geometry, and every rejection. The env-gated real test parses a known mesh from a locally owned `Fallout - Meshes.bsa`, checks its root node and parses its geometry block. No game data is committed.
