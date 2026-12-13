@@ -1,11 +1,13 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+use std::f32::consts::{PI, TAU};
+
 use openfnv_core::FormId;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind};
+use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rotation};
 use openfnv_formats_esm::Signature;
 use openfnv_world::World;
 
-use crate::{Input, Session, SessionError};
+use crate::{Input, LOOK_LIMIT, Session, SessionError};
 
 fn flat_landscape() -> Landscape {
     let mut heights = Vec::with_capacity(1096);
@@ -73,6 +75,30 @@ fn walk(session: &mut Session, frames: usize) {
     }
 }
 
+fn wrap_angle(angle: f32) -> f32 {
+    let angle = angle.rem_euclid(TAU);
+
+    if angle >= PI { angle - TAU } else { angle }
+}
+
+fn look(session: &mut Session, pitch: f32, yaw: f32) {
+    session.step(
+        Input {
+            look: Rotation::new(pitch, 0.0, yaw),
+            ..Input::default()
+        },
+        0.0,
+    );
+}
+
+fn wrapped_yaw(session: &Session) -> f32 {
+    let yaw = session.pose().expect("pose").rotation.yaw;
+
+    assert!((-PI..PI).contains(&yaw), "{yaw}");
+
+    yaw
+}
+
 #[test]
 fn session_lands_and_walks() {
     let mut session = settled_session();
@@ -115,6 +141,46 @@ fn buffers_a_jump_until_a_fixed_step() {
     }
 
     assert!(peak > ground + 2.0, "{peak} from {ground}");
+}
+
+#[test]
+fn look_applies_on_a_frame_without_a_fixed_step() {
+    let mut session = settled_session();
+    let start = session.pose().expect("pose").rotation;
+
+    look(&mut session, 0.25, -0.5);
+
+    let looked = session.pose().expect("pose").rotation;
+
+    assert!((looked.pitch - start.pitch - 0.25).abs() < 1e-6);
+    assert!((looked.yaw - wrap_angle(start.yaw - 0.5)).abs() < 1e-6);
+}
+
+#[test]
+fn look_clamps_pitch_to_the_retail_limit() {
+    let mut session = settled_session();
+
+    look(&mut session, 10.0, 0.0);
+    assert_eq!(session.pose().expect("pose").rotation.pitch, LOOK_LIMIT);
+
+    look(&mut session, -20.0, 0.0);
+    assert_eq!(session.pose().expect("pose").rotation.pitch, -LOOK_LIMIT);
+}
+
+#[test]
+fn look_wraps_yaw() {
+    let mut session = settled_session();
+    let start = session.pose().expect("pose").rotation.yaw;
+
+    look(&mut session, 0.0, TAU * 2.0);
+
+    let yaw = wrapped_yaw(&session);
+
+    assert!((yaw - start).abs() < 1e-4, "{yaw} from {start}");
+
+    look(&mut session, 0.0, 4.0);
+
+    wrapped_yaw(&session);
 }
 
 #[test]

@@ -12,4 +12,4 @@ mod session;
 mod tests;
 
 pub use error::{Result, SessionError};
-pub use session::{Input, Pose, Session};
+pub use session::{Input, LOOK_LIMIT, MOUSE_SENSITIVITY, Pose, Session};
