@@ -128,6 +128,8 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | Record | Fields                                                                                             |
 | ------ | -------------------------------------------------------------------------------------------------- |
 | `STAT` | `EDID` editor ID, `MODL` model path                                                                |
+| `SCOL` | `EDID`, `MODL` model path; the `ONAM`/`DATA` part list is ignored                                  |
+| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                            |
 | `WRLD` | `EDID`, `FULL`, `DATA` flags                                                                       |
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid                                                          |
 | `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale                         |

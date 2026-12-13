@@ -12,7 +12,7 @@ This design follows [ADR 0013](../adr/0013-first-walking-skeleton.md).
 | Archives   | Meshes, Textures, Textures2, Misc, plus loose files  |
 | References | 156 total: 124 `STAT`, 32 other                      |
 
-The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `SCOL`. Supported static types render; unsupported types are logged and skipped.
+The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `SCOL`. `MSTT` and `SCOL` render through the same static `MODL` path as `STAT`; `ACTI`, `CONT`, `DOOR`, `LIGH` and `SOUN` are logged and skipped.
 
 ## Systems
 
