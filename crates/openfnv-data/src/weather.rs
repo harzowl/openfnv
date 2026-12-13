@@ -58,6 +58,9 @@ pub struct Weather {
     /// Fog colours from `NAM0` group 1.
     pub fog: WeatherColors,
 
+    /// Sky-lower colours from `NAM0` group 7.
+    pub sky_lower: WeatherColors,
+
     /// Horizon colours from `NAM0` group 8.
     pub horizon: WeatherColors,
 }
@@ -79,6 +82,7 @@ impl Weather {
         if let Some(colors) = colors {
             weather.sky_upper = weather_colors(colors, 0)?;
             weather.fog = weather_colors(colors, 1)?;
+            weather.sky_lower = weather_colors(colors, 7)?;
             weather.horizon = weather_colors(colors, 8)?;
         }
 

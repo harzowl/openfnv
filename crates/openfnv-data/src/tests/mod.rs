@@ -322,6 +322,7 @@ fn decodes_a_static_collection_with_every_placement() {
 fn decodes_weather_and_climate() {
     let mut colors = vec![0u8; 10 * 24];
     colors[4..8].copy_from_slice(&[10, 20, 30, 0]);
+    colors[7 * 24 + 4..7 * 24 + 8].copy_from_slice(&[4, 5, 6, 0]);
     colors[8 * 24 + 4..8 * 24 + 8].copy_from_slice(&[1, 2, 3, 0]);
 
     let weather = Weather::decode(fields([
@@ -331,6 +332,7 @@ fn decodes_weather_and_climate() {
     .expect("weather");
 
     assert_eq!(weather.sky_upper.day().to_array(), [10, 20, 30, 0]);
+    assert_eq!(weather.sky_lower.day().to_array(), [4, 5, 6, 0]);
     assert_eq!(weather.horizon.day().to_array(), [1, 2, 3, 0]);
 
     let mut old = vec![0u8; 10 * 16];
