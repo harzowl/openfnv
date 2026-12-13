@@ -1,6 +1,6 @@
 # 0002 Settings and platform directories
 
-- **Status:** Accepted
+- **Status:** Superseded by [0008](0008-parity-ini-configuration.md)
 - **Date:** 2026-12-13
 
 ## Context
