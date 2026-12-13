@@ -31,7 +31,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Formats | `openfnv-formats-audio` | Audio file decoding | Nothing |
 | Domain | `openfnv-data` | Typed plugin records from ESM subrecords | `openfnv-core`, `openfnv-formats-esm` |
 | Domain | `openfnv-world` | Worldspaces, cells, references and streaming | `openfnv-core`, `openfnv-data` |
-| Domain | `openfnv-game` | Rules and simulation | `openfnv-core`, `openfnv-world` |
+| Domain | `openfnv-game` | Rules, session loop and simulation | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-physics`, `openfnv-save` |
 | Domain | `openfnv-save` | Game-state persistence | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game` |
 | Loading | `openfnv-loader` | Builds the runtime world from plugin records | `openfnv-core`, `openfnv-data`, `openfnv-formats-esm`, `openfnv-world` |
 | Gameplay | `openfnv-actors` | Actors and actor values | `openfnv-core`, `openfnv-world`, `openfnv-game` |
