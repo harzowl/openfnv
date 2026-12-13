@@ -10,4 +10,6 @@
 
 A new ADR is added when a decision is costly to reverse, surprising without context, and the result of a real trade-off. The investigation lives in the issue; the ADR is the durable summary.
 
-Implementation decisions for the plugin record model, asset source, world and cell model, NIF contract, physics, render baseline and LOD are not carried as accepted rules. They are inputs to the map's object-model, crate-graph, renderer and physics tickets, which re-decide them for the current design.
+Prior implementation decisions for the plugin record model, asset source, world and cell model, NIF contract, physics, render baseline, LOD and Bink decoder are inputs, not accepted rules. The map's object-model, crate-graph, renderer, physics and audio tickets re-decide them. The prior own-format save model is superseded by reading original saves first and migrating to a native format later.
+
+The locked cross-cutting rules are the ones in ADRs 0002 to 0005: settings and platform directories, the platform and performance envelope, the parity clock and value provenance, and reuse of maintained crates.
