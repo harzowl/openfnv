@@ -17,6 +17,9 @@ pub use openfnv_world as world;
 /// Plugin-to-world loading.
 pub use openfnv_loader as loader;
 
+/// Physics stepping, filtering and bodies.
+pub use openfnv_physics as physics;
+
 /// Game data formats.
 pub mod formats {
     /// BSA archive reading.

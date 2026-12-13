@@ -1,0 +1,109 @@
+//! The original fixed-step accumulator.
+
+/// The largest elapsed time kept in the accumulator, 166.67 ms.
+const MAX_ACCUMULATED_SECONDS: f32 = 0.166_67;
+
+/// The ordinary step cap.
+const MAX_STEPS: u32 = 3;
+
+/// The quick-sim step cap.
+const QUICK_SIM_STEPS: u32 = 1;
+
+/// The default nominal step.
+const DEFAULT_STEP_BASE: f32 = 1.0 / 60.0;
+
+/// The result of one clock advance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StepPlan {
+    /// Number of fixed steps to run.
+    pub steps: u32,
+
+    /// Length of each step in seconds.
+    pub quantum: f32,
+}
+
+/// The original accumulator and step policy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PhysicsClock {
+    /// Unconsumed elapsed time.
+    accumulator: f32,
+
+    /// Global time scale.
+    time_scale: f32,
+
+    /// Nominal step before the time scale.
+    step_base: f32,
+
+    /// Whether quick-sim limits the step count to one.
+    quick_sim: bool,
+}
+
+impl Default for PhysicsClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PhysicsClock {
+    /// Creates a clock with time scale one and a 1/60 s base step.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            accumulator: 0.0,
+            time_scale: 1.0,
+            step_base: DEFAULT_STEP_BASE,
+            quick_sim: false,
+        }
+    }
+
+    /// Sets the global time scale.
+    pub fn set_time_scale(&mut self, time_scale: f32) {
+        self.time_scale = time_scale;
+    }
+
+    /// Sets the nominal step before the time scale.
+    pub fn set_step_base(&mut self, step_base: f32) {
+        self.step_base = step_base;
+    }
+
+    /// Enables or disables quick-sim.
+    pub fn set_quick_sim(&mut self, quick_sim: bool) {
+        self.quick_sim = quick_sim;
+    }
+
+    /// Returns the unconsumed elapsed time.
+    #[must_use]
+    pub const fn accumulator(&self) -> f32 {
+        self.accumulator
+    }
+
+    /// Adds elapsed time and returns the steps to run.
+    pub fn advance(&mut self, delta: f32) -> StepPlan {
+        if delta.is_finite() && delta > 0.0 {
+            self.accumulator = (self.accumulator + delta).min(MAX_ACCUMULATED_SECONDS);
+        }
+
+        let quantum = self.step_base * self.time_scale;
+
+        if !quantum.is_finite() || quantum <= 0.0 {
+            return StepPlan {
+                steps: 0,
+                quantum: 0.0,
+            };
+        }
+
+        let available = (self.accumulator / quantum).floor() as u32;
+        let limit = if self.quick_sim {
+            QUICK_SIM_STEPS
+        } else {
+            MAX_STEPS
+        };
+        let steps = available.min(limit);
+
+        if steps > 0 {
+            self.accumulator = (self.accumulator - steps as f32 * quantum).max(0.0);
+        }
+
+        StepPlan { steps, quantum }
+    }
+}
