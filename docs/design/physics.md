@@ -57,6 +57,8 @@ Rapier provides move-and-slide. The project adds:
 
 A cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's world origin. Each vertex is `(grid_x * 4096 + column * 128, grid_y * 4096 + row * 128, height)` and the triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
 
+The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The first skeleton latches the input request until a fixed step and applies a fixed upward speed. Settings-driven height, actor scale and the full jumping state are tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
+
 The character is a capsule driven by Rapier's kinematic move-and-slide. Each move applies gravity, normalises the wish direction to the configured walk speed, casts the capsule and stores the corrected translation as the body's next kinematic position. The controller reports the support state and the character keeps an upward velocity for jumps. Snap-to-ground is disabled until the oracle records the original snap policy; the controller offset is one world unit. The default capsule is 96 units tall with a 32-unit eye offset, walks at 180 units/s, jumps at 220 units/s and falls at 800 units/s². These are first-skeleton values, not measured parity values.
 
 ## Shapes and identity
