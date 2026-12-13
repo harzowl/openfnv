@@ -10,7 +10,7 @@ Each workflow also runs on manual dispatch, so a single check can be rerun witho
 
 ## Maintainer pull requests
 
-A pull request authored by an owner, member or collaborator does not start the workflows by default. The pre-commit hook already formats the tree, builds the docs and runs `xtask check`; run the rest of the local check when the change needs it, then merge without waiting for a runner.
+A pull request authored by an owner, member or collaborator does not run the check jobs by default. The pre-commit and pre-push hooks run the local check before the branch is pushed, so the full list below has already passed; merge without waiting for a runner.
 
 Add the `ci:run` label when you want the hosted check as well. Adding the label starts the workflows, and later pushes keep running them while it stays on. Remove it to return to the local-only default.
 
@@ -22,7 +22,15 @@ Lint and Tests start a small `changes` job that classifies the diff against a do
 
 ## Local check
 
-The pre-commit hook covers the fast gate. Run the rest before merging a change that touches code:
+`tools/check.sh` runs the same commands as the three workflows. It re-enters the dev shell when Nix is available, so the toolchain and formatter versions match CI.
+
+The pre-commit hook runs the fast gate: formatting, the workspace docs and `xtask check`. The pre-push hook runs `tools/check.sh` before a branch leaves the machine, so a maintainer pull request that skips CI has already run the full list. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
+
+```sh
+tools/check.sh
+```
+
+The script runs:
 
 ```sh
 tools/format.sh --check
@@ -33,10 +41,8 @@ python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
 python3 -m unittest discover -s tools/oracle/tests
 cargo deny check
-cargo nextest run --workspace
+cargo nextest run --workspace --exclude openfnv-app
 ```
-
-The pre-commit hook runs the format, docs and `xtask` checks on every commit. It does not run clippy, the workspace tests, `cargo deny` or the parity ledger; run those for the crates a change touches and note the result in the pull request when the change merges without CI.
 
 Release builds are not automated yet.
 
