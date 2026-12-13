@@ -17,6 +17,9 @@ pub enum RecordKind {
     /// A placed reference.
     Reference,
 
+    /// A cell's landscape.
+    Landscape,
+
     /// A record type the typed layer does not decode yet.
     Other,
 }
@@ -30,6 +33,7 @@ impl RecordKind {
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
+            LAND => Some(Self::Landscape),
             _ => None,
         }
     }
@@ -42,6 +46,7 @@ impl RecordKind {
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
+            Self::Landscape => Some(LAND),
             Self::Other => None,
         }
     }
@@ -55,6 +60,9 @@ const WRLD: Signature = Signature::new(*b"WRLD");
 
 /// The `CELL` record signature.
 const CELL: Signature = Signature::new(*b"CELL");
+
+/// The `LAND` record signature.
+const LAND: Signature = Signature::new(*b"LAND");
 
 /// The `REFR` record signature.
 const REFR: Signature = Signature::new(*b"REFR");
@@ -79,3 +87,21 @@ pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
 
 /// The static model-path subrecord.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");
+
+/// The landscape height field.
+pub(crate) const VHGT: Signature = Signature::new(*b"VHGT");
+
+/// The landscape vertex normals.
+pub(crate) const VNML: Signature = Signature::new(*b"VNML");
+
+/// The landscape vertex colours.
+pub(crate) const VCLR: Signature = Signature::new(*b"VCLR");
+
+/// A landscape base texture.
+pub(crate) const BTXT: Signature = Signature::new(*b"BTXT");
+
+/// A landscape alpha texture.
+pub(crate) const ATXT: Signature = Signature::new(*b"ATXT");
+
+/// Sparse landscape texture weights.
+pub(crate) const VTXT: Signature = Signature::new(*b"VTXT");

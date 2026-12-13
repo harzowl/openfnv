@@ -6404,7 +6404,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00535af0	9e852b306d07	fallout-shared	game	not-started			
 0x00535b30	971891390840	fallout-shared	game	not-started			
 0x00535b90	971891390840	fallout-shared	game	not-started			
-0x00535d00	b19c97893cab	fallout-shared	game	not-started			
+0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
 0x00536d80	971891390840	fallout-shared	game	not-started			
 0x00537100	971891390840	fallout-shared	game	not-started			
 0x00537130	971891390840	fallout-shared	game	not-started			

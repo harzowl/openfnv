@@ -40,6 +40,20 @@ pub enum DataError {
     /// A reference has no `DATA` subrecord.
     #[error("reference has no DATA subrecord")]
     MissingTransform,
+
+    /// A landscape layer names a quadrant outside `0..3`.
+    #[error("landscape quadrant {quadrant} is outside 0..3")]
+    InvalidQuadrant {
+        /// The stored quadrant byte.
+        quadrant: u8,
+    },
+
+    /// A landscape weight names a vertex outside one quadrant.
+    #[error("landscape weight vertex {vertex} is outside one quadrant")]
+    InvalidWeight {
+        /// The stored vertex index.
+        vertex: u16,
+    },
 }
 
 /// A result with the typed decoder error.
