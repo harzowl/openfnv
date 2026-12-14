@@ -8,6 +8,7 @@
 mod celestial;
 mod collision;
 mod collision_shapes;
+mod interior;
 mod material;
 mod math;
 mod render;
