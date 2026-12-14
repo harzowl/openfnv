@@ -17,5 +17,4 @@ mod tests;
 pub use character::{Character, CharacterConfig, CharacterState};
 pub use clock::{PhysicsClock, StepPlan};
 pub use filter::{CollisionFilter, GroupFilter};
-pub use terrain::terrain_collider;
 pub use world::{BodyHandle, PhysicsWorld};

@@ -128,15 +128,22 @@ impl PhysicsWorld {
 
     /// Adds a fixed convex hull from world-space game vertices.
     ///
+    /// The vertices are stored relative to the hull's bounds centre so scene
+    /// queries keep small local coordinates far from the world origin.
+    ///
     /// Returns `None` when Rapier cannot form a hull from the points.
     pub fn add_static_convex_hull(&mut self, vertices: &[[f32; 3]]) -> Option<BodyHandle> {
-        let points = rapier_points(vertices);
+        let center = bounds_center(vertices)?;
+        let points = rapier_points(vertices, center);
         let shape = ColliderBuilder::convex_hull(&points)?;
 
-        Some(self.add_fixed_shape(shape))
+        Some(self.add_fixed_shape_at(center, shape))
     }
 
     /// Adds a fixed triangle mesh from world-space game vertices.
+    ///
+    /// The vertices are stored relative to the mesh's bounds centre so scene
+    /// queries keep small local coordinates far from the world origin.
     ///
     /// Returns `None` when Rapier rejects the mesh.
     pub fn add_static_trimesh(
@@ -144,10 +151,11 @@ impl PhysicsWorld {
         vertices: &[[f32; 3]],
         triangles: &[[u32; 3]],
     ) -> Option<BodyHandle> {
-        let points = rapier_points(vertices);
+        let center = bounds_center(vertices)?;
+        let points = rapier_points(vertices, center);
         let shape = ColliderBuilder::trimesh(points, triangles.to_vec()).ok()?;
 
-        Some(self.add_fixed_shape(shape))
+        Some(self.add_fixed_shape_at(center, shape))
     }
 
     /// Returns one body's translation in game coordinates, or `None` for a stale handle.
@@ -159,9 +167,17 @@ impl PhysicsWorld {
         Some(from_rapier_point(position))
     }
 
-    /// Adds a fixed body with one prepared collider.
-    pub(crate) fn add_fixed_shape(&mut self, shape: ColliderBuilder) -> BodyHandle {
-        let body = self.bodies.insert(RigidBodyBuilder::fixed().build());
+    /// Adds a fixed body at a game-space position with one prepared collider.
+    pub(crate) fn add_fixed_shape_at(
+        &mut self,
+        position: [f32; 3],
+        shape: ColliderBuilder,
+    ) -> BodyHandle {
+        let body = self.bodies.insert(
+            RigidBodyBuilder::fixed()
+                .translation(to_rapier_point(position))
+                .build(),
+        );
 
         self.colliders
             .insert_with_parent(shape.build(), body, &mut self.bodies);
@@ -199,11 +215,37 @@ impl PhysicsWorld {
     }
 }
 
-/// Maps game vertices to Rapier points.
-fn rapier_points(vertices: &[[f32; 3]]) -> Vec<Vec3> {
+/// Returns the centre of the bounds enclosing the given game-space vertices.
+fn bounds_center(vertices: &[[f32; 3]]) -> Option<[f32; 3]> {
+    let first = *vertices.first()?;
+    let mut min = first;
+    let mut max = first;
+
+    for vertex in vertices {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(vertex[axis]);
+            max[axis] = max[axis].max(vertex[axis]);
+        }
+    }
+
+    Some([
+        (min[0] + max[0]) * 0.5,
+        (min[1] + max[1]) * 0.5,
+        (min[2] + max[2]) * 0.5,
+    ])
+}
+
+/// Maps game vertices relative to a centre to Rapier points.
+fn rapier_points(vertices: &[[f32; 3]], center: [f32; 3]) -> Vec<Vec3> {
     vertices
         .iter()
-        .map(|point| to_rapier_point(*point))
+        .map(|point| {
+            to_rapier_point([
+                point[0] - center[0],
+                point[1] - center[1],
+                point[2] - center[2],
+            ])
+        })
         .collect()
 }
 

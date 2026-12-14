@@ -8,23 +8,38 @@ use crate::world::{BodyHandle, PhysicsWorld, to_rapier_point};
 /// The number of triangle quads along one cell edge.
 const QUADS: u32 = (GRID_SIDE - 1) as u32;
 
-/// Builds a fixed triangle mesh for one exterior cell.
+/// Builds a fixed triangle mesh for one exterior cell, centred on its bounds.
 ///
 /// `grid_x` and `grid_y` are the cell's exterior grid coordinates. Heights are
 /// the reconstructed `VHGT` grid in world units.
-#[must_use]
-pub fn terrain_collider(grid_x: i32, grid_y: i32, heights: &HeightGrid) -> Option<ColliderBuilder> {
+fn terrain_collider(
+    grid_x: i32,
+    grid_y: i32,
+    heights: &HeightGrid,
+) -> Option<([f32; 3], ColliderBuilder)> {
+    let half = CELL_SIZE * 0.5;
+    let cell_x = grid_x as f32 * CELL_SIZE + half;
+    let cell_y = grid_y as f32 * CELL_SIZE + half;
     let mut vertices = Vec::with_capacity(GRID_SIDE * GRID_SIDE);
+    let mut heights_min = f32::INFINITY;
+    let mut heights_max = f32::NEG_INFINITY;
 
     for row in 0..GRID_SIDE {
         for column in 0..GRID_SIDE {
-            let x = grid_x as f32 * CELL_SIZE + column as f32 * SAMPLE_SPACING;
-            let y = grid_y as f32 * CELL_SIZE + row as f32 * SAMPLE_SPACING;
+            let x = column as f32 * SAMPLE_SPACING - half;
+            let y = row as f32 * SAMPLE_SPACING - half;
             let z = heights.height(column, row).unwrap_or(0.0);
-
-            vertices.push(to_rapier_point([x, y, z]));
+            heights_min = heights_min.min(z);
+            heights_max = heights_max.max(z);
+            vertices.push([x, y, z]);
         }
     }
+
+    let center = [cell_x, cell_y, (heights_min + heights_max) * 0.5];
+    let points: Vec<Vec3> = vertices
+        .iter()
+        .map(|point| to_rapier_point([point[0], point[1], point[2] - center[2]]))
+        .collect();
 
     let mut indices = Vec::with_capacity(QUADS as usize * QUADS as usize * 6);
 
@@ -39,7 +54,7 @@ pub fn terrain_collider(grid_x: i32, grid_y: i32, heights: &HeightGrid) -> Optio
         }
     }
 
-    ColliderBuilder::trimesh(vertices, indices).ok()
+    Some((center, ColliderBuilder::trimesh(points, indices).ok()?))
 }
 
 impl PhysicsWorld {
@@ -48,8 +63,9 @@ impl PhysicsWorld {
     /// Panics when Rapier rejects the generated grid.
     #[must_use]
     pub fn add_terrain(&mut self, grid_x: i32, grid_y: i32, heights: &HeightGrid) -> BodyHandle {
-        let shape = terrain_collider(grid_x, grid_y, heights).expect("valid terrain grid");
+        let (center, shape) =
+            terrain_collider(grid_x, grid_y, heights).expect("valid terrain grid");
 
-        self.add_fixed_shape(shape)
+        self.add_fixed_shape_at(center, shape)
     }
 }
