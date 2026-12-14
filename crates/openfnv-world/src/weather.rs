@@ -80,6 +80,12 @@ impl World {
         self.game_setting(editor_id)?.float()
     }
 
+    /// Returns a four-byte integer setting by editor ID.
+    #[must_use]
+    pub fn game_setting_int(&self, editor_id: &str) -> Option<i32> {
+        self.game_setting(editor_id)?.int()
+    }
+
     /// Returns the first climate weather with a positive weight.
     ///
     /// A weather entry's global replaces its static chance when present.

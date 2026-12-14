@@ -84,3 +84,21 @@ fn finds_a_float_game_setting_by_editor_id() {
     assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
     assert_eq!(world.game_setting_float("fMissing"), None);
 }
+
+#[test]
+fn finds_an_integer_game_setting_by_editor_id() {
+    let mut world = World::new();
+    let setting = add(&mut world, 0x805, RecordKind::GameSetting);
+    world
+        .set_game_setting(
+            setting,
+            GameSetting {
+                editor_id: Some("iActivatePickLength".to_string()),
+                data: 150i32.to_le_bytes().to_vec(),
+            },
+        )
+        .expect("setting");
+
+    assert_eq!(world.game_setting_int("iActivatePickLength"), Some(150));
+    assert_eq!(world.game_setting_int("iMissing"), None);
+}
