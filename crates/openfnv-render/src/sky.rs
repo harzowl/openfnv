@@ -304,7 +304,7 @@ fn cloud_layer(
     } else {
         index
     };
-    let wind = f32::from(weather.wind_speed) / 255.0;
+    let wind = f32::from(weather.weather_data[0]) / 255.0;
 
     CloudLayer {
         texture: weather.cloud_textures[index].clone(),
@@ -430,7 +430,7 @@ mod tests {
         let mut weather = Weather {
             cloud_layer_count: 3,
             cloud_layer_speeds: [255, 128, 0, 255],
-            wind_speed: 255,
+            weather_data: [255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             ..Weather::default()
         };
         weather.cloud_colors[0].values[DAY] = WeatherColor {
@@ -457,7 +457,7 @@ mod tests {
         assert_eq!(third.texture.as_deref(), Some("sky\\lower.dds"));
 
         let half_wind = Weather {
-            wind_speed: 128,
+            weather_data: [128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             ..weather
         };
         let slow = cloud_layer(&half_wind, 1, DAY, DAY, 1.0);
