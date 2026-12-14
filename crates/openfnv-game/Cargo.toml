@@ -13,6 +13,7 @@ openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 thiserror.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

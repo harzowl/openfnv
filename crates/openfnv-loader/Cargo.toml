@@ -12,6 +12,7 @@ openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }

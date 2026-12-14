@@ -86,16 +86,28 @@ fn colliders_for_window(
     radius: i32,
     assets: &AssetSource,
 ) -> Vec<StaticCollider> {
+    let span = tracing::trace_span!(
+        "build_static_colliders",
+        cells = tracing::field::Empty,
+        references = tracing::field::Empty,
+        colliders = tracing::field::Empty
+    );
+    let _enter = span.enter();
+    let cells = world.cells_around(center, radius);
+    span.record("cells", cells.len());
+
     let mut result = Vec::new();
     let mut in_cells = HashSet::new();
+    let mut references = 0usize;
 
-    for handle in world.cells_around(center, radius) {
+    for handle in cells {
         let Some(cell) = world.cell(handle) else {
             continue;
         };
 
         for reference_handle in cell.references() {
             in_cells.insert(*reference_handle);
+            references += 1;
 
             let Some(reference) = world.reference(*reference_handle) else {
                 continue;
@@ -104,6 +116,27 @@ fn colliders_for_window(
             result.extend(colliders_for_reference(world, reference, assets, cache));
         }
     }
+
+    references +=
+        add_persistent_door_colliders(&mut result, world, center, radius, &in_cells, assets, cache);
+
+    span.record("references", references);
+    span.record("colliders", result.len());
+
+    result
+}
+
+/// Adds persistent load doors that are not part of a cell reference list.
+fn add_persistent_door_colliders(
+    result: &mut Vec<StaticCollider>,
+    world: &World,
+    center: CellHandle,
+    radius: i32,
+    in_cells: &HashSet<openfnv_world::ReferenceHandle>,
+    assets: &AssetSource,
+    cache: &mut ColliderCache,
+) -> usize {
+    let mut references = 0usize;
 
     for reference_handle in world.references_in_window(center, radius) {
         if in_cells.contains(&reference_handle) {
@@ -118,10 +151,11 @@ fn colliders_for_window(
             continue;
         }
 
+        references += 1;
         result.extend(colliders_for_reference(world, reference, assets, cache));
     }
 
-    result
+    references
 }
 
 /// Builds the world-space colliders of one static reference.

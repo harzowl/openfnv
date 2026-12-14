@@ -26,6 +26,7 @@ openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
+tracing.workspace = true
 
 [lints]
 workspace = true
