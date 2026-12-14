@@ -40,6 +40,9 @@ pub(crate) struct DebugUi {
     /// Whether the speed slider is being dragged.
     pub(crate) dragging_speed: bool,
 
+    /// Whether the time-of-day slider is being dragged.
+    pub(crate) dragging_time: bool,
+
     /// Whether vsync is enabled.
     pub(crate) vsync: bool,
 }
@@ -52,6 +55,7 @@ impl Default for DebugUi {
             active_tab: DebugTab::Debug,
             fps: 0.0,
             dragging_speed: false,
+            dragging_time: false,
             vsync: true,
         }
     }
@@ -107,6 +111,7 @@ pub(crate) fn toggle(
     if keys.just_pressed(KeyCode::F4) {
         ui.panel_visible = !ui.panel_visible;
         ui.dragging_speed = false;
+        ui.dragging_time = false;
 
         for mut cursor in &mut cursors {
             let visible = ui.panel_visible;

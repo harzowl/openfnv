@@ -2,6 +2,7 @@
 // TODO(#266): remove with the retail console and UI.
 
 mod layout;
+mod time;
 
 use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
 use bevy::prelude::*;
@@ -10,9 +11,11 @@ use bevy::window::{PresentMode, PrimaryWindow};
 
 use crate::SessionHost;
 use crate::debug::{DebugTab, DebugUi, set_visibility};
+use time::{TimeSliderTrack, hour_from_fraction};
 
 pub(crate) use layout::setup;
 pub(crate) use layout::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
+pub(crate) use time::update_time;
 
 /// Minimum character speed on the debug slider, in game units per second.
 const SPEED_MIN: f32 = 50.0;
@@ -96,6 +99,66 @@ pub(crate) fn present_mode(vsync: bool) -> PresentMode {
     }
 }
 
+/// Returns whether pointer input belongs to the Debug page, clearing drag state otherwise.
+pub(crate) fn debug_page_active(visible: bool, tab: DebugTab, dragging: &mut bool) -> bool {
+    if !visible || tab != DebugTab::Debug {
+        *dragging = false;
+
+        return false;
+    }
+
+    true
+}
+
+/// Returns the dragged slider fraction while the pointer presses its track.
+pub(crate) fn dragged_fraction<T: Component>(
+    mouse: &ButtonInput<MouseButton>,
+    track: &Query<&RelativeCursorPosition, With<T>>,
+    dragging: &mut bool,
+) -> Option<f32> {
+    let left = MouseButton::Left;
+
+    if !mouse.pressed(left) {
+        *dragging = false;
+    }
+
+    if mouse.just_pressed(left) && track.single().is_ok_and(|value| value.cursor_over) {
+        *dragging = true;
+    }
+
+    if !*dragging {
+        return None;
+    }
+
+    track
+        .single()
+        .ok()
+        .and_then(|value| value.normalized)
+        .map(|normalized| (normalized.x + 0.5).clamp(0.0, 1.0))
+}
+
+/// Updates one slider's label and fill width from its current fraction.
+pub(crate) fn update_slider_display<T: Component, F: Component>(
+    label: String,
+    fraction: f32,
+    value_text: &mut Query<'_, '_, &mut Text, With<T>>,
+    fill: &mut Query<'_, '_, &mut Node, With<F>>,
+) {
+    if let Ok(mut text) = value_text.single_mut()
+        && text.0 != label
+    {
+        text.0 = label;
+    }
+
+    if let Ok(mut node) = fill.single_mut() {
+        let width = Val::Percent(fraction * 100.0);
+
+        if node.width != width {
+            node.width = width;
+        }
+    }
+}
+
 /// Switches the active category when a tab button is clicked.
 pub(crate) fn interact_tabs(
     mut ui: ResMut<DebugUi>,
@@ -110,6 +173,7 @@ pub(crate) fn interact_tabs(
         if cursor.cursor_over {
             ui.active_tab = button.tab;
             ui.dragging_speed = false;
+            ui.dragging_time = false;
         }
     }
 }
@@ -120,39 +184,41 @@ pub(crate) fn interact_debug(
     mut ui: ResMut<DebugUi>,
     mouse: Res<ButtonInput<MouseButton>>,
     track: Query<&RelativeCursorPosition, With<SpeedSliderTrack>>,
+    time_track: Query<&RelativeCursorPosition, With<TimeSliderTrack>>,
     fly_button: Query<&RelativeCursorPosition, With<FlyButton>>,
     reset_button: Query<&RelativeCursorPosition, With<ResetSpeedButton>>,
 ) {
     let Some(mut host) = host else {
         return;
     };
+    let visible = ui.panel_visible;
+    let tab = ui.active_tab;
 
-    if !ui.panel_visible || ui.active_tab != DebugTab::Debug {
-        ui.dragging_speed = false;
+    if !debug_page_active(visible, tab, &mut ui.dragging_speed) {
+        ui.dragging_time = false;
 
         return;
     }
 
+    let speed = dragged_fraction(&mouse, &track, &mut ui.dragging_speed);
+    let time = if speed.is_none() {
+        dragged_fraction(&mouse, &time_track, &mut ui.dragging_time)
+    } else {
+        None
+    };
     let Some(session) = host.session.as_mut() else {
         return;
     };
+
+    if let Some(fraction) = speed {
+        session.set_move_speed(speed_from_fraction(fraction));
+    }
+
+    if let Some(fraction) = time {
+        session.set_game_hour(hour_from_fraction(fraction));
+    }
+
     let left = MouseButton::Left;
-    let pressed = mouse.pressed(left);
-
-    if !pressed {
-        ui.dragging_speed = false;
-    }
-
-    if mouse.just_pressed(left) && track.single().is_ok_and(|value| value.cursor_over) {
-        ui.dragging_speed = true;
-    }
-
-    if ui.dragging_speed
-        && let Ok(track) = track.single()
-        && let Some(normalized) = track.normalized
-    {
-        session.set_move_speed(speed_from_fraction(normalized.x + 0.5));
-    }
 
     if mouse.just_pressed(left) && reset_button.single().is_ok_and(|value| value.cursor_over) {
         session.set_move_speed(openfnv_physics::CharacterConfig::default().move_speed);
@@ -269,21 +335,12 @@ pub(crate) fn update_speed(
     let speed = session.move_speed();
     let fraction = fraction_from_speed(speed);
 
-    if let Ok(mut text) = value_text.single_mut() {
-        let label = format!("Character speed: {speed:.0}");
-
-        if text.0 != label {
-            text.0 = label;
-        }
-    }
-
-    if let Ok(mut node) = fill.single_mut() {
-        let width = Val::Percent(fraction * 100.0);
-
-        if node.width != width {
-            node.width = width;
-        }
-    }
+    update_slider_display(
+        format!("Character speed: {speed:.0}"),
+        fraction,
+        &mut value_text,
+        &mut fill,
+    );
 }
 
 /// Updates the flying toggle colour and label from the session state.
