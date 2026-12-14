@@ -72,6 +72,8 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 `Nif::parse_texture_set` reads `BSShaderTextureSet`: a `u32` count followed by that many length-prefixed paths. The normal six slots are diffuse, normal/gloss, glow, height/parallax, environment and environment mask.
 
+`Nif::parse_no_lighting_property` reads `BSShaderNoLightingProperty`: the shared shader header, clamp mode and a length-prefixed texture path. `Nif::parse_texturing_property` reads the legacy `NiTexturingProperty` map slots and resolves each referenced `NiSourceTexture` path through `Nif::parse_source_texture`. A shader texture set supplies the base and normal maps first; legacy maps fill in only when neither is present.
+
 `Nif::parse_material_property` reads `NiMaterialProperty`: specular and emissive colours, glossiness, alpha and emissive multiplier.
 
 `Nif::parse_sky_shader` reads `SkyShaderProperty`: the `NiObjectNET` prefix, property flags, shader type, two shader flag words, environment scale, sky type word, a length-prefixed texture path and the sky property kind. Kinds 2, 3 and 5 are the atmosphere, cloud layer and star properties. The runtime colour, blend value and layer index are not serialized. The retail `Meshes\Sky\Atmosphere.nif` carries one kind-2 mesh, `Clouds.nif` carries four kind-3 meshes in layer order and `Stars.nif` carries one kind-5 mesh.
@@ -88,7 +90,7 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 | `NiShadeProperty`    | `u16` flags                              |
 | `NiSpecularProperty` | `u16` flags                              |
 
-The raw flags are kept. Accessors expose the documented bits: alpha blending, source and destination blend, alpha test and function, no-sort; stencil enable and draw mode; depth test, write and function; smooth shading; specular enable. `NiCullingProperty` and the legacy texturing property are not parsed yet.
+The raw flags are kept. Accessors expose the documented bits: alpha blending, source and destination blend, alpha test and function, no-sort; stencil enable and draw mode; depth test, write and function; smooth shading; specular enable. `NiCullingProperty` is not parsed yet.
 
 ## Scene building
 
