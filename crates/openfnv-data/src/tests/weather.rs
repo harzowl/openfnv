@@ -126,3 +126,15 @@ fn decodes_a_game_setting_float() {
     assert_eq!(setting.editor_id.as_deref(), Some("fSunXExtreme"));
     assert_eq!(setting.float(), Some(800.0));
 }
+
+#[test]
+fn decodes_an_integer_game_setting() {
+    let setting = GameSetting::decode(fields([
+        (b"EDID", b"iActivatePickLength\0"),
+        (b"DATA", &150i32.to_le_bytes()),
+    ]))
+    .expect("game setting");
+
+    assert_eq!(setting.editor_id.as_deref(), Some("iActivatePickLength"));
+    assert_eq!(setting.int(), Some(150));
+}
