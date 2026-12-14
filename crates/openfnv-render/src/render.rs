@@ -6,6 +6,7 @@ use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::prelude::*;
+use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
 use openfnv_data::Rotation;
 
@@ -14,6 +15,7 @@ use crate::celestial::update_sun_billboards;
 use crate::scene_assets::to_bevy;
 use crate::sky::{Sky, SkyLook};
 use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
+use crate::world_material::WorldMaterial;
 
 /// Camera vertical field of view in degrees.
 const CAMERA_FOV: f32 = 60.0;
@@ -74,6 +76,7 @@ impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
             .init_resource::<GlobalAmbientLight>()
+            .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::world_material::WorldMaterialPlugin)
             .add_plugins(crate::scene_stream::SceneStreamPlugin)
@@ -85,6 +88,8 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_weather,
                     update_sky_dome,
                     update_sun_billboards,
+                    update_render_settings,
+                    update_present_mode,
                 )
                     .chain(),
             );
@@ -92,7 +97,7 @@ impl Plugin for OpenFnvRenderPlugin {
 }
 
 /// Spawns the first-person camera.
-fn spawn_camera(mut commands: Commands) {
+fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSettings>) {
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
@@ -101,7 +106,7 @@ fn spawn_camera(mut commands: Commands) {
             far: CAMERA_FAR,
             ..PerspectiveProjection::default()
         }),
-        Msaa::Off,
+        settings.msaa(),
         Tonemapping::None,
         DebandDither::Disabled,
         Transform::IDENTITY,
@@ -198,6 +203,52 @@ pub(crate) fn ambient_brightness(interior: bool) -> f32 {
         INTERIOR_AMBIENT_BRIGHTNESS
     } else {
         AMBIENT_BRIGHTNESS + SUN_ILLUMINANCE * UNLIT_FILL_SHARE
+    }
+}
+
+/// Applies live renderer setting changes to the camera and world materials.
+fn update_render_settings(
+    settings: Res<crate::settings::RenderSettings>,
+    mut cameras: Query<&mut Msaa, With<PlayerCamera>>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
+) {
+    if !settings.is_changed() {
+        return;
+    }
+
+    let desired = settings.msaa();
+
+    for mut msaa in &mut cameras {
+        if *msaa != desired {
+            *msaa = desired;
+        }
+    }
+
+    let enabled = settings.transparency_coverage();
+    let ids: Vec<_> = materials.iter().map(|(id, _)| id).collect();
+
+    for id in ids {
+        if let Some(mut material) = materials.get_mut(id) {
+            material.set_coverage_enabled(enabled);
+        }
+    }
+}
+
+/// Applies live vsync changes to the primary window.
+fn update_present_mode(
+    settings: Res<crate::settings::RenderSettings>,
+    mut windows: Query<&mut Window, With<PrimaryWindow>>,
+) {
+    if !settings.is_changed() {
+        return;
+    }
+
+    let desired = settings.present_mode();
+
+    for mut window in &mut windows {
+        if window.present_mode != desired {
+            window.present_mode = desired;
+        }
     }
 }
 
