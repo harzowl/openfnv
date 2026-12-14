@@ -11460,7 +11460,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063a3c0	8c603708de3a	fallout	game	not-started			
 0x0063a3f0	da852fc45c26	fallout	game	not-started			
 0x0063a610	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063a630	a87f8e1e69b2	fallout-shared	game	not-started			
+0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky_dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars, moons and precipitation missing; oracle pending
 0x0063ac70	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b0a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::atmosphere_masks_select_weather_colours	time-slot palette blend and atmosphere masks; interior and path modes, flash and full colour table missing; oracle pending
@@ -11487,7 +11487,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063c8a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c8f0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c9f0	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063ca20	a87f8e1e69b2	fallout-shared	game	not-started			
+0x0063ca20	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	climate change reloads sun textures and palette; moons, stars and cloud-state reset missing; oracle pending
 0x0063cfa0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063cfe0	21e1906d19b4	fallout	game	not-started			
 0x0063d000	a87f8e1e69b2	fallout-shared	game	not-started			
@@ -11539,8 +11539,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00640670	89e85270a23e	fallout-shared	game	not-started			
 0x006406a0	89e85270a23e	fallout-shared	game	not-started			
 0x006407e0	89e85270a23e	fallout-shared	game	not-started			
-0x00640810	89e85270a23e	fallout-shared	game	not-started			
-0x00641830	89e85270a23e	fallout-shared	game	not-started			
+0x00640810	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/celestial.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	base and glare billboard quads, sizes, materials and climate textures; directional light and occlusion pick missing; oracle pending
+0x00641830	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sun.rs	crates/openfnv-render/src/sun.rs::exterior_sun_follows_the_retail_sky_window	billboard path, disc and glare alpha, light direction and glare scale; occlusion approximated by ray cast; previous-weather crossfade missing; oracle pending
 0x00642660	89e85270a23e	fallout-shared	game	not-started			
 0x00642680	89e85270a23e	fallout-shared	game	not-started			
 0x006426a0	89e85270a23e	fallout-shared	game	not-started			
