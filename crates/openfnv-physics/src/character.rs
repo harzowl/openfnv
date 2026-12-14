@@ -1,5 +1,7 @@
 //! A kinematic capsule on Rapier's move-and-slide controller.
 
+use std::f32::consts::FRAC_PI_4;
+
 use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
@@ -7,7 +9,16 @@ use rapier3d::prelude::*;
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
 
 /// Gap kept between the capsule and the world, in game units.
-const CONTROLLER_OFFSET: f32 = 1.0;
+///
+/// The skin keeps shape casts numerically stable on triangle edges. An
+/// absolute game-unit value avoids Rapier's metre-scale relative default.
+const CONTROLLER_SKIN: f32 = 0.1;
+
+/// Minimum free width beyond a step, relative to the capsule height.
+const AUTOSTEP_MIN_WIDTH: f32 = 0.5;
+
+/// Maximum climbable slope and the angle where sliding starts, in radians.
+const SLOPE_LIMIT: f32 = FRAC_PI_4;
 
 /// Provisional ground-snap distance in game units.
 // TODO(#134): confirm the original snap distance from the oracle.
@@ -182,7 +193,7 @@ fn desired_translation(
 /// Casts the capsule down and returns the distance to ground within snap range.
 fn ground_snap(pipeline: &QueryPipeline, character: &Character, position: Pose) -> Option<f32> {
     let options = ShapeCastOptions {
-        target_distance: CONTROLLER_OFFSET,
+        target_distance: CONTROLLER_SKIN,
         stop_at_penetration: false,
         max_time_of_impact: GROUND_SNAP_DISTANCE,
         compute_impact_geometry_on_penetration: true,
@@ -207,14 +218,14 @@ impl PhysicsWorld {
             &mut self.bodies,
         );
         let controller = KinematicCharacterController {
-            offset: CharacterLength::Absolute(CONTROLLER_OFFSET),
+            offset: CharacterLength::Absolute(CONTROLLER_SKIN),
             snap_to_ground: Some(CharacterLength::Absolute(GROUND_SNAP_DISTANCE)),
-            // Raised from Rapier's 1e-4 for the 7-units-per-Havok-unit world scale.
-            normal_nudge_factor: 0.01,
+            max_slope_climb_angle: SLOPE_LIMIT,
+            min_slope_slide_angle: SLOPE_LIMIT,
             // TODO(#134): read the step height from actor settings.
             autostep: Some(CharacterAutostep {
                 max_height: CharacterLength::Absolute(32.0),
-                min_width: CharacterLength::Absolute(8.0),
+                min_width: CharacterLength::Relative(AUTOSTEP_MIN_WIDTH),
                 include_dynamic_bodies: false,
             }),
             ..KinematicCharacterController::default()

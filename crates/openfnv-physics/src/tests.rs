@@ -205,7 +205,7 @@ fn character_lands_on_flat_ground() {
 
     assert!(state.grounded);
     assert!(
-        (state.position[2] - 83.1).abs() < 1.0,
+        (state.position[2] - 82.2).abs() < 1.0,
         "{:?}",
         state.position
     );
@@ -284,7 +284,7 @@ fn character_walks_and_jumps() {
 
     let landed = world.character_position(&character).expect("character");
 
-    assert!((landed[2] - 83.1).abs() < 1.0, "{landed:?}");
+    assert!((landed[2] - 82.2).abs() < 1.0, "{landed:?}");
 }
 
 #[test]
