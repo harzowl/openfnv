@@ -127,21 +127,21 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 
 `openfnv-data` turns the raw subrecords into the forms the world layer needs. The first slice covers the first-cell types:
 
-| Record | Fields                                                                                                   |
-| ------ | -------------------------------------------------------------------------------------------------------- |
-| `STAT` | `EDID` editor ID, `MODL` model path                                                                      |
-| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                 |
-| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                  |
-| `DOOR` | `EDID`, `MODL` model path                                                                                |
-| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                             |
-| `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA` |
-| `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model               |
-| `GLOB` | `EDID`, `FLTV` value                                                                                     |
-| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting                                      |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XTEL` door link             |
-| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers       |
-| `LTEX` | `EDID`, `TNAM` texture set                                                                               |
-| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                          |
+| Record | Fields                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `STAT` | `EDID` editor ID, `MODL` model path                                                                                |
+| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                           |
+| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                            |
+| `DOOR` | `EDID`, `MODL` model path                                                                                          |
+| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                                       |
+| `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`           |
+| `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                         |
+| `GLOB` | `EDID`, `FLTV` value                                                                                               |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting                                                |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link |
+| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers                 |
+| `LTEX` | `EDID`, `TNAM` texture set                                                                                         |
+| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                                    |
 
 ### Landscape
 
@@ -164,6 +164,8 @@ A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static cha
 `VNML` and `VCLR` hold 1089 entries of three bytes. Normals are signed bytes divided by 127 and normalised; colours are unsigned RGB with an opaque alpha. A landscape texture is an `LTEX` record whose `TNAM` points at a `TXST` texture set; `TX00` holds the diffuse path relative to `Data\Textures`. Goodsprings' first base layer is `LTEX 0x00038a28` (`LRockCanyonRubbleDirt01`), whose set names `Landscape\RockCanyonRubbleDirt01.dds` and its normal.
 
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. Quadrants are numbered south-west, south-east, north-west, north-east.
+
+A reference's `XESP` carries a parent reference FormID, a flags byte and three padding bytes. The reference follows its parent's enabled state, or takes the opposite state when bit 0 of the flags byte is set; an enable parent overrides the record header's initially-disabled flag. The record header flag `0x800` marks a reference as initially disabled when no enable parent applies. `Reference` stores both values so the renderer and collision builder see the same loaded state.
 
 A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
 
