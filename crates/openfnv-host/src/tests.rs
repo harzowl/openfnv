@@ -345,4 +345,5 @@ fn overlay_readout_lists_place_and_weather_lines() {
     assert!(text.contains("\ntime 10:00\n"), "{text}");
 }
 
+mod crosshair;
 mod debug_panel;

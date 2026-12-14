@@ -3,6 +3,7 @@
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::collision_service::CollisionService;
+use crate::crosshair;
 use crate::debug;
 use crate::debug_panel;
 use crate::debug_settings;
@@ -32,6 +33,7 @@ impl Plugin for OpenFnvSessionPlugin {
                 (
                     debug::setup,
                     debug_panel::setup,
+                    crosshair::setup,
                     toast::setup,
                     start_collision_worker,
                 ),
@@ -56,6 +58,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         .chain(),
                     (
                         debug::update,
+                        crosshair::update,
                         debug_panel::update_visibility,
                         debug_panel::update_tabs,
                         debug_panel::update_in_game,
