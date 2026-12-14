@@ -319,6 +319,10 @@ impl Loader {
 
         data.base = base_id;
 
+        if let Some(parent) = &mut data.enable_parent {
+            parent.parent = Self::resolve(plugin, load_order, parent.parent)?;
+        }
+
         let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
         let is_spawn = Self::is_spawn_marker(
             world
