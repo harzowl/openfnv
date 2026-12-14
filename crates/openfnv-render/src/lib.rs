@@ -31,7 +31,7 @@ mod world_scene;
 mod tests;
 
 pub use collision::{
-    ColliderCache, StaticCollider, static_colliders, static_colliders_around,
+    ColliderCache, ColliderShape, StaticCollider, static_colliders, static_colliders_around,
     static_colliders_around_cached,
 };
 pub use material::RenderMaterial;

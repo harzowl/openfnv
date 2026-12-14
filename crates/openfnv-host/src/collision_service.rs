@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_physics::PhysicsWorld;
-use openfnv_render::{ColliderCache, StaticCollider, static_colliders_around_cached};
+use openfnv_render::{ColliderCache, ColliderShape, static_colliders_around_cached};
 use openfnv_world::{DEFAULT_CELL_RADIUS, World};
 
 /// Downward acceleration in game units per second squared.
@@ -168,12 +168,12 @@ fn build_physics(
 
     for collider in static_colliders_around_cached(cache, world, cell, DEFAULT_CELL_RADIUS, assets)
     {
-        match collider {
-            StaticCollider::Hull { vertices } => {
-                let _ = physics.add_static_convex_hull(&vertices);
+        match collider.shape {
+            ColliderShape::Hull { vertices } => {
+                let _ = physics.add_owned_static_convex_hull(collider.owner, &vertices);
             }
-            StaticCollider::Trimesh { vertices, indices } => {
-                let _ = physics.add_static_trimesh(&vertices, &indices);
+            ColliderShape::Trimesh { vertices, indices } => {
+                let _ = physics.add_owned_static_trimesh(collider.owner, &vertices, &indices);
             }
         }
     }

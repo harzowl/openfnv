@@ -3,15 +3,26 @@
 use std::collections::{HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
+use openfnv_core::FormId;
 use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_world::{CellHandle, World};
 
 use crate::collision_shapes::{LocalColliders, LocalShape, load_colliders, transform_vertices};
 use crate::{multiply, placement_transform, reference_transform};
 
-/// World-space collision geometry for one static body, already placed in the game frame.
+/// World-space collision geometry for one placed reference.
 #[derive(Debug, Clone, PartialEq)]
-pub enum StaticCollider {
+pub struct StaticCollider {
+    /// FormID of the placed reference that owns this collider.
+    pub owner: FormId,
+
+    /// World-space shape placed from the reference's model.
+    pub shape: ColliderShape,
+}
+
+/// One world-space collision shape.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ColliderShape {
     /// Convex hull built from the collider vertices.
     Hull {
         /// Hull vertices in game space.
@@ -173,18 +184,24 @@ pub(crate) fn colliders_for_reference(
     let Some(form) = world.form_data(reference.base()) else {
         return Vec::new();
     };
+    let Some(owner) = world.form_data(reference.form()).map(|value| value.id()) else {
+        return Vec::new();
+    };
 
     match form.kind() {
         RecordKind::Static | RecordKind::Door => {
-            reference_colliders(world, reference, assets, cache)
+            reference_colliders(owner, world, reference, assets, cache)
         }
-        RecordKind::StaticCollection => collection_colliders(reference, world, assets, cache),
+        RecordKind::StaticCollection => {
+            collection_colliders(owner, reference, world, assets, cache)
+        }
         _ => Vec::new(),
     }
 }
 
 /// Combines the model's body transforms with the reference's world pose.
 fn reference_colliders(
+    owner: FormId,
     world: &World,
     reference: &openfnv_world::Reference,
     assets: &AssetSource,
@@ -197,12 +214,13 @@ fn reference_colliders(
 
     colliders
         .iter()
-        .map(|(local, shape)| place_shape(shape, &multiply(&transform, local)))
+        .map(|(local, shape)| place_shape(owner, shape, &multiply(&transform, local)))
         .collect()
 }
 
 /// Places every part of a static collection under the collection reference.
 fn collection_colliders(
+    owner: FormId,
     reference: &openfnv_world::Reference,
     world: &World,
     assets: &AssetSource,
@@ -215,7 +233,7 @@ fn collection_colliders(
     let mut result = Vec::new();
 
     for part in &collection.parts {
-        result.extend(part_colliders(part, &base, world, assets, cache));
+        result.extend(part_colliders(owner, part, &base, world, assets, cache));
     }
 
     result
@@ -223,6 +241,7 @@ fn collection_colliders(
 
 /// Places each part placement under a transform shared by the part's colliders.
 fn part_colliders(
+    owner: FormId,
     part: &StaticCollectionPart,
     base: &[[f32; 4]; 4],
     world: &World,
@@ -241,7 +260,7 @@ fn part_colliders(
         let transform = multiply(base, &placement_transform(placement));
 
         for (local, shape) in colliders {
-            result.push(place_shape(shape, &multiply(&transform, local)));
+            result.push(place_shape(owner, shape, &multiply(&transform, local)));
         }
     }
 
@@ -280,15 +299,17 @@ fn model_colliders<'a>(
         .as_ref()
 }
 
-/// Transforms one local shape into world space.
-fn place_shape(shape: &LocalShape, world_matrix: &[[f32; 4]; 4]) -> StaticCollider {
-    match shape {
-        LocalShape::Hull { vertices } => StaticCollider::Hull {
+/// Transforms one local shape into world space under its owning reference.
+fn place_shape(owner: FormId, shape: &LocalShape, world_matrix: &[[f32; 4]; 4]) -> StaticCollider {
+    let shape = match shape {
+        LocalShape::Hull { vertices } => ColliderShape::Hull {
             vertices: transform_vertices(vertices, world_matrix),
         },
-        LocalShape::Mesh { vertices, indices } => StaticCollider::Trimesh {
+        LocalShape::Mesh { vertices, indices } => ColliderShape::Trimesh {
             vertices: transform_vertices(vertices, world_matrix),
             indices: indices.clone(),
         },
-    }
+    };
+
+    StaticCollider { owner, shape }
 }
