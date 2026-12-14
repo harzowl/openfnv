@@ -20,9 +20,15 @@ impl RenderMaterial {
     /// Applies the NIF shader, alpha, depth and stencil flags, filling in defaults.
     #[must_use]
     pub fn from_nif(material: &Material) -> Self {
-        let shader = match &material.shader {
-            Some(shader) if shader.shader_type == 33 => ShaderModel::Unlit,
-            _ => ShaderModel::Lit,
+        let unlit = material.no_lighting.is_some()
+            || material
+                .shader
+                .as_ref()
+                .is_some_and(|shader| shader.shader_type == 33);
+        let shader = if unlit {
+            ShaderModel::Unlit
+        } else {
+            ShaderModel::Lit
         };
         let blend = match material.alpha {
             Some(alpha) if alpha.blending() => BlendMode::Blend {

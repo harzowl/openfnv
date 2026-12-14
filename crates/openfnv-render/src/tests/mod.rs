@@ -4,7 +4,7 @@ mod retail;
 mod transform;
 
 use openfnv_formats_nif::{
-    Alpha, GeometryData, Material, Mesh, Shader, Stencil, TextureSet, ZBuffer,
+    Alpha, GeometryData, Material, Mesh, NoLightingProperty, Shader, Stencil, TextureSet, ZBuffer,
 };
 
 use crate::{BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex};
@@ -63,6 +63,21 @@ fn selects_lit_and_unlit_models() {
 
     assert_eq!(lit.state.shader, ShaderModel::Lit);
     assert_eq!(unlit.state.shader, ShaderModel::Unlit);
+
+    let legacy = RenderMaterial::from_nif(&Material {
+        no_lighting: Some(NoLightingProperty {
+            property_flags: 0,
+            shader_type: 33,
+            shader_flags: 0,
+            shader_flags2: 0,
+            environment_scale: 0.0,
+            clamp_mode: 0,
+            texture: None,
+        }),
+        ..Material::default()
+    });
+
+    assert_eq!(legacy.state.shader, ShaderModel::Unlit);
 }
 
 #[test]
