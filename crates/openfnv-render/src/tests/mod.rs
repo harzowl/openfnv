@@ -9,6 +9,19 @@ use openfnv_formats_nif::{
 
 use crate::{BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex};
 
+#[test]
+fn sun_billboard_system_initializes_without_query_conflicts() {
+    use bevy::prelude::{App, Time, Update};
+
+    let mut app = App::new();
+
+    app.init_resource::<Time>();
+    app.init_resource::<crate::SessionHost>();
+    app.init_resource::<crate::sky_dome::SkyDomeState>();
+    app.add_systems(Update, crate::celestial::update_sun_billboards);
+    app.update();
+}
+
 fn geometry() -> GeometryData {
     GeometryData {
         positions: Vec::new(),
