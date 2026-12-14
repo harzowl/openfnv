@@ -6,10 +6,10 @@ use syn::{Expr, Ident, LitChar, LitStr, Type};
 
 mod meta;
 
-use meta::{help_text, option_lit, parser};
+use meta::{help_text, parser};
 
 use super::FieldPart;
-use crate::model::{DefaultValue, Field, FieldKind};
+use crate::model::{DefaultValue, Field, FieldKind, InGameAttr, UiFormat, UiKind, UiRange};
 
 /// Resolved leaf facts shared by every code generator for the field.
 pub(super) struct Leaf {
@@ -57,6 +57,18 @@ pub(super) struct Leaf {
 
     /// Value a bare flag resolves to, for example `--trace` meaning all.
     implicit: Option<Expr>,
+
+    /// In-game control kind override.
+    ui: Option<UiKind>,
+
+    /// Slider bounds override.
+    range: Option<UiRange>,
+
+    /// Slider value format override.
+    format: Option<UiFormat>,
+
+    /// In-game page placement override.
+    in_game: Option<InGameAttr>,
 }
 
 impl Leaf {
@@ -97,6 +109,10 @@ impl Leaf {
             default_text: default_text.clone(),
             value_enum: *value_enum,
             implicit: implicit.as_deref().cloned(),
+            ui: field.ui,
+            range: field.range,
+            format: field.format,
+            in_game: field.in_game.clone(),
         })
     }
 }
@@ -127,7 +143,7 @@ pub(super) fn leaf_part(field: &Field) -> syn::Result<FieldPart> {
         value: quote!(#ident),
         target,
         collect: TokenStream::new(),
-        meta: Some(leaf_meta(&leaf)),
+        meta: Some(meta::leaf_meta(&leaf)),
         section_meta: None,
     })
 }
@@ -365,62 +381,13 @@ fn resolved_value(leaf: &Leaf, value: &TokenStream) -> TokenStream {
     }
 }
 
-/// Builds the `FieldMeta` entry that the reference and uniqueness check read.
-fn leaf_meta(leaf: &Leaf) -> TokenStream {
-    let key = &leaf.key;
-    let docs = LitStr::new(&leaf.docs, leaf.ident.span());
-    let long = option_lit(leaf.long.as_deref(), leaf.ident.span());
-    let env = option_lit(leaf.env.as_deref(), leaf.ident.span());
-    let default = option_lit(leaf.default_text.as_deref(), leaf.ident.span());
-    let short = short_value(leaf.short);
-    let required = leaf.required;
-    let config = leaf.config;
-    let implicit = leaf.implicit.is_some();
-    let values = if leaf.value_enum {
-        let inner = &leaf.inner;
-        quote!(#inner::VALUES)
-    } else {
-        quote!(&[])
-    };
-
-    quote!(::openfnv_config::FieldMeta {
-        key: #key,
-        long: #long,
-        short: #short,
-        env: #env,
-        docs: #docs,
-        required: #required,
-        default: #default,
-        values: #values,
-        config: #config,
-        implicit: #implicit,
-    })
-}
-
-/// Makes the flag take zero or one value and default to `missing_value`'s text.
+/// Makes the flag take zero or one value and default to the expression's display text.
 fn implicit_arg(value: &Expr) -> TokenStream {
-    let missing = missing_value(value);
-
     quote! {
-        arg = arg.num_args(0..=1).default_missing_value(#missing);
+        arg = arg
+            .num_args(0..=1)
+            .default_missing_value((#value).to_string());
     }
-}
-
-/// Lowercases the variant, keeps a string literal and otherwise falls back to `all`.
-fn missing_value(value: &Expr) -> String {
-    if let Expr::Path(path) = value
-        && let Some(segment) = path.path.segments.last()
-    {
-        return segment.ident.to_string().to_lowercase();
-    }
-
-    if let Expr::Lit(lit) = value
-        && let syn::Lit::Str(text) = &lit.lit
-    {
-        return text.value();
-    }
-
-    "all".to_string()
 }
 
 /// Adds `.short(c)` to the clap argument when a short exists.

@@ -30,68 +30,16 @@ use std::path::{Path, PathBuf};
 use etcetera::BaseStrategy as _;
 use serde::de::DeserializeOwned;
 
+mod meta;
+
+pub use meta::{
+    FieldMeta, InGameOverride, InGameValue, SectionMeta, UiControl, UiFormat, UiRange, ValueMeta,
+};
+
 pub use clap;
 pub use openfnv_config_derive::{OpenFnvConfig, OpenFnvValueEnum};
 pub use serde;
 pub use toml;
-
-/// One accepted spelling and the help text shown for it in CLI help and the
-/// generated reference.
-#[derive(Debug, Clone, Copy)]
-pub struct ValueMeta {
-    /// Kebab-case spelling written in TOML and after `--set`.
-    pub name: &'static str,
-
-    /// Description from the variant's doc comment, shown in help and the reference.
-    pub help: &'static str,
-}
-
-/// One leaf in the flattened settings tree.
-#[derive(Debug, Clone, Copy)]
-pub struct FieldMeta {
-    /// Key within its section, for example `trace` in `diagnostics.trace`.
-    pub key: &'static str,
-
-    /// Long option without dashes, when the field opted into `cli`.
-    pub long: Option<&'static str>,
-
-    /// Short option, when the field opted into `cli` and `short`.
-    pub short: Option<char>,
-
-    /// Environment suffix without the root prefix, when the field opted into `env`.
-    pub env: Option<&'static str>,
-
-    /// Field documentation, shared by help and the generated reference.
-    pub docs: &'static str,
-
-    /// Whether the field has no default and must be supplied.
-    pub required: bool,
-
-    /// Human-readable default, when one exists.
-    pub default: Option<&'static str>,
-
-    /// Accepted values, when the field is a settings enum.
-    pub values: &'static [ValueMeta],
-
-    /// Whether the field belongs in TOML and `--set`.
-    pub config: bool,
-
-    /// Whether the dedicated flag may appear without a value.
-    pub implicit: bool,
-}
-
-/// One `[section]` in the generated reference and a prefix in every `--set` path.
-#[derive(Debug, Clone, Copy)]
-pub struct SectionMeta {
-    /// TOML section name and `--set` prefix.
-    pub key: &'static str,
-
-    /// Text rendered under the section heading in the generated reference.
-    pub docs: &'static str,
-
-    /// Leaf settings in declaration order.
-    pub fields: &'static [FieldMeta],
-}
 
 /// Why settings could not be loaded.
 #[derive(Debug, thiserror::Error)]
@@ -459,4 +407,4 @@ fn flatten_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
 
 mod markdown;
 
-pub use markdown::render_markdown;
+pub use markdown::{render_markdown, title_case};

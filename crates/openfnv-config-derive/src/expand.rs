@@ -6,8 +6,9 @@ use syn::{Ident, LitStr};
 
 mod leaf;
 mod root;
+mod runtime;
 
-use crate::model::{Field, FieldKind, Schema};
+use crate::model::{Field, FieldKind, InGameAttr, Schema, UiKind, UiRange};
 
 /// One field's generated pieces, assembled into a single impl by `expand`.
 struct FieldPart {
@@ -55,6 +56,8 @@ pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
     let collect = collect_targets(&parts);
     let collect_fields = collect_const_fields(&parts);
     let meta = field_meta(&parts);
+    let accessors = runtime::accessors(&schema);
+    let default = runtime::default_impl(&schema);
     let sections = parts.iter().filter_map(|part| part.section_meta.as_ref());
 
     let root = if schema.prefix.is_some() {
@@ -87,6 +90,10 @@ pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
             #collect_fields
         }
 
+        #accessors
+
+        #default
+
         #root
     })
 }
@@ -105,6 +112,15 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
     let key = ident.to_string();
     let section_path = format!("{key}.");
     let docs = LitStr::new(&field.docs.join("\n"), field.ident.span());
+    let in_game = match &field.in_game {
+        Some(InGameAttr::Page { label }) => {
+            let label = LitStr::new(label, field.ident.span());
+            quote!(Some(#label))
+        }
+        Some(InGameAttr::Hide) | None => quote!(None),
+    };
+    let ui = ui_tokens(field.ui);
+    let range = range_tokens(field.range, field.ident.span());
 
     FieldPart {
         file: quote!(#ident: Option<#section_file>),
@@ -134,6 +150,9 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
             key: #key,
             docs: #docs,
             fields: #section::FIELDS,
+            in_game: #in_game,
+            ui: #ui,
+            range: #range,
         })),
     }
 }
@@ -210,6 +229,48 @@ fn collect_const_fields(parts: &[FieldPart]) -> TokenStream {
             }
             #(#sections)*
         }
+    }
+}
+
+/// Builds an `Option<UiControl>` metadata expression.
+pub(super) fn ui_tokens(ui: Option<UiKind>) -> TokenStream {
+    match ui {
+        Some(UiKind::Toggle) => quote!(Some(::openfnv_config::UiControl::Toggle)),
+        Some(UiKind::Slider) => quote!(Some(::openfnv_config::UiControl::Slider)),
+        Some(UiKind::Options) => quote!(Some(::openfnv_config::UiControl::Options)),
+        None => quote!(None),
+    }
+}
+
+/// Builds an `Option<UiRange>` metadata expression.
+pub(super) fn range_tokens(range: Option<UiRange>, span: proc_macro2::Span) -> TokenStream {
+    match range {
+        Some(range) => {
+            let min = syn::LitFloat::new(&format!("{:?}", range.min), span);
+            let max = syn::LitFloat::new(&format!("{:?}", range.max), span);
+            let step = syn::LitFloat::new(&format!("{:?}", range.step), span);
+            quote!(Some(::openfnv_config::UiRange {
+                min: #min,
+                max: #max,
+                step: #step,
+            }))
+        }
+        None => quote!(None),
+    }
+}
+
+/// Builds an `Option<InGameOverride>` metadata expression.
+pub(super) fn field_in_game_tokens(
+    in_game: Option<&InGameAttr>,
+    span: proc_macro2::Span,
+) -> TokenStream {
+    match in_game {
+        Some(InGameAttr::Hide) => quote!(Some(::openfnv_config::InGameOverride::Hide)),
+        Some(InGameAttr::Page { label }) => {
+            let page = LitStr::new(label, span);
+            quote!(Some(::openfnv_config::InGameOverride::Page { page: #page }))
+        }
+        None => quote!(None),
     }
 }
 

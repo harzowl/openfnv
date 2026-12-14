@@ -3,7 +3,7 @@
 use syn::meta::ParseNestedMeta;
 use syn::{Attribute, Expr, ExprLit, Ident, Lit, LitStr, Meta, Token};
 
-use super::DefaultValue;
+use super::{DefaultValue, InGameAttr, UiFormat, UiKind};
 
 /// Field attributes as parsed, before they become a `FieldKind`.
 #[derive(Default)]
@@ -38,6 +38,24 @@ pub(crate) struct FieldConfig {
 
     /// Human-readable default for documentation.
     pub(crate) default_text: Option<String>,
+
+    /// In-game page link on a section or placement override on a leaf.
+    pub(crate) in_game: Option<InGameAttr>,
+
+    /// In-game control kind for this section default or leaf.
+    pub(crate) ui: Option<UiKind>,
+
+    /// Slider value format for this leaf.
+    pub(crate) format: Option<UiFormat>,
+
+    /// Slider minimum.
+    pub(crate) min: Option<f32>,
+
+    /// Slider maximum.
+    pub(crate) max: Option<f32>,
+
+    /// Slider step.
+    pub(crate) step: Option<f32>,
 }
 
 /// Dispatches one `#[config(...)]` entry and rejects unknown names.
@@ -94,11 +112,78 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
         };
     } else if meta.path.is_ident("default_text") {
         config.default_text = Some(meta.value()?.parse::<LitStr>()?.value());
+    } else if meta.path.is_ident("in_game") {
+        config.in_game = Some(parse_in_game(meta)?);
+    } else if meta.path.is_ident("ui") {
+        let value = meta.value()?.parse::<LitStr>()?.value();
+        config.ui = Some(match value.as_str() {
+            "toggle" => UiKind::Toggle,
+            "slider" => UiKind::Slider,
+            "options" => UiKind::Options,
+            _ => {
+                return Err(meta.error("ui must be one of: toggle, slider, options"));
+            }
+        });
+    } else if meta.path.is_ident("min") {
+        config.min = Some(parse_number(meta)?);
+    } else if meta.path.is_ident("max") {
+        config.max = Some(parse_number(meta)?);
+    } else if meta.path.is_ident("step") {
+        config.step = Some(parse_number(meta)?);
+    } else if meta.path.is_ident("format") {
+        let value = meta.value()?.parse::<LitStr>()?.value();
+        config.format = Some(match value.as_str() {
+            "number" => UiFormat::Number,
+            "clock" => UiFormat::Clock,
+            _ => return Err(meta.error("format must be one of: number, clock")),
+        });
     } else {
         return Ok(false);
     }
 
     Ok(true)
+}
+
+/// Parses a string page or explicit `false` hide value for `in_game`.
+fn parse_in_game(meta: &ParseNestedMeta<'_>) -> syn::Result<InGameAttr> {
+    let expr: syn::Expr = meta.value()?.parse()?;
+
+    match expr {
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(page),
+            ..
+        }) => Ok(InGameAttr::Page {
+            label: page.value(),
+        }),
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Bool(value),
+            ..
+        }) if !value.value() => Ok(InGameAttr::Hide),
+        _ => Err(meta.error("in_game expects a page name or false")),
+    }
+}
+
+/// Parses a float or integer literal, including a leading minus sign.
+fn parse_number(meta: &ParseNestedMeta<'_>) -> syn::Result<f32> {
+    fn value(expr: syn::Expr) -> Option<f32> {
+        match expr {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Float(number),
+                ..
+            }) => number.base10_parse::<f32>().ok(),
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(number),
+                ..
+            }) => number.base10_parse::<f32>().ok(),
+            syn::Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => {
+                value(*unary.expr).map(|number| -number)
+            }
+            _ => None,
+        }
+    }
+
+    let expr: syn::Expr = meta.value()?.parse()?;
+    value(expr).ok_or_else(|| meta.error("expected a number"))
 }
 
 /// Joins the doc lines and rejects empty, name-only or very short text, because

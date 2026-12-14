@@ -44,6 +44,11 @@ pub fn render_markdown(title: &str, prefix: &str, file: &str, sections: &[Sectio
         let _ = writeln!(out);
         let _ = writeln!(out, "{}", section.docs.trim());
 
+        if let Some(page) = section.in_game {
+            let _ = writeln!(out);
+            let _ = writeln!(out, "In-game page: `{page}`.");
+        }
+
         for field in section.fields {
             render_field(&mut out, section.key, field, prefix);
         }
@@ -76,6 +81,8 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
         let _ = writeln!(out, "- Default: {default}");
     }
 
+    render_in_game_meta(out, field);
+
     let _ = writeln!(out);
     let _ = writeln!(out, "{}", field.docs.trim());
 
@@ -88,6 +95,35 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
         for value in field.values {
             let _ = writeln!(out, "- `{}` — {}", value.name, value.help);
         }
+    }
+}
+
+/// Renders in-game control, range, format and override bullets.
+fn render_in_game_meta(out: &mut String, field: &FieldMeta) {
+    if let Some(ui) = field.ui {
+        let _ = writeln!(out, "- In-game control: `{}`", ui.as_str());
+    }
+
+    if let Some(range) = field.range {
+        let _ = writeln!(
+            out,
+            "- In-game range: {} to {} (step {})",
+            range.min, range.max, range.step
+        );
+    }
+
+    if let Some(format) = field.format {
+        let _ = writeln!(out, "- In-game format: `{}`", format.as_str());
+    }
+
+    match field.in_game {
+        Some(crate::InGameOverride::Hide) => {
+            let _ = writeln!(out, "- In-game: hidden");
+        }
+        Some(crate::InGameOverride::Page { page }) => {
+            let _ = writeln!(out, "- In-game page: `{page}`");
+        }
+        None => {}
     }
 }
 
@@ -108,10 +144,11 @@ fn heading(field: &FieldMeta, path: &str) -> String {
 }
 
 /// Converts `scene_build_budget` to `Scene Build Budget`.
-fn title_case(key: &str) -> String {
+#[must_use]
+pub fn title_case(key: &str) -> String {
     let mut out = String::new();
 
-    for (index, word) in key.split('_').enumerate() {
+    for (index, word) in key.split(['_', '-']).enumerate() {
         if index > 0 {
             out.push(' ');
         }

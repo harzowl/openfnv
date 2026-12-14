@@ -1,6 +1,7 @@
 //! Parse the settings schema.
 
 mod attrs;
+mod ui;
 
 pub(crate) use attrs::docs_for;
 use attrs::{FieldConfig, parse_field_attr};
@@ -8,6 +9,9 @@ use syn::meta::ParseNestedMeta;
 use syn::{
     Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, LitStr,
     PathArguments, Type,
+};
+pub(crate) use ui::{
+    InGameAttr, UiFormat, UiKind, UiRange, is_bool_type, is_numeric_type, validate_ui_type,
 };
 
 /// Validated derive input: root attributes plus fields in declaration order.
@@ -38,6 +42,18 @@ pub(crate) struct Field {
 
     /// `None` without `cli`; otherwise the explicit char or the name's first letter.
     pub(crate) short: Option<char>,
+
+    /// In-game placement override for this field.
+    pub(crate) in_game: Option<InGameAttr>,
+
+    /// In-game control type for this section or leaf.
+    pub(crate) ui: Option<UiKind>,
+
+    /// Slider bounds for this section or leaf.
+    pub(crate) range: Option<UiRange>,
+
+    /// Slider value format for this leaf.
+    pub(crate) format: Option<UiFormat>,
 
     /// Section or leaf, chosen by `#[config(section)]`.
     pub(crate) kind: FieldKind,
@@ -180,10 +196,16 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
     let kind = field_kind(&field.ty, &ident, &config)?;
     validate_kind(&field, &kind)?;
 
+    let range = validate_ui(&field, &config)?;
+
     Ok(Field {
         ident,
         docs,
         short,
+        in_game: config.in_game,
+        ui: config.ui,
+        range,
+        format: config.format,
         kind,
     })
 }
@@ -202,6 +224,56 @@ fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfi
     }
 
     Ok(config)
+}
+
+/// Validates in-game attributes and assembles slider bounds.
+fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiRange>> {
+    if config.section
+        && config
+            .in_game
+            .as_ref()
+            .is_some_and(|value| matches!(value, InGameAttr::Hide))
+    {
+        return Err(syn::Error::new_spanned(
+            field,
+            "sections use #[config(in_game = \"Page\")]; only fields can use in_game = false",
+        ));
+    }
+
+    validate_ui_type(field, config)?;
+
+    let has_range = config.min.is_some() || config.max.is_some() || config.step.is_some();
+
+    if has_range && config.ui != Some(UiKind::Slider) {
+        return Err(syn::Error::new_spanned(
+            field,
+            "min, max and step need #[config(ui = \"slider\")]",
+        ));
+    }
+
+    if config.ui == Some(UiKind::Slider) && !has_range {
+        return Err(syn::Error::new_spanned(
+            field,
+            "#[config(ui = \"slider\")] needs min, max and step",
+        ));
+    }
+
+    if !has_range {
+        return Ok(None);
+    }
+
+    let min = config.min.expect("checked all range attributes");
+    let max = config.max.expect("checked all range attributes");
+    let step = config.step.expect("checked all range attributes");
+
+    if min >= max || step <= 0.0 {
+        return Err(syn::Error::new_spanned(
+            field,
+            "slider range needs min < max and step > 0",
+        ));
+    }
+
+    Ok(Some(UiRange { min, max, step }))
 }
 
 /// Picks the short from the name and rejects reserved `c`/`h` or a short
