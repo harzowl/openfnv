@@ -18,6 +18,9 @@ use crate::scene_worker::{PreparedScene, SceneService};
 /// with a trace that shows the flush is not stalling the frame.
 const SPAWN_PER_FRAME: usize = 8;
 
+/// Meshes spawned per frame for the first scene, so startup is not blank.
+const INITIAL_SPAWN_PER_FRAME: usize = 64;
+
 /// Assets retired per frame.
 const RETIRE_PER_FRAME: usize = 4;
 
@@ -170,6 +173,11 @@ fn spawn_scene(
     mut images: ResMut<Assets<Image>>,
     mut stream: ResMut<SceneStream>,
 ) {
+    let budget = if stream.current.is_none() {
+        INITIAL_SPAWN_PER_FRAME
+    } else {
+        SPAWN_PER_FRAME
+    };
     let Some(spawning) = stream.spawning.as_mut() else {
         return;
     };
@@ -179,11 +187,36 @@ fn spawn_scene(
         apply_images(spawning, &mut images);
     }
 
-    for _ in 0..SPAWN_PER_FRAME {
+    spawn_prepared_meshes(&mut commands, spawning, &mut meshes, &mut materials, budget);
+
+    let finished = spawning.scene.meshes.is_empty();
+
+    if finished {
+        let Some(done) = stream.spawning.take() else {
+            return;
+        };
+        commands
+            .entity(done.handles.root)
+            .insert(Visibility::Visible);
+
+        if let Some(old) = stream.current.replace(done.handles) {
+            retire(&mut commands, old, &mut stream.retiring);
+        }
+    }
+}
+
+/// Spawns up to `budget` prepared meshes under the scene root.
+fn spawn_prepared_meshes(
+    commands: &mut Commands,
+    spawning: &mut Spawning,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    budget: usize,
+) {
+    for _ in 0..budget {
         let Some(prepared) = spawning.scene.meshes.pop_front() else {
             break;
         };
-
         let mesh = meshes.add(prepared.mesh);
         let mut material = prepared.material;
         material.base_color_texture = prepared
@@ -202,22 +235,6 @@ fn spawn_scene(
         spawning.handles.entities.push(entity);
         spawning.handles.meshes.push(mesh);
         spawning.handles.materials.push(material);
-    }
-
-    let finished = spawning.scene.meshes.is_empty();
-
-    if finished {
-        let Some(done) = stream.spawning.take() else {
-            return;
-        };
-
-        commands
-            .entity(done.handles.root)
-            .insert(Visibility::Visible);
-
-        if let Some(old) = stream.current.replace(done.handles) {
-            retire(&mut commands, old, &mut stream.retiring);
-        }
     }
 }
 
