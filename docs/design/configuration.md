@@ -42,6 +42,13 @@ The default surface is TOML plus `--set`. A field opts into more:
   setting name shown in the generated reference; it does not change parsing or
   precedence.
 
+A `default = ...` expression supplies the readable default text for boolean,
+integer, float, string and char literals and for `value_enum` variant paths such
+as `default = Antialiasing::Off`, shown as `off`. Bare `default` infers `false`
+or `0` for primitive booleans and numbers. Use `default_text = "..."` only when
+the default is computed, comes from a runtime helper or needs prose, such as
+`default_text = "platform data directory"`.
+
 `cli` and `env` together give a setting all three surfaces. A config-only setting
 has no flag and no environment variable; `--set` is its command-line form. This is
 for tuning values that should not become part of the public flag surface.
@@ -72,17 +79,16 @@ Field-level `in_game` overrides refine the section link:
 pub graphics: Graphics,
 
 /// Multisample anti-aliasing mode.
-#[config(value_enum, default, default_text = "msaa4", ui = "options")]
+#[config(value_enum, default = Antialiasing::Off, ui = "options")]
 pub antialiasing: Antialiasing,
 
 /// Internal counter hidden from in-game settings.
-#[config(default = 0, default_text = "0", in_game = false)]
+#[config(default = 0, in_game = false)]
 pub capture_counter: u32,
 
 /// Slider override with explicit bounds.
 #[config(
     default = 0.5,
-    default_text = "0.5",
     ui = "slider",
     min = 0.0,
     max = 1.0,
@@ -147,8 +153,8 @@ reports its dotted path, for example `paths.game_data_dir`.
 - Missing required setting: name the dotted path.
 - Duplicate long name, environment alias or short option: fail the build.
 - Missing, name-only or duplicate doc description: fail the build.
-- Default without `default_text`: fail the build, because the generated reference
-  would otherwise have no readable default.
+- Default with no inferable text and no explicit `default_text`: fail the build,
+  because the generated reference would otherwise have no readable default.
 
 ## Generated reference
 
@@ -172,7 +178,8 @@ hand-written page. Link to `docs/configuration.md` instead. That is the rule in
 ## Adding a setting
 
 1. Add the field to the schema in `crates/openfnv-settings/src/lib.rs`.
-2. Give it a real doc description. If it has a default, add `default_text`.
+2. Give it a real doc description. Literal and enum-path defaults infer their
+   text automatically; add `default_text` only for computed defaults or prose.
 3. Add `cli` or `env` only when it should have those surfaces.
 4. Add its semantic effect where the consumer reads the settings resource; do not
    hand-wire startup, runtime resources or in-game controls.
