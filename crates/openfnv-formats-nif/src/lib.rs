@@ -19,6 +19,7 @@ mod refs;
 mod scene;
 mod scene_data;
 mod shape;
+mod sky;
 
 #[cfg(test)]
 mod tests;
@@ -33,3 +34,4 @@ pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;
 pub use scene_data::{Material, Mesh, Scene};
 pub use shape::Shape;
+pub use sky::SkyShader;

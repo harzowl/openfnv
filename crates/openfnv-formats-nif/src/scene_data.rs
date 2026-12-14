@@ -57,6 +57,9 @@ pub struct Material {
 
     /// Specular state from `NiSpecularProperty`, when present.
     pub specular: Option<Specular>,
+
+    /// Sky shader property for atmosphere, cloud and star models.
+    pub sky: Option<crate::sky::SkyShader>,
 }
 
 /// A flattened NIF scene.
@@ -225,6 +228,10 @@ impl Nif {
 
             if let Some(value) = self.parse_material_property(block)? {
                 material.material = Some(value);
+            }
+
+            if let Some(value) = self.parse_sky_shader(block)? {
+                material.sky = Some(value);
             }
 
             if let Some(property) = self.parse_property(block)? {

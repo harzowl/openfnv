@@ -67,21 +67,68 @@ pub struct TextureSet {
     pub paths: Vec<String>,
 }
 
+/// Shader fields shared by Bethesda shader-property blocks.
+pub(crate) struct ShaderHeader {
+    /// Property flags that precede the shader fields.
+    pub(crate) property_flags: u16,
+
+    /// Raw shader-type code.
+    pub(crate) shader_type: u32,
+
+    /// First shader flag word.
+    pub(crate) shader_flags: u32,
+
+    /// Second shader flag word.
+    pub(crate) shader_flags2: u32,
+
+    /// Scale applied to environment-map coordinates.
+    pub(crate) environment_scale: f32,
+}
+
+/// Opens a shader block of the expected type and reads its shared header.
+pub(crate) fn read_shader_block<'a>(
+    nif: &'a Nif,
+    block: Block,
+    expected: &str,
+) -> Result<Option<(Cursor<'a>, ShaderHeader)>> {
+    if nif.block_type(block) != Some(expected) {
+        return Ok(None);
+    }
+
+    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let header = read_shader_header(&mut cursor, nif)?;
+
+    Ok(Some((cursor, header)))
+}
+
+/// Reads the object prefix and the shader fields common to NIF shader blocks.
+pub(crate) fn read_shader_header(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<ShaderHeader> {
+    read_object_net(cursor, nif)?;
+
+    let property_flags = cursor.u16()?;
+    let shader_type = cursor.u32()?;
+    let shader_flags = cursor.u32()?;
+    let shader_flags2 = cursor.u32()?;
+    let environment_scale = cursor.f32()?;
+
+    Ok(ShaderHeader {
+        property_flags,
+        shader_type,
+        shader_flags,
+        shader_flags2,
+        environment_scale,
+    })
+}
+
 impl Nif {
     /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
     pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
-        if self.block_type(block) != Some("BSShaderPPLightingProperty") {
+        let Some((mut cursor, header)) =
+            read_shader_block(self, block, "BSShaderPPLightingProperty")?
+        else {
             return Ok(None);
-        }
+        };
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
-        read_object_net(&mut cursor, self)?;
-
-        let property_flags = cursor.u16()?;
-        let shader_type = cursor.u32()?;
-        let shader_flags = cursor.u32()?;
-        let shader_flags2 = cursor.u32()?;
-        let environment_scale = cursor.f32()?;
         let clamp_mode = cursor.u32()?;
         let texture_set = optional_ref(&mut cursor, self)?;
         let refraction_strength = cursor.f32()?;
@@ -90,11 +137,11 @@ impl Nif {
         let parallax_scale = cursor.f32()?;
 
         Ok(Some(Shader {
-            property_flags,
-            shader_type,
-            shader_flags,
-            shader_flags2,
-            environment_scale,
+            property_flags: header.property_flags,
+            shader_type: header.shader_type,
+            shader_flags: header.shader_flags,
+            shader_flags2: header.shader_flags2,
+            environment_scale: header.environment_scale,
             clamp_mode,
             texture_set,
             refraction_strength,

@@ -20,6 +20,35 @@ fn parses_a_shader() {
     assert_eq!(shader.parallax_max_passes, 4.0);
 }
 
+fn sky_shader_body() -> Vec<u8> {
+    let mut body = Vec::new();
+
+    shader_prefix(&mut body, 1.5);
+    push_u32(&mut body, 3);
+    push_u32_string(&mut body, b"textures\\sky\\clouds.dds\0");
+    push_u32(&mut body, 3);
+
+    body
+}
+
+#[test]
+fn parses_a_sky_shader_property() {
+    let nif = one_block(b"SkyShaderProperty\0", &sky_shader_body());
+    let sky = nif
+        .parse_sky_shader(nif.blocks()[0])
+        .expect("parse")
+        .expect("sky shader");
+
+    assert_eq!(sky.property_flags, 1);
+    assert_eq!(sky.shader_type, 1);
+    assert_eq!(sky.shader_flags, 0x100);
+    assert_eq!(sky.shader_flags2, 0x0001_8200);
+    assert_eq!(sky.environment_scale, 1.5);
+    assert_eq!(sky.sky_type, 3);
+    assert_eq!(sky.texture, "textures\\sky\\clouds.dds");
+    assert_eq!(sky.kind, 3);
+}
+
 #[test]
 fn parses_a_material_property() {
     let nif = one_block(b"NiMaterialProperty\0", &material_body());
