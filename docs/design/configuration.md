@@ -2,7 +2,7 @@
 
 OpenFNV has one schema for its own engine settings. Game settings are separate:
 during parity they come from the retail INI files under [ADR 0008](../adr/0008-parity-ini-configuration.md).
-The schema here covers paths and diagnostics, not Fallout gameplay options.
+The schema here covers paths, diagnostics and graphics, not Fallout gameplay options.
 
 The current sections, flags, environment aliases, TOML keys and defaults live in
 the generated [configuration reference](../configuration.md). This page explains
@@ -46,6 +46,63 @@ for tuning values that should not become part of the public flag surface.
 The field name is the only name. A long option is kebab-case, an environment
 suffix is upper-snake, a TOML key is the field name and a `--set` path is
 `section.field`.
+
+## In-game settings links
+
+A section can link its fields into an in-game settings page with
+`#[config(section, in_game = "Graphics")]`. Each linked field declares its UI
+element with `ui = "toggle"`, `ui = "options"` or `ui = "slider"`; slider fields
+also declare `min`, `max` and `step`, and may declare `format = "clock"` for
+`hh:mm` display. A section can set the default `ui` (and slider range), and each
+field can override it.
+
+Field-level `in_game` overrides refine the section link:
+
+- omitted: inherit the section's page;
+- `in_game = false`: hide the field even when its section is linked;
+- `in_game = "Display"`: move the field to another page;
+- `in_game = "Graphics"`: link a field from a section with no default page.
+
+```rust
+/// Graphics options matching the retail display settings.
+#[config(section, in_game = "Graphics", ui = "toggle")]
+pub graphics: Graphics,
+
+/// Multisample anti-aliasing mode.
+#[config(value_enum, default, default_text = "msaa4", ui = "options")]
+pub antialiasing: Antialiasing,
+
+/// Internal counter hidden from in-game settings.
+#[config(default = 0, default_text = "0", in_game = false)]
+pub capture_counter: u32,
+
+/// Slider override with explicit bounds.
+#[config(
+    default = 0.5,
+    default_text = "0.5",
+    ui = "slider",
+    min = 0.0,
+    max = 1.0,
+    step = 0.05
+)]
+pub brightness: f32,
+```
+
+The resolved in-game pages are generated from the same schema metadata, so
+moving or hiding a field never needs a separate UI list.
+
+Value labels live on the enum variant with `#[value(label = "2x")]` and become
+part of `FieldMeta.values`; `OpenFnvValueEnum` also generates `Display` and
+`FromStr` from the same variant list. UI code reads the label metadata and
+parses through the enum instead of building its own spelling table.
+
+The config derive also generates `Default` from the declared config defaults and
+schema-path accessors (`in_game_value`/`set_in_game_value`) for linked boolean
+and value-enum fields. App startup moves the loaded `Settings` into a runtime
+resource without naming its fields, and in-game controls store only the section
+and field keys. Removing a field removes its config surface, metadata, default
+and runtime accessors together; only the consumer's semantic effect code reads
+the field itself.
 
 ## Precedence and conflicts
 
@@ -113,8 +170,10 @@ hand-written page. Link to `docs/configuration.md` instead. That is the rule in
 
 1. Add the field to the schema in `crates/openfnv-settings/src/lib.rs`.
 2. Give it a real doc description. If it has a default, add `default_text`.
-3. Add `cli` or `env` only when the setting should have those surfaces.
-4. Regenerate the reference and run the checks:
+3. Add `cli` or `env` only when it should have those surfaces.
+4. Add its semantic effect where the consumer reads the settings resource; do not
+   hand-wire startup, runtime resources or in-game controls.
+5. Regenerate the reference and run the checks:
 
 ```sh
 cargo run -p xtask -- config-doc
