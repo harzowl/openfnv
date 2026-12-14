@@ -203,3 +203,67 @@ fn parses_the_atmosphere_and_cloud_sky_models() {
             .ends_with("cloudcloudy.dds")
     );
 }
+
+#[test]
+fn ignores_the_root_fade_rotation_on_a_room_tile() {
+    let Some(nif) = retail_nif(r"meshes\dungeons\NV_Goodsprings\NVGSRmWallExSm.NIF") else {
+        return;
+    };
+    let root = nif
+        .parse_node(nif.blocks()[nif.roots()[0]])
+        .expect("parse root")
+        .expect("root node");
+    let scene = nif.build_scene().expect("scene");
+
+    assert!(
+        root.object.rotation[0][1].abs() > 0.9,
+        "tile root is rotated"
+    );
+    assert!(!scene.meshes.is_empty());
+
+    for mesh in &scene.meshes {
+        assert!(mesh.world[0][0] > 0.999, "tile mesh is rotated");
+        assert!(mesh.world[0][1].abs() < 1e-5, "tile mesh is rotated");
+        assert!(mesh.world[1][1] > 0.999, "tile mesh is rotated");
+        assert!(mesh.world[2][2] > 0.999, "tile mesh is rotated");
+    }
+}
+
+fn axis_span(mesh: &crate::Mesh, axis: usize) -> f32 {
+    let world = mesh.world;
+    let mut min = f32::INFINITY;
+    let mut max = f32::NEG_INFINITY;
+
+    for p in &mesh.geometry.positions {
+        let value =
+            world[axis][0] * p[0] + world[axis][1] * p[1] + world[axis][2] * p[2] + world[axis][3];
+        min = min.min(value);
+        max = max.max(value);
+    }
+
+    max - min
+}
+
+#[test]
+fn keeps_ceiling_fan_blades_horizontal() {
+    let Some(nif) = retail_nif(r"meshes\clutter\nv_fan.nif") else {
+        return;
+    };
+    let scene = nif.build_scene().expect("scene");
+    let blades = scene
+        .meshes
+        .iter()
+        .find(|mesh| {
+            mesh.name
+                .as_deref()
+                .is_some_and(|name| name.starts_with("FanBlades"))
+        })
+        .expect("fan blades mesh");
+    let (x, y, z) = (
+        axis_span(blades, 0),
+        axis_span(blades, 1),
+        axis_span(blades, 2),
+    );
+
+    assert!(z < x * 0.5 && z < y * 0.5, "blade spans x {x} y {y} z {z}");
+}
