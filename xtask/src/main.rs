@@ -12,6 +12,7 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
+mod config_doc;
 mod docs;
 mod spacing;
 
@@ -31,22 +32,41 @@ const DUPLICATE_RUN: usize = 40;
 const MIN_IDENTIFIERS: usize = 8;
 
 fn main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+
+    match args.first().map(String::as_str) {
+        None | Some("check") => check(),
+        Some("config-doc") => config_doc::run(args.get(1).map(String::as_str)),
+        Some(command) => {
+            eprintln!("unknown command '{command}'");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+/// Runs the source and generated-documentation checks.
+fn check() -> std::process::ExitCode {
     let mut check = Check::default();
 
     for root in ["apps", "crates", "xtask"] {
         check.walk(Path::new(root));
     }
 
-    if check.failures.is_empty() {
-        println!("xtask check: ok");
-        return std::process::ExitCode::SUCCESS;
+    if !check.failures.is_empty() {
+        for failure in &check.failures {
+            eprintln!("{failure}");
+        }
+
+        return std::process::ExitCode::FAILURE;
     }
 
-    for failure in &check.failures {
-        eprintln!("{failure}");
+    if let Err(error) = config_doc::check() {
+        eprintln!("{error}");
+        return std::process::ExitCode::FAILURE;
     }
 
-    std::process::ExitCode::FAILURE
+    println!("xtask check: ok");
+    std::process::ExitCode::SUCCESS
 }
 
 /// Accumulated failures and duplicate windows for one repository scan.
