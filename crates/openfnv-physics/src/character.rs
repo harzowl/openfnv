@@ -1,6 +1,6 @@
 //! A kinematic capsule on Rapier's move-and-slide controller.
 
-use rapier3d::control::{CharacterLength, KinematicCharacterController};
+use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::prelude::*;
 
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
@@ -103,6 +103,12 @@ impl PhysicsWorld {
         let controller = KinematicCharacterController {
             offset: CharacterLength::Absolute(1.0),
             snap_to_ground: None,
+            // TODO(#134): read the step height from actor settings.
+            autostep: Some(CharacterAutostep {
+                max_height: CharacterLength::Absolute(32.0),
+                min_width: CharacterLength::Absolute(8.0),
+                include_dynamic_bodies: false,
+            }),
             ..KinematicCharacterController::default()
         };
 

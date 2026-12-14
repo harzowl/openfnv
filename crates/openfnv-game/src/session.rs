@@ -26,9 +26,6 @@ pub const DEFAULT_TIME_SCALE: f32 = 30.0;
 // TODO(#216): read fActivatePickLength and fActivatePickSphereRadius.
 const ACTIVATE_RANGE: f32 = 160.0;
 
-/// Distance to step into the destination after a load door.
-const TELEPORT_STEP: f32 = 48.0;
-
 /// Downward acceleration in world units per second squared.
 const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
 
@@ -231,11 +228,9 @@ impl Session {
         else {
             return false;
         };
-        let yaw = wrap_angle(teleport.transform.rotation.yaw + PI);
-        let forward = [-yaw.sin(), yaw.cos()];
         let position = [
-            teleport.transform.position.x + forward[0] * TELEPORT_STEP,
-            teleport.transform.position.y + forward[1] * TELEPORT_STEP,
+            teleport.transform.position.x,
+            teleport.transform.position.y,
             teleport.transform.position.z + 64.0,
         ];
 
@@ -244,10 +239,7 @@ impl Session {
         self.cell = cell;
         self.cell_id = form.id();
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
-        self.rotation = Rotation {
-            yaw,
-            ..teleport.transform.rotation
-        };
+        self.rotation = teleport.transform.rotation;
 
         true
     }
