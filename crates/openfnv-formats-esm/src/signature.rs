@@ -71,6 +71,9 @@ impl RecordFlags {
     /// Deleted-record flag.
     const DELETED: u32 = 0x0000_0020;
 
+    /// Initially-disabled flag on a reference record.
+    const INITIALLY_DISABLED: u32 = 0x0000_0800;
+
     /// Compressed-record flag.
     const COMPRESSED: u32 = 0x0004_0000;
 
@@ -110,5 +113,12 @@ impl RecordFlags {
     #[must_use]
     pub const fn is_deleted(self) -> bool {
         self.raw & Self::DELETED != 0
+    }
+
+    /// Tests `0x0000_0800`; on a reference this marks it disabled when its
+    /// cell loads, unless an enable-state parent overrides it.
+    #[must_use]
+    pub const fn is_initially_disabled(self) -> bool {
+        self.raw & Self::INITIALLY_DISABLED != 0
     }
 }
