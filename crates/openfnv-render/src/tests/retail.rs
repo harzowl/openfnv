@@ -55,6 +55,44 @@ fn builds_the_goodsprings_scene_when_available() {
 }
 
 #[test]
+fn builds_colliders_for_the_saloon_door() {
+    let Some((world, assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let Some(form) = world.form(openfnv_core::FormId::from_raw(0x0010_aedc)) else {
+        return;
+    };
+    let Some(reference) = world.reference_by_form(form) else {
+        return;
+    };
+    let Some(reference) = world.reference(reference) else {
+        return;
+    };
+    let mut cache = crate::ColliderCache::default();
+    let colliders =
+        crate::collision::colliders_for_reference(&world, reference, &assets, &mut cache);
+
+    assert!(!colliders.is_empty(), "door has no collision");
+
+    let origin = reference.data().transform.position;
+    let near = colliders.iter().any(|collider| {
+        let vertices = match collider {
+            crate::StaticCollider::Hull { vertices }
+            | crate::StaticCollider::Trimesh { vertices, .. } => vertices,
+        };
+
+        vertices.iter().any(|vertex| {
+            (vertex[0] - origin.x).powi(2)
+                + (vertex[1] - origin.y).powi(2)
+                + (vertex[2] - origin.z).powi(2)
+                < 200.0f32.powi(2)
+        })
+    });
+
+    assert!(near, "door collider is not at the door");
+}
+
+#[test]
 fn builds_static_colliders_for_goodsprings() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
