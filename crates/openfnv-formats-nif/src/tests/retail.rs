@@ -161,3 +161,45 @@ fn parses_the_fence_packed_trimesh() {
         !vertices.is_empty() && !triangles.is_empty()
     }));
 }
+
+#[test]
+fn parses_the_atmosphere_and_cloud_sky_models() {
+    let Some(atmosphere) = retail_nif(r"meshes\sky\atmosphere.nif") else {
+        return;
+    };
+    let scene = atmosphere.build_scene().expect("atmosphere scene");
+
+    assert_eq!(scene.meshes.len(), 1);
+    assert_eq!(scene.meshes[0].geometry.positions.len(), 389);
+    assert_eq!(scene.meshes[0].geometry.colors.len(), 389);
+
+    let sky = scene.meshes[0]
+        .material
+        .sky
+        .as_ref()
+        .expect("atmosphere sky shader");
+
+    assert_eq!(sky.kind, 2);
+    assert!(sky.texture.is_empty());
+
+    let Some(clouds) = retail_nif(r"meshes\sky\clouds.nif") else {
+        return;
+    };
+    let scene = clouds.build_scene().expect("cloud scene");
+
+    assert_eq!(scene.meshes.len(), 4);
+
+    for mesh in &scene.meshes {
+        assert_eq!(mesh.material.sky.as_ref().map(|sky| sky.kind), Some(3));
+    }
+
+    assert!(
+        scene.meshes[0]
+            .material
+            .sky
+            .as_ref()
+            .expect("cloud dome")
+            .texture
+            .ends_with("cloudcloudy.dds")
+    );
+}
