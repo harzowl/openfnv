@@ -277,3 +277,43 @@ fn resolves_the_wasteland_weather() {
     assert_eq!(clear.horizon.day().to_array(), [221, 233, 236, 0]);
     assert_eq!(clear.fog.day().to_array(), [150, 168, 190, 0]);
 }
+
+#[test]
+fn resolves_goodsprings_weather_image_space_modifiers() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+    let weather_form = world
+        .forms()
+        .filter(|(_, form)| form.kind() == RecordKind::Weather)
+        .find(|(handle, _)| {
+            world
+                .weather_data(*handle)
+                .and_then(|weather| weather.editor_id.as_deref())
+                == Some("NVWastelandGS")
+        })
+        .map(|(handle, _)| handle)
+        .expect("NVWastelandGS");
+    let weather = world.weather_data(weather_form).expect("weather");
+    let names: Vec<_> = weather
+        .image_space_modifiers
+        .iter()
+        .map(|slot| {
+            slot.and_then(|id| world.form(id))
+                .and_then(|form| world.image_space_modifier_data(form))
+                .and_then(|modifier| modifier.editor_id.as_deref())
+        })
+        .collect();
+
+    assert_eq!(
+        names,
+        [
+            Some("NVWastelandSunriseIS"),
+            Some("NVWastelandIS"),
+            Some("NVWastelandSunsetIS"),
+            Some("NVWastelandNightIS"),
+            Some("NVWastelandIS"),
+            None,
+        ]
+    );
+}

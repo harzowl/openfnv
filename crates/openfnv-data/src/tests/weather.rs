@@ -163,3 +163,72 @@ fn decodes_an_integer_game_setting() {
     assert_eq!(setting.editor_id.as_deref(), Some("iActivatePickLength"));
     assert_eq!(setting.int(), Some(150));
 }
+
+#[test]
+fn decodes_weather_image_space_slots() {
+    let weather = Weather::decode(fields([
+        (b"\0IAD", &0x800u32.to_le_bytes()),
+        (b"\x01IAD", &0x801u32.to_le_bytes()),
+        (b"\x02IAD", &0x802u32.to_le_bytes()),
+        (b"\x03IAD", &0x803u32.to_le_bytes()),
+        (b"\x04IAD", &0x804u32.to_le_bytes()),
+        (b"MNAM", &0x805u32.to_le_bytes()),
+    ]))
+    .expect("weather");
+
+    assert_eq!(
+        weather.image_space_modifiers[0].map(|id| id.raw()),
+        Some(0x800)
+    );
+    assert_eq!(
+        weather.image_space_modifiers[1].map(|id| id.raw()),
+        Some(0x805)
+    );
+    assert_eq!(
+        weather.image_space_modifiers[2].map(|id| id.raw()),
+        Some(0x802)
+    );
+    assert_eq!(
+        weather.image_space_modifiers[3].map(|id| id.raw()),
+        Some(0x803)
+    );
+    assert_eq!(
+        weather.image_space_modifiers[4].map(|id| id.raw()),
+        Some(0x804)
+    );
+    assert_eq!(weather.image_space_modifiers[5], None);
+}
+
+#[test]
+fn decodes_image_space_modifier_colour_keys() {
+    let mut data = vec![0u8; 244];
+    data[4..8].copy_from_slice(&2.0f32.to_le_bytes());
+
+    let mut keys = Vec::new();
+
+    for (time, red, green, blue, alpha) in
+        [(0.0f32, 1.0, 0.5, 0.25, 0.5), (1.0, 1.0, 1.0, 1.0, 0.0)]
+    {
+        for value in [time, red, green, blue, alpha] {
+            keys.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    let modifier = crate::ImageSpaceModifier::decode(fields([
+        (b"EDID", b"WeatherIS\0"),
+        (b"DNAM", &data),
+        (b"TNAM", &keys),
+        (b"NAM3", &keys),
+    ]))
+    .expect("modifier");
+
+    assert_eq!(modifier.editor_id.as_deref(), Some("WeatherIS"));
+    assert_eq!(modifier.duration, 2.0);
+    assert!(!modifier.override_time);
+    assert_eq!(modifier.tint_at(0.0), [1.0, 0.5, 0.25, 0.5]);
+
+    let middle = modifier.tint_at(0.5);
+    assert!((middle[1] - 0.75).abs() < 1e-6);
+    assert!((middle[3] - 0.25).abs() < 1e-6);
+    assert_eq!(modifier.fade_at(2.0), [1.0, 1.0, 1.0, 0.0]);
+}

@@ -29,6 +29,9 @@ pub enum RecordKind {
     /// `GMST`; engine defaults and named game settings.
     GameSetting,
 
+    /// `IMAD`; full-screen tint and fade colour keys attached to weather slots.
+    ImageSpaceModifier,
+
     /// `WRLD`; the space that exterior cells belong to.
     Worldspace,
 
@@ -64,6 +67,7 @@ impl RecordKind {
             REGN => Some(Self::Region),
             GLOB => Some(Self::Global),
             GMST => Some(Self::GameSetting),
+            IMAD => Some(Self::ImageSpaceModifier),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -86,6 +90,7 @@ impl RecordKind {
             Self::Region => Some(REGN),
             Self::Global => Some(GLOB),
             Self::GameSetting => Some(GMST),
+            Self::ImageSpaceModifier => Some(IMAD),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
@@ -127,6 +132,9 @@ const GLOB: Signature = Signature::new(*b"GLOB");
 /// The game-setting record signature.
 const GMST: Signature = Signature::new(*b"GMST");
 
+/// The image-space modifier record signature.
+const IMAD: Signature = Signature::new(*b"IMAD");
+
 /// Signature used to match `CELL` records.
 const CELL: Signature = Signature::new(*b"CELL");
 
@@ -165,6 +173,12 @@ pub(crate) const RDAT: Signature = Signature::new(*b"RDAT");
 
 /// Region weather list.
 pub(crate) const RDWT: Signature = Signature::new(*b"RDWT");
+
+/// Legacy weather image-space modifier slot for the day slot.
+pub(crate) const MNAM: Signature = Signature::new(*b"MNAM");
+
+/// Fade colour keys in an image-space modifier.
+pub(crate) const NAM3: Signature = Signature::new(*b"NAM3");
 
 /// The exterior cell grid subrecord.
 pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
