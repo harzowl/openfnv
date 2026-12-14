@@ -10,6 +10,7 @@ use openfnv_assets::AssetSource;
 use openfnv_data::Rotation;
 
 use crate::SessionHost;
+use crate::celestial::update_sun_billboards;
 use crate::scene_assets::to_bevy;
 use crate::sky::{Sky, SkyLook};
 use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
@@ -64,7 +65,7 @@ impl GameAssets {
 
 /// The first-person camera.
 #[derive(Component)]
-struct PlayerCamera;
+pub(crate) struct PlayerCamera;
 
 /// Installs the scene worker and the per-frame camera, weather and sky updates.
 pub struct OpenFnvRenderPlugin;
@@ -78,7 +79,13 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_systems(Startup, (spawn_camera, spawn_light, spawn_sky_dome))
             .add_systems(
                 PostUpdate,
-                (update_camera, update_weather, update_sky_dome).chain(),
+                (
+                    update_camera,
+                    update_weather,
+                    update_sky_dome,
+                    update_sun_billboards,
+                )
+                    .chain(),
             );
     }
 }

@@ -13,6 +13,7 @@ use openfnv_formats_nif::Scene;
 
 use crate::SessionHost;
 use crate::Vertex;
+use crate::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
 use crate::render::{GameAssets, active_look, linear_color};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
 use crate::sky::{Sky, SkyLook};
@@ -24,7 +25,7 @@ use crate::world_scene::load_scene;
 /// fraction of its radius. The dome is depth-tested against opaque terrain, so
 /// it must sit well beyond the loaded cells at every elevation, not just at the
 /// horizon.
-const SKY_RADIUS: f32 = 100_000.0;
+pub(crate) const SKY_RADIUS: f32 = 100_000.0;
 
 /// Atmosphere model path inside the mesh archive.
 const ATMOSPHERE_MODEL: &str = "Sky\\Atmosphere.nif";
@@ -72,7 +73,10 @@ pub(crate) struct SkyDomeState {
     source: Option<Arc<AssetSource>>,
 
     /// Palette and weather inputs the current materials were built from.
-    last: Option<SkyLook>,
+    pub(crate) last: Option<SkyLook>,
+
+    /// Sun disc and glare billboards, when spawned.
+    pub(crate) sun: Option<SunBillboards>,
 }
 
 /// One atmosphere mesh and the vertex masks it was built from.
@@ -96,7 +100,7 @@ struct CloudDome {
     scroll: f32,
 }
 
-/// Spawns the retail atmosphere and cloud models under one camera-relative root.
+/// Spawns the retail atmosphere, clouds and sun under one camera-relative root.
 pub(crate) fn spawn_sky_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -111,8 +115,33 @@ pub(crate) fn spawn_sky_dome(
         return;
     };
     dome.source = Some(assets.source.clone());
+    dome.sun = Some(spawn_sun_billboards(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        root,
+    ));
 
-    let Some(atmosphere) = load_scene(&assets.source, ATMOSPHERE_MODEL) else {
+    spawn_sky_models(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        &assets.source,
+        root,
+        &mut dome,
+    );
+}
+
+/// Spawns the atmosphere and cloud models and records the shared sky scale.
+fn spawn_sky_models(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    source: &AssetSource,
+    root: Entity,
+    dome: &mut SkyDomeState,
+) {
+    let Some(atmosphere) = load_scene(source, ATMOSPHERE_MODEL) else {
         tracing::warn!(model = ATMOSPHERE_MODEL, "atmosphere model missing");
         return;
     };
@@ -124,27 +153,13 @@ pub(crate) fn spawn_sky_dome(
     }
 
     let scale = SKY_RADIUS / radius;
-    dome.atmosphere = spawn_atmosphere(
-        &mut commands,
-        &mut meshes,
-        &mut materials,
-        &atmosphere,
-        scale,
-        root,
-    );
+    dome.atmosphere = spawn_atmosphere(commands, meshes, materials, &atmosphere, scale, root);
 
-    let Some(clouds) = load_scene(&assets.source, CLOUDS_MODEL) else {
+    let Some(clouds) = load_scene(source, CLOUDS_MODEL) else {
         tracing::warn!(model = CLOUDS_MODEL, "cloud model missing");
         return;
     };
-    dome.clouds = spawn_clouds(
-        &clouds,
-        &mut commands,
-        &mut meshes,
-        &mut materials,
-        scale,
-        root,
-    );
+    dome.clouds = spawn_clouds(&clouds, commands, meshes, materials, scale, root);
 
     tracing::info!(
         clouds = dome.clouds.len(),
@@ -174,7 +189,12 @@ fn spawn_atmosphere(
             continue;
         };
         let mesh = meshes.add(bevy_mesh);
-        let material = materials.add(sky_material(Color::WHITE, None, ATMOSPHERE_DEPTH_BIAS));
+        let material = materials.add(sky_material(
+            Color::WHITE,
+            None,
+            ATMOSPHERE_DEPTH_BIAS,
+            AlphaMode::Blend,
+        ));
 
         commands.spawn((
             Mesh3d(mesh.clone()),
@@ -215,7 +235,12 @@ fn spawn_clouds(
             .filter(|texture| !texture.is_empty())
             .map(str::to_string);
         let depth_bias = CLOUD_DEPTH_BIAS + index as f32 * CLOUD_DEPTH_STEP;
-        let material = materials.add(sky_material(Color::WHITE, None, depth_bias));
+        let material = materials.add(sky_material(
+            Color::WHITE,
+            None,
+            depth_bias,
+            AlphaMode::Blend,
+        ));
 
         commands.spawn((
             Mesh3d(mesh),
@@ -269,6 +294,9 @@ pub(crate) fn update_sky_dome(
 
     if let Some(source) = dome.source.clone() {
         apply_cloud_materials(&source, &mut images, &mut materials, &mut dome, &look);
+
+        let SkyDomeState { sun, textures, .. } = &mut *dome;
+        apply_sun_materials(&source, &mut images, &mut materials, textures, sun, &look);
     }
 
     dome.last = Some(look);
@@ -323,7 +351,7 @@ fn apply_cloud_materials(
             .texture
             .as_deref()
             .or(cloud.default_texture.as_deref());
-        let texture = path.and_then(|path| cloud_texture(source, images, textures, path));
+        let texture = path.and_then(|path| sky_texture(source, images, textures, path));
 
         if let Some(mut material) = materials.get_mut(&cloud.material) {
             material.base_color = linear_color(layer.color);
@@ -333,16 +361,17 @@ fn apply_cloud_materials(
 }
 
 /// Builds one unlit, double-sided, alpha-blended sky material.
-fn sky_material(
+pub(crate) fn sky_material(
     base_color: Color,
     texture: Option<Handle<Image>>,
     depth_bias: f32,
+    alpha_mode: AlphaMode,
 ) -> StandardMaterial {
     StandardMaterial {
         base_color,
         base_color_texture: texture,
         unlit: true,
-        alpha_mode: AlphaMode::Blend,
+        alpha_mode,
         cull_mode: None,
         double_sided: true,
         depth_bias,
@@ -379,7 +408,7 @@ fn sky_vertices(mesh: &openfnv_formats_nif::Mesh, scale: f32) -> Vec<Vertex> {
 ///
 /// Weather paths are relative to `Data\Textures`; NIF fallback paths already
 /// name the archive folder, so both lookups are tried.
-fn cloud_texture(
+pub(crate) fn sky_texture(
     source: &AssetSource,
     images: &mut Assets<Image>,
     cache: &mut HashMap<String, Handle<Image>>,
