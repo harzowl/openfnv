@@ -20,6 +20,8 @@ fn reference(position: [f32; 3], rotation: [f32; 3], scale: f32) -> Reference {
             Rotation::new(rotation[0], rotation[1], rotation[2]),
         ),
         scale,
+        initially_disabled: false,
+        enable_parent: None,
         teleport: None,
     }
 }

@@ -207,6 +207,9 @@ pub(crate) const LNAM: Signature = Signature::new(*b"LNAM");
 /// A weather cloud-layer colour table.
 pub(crate) const PNAM: Signature = Signature::new(*b"PNAM");
 
+/// The reference enable-state parent subrecord.
+pub(crate) const XESP: Signature = Signature::new(*b"XESP");
+
 /// The reference teleport-link subrecord.
 pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
 

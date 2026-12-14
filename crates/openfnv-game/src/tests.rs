@@ -401,6 +401,8 @@ fn teleport_reference(
         base,
         transform: Transform::new(position, Rotation::ZERO),
         scale: 1.0,
+        initially_disabled: false,
+        enable_parent: None,
         teleport,
     }
 }

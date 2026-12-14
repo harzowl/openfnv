@@ -297,6 +297,7 @@ impl Loader {
         let cell = Self::cell_of(plugin, load_order, world, id, info.group)?;
         let subrecords = plugin.subrecords(info)?;
         let mut data = match Reference::decode(
+            info.flags,
             subrecords
                 .iter()
                 .map(|item| (item.signature(), item.data())),

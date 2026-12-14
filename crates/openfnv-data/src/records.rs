@@ -3,11 +3,11 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{f32_value, flag, text, transform, u32_value};
+use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XCLL, XSCL, XTEL};
-use crate::transform::Transform;
+use crate::signature::{CNAM, DATA, EDID, FULL, MODL, ONAM, XCLC, XCLL};
+use crate::transform::{Transform, Vector3};
 use crate::weather::WeatherColor;
 
 /// A `STAT` model reference; doors reuse the same fields.
@@ -318,130 +318,4 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
     }
 
     Ok(value)
-}
-
-/// World-space position or offset used by records and the save format.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Vector3 {
-    /// X component in world units.
-    pub x: f32,
-
-    /// Y component in world units.
-    pub y: f32,
-
-    /// Z component in world units.
-    pub z: f32,
-}
-
-impl Vector3 {
-    /// No axis conversion; components are stored as given.
-    #[must_use]
-    pub const fn new(x: f32, y: f32, z: f32) -> Self {
-        Self { x, y, z }
-    }
-
-    /// Returns the X, Y, Z array used by the file and save formats.
-    #[must_use]
-    pub const fn to_array(self) -> [f32; 3] {
-        [self.x, self.y, self.z]
-    }
-
-    /// Builds a vector from the X, Y, Z array used by the formats.
-    #[must_use]
-    pub const fn from_array(values: [f32; 3]) -> Self {
-        Self {
-            x: values[0],
-            y: values[1],
-            z: values[2],
-        }
-    }
-}
-
-/// A `REFR` record: base form, world pose and optional teleport link.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Reference {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
-
-    /// Base form from `NAME`.
-    pub base: FormId,
-
-    /// World position and rotation from `DATA`.
-    pub transform: Transform,
-
-    /// Uniform scale from `XSCL`, or `1.0` when absent.
-    pub scale: f32,
-
-    /// Load-door link from `XTEL`.
-    pub teleport: Option<Teleport>,
-}
-
-/// A load-door destination from `XTEL`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Teleport {
-    /// Linked reference in the destination cell.
-    pub door: FormId,
-
-    /// Destination position and rotation.
-    pub transform: Transform,
-}
-
-impl Reference {
-    /// Decodes a `REFR` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut editor_id = None;
-        let mut base = None;
-        let mut pose = None;
-        let mut scale = 1.0;
-        let mut teleport = None;
-
-        for (signature, data) in fields {
-            match signature {
-                EDID => editor_id = Some(text(signature, data)?),
-                NAME => base = Some(FormId::from_raw(u32_value(signature, data)?)),
-                DATA => {
-                    let values = transform(signature, data)?;
-                    pose = Some(Transform::new(
-                        Vector3::new(values[0], values[1], values[2]),
-                        Rotation::from_array([values[3], values[4], values[5]]),
-                    ));
-                }
-                XSCL => scale = f32_value(signature, data)?,
-                XTEL => {
-                    if data.len() < 32 {
-                        return Err(DataError::WrongSize {
-                            signature,
-                            size: data.len(),
-                            expected: 32,
-                        });
-                    }
-
-                    teleport = Some(Teleport {
-                        door: FormId::from_raw(u32_value(signature, &data[..4])?),
-                        transform: Transform::new(
-                            Vector3::new(
-                                f32_value(signature, &data[4..8])?,
-                                f32_value(signature, &data[8..12])?,
-                                f32_value(signature, &data[12..16])?,
-                            ),
-                            Rotation::from_array([
-                                f32_value(signature, &data[16..20])?,
-                                f32_value(signature, &data[20..24])?,
-                                f32_value(signature, &data[24..28])?,
-                            ]),
-                        ),
-                    });
-                }
-                _ => {}
-            }
-        }
-
-        Ok(Self {
-            editor_id,
-            base: base.ok_or(DataError::MissingBase)?,
-            transform: pose.ok_or(DataError::MissingTransform)?,
-            scale,
-            teleport,
-        })
-    }
 }
