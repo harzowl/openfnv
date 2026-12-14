@@ -29,13 +29,14 @@ pub struct GeometryData {
     /// Vertex colours, empty when absent.
     pub colors: Vec<[f32; 4]>,
 
-    /// Triangle indices.
+    /// Flat triples of vertex indices; strips are expanded and degenerates
+    /// dropped.
     pub indices: Vec<u32>,
 
     /// Bound-sphere centre.
     pub bound_center: [f32; 3],
 
-    /// Bound-sphere radius.
+    /// Radius of the block's bound sphere in NIF units.
     pub bound_radius: f32,
 }
 
@@ -146,7 +147,8 @@ fn read_colors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; 4]>> {
     read_arrays::<4>(cursor, count)
 }
 
-/// Reads a triangle-list payload.
+/// Reads the 16-bit point list and splits it into triangles; a trailing partial
+/// triple is dropped.
 fn read_triangles(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>> {
     let _count = cursor.u16()?;
     let point_count = cursor.u32()?;
@@ -224,7 +226,8 @@ fn read_strips(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>>
     Ok(indices)
 }
 
-/// Appends one triangle, skipping degenerates and invalid indices.
+/// Appends one triangle; degenerate triangles are dropped and out-of-range
+/// indices are rejected.
 fn push_triangle(
     indices: &mut Vec<u32>,
     vertex_count: usize,

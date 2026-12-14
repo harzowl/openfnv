@@ -4,7 +4,7 @@ use crate::error::{NifError, Result};
 
 /// A cursor over the file bytes.
 pub(crate) struct Cursor<'a> {
-    /// File bytes.
+    /// Input buffer borrowed for the cursor's lifetime.
     bytes: &'a [u8],
 
     /// Current absolute position.
@@ -12,43 +12,46 @@ pub(crate) struct Cursor<'a> {
 }
 
 impl<'a> Cursor<'a> {
-    /// Creates a cursor at `position`.
+    /// Starts at an absolute file position so nested cursors report comparable
+    /// offsets.
     pub(crate) const fn new(bytes: &'a [u8], position: usize) -> Self {
         Self { bytes, position }
     }
 
-    /// Returns the current absolute position.
+    /// Absolute position, used for body offsets and error sites.
     pub(crate) const fn offset(&self) -> usize {
         self.position
     }
 
-    /// Reads one byte.
+    /// Reads one byte; truncation reports the current offset.
     pub(crate) fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
     }
 
-    /// Reads a little-endian `u16`.
+    /// Reads a little-endian `u16`; truncation reports the current offset.
     pub(crate) fn u16(&mut self) -> Result<u16> {
         let bytes = self.take(2)?;
 
         Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
     }
 
-    /// Reads a little-endian `u32`.
+    /// Reads a little-endian `u32`; truncation reports the current offset.
     pub(crate) fn u32(&mut self) -> Result<u32> {
         let bytes = self.take(4)?;
 
         Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
 
-    /// Reads a little-endian `f32`.
+    /// Reads an IEEE little-endian `f32`; truncation reports the current
+    /// offset.
     pub(crate) fn f32(&mut self) -> Result<f32> {
         let bytes = self.take(4)?;
 
         Ok(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
 
-    /// Reads `length` bytes.
+    /// Advances past `length` bytes; overflow and short input both become
+    /// [`NifError::UnexpectedEof`].
     pub(crate) fn take(&mut self, length: usize) -> Result<&'a [u8]> {
         let offset = self.position;
         let end = offset
@@ -63,7 +66,8 @@ impl<'a> Cursor<'a> {
         Ok(bytes)
     }
 
-    /// Reads a `u8`-length byte string and returns its bytes and offset.
+    /// Reads a `u8`-length byte string and returns its bytes and the offset of
+    /// the length prefix.
     pub(crate) fn string_u8(&mut self) -> Result<(&'a [u8], usize)> {
         let offset = self.position;
         let length = usize::from(self.u8()?);
@@ -71,7 +75,8 @@ impl<'a> Cursor<'a> {
         Ok((self.take(length)?, offset))
     }
 
-    /// Reads a `u32`-length byte string and returns its bytes and offset.
+    /// Reads a `u32`-length byte string and returns its bytes and the offset of
+    /// the length prefix.
     pub(crate) fn string_u32(&mut self) -> Result<(&'a [u8], usize)> {
         let offset = self.position;
         let length = usize::try_from(self.u32()?).map_err(|_| NifError::UnexpectedEof {

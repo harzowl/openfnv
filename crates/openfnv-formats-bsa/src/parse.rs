@@ -61,13 +61,13 @@ pub(crate) struct ParsedFile {
     /// On-disk payload length, including the compressed-size word.
     pub(crate) payload_size: u32,
 
-    /// Whether the payload is zlib-compressed.
+    /// Whether the stored payload is a zlib stream preceded by a size word.
     pub(crate) compressed: bool,
 }
 
 /// Everything read from the archive's header and record tables.
 pub(crate) struct ParsedArchive {
-    /// Header fields.
+    /// Decoded header that owns the table offsets used by the parser.
     pub(crate) header: Header,
 
     /// Folder records in archive order.
@@ -144,7 +144,8 @@ fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), Bs
     Ok(())
 }
 
-/// Reads the fixed folder records.
+/// Reads the fixed folder records; the stored name offset is ignored because
+/// names are walked in table order.
 fn read_folders(
     reader: &mut impl std::io::Read,
     path: &Path,
@@ -321,7 +322,8 @@ fn apply_embedded_names(
     Ok(files)
 }
 
-/// Checks the declared folder-name byte total.
+/// Checks the declared folder-name byte total: each name contributes its text
+/// length plus the NUL byte.
 fn validate_folder_name_bytes(
     path: &Path,
     header: &Header,

@@ -11,7 +11,7 @@ pub enum EsmError {
     /// Reading the plugin file failed.
     #[error("cannot read {path}: {source}")]
     Io {
-        /// Plugin path.
+        /// Plugin file that failed; used in the diagnostic.
         path: PathBuf,
 
         /// Underlying I/O error.
@@ -51,14 +51,14 @@ pub enum EsmError {
     /// The plugin claims a version newer than the engine supports.
     #[error("plugin version {version} is newer than the supported 1.34")]
     VersionTooHigh {
-        /// The `HEDR` version.
+        /// `HEDR` version that did not match a supported record layout.
         version: f32,
     },
 
     /// A `DATA` subrecord has no preceding `MAST`.
     #[error("DATA at offset {offset} has no preceding MAST")]
     MasterDataWithoutMaster {
-        /// `DATA` header offset.
+        /// Byte offset checked in the `DATA` header.
         offset: usize,
     },
 
@@ -123,14 +123,14 @@ pub enum EsmError {
         /// Subrecord header offset.
         offset: usize,
 
-        /// Subrecord signature.
+        /// Subrecord signature involved in the failure.
         signature: Signature,
     },
 
     /// An `XXXX` subrecord does not carry a four-byte size.
     #[error("XXXX at offset {offset} carries {size} bytes, expected 4")]
     InvalidExtendedSize {
-        /// `XXXX` header offset.
+        /// Byte offset checked in the `XXXX` header.
         offset: usize,
 
         /// Declared `XXXX` data size.
@@ -181,7 +181,7 @@ pub enum EsmError {
         /// The file-local FormID.
         form_id: openfnv_core::FormId,
 
-        /// Plugin filename.
+        /// Plugin filename that failed the load-order check.
         plugin: String,
     },
 
@@ -203,5 +203,5 @@ pub enum EsmError {
     },
 }
 
-/// A result with the format error type.
+/// Result alias so signatures carry only the format-specific error.
 pub type Result<T> = std::result::Result<T, EsmError>;

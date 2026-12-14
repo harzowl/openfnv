@@ -18,10 +18,10 @@ const MAX_VERSION: u32 = 0x68;
 /// Oldest version whose embedded-name flag is meaningful.
 const EMBEDDED_NAMES_VERSION: u32 = 0x68;
 
-/// Folder names are present.
+/// Header bit 0: the folder-name table follows the header.
 const FLAG_FOLDER_NAMES: u32 = 0x1;
 
-/// File names are present.
+/// Header bit 1: the file-name table follows the folder table.
 const FLAG_FILE_NAMES: u32 = 0x2;
 
 /// Files are compressed unless a record toggles the bit off.
@@ -35,25 +35,29 @@ const FLAG_EMBEDDED_NAMES: u32 = 0x100;
 
 /// Archive fields retained for lookups and diagnostics.
 pub(crate) struct Header {
-    /// Container version.
+    /// Version word; the embedded-name flag is only trusted from `0x68` on.
     pub(crate) version: u32,
 
-    /// Archive-wide flags.
+    /// Flags selecting stored name tables, the compression default, Xbox byte
+    /// order and embedded names.
     pub(crate) archive_flags: u32,
 
-    /// Declared content-type bits.
+    /// Asset-kind bits; retained for diagnostics and never consulted.
     pub(crate) content_flags: u16,
 
-    /// Number of folder records.
+    /// Declared folder-record count, checked against the file length before
+    /// the table is read.
     pub(crate) folder_count: u32,
 
-    /// Number of file records.
+    /// Declared file-record count; the per-folder counts must sum to it.
     pub(crate) file_count: u32,
 
-    /// Bytes occupied by folder names, including NUL terminators.
+    /// Bytes occupied by folder names, including NUL terminators and excluding
+    /// the one-byte length prefixes.
     pub(crate) folder_name_bytes: u32,
 
-    /// Bytes occupied by file names, including NUL terminators.
+    /// Bytes occupied by file names, including NUL terminators; the table has
+    /// no length prefixes.
     pub(crate) file_name_bytes: u32,
 }
 
@@ -63,22 +67,23 @@ impl Header {
         self.archive_flags & flag != 0
     }
 
-    /// Returns whether folder names are stored.
+    /// Tests archive flag `0x1`; without it every folder is hash-only.
     pub(crate) const fn folder_names(&self) -> bool {
         self.has_flag(FLAG_FOLDER_NAMES)
     }
 
-    /// Returns whether file names are stored.
+    /// Tests archive flag `0x2`; without it entries carry no file name.
     pub(crate) const fn file_names(&self) -> bool {
         self.has_flag(FLAG_FILE_NAMES)
     }
 
-    /// Returns whether files are compressed by default.
+    /// Tests archive flag `0x4`; each file record's compression bit toggles
+    /// this default.
     pub(crate) const fn compressed_default(&self) -> bool {
         self.has_flag(FLAG_COMPRESSED)
     }
 
-    /// Returns whether data blocks begin with an embedded full path.
+    /// Tests archive flag `0x100`, which only counts from version `0x68` on.
     pub(crate) const fn embedded_names(&self) -> bool {
         self.version >= EMBEDDED_NAMES_VERSION && self.has_flag(FLAG_EMBEDDED_NAMES)
     }

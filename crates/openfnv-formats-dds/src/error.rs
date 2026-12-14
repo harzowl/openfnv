@@ -9,7 +9,7 @@ pub enum DdsError {
     /// Reading the file failed.
     #[error("cannot read {path}: {source}")]
     Io {
-        /// The texture path.
+        /// Texture path used in the error message.
         path: PathBuf,
 
         /// The underlying I/O error.
@@ -78,5 +78,5 @@ pub enum DdsError {
     },
 }
 
-/// A result with the DDS error.
+/// Result alias so reader signatures name only the texture error.
 pub type Result<T> = std::result::Result<T, DdsError>;

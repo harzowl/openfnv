@@ -5,75 +5,78 @@ use std::path::Path;
 use crate::error::{DdsError, Result};
 use crate::format::PixelFormat;
 
-/// The fixed DDS header length.
+/// The fixed 128-byte header that precedes the mip payload.
 const HEADER_SIZE: usize = 128;
 
-/// The only valid header size field.
+/// Header size word; DDS mandates 124, which excludes the four-byte magic.
 const HEADER_SIZE_FIELD: u32 = 124;
 
-/// The DDS magic.
+/// Four-byte file signature; a different value is rejected before any field is
+/// read.
 const MAGIC: [u8; 4] = *b"DDS ";
 
-/// The only valid pixel-format block size.
+/// Pixel-format block size word; DDS mandates 32 bytes.
 const PIXEL_FORMAT_SIZE: u32 = 32;
 
-/// The `DXT1` four-character code.
+/// BC1 code; eight bytes per 4x4 block.
 const FOURCC_DXT1: u32 = u32::from_le_bytes(*b"DXT1");
 
-/// The `DXT3` four-character code.
+/// BC2 code; sixteen bytes per 4x4 block.
 const FOURCC_DXT3: u32 = u32::from_le_bytes(*b"DXT3");
 
-/// The `DXT5` four-character code.
+/// BC3 code; sixteen bytes per 4x4 block.
 const FOURCC_DXT5: u32 = u32::from_le_bytes(*b"DXT5");
 
-/// The `ATI1` four-character code.
+/// BC4 code; single-channel, eight bytes per 4x4 block.
 const FOURCC_ATI1: u32 = u32::from_le_bytes(*b"ATI1");
 
-/// The `ATI2` four-character code.
+/// BC5 code; two-channel, sixteen bytes per 4x4 block.
 const FOURCC_ATI2: u32 = u32::from_le_bytes(*b"ATI2");
 
-/// One stored mip level.
+/// One mip level's byte range inside the payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MipLevel {
-    /// Level width.
+    /// Level width in pixels; each level halves the previous one, stopping at
+    /// one.
     pub width: u32,
 
-    /// Level height.
+    /// Level height in pixels, clamped to at least one after halving.
     pub height: u32,
 
-    /// Offset from the start of the payload.
+    /// Byte offset from the start of the payload returned by [`Dds::data`].
     pub offset: usize,
 
-    /// Stored byte length.
+    /// Stored length for this level, including block padding at the edges.
     pub size: usize,
 }
 
-/// A parsed DDS texture.
+/// Parsed DDS header and payload, with every mip offset precomputed.
 pub struct Dds {
-    /// Texture width.
+    /// Base mip width from the header.
     width: u32,
 
-    /// Texture height.
+    /// Base mip height from the header.
     height: u32,
 
     /// Texture depth, or one for a 2D texture.
     depth: u32,
 
-    /// Number of mip levels.
+    /// Mip-level count after treating a zero header value as one.
     mipmap_count: u32,
 
-    /// Pixel encoding.
+    /// Pixel encoding recognised from the header.
     format: PixelFormat,
 
-    /// Mip offsets and sizes.
+    /// Each level's offset and stored size inside `data`.
     levels: Vec<MipLevel>,
 
-    /// Pixel payload after the header.
+    /// Bytes after the header, retained in full.
     data: Vec<u8>,
 }
 
 impl Dds {
-    /// Opens a texture from a file.
+    /// Reads the file into memory; the parsed texture owns the bytes after the
+    /// header.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let bytes = std::fs::read(path).map_err(|source| DdsError::Io {
@@ -84,7 +87,8 @@ impl Dds {
         Self::from_bytes(bytes)
     }
 
-    /// Parses a texture from its file bytes.
+    /// Splits the header from the payload and checks that the payload covers
+    /// every computed mip level.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self> {
         let header = Header::parse(&bytes)?;
         let payload = bytes
@@ -111,43 +115,45 @@ impl Dds {
         })
     }
 
-    /// Returns the texture width.
+    /// Width of mip level 0; block formats round it up to whole 4x4 blocks when
+    /// sizing levels.
     #[must_use]
     pub const fn width(&self) -> u32 {
         self.width
     }
 
-    /// Returns the texture height.
+    /// Height of mip level 0, rounded up to whole 4x4 blocks for block formats.
     #[must_use]
     pub const fn height(&self) -> u32 {
         self.height
     }
 
-    /// Returns the texture depth.
+    /// Depth of mip level 0; a zero in the header is normalised to one.
     #[must_use]
     pub const fn depth(&self) -> u32 {
         self.depth
     }
 
-    /// Returns the number of mip levels.
+    /// Number of mip levels after treating a zero header count as one.
     #[must_use]
     pub const fn mipmap_count(&self) -> u32 {
         self.mipmap_count
     }
 
-    /// Returns the pixel encoding.
+    /// Pixel encoding derived from the four-character code, or from the bit
+    /// count for uncompressed data.
     #[must_use]
     pub const fn format(&self) -> PixelFormat {
         self.format
     }
 
-    /// Returns the mip levels.
+    /// Mip levels in file order, base level first.
     #[must_use]
     pub fn levels(&self) -> &[MipLevel] {
         &self.levels
     }
 
-    /// Returns the pixel payload.
+    /// Bytes after the header; trailing bytes past the declared mips are kept.
     #[must_use]
     pub fn data(&self) -> &[u8] {
         &self.data
@@ -156,24 +162,24 @@ impl Dds {
 
 /// The parsed header fields.
 struct Header {
-    /// Texture width.
+    /// Width from header offset `0x10`; zero is rejected.
     width: u32,
 
-    /// Texture height.
+    /// Height from header offset `0x0c`; zero is rejected.
     height: u32,
 
-    /// Texture depth.
+    /// Depth from header offset `0x18`; zero means a 2D texture.
     depth: u32,
 
-    /// Number of mip levels.
+    /// Mip count from header offset `0x1c`; zero is treated as one level.
     mipmap_count: u32,
 
-    /// Pixel encoding.
+    /// Encoding decoded from the pixel-format four-character code at `0x54`.
     format: PixelFormat,
 }
 
 impl Header {
-    /// Parses the fixed header.
+    /// Reads the fixed fields and normalises a zero depth or mip count.
     fn parse(bytes: &[u8]) -> Result<Self> {
         if bytes.len() < HEADER_SIZE {
             return Err(DdsError::TooShort { size: bytes.len() });

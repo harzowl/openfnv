@@ -2,28 +2,29 @@
 
 use crate::prelude::*;
 
-/// Fields shared by nodes and shapes.
+/// Fields shared by nodes and shapes, in file order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Object {
-    /// Object name from the string table.
+    /// Object name from the string table; `u32::MAX` stores no name.
     pub name: Option<String>,
 
-    /// Extra-data block references.
+    /// Extra-data block references into the block table.
     pub extra_data: Vec<u32>,
 
     /// Controller block reference.
     pub controller: Option<u32>,
 
-    /// Raw `NiAVObject` flags.
+    /// Flags copied from `NiAVObject`; scene extraction interprets the bits.
     pub flags: u32,
 
     /// Object-space translation.
     pub translation: [f32; 3],
 
-    /// Object-space rotation, row-major.
+    /// Object-space rotation, row-major; scene building transposes it for
+    /// column-vector multiplication.
     pub rotation: [[f32; 3]; 3],
 
-    /// Uniform scale.
+    /// Uniform scale applied to all three axes.
     pub scale: f32,
 
     /// Property block references.
@@ -43,7 +44,7 @@ impl Nif {
     }
 }
 
-/// Reads the shared object prefix.
+/// Reads `NiObjectNET` then `NiAVObject`; `u32::MAX` is the null string index.
 pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> {
     let name_index = cursor.u32()?;
     let name = if name_index == u32::MAX {

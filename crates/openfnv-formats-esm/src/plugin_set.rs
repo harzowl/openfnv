@@ -56,13 +56,13 @@ impl PluginSet {
         })
     }
 
-    /// Returns the plugins in load order.
+    /// Slice order matches the paths the caller passed.
     #[must_use]
     pub fn plugins(&self) -> &[Plugin] {
         &self.plugins
     }
 
-    /// Returns the load-order mapping.
+    /// Mapping used to resolve FormID plugin bytes to filenames.
     #[must_use]
     pub const fn load_order(&self) -> &LoadOrder {
         &self.load_order

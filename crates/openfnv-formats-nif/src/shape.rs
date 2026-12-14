@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 
-/// A `NiTriShape` or `NiTriStrips` block.
+/// A `NiTriShape`, `NiTriStrips` or `BSSegmentedTriShape` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
     /// Shared object fields.
@@ -17,15 +17,16 @@ pub struct Shape {
     /// Inline material names.
     pub materials: Vec<Option<String>>,
 
-    /// Active material index.
+    /// Active material index, kept signed from the stored `u32`.
     pub active_material: i32,
 
-    /// Whether the material needs an update.
+    /// Stored update flag; the reader keeps it without acting on it.
     pub needs_update: bool,
 }
 
 impl Nif {
-    /// Parses a block as a geometry shape.
+    /// Parses a block as a geometry shape; returns `None` for every other block
+    /// type.
     pub fn parse_shape(&self, block: Block) -> Result<Option<Shape>> {
         if !self.block_type(block).is_some_and(is_shape) {
             return Ok(None);

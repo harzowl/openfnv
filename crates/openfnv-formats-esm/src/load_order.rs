@@ -48,13 +48,14 @@ impl LoadOrder {
         Ok(Self { names, positions })
     }
 
-    /// Returns the plugin names in load order.
+    /// Returns the caller's order unchanged; master and FormID indices refer to
+    /// this slice.
     #[must_use]
     pub fn names(&self) -> &[String] {
         &self.names
     }
 
-    /// Returns the load-order position of a plugin name.
+    /// Case-insensitive lookup; returns `None` when the plugin is absent.
     #[must_use]
     pub fn index_of(&self, name: &str) -> Option<usize> {
         self.positions.get(&normalize(name)).copied()

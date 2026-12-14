@@ -8,7 +8,7 @@ use crate::error::{BsaError, invalid};
 /// Largest name table accepted from one archive.
 const MAX_NAME_TABLE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Reads exactly `N` bytes.
+/// Reads a fixed-size field; a short archive reports it as an I/O error.
 pub(crate) fn read_array<const N: usize>(
     reader: &mut impl Read,
     path: &Path,
@@ -18,7 +18,7 @@ pub(crate) fn read_array<const N: usize>(
     Ok(bytes)
 }
 
-/// Reads one byte.
+/// Reads one byte; folder-name and embedded-name lengths use this form.
 pub(crate) fn read_u8(reader: &mut impl Read, path: &Path) -> Result<u8, BsaError> {
     Ok(read_array::<1>(reader, path)?[0])
 }
@@ -38,7 +38,8 @@ pub(crate) fn read_u64(reader: &mut impl Read, path: &Path) -> Result<u64, BsaEr
     Ok(u64::from_le_bytes(read_array::<8>(reader, path)?))
 }
 
-/// Reads a bounded byte vector.
+/// Reads a length-prefixed table, rejecting more than 64 MiB before
+/// allocating.
 pub(crate) fn read_bytes(
     reader: &mut impl Read,
     path: &Path,

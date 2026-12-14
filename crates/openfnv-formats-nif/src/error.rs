@@ -9,7 +9,7 @@ pub enum NifError {
     /// Reading the file failed.
     #[error("cannot read {path}: {source}")]
     Io {
-        /// The mesh path.
+        /// Mesh path used in the diagnostic.
         path: PathBuf,
 
         /// The underlying I/O error.
@@ -31,14 +31,14 @@ pub enum NifError {
     /// The numeric version is not 20.2.0.7.
     #[error("unsupported NIF version {version:#010x}")]
     UnsupportedVersion {
-        /// The stored version.
+        /// Version read from the NIF header.
         version: u32,
     },
 
     /// The endian flag is not the little-endian value.
     #[error("unsupported NIF endian flag {flag}")]
     UnsupportedEndian {
-        /// The stored flag.
+        /// Flag value that failed validation.
         flag: u8,
     },
 

@@ -7,37 +7,37 @@ use openfnv_core::FormId;
 /// A group type from the 24-byte group header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GroupKind {
-    /// A top-level group; the label is a record signature.
+    /// Raw type `0`; the label is a record signature.
     TopLevel,
 
-    /// Children of a worldspace; the label is a `WRLD` FormID.
+    /// Raw type `1`; the label is a `WRLD` FormID.
     WorldChildren,
 
-    /// An interior cell block.
+    /// Raw type `2`; the label is the block number.
     InteriorCellBlock,
 
-    /// An interior cell sub-block.
+    /// Raw type `3`; the label is the sub-block number.
     InteriorSubBlock,
 
-    /// An exterior cell block.
+    /// Raw type `4`; the label is a signed grid coordinate pair.
     ExteriorCellBlock,
 
-    /// An exterior cell sub-block.
+    /// Raw type `5`; the label is a signed grid coordinate pair.
     ExteriorSubBlock,
 
-    /// The container for one cell's children.
+    /// Raw type `6`; the label is a `CELL` FormID.
     CellChildren,
 
-    /// Children of a dialogue topic.
+    /// Raw type `7`; the label is a `DIAL` FormID.
     TopicChildren,
 
-    /// A cell's persistent children.
+    /// Raw type `8`; the label is a `CELL` FormID.
     CellPersistentChildren,
 
-    /// A cell's temporary children.
+    /// Raw type `9`; the label is a `CELL` FormID.
     CellTemporaryChildren,
 
-    /// A cell's visible-distant children.
+    /// Raw type `10`; the label is a `CELL` FormID.
     CellVisibleDistantChildren,
 }
 
@@ -78,22 +78,22 @@ pub enum GroupLabel {
 
     /// An exterior cell block or sub-block coordinate pair.
     Grid {
-        /// The X coordinate.
+        /// Signed coordinate from the high 16 bits of the label.
         x: i32,
 
-        /// The Y coordinate.
+        /// Signed coordinate from the low 16 bits of the label.
         y: i32,
     },
 
     /// An interior cell block number.
     InteriorBlock {
-        /// The block number.
+        /// Signed view of the raw label word.
         index: i32,
     },
 
     /// An interior cell sub-block number.
     InteriorSubBlock {
-        /// The sub-block number.
+        /// Signed view of the raw label word.
         index: i32,
     },
 }
@@ -136,10 +136,10 @@ impl GroupLabel {
 /// A group in the plugin index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Group {
-    /// The group type.
+    /// Group type at header offset `0x0c`, decoded from the raw type word.
     pub kind: GroupKind,
 
-    /// The typed label.
+    /// The label bytes decoded according to `kind`.
     pub label: GroupLabel,
 
     /// Byte offset of the group header.

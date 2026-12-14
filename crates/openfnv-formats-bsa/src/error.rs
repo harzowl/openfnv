@@ -9,7 +9,7 @@ pub enum BsaError {
     /// Reading the archive failed.
     #[error("cannot read {path}: {source}")]
     Io {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
 
         /// Underlying I/O error.
@@ -20,7 +20,7 @@ pub enum BsaError {
     /// The archive header or a table is malformed.
     #[error("invalid BSA {path}: {reason}")]
     Invalid {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
 
         /// Why the archive is invalid.
@@ -30,17 +30,17 @@ pub enum BsaError {
     /// The archive version is newer than this reader supports.
     #[error("unsupported BSA version {version:#x} in {path}")]
     UnsupportedVersion {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
 
-        /// Version from the header.
+        /// Header version that exceeded the supported reader.
         version: u32,
     },
 
     /// Xbox 360 archives use a different byte order.
     #[error("Xbox 360 BSA is not supported: {path}")]
     Xbox {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
     },
 
@@ -54,7 +54,7 @@ pub enum BsaError {
     /// A compressed payload is not a valid zlib stream.
     #[error("cannot decompress {path}: {source}")]
     Decompress {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
 
         /// Underlying zlib error.
@@ -65,7 +65,7 @@ pub enum BsaError {
     /// A decompressed payload has the wrong length.
     #[error("size mismatch in {path}: expected {expected}, got {actual}")]
     SizeMismatch {
-        /// Archive path.
+        /// Archive file that failed; used in the diagnostic.
         path: PathBuf,
 
         /// Declared uncompressed size.
@@ -76,7 +76,7 @@ pub enum BsaError {
     },
 }
 
-/// Builds an [`BsaError::Invalid`].
+/// Wraps a format reason with the archive path.
 pub(crate) fn invalid(path: &Path, reason: &'static str) -> BsaError {
     BsaError::Invalid {
         path: path.to_path_buf(),

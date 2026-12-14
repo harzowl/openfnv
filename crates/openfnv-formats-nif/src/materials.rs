@@ -2,13 +2,14 @@
 
 use crate::prelude::*;
 
-/// A `BSShaderPPLightingProperty` block.
+/// Fields decoded from a `BSShaderPPLightingProperty` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shader {
-    /// Property flags before the shader fields.
+    /// Property flags that precede the shader fields.
     pub property_flags: u16,
 
-    /// Shader type.
+    /// Raw shader-type code; only known codes are mapped to a renderer shader
+    /// model.
     pub shader_type: u32,
 
     /// First shader flag word.
@@ -17,48 +18,49 @@ pub struct Shader {
     /// Second shader flag word.
     pub shader_flags2: u32,
 
-    /// Environment-map scale.
+    /// Scale applied to environment-map coordinates.
     pub environment_scale: f32,
 
-    /// Texture clamp mode.
+    /// NIF clamp-mode code; not yet mapped to a renderer sampler mode.
     pub clamp_mode: u32,
 
     /// Texture-set block reference.
     pub texture_set: Option<u32>,
 
-    /// Refraction strength.
+    /// Strength passed to the refraction shader; units are not verified here.
     pub refraction_strength: f32,
 
-    /// Refraction fire period.
+    /// Frame period for refraction animation; units are not verified here.
     pub refraction_fire_period: i32,
 
-    /// Parallax maximum passes.
+    /// Maximum parallax passes requested by the shader.
     pub parallax_max_passes: f32,
 
-    /// Parallax scale.
+    /// Depth scale applied to parallax offset.
     pub parallax_scale: f32,
 }
 
-/// A `NiMaterialProperty` block.
+/// Fields decoded from a `NiMaterialProperty` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialProperty {
-    /// Specular colour.
+    /// Specular colour from `NiMaterialProperty`; three floats, not packed
+    /// bytes.
     pub specular: [f32; 3],
 
-    /// Emissive colour.
+    /// Emissive colour from `NiMaterialProperty`; three floats.
     pub emissive: [f32; 3],
 
-    /// Glossiness.
+    /// Specular exponent from `NiMaterialProperty`.
     pub glossiness: f32,
 
-    /// Alpha.
+    /// Opacity from `NiMaterialProperty`, before the shader alpha test.
     pub alpha: f32,
 
-    /// Emissive multiplier.
+    /// Multiplier applied to the emissive colour.
     pub emissive_multiplier: f32,
 }
 
-/// A `BSShaderTextureSet` block.
+/// Texture paths decoded from a `BSShaderTextureSet` block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextureSet {
     /// Texture paths in slot order.
@@ -66,7 +68,7 @@ pub struct TextureSet {
 }
 
 impl Nif {
-    /// Parses a `BSShaderPPLightingProperty`.
+    /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
     pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
         if self.block_type(block) != Some("BSShaderPPLightingProperty") {
             return Ok(None);
@@ -102,7 +104,7 @@ impl Nif {
         }))
     }
 
-    /// Parses a `NiMaterialProperty`.
+    /// Parses a `NiMaterialProperty`; returns `None` for another block type.
     pub fn parse_material_property(&self, block: Block) -> Result<Option<MaterialProperty>> {
         if self.block_type(block) != Some("NiMaterialProperty") {
             return Ok(None);
@@ -126,7 +128,7 @@ impl Nif {
         }))
     }
 
-    /// Parses a `BSShaderTextureSet`.
+    /// Parses a `BSShaderTextureSet`; returns `None` for another block type.
     pub fn parse_texture_set(&self, block: Block) -> Result<Option<TextureSet>> {
         if self.block_type(block) != Some("BSShaderTextureSet") {
             return Ok(None);

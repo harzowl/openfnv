@@ -14,31 +14,31 @@ const MAX_PLUGIN_VERSION: f32 = 1.34;
 /// Metadata from the `TES4` header record.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginHeader {
-    /// The header record flags.
+    /// Record flags; bit `0x1` marks a master file.
     pub flags: RecordFlags,
 
-    /// The `HEDR` version.
+    /// The `HEDR` version; values above 1.34 are rejected.
     pub version: f32,
 
-    /// The record and group count from `HEDR`.
+    /// The record and group count from `HEDR`; groups are included.
     pub record_count: u32,
 
     /// The next free object ID from `HEDR`.
     pub next_object_id: u32,
 
-    /// The header record's revision value.
+    /// Revision word from header offset `0x10`.
     pub revision: u32,
 
-    /// The header record's form version.
+    /// Form version from header offset `0x14`; 2 in retail.
     pub form_version: u16,
 
-    /// The header record's trailing unknown value.
+    /// Trailing header word at offset `0x16`; zero in retail.
     pub unknown: u16,
 
-    /// The optional `CNAM` author.
+    /// Optional `CNAM` author text.
     pub author: Option<String>,
 
-    /// The optional `SNAM` description.
+    /// Optional `SNAM` description text.
     pub description: Option<String>,
 
     /// The ordered master files with their declared sizes.
@@ -46,7 +46,8 @@ pub struct PluginHeader {
 }
 
 impl PluginHeader {
-    /// Returns whether the file is marked as a master.
+    /// Tests the `0x1` flag; a master is a base file other plugins may name in
+    /// `MAST`.
     #[must_use]
     pub const fn is_master(&self) -> bool {
         self.flags.is_master()
@@ -138,13 +139,13 @@ pub(crate) fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
 
 /// The subrecord fields collected from the `TES4` record.
 struct HeaderFields {
-    /// `HEDR` version.
+    /// `HEDR` version that determines record layouts.
     version: f32,
 
-    /// `HEDR` record count.
+    /// `HEDR` record count used when validating the plugin size.
     record_count: u32,
 
-    /// `HEDR` next object ID.
+    /// `HEDR` next object ID used for allocation hints.
     next_object_id: u32,
 
     /// Optional `CNAM` author.

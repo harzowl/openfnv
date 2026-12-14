@@ -21,7 +21,7 @@ pub struct Mesh {
     /// World transform, row-major.
     pub world: [[f32; 4]; 4],
 
-    /// Geometry data.
+    /// Geometry parsed from the scene graph.
     pub geometry: GeometryData,
 
     /// Resolved material state.
@@ -29,30 +29,33 @@ pub struct Mesh {
 }
 
 /// Resolved material state for one mesh.
+///
+/// Properties are inherited from the parent node and overridden by the last
+/// property of each kind seen on the object.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Material {
-    /// Bethesda shader.
+    /// Bethesda shader, present only for `BSShaderPPLightingProperty`.
     pub shader: Option<Shader>,
 
     /// Texture paths from the shader's texture set.
     pub textures: Option<TextureSet>,
 
-    /// Material colours and gloss.
+    /// Colours and gloss from `NiMaterialProperty`.
     pub material: Option<MaterialProperty>,
 
-    /// Alpha state.
+    /// Alpha state from `NiAlphaProperty`, when present.
     pub alpha: Option<Alpha>,
 
-    /// Stencil state.
+    /// Stencil state from `NiStencilProperty`, when present.
     pub stencil: Option<Stencil>,
 
-    /// Depth state.
+    /// Depth state from `NiZBufferProperty`, when present.
     pub zbuffer: Option<ZBuffer>,
 
-    /// Shading state.
+    /// Shading state from `NiShadeProperty`, when present.
     pub shade: Option<Shade>,
 
-    /// Specular state.
+    /// Specular state from `NiSpecularProperty`, when present.
     pub specular: Option<Specular>,
 }
 
@@ -104,7 +107,7 @@ impl Nif {
         Ok(())
     }
 
-    /// Records one object's world matrix and resolves its material.
+    /// Resolves the object's properties on top of the inherited material.
     fn record_object(
         &self,
         index: u32,
@@ -244,7 +247,7 @@ fn apply_property(material: &mut Material, property: Property) {
     }
 }
 
-/// Returns an identity matrix.
+/// Identity used when a scene node has no transform.
 const fn identity() -> [[f32; 4]; 4] {
     [
         [1.0, 0.0, 0.0, 0.0],
