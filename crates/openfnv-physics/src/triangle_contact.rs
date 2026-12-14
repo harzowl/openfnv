@@ -1,0 +1,145 @@
+//! Closest points between a capsule axis segment and a triangle.
+
+use rapier3d::parry::shape::Triangle;
+use rapier3d::prelude::*;
+
+/// Threshold for treating a segment as degenerate.
+const SEGMENT_EPSILON: f32 = 1.0e-12;
+
+/// Returns the closest point on a triangle to `point`.
+fn closest_point_on_triangle(point: Vector, a: Vector, b: Vector, c: Vector) -> Vector {
+    let ab = b - a;
+    let ac = c - a;
+    let ap = point - a;
+    let d1 = ab.dot(ap);
+    let d2 = ac.dot(ap);
+
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return a;
+    }
+
+    let bp = point - b;
+    let d3 = ab.dot(bp);
+    let d4 = ac.dot(bp);
+
+    if d3 >= 0.0 && d4 <= d3 {
+        return b;
+    }
+
+    let vc = d1 * d4 - d3 * d2;
+
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return a + ab * (d1 / (d1 - d3));
+    }
+
+    let cp = point - c;
+    let d5 = ab.dot(cp);
+    let d6 = ac.dot(cp);
+
+    if d6 >= 0.0 && d5 <= d6 {
+        return c;
+    }
+
+    let vb = d5 * d2 - d1 * d6;
+
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return a + ac * (d2 / (d2 - d6));
+    }
+
+    let va = d3 * d6 - d5 * d4;
+    let edge_d3 = d4 - d3;
+    let edge_d5 = d5 - d6;
+
+    if va <= 0.0 && edge_d3 >= 0.0 && edge_d5 >= 0.0 {
+        return b + (c - b) * (edge_d3 / (edge_d3 + edge_d5));
+    }
+
+    let inverse = 1.0 / (va + vb + vc);
+
+    a + ab * (vb * inverse) + ac * (vc * inverse)
+}
+
+/// Returns the closest points on two line segments.
+fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> (Vector, Vector) {
+    let d1 = q1 - p1;
+    let d2 = q2 - p2;
+    let r = p1 - p2;
+    let a = d1.dot(d1);
+    let e = d2.dot(d2);
+    let f = d2.dot(r);
+    let (s, t);
+
+    if a <= SEGMENT_EPSILON && e <= SEGMENT_EPSILON {
+        s = 0.0;
+        t = 0.0;
+    } else if a <= SEGMENT_EPSILON {
+        s = 0.0;
+        t = (f / e).clamp(0.0, 1.0);
+    } else {
+        let c = d1.dot(r);
+
+        if e <= SEGMENT_EPSILON {
+            t = 0.0;
+            s = (-c / a).clamp(0.0, 1.0);
+        } else {
+            let b = d1.dot(d2);
+            let denominator = a * e - b * b;
+            let mut parameter = if denominator.abs() > SEGMENT_EPSILON {
+                ((b * f - c * e) / denominator).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let mut other = (b * parameter + f) / e;
+
+            if other < 0.0 {
+                other = 0.0;
+                parameter = (-c / a).clamp(0.0, 1.0);
+            } else if other > 1.0 {
+                other = 1.0;
+                parameter = ((b - c) / a).clamp(0.0, 1.0);
+            }
+
+            s = parameter;
+            t = other;
+        }
+    }
+
+    (p1 + d1 * s, p2 + d2 * t)
+}
+
+/// Returns the closest points on a segment and a triangle.
+///
+/// The first point is on the segment; the second is on the triangle.
+pub(crate) fn closest_segment_triangle(
+    start: Vector,
+    end: Vector,
+    triangle: &Triangle,
+) -> (Vector, Vector) {
+    let a = triangle.a;
+    let b = triangle.b;
+    let c = triangle.c;
+    let mut best = (start, closest_point_on_triangle(start, a, b, c));
+    let mut best_distance = (best.0 - best.1).length_squared();
+
+    for point in [start, end] {
+        let candidate = closest_point_on_triangle(point, a, b, c);
+        let distance = (point - candidate).length_squared();
+
+        if distance < best_distance {
+            best = (point, candidate);
+            best_distance = distance;
+        }
+    }
+
+    for (edge_start, edge_end) in [(a, b), (b, c), (c, a)] {
+        let candidate = closest_points_on_segments(start, end, edge_start, edge_end);
+        let distance = (candidate.0 - candidate.1).length_squared();
+
+        if distance < best_distance {
+            best = candidate;
+            best_distance = distance;
+        }
+    }
+
+    best
+}
