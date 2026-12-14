@@ -1,6 +1,6 @@
 //! Climate weather selection.
 
-use openfnv_data::{Climate, ClimateWeather, Global, RecordKind, Weather};
+use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
 
 use crate::World;
 
@@ -65,4 +65,22 @@ fn selects_the_first_weather_with_positive_weight() {
     let selected = world.active_weather(climate).expect("weather");
 
     assert_eq!(selected.editor_id.as_deref(), Some("Clear"));
+}
+
+#[test]
+fn finds_a_float_game_setting_by_editor_id() {
+    let mut world = World::new();
+    let setting = add(&mut world, 0x804, RecordKind::GameSetting);
+    world
+        .set_game_setting(
+            setting,
+            GameSetting {
+                editor_id: Some("fSunXExtreme".to_string()),
+                data: 800.0f32.to_le_bytes().to_vec(),
+            },
+        )
+        .expect("setting");
+
+    assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
+    assert_eq!(world.game_setting_float("fMissing"), None);
 }
