@@ -15,12 +15,13 @@ allow = [
   "ISC",
   "MIT",
   "MIT-0",
-  "NCSA",
   "Unicode-3.0",
   "Unlicense",
   "Zlib",
 ]
 confidence-threshold = 0.93
+# Reject an allow-list entry that no dependency in the graph uses.
+unused-allowed-license = "deny"
 
 [bans]
 # Bevy and its platform dependencies pull several transitive major versions
