@@ -22,6 +22,16 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Add newly surfaced tickets as children, then wire blocking edges. Keep the fog in **Not yet specified** until it is sharp enough to ticket.
 - When a ticket sits beyond the destination, close it and record it under **Out of scope**.
 
+## AI writing rules
+
+These rules apply to every agent-written page and comment.
+
+- Write references, not a snapshot of the current state. Link to the schema or the generated configuration reference instead of listing current sections, fields, defaults or flags.
+- Rustdoc must explain why an item exists, when it is used, an invariant, or an example. Do not restate the name. If the comment only says what the field name already says, rename or delete the item.
+- Use `no_run` for examples that must compile but must not execute, `text` for shell output and `compile_fail` for rejected usage.
+- After changing a setting, run `cargo run -p xtask -- config-doc`. `xtask check` fails when `docs/configuration.md` is stale.
+- Never add a second hand-written inventory of settings. The schema is the source; the generated reference is the only list.
+
 ## Reference
 
 - The decompilation checkout is external and machine-local. Never commit it, its output or its file layout.
@@ -95,7 +105,8 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 ## Code and dependencies
 
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
-- Settings and platform directories follow [ADR 0008](../adr/0008-parity-ini-configuration.md): during parity the game reads and writes the original Fallout INI files with the retail file set, precedence, defaults and write behaviour. Do not add a TOML game-settings schema until parity ends. Use `etcetera` for OpenFNV's own directories.
+- Game settings and platform directories follow [ADR 0008](../adr/0008-parity-ini-configuration.md): during parity the game reads and writes the original Fallout INI files with the retail file set, precedence, defaults and write behaviour. Do not add a TOML game-settings schema until parity ends.
+- OpenFNV's own engine settings live in `crates/openfnv-settings` and follow [ADR 0015](../adr/0015-engine-settings-generation.md). Use `etcetera` for OpenFNV's own directories.
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
 - Name the crate and its licence compatibility in the PR when a dependency is new.

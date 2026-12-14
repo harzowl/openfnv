@@ -53,11 +53,11 @@ More detail: [parity](docs/parity/), [formats](docs/formats/), [settings](docs/s
 
 ## Configuration
 
-During parity, the game reads and writes the original Fallout INI files (`Fallout.ini`, `FalloutPrefs.ini`, `FalloutCustom.ini`) with the retail file set, precedence and defaults. This keeps the retail oracle and OpenFNV on the same inputs. See [docs/settings.md](docs/settings.md) and [ADR 0008](docs/adr/0008-parity-ini-configuration.md).
+During parity, game settings come from the original Fallout INI files (`Fallout.ini`, `FalloutPrefs.ini`, `FalloutCustom.ini`) with the retail file set, precedence and defaults. This keeps the retail oracle and OpenFNV on the same inputs. See [docs/settings.md](docs/settings.md) and [ADR 0008](docs/adr/0008-parity-ini-configuration.md).
+
+OpenFNV's own engine settings use one schema. The generated [configuration reference](docs/configuration.md) lists the current flags, environment aliases, TOML keys and defaults.
 
 Saves, logs, screenshots and traces live in the platform data directory. The paths are resolved with `etcetera`.
-
-A TOML settings layer for OpenFNV's own apps is post-parity; it needs a new decision.
 
 ## Repository layout
 
