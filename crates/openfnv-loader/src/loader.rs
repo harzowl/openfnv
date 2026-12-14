@@ -2,8 +2,9 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, LandTexture, Landscape,
-    RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather, Worldspace,
+    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, ImageSpaceModifier, LandTexture,
+    Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather,
+    Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -151,11 +152,18 @@ impl Loader {
             }
             RecordKind::Weather => {
                 let subrecords = plugin.subrecords(info)?;
-                let data = Weather::decode(
+                let mut data = Weather::decode(
                     subrecords
                         .iter()
                         .map(|item| (item.signature(), item.data())),
                 )?;
+
+                for modifier in &mut data.image_space_modifiers {
+                    if let Some(id) = *modifier {
+                        *modifier = Some(Self::resolve(plugin, load_order, id)?);
+                    }
+                }
+
                 world.set_weather(form, data)?;
             }
             RecordKind::Climate => {
@@ -203,6 +211,15 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
                 world.set_game_setting(form, data)?;
+            }
+            RecordKind::ImageSpaceModifier => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = ImageSpaceModifier::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_image_space_modifier(form, data)?;
             }
             RecordKind::Cell => {
                 let subrecords = plugin.subrecords(info)?;

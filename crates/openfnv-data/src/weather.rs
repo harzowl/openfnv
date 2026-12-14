@@ -3,10 +3,11 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{f32_value, text, u32_value};
+use crate::bytes::{self, f32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{
-    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, LNAM, MODL, NAM0, ONAM, PNAM, TNAM, WLST,
+    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM, TNAM,
+    WLST,
 };
 
 /// One RGBA weather colour.
@@ -136,6 +137,9 @@ pub struct Weather {
 
     /// Exterior fog distances and falloff powers from `FNAM`.
     pub fog_data: WeatherFog,
+
+    /// Per-time-slot image-space modifier forms.
+    pub image_space_modifiers: [Option<FormId>; 6],
 }
 
 impl Weather {
@@ -182,7 +186,16 @@ impl Weather {
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
-                _ => {}
+                MNAM => {
+                    weather.image_space_modifiers[1] =
+                        Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                }
+                _ => {
+                    if let Some(index) = image_space_slot(signature) {
+                        weather.image_space_modifiers[index] =
+                            Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                    }
+                }
             }
         }
 
@@ -289,6 +302,19 @@ impl Climate {
 
         Ok(climate)
     }
+}
+
+/// Maps an on-disk `\0IAD` through `\5IAD` signature to its slot index.
+fn image_space_slot(signature: Signature) -> Option<usize> {
+    let bytes = signature.as_bytes();
+
+    if bytes.get(1..) != Some(b"IAD") {
+        return None;
+    }
+
+    let index = usize::from(bytes[0]);
+
+    (index <= 5).then_some(index)
 }
 
 /// Reads weather chance entries shared by climate and region lists.

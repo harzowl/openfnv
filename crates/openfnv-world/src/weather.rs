@@ -1,6 +1,8 @@
 //! Weather selection, region overrides and transition state.
 
-use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Region, Weather};
+use openfnv_data::{
+    Climate, ClimateWeather, GameSetting, Global, ImageSpaceModifier, RecordKind, Region, Weather,
+};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -19,6 +21,24 @@ impl World {
     #[must_use]
     pub fn weather_data(&self, form: FormHandle) -> Option<&Weather> {
         self.weathers.get(&form)
+    }
+
+    /// Requires an `IMAD` form.
+    pub fn set_image_space_modifier(
+        &mut self,
+        form: FormHandle,
+        value: ImageSpaceModifier,
+    ) -> Result<()> {
+        self.require_kind(form, RecordKind::ImageSpaceModifier)?;
+        self.image_space_modifiers.insert(form, value);
+
+        Ok(())
+    }
+
+    /// `None` when absent.
+    #[must_use]
+    pub fn image_space_modifier_data(&self, form: FormHandle) -> Option<&ImageSpaceModifier> {
+        self.image_space_modifiers.get(&form)
     }
 
     /// Requires a `CLMT` form.
