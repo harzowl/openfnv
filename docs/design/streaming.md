@@ -59,7 +59,7 @@ different data and the physics world is only consumed by the host.
 
 ## Next steps
 
-The current worker rebuilds the whole 5 by 5 window on every center change. The
+The current worker rebuilds the whole exterior window sized by `graphics.grids_to_load` on every center or window change. The
 next step is a per-cell cache and a nearest-first prefetch of the next ring, so
 one-cell moves add the entering cells and retire the leaving ones. The old
 project's measured path is in issue #247.
