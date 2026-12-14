@@ -118,7 +118,7 @@ fn includes_the_persistent_store_door_collision() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let Some((_origin, door_colliders)) = door_colliders(&world, &assets, 0x000f_b730) else {
+    let Some((_origin, door_colliders)) = door_colliders(&world, &assets, 0x0010_6373) else {
         return;
     };
     let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
