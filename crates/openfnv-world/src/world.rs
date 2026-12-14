@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
     CELL_SIZE, Cell as CellData, Climate, Global, LandTexture, Landscape, RecordKind,
-    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform, Vector3,
-    Weather, Worldspace,
+    Reference as ReferenceData, Region, Rotation, Static, StaticCollection, TextureSet, Transform,
+    Vector3, Weather, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -43,6 +43,9 @@ pub struct World {
 
     /// Weather list and timing, keyed by form.
     pub(crate) climates: HashMap<FormHandle, Climate>,
+
+    /// Region polygons, keyed by form.
+    pub(crate) regions: HashMap<FormHandle, Region>,
 
     /// Named scalar values, keyed by form.
     pub(crate) globals: HashMap<FormHandle, Global>,
