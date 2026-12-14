@@ -127,21 +127,21 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 
 `openfnv-data` turns the raw subrecords into the forms the world layer needs. The first slice covers the first-cell types:
 
-| Record | Fields                                                                                             |
-| ------ | -------------------------------------------------------------------------------------------------- |
-| `STAT` | `EDID` editor ID, `MODL` model path                                                                |
-| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                           |
-| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                            |
-| `DOOR` | `EDID`, `MODL` model path                                                                          |
-| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                       |
-| `WTHR` | `EDID`, `NAM0` colour groups                                                                       |
-| `CLMT` | `EDID`, `WLST` weather entries                                                                     |
-| `GLOB` | `EDID`, `FLTV` value                                                                               |
-| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting                                |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XTEL` door link       |
-| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers |
-| `LTEX` | `EDID`, `TNAM` texture set                                                                         |
-| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                    |
+| Record | Fields                                                                                                   |
+| ------ | -------------------------------------------------------------------------------------------------------- |
+| `STAT` | `EDID` editor ID, `MODL` model path                                                                      |
+| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                 |
+| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                  |
+| `DOOR` | `EDID`, `MODL` model path                                                                                |
+| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate                                                             |
+| `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA` |
+| `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model               |
+| `GLOB` | `EDID`, `FLTV` value                                                                                     |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting                                      |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XTEL` door link             |
+| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers       |
+| `LTEX` | `EDID`, `TNAM` texture set                                                                               |
+| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                          |
 
 ### Landscape
 
@@ -151,9 +151,11 @@ A `SCOL` collection places `STAT` parts relative to the reference. Each `ONAM` n
 
 ### Weather
 
-A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1, 3, 4, 7 and 8 are the sky upper, fog, ambient light, sunlight, sky lower and horizon colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
+A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1, 3, 4, 5, 6, 7 and 8 are the sky upper, fog, ambient light, sunlight, sun disc, stars, sky lower and horizon colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
 
-A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. When the global is present its value replaces the static weight; a zero weight skips the entry. `TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00. A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
+`DNAM`, `CNAM`, `ANAM` and `BNAM` hold the four cloud-layer texture paths. `LNAM` is the number of active cloud layers, 3 when absent, and `ONAM` is four raw scroll-speed bytes. `PNAM` holds four layers by six time slots of RGBA cloud colours in 96 bytes; 64-byte records use the older four-slot layout, which the reader widens. The first byte of `DATA` is the wind speed byte. Loose weather paths are relative to `Data\Textures`.
+
+A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. When the global is present its value replaces the static weight; a zero weight skips the entry. `TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `FNAM` and `GNAM` are the sun-disc and sun-glare texture paths and `MODL` is the night-sky model, `Sky\Stars.nif` in `NVDefaultClimate`. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00. A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
 
 `GLOB` records store their value in `FLTV`. The climate picker reads that value as the entry weight, and the session reads `TimeScale` from the same table (30 game minutes per real minute in retail).
 

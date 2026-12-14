@@ -74,6 +74,8 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 `Nif::parse_material_property` reads `NiMaterialProperty`: specular and emissive colours, glossiness, alpha and emissive multiplier.
 
+`Nif::parse_sky_shader` reads `SkyShaderProperty`: the `NiObjectNET` prefix, property flags, shader type, two shader flag words, environment scale, sky type word, a length-prefixed texture path and the sky property kind. Kinds 2, 3 and 5 are the atmosphere, cloud layer and star properties. The runtime colour, blend value and layer index are not serialized. The retail `Meshes\Sky\Atmosphere.nif` carries one kind-2 mesh, `Clouds.nif` carries four kind-3 meshes in layer order and `Stars.nif` carries one kind-5 mesh.
+
 ## State properties
 
 `Nif::parse_property` reads the small render-state properties:
