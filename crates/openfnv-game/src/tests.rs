@@ -2,6 +2,7 @@
 
 mod debug;
 mod fly;
+mod physics;
 mod sprint;
 
 use std::f32::consts::{PI, TAU};
