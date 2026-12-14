@@ -1,5 +1,8 @@
 //! Retail scene extraction.
 
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use openfnv_assets::AssetSource;
 use openfnv_formats_esm::PluginSet;
 use openfnv_loader::Loader;
@@ -148,4 +151,33 @@ fn builds_static_colliders_for_goodsprings() {
 
     assert!(around.len() > colliders.len(), "{}", around.len());
     assert!(around.len() > 400, "{}", around.len());
+}
+
+#[test]
+fn prepares_a_scene_off_thread() {
+    let Some((world, assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let mut service = crate::scene_worker::SceneService::new(Arc::new(world), Arc::new(assets));
+    let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
+    service.request(cell);
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+
+    loop {
+        if let Some(response) = service.poll() {
+            let (response_cell, generation, scene) = response.into_parts();
+
+            assert_eq!(response_cell, cell);
+            assert_eq!(generation, service.generation());
+
+            let scene = scene.expect("prepared scene");
+            assert!(!scene.meshes.is_empty(), "no prepared meshes");
+
+            return;
+        }
+
+        assert!(Instant::now() < deadline, "scene worker timed out");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

@@ -3819,11 +3819,15 @@ name = "openfnv-host"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "openfnv-assets",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-esm",
  "openfnv-game",
+ "openfnv-loader",
+ "openfnv-physics",
  "openfnv-render",
+ "openfnv-test-support",
  "openfnv-world",
  "tempfile",
  "tracing",

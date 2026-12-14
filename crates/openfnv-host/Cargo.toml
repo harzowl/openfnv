@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 bevy = { version = "0.20.1", default-features = false, features = [
   "2d_bevy_render",
   "bevy_pbr",
@@ -24,6 +25,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
+openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 tracing.workspace = true
@@ -33,4 +35,6 @@ workspace = true
 
 [dev-dependencies]
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
+openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
 tempfile.workspace = true
