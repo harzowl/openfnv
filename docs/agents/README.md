@@ -4,12 +4,13 @@ This folder is the agent-only layer. Rules that humans also need belong in `CONT
 
 Read, in this order:
 
-1. [CONTRIBUTING.md](../../CONTRIBUTING.md) — branches, commits, code, reference and writing rules.
-2. [docs/README.md](../README.md) — the shared docs index.
-3. [docs/parity/](../parity/) — the oracle, the ledger and the evidence rules.
-4. [docs/formats/](../formats/) — format facts.
-5. [docs/adr/](../adr/) — settled decisions.
-6. This file — agent-only navigation and working rules.
+1. [STYLE.md](../../STYLE.md) — code, rustdoc, documentation, settings and test style.
+2. [CONTRIBUTING.md](../../CONTRIBUTING.md) — branches, commits, reference, dependencies, hooks and parity rules.
+3. [docs/README.md](../README.md) — the shared docs index.
+4. [docs/parity/](../parity/) — the oracle, the ledger and the evidence rules.
+5. [docs/formats/](../formats/) — format facts.
+6. [docs/adr/](../adr/) — settled decisions.
+7. This file — agent-only navigation and working rules.
 
 Local working memory lives in `.scratch/` at the repository root, which is gitignored. Do not copy shared facts into `.scratch/` or this folder.
 
@@ -21,16 +22,6 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Do not resolve more than one ticket per session, except research tickets.
 - Add newly surfaced tickets as children, then wire blocking edges. Keep the fog in **Not yet specified** until it is sharp enough to ticket.
 - When a ticket sits beyond the destination, close it and record it under **Out of scope**.
-
-## AI writing rules
-
-These rules apply to every agent-written page and comment.
-
-- Write references, not a snapshot of the current state. Link to the schema or the generated configuration reference instead of listing current sections, fields, defaults or flags.
-- Rustdoc must explain why an item exists, when it is used, an invariant, or an example. Do not restate the name. If the comment only says what the field name already says, rename or delete the item.
-- Use `no_run` for examples that must compile but must not execute, `text` for shell output and `compile_fail` for rejected usage.
-- After changing a setting, run `cargo run -p xtask -- config-doc`. `xtask check` fails when `docs/configuration.md` is stale.
-- Never add a second hand-written inventory of settings. The schema is the source; the generated reference is the only list.
 
 ## Reference
 
@@ -105,14 +96,10 @@ These rules apply to every agent-written page and comment.
 ## Code and dependencies
 
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
-- Game settings and platform directories follow [ADR 0008](../adr/0008-parity-ini-configuration.md): during parity the game reads and writes the original Fallout INI files with the retail file set, precedence, defaults and write behaviour. Do not add a TOML game-settings schema until parity ends.
-- OpenFNV's own engine settings live in `crates/openfnv-settings` and follow [ADR 0015](../adr/0015-engine-settings-generation.md). Use `etcetera` for OpenFNV's own directories.
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
 - Name the crate and its licence compatibility in the PR when a dependency is new.
-- No duplicated logic. If a pattern repeats, find the data source that already knows it and derive from it. A schema struct can drive its own check output; a category list can drive its own warnings.
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
-- Code comments are for non-obvious logic only. Reasoning and history go in issues, ADRs or docs.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item and the `unsafe` rule.
 
 ## Ledger
@@ -124,8 +111,7 @@ These rules apply to every agent-written page and comment.
 
 ## Tests
 
-- Unit, property/fuzz, synthetic golden, retail-oracle and visual-frame tests.
-- Every covered function names a test in its ledger row. Visual comparison is diagnostic, used when the maintainer reports a mismatch; it is not a required gate.
+- Every covered function names a test in its ledger row; test tiers live in [STYLE.md](../../STYLE.md#tests).
 - Every claim about behaviour, 3D or visuals needs a reproducible check.
 - End every phase with a concrete user test list and a note on how it moves toward a working engine. Wait for approval before starting the next phase.
 

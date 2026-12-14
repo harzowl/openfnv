@@ -84,7 +84,7 @@ Steps 3 to 7 are out of scope until step 1 is complete.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). The project uses rebase merges, conventional commits, and a review process that expects evidence rather than confidence.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for workflow and [STYLE.md](STYLE.md) for code, documentation and test rules. The project uses rebase merges, conventional commits, and a review process that expects evidence rather than confidence.
 
 ## Legal
 
