@@ -15,6 +15,7 @@ mod scene_assets;
 mod scene_stream;
 mod scene_worker;
 mod session;
+mod settings;
 mod sky;
 mod sky_dome;
 mod state;
@@ -34,6 +35,7 @@ pub use collision::{
 pub use material::RenderMaterial;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use session::SessionHost;
+pub use settings::RenderSettings;
 pub use sky::Sky;
 pub use state::{
     AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,

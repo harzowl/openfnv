@@ -3954,6 +3954,7 @@ dependencies = [
  "openfnv-formats-nif",
  "openfnv-game",
  "openfnv-loader",
+ "openfnv-settings",
  "openfnv-test-support",
  "openfnv-world",
  "tracing",
