@@ -94,6 +94,37 @@ fn builds_the_goodsprings_scene_when_available() {
 }
 
 #[test]
+fn loads_the_retail_sky_models_when_available() {
+    let Some((_world, assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let atmosphere =
+        crate::world_scene::load_scene(&assets, "Sky\\Atmosphere.nif").expect("atmosphere");
+    assert_eq!(atmosphere.meshes.len(), 1);
+    assert_eq!(
+        atmosphere.meshes[0]
+            .material
+            .sky
+            .as_ref()
+            .map(|sky| sky.kind),
+        Some(2)
+    );
+
+    let radius = crate::sky_dome::scene_radius(&atmosphere);
+    assert!((radius - 502.98).abs() < 1.0, "{radius}");
+
+    let clouds = crate::world_scene::load_scene(&assets, "Sky\\Clouds.nif").expect("clouds");
+    assert_eq!(clouds.meshes.len(), 4);
+    assert!(
+        clouds.meshes.iter().all(|mesh| mesh
+            .material
+            .sky
+            .as_ref()
+            .is_some_and(|sky| sky.kind == 3))
+    );
+}
+
+#[test]
 fn builds_colliders_for_the_saloon_door() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
