@@ -77,12 +77,26 @@ Use the latest stable release and the features it provides.
 
 The decision is recorded in [ADR 0005](docs/adr/0005-reuse-maintained-crates.md).
 
+## Writing
+
+Documentation must stay true without being remembered. Prefer a reference to a single source over a copy of its current state.
+
+Bad: "The current schema has two sections: paths and diagnostics."
+
+Good: "The schema lives in `crates/openfnv-settings`; the generated configuration reference lists the current sections."
+
+- Do not restate generated schema facts in prose. A section list, field list, flag list, default or accepted value belongs in the schema and the generated [configuration reference](docs/configuration.md). Link to it instead.
+- Rustdoc must add what the name and signature do not: why the item exists, when it is called, invariants, or an example. Do not restate the field name or return type. If a field or function only needs a restatement, rename it or remove it.
+- Use `no_run` for Rust examples that must compile but must not execute, `text` for shell or generated output, and `compile_fail` for rejected usage. Do not use `ignore` for code that can compile.
+- After changing a setting, run `cargo run -p xtask -- config-doc`. The normal gate checks that `docs/configuration.md` matches the schema; a stale file fails `xtask check`.
+- Do not add a second hand-written inventory of settings, flags or defaults. If a page needs one, generate it or link to the generated reference.
+
 ## Settings and platform
 
 Settings and writable files follow [ADR 0008](docs/adr/0008-parity-ini-configuration.md) and the [settings guide](docs/settings.md).
 
 - During parity, the game reads and writes the original Fallout INI files as its configuration. Reproduce the retail file set, precedence, defaults and write behaviour.
-- Do not add a parallel TOML game-settings schema during parity. A TOML layer is post-parity and needs a new decision.
+- Do not add a parallel TOML game-settings schema during parity. A TOML game-settings layer is post-parity and needs a new decision; engine settings are separate.
 - Resolve OpenFNV's own config, data and cache directories with `etcetera`.
 - User-data writes are atomic. INI writes preserve layout, ordering, comments and unknown keys.
 

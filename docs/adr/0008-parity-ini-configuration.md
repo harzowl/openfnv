@@ -16,7 +16,7 @@ The platform directory rules and atomic writes for OpenFNV's own data do not dep
 - During parity, the game reads and writes the original Fallout INI files as its configuration. It reproduces the retail file set, precedence, defaults and observable write behaviour.
 - Console and script commands that read or change an INI key act on the same settings and persist the same way as the original.
 - Plugin activation uses the original game's activation inputs during parity.
-- OpenFNV does not add a separate TOML game-settings schema during parity. A TOML layer is a post-parity decision that supersedes this ADR.
+- OpenFNV does not add a separate TOML game-settings schema during parity. A TOML game-settings layer is a post-parity decision that supersedes this ADR. Engine settings such as paths and diagnostics are separate; see [ADR 0015](0015-engine-settings-generation.md).
 - Platform config, data and cache directories for OpenFNV's own files still use `etcetera`. The directory rules in ADR 0002 remain in force.
 - Use a maintained INI reader when it reproduces the retail format. If none does, write the smallest reader that matches the observable behaviour and test it against the retail files.
 

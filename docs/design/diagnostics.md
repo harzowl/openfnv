@@ -5,9 +5,9 @@ Trace Event Format report on top. The default filter keeps log events to state
 transitions and batch results; hot per-frame detail is a trace span, so it costs
 nothing unless tracing is enabled.
 
-Settings are generated from one schema; see
-[Configuration](configuration.md). `--trace` is the command-line form,
-`OPENFNV_TRACE` the environment alias and `diagnostics.trace` the TOML key.
+Settings are generated from one schema; see the
+[configuration reference](../configuration.md). `--trace` is the command-line
+form, `OPENFNV_TRACE` the environment alias and `diagnostics.trace` the TOML key.
 
 ## Logs
 
@@ -63,15 +63,9 @@ The report is written under `traces/` in the data directory. The file name is
 printed at startup; set `--trace-out` or `OPENFNV_TRACE_OUT` to choose another
 path. Open the JSON in <https://ui.perfetto.dev> or `chrome://tracing`.
 
-`--trace` selects a group. A bare `--trace` means `all`.
-
-| Value   | Records                                                       |
-| ------- | ------------------------------------------------------------- |
-| `off`   | Nothing; the trace layer is not installed                     |
-| `all`   | Every OpenFNV span and frame                                  |
-| `cpu`   | CPU-side spans and frames, excluding `openfnv_render` targets |
-| `gpu`   | `openfnv_render` spans and frames                             |
-| `frame` | Frame durations only                                          |
+`--trace` selects a group. A bare `--trace` means `all`. The generated
+[configuration reference](../configuration.md#diagnostics) lists the current
+values and what each records.
 
 Summarise it without a browser:
 

@@ -6,7 +6,7 @@ During parity, game settings come from the original Fallout INI files. The decis
 
 The game reads and writes `Fallout.ini`, `FalloutPrefs.ini` and `FalloutCustom.ini` with the retail file set, precedence and built-in defaults. Console commands and scripts that read or change an INI key act on the same settings and persist the same way as the original.
 
-OpenFNV does not add a parallel TOML game-settings schema during parity. A TOML layer is post-parity and needs a new decision.
+OpenFNV does not add a parallel TOML game-settings schema during parity. A TOML game-settings layer is post-parity and needs a new decision. Engine settings are separate and do not change the INI inputs the oracle sees.
 
 ## Directories
 
@@ -29,22 +29,13 @@ reserved for future per-app configuration.
 
 ## Engine settings
 
-The game executable reads `openfnv.toml` from the data directory by default and
-generates its command-line options, environment variables and TOML keys from one
-schema. Arguments win over `--set`, then environment variables, then the file,
-then defaults. See [Configuration](design/configuration.md).
+The game executable reads `openfnv.toml` from the data directory by default. The
+generated [configuration reference](configuration.md) lists every current
+section, flag, environment alias, TOML key, default and accepted value.
 
-| What           | Flag                                  | Environment             | TOML                    |
-| -------------- | ------------------------------------- | ----------------------- | ----------------------- |
-| Config file    | `--config <path>`                     | `OPENFNV_CONFIG`        | n/a                     |
-| Game data      | `--game-data-dir <path>`              | `OPENFNV_GAME_DATA_DIR` | `paths.game_data_dir`   |
-| Data directory | `--data-dir <path>`                   | `OPENFNV_DATA_DIR`      | `paths.data_dir`        |
-| Trace groups   | `--trace [off\|all\|cpu\|gpu\|frame]` | `OPENFNV_TRACE`         | `diagnostics.trace`     |
-| Trace report   | `--trace-out <path>`                  | `OPENFNV_TRACE_OUT`     | `diagnostics.trace_out` |
-| Any setting    | `--set section.field=value`           | n/a                     | n/a                     |
-
-A bare `--trace` means `all`; there is no `0`, `1`, `true` or `false` alias. The
-editor and launcher use their own prefix when they exist.
+The framework rules live in [Configuration design](design/configuration.md).
+Hand-written pages link to the generated reference instead of repeating the
+current setting list.
 
 ## Writes
 

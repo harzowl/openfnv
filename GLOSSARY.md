@@ -32,6 +32,7 @@
 - **Bevy host** — the Bevy application shell that owns the window, input, schedules and asset loading. It does not own game semantics.
 - **Core** — the Bevy-free Rust crates that hold the game model and rules.
 - **INI file** — the original Fallout configuration file read and written by the game during parity.
-- **Settings file** — a post-parity per-app TOML file in the platform config directory, such as `openfnv.toml` or `openfnv-editor.toml`.
+- **Configuration reference** — the generated end-user list of engine settings in `docs/configuration.md`. It is built from `crates/openfnv-settings`; do not edit it by hand.
+- **Engine settings** — OpenFNV's own TOML file, environment aliases and flags, defined in `crates/openfnv-settings`. Separate from the retail INI game settings.
 - **Config directory** — the platform directory for OpenFNV's own configuration files, resolved with `etcetera`.
 - **Data directory** — the platform directory for saves, logs, screenshots and traces, resolved with `etcetera`.

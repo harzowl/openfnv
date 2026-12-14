@@ -24,7 +24,8 @@ directory. `--trace` adds a Chrome Trace Event Format report; see
 overridden with `--trace-out`. The default filter logs state transitions and
 cell/batch boundaries; per-frame detail stays at trace level and costs nothing
 unless tracing is enabled. Paths and diagnostics come from the generated
-settings schema in [configuration](configuration.md).
+settings schema; see the [configuration design](configuration.md) and the
+generated [reference](../configuration.md).
 
 ## Debug keys
 
