@@ -48,7 +48,7 @@ struct StatementSpacing {
     failures: Vec<(usize, String)>,
 }
 
-/// Returns line numbers and messages for statement-spacing failures.
+/// Reports statement-level blocks that lack a blank line before or after them.
 pub(crate) fn statement_failures(file: &syn::File) -> Vec<(usize, String)> {
     let mut visitor = StatementSpacing {
         failures: Vec::new(),
@@ -93,7 +93,8 @@ impl<'ast> syn::visit::Visit<'ast> for StatementSpacing {
     }
 }
 
-/// Returns whether a statement is a block-like expression.
+/// Block-like statements need surrounding blank lines so they do not read as part
+/// of the preceding expression.
 fn is_block_statement(statement: &syn::Stmt) -> bool {
     matches!(
         statement,

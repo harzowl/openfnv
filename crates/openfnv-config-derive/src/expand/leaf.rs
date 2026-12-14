@@ -11,15 +11,15 @@ use meta::{help_text, option_lit, parser};
 use super::FieldPart;
 use crate::model::{DefaultValue, Field, FieldKind};
 
-/// A leaf's resolved schema facts.
+/// Resolved leaf facts shared by every code generator for the field.
 pub(super) struct Leaf {
-    /// Field name in Rust.
+    /// Rust field name; the source of `key`, `long` and `env`.
     ident: Ident,
 
-    /// Dotted path segment.
+    /// Last segment of the clap id and `--set` path, for example `data_dir`.
     key: String,
 
-    /// Inner type used by clap and serde.
+    /// Type clap and serde see; the inner type when the field is `Option<T>`.
     inner: Type,
 
     /// Documentation joined into one string.
@@ -46,16 +46,16 @@ pub(super) struct Leaf {
     /// Whether the value is required after merging.
     required: bool,
 
-    /// Fallback expression.
+    /// Fallback applied when no source supplies a value.
     default: DefaultValue,
 
-    /// Human-readable default.
+    /// Default shown in help and the generated reference.
     default_text: Option<String>,
 
     /// Whether the type implements `ValueEnum`.
     value_enum: bool,
 
-    /// Bare-switch value.
+    /// Value a bare flag resolves to, for example `--trace` meaning all.
     implicit: Option<Expr>,
 }
 
@@ -132,7 +132,7 @@ pub(super) fn leaf_part(field: &Field) -> syn::Result<FieldPart> {
     })
 }
 
-/// Builds one leaf's clap arguments.
+/// Adds up to three arguments: the visible flag, a hidden env alias and `--set`.
 fn leaf_arg(leaf: &Leaf) -> TokenStream {
     let mut args = Vec::new();
 
@@ -223,7 +223,8 @@ fn set_arg(leaf: &Leaf) -> TokenStream {
     }
 }
 
-/// Builds one leaf's resolution binding.
+/// OR-chains the sources in precedence order, then applies optional, required
+/// and default rules.
 fn leaf_resolve(leaf: &Leaf) -> TokenStream {
     let ident = &leaf.ident;
     let key = &leaf.key;
@@ -364,7 +365,7 @@ fn resolved_value(leaf: &Leaf, value: &TokenStream) -> TokenStream {
     }
 }
 
-/// Builds one leaf's metadata.
+/// Builds the `FieldMeta` entry that the reference and uniqueness check read.
 fn leaf_meta(leaf: &Leaf) -> TokenStream {
     let key = &leaf.key;
     let docs = LitStr::new(&leaf.docs, leaf.ident.span());
@@ -396,7 +397,7 @@ fn leaf_meta(leaf: &Leaf) -> TokenStream {
     })
 }
 
-/// Builds the implicit-value assignment.
+/// Makes the flag take zero or one value and default to `missing_value`'s text.
 fn implicit_arg(value: &Expr) -> TokenStream {
     let missing = missing_value(value);
 
@@ -405,7 +406,7 @@ fn implicit_arg(value: &Expr) -> TokenStream {
     }
 }
 
-/// Derives the missing value string from `Enum::Variant`.
+/// Lowercases the variant, keeps a string literal and otherwise falls back to `all`.
 fn missing_value(value: &Expr) -> String {
     if let Expr::Path(path) = value
         && let Some(segment) = path.path.segments.last()
@@ -422,7 +423,7 @@ fn missing_value(value: &Expr) -> String {
     "all".to_string()
 }
 
-/// Builds the short assignment.
+/// Adds `.short(c)` to the clap argument when a short exists.
 fn short_assign(short: Option<char>) -> TokenStream {
     match short_char(short) {
         Some(short) => quote!(arg = arg.short(#short);),
@@ -430,7 +431,7 @@ fn short_assign(short: Option<char>) -> TokenStream {
     }
 }
 
-/// Returns the short option value for metadata.
+/// Wraps the short in `Some` for `FieldMeta.short`.
 fn short_value(short: Option<char>) -> TokenStream {
     match short_char(short) {
         Some(short) => quote!(Some(#short)),
@@ -438,22 +439,22 @@ fn short_value(short: Option<char>) -> TokenStream {
     }
 }
 
-/// Returns the short option as a literal.
+/// Converts the char into a literal for quoting into generated code.
 fn short_char(short: Option<char>) -> Option<LitChar> {
     short.map(|short| LitChar::new(short, proc_macro2::Span::call_site()))
 }
 
-/// Returns the long option.
+/// Replaces underscores with dashes for the long flag.
 fn long_name(ident: &Ident) -> String {
     ident.to_string().replace('_', "-")
 }
 
-/// Returns the env suffix.
+/// Uppercases the field name; the root prefix is prepended later.
 fn env_name(ident: &Ident) -> String {
     ident.to_string().to_uppercase()
 }
 
-/// Returns the value name.
+/// Upper-snake placeholder used in help and generated headings.
 fn value_name(key: &str) -> String {
     key.to_uppercase().replace('-', "_")
 }

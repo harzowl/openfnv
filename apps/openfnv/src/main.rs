@@ -1,6 +1,7 @@
 #![deny(unsafe_code)]
 
-//! The OpenFNV game executable.
+//! Boots the game: reads settings and FalloutNV.esm, then runs the Bevy host
+//! on the Goodsprings cell.
 
 use bevy::app::AppExit;
 use bevy::input::ButtonInput;
@@ -18,7 +19,8 @@ use openfnv_settings::{ConfigError, Settings};
 
 mod trace;
 
-/// The Goodsprings cell FormID.
+/// Startup cell; the boot path enters it directly instead of running a menu
+/// or save-selection flow.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
 fn main() {
@@ -89,7 +91,7 @@ fn load_settings() -> Settings {
     }
 }
 
-/// Closes the window on Escape.
+/// Update system that writes a success exit when Escape is pressed.
 fn close_on_escape(keys: Res<ButtonInput<KeyCode>>, mut exit: MessageWriter<AppExit>) {
     if keys.just_pressed(KeyCode::Escape) {
         exit.write(AppExit::Success);

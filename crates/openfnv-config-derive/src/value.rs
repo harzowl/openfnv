@@ -8,7 +8,7 @@ use crate::model::docs_for;
 
 /// One documented enum variant.
 struct Variant {
-    /// Rust variant name.
+    /// Source of the kebab-case `value`.
     ident: Ident,
 
     /// Kebab-case value written in TOML and on the command line.
@@ -18,7 +18,7 @@ struct Variant {
     help: LitStr,
 }
 
-/// Expands a settings value enum.
+/// Emits `VALUES`, `ValueEnum`, `Display` and `Deserialize` for one enum.
 pub(crate) fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let name = &input.ident;
     let variants = parse(&input)?;
@@ -87,7 +87,7 @@ fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
 
     quote! {
         impl #name {
-            /// Accepted spellings and their help text.
+            /// Spellings the parser accepts, in declaration order, read by `leaf_meta`.
             pub const VALUES: &'static [::openfnv_config::ValueMeta] = &[
                 #(#entries),*
             ];
@@ -95,7 +95,7 @@ fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Builds the `ValueEnum` implementation.
+/// Builds the `ValueEnum` impl, pairing each variant with its help text.
 fn value_enum_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     let values = variants.iter().map(|variant| {
         let ident = &variant.ident;
@@ -121,7 +121,7 @@ fn value_enum_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Builds the possible-value match.
+/// Matches each variant to its `PossibleValue` and help.
 fn possible_body(variants: &[Variant]) -> TokenStream {
     let arms = variants.iter().map(|variant| {
         let ident = &variant.ident;
@@ -141,7 +141,7 @@ fn possible_body(variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Builds the `Display` implementation.
+/// Builds `Display`, which prints the kebab spelling that `Deserialize` accepts.
 fn display_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     let body = display_body(variants);
 
@@ -154,7 +154,7 @@ fn display_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Builds the display match.
+/// Writes the kebab-case value for each variant.
 fn display_body(variants: &[Variant]) -> TokenStream {
     let arms = value_arms(
         variants,
@@ -184,7 +184,7 @@ fn deserialize_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Builds the deserialize body.
+/// Accepts only the kebab spellings and rejects everything else.
 fn deserialize_body(variants: &[Variant]) -> TokenStream {
     let arms = value_arms(variants, |ident, value| quote!(#value => Ok(Self::#ident),));
     let values = variants.iter().map(|variant| &variant.value);
@@ -215,7 +215,7 @@ fn value_arms(
         .collect()
 }
 
-/// Converts `PascalCase` to `kebab-case`.
+/// Lowercases the identifier and inserts `-` before each later capital.
 fn kebab(ident: &Ident) -> String {
     let text = ident.to_string();
     let mut out = String::new();

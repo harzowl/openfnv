@@ -1,4 +1,5 @@
-//! Trace subscriber layer.
+//! `tracing_subscriber` layer that turns selected spans and events into trace
+//! events.
 
 use std::cell::Cell;
 use std::fs::File;
@@ -21,31 +22,32 @@ use super::FRAME_NAME;
 use super::writer::TraceWriter;
 
 thread_local! {
-    /// Per-thread numeric id used by the trace.
+    /// Assigned on first use so every event from one thread shares the same `tid`
+    /// for the whole report.
     static THREAD_ID: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
 /// Keeps the trace writer alive and flushes the report on shutdown.
 pub(crate) struct TraceGuard {
-    /// Buffered report writer.
+    /// Flushed and closed when the guard drops.
     writer: Arc<Mutex<TraceWriter<BufWriter<File>>>>,
 }
 
 /// Writes one Chrome Trace Event Format report.
 pub(super) struct TraceLayer<S> {
-    /// Buffered report writer.
+    /// Shared with `TraceGuard`, which closes the report after the layer stops.
     writer: Arc<Mutex<TraceWriter<BufWriter<File>>>>,
 
-    /// Selected event groups.
+    /// Decides which spans and frame events reach the report.
     targets: TraceTargets,
 
-    /// Report start time.
+    /// Base for every timestamp, so `ts` is microseconds since construction.
     start: Instant,
 
-    /// Next per-thread id.
+    /// Counter behind `thread_id`; ids are never reused within one report.
     next_tid: AtomicUsize,
 
-    /// Subscriber marker.
+    /// Binds the layer to `S` without storing a subscriber.
     _subscriber: PhantomData<fn() -> S>,
 }
 
@@ -110,7 +112,7 @@ impl<S> TraceLayer<S> {
         }
     }
 
-    /// Returns whether a span or event belongs in the report.
+    /// Frame events follow the frame flag; every other item follows its target.
     fn records(&self, metadata: &tracing::Metadata<'_>) -> bool {
         if metadata.name() == FRAME_NAME {
             self.targets.records_frame()
@@ -226,7 +228,7 @@ where
     }
 }
 
-/// Returns a span's recorded fields as readable text.
+/// Reads back the `field=value` text stored when the span was created.
 fn span_fields<S>(span: &tracing_subscriber::registry::SpanRef<'_, S>) -> String
 where
     S: Subscriber + for<'span> LookupSpan<'span>,
@@ -239,25 +241,25 @@ where
 
 /// Span fields recorded on creation, so enter and exit agree.
 struct SpanFields {
-    /// Rendered `field=value` pairs.
+    /// `field=value` pairs joined by `;`.
     text: String,
 
-    /// Frame duration when this is a frame span or event.
+    /// Set when the span carries a `frame_us` field; duration in microseconds.
     frame_us: Option<u64>,
 }
 
-/// Collects span and event fields.
+/// Collects one span or event's fields as readable text plus the frame duration.
 #[derive(Default)]
 struct RecordedFields {
-    /// Rendered `field=value` pairs.
+    /// `field=value` pairs joined by `;`.
     text: String,
 
-    /// Frame duration in microseconds.
+    /// Set when the field is named `frame_us`; duration in microseconds.
     frame_us: Option<u64>,
 }
 
 impl RecordedFields {
-    /// Appends one field to the readable text.
+    /// Appends `name=value`, inserting the `;` separator after the first pair.
     fn push(&mut self, field: &Field, value: impl std::fmt::Display) {
         if !self.text.is_empty() {
             self.text.push(';');

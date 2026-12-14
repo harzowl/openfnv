@@ -28,25 +28,26 @@ mod writer;
 pub(crate) use layer::TraceGuard;
 use layer::TraceLayer;
 
-/// Whether the trace layer is active.
+/// Set once `init` opens a report; gates adding the frame timer.
 static TRACE_ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Trace target for the per-frame event.
+/// Target of the synthetic frame event, kept distinct from OpenFNV span targets.
 const FRAME_TARGET: &str = "openfnv::frame";
 
-/// Name of the per-frame event.
+/// Event name the layer treats as a complete frame instead of a begin/end span.
 const FRAME_NAME: &str = "frame";
 
 /// Keeps the non-blocking file log and the optional trace writer alive.
 pub(crate) struct LoggingGuards {
-    /// File log worker.
+    /// Held for its drop; dropping flushes the non-blocking file writer.
     _file: WorkerGuard,
 
-    /// Trace report guard, when tracing is active.
+    /// Closes the trace report on drop; `None` when tracing is off.
     _trace: Option<TraceGuard>,
 }
 
-/// Returns whether the frame timer should run.
+/// True once `init` opened a report, so the host only installs the timer
+/// when it has a destination.
 pub(crate) fn enabled() -> bool {
     TRACE_ENABLED.load(Ordering::Relaxed)
 }
@@ -105,7 +106,8 @@ pub(crate) fn init(settings: &Settings) -> LoggingGuards {
     }
 }
 
-/// Adds the frame timer when a trace is active.
+/// Registers the `Last` system that reports one frame duration, but only when
+/// tracing is on.
 pub(crate) fn add_frame_timer(app: &mut App) {
     if !enabled() {
         return;
@@ -124,7 +126,7 @@ fn install_panic_hook() {
     }));
 }
 
-/// Returns the log and trace filter.
+/// Builds the `EnvFilter`; a `RUST_LOG` value overrides both defaults.
 ///
 /// The default enables state transitions and batch results at info/debug for
 /// OpenFNV crates. `--trace` adds trace-level spans for our crates only;
@@ -174,7 +176,8 @@ fn trace_path(data_dir: &Path, settings: &Settings) -> PathBuf {
         .join(format!("OpenFNV-{stamp}.json"))
 }
 
-/// Returns a path's file name for logs that may be shared.
+/// Reduces a path to its last component so shared logs never print host
+/// directories.
 fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || "trace".to_string(),
@@ -190,10 +193,10 @@ pub(crate) fn assert_common_trace_events(text: &str) {
     assert!(text.contains(r#""ph":"X""#));
 }
 
-/// Last frame timestamp for the frame event.
+/// Remembers the previous frame's end so the next event can report a duration.
 #[derive(Resource, Default)]
 struct FrameTimer {
-    /// Previous frame end.
+    /// `None` on the first frame, which therefore emits no event.
     last: Option<Instant>,
 }
 

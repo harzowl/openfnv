@@ -1,45 +1,46 @@
-//! Chrome Trace Event Format writer.
+//! Incremental Chrome Trace Event Format writer: events stream into one JSON
+//! array.
 
 use std::io::{self, Write};
 
 /// Serialises the report as a JSON array of trace events.
 pub(crate) struct TraceWriter<W> {
-    /// Output writer.
+    /// Destination; the opening `[` is written by `new`.
     writer: W,
 
-    /// Whether no event has been written yet.
+    /// Suppresses the comma before the first event.
     first: bool,
 
-    /// Whether writing failed or the report was finished.
+    /// Once set, later writes and `finish` are ignored.
     finished: bool,
 }
 
 /// One event header before the shared name, category and fields.
 struct EventHeader<'a> {
-    /// Trace phase.
+    /// Phase letter: `B`, `E`, `X` or `i`.
     phase: &'a str,
 
     /// Start timestamp in microseconds.
     ts: f64,
 
-    /// Thread id.
+    /// Thread that produced the event, as assigned by the layer.
     tid: usize,
 
     /// Optional complete-event duration in microseconds.
     duration_us: Option<f64>,
 
-    /// Event name.
+    /// Name shown in the trace viewer.
     name: &'a str,
 
-    /// Event category.
+    /// `cat` field, usually the tracing target.
     target: &'a str,
 
-    /// Rendered fields.
+    /// `field=value` text placed under `args.fields`.
     fields: &'a str,
 }
 
 impl<W: Write> TraceWriter<W> {
-    /// Starts a report.
+    /// Writes the opening bracket; call `finish` to close the array.
     pub(crate) fn new(mut writer: W) -> Self {
         let _ = writer.write_all(b"[\n");
         Self {
@@ -107,7 +108,7 @@ impl<W: Write> TraceWriter<W> {
         }
     }
 
-    /// Writes one event with an optional duration.
+    /// Writes the `X` form when a duration is present, the phase letter otherwise.
     fn write_event(&mut self, event: EventHeader<'_>) -> io::Result<()> {
         self.separator()?;
 
@@ -138,7 +139,7 @@ impl<W: Write> TraceWriter<W> {
         self.writer.write_all(b"}}")
     }
 
-    /// Writes the comma between events.
+    /// Writes the separator before every event but the first.
     fn separator(&mut self) -> io::Result<()> {
         if !self.first {
             self.writer.write_all(b",\n")?;
@@ -149,7 +150,7 @@ impl<W: Write> TraceWriter<W> {
         Ok(())
     }
 
-    /// Closes the report.
+    /// Writes the closing bracket and flushes; later calls do nothing.
     pub(crate) fn finish(&mut self) {
         if self.finished {
             return;
@@ -162,7 +163,8 @@ impl<W: Write> TraceWriter<W> {
     }
 }
 
-/// Writes one JSON string, escaping the characters the report can contain.
+/// Writes a quoted JSON string; control characters become `\n`, `\r`, `\t`
+/// or `\uXXXX`.
 fn write_json_string(writer: &mut impl Write, value: &str) -> io::Result<()> {
     writer.write_all(b"\"")?;
 
