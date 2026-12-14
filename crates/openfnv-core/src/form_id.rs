@@ -7,18 +7,18 @@
 /// is the owning plugin's position in the load order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PluginId {
-    /// The stored 8-bit index.
+    /// Meaning depends on whether the owning ID is file-local or resolved.
     raw: u8,
 }
 
 impl PluginId {
-    /// Wraps a raw index.
+    /// No range check; the byte is used as given.
     #[must_use]
     pub const fn from_raw(raw: u8) -> Self {
         Self { raw }
     }
 
-    /// Returns the raw index.
+    /// Byte as stored, without resolving it to a plugin.
     #[must_use]
     pub const fn raw(self) -> u8 {
         self.raw
@@ -33,13 +33,13 @@ pub struct ObjectId {
 }
 
 impl ObjectId {
-    /// The bits of a FormID that hold the object ID.
+    /// Keeps object IDs from carrying the plugin byte.
     const MASK: u32 = 0x00FF_FFFF;
 
-    /// The zero object ID.
+    /// The all-zero object ID.
     pub const ZERO: Self = Self::from_raw(0);
 
-    /// Wraps a raw value and keeps its low 24 bits.
+    /// High bits above 24 are discarded, not rejected.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
         Self {
@@ -47,7 +47,7 @@ impl ObjectId {
         }
     }
 
-    /// Returns the raw 24-bit value.
+    /// Value as stored, always within `0..=0x00ff_ffff`.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw
@@ -63,12 +63,14 @@ pub struct FormId {
     /// The file-local plugin index.
     plugin: PluginId,
 
-    /// The object ID.
+    /// Low 24 bits, unique only within one plugin.
     object: ObjectId,
 }
 
 impl FormId {
     /// Splits a stored value into its plugin and object parts.
+    ///
+    /// The high byte is a `MAST` position until a load order resolves it.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
         Self {
@@ -77,25 +79,25 @@ impl FormId {
         }
     }
 
-    /// Builds a value from a plugin index and an object ID.
+    /// Pairs the two parts; does not resolve the plugin byte.
     #[must_use]
     pub const fn from_parts(plugin: PluginId, object: ObjectId) -> Self {
         Self { plugin, object }
     }
 
-    /// Returns the stored 32-bit value.
+    /// Packs the plugin byte above the object ID, matching the file layout.
     #[must_use]
     pub const fn raw(self) -> u32 {
         (self.plugin.raw() as u32) << 24 | self.object.raw()
     }
 
-    /// Returns the file-local plugin index.
+    /// Byte as stored; resolve it against a load order before use.
     #[must_use]
     pub const fn plugin_id(self) -> PluginId {
         self.plugin
     }
 
-    /// Returns the object ID.
+    /// Low 24 bits, interpreted within the owning plugin.
     #[must_use]
     pub const fn object_id(self) -> ObjectId {
         self.object
@@ -110,7 +112,7 @@ pub struct ResolvedFormId {
 }
 
 impl ResolvedFormId {
-    /// Builds a value from a load-order index and an object ID.
+    /// Pairs a load-order index with an object ID.
     #[must_use]
     pub const fn from_parts(plugin: PluginId, object: ObjectId) -> Self {
         Self {
@@ -118,19 +120,19 @@ impl ResolvedFormId {
         }
     }
 
-    /// Returns the stored 32-bit value.
+    /// Packs the load-order byte above the object ID, matching the file layout.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.id.raw()
     }
 
-    /// Returns the load-order index.
+    /// Load-order position of the owning plugin.
     #[must_use]
     pub const fn plugin_id(self) -> PluginId {
         self.id.plugin_id()
     }
 
-    /// Returns the object ID.
+    /// Low 24 bits, unique within the owning plugin.
     #[must_use]
     pub const fn object_id(self) -> ObjectId {
         self.id.object_id()

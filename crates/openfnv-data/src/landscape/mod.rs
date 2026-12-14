@@ -75,31 +75,31 @@ impl LandscapeFlags {
     /// The texture-layer presence bit.
     const TEXTURES: u32 = 0x0004;
 
-    /// Wraps the raw presence word.
+    /// No bits are masked; unknown bits are preserved.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
         Self { raw }
     }
 
-    /// Returns the raw presence word.
+    /// Word as stored in `DATA`.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw
     }
 
-    /// Returns whether heights and normals are present.
+    /// True when `VHGT` and `VNML` are expected in the record.
     #[must_use]
     pub const fn has_heights(self) -> bool {
         self.raw & Self::HEIGHTS != 0
     }
 
-    /// Returns whether vertex colours are present.
+    /// True when `VCLR` is expected in the record.
     #[must_use]
     pub const fn has_colors(self) -> bool {
         self.raw & Self::COLORS != 0
     }
 
-    /// Returns whether texture layers are present.
+    /// True when `BTXT` or `ATXT` layers are expected.
     #[must_use]
     pub const fn has_textures(self) -> bool {
         self.raw & Self::TEXTURES != 0
@@ -142,7 +142,7 @@ impl Quadrant {
         }
     }
 
-    /// Returns the raw index.
+    /// File order index, also the `BTXT`/`ATXT` quadrant byte.
     #[must_use]
     pub const fn index(self) -> u8 {
         match self {
@@ -178,7 +178,7 @@ impl Quadrant {
 /// One `BTXT` base texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaseLayer {
-    /// The landscape texture form.
+    /// `LTEX` form that supplies this layer's texture set.
     pub texture: FormId,
 
     /// The quadrant the texture covers.
@@ -191,14 +191,14 @@ pub struct VertexWeight {
     /// The vertex index in the quadrant's 17 by 17 grid.
     pub vertex: u16,
 
-    /// The layer opacity.
+    /// Blend weight for this layer as stored in `BTXT`/`ATXT`.
     pub opacity: f32,
 }
 
 /// One `ATXT` alpha texture and its weights.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlphaLayer {
-    /// The landscape texture form.
+    /// `LTEX` form that supplies this layer's texture set.
     pub texture: FormId,
 
     /// The quadrant the texture covers.
@@ -245,7 +245,7 @@ impl Landscape {
         Ok(landscape)
     }
 
-    /// Applies one subrecord.
+    /// Applies one subrecord; unknown signatures are ignored.
     fn apply(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
         match signature {
             DATA => self.flags = LandscapeFlags::from_raw(u32_value(signature, data)?),
@@ -272,7 +272,7 @@ fn base_layer(data: &[u8]) -> Result<BaseLayer> {
     })
 }
 
-/// Decodes one eight-byte `ATXT`.
+/// Decodes one eight-byte `ATXT`, clamping oversized layer numbers.
 fn alpha_layer(data: &[u8]) -> Result<AlphaLayer> {
     check_size(ATXT, data, 8)?;
 

@@ -5,40 +5,40 @@ use openfnv_formats_esm::Signature;
 /// A record type the typed layer can decode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RecordKind {
-    /// A static object.
+    /// `STAT` or `MSTT`; both use the static model component.
     Static,
 
-    /// A static collection: parts and their placements.
+    /// `SCOL`: parts and their placements.
     StaticCollection,
 
-    /// A load door.
+    /// `DOOR`; shares the static model component.
     Door,
 
-    /// A weather record.
+    /// `WTHR`; supplies the colour tables used by the world.
     Weather,
 
-    /// A climate record.
+    /// `CLMT`; supplies the weather rotation list.
     Climate,
 
-    /// A game global.
+    /// `GLOB`; a named scalar that other records can reference.
     Global,
 
-    /// A worldspace.
+    /// `WRLD`; the space that exterior cells belong to.
     Worldspace,
 
-    /// A cell.
+    /// `CELL`; an interior or exterior space.
     Cell,
 
-    /// A placed reference.
+    /// `REFR`; an object placed in a cell.
     Reference,
 
-    /// A cell's landscape.
+    /// `LAND`; terrain heights, normals and layers.
     Landscape,
 
-    /// A landscape texture.
+    /// `LTEX`; links a terrain layer to a texture set.
     LandTexture,
 
-    /// A texture set.
+    /// `TXST`; diffuse and normal texture paths.
     TextureSet,
 
     /// A record type the typed layer does not decode yet.
@@ -46,7 +46,7 @@ pub enum RecordKind {
 }
 
 impl RecordKind {
-    /// Returns the record kind for a signature.
+    /// `None` for records the typed layer does not decode yet.
     #[must_use]
     pub fn from_signature(signature: Signature) -> Option<Self> {
         match signature {
@@ -87,7 +87,7 @@ impl RecordKind {
     }
 }
 
-/// The `STAT` record signature.
+/// Signature used to match `STAT` records.
 const STAT: Signature = Signature::new(*b"STAT");
 
 /// The static-collection record signature.
@@ -96,10 +96,10 @@ const SCOL: Signature = Signature::new(*b"SCOL");
 /// The movable-static record signature.
 const MSTT: Signature = Signature::new(*b"MSTT");
 
-/// The door record signature.
+/// Signature used to match `DOOR` records.
 const DOOR: Signature = Signature::new(*b"DOOR");
 
-/// The `WRLD` record signature.
+/// Signature used to match `WRLD` records.
 const WRLD: Signature = Signature::new(*b"WRLD");
 
 /// The weather record signature.
@@ -111,19 +111,19 @@ const CLMT: Signature = Signature::new(*b"CLMT");
 /// The game-global record signature.
 const GLOB: Signature = Signature::new(*b"GLOB");
 
-/// The `CELL` record signature.
+/// Signature used to match `CELL` records.
 const CELL: Signature = Signature::new(*b"CELL");
 
-/// The `LAND` record signature.
+/// Signature used to match `LAND` records.
 const LAND: Signature = Signature::new(*b"LAND");
 
-/// The `LTEX` record signature.
+/// Signature used to match `LTEX` records.
 const LTEX: Signature = Signature::new(*b"LTEX");
 
-/// The `TXST` record signature.
+/// Signature used to match `TXST` records.
 const TXST: Signature = Signature::new(*b"TXST");
 
-/// The `REFR` record signature.
+/// Signature used to match `REFR` records.
 const REFR: Signature = Signature::new(*b"REFR");
 
 /// The editor-ID subrecord.

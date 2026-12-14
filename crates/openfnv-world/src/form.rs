@@ -11,32 +11,32 @@ pub struct Form {
     /// The form's resolved FormID.
     id: FormId,
 
-    /// The record kind.
+    /// Selects which component table accepts the form.
     kind: RecordKind,
 
-    /// Raw record flags.
+    /// Raw record flags, kept as stored in the file.
     flags: u32,
 }
 
 impl Form {
-    /// Builds a form header.
+    /// Only the world creates headers, so its ID index stays consistent.
     pub(crate) const fn new(id: FormId, kind: RecordKind, flags: u32) -> Self {
         Self { id, kind, flags }
     }
 
-    /// Returns the resolved FormID.
+    /// Key used in the world's form index.
     #[must_use]
     pub const fn id(&self) -> FormId {
         self.id
     }
 
-    /// Returns the record kind.
+    /// Checked before a component or reference is attached.
     #[must_use]
     pub const fn kind(&self) -> RecordKind {
         self.kind
     }
 
-    /// Returns the raw record flags.
+    /// For a reference, bit `0x800` marks it as initially disabled.
     #[must_use]
     pub const fn flags(&self) -> u32 {
         self.flags

@@ -6,14 +6,14 @@ pub enum AssetError {
     /// One of the required archives is missing or malformed.
     #[error("cannot open {name}: {source}")]
     Archive {
-        /// The archive file name.
+        /// Named in the message so the missing file is identifiable.
         name: String,
 
-        /// The archive error.
+        /// Underlying BSA parse or I/O failure.
         #[source]
         source: openfnv_formats_bsa::BsaError,
     },
 }
 
-/// A result with the asset error.
+/// Result type for archive opening; reads return `Option` instead.
 pub type Result<T> = std::result::Result<T, AssetError>;

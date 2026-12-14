@@ -8,18 +8,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Source of unique arena identifiers.
 static NEXT_ARENA_ID: AtomicU64 = AtomicU64::new(1);
 
-/// A typed slot reference.
+/// Identifies one value in one arena without borrowing it.
 ///
 /// The generation invalidates handles to removed values. A handle is only
 /// valid for the arena and value it was created for.
 pub struct Handle<T> {
-    /// Arena that created the handle.
+    /// Arena that created the handle; a handle from another arena always misses.
     arena: u64,
 
-    /// Index into the arena's slot vector.
+    /// Index into the arena's slot vector. Slots are never reused.
     slot: usize,
 
-    /// Generation the handle was created with.
+    /// Generation compared on lookup to reject handles from removed values.
     generation: u32,
 
     /// Ties the handle to the stored type without owning it.
@@ -92,7 +92,7 @@ impl<T> Default for Arena<T> {
 }
 
 impl<T> Arena<T> {
-    /// Creates an empty arena with a unique identifier.
+    /// Empty arena whose identifier keeps foreign handles from matching.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -102,7 +102,7 @@ impl<T> Arena<T> {
         }
     }
 
-    /// Inserts a value and returns its handle.
+    /// Appends the value at the end of insertion order. The slot is never reused.
     pub fn insert(&mut self, value: T) -> Handle<T> {
         let handle = Handle {
             arena: self.id,
@@ -120,7 +120,7 @@ impl<T> Arena<T> {
         handle
     }
 
-    /// Returns the live slot for a handle.
+    /// Returns the slot only when the handle belongs to this arena and generation.
     fn slot(&self, handle: Handle<T>) -> Option<&Slot<T>> {
         if handle.arena != self.id {
             return None;
@@ -131,7 +131,7 @@ impl<T> Arena<T> {
         (slot.generation == handle.generation).then_some(slot)
     }
 
-    /// Returns the live slot for a handle, mutably.
+    /// Returns the slot mutably under the same arena and generation checks.
     fn slot_mut(&mut self, handle: Handle<T>) -> Option<&mut Slot<T>> {
         if handle.arena != self.id {
             return None;
@@ -142,13 +142,13 @@ impl<T> Arena<T> {
         (slot.generation == handle.generation).then_some(slot)
     }
 
-    /// Returns the value for a live handle.
+    /// Returns `None` for a stale handle or one from another arena.
     #[must_use]
     pub fn get(&self, handle: Handle<T>) -> Option<&T> {
         self.slot(handle)?.value.as_ref()
     }
 
-    /// Returns the value for a live handle, mutably.
+    /// Returns `None` for a stale handle or one from another arena.
     pub fn get_mut(&mut self, handle: Handle<T>) -> Option<&mut T> {
         self.slot_mut(handle)?.value.as_mut()
     }
@@ -165,19 +165,19 @@ impl<T> Arena<T> {
         value
     }
 
-    /// Returns the number of live values.
+    /// Counts live values only; tombstones do not contribute.
     #[must_use]
     pub fn len(&self) -> usize {
         self.order.len()
     }
 
-    /// Returns whether the arena holds no live values.
+    /// True once every inserted value has been removed.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.order.is_empty()
     }
 
-    /// Iterates live values in insertion order.
+    /// Iterates live values in insertion order, skipping removed slots.
     pub fn iter(&self) -> impl Iterator<Item = (Handle<T>, &T)> {
         self.order
             .iter()

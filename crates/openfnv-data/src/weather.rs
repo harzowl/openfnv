@@ -10,21 +10,21 @@ use crate::signature::{EDID, FLTV, NAM0, TNAM, WLST};
 /// One RGBA weather colour.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeatherColor {
-    /// Red channel.
+    /// Red byte of the packed weather colour.
     pub red: u8,
 
-    /// Green channel.
+    /// Green byte of the packed weather colour.
     pub green: u8,
 
-    /// Blue channel.
+    /// Blue byte of the packed weather colour.
     pub blue: u8,
 
-    /// Alpha channel.
+    /// Alpha byte of the packed weather colour.
     pub alpha: u8,
 }
 
 impl WeatherColor {
-    /// Returns the colour as bytes.
+    /// Channels in file order: red, green, blue, alpha.
     #[must_use]
     pub const fn to_array(self) -> [u8; 4] {
         [self.red, self.green, self.blue, self.alpha]
@@ -39,14 +39,14 @@ pub struct WeatherColors {
 }
 
 impl WeatherColors {
-    /// Returns the day colour.
+    /// Slot 1, the file's second time-of-day entry.
     #[must_use]
     pub const fn day(self) -> WeatherColor {
         self.values[1]
     }
 }
 
-/// A `WTHR` weather record.
+/// Fields decoded from a `WTHR` record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Weather {
     /// Editor ID from `EDID`.
@@ -101,7 +101,7 @@ impl Weather {
 /// One `WLST` weather entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClimateWeather {
-    /// Weather record.
+    /// Form of the weather to switch to.
     pub weather: FormId,
 
     /// Static chance weight.
@@ -133,7 +133,7 @@ pub struct ClimateTiming {
     pub moons_and_phase: u8,
 }
 
-/// A `CLMT` climate record.
+/// Fields decoded from a `CLMT` record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Climate {
     /// Editor ID from `EDID`.
@@ -226,7 +226,7 @@ fn weather_colors(data: &[u8], group: usize) -> Result<WeatherColors> {
     Ok(WeatherColors { values })
 }
 
-/// A `GLOB` game global.
+/// Fields decoded from a `GLOB` record.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Global {
     /// Editor ID from `EDID`.

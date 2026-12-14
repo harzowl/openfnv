@@ -3,10 +3,10 @@
 use crate::records::Vector3;
 use crate::rotation::Rotation;
 
-/// A position and orientation in world space.
+/// Position and orientation used by records, cells and the debug save.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Transform {
-    /// World position.
+    /// World position in world units.
     pub position: Vector3,
 
     /// World rotation in radians.
@@ -14,7 +14,7 @@ pub struct Transform {
 }
 
 impl Transform {
-    /// Builds a transform from a position and rotation.
+    /// Pairs a position with its orientation; components are stored as given.
     #[must_use]
     pub const fn new(position: Vector3, rotation: Rotation) -> Self {
         Self { position, rotation }

@@ -15,23 +15,25 @@ const TEXTURES: &str = "Fallout - Textures.bsa";
 /// The second archive that holds textures.
 const TEXTURES2: &str = "Fallout - Textures2.bsa";
 
-/// The retail game data directory.
+/// Open retail data directory with its three archives held for the life of the source.
 pub struct AssetSource {
-    /// The data directory.
+    /// Root the archives and caller-facing paths resolve against.
     data_dir: PathBuf,
 
-    /// Model archive.
+    /// Archive that [`Self::read_model`] searches.
     meshes: Archive,
 
-    /// Primary texture archive.
+    /// Tried before the secondary archive for texture reads.
     textures: Archive,
 
-    /// Secondary texture archive.
+    /// Fallback for textures that the primary archive lacks.
     textures2: Archive,
 }
 
 impl AssetSource {
     /// Opens the retail archives in a data directory.
+    ///
+    /// A missing or malformed archive fails the whole open.
     pub fn open(data_dir: impl Into<PathBuf>) -> Result<Self> {
         let data_dir = data_dir.into();
 
@@ -43,7 +45,7 @@ impl AssetSource {
         })
     }
 
-    /// Returns the data directory.
+    /// Root used for every archive lookup; fixed at construction.
     #[must_use]
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
@@ -66,6 +68,8 @@ impl AssetSource {
     }
 
     /// Reads a path that already includes its archive folder.
+    ///
+    /// Only the two texture archives are searched.
     #[must_use]
     pub fn read_archive_path(&self, path: &str) -> Option<Vec<u8>> {
         let path = ArchivePath::parse(path).ok()?;

@@ -5,6 +5,8 @@ use openfnv_formats_esm::Signature;
 use crate::error::{DataError, Result};
 
 /// Reads a NUL-terminated UTF-8 string.
+///
+/// A missing terminator is accepted; the whole payload is decoded.
 pub(crate) fn text(signature: Signature, data: &[u8]) -> Result<String> {
     let end = data
         .iter()
@@ -22,21 +24,21 @@ pub(crate) fn flag(data: &[u8]) -> u8 {
     data.first().copied().unwrap_or(0)
 }
 
-/// Reads a little-endian `i32`.
+/// Reads a little-endian `i32` from a payload of exactly four bytes.
 pub(crate) fn i32_value(signature: Signature, data: &[u8]) -> Result<i32> {
     let bytes = fixed::<4>(signature, data)?;
 
     Ok(i32::from_le_bytes(bytes))
 }
 
-/// Reads a little-endian `u32`.
+/// Reads a little-endian `u32` from a payload of exactly four bytes.
 pub(crate) fn u32_value(signature: Signature, data: &[u8]) -> Result<u32> {
     let bytes = fixed::<4>(signature, data)?;
 
     Ok(u32::from_le_bytes(bytes))
 }
 
-/// Reads a little-endian `f32`.
+/// Reads a little-endian `f32` from a payload of exactly four bytes.
 pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
     let bytes = fixed::<4>(signature, data)?;
 

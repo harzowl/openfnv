@@ -22,7 +22,7 @@ impl HeightGrid {
         sample(&self.samples, column, row)
     }
 
-    /// Returns the row-major samples.
+    /// Row-major samples, exposed for bulk upload.
     #[must_use]
     pub fn samples(&self) -> &[f32] {
         &self.samples
@@ -98,7 +98,7 @@ impl NormalGrid {
         sample(&self.samples, column, row)
     }
 
-    /// Returns the row-major samples.
+    /// Row-major samples; every triple is unit length.
     #[must_use]
     pub fn samples(&self) -> &[[f32; 3]] {
         &self.samples
@@ -145,7 +145,7 @@ impl ColorGrid {
         sample(&self.samples, column, row)
     }
 
-    /// Returns the row-major samples.
+    /// Row-major opaque RGBA samples.
     #[must_use]
     pub fn samples(&self) -> &[[u8; 4]] {
         &self.samples
@@ -163,7 +163,7 @@ impl ColorGrid {
     }
 }
 
-/// Returns one sample by column and row.
+/// Returns one sample, or `None` outside the `GRID_SIDE` bounds.
 fn sample<T: Copy>(samples: &[T], column: usize, row: usize) -> Option<T> {
     if column >= GRID_SIDE || row >= GRID_SIDE {
         return None;

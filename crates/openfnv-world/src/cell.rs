@@ -6,7 +6,7 @@ use openfnv_data::{Cell as CellData, CellGrid, CellLighting, Landscape, Transfor
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
 
-/// A handle to one cell.
+/// Handle into the world's cell arena; stale after the cell is removed.
 pub type CellHandle = Handle<Cell>;
 
 /// A pose where the player can enter a cell.
@@ -16,15 +16,15 @@ pub struct Spawn {
     pub transform: Transform,
 }
 
-/// A runtime cell.
+/// Cell header plus its decoded record, landscape and ordered references.
 pub struct Cell {
-    /// The cell's form header.
+    /// Own header; its ID keys the world's cell index.
     form: FormHandle,
 
     /// The containing worldspace, if the cell is exterior.
     worldspace: Option<FormHandle>,
 
-    /// The decoded cell definition.
+    /// `CELL` fields decoded from the plugin record.
     data: CellData,
 
     /// References in load order.
@@ -38,7 +38,7 @@ pub struct Cell {
 }
 
 impl Cell {
-    /// Builds a cell from its form, definition and worldspace.
+    /// Starts with no references, landscape or spawn.
     pub(crate) const fn new(
         form: FormHandle,
         worldspace: Option<FormHandle>,
@@ -54,19 +54,19 @@ impl Cell {
         }
     }
 
-    /// Returns the cell's form header.
+    /// Header that owns the cell's FormID.
     #[must_use]
     pub const fn form(&self) -> FormHandle {
         self.form
     }
 
-    /// Returns the containing worldspace.
+    /// `None` for an interior cell.
     #[must_use]
     pub const fn worldspace(&self) -> Option<FormHandle> {
         self.worldspace
     }
 
-    /// Returns the decoded cell definition.
+    /// Raw decoded record; later updates go through the world.
     #[must_use]
     pub const fn data(&self) -> &CellData {
         &self.data
@@ -90,44 +90,44 @@ impl Cell {
         &self.references
     }
 
-    /// Replaces the decoded cell definition.
+    /// Does not touch references, landscape or spawn.
     pub(crate) fn set_data(&mut self, data: CellData) {
         self.data = data;
     }
 
-    /// Replaces the containing worldspace.
+    /// The caller is responsible for the worldspace's record kind.
     pub(crate) fn set_worldspace(&mut self, worldspace: Option<FormHandle>) {
         self.worldspace = worldspace;
     }
 
-    /// Returns the cell's preferred entry pose.
+    /// `None` when no marker supplied a pose.
     #[must_use]
     pub const fn spawn(&self) -> Option<Spawn> {
         self.spawn
     }
 
-    /// Replaces the cell's preferred entry pose.
+    /// Replaces any earlier pose.
     pub(crate) fn set_spawn(&mut self, spawn: Spawn) {
         self.spawn = Some(spawn);
     }
 
-    /// Returns the cell's decoded landscape.
+    /// `None` when the cell has no `LAND` record.
     #[must_use]
     pub const fn landscape(&self) -> Option<&Landscape> {
         self.landscape.as_ref()
     }
 
-    /// Replaces the cell's decoded landscape.
+    /// Replaces any earlier landscape.
     pub(crate) fn set_landscape(&mut self, landscape: Landscape) {
         self.landscape = Some(landscape);
     }
 
-    /// Adds one reference to the ordered list.
+    /// Appends at the end of load order; duplicates are not checked.
     pub(crate) fn push(&mut self, reference: ReferenceHandle) {
         self.references.push(reference);
     }
 
-    /// Removes one reference from the ordered list.
+    /// Removes every entry equal to the handle.
     pub(crate) fn remove(&mut self, reference: ReferenceHandle) {
         self.references.retain(|entry| *entry != reference);
     }

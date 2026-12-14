@@ -8,7 +8,7 @@ pub enum DataError {
     /// The container failed to read the record.
     #[error("cannot read the record: {source}")]
     Esm {
-        /// The container error.
+        /// Parser failure that aborted decoding.
         #[from]
         source: EsmError,
     },
@@ -16,20 +16,20 @@ pub enum DataError {
     /// A fixed-size subrecord has the wrong length.
     #[error("subrecord {signature} has {size} bytes, expected {expected}")]
     WrongSize {
-        /// The subrecord signature.
+        /// Signature named in the error message.
         signature: Signature,
 
-        /// The stored length.
+        /// Payload length found, in bytes.
         size: usize,
 
-        /// The length the decoder needs.
+        /// Length the decoder requires, in bytes.
         expected: usize,
     },
 
     /// A text subrecord is not valid UTF-8.
     #[error("subrecord {signature} is not valid UTF-8")]
     InvalidText {
-        /// The subrecord signature.
+        /// Signature named in the error message.
         signature: Signature,
     },
 
@@ -56,5 +56,5 @@ pub enum DataError {
     },
 }
 
-/// A result with the typed decoder error.
+/// Result type for every typed record decoder.
 pub type Result<T> = std::result::Result<T, DataError>;
