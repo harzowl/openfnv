@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 rapier3d.workspace = true
 
@@ -14,7 +15,6 @@ rapier3d.workspace = true
 workspace = true
 
 [dev-dependencies]
-openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }

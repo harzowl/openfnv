@@ -1,0 +1,82 @@
+//! Ray and sphere sweep query tests.
+
+use openfnv_core::FormId;
+
+use crate::{Character, CharacterConfig, PhysicsWorld, RayHit};
+
+fn wall_world(owner: Option<FormId>) -> (PhysicsWorld, Character) {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let wall = openfnv_test_support::box_hull([0.0, 150.0, 100.0], [20.0; 3]);
+
+    let added = match owner {
+        Some(form) => world.add_owned_static_convex_hull(form, &wall),
+        None => world.add_static_convex_hull(&wall),
+    };
+    assert!(added.is_some());
+
+    let character = world.add_character([0.0, 0.0, 100.0], CharacterConfig::default());
+    world.refresh_queries();
+
+    (world, character)
+}
+
+fn wall_hit(owner: Option<FormId>) -> (PhysicsWorld, Character, RayHit) {
+    let (world, character) = wall_world(owner);
+    let hit = world
+        .ray_hit([0.0, 0.0, 100.0], [0.0, 1.0, 0.0], 300.0, &character)
+        .expect("ray hit");
+
+    (world, character, hit)
+}
+
+#[test]
+fn ray_hit_reports_the_owning_reference_and_distance() {
+    let owner = FormId::from_raw(0x800);
+    let (_, _, hit) = wall_hit(Some(owner));
+
+    assert_eq!(hit.owner, Some(owner));
+    assert!((hit.distance - 130.0).abs() < 0.01, "{hit:?}");
+}
+
+#[test]
+fn ray_hit_marks_unowned_geometry_and_ignores_the_character() {
+    let (world, character, hit) = wall_hit(None);
+
+    assert_eq!(hit.owner, None);
+    assert!((hit.distance - 130.0).abs() < 0.01, "{hit:?}");
+
+    let backward = world.ray_hit([0.0, 0.0, 100.0], [0.0, -1.0, 0.0], 300.0, &character);
+
+    assert!(backward.is_none());
+}
+
+#[test]
+fn sphere_sweep_lists_every_touched_reference_nearest_first() {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let near_owner = FormId::from_raw(0x801);
+    let far_owner = FormId::from_raw(0x802);
+    let near = openfnv_test_support::box_hull([0.0, 150.0, 100.0], [20.0; 3]);
+    let far = openfnv_test_support::box_hull([0.0, 250.0, 100.0], [20.0; 3]);
+    assert!(
+        world
+            .add_owned_static_convex_hull(near_owner, &near)
+            .is_some()
+    );
+    assert!(
+        world
+            .add_owned_static_convex_hull(far_owner, &far)
+            .is_some()
+    );
+
+    let character = world.add_character([0.0, 0.0, 100.0], CharacterConfig::default());
+    world.refresh_queries();
+
+    let hits = world.sphere_sweep([0.0, 0.0, 100.0], [0.0, 1.0, 0.0], 16.0, 300.0, &character);
+
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].owner, Some(near_owner));
+    assert_eq!(hits[1].owner, Some(far_owner));
+    assert!((hits[0].distance - 114.0).abs() < 0.01, "{:?}", hits[0]);
+    assert!((hits[0].point[1] - 130.0).abs() < 0.01, "{:?}", hits[0]);
+    assert!((hits[1].distance - 214.0).abs() < 0.01, "{:?}", hits[1]);
+}

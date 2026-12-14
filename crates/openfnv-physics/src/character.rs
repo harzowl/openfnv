@@ -1,5 +1,6 @@
 //! Character capsule state and tuning.
 
+use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
@@ -99,6 +100,14 @@ pub struct CharacterState {
     pub vertical_velocity: f32,
 }
 
+/// Builds the query filter that skips the character capsule and sensors.
+pub(crate) fn character_query_filter(character: &Character) -> QueryFilter<'static> {
+    QueryFilter::default()
+        .exclude_collider(character.collider)
+        .exclude_rigid_body(character.body)
+        .exclude_sensors()
+}
+
 impl Character {
     /// Returns the eye offset above the capsule centre.
     #[must_use]
@@ -158,16 +167,38 @@ impl PhysicsWorld {
     }
 
     /// Builds a query pipeline that ignores the character capsule and sensors.
-    fn character_query_pipeline<'a>(&'a self, character: &Character) -> QueryPipeline<'a> {
+    pub(crate) fn character_query_pipeline<'a>(
+        &'a self,
+        character: &Character,
+    ) -> QueryPipeline<'a> {
         self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.bodies,
             &self.colliders,
-            QueryFilter::default()
-                .exclude_collider(character.collider)
-                .exclude_rigid_body(character.body)
-                .exclude_sensors(),
+            character_query_filter(character),
         )
+    }
+
+    /// Casts a shape while ignoring the character and listed colliders.
+    pub(crate) fn cast_shape_ignoring(
+        &self,
+        character: &Character,
+        ignored: &[ColliderHandle],
+        start: &Pose,
+        direction: Vector,
+        shape: &dyn Shape,
+        options: ShapeCastOptions,
+    ) -> Option<(ColliderHandle, ShapeCastHit)> {
+        let predicate = |handle: ColliderHandle, _: &Collider| !ignored.contains(&handle);
+        let filter = character_query_filter(character).predicate(&predicate);
+        let pipeline = self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.bodies,
+            &self.colliders,
+            filter,
+        );
+
+        pipeline.cast_shape(start, direction, shape, options)
     }
 
     /// Teleports a character and clears its velocity and support.
