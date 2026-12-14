@@ -1,9 +1,13 @@
 # Diagnostics and tracing
 
-OpenFNV always writes a console log and a daily file log. `OPENFNV_TRACE=1` adds
-a Chrome Trace Event Format report on top. The default filter keeps log events
-to state transitions and batch results; hot per-frame detail is a trace span, so
-it costs nothing unless tracing is enabled.
+OpenFNV always writes a console log and a daily file log. `--trace` adds a Chrome
+Trace Event Format report on top. The default filter keeps log events to state
+transitions and batch results; hot per-frame detail is a trace span, so it costs
+nothing unless tracing is enabled.
+
+Settings are generated from one schema; see
+[Configuration](configuration.md). `--trace` is the command-line form,
+`OPENFNV_TRACE` the environment alias and `diagnostics.trace` the TOML key.
 
 ## Logs
 
@@ -16,7 +20,7 @@ The file is `OpenFNV.log` in the OpenFNV data directory:
 | Windows  | `%LOCALAPPDATA%\openfnv`                             |
 | Fallback | `$TMPDIR/openfnv`                                    |
 
-Set `OPENFNV_DATA_DIR` to override it. The writer is non-blocking and rolls
+Set `--data-dir` or `OPENFNV_DATA_DIR` to override it. The writer is non-blocking and rolls
 daily, so a slow disk does not stall the frame thread. Console output mirrors
 the same events on stderr. Set `RUST_LOG` to override the filter for a run.
 
@@ -50,13 +54,24 @@ Rules:
 ## Tracing
 
 ```sh
-OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data" \
-OPENFNV_TRACE=1 cargo run --release -p openfnv-app
+cargo run --release -p openfnv-app -- \
+  --game-data-dir "/path/to/Fallout New Vegas/Data" \
+  --trace all
 ```
 
 The report is written under `traces/` in the data directory. The file name is
-printed at startup; set `OPENFNV_TRACE_FILE` to choose another path. Open the
-JSON in <https://ui.perfetto.dev> or `chrome://tracing`.
+printed at startup; set `--trace-out` or `OPENFNV_TRACE_OUT` to choose another
+path. Open the JSON in <https://ui.perfetto.dev> or `chrome://tracing`.
+
+`--trace` selects a group. A bare `--trace` means `all`.
+
+| Value   | Records                                                       |
+| ------- | ------------------------------------------------------------- |
+| `off`   | Nothing; the trace layer is not installed                     |
+| `all`   | Every OpenFNV span and frame                                  |
+| `cpu`   | CPU-side spans and frames, excluding `openfnv_render` targets |
+| `gpu`   | `openfnv_render` spans and frames                             |
+| `frame` | Frame durations only                                          |
 
 Summarise it without a browser:
 
@@ -96,8 +111,8 @@ bar. Other spans use begin/end pairs.
   fixed substep.
 - Record numbers and short names. Avoid formatting paths or debug structures
   into a field unless the value is already a cheap copy.
-- The trace layer is installed only with `OPENFNV_TRACE`; otherwise the hot
-  trace spans are filtered out even when logging is active.
+- The trace layer is installed only when `--trace` is not `off`; otherwise the
+  hot trace spans are filtered out even when logging is active.
 - Write through a buffered file and the trace filter. The filter, not the
   writer, keeps the frame path clear.
 - Use `RUST_LOG` when a wider trace is required, and expect it to change the

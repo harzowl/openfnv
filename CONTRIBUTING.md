@@ -66,7 +66,7 @@ A mismatch with the original game is a parity issue. Establish the original beha
 
 Use the latest stable release and the features it provides.
 
-- Before writing plumbing, check whether a maintained crate already does it. Platform directories, path handling and diagnostics come from crates such as `etcetera` and `tracing`. A later TOML settings layer can use `figment` and `toml`. Do not hand-roll them.
+- Before writing plumbing, check whether a maintained crate already does it. Platform directories, path handling and diagnostics come from crates such as `etcetera` and `tracing`. Engine settings use `openfnv-config`; do not hand-roll a second loader.
 - Read the release notes for every version between the locked and target versions, not only the newest one.
 - Search our code for custom implementations that the new version now provides, and adopt the upstream feature when it does the same job.
 - Do not wrap a crate in a thin abstraction unless the wrapper buys testability or isolates a boundary we may replace.
