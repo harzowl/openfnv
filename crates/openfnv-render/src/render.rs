@@ -75,6 +75,7 @@ impl Plugin for OpenFnvRenderPlugin {
         app.init_resource::<SkyDomeState>()
             .init_resource::<GlobalAmbientLight>()
             .insert_resource(ClearColor(Color::BLACK))
+            .add_plugins(crate::world_material::WorldMaterialPlugin)
             .add_plugins(crate::scene_stream::SceneStreamPlugin)
             .add_systems(Startup, (spawn_camera, spawn_light, spawn_sky_dome))
             .add_systems(

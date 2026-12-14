@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::scene_worker::{PreparedScene, SceneService};
+use crate::world_material::WorldMaterial;
 
 /// Meshes spawned per frame.
 ///
@@ -50,7 +51,7 @@ struct SceneHandles {
     meshes: Vec<Handle<Mesh>>,
 
     /// Material assets.
-    materials: Vec<Handle<StandardMaterial>>,
+    materials: Vec<Handle<WorldMaterial>>,
 
     /// Decoded texture assets.
     images: Vec<Handle<Image>>,
@@ -169,7 +170,7 @@ fn poll_scene(
 fn spawn_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut stream: ResMut<SceneStream>,
 ) {
@@ -210,7 +211,7 @@ fn spawn_prepared_meshes(
     commands: &mut Commands,
     spawning: &mut Spawning,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<WorldMaterial>,
     budget: usize,
 ) {
     for _ in 0..budget {
@@ -219,7 +220,7 @@ fn spawn_prepared_meshes(
         };
         let mesh = meshes.add(prepared.mesh);
         let mut material = prepared.material;
-        material.base_color_texture = prepared
+        material.base_mut().base_color_texture = prepared
             .texture
             .and_then(|index| spawning.images.get(index)?.clone());
 
@@ -242,7 +243,7 @@ fn spawn_prepared_meshes(
 fn retire_scene(
     mut commands: Commands,
     mut stream: ResMut<SceneStream>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
