@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, DataError, Global, LandTexture, Landscape, RecordKind, Reference, Region,
-    Static, StaticCollection, TextureSet, Weather, Worldspace,
+    Cell, Climate, DataError, GameSetting, Global, LandTexture, Landscape, RecordKind, Reference,
+    Region, Static, StaticCollection, TextureSet, Weather, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -199,6 +199,15 @@ impl Loader {
 
                 world.set_region(form, data)?;
             }
+            RecordKind::GameSetting => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = GameSetting::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_game_setting(form, data)?;
+            }
             RecordKind::Cell => {
                 let subrecords = plugin.subrecords(info)?;
                 let data = Cell::decode(
@@ -264,7 +273,7 @@ impl Loader {
                 world.set_texture_set(form, data)?;
             }
             RecordKind::Reference => {}
-            RecordKind::GameSetting | RecordKind::Other => {}
+            RecordKind::Other => {}
         }
 
         Ok(())
