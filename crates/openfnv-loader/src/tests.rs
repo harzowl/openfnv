@@ -140,6 +140,9 @@ fn loads_the_base_plugin() {
     assert_eq!(spawn.transform.position.x, -71680.0);
     assert_eq!(spawn.transform.position.y, 2048.0);
     assert!((spawn.transform.position.z - 8368.0).abs() < 0.5);
+    assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
+    assert_eq!(world.game_setting_float("fSunYExtreme"), Some(-100.0));
+    assert_eq!(world.game_setting_float("fSunZExtreme"), Some(-100.0));
     assert_live_reference(&world);
 }
 
