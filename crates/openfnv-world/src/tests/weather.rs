@@ -2,7 +2,7 @@
 
 use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
 
-use crate::World;
+use crate::{FormHandle, World};
 
 use super::{add, id};
 
@@ -65,6 +65,74 @@ fn selects_the_first_weather_with_positive_weight() {
     let selected = world.active_weather(climate).expect("weather");
 
     assert_eq!(selected.editor_id.as_deref(), Some("Clear"));
+}
+
+fn region_weather_world() -> (World, FormHandle, FormHandle) {
+    let mut world = World::new();
+    let space = add(&mut world, 0x7ff, RecordKind::Worldspace);
+    let climate = add(&mut world, 0x800, RecordKind::Climate);
+    let region = add(&mut world, 0x803, RecordKind::Region);
+    let entry = |weather| openfnv_data::ClimateWeather {
+        weather,
+        chance: 100,
+        global: None,
+    };
+
+    for (raw, name) in [(0x801, "Climate"), (0x802, "Region")] {
+        let form = add(&mut world, raw, RecordKind::Weather);
+        world
+            .set_weather(
+                form,
+                Weather {
+                    editor_id: Some(name.to_string()),
+                    ..Weather::default()
+                },
+            )
+            .expect("weather");
+    }
+
+    world
+        .set_climate(
+            climate,
+            Climate {
+                weathers: vec![entry(id(0x801))],
+                ..Climate::default()
+            },
+        )
+        .expect("climate");
+    world
+        .set_region(
+            region,
+            openfnv_data::Region {
+                worldspace: Some(id(0x7ff)),
+                shapes: vec![openfnv_data::RegionShape {
+                    edge_falloff: 0,
+                    points: vec![
+                        openfnv_data::RegionPoint { x: 0.0, y: 0.0 },
+                        openfnv_data::RegionPoint { x: 10.0, y: 0.0 },
+                        openfnv_data::RegionPoint { x: 10.0, y: 10.0 },
+                        openfnv_data::RegionPoint { x: 0.0, y: 10.0 },
+                    ],
+                }],
+                weathers: vec![entry(id(0x802))],
+                ..openfnv_data::Region::default()
+            },
+        )
+        .expect("region");
+
+    (world, space, climate)
+}
+
+#[test]
+fn region_weather_overrides_the_climate() {
+    let (world, space, climate) = region_weather_world();
+    let inside = world.weather_at(climate, space, 5.0, 5.0).expect("inside");
+    assert_eq!(inside.editor_id.as_deref(), Some("Region"));
+
+    let outside = world
+        .weather_at(climate, space, 20.0, 5.0)
+        .expect("outside");
+    assert_eq!(outside.editor_id.as_deref(), Some("Climate"));
 }
 
 #[test]
