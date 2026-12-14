@@ -13,19 +13,67 @@ use crate::WorldScene;
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
-/// Returns a door reference position and its world-space colliders.
-fn door_colliders(
+/// Finds one placed reference by FormID.
+fn reference_for(world: &World, raw: u32) -> Option<&openfnv_world::Reference> {
+    let form = world.form(openfnv_core::FormId::from_raw(raw))?;
+    let handle = world.reference_by_form(form)?;
+
+    world.reference(handle)
+}
+
+/// Returns a reference position and its world-space colliders.
+fn reference_colliders(
     world: &World,
     assets: &AssetSource,
     raw: u32,
 ) -> Option<(openfnv_data::Vector3, Vec<crate::StaticCollider>)> {
-    let form = world.form(openfnv_core::FormId::from_raw(raw))?;
-    let handle = world.reference_by_form(form)?;
-    let reference = world.reference(handle)?;
+    let reference = reference_for(world, raw)?;
     let mut cache = crate::ColliderCache::default();
     let colliders = crate::collision::colliders_for_reference(world, reference, assets, &mut cache);
 
     Some((reference.data().transform.position, colliders))
+}
+
+/// Returns the placed world-space meshes of one static or door reference.
+fn reference_meshes(world: &World, assets: &AssetSource, raw: u32) -> Option<Vec<Vec<[f32; 3]>>> {
+    let reference = reference_for(world, raw)?;
+    let model = world.static_data(reference.base())?.model.as_deref()?;
+    let scene = crate::world_scene::load_scene(assets, model)?;
+    let placed = crate::place_scene(&scene, reference.data());
+
+    Some(
+        placed
+            .iter()
+            .map(|mesh| {
+                crate::Vertex::from_mesh(mesh)
+                    .into_iter()
+                    .map(|vertex| vertex.position)
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// Returns whether a vertex is within collider-test tolerance of another.
+fn nearby(left: [f32; 3], right: [f32; 3]) -> bool {
+    (left[0] - right[0]).abs() < 0.01
+        && (left[1] - right[1]).abs() < 0.01
+        && (left[2] - right[2]).abs() < 0.01
+}
+
+/// Returns whether the scene contains every placed mesh of a reference.
+fn scene_contains(scene: &WorldScene, meshes: &[Vec<[f32; 3]>]) -> bool {
+    !meshes.is_empty()
+        && meshes.iter().all(|vertices| {
+            scene.meshes.iter().any(|mesh| {
+                mesh.vertices.len() == vertices.len()
+                    && mesh
+                        .vertices
+                        .iter()
+                        .zip(vertices)
+                        .all(|(vertex, expected)| nearby(vertex.position, *expected))
+            })
+        })
 }
 
 /// Returns a collider's world-space vertices.
@@ -40,11 +88,9 @@ fn collider_vertices(collider: &crate::StaticCollider) -> &[[f32; 3]] {
 fn collider_is_included(door: &crate::StaticCollider, window: &[crate::StaticCollider]) -> bool {
     collider_vertices(door).iter().all(|door_vertex| {
         window.iter().any(|collider| {
-            collider_vertices(collider).iter().any(|window_vertex| {
-                (door_vertex[0] - window_vertex[0]).abs() < 0.01
-                    && (door_vertex[1] - window_vertex[1]).abs() < 0.01
-                    && (door_vertex[2] - window_vertex[2]).abs() < 0.01
-            })
+            collider_vertices(collider)
+                .iter()
+                .any(|window_vertex| nearby(*door_vertex, *window_vertex))
         })
     })
 }
@@ -63,19 +109,25 @@ fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::CellHandle)
     Some((world, assets, cell))
 }
 
+/// Builds the Goodsprings scene with a fresh cache.
+fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
+    let mut scenes = crate::SceneCache::default();
+
+    WorldScene::build(
+        world,
+        openfnv_core::FormId::from_raw(GOODSPRINGS),
+        assets,
+        &mut scenes,
+    )
+    .expect("scene")
+}
+
 #[test]
 fn builds_the_goodsprings_scene_when_available() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let mut scenes = crate::SceneCache::default();
-    let scene = WorldScene::build(
-        &world,
-        openfnv_core::FormId::from_raw(GOODSPRINGS),
-        &assets,
-        &mut scenes,
-    )
-    .expect("scene");
+    let scene = goodsprings_scene(&world, &assets);
 
     assert!(scene.terrain >= 4, "{} terrain meshes", scene.terrain);
     assert!(scene.meshes.len() > 10, "too few meshes");
@@ -217,7 +269,7 @@ fn builds_colliders_for_the_saloon_door() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let Some((origin, colliders)) = door_colliders(&world, &assets, 0x0010_aedc) else {
+    let Some((origin, colliders)) = reference_colliders(&world, &assets, 0x0010_636f) else {
         return;
     };
 
@@ -240,7 +292,7 @@ fn includes_the_persistent_store_door_collision() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let Some((_origin, door_colliders)) = door_colliders(&world, &assets, 0x0010_6373) else {
+    let Some((_origin, door_colliders)) = reference_colliders(&world, &assets, 0x0010_6373) else {
         return;
     };
     let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
@@ -251,6 +303,67 @@ fn includes_the_persistent_store_door_collision() {
             .all(|door| collider_is_included(door, &colliders)),
         "persistent store door collider missing from the window"
     );
+}
+
+#[test]
+fn renders_persistent_references_with_enable_state() {
+    let Some((world, assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let scene = goodsprings_scene(&world, &assets);
+
+    for raw in [0x0010_636f, 0x0013_005f] {
+        let expected = reference_meshes(&world, &assets, raw).expect("enabled reference model");
+
+        assert!(
+            scene_contains(&scene, &expected),
+            "enabled persistent reference {raw:#x} missing from scene"
+        );
+    }
+
+    for raw in [0x0015_efb7, 0x0010_6b09] {
+        let expected = reference_meshes(&world, &assets, raw).expect("disabled reference model");
+
+        assert!(
+            !scene_contains(&scene, &expected),
+            "disabled reference {raw:#x} rendered"
+        );
+    }
+}
+
+#[test]
+fn includes_enabled_persistent_colliders_and_skips_disabled() {
+    let Some((world, assets, cell)) = goodsprings_world() else {
+        return;
+    };
+    let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+
+    for raw in [0x0010_636f, 0x0013_005f] {
+        let (_, expected) =
+            reference_colliders(&world, &assets, raw).expect("enabled reference colliders");
+
+        assert!(!expected.is_empty(), "{raw:#x} has no colliders");
+        assert!(
+            expected
+                .iter()
+                .all(|collider| collider_is_included(collider, &colliders)),
+            "enabled persistent reference {raw:#x} missing from collision"
+        );
+    }
+
+    for raw in [0x0015_efb7, 0x0010_6b09] {
+        let Some((_, expected)) = reference_colliders(&world, &assets, raw) else {
+            continue;
+        };
+
+        assert!(!expected.is_empty(), "{raw:#x} has no colliders");
+        assert!(
+            !expected
+                .iter()
+                .all(|collider| collider_is_included(collider, &colliders)),
+            "disabled reference {raw:#x} in collision"
+        );
+    }
 }
 
 #[test]
