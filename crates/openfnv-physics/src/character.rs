@@ -1,9 +1,17 @@
 //! A kinematic capsule on Rapier's move-and-slide controller.
 
 use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
+use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
+
+/// Gap kept between the capsule and the world, in game units.
+const CONTROLLER_OFFSET: f32 = 1.0;
+
+/// Provisional ground-snap distance in game units.
+// TODO(#134): confirm the original snap distance from the oracle.
+const GROUND_SNAP_DISTANCE: f32 = 16.0;
 
 /// Character tuning in game units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -117,6 +125,53 @@ impl Character {
     }
 }
 
+/// Applies gravity while airborne and starts a jump from grounded state.
+fn update_vertical_velocity(character: &mut Character, jump: bool, dt: f32) {
+    if character.grounded {
+        character.vertical_velocity = 0.0;
+    }
+
+    if jump && character.grounded {
+        character.vertical_velocity = character.config.jump_speed;
+        character.grounded = false;
+    }
+
+    if !character.grounded {
+        character.vertical_velocity += character.config.gravity * dt;
+    }
+}
+
+/// Builds the desired capsule translation for one fixed step.
+fn desired_translation(
+    character: &Character,
+    direction: [f32; 2],
+    speed_scale: f32,
+    dt: f32,
+) -> Vector {
+    let speed = character.config.move_speed * speed_scale;
+    let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
+    let (wish_x, wish_y) = if length > f32::EPSILON {
+        (direction[0] / length * speed, direction[1] / length * speed)
+    } else {
+        (0.0, 0.0)
+    };
+
+    to_rapier_point([wish_x * dt, wish_y * dt, character.vertical_velocity * dt])
+}
+
+/// Casts the capsule down and returns the distance to ground within snap range.
+fn ground_snap(pipeline: &QueryPipeline, character: &Character, position: Pose) -> Option<f32> {
+    let options = ShapeCastOptions {
+        target_distance: CONTROLLER_OFFSET,
+        stop_at_penetration: false,
+        max_time_of_impact: GROUND_SNAP_DISTANCE,
+        compute_impact_geometry_on_penetration: true,
+    };
+    let (_, hit) = pipeline.cast_shape(&position, -Vector::Y, &character.shape, options)?;
+
+    Some(hit.time_of_impact)
+}
+
 impl PhysicsWorld {
     /// Adds a kinematic capsule centred at a game-space position.
     #[must_use]
@@ -132,9 +187,8 @@ impl PhysicsWorld {
             &mut self.bodies,
         );
         let controller = KinematicCharacterController {
-            offset: CharacterLength::Absolute(1.0),
-            // TODO(#134): confirm the original snap distance from the oracle.
-            snap_to_ground: None,
+            offset: CharacterLength::Absolute(CONTROLLER_OFFSET),
+            snap_to_ground: Some(CharacterLength::Absolute(GROUND_SNAP_DISTANCE)),
             // Raised from Rapier's 1e-4 for the 7-units-per-Havok-unit world scale.
             normal_nudge_factor: 0.01,
             // TODO(#134): read the step height from actor settings.
@@ -170,20 +224,11 @@ impl PhysicsWorld {
         speed_scale: f32,
         dt: f32,
     ) -> CharacterState {
-        if jump && character.grounded {
-            character.vertical_velocity = character.config.jump_speed;
-        }
+        let was_grounded = character.grounded;
 
-        character.vertical_velocity += character.config.gravity * dt;
+        update_vertical_velocity(character, jump, dt);
 
-        let speed = character.config.move_speed * speed_scale;
-        let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
-        let (wish_x, wish_y) = if length > f32::EPSILON {
-            (direction[0] / length * speed, direction[1] / length * speed)
-        } else {
-            (0.0, 0.0)
-        };
-        let desired = to_rapier_point([wish_x * dt, wish_y * dt, character.vertical_velocity * dt]);
+        let desired = desired_translation(character, direction, speed_scale, dt);
         let Some(body) = self.bodies.get(character.body) else {
             return CharacterState {
                 position: from_rapier_point(Vec3::ZERO),
@@ -192,30 +237,46 @@ impl PhysicsWorld {
             };
         };
         let position = body.translation();
-        let movement = {
+        let (translation, grounded) = {
             let pipeline = self.broad_phase.as_query_pipeline(
                 self.narrow_phase.query_dispatcher(),
                 &self.bodies,
                 &self.colliders,
                 QueryFilter::default().exclude_collider(character.collider),
             );
-
-            character.controller.move_shape(
+            let movement = character.controller.move_shape(
                 dt,
                 &pipeline,
                 &character.shape,
                 &Pose::from_translation(position),
                 desired,
                 |_| {},
-            )
+            );
+            let mut translation = movement.translation;
+            let mut grounded = movement.grounded;
+
+            if was_grounded
+                && !grounded
+                && character.vertical_velocity <= 0.0
+                && let Some(distance) = ground_snap(
+                    &pipeline,
+                    character,
+                    Pose::from_translation(position + translation),
+                )
+            {
+                translation -= Vector::Y * distance;
+                grounded = true;
+            }
+
+            (translation, grounded)
         };
-        let target = position + movement.translation;
+        let target = position + translation;
 
         if let Some(body) = self.bodies.get_mut(character.body) {
             body.set_next_kinematic_translation(target);
         }
 
-        character.grounded = movement.grounded;
+        character.grounded = grounded;
 
         if character.grounded && character.vertical_velocity < 0.0 {
             character.vertical_velocity = 0.0;

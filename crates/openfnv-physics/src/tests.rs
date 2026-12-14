@@ -231,18 +231,23 @@ fn character_lands_on_a_convex_hull() {
     assert_static_height(&mut world);
 }
 
+fn trimesh_world(vertices: &[[f32; 3]]) -> PhysicsWorld {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let triangles = [[0, 1, 2], [0, 2, 3]];
+
+    assert!(world.add_static_trimesh(vertices, &triangles).is_some());
+
+    world
+}
+
 #[test]
 fn character_lands_on_a_trimesh() {
-    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
-    let vertices = [
+    let mut world = trimesh_world(&[
         [-50.0, -50.0, 10.0],
         [50.0, -50.0, 10.0],
         [50.0, 50.0, 10.0],
         [-50.0, 50.0, 10.0],
-    ];
-    let triangles = [[0, 1, 2], [0, 2, 3]];
-
-    assert!(world.add_static_trimesh(&vertices, &triangles).is_some());
+    ]);
 
     assert_static_height(&mut world);
 }
@@ -337,4 +342,46 @@ fn walks_on_goodsprings_terrain_when_available() {
     let walked = physics.character_position(&character).expect("walked");
 
     assert!(walked[1] > landed[1] + 50.0, "{walked:?} vs {landed:?}");
+}
+
+fn slope_world() -> (PhysicsWorld, Character) {
+    let mut world = trimesh_world(&[
+        [-1000.0, -1000.0, 200.0],
+        [1000.0, -1000.0, 200.0],
+        [1000.0, 1000.0, -200.0],
+        [-1000.0, 1000.0, -200.0],
+    ]);
+    let character = world.add_character([0.0, -400.0, 280.0], CharacterConfig::default());
+
+    (world, character)
+}
+
+#[test]
+fn character_walks_down_a_slope_and_jumps() {
+    let (mut world, mut character) = slope_world();
+
+    settle_character(&mut world, &mut character);
+
+    for _ in 0..60 {
+        let state = world.move_character(&mut character, [0.0, 1.0], false, 1.0, 1.0 / 60.0);
+        world.step(1.0 / 60.0);
+
+        assert!(state.grounded, "{:?}", state.position);
+    }
+
+    let ground = world.character_position(&character).expect("ground")[2];
+    let jumped = world.move_character(&mut character, [0.0, 1.0], true, 1.0, 1.0 / 60.0);
+
+    world.step(1.0 / 60.0);
+
+    assert!(jumped.vertical_velocity > 0.0, "{jumped:?}");
+
+    let mut peak = world.character_position(&character).expect("jump")[2];
+
+    for _ in 0..20 {
+        step_character(&mut world, &mut character, [0.0, 1.0]);
+        peak = peak.max(world.character_position(&character).expect("peak")[2]);
+    }
+
+    assert!(peak > ground + 10.0, "{peak} from {ground}");
 }
