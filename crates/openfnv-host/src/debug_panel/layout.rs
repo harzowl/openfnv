@@ -27,15 +27,8 @@ pub(crate) fn setup(mut commands: Commands, in_game: Option<Res<InGameSettings>>
     commands
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(0.0),
-                top: Val::Px(0.0),
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
                 display: Display::None,
-                ..Node::default()
+                ..crate::ui::centered_overlay()
             },
             Visibility::Hidden,
             super::DebugPanelRoot,

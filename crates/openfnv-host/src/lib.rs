@@ -6,6 +6,7 @@
 //! step, so a headless test and the app run the same order.
 
 mod collision_service;
+mod crosshair;
 mod debug;
 mod debug_panel;
 mod debug_settings;
