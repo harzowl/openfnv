@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
 use crate::SessionHost;
+use openfnv_game::Session;
 
 /// Background colour behind the F3 readout.
 const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.72);
@@ -186,7 +187,7 @@ pub(crate) fn set_visibility(visible: bool, node: &mut Node, visibility: &mut Vi
 }
 
 /// Formats the F3 readout from the current session state.
-fn readout(host: Option<&SessionHost>, fps: f32) -> String {
+pub(crate) fn readout(host: Option<&SessionHost>, fps: f32) -> String {
     let Some(host) = host else {
         return "no session".to_string();
     };
@@ -196,23 +197,105 @@ fn readout(host: Option<&SessionHost>, fps: f32) -> String {
     let position = pose.transform.position;
     let rotation = pose.transform.rotation;
     let session = host.session.as_ref();
-    let flying = session.is_some_and(|session| session.is_flying());
-    let hour = session.map_or(0.0, |session| session.game_hour());
-    let speed = session.map_or(0.0, |session| session.move_speed());
+    let Some(session) = session else {
+        return "no session".to_string();
+    };
+    let labels = place_labels(session, position.x, position.y);
+    let flying = session.is_flying();
+    let speed = session.move_speed();
 
     format!(
-        "FPS {:.1}\ncell {:08x}\npos {:.1} {:.1} {:.1}\nrot {:.3} {:.3} {:.3}\nhour {:.2}\nfly {}\nspeed {:.0}\nsprint {}",
+        "FPS {:.1}\ncell {:08x} {}\nregion {}\nworldspace {}\nweather {}\nclimate {}\npos {:.1} {:.1} {:.1}\nrot {:.3} {:.3} {:.3}\ntime {}\nfly {}\nspeed {:.0}\nsprint {}",
         fps,
         pose.cell.raw(),
+        labels.cell,
+        labels.region,
+        labels.worldspace,
+        labels.weather,
+        labels.climate,
         position.x,
         position.y,
         position.z,
         rotation.pitch,
         rotation.roll,
         rotation.yaw,
-        hour,
+        format_clock(session.game_hour()),
         if flying { "on" } else { "off" },
         speed,
         if host.input.sprint { "on" } else { "off" },
     )
+}
+
+/// Labels for the cell, region, worldspace and weather shown by F3.
+struct PlaceLabels<'a> {
+    /// Cell display name or editor ID.
+    cell: &'a str,
+
+    /// Region editor ID at the player position.
+    region: &'a str,
+
+    /// Worldspace display name or editor ID.
+    worldspace: &'a str,
+
+    /// Active weather editor ID.
+    weather: &'a str,
+
+    /// Active climate editor ID.
+    climate: &'a str,
+}
+
+/// Resolves the F3 place and weather labels from the session world.
+fn place_labels<'a>(session: &'a Session, x: f32, y: f32) -> PlaceLabels<'a> {
+    let world = session.world();
+    let cell = world.cell(session.cell());
+    let cell_name = cell
+        .and_then(|cell| {
+            let named = &cell.data().named;
+            named.name.as_deref().or(named.editor_id.as_deref())
+        })
+        .unwrap_or("--");
+    let worldspace_form = cell.and_then(|cell| cell.worldspace());
+    let worldspace = worldspace_form
+        .and_then(|form| world.worldspace_data(form))
+        .and_then(|space| {
+            space
+                .named
+                .name
+                .as_deref()
+                .or(space.named.editor_id.as_deref())
+        })
+        .unwrap_or("--");
+    let climate_form = worldspace_form
+        .and_then(|form| world.worldspace_data(form))
+        .and_then(|space| space.climate)
+        .and_then(|id| world.form(id));
+    let climate = climate_form
+        .and_then(|form| world.climate_data(form))
+        .and_then(|climate| climate.editor_id.as_deref())
+        .unwrap_or("--");
+    let weather = climate_form
+        .and_then(|form| world.active_weather(form))
+        .and_then(|weather| weather.editor_id.as_deref())
+        .unwrap_or("--");
+    let region = worldspace_form
+        .and_then(|form| world.region_at(form, x, y))
+        .and_then(|region| region.editor_id.as_deref())
+        .unwrap_or("--");
+
+    PlaceLabels {
+        cell: cell_name,
+        region,
+        worldspace,
+        weather,
+        climate,
+    }
+}
+
+/// Formats a game hour as a 24-hour `hh:mm` clock.
+pub(crate) fn format_clock(hour: f32) -> String {
+    let minutes = ((hour.rem_euclid(24.0) * 60.0).floor() as u32).min(1439);
+    let hours = minutes / 60;
+    let minutes = minutes % 60;
+
+    format!("{hours:02}:{minutes:02}")
 }

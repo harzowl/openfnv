@@ -16,7 +16,7 @@ use openfnv_game::Session;
 use openfnv_world::World;
 
 use crate::DataDirectory;
-use crate::debug::DebugUi;
+use crate::debug::{DebugUi, format_clock, readout};
 use crate::debug_panel::{fraction_from_speed, present_mode, speed_from_fraction};
 use crate::screenshot::screenshot_path;
 use crate::toast::{ToastLifetime, Toasts};
@@ -344,4 +344,24 @@ fn toasts_spawn_and_expire() {
         .iter(app.world())
         .count();
     assert_eq!(count, 0);
+}
+
+#[test]
+fn formats_the_overlay_clock_as_hours_and_minutes() {
+    assert_eq!(format_clock(10.0), "10:00");
+    assert_eq!(format_clock(18.5), "18:30");
+    assert_eq!(format_clock(24.0), "00:00");
+    assert_eq!(format_clock(23.999), "23:59");
+}
+
+#[test]
+fn overlay_readout_lists_place_and_weather_lines() {
+    let app = app();
+    let host = app.world().resource::<SessionHost>();
+    let text = readout(Some(host), 60.0);
+
+    assert!(text.contains("cell 00000abc HostTest"), "{text}");
+    assert!(text.contains("\nregion --\n"), "{text}");
+    assert!(text.contains("\nweather --\n"), "{text}");
+    assert!(text.contains("\ntime 10:00\n"), "{text}");
 }
