@@ -120,6 +120,9 @@ pub struct Session {
     /// Hour of day, clamped to `0..24` by the clock advance.
     game_hour: f32,
 
+    /// Whole game days passed since the session started.
+    days_passed: u32,
+
     /// Game hours per real second from `TimeScale`.
     hours_per_second: f32,
 
@@ -198,6 +201,7 @@ impl Session {
             rotation: player_rotation(spawn.transform.rotation),
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
+            days_passed: 0,
             hours_per_second: time_scale / 3600.0,
             weather,
         })
@@ -209,7 +213,15 @@ impl Session {
     /// only on the clock's fixed steps. Fly mode skips the clock entirely.
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
-        self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
+
+        let advanced = self.game_hour + delta * self.hours_per_second;
+        let days = (advanced / 24.0).floor();
+
+        if days >= 1.0 {
+            self.days_passed = self.days_passed.wrapping_add(days as u32);
+        }
+
+        self.game_hour = advanced.rem_euclid(24.0);
         self.decay_weather_flash(delta);
 
         if self.flying {
@@ -394,6 +406,12 @@ impl Session {
     pub fn set_game_hour(&mut self, hour: f32) {
         self.game_hour = hour.rem_euclid(24.0);
         self.update_weather();
+    }
+
+    /// Returns whole game days passed since the session started.
+    #[must_use]
+    pub const fn days_passed(&self) -> u32 {
+        self.days_passed
     }
 
     /// Returns the current cell, which follows the player across the exterior grid.
