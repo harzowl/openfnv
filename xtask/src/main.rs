@@ -15,6 +15,7 @@ use syn::spanned::Spanned;
 
 mod config_doc;
 mod docs;
+mod shadows;
 mod spacing;
 
 /// Maximum non-blank lines in one source file.
@@ -47,10 +48,19 @@ fn main() -> std::process::ExitCode {
 
 /// Runs the source and generated-documentation checks.
 fn check() -> std::process::ExitCode {
-    let mut check = Check::default();
+    let mut check = Check {
+        shadows: shadows::Scanner::new(),
+        ..Check::default()
+    };
 
     for root in ["apps", "crates", "xtask"] {
         check.walk(Path::new(root));
+    }
+
+    let shadows = std::mem::take(&mut check.shadows);
+
+    for failure in shadows.finish() {
+        check.fail(&failure.path, failure.line, failure.message);
     }
 
     if !check.failures.is_empty() {
@@ -81,6 +91,9 @@ struct Check {
 
     /// Hashes of duplicate runs already reported.
     reported: HashSet<u64>,
+
+    /// Shadow mapping tables and generated-value branches.
+    shadows: shadows::Scanner,
 }
 
 /// One token window recorded for duplicate detection.
@@ -173,6 +186,10 @@ impl Check {
         self.block_spacing(path, &parsed);
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
+
+        if !is_test_support(path) {
+            self.shadows.file(path, &parsed);
+        }
 
         for (line, message) in spacing::failures(&text) {
             self.fail(path, line, message);
