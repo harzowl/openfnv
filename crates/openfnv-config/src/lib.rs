@@ -175,10 +175,27 @@ pub enum ConfigError {
     },
 }
 
+/// Returns the platform config directory for OpenFNV.
+///
+/// The config file lives here, separately from logs, saves and traces. Follows
+/// the platform convention through `etcetera`, with a temporary directory as
+/// the last resort when the home directory cannot be found.
+#[must_use]
+pub fn default_config_dir() -> PathBuf {
+    etcetera::choose_base_strategy()
+        .map(|strategy| strategy.config_dir().join("openfnv"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("openfnv"))
+}
+
+/// Returns the default config file path under the platform config directory.
+#[must_use]
+pub fn default_config_path(file: &str) -> PathBuf {
+    default_config_dir().join(file)
+}
+
 /// Returns the platform data directory for OpenFNV.
 ///
-/// Follows the platform convention through `etcetera`, with a temporary
-/// directory as the last resort when the home directory cannot be found.
+/// Logs, saves and trace reports live here, separately from configuration.
 #[must_use]
 pub fn default_data_dir() -> PathBuf {
     etcetera::choose_base_strategy()

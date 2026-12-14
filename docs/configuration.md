@@ -2,9 +2,9 @@
 
 # OpenFNV configuration
 
-OpenFNV reads engine settings from `openfnv.toml` in the data directory. The default is
-`<data-dir>/openfnv.toml`; a missing default file is ignored. Game settings are separate
-and remain the retail INI files.
+OpenFNV reads engine settings from `openfnv.toml` in the platform config directory.
+The default is `<config-dir>/openfnv/openfnv.toml`; a missing default file is ignored.
+Game settings are separate and remain the retail INI files.
 
 ## Precedence
 

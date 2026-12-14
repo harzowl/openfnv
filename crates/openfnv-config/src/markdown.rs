@@ -12,6 +12,7 @@ use crate::{FieldMeta, SectionMeta};
 #[must_use]
 pub fn render_markdown(title: &str, prefix: &str, file: &str, sections: &[SectionMeta]) -> String {
     let mut out = String::new();
+    let app_dir = title.to_lowercase();
     let _ = writeln!(
         out,
         "<!-- Generated from the {title} settings schema. Do not edit. -->"
@@ -21,7 +22,7 @@ pub fn render_markdown(title: &str, prefix: &str, file: &str, sections: &[Sectio
     let _ = writeln!(out);
     let _ = writeln!(
         out,
-        "{title} reads engine settings from `{file}` in the data directory. The default is\n`<data-dir>/{file}`; a missing default file is ignored. Game settings are separate\nand remain the retail INI files."
+        "{title} reads engine settings from `{file}` in the platform config directory.\nThe default is `<config-dir>/{app_dir}/{file}`; a missing default file is ignored.\nGame settings are separate and remain the retail INI files."
     );
     let _ = writeln!(out);
     let _ = writeln!(out, "## Precedence");

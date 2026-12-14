@@ -1,6 +1,5 @@
 //! Schema generation tests.
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 
 use openfnv_config::OpenFnvConfig;
@@ -11,20 +10,14 @@ const PATHS: &str = r#"
 [paths]
 game_data_dir = "/file-game"
 data_dir = "/file-data"
+
+[diagnostics]
+trace = "frame"
 "#;
 
 const GAME: &str = r#"
 [paths]
 game_data_dir = "/file-game"
-"#;
-
-const FRAME: &str = r#"
-[paths]
-game_data_dir = "/file-game"
-data_dir = "/file-data"
-
-[diagnostics]
-trace = "frame"
 "#;
 
 const UNKNOWN_KEY: &str = r#"
@@ -60,7 +53,12 @@ struct Paths {
     /// Directory for logs, saves, traces and the default config file.
     ///
     /// Created on first run. Defaults to the platform data directory.
-    #[config(cli, env, bootstrap, default_text = "platform data directory")]
+    #[config(
+        cli,
+        env,
+        default = openfnv_config::default_data_dir(),
+        default_text = "platform data directory"
+    )]
     data_dir: PathBuf,
 }
 
@@ -121,16 +119,21 @@ enum TraceTargets {
     Frame,
 }
 
-fn args(values: &[&str]) -> Vec<OsString> {
-    values.iter().map(OsString::from).collect()
-}
-
 /// Serialises settings loads because environment variables are process-wide.
 fn load(values: &[&str]) -> Result<Settings, openfnv_config::ConfigError> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
-    Settings::try_load_from(args(values))
+    Settings::try_load_from(values.iter().map(std::ffi::OsString::from))
+}
+
+/// Returns isolated config and data homes plus the data path as a string.
+fn isolated() -> (tempfile::TempDir, tempfile::TempDir, String) {
+    let config = tempfile::tempdir().expect("config home");
+    let data = tempfile::tempdir().expect("data dir");
+    let path = data.path().to_str().expect("path").to_string();
+
+    (config, data, path)
 }
 
 /// Writes a temporary config file and returns its directory and path.
@@ -172,7 +175,7 @@ fn help_shows_descriptions_and_values() {
 #[test]
 #[serial]
 fn dedicated_option_beats_set_and_file() {
-    let (_dir, path) = config(FRAME);
+    let (_dir, path) = config(PATHS);
 
     let settings = load(&[
         "openfnv",
@@ -327,10 +330,11 @@ fn unknown_set_suggests_the_closest_path() {
 #[serial]
 fn bare_trace_means_all() {
     let (_dir, path) = config(GAME);
+    let default = load(&["openfnv", "--config", &path]).expect("default");
+    let bare = load(&["openfnv", "--config", &path, "--trace"]).expect("bare trace");
 
-    let settings = load(&["openfnv", "--config", &path, "--trace"]).expect("load");
-
-    assert_eq!(settings.diagnostics.trace, TraceTargets::All);
+    assert_eq!(default.diagnostics.trace, TraceTargets::Off);
+    assert_eq!(bare.diagnostics.trace, TraceTargets::All);
 }
 
 #[test]
@@ -430,29 +434,45 @@ fn missing_explicit_config_is_an_error() {
 
 #[test]
 #[serial]
-fn config_defaults_to_off_without_a_bare_trace() {
-    let (_dir, path) = config(GAME);
+fn missing_default_file_is_ignored() {
+    let (config_home, data_dir, data) = isolated();
 
-    let settings = load(&["openfnv", "--config", &path]).expect("load");
+    temp_env::with_var("XDG_CONFIG_HOME", Some(config_home.path()), || {
+        let settings = load(&[
+            "openfnv",
+            "--data-dir",
+            data.as_str(),
+            "--game-data-dir",
+            "/game",
+        ])
+        .expect("load without a config file");
 
-    assert_eq!(settings.diagnostics.trace, TraceTargets::Off);
+        assert_eq!(settings.paths.game_data_dir, PathBuf::from("/game"));
+        assert_eq!(settings.paths.data_dir, data_dir.path());
+    });
 }
 
 #[test]
 #[serial]
-fn missing_default_file_is_ignored() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let data_dir = dir.path().to_str().expect("path");
+fn default_config_file_lives_under_the_config_directory() {
+    let (config_home, _data_dir, data) = isolated();
+    let config_dir = config_home.path().join("openfnv");
+    std::fs::create_dir_all(&config_dir).expect("config dir");
+    std::fs::write(
+        config_dir.join("openfnv.toml"),
+        r#"
+[paths]
+game_data_dir = "/from-config-dir"
+"#,
+    )
+    .expect("config");
 
-    let settings = load(&[
-        "openfnv",
-        "--data-dir",
-        data_dir,
-        "--game-data-dir",
-        "/game",
-    ])
-    .expect("load without a config file");
+    temp_env::with_var("XDG_CONFIG_HOME", Some(config_home.path()), || {
+        let settings = load(&["openfnv", "--data-dir", data.as_str()]).expect("load default file");
 
-    assert_eq!(settings.paths.game_data_dir, PathBuf::from("/game"));
-    assert_eq!(settings.paths.data_dir, dir.path());
+        assert_eq!(
+            settings.paths.game_data_dir,
+            PathBuf::from("/from-config-dir")
+        );
+    });
 }

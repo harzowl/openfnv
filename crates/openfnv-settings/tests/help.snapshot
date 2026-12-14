@@ -37,7 +37,7 @@ Options:
           [env: OPENFNV_TRACE_OUT]
 
   -c, --config <FILE>
-          TOML config file. Defaults to <data-dir>/openfnv.toml.
+          TOML config file. Defaults to the platform config directory.
           
           [env: OPENFNV_CONFIG]
 

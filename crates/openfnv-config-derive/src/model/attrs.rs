@@ -14,9 +14,6 @@ pub(crate) struct FieldConfig {
     /// Short option.
     pub(crate) short: Option<Option<char>>,
 
-    /// Bootstrap before the file.
-    pub(crate) bootstrap: bool,
-
     /// Enum values.
     pub(crate) value_enum: bool,
 
@@ -59,8 +56,6 @@ pub(crate) fn parse_field_attr(
 fn parse_flag(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
     if meta.path.is_ident("section") {
         config.section = true;
-    } else if meta.path.is_ident("bootstrap") {
-        config.bootstrap = true;
     } else if meta.path.is_ident("required") {
         config.required = true;
     } else if meta.path.is_ident("cli") {

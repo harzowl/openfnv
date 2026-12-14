@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Ident, LitStr};
 
-use crate::model::{FieldKind, Schema};
+use crate::model::Schema;
 
 /// Builds the root-only items.
 pub(crate) fn expand_root(
@@ -26,9 +26,8 @@ pub(crate) fn expand_root(
     let file = LitStr::new(file, proc_macro2::Span::call_site());
     let title = LitStr::new(title, proc_macro2::Span::call_site());
     let env_prefix = LitStr::new(&env_prefix, proc_macro2::Span::call_site());
-    let data_dir = bootstrap_data_dir(schema);
     let command = command_fn(&env_prefix);
-    let load = load_fn(file_name, &file, &data_dir);
+    let load = load_fn(file_name, &file);
     let documentation = documentation(&title, &env_prefix, &file, sections);
 
     Ok(quote! {
@@ -88,7 +87,7 @@ fn command_fn(env_prefix: &LitStr) -> TokenStream {
                         .value_parser(::openfnv_config::clap::value_parser!(
                             ::std::path::PathBuf
                         ))
-                        .help("TOML config file. Defaults to <data-dir>/openfnv.toml."),
+                        .help("TOML config file. Defaults to the platform config directory."),
                 )
                 .arg(
                     ::openfnv_config::clap::Arg::new("set")
@@ -103,7 +102,7 @@ fn command_fn(env_prefix: &LitStr) -> TokenStream {
 }
 
 /// Builds the loaders.
-fn load_fn(file_name: &Ident, file: &LitStr, data_dir: &TokenStream) -> TokenStream {
+fn load_fn(file_name: &Ident, file: &LitStr) -> TokenStream {
     quote! {
         /// Parses settings from the given arguments.
         pub fn try_load_from(
@@ -118,12 +117,12 @@ fn load_fn(file_name: &Ident, file: &LitStr, data_dir: &TokenStream) -> TokenStr
             let matches = Self::command()
                 .try_get_matches_from(args)
                 .map_err(|source| ::openfnv_config::ConfigError::Cli { source })?;
-            let data_dir = #data_dir;
             let config = matches.get_one::<std::path::PathBuf>("config").cloned();
-            let config_path = config
-                .clone()
-                .unwrap_or_else(|| data_dir.join(#file));
-            let text = ::openfnv_config::read_config(&config_path, config.is_some())?;
+            let explicit = config.is_some();
+            let config_path = config.unwrap_or_else(|| {
+                ::openfnv_config::default_config_path(#file)
+            });
+            let text = ::openfnv_config::read_config(&config_path, explicit)?;
             let file = match text {
                 Some(text) => Some(::openfnv_config::parse_config::<#file_name>(
                     &text,
@@ -140,44 +139,5 @@ fn load_fn(file_name: &Ident, file: &LitStr, data_dir: &TokenStream) -> TokenStr
         pub fn load() -> Result<Self, ::openfnv_config::ConfigError> {
             Self::try_load_from(std::env::args_os())
         }
-    }
-}
-
-/// Builds the bootstrap data-directory expression.
-fn bootstrap_data_dir(schema: &Schema) -> TokenStream {
-    let mut checks = Vec::new();
-
-    for field in &schema.fields {
-        checks.push(bootstrap_check(field));
-    }
-
-    quote! {
-        {
-            let mut id: Option<String> = None;
-            #(#checks)*
-            id.and_then(|id| matches.get_one::<std::path::PathBuf>(&id).cloned())
-                .unwrap_or_else(::openfnv_config::default_data_dir)
-        }
-    }
-}
-
-/// Builds one field's bootstrap check.
-fn bootstrap_check(field: &crate::model::Field) -> TokenStream {
-    let key = field.ident.to_string();
-
-    match &field.kind {
-        FieldKind::Section { section } => quote! {
-            if id.is_none()
-                && let Some(key) = #section::BOOTSTRAP.first()
-            {
-                id = Some(format!("{}.{}", #key, key));
-            }
-        },
-        FieldKind::Leaf { .. } if field.bootstrap => quote! {
-            if id.is_none() {
-                id = Some(#key.to_string());
-            }
-        },
-        FieldKind::Leaf { .. } => TokenStream::new(),
     }
 }

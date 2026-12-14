@@ -64,7 +64,12 @@ pub struct Paths {
     /// [paths]
     /// data_dir = "/home/user/.local/share/openfnv"
     /// ```
-    #[config(cli, env, bootstrap, default_text = "platform data directory")]
+    #[config(
+        cli,
+        env,
+        default = openfnv_config::default_data_dir(),
+        default_text = "platform data directory"
+    )]
     pub data_dir: PathBuf,
 }
 

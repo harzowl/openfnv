@@ -39,9 +39,6 @@ pub(crate) struct Field {
     /// Generated short option.
     pub(crate) short: Option<char>,
 
-    /// Whether this field is needed before the full config is loaded.
-    pub(crate) bootstrap: bool,
-
     /// Field role.
     pub(crate) kind: FieldKind,
 }
@@ -177,18 +174,16 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
         .clone()
         .ok_or_else(|| syn::Error::new_spanned(&field, "field needs a name"))?;
     let docs = docs_for(&field.attrs, &ident, "settings field")?;
-    let mut config = parse_field_config(&field, &ident)?;
-    apply_bootstrap_default(&mut config);
+    let config = parse_field_config(&field, &ident)?;
 
     let short = derive_short(&ident, &config)?;
     let kind = field_kind(&field.ty, &ident, &config)?;
-    validate_kind(&field, &config, &kind)?;
+    validate_kind(&field, &kind)?;
 
     Ok(Field {
         ident,
         docs,
         short,
-        bootstrap: config.bootstrap,
         kind,
     })
 }
@@ -207,15 +202,6 @@ fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfi
     }
 
     Ok(config)
-}
-
-/// Gives the data directory its platform default.
-fn apply_bootstrap_default(config: &mut FieldConfig) {
-    if config.bootstrap && matches!(config.default, DefaultValue::None) {
-        config.default = DefaultValue::Expr {
-            value: Box::new(syn::parse_quote!(::openfnv_config::default_data_dir())),
-        };
-    }
 }
 
 /// Derives and validates the optional short option.
@@ -282,24 +268,11 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
     })
 }
 
-/// Validates bootstrap and fallback requirements.
-fn validate_kind(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
-    validate_section(field, config, kind)?;
+/// Validates fallback and role requirements.
+fn validate_kind(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     validate_required(field, kind)?;
-    validate_roles(field, config, kind)?;
+    validate_roles(field, kind)?;
     validate_default(field, kind)
-}
-
-/// Rejects bootstrap on a section.
-fn validate_section(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
-    if config.bootstrap && !matches!(kind, FieldKind::Leaf { .. }) {
-        return Err(syn::Error::new_spanned(
-            field,
-            "bootstrap is only valid on a leaf",
-        ));
-    }
-
-    Ok(())
 }
 
 /// Requires a default or `required` on a non-optional leaf.
@@ -321,8 +294,8 @@ fn validate_required(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     Ok(())
 }
 
-/// Checks the combinations of `no_config`, `cli`, `env`, `implicit` and `bootstrap`.
-fn validate_roles(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
+/// Checks the combinations of `no_config`, `cli`, `env` and `implicit`.
+fn validate_roles(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     if let FieldKind::Leaf {
         config: false,
         cli: false,
@@ -345,13 +318,6 @@ fn validate_roles(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> s
         return Err(syn::Error::new_spanned(
             field,
             "#[config(implicit = ...)] needs #[config(cli)]",
-        ));
-    }
-
-    if config.bootstrap && matches!(kind, FieldKind::Leaf { cli: false, .. }) {
-        return Err(syn::Error::new_spanned(
-            field,
-            "#[config(bootstrap)] needs #[config(cli)]",
         ));
     }
 
