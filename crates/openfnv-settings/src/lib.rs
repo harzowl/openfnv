@@ -23,7 +23,7 @@
 
 use std::path::PathBuf;
 
-pub use openfnv_config::ConfigError;
+pub use openfnv_config::{ConfigError, InGameValue};
 use openfnv_config::{OpenFnvConfig, OpenFnvValueEnum};
 
 /// Every engine setting for the game executable.
@@ -41,6 +41,18 @@ pub struct Settings {
     /// Diagnostic output and tracing.
     #[config(section)]
     pub diagnostics: Diagnostics,
+
+    /// Temporary debug session controls.
+    #[config(section, in_game = "Debug")]
+    pub debug: Debug,
+
+    /// Monitor and window presentation options.
+    #[config(section, in_game = "Display")]
+    pub display: Display,
+
+    /// Graphics features for the 3D scene.
+    #[config(section, in_game = "Graphics")]
+    pub graphics: Graphics,
 }
 
 /// Filesystem paths used by OpenFNV.
@@ -105,6 +117,111 @@ pub struct Diagnostics {
     pub trace_out: Option<PathBuf>,
 }
 
+/// Temporary debug session controls.
+#[derive(Debug, OpenFnvConfig)]
+pub struct Debug {
+    /// Character movement speed in game units per second.
+    ///
+    /// The slider covers 50 to 1000; the default matches the player
+    /// controller's normal ground speed.
+    #[config(
+        default = 308.0,
+        default_text = "308",
+        ui = "slider",
+        min = 50.0,
+        max = 1000.0,
+        step = 0.5
+    )]
+    pub move_speed: f32,
+
+    /// Game hour displayed and edited by the time slider.
+    ///
+    /// The session clock advances after edits and writes the current hour back
+    /// so the slider follows time of day.
+    #[config(
+        default = 10.0,
+        default_text = "10",
+        ui = "slider",
+        min = 0.0,
+        max = 24.0,
+        step = 0.25,
+        format = "clock"
+    )]
+    pub game_hour: f32,
+
+    /// Whether debug flight is enabled for the player.
+    #[config(default = false, default_text = "false", ui = "toggle")]
+    pub flying: bool,
+}
+
+/// Monitor and window presentation options.
+#[derive(Debug, OpenFnvConfig)]
+pub struct Display {
+    /// Whether frame presentation waits for vertical synchronization.
+    ///
+    /// Enabled by default, matching the retail display option and the default
+    /// 60 fps frame cap. Turning it off uses Bevy's unsynchronized present
+    /// mode so tearing is possible.
+    ///
+    /// ```toml
+    /// [display]
+    /// vsync = true
+    /// ```
+    #[config(default = true, default_text = "true", ui = "toggle")]
+    pub vsync: bool,
+}
+
+/// Graphics features for the 3D scene.
+#[derive(Debug, OpenFnvConfig)]
+pub struct Graphics {
+    /// Multisample anti-aliasing mode for the 3D scene.
+    ///
+    /// The retail display option accepts off, 2x, 4x and 8x samples. The
+    /// original engine defaults to off; the high and very high presets use
+    /// 4x MSAA.
+    ///
+    /// ```toml
+    /// [graphics]
+    /// antialiasing = "off"
+    /// ```
+    #[config(value_enum, default, default_text = "off", ui = "options")]
+    pub antialiasing: Antialiasing,
+}
+
+/// Multisample anti-aliasing sample count; TOML uses the kebab-case names.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, OpenFnvValueEnum)]
+pub enum Antialiasing {
+    /// No multisampling.
+    #[default]
+    #[value(label = "Off")]
+    Off,
+
+    /// Two-sample MSAA.
+    #[value(label = "2x")]
+    Msaa2,
+
+    /// Four-sample MSAA.
+    #[value(label = "4x")]
+    Msaa4,
+
+    /// Eight-sample MSAA.
+    #[value(label = "8x")]
+    Msaa8,
+}
+
+impl Antialiasing {
+    /// Returns the number of MSAA samples; zero is off.
+    #[must_use]
+    pub const fn samples(self) -> u32 {
+        match self {
+            Self::Off => 0,
+            Self::Msaa2 => 2,
+            Self::Msaa4 => 4,
+            Self::Msaa8 => 8,
+        }
+    }
+}
+
 /// Groups of trace events the layer may record; TOML uses the kebab-case names.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, OpenFnvValueEnum)]
 pub enum TraceTargets {
@@ -150,48 +267,4 @@ impl TraceTargets {
 }
 
 #[cfg(test)]
-mod tests {
-    use openfnv_config::clap::ColorChoice;
-
-    use super::*;
-
-    #[test]
-    fn help_snapshot_is_plain_and_stable() {
-        let help = Settings::command()
-            .color(ColorChoice::Never)
-            .render_long_help()
-            .to_string();
-
-        assert_eq!(help, include_str!("../tests/help.snapshot"));
-    }
-
-    #[test]
-    fn cli_typo_suggests_the_dedicated_option() {
-        let error = Settings::command()
-            .try_get_matches_from(["openfnv", "--gam-data-dir", "/x"])
-            .expect_err("unknown option");
-
-        assert!(error.to_string().contains("--game-data-dir"), "{error}");
-    }
-
-    #[test]
-    fn generated_reference_uses_sections_not_tables() {
-        let markdown = Settings::markdown();
-
-        assert!(markdown.contains("### `--game-data-dir <GAME_DATA_DIR>`"));
-        assert!(markdown.contains("- TOML: `paths.game_data_dir`"));
-        assert!(markdown.contains("Possible values:"));
-        assert!(!markdown.contains('|'), "{markdown}");
-    }
-
-    #[test]
-    fn target_filters_separate_cpu_gpu_and_frame() {
-        assert!(TraceTargets::Cpu.records_span("openfnv_host"));
-        assert!(!TraceTargets::Cpu.records_span("openfnv_render"));
-        assert!(TraceTargets::Gpu.records_span("openfnv_render"));
-        assert!(!TraceTargets::Gpu.records_span("openfnv_host"));
-        assert!(!TraceTargets::Frame.records_span("openfnv_host"));
-        assert!(TraceTargets::Frame.records_frame());
-        assert!(!TraceTargets::Off.records_frame());
-    }
-}
+mod tests;

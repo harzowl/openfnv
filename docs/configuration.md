@@ -93,3 +93,100 @@ Defaults to a timestamped file under the data directory's `traces/`.
 ```sh
 openfnv --trace-out /tmp/OpenFNV-trace.json
 ```
+
+## Debug
+
+Temporary debug session controls.
+
+In-game page: `Debug`.
+
+### `debug.move_speed`
+
+- TOML: `debug.move_speed`
+- Override: `--set debug.move_speed=<VALUE>`
+- Default: 308
+- In-game control: `slider`
+- In-game range: 50 to 1000 (step 0.5)
+
+Character movement speed in game units per second.
+
+The slider covers 50 to 1000; the default matches the player
+controller's normal ground speed.
+
+### `debug.game_hour`
+
+- TOML: `debug.game_hour`
+- Override: `--set debug.game_hour=<VALUE>`
+- Default: 10
+- In-game control: `slider`
+- In-game range: 0 to 24 (step 0.25)
+- In-game format: `clock`
+
+Game hour displayed and edited by the time slider.
+
+The session clock advances after edits and writes the current hour back
+so the slider follows time of day.
+
+### `debug.flying`
+
+- TOML: `debug.flying`
+- Override: `--set debug.flying=<VALUE>`
+- Default: false
+- In-game control: `toggle`
+
+Whether debug flight is enabled for the player.
+
+## Display
+
+Monitor and window presentation options.
+
+In-game page: `Display`.
+
+### `display.vsync`
+
+- TOML: `display.vsync`
+- Override: `--set display.vsync=<VALUE>`
+- Default: true
+- In-game control: `toggle`
+
+Whether frame presentation waits for vertical synchronization.
+
+Enabled by default, matching the retail display option and the default
+60 fps frame cap. Turning it off uses Bevy's unsynchronized present
+mode so tearing is possible.
+
+```toml
+[display]
+vsync = true
+```
+
+## Graphics
+
+Graphics features for the 3D scene.
+
+In-game page: `Graphics`.
+
+### `graphics.antialiasing`
+
+- TOML: `graphics.antialiasing`
+- Override: `--set graphics.antialiasing=<VALUE>`
+- Default: off
+- In-game control: `options`
+
+Multisample anti-aliasing mode for the 3D scene.
+
+The retail display option accepts off, 2x, 4x and 8x samples. The
+original engine defaults to off; the high and very high presets use
+4x MSAA.
+
+```toml
+[graphics]
+antialiasing = "off"
+```
+
+Possible values:
+
+- `off` — No multisampling.
+- `msaa2` — Two-sample MSAA.
+- `msaa4` — Four-sample MSAA.
+- `msaa8` — Eight-sample MSAA.
