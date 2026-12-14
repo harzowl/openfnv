@@ -79,8 +79,8 @@ pub fn static_colliders_around_cached(
 
 /// Builds the colliders of one cell window with one model cache.
 ///
-/// Persistent load doors live outside their cell's reference list, so they are
-/// added from the position-filtered window exactly like the render scene.
+/// Enabled persistent references live outside their cells' reference lists, so
+/// they are added from the position-filtered window like the render scene.
 fn colliders_for_window(
     cache: &mut ColliderCache,
     world: &World,
@@ -109,6 +109,11 @@ fn colliders_for_window(
 
         for reference_handle in cell.references() {
             in_cells.insert(*reference_handle);
+
+            if !world.reference_enabled(*reference_handle) {
+                continue;
+            }
+
             references += 1;
 
             let Some(reference) = world.reference(*reference_handle) else {
@@ -120,7 +125,7 @@ fn colliders_for_window(
     }
 
     references +=
-        add_persistent_door_colliders(&mut result, world, center, radius, &in_cells, assets, cache);
+        add_persistent_colliders(&mut result, world, center, radius, &in_cells, assets, cache);
 
     span.record("references", references);
     span.record("colliders", result.len());
@@ -128,8 +133,8 @@ fn colliders_for_window(
     result
 }
 
-/// Adds persistent load doors that are not part of a cell reference list.
-fn add_persistent_door_colliders(
+/// Adds enabled persistent references that are not part of a cell reference list.
+fn add_persistent_colliders(
     result: &mut Vec<StaticCollider>,
     world: &World,
     center: CellHandle,
@@ -148,10 +153,6 @@ fn add_persistent_door_colliders(
         let Some(reference) = world.reference(reference_handle) else {
             continue;
         };
-
-        if reference.data().teleport.is_none() {
-            continue;
-        }
 
         references += 1;
         result.extend(colliders_for_reference(world, reference, assets, cache));
