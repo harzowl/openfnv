@@ -71,7 +71,7 @@ The default ground speed is the retail run: `fMoveBaseSpeed` 77 times `fMoveRunM
 - `GamePlayFormulas::GetActorWalkSpeed` (0x00647d10) computes `SpeedMult * 0.01 * fMoveBaseSpeed` and applies armor, weapon, leg-condition and sneak modifiers. `GetActorRunSpeed` multiplies the walk result by `fMoveRunMult`.
 - `MobileObject::Jump` passes `fJumpHeightMin * actor scale` to `bhkCharacterController::Jump` (0x00c6d4b0). `fJumpHeightMin` defaults to 64 in the engine; `fMoveBaseSpeed` 77 and `fMoveRunMult` 4 are the `FalloutNV.esm` GMST values.
 - `Actor::GetActorHeight` (0x008853a0) is the actor bound's maximum Z minus its minimum Z, times actor scale. The player skeleton's `BSBound` supplies the capsule box.
-- `TESObjectDOOR::QueueDoorTeleport` (0x00518b70) copies the `XTEL` position and rotation unchanged. `PlayerCharacter::PositionPlayer` (0x0093c200) sets that pose and the controller receives the position as its fall start height. There is no forward step and no half turn.
+- `TESObjectDOOR::QueueDoorTeleport` (0x00518b70) copies the `XTEL` position and rotation unchanged. `PlayerCharacter::PositionPlayer` (0x0093c200) sets that pose and the controller receives the position as its fall start height. There is no forward step and no half turn. The session mirrors the reference yaw and pitch into the player look basis because the two bases turn in opposite directions.
 
 The temporary debug sprint and fly controls are tracked for removal in [#239](https://github.com/harzowl/openfnv/issues/239). They are not parity behaviour.
 

@@ -22,7 +22,7 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 `WorldScene::build` turns the runtime cell window into scene data: four terrain quadrants per cell first, then every static reference whose model loads. It resolves landscape textures through `LTEX`/`TXST` and static textures from the NIF material, all through `openfnv-assets`. The parsed scene cache spans cell rebuilds, so repeated references and models reused by the next window are not parsed again. Every DDS source is kept once and referenced by index.
 
-The Bevy host builds `Mesh`, `Image` and `StandardMaterial` assets from the scene, spawns one entity per mesh and drops the previous cell's entities and assets when the session enters a new cell. An interior cell has no landscape, so the scene has no terrain. Its sky and static lighting come from the cell's `XCLL` ambient, directional and fog colours; a scale factor keeps the room visible until point lights and emissive surfaces land (#217). Load-door models are added from the persistent reference list so the doorway has its door.
+The Bevy host builds `Mesh`, `Image` and `StandardMaterial` assets from the scene, spawns one entity per mesh and drops the previous cell's entities and assets when the session enters a new cell. An interior cell has no landscape, so the scene has no terrain. Its sky and static lighting come from the cell's `XCLL` ambient, directional and fog colours; a scale factor keeps the room visible until point lights and emissive surfaces land (#217). Load-door models are added from the persistent reference list so the doorway has its door, and doors use the same NIF collider path as statics.
 
 ## Placed references
 
@@ -36,7 +36,7 @@ The Bevy `Camera3d` uses a 60-degree perspective projection, a 5 to 200,000 unit
 
 `Sky` resolves the cell worldspace's active weather and blends its sky-upper, horizon, sky-lower, fog, ambient and sunlight colours for the current game hour. It reads the climate's `TNAM` sunrise and sunset boundaries, extends the sunrise start and sunset end by half an hour, and picks the two adjacent slots and weight: sunrise to night then day, high noon to day around midday, day to high noon toward sunset, sunset to day then night. Colours blend in linear RGB.
 
-The host maps the blended ambient and sunlight to `GlobalAmbientLight` and the directional light, and the fog colour to the clear colour. A large inverted sphere with an unlit `StandardMaterial` shows a vertical sky gradient; the gradient image is rebuilt only when the palette changes. The light direction is still fixed; the sun and moon path is a later slice. Weather transitions between two weather records are still absent.
+The host maps the blended ambient and sunlight to `GlobalAmbientLight` and the directional light, and the fog colour to the clear colour. A large inverted sphere with an unlit `StandardMaterial` shows a vertical sky gradient; the gradient image is rebuilt only when the palette changes. Bevy's UV sphere puts its poles on local Z, so the dome is rotated -90 degrees about X to put the gradient's upper row on world up; without that turn the horizon is a vertical line through the zenith. The light direction is still fixed; the sun and moon path is a later slice. Weather transitions between two weather records are still absent.
 
 ## First frame
 
