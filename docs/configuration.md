@@ -144,6 +144,7 @@ In-game page: `Display`.
 
 ### `display.vsync`
 
+- Original INI: `iPresentInterval`
 - TOML: `display.vsync`
 - Override: `--set display.vsync=<VALUE>`
 - Default: true
@@ -168,6 +169,7 @@ In-game page: `Graphics`.
 
 ### `graphics.antialiasing`
 
+- Original INI: `iMultiSample`
 - TOML: `graphics.antialiasing`
 - Override: `--set graphics.antialiasing=<VALUE>`
 - Default: off
