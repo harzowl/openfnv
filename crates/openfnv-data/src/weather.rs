@@ -48,8 +48,46 @@ impl WeatherColors {
     }
 }
 
+/// Exterior fog distances and falloff powers from `FNAM`.
+///
+/// The first two pairs are near/far day and night distances; the last two
+/// values are the day and night falloff powers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WeatherFog {
+    /// Near distance during the day.
+    pub day_near: f32,
+
+    /// Far distance during the day.
+    pub day_far: f32,
+
+    /// Near distance at night.
+    pub night_near: f32,
+
+    /// Far distance at night.
+    pub night_far: f32,
+
+    /// Falloff power during the day.
+    pub day_power: f32,
+
+    /// Falloff power at night.
+    pub night_power: f32,
+}
+
+impl Default for WeatherFog {
+    fn default() -> Self {
+        Self {
+            day_near: 0.0,
+            day_far: 0.0,
+            night_near: 0.0,
+            night_far: 0.0,
+            day_power: 1.0,
+            night_power: 1.0,
+        }
+    }
+}
+
 /// Fields decoded from a `WTHR` record.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Weather {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
@@ -95,6 +133,9 @@ pub struct Weather {
     /// The first byte is wind speed, byte 4 is sun glare, byte 3 is the
     /// weather transition spread, and bytes 11 to 13 are lightning colour.
     pub weather_data: [u8; 15],
+
+    /// Exterior fog distances and falloff powers from `FNAM`.
+    pub fog_data: WeatherFog,
 }
 
 impl Weather {
@@ -126,6 +167,7 @@ impl Weather {
                         weather.weather_data = bytes;
                     }
                 }
+                FNAM => weather.fog_data = fog_data(signature, data)?,
                 _ => {}
             }
         }
@@ -226,25 +268,64 @@ impl Climate {
                         moons_and_phase: bytes[5],
                     });
                 }
-                WLST => {
-                    for entry in data.as_chunks::<12>().0 {
-                        let weather = crate::bytes::u32_value(signature, &entry[..4])?;
-                        let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
-                        let global = crate::bytes::u32_value(signature, &entry[8..12])?;
-
-                        climate.weathers.push(ClimateWeather {
-                            weather: FormId::from_raw(weather),
-                            chance,
-                            global: (global != 0).then(|| FormId::from_raw(global)),
-                        });
-                    }
-                }
+                WLST => climate.weathers.extend(weather_entries(signature, data)?),
                 _ => {}
             }
         }
 
         Ok(climate)
     }
+}
+
+/// Reads weather chance entries shared by climate and region lists.
+pub(crate) fn weather_entries(signature: Signature, data: &[u8]) -> Result<Vec<ClimateWeather>> {
+    let mut entries = Vec::with_capacity(data.len() / 12);
+
+    for entry in data.as_chunks::<12>().0 {
+        let weather = crate::bytes::u32_value(signature, &entry[..4])?;
+        let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
+        let global = crate::bytes::u32_value(signature, &entry[8..12])?;
+
+        entries.push(ClimateWeather {
+            weather: FormId::from_raw(weather),
+            chance,
+            global: (global != 0).then(|| FormId::from_raw(global)),
+        });
+    }
+
+    Ok(entries)
+}
+
+/// Reads exterior fog day/night distances and powers from `FNAM`.
+fn fog_data(signature: Signature, data: &[u8]) -> Result<WeatherFog> {
+    if data.len() != 24 && data.len() != 16 {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 24,
+        });
+    }
+
+    let value = |index: usize| -> Result<f32> {
+        f32_value(
+            signature,
+            data.get(index * 4..index * 4 + 4).unwrap_or_default(),
+        )
+    };
+    let mut fog = WeatherFog {
+        day_near: value(0)?,
+        day_far: value(1)?,
+        night_near: value(2)?,
+        night_far: value(3)?,
+        ..WeatherFog::default()
+    };
+
+    if data.len() == 24 {
+        fog.day_power = value(4)?;
+        fog.night_power = value(5)?;
+    }
+
+    Ok(fog)
 }
 
 /// Reads the four cloud-layer colour groups from a `PNAM` payload.

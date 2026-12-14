@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, DataError, GameSetting, Global, LandTexture, Landscape, RecordKind, Reference,
-    Region, Static, StaticCollection, TextureSet, Weather, Worldspace,
+    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, LandTexture, Landscape,
+    RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -166,13 +166,7 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
 
-                for entry in &mut data.weathers {
-                    entry.weather = Self::resolve(plugin, load_order, entry.weather)?;
-                    entry.global = entry
-                        .global
-                        .map(|global| Self::resolve(plugin, load_order, global))
-                        .transpose()?;
-                }
+                Self::resolve_weathers(plugin, load_order, &mut data.weathers)?;
 
                 world.set_climate(form, data)?;
             }
@@ -196,6 +190,8 @@ impl Loader {
                 if let Some(worldspace) = data.worldspace {
                     data.worldspace = Some(Self::resolve(plugin, load_order, worldspace)?);
                 }
+
+                Self::resolve_weathers(plugin, load_order, &mut data.weathers)?;
 
                 world.set_region(form, data)?;
             }
@@ -387,6 +383,23 @@ impl Loader {
         world
             .cell_by_id(cell_id)
             .ok_or(LoadError::MissingCell { cell: cell_id })
+    }
+
+    /// Maps weather forms and chance globals in a climate or region list.
+    fn resolve_weathers(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        entries: &mut [ClimateWeather],
+    ) -> Result<()> {
+        for entry in entries {
+            entry.weather = Self::resolve(plugin, load_order, entry.weather)?;
+            entry.global = entry
+                .global
+                .map(|global| Self::resolve(plugin, load_order, global))
+                .transpose()?;
+        }
+
+        Ok(())
     }
 
     /// Resolves a file-local FormID through the load order.
