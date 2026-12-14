@@ -1,7 +1,7 @@
 //! Synthetic and retail tests for the typed record decoders.
 
 use openfnv_core::FormId;
-use openfnv_formats_esm::{Plugin, RecordInfo, Signature};
+use openfnv_formats_esm::{Plugin, RecordFlags, RecordInfo, Signature};
 
 use crate::{Cell, DataError, RecordKind, Reference, Static, StaticCollection, Worldspace};
 
@@ -26,6 +26,14 @@ fn transform() -> Vec<u8> {
     for value in [1.0f32, 2.0, 3.0, 10.0, 20.0, 30.0] {
         data.extend_from_slice(&value.to_le_bytes());
     }
+
+    data
+}
+
+fn xesp(parent: u32, flags: u8) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(&parent.to_le_bytes());
+    data.extend_from_slice(&[flags, 0, 0, 0]);
 
     data
 }
@@ -116,12 +124,15 @@ fn decodes_a_reference() {
     let base = 0x0000_0800u32.to_le_bytes();
     let scale = 2.0f32.to_le_bytes();
     let data = transform();
-    let reference = Reference::decode(fields([
-        (b"EDID", b"RockRef\0"),
-        (b"NAME", &base),
-        (b"DATA", &data),
-        (b"XSCL", &scale),
-    ]))
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([
+            (b"EDID", b"RockRef\0"),
+            (b"NAME", &base),
+            (b"DATA", &data),
+            (b"XSCL", &scale),
+        ]),
+    )
     .expect("reference");
 
     assert_eq!(reference.editor_id.as_deref(), Some("RockRef"));
@@ -145,8 +156,11 @@ fn decodes_a_reference() {
 fn reference_scale_defaults_to_one() {
     let base = 0x0000_0800u32.to_le_bytes();
     let data = transform();
-    let reference =
-        Reference::decode(fields([(b"NAME", &base), (b"DATA", &data)])).expect("reference");
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([(b"NAME", &base), (b"DATA", &data)]),
+    )
+    .expect("reference");
 
     assert_eq!(reference.scale, 1.0);
 }
@@ -157,12 +171,46 @@ fn reference_requires_base_and_transform() {
     let data = transform();
 
     assert!(matches!(
-        Reference::decode(fields([(b"DATA", &data)])),
+        Reference::decode(RecordFlags::from_raw(0), fields([(b"DATA", &data)])),
         Err(DataError::MissingBase)
     ));
     assert!(matches!(
-        Reference::decode(fields([(b"NAME", &base)])),
+        Reference::decode(RecordFlags::from_raw(0), fields([(b"NAME", &base)])),
         Err(DataError::MissingTransform)
+    ));
+}
+
+#[test]
+fn decodes_reference_enable_state() {
+    let base = 0x900u32.to_le_bytes();
+    let data = transform();
+
+    for (flags, xesp_flags, opposite) in [(0x800, 0x01, true), (0, 0x02, false)] {
+        let xesp = xesp(0x801, xesp_flags);
+        let reference = Reference::decode(
+            RecordFlags::from_raw(flags),
+            fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &xesp)]),
+        )
+        .expect("reference");
+        let parent = reference.enable_parent.expect("enable parent");
+
+        assert_eq!(reference.initially_disabled, flags != 0);
+        assert_eq!(parent.parent, FormId::from_raw(0x801));
+        assert_eq!(parent.opposite, opposite);
+    }
+}
+
+#[test]
+fn rejects_a_short_enable_parent() {
+    let base = 0x900u32.to_le_bytes();
+    let data = transform();
+
+    assert!(matches!(
+        Reference::decode(
+            RecordFlags::from_raw(0),
+            fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &[0u8; 4]),]),
+        ),
+        Err(DataError::WrongSize { expected: 5, .. })
     ));
 }
 
@@ -263,6 +311,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
             let subrecords = plugin.subrecords(record).ok()?;
 
             Reference::decode(
+                record.flags,
                 subrecords
                     .iter()
                     .map(|item| (item.signature(), item.data())),
@@ -332,11 +381,10 @@ fn decodes_a_reference_teleport() {
 
     xtel.extend_from_slice(&[0, 0, 0, 0]);
 
-    let reference = Reference::decode(fields([
-        (b"NAME", &base),
-        (b"DATA", &transform),
-        (b"XTEL", &xtel),
-    ]))
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([(b"NAME", &base), (b"DATA", &transform), (b"XTEL", &xtel)]),
+    )
     .expect("reference");
     let teleport = reference.teleport.expect("teleport");
 

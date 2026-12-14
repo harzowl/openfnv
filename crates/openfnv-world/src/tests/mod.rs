@@ -54,6 +54,8 @@ fn reference_value(base: FormId) -> ReferenceData {
             Rotation::new(0.0, 90.0, 0.0),
         ),
         scale: 1.0,
+        initially_disabled: false,
+        enable_parent: None,
         teleport: None,
     }
 }
