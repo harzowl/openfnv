@@ -66,6 +66,6 @@ impl PhysicsWorld {
         let (center, shape) =
             terrain_collider(grid_x, grid_y, heights).expect("valid terrain grid");
 
-        self.add_fixed_shape_at(center, shape)
+        self.add_fixed_shape_at(center, shape, None)
     }
 }

@@ -8,6 +8,7 @@ use crate::{
 };
 
 mod character;
+mod query;
 
 fn filter(raw: u32) -> CollisionFilter {
     CollisionFilter::from_raw(raw)

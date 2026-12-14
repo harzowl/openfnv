@@ -124,20 +124,9 @@ impl PhysicsWorld {
         direction: Vector,
         distance: f32,
     ) -> Option<(ColliderHandle, ShapeCastHit)> {
-        let predicate = |handle: ColliderHandle, _: &Collider| !ignored.contains(&handle);
-        let filter = QueryFilter::default()
-            .exclude_collider(character.collider)
-            .exclude_rigid_body(character.body)
-            .exclude_sensors()
-            .predicate(&predicate);
-        let pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.bodies,
-            &self.colliders,
-            filter,
-        );
-
-        pipeline.cast_shape(
+        self.cast_shape_ignoring(
+            character,
+            ignored,
             &Pose::from_translation(position),
             direction,
             &character.shape,

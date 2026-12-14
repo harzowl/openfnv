@@ -1,5 +1,8 @@
 //! A Rapier world behind project handles.
 
+use std::collections::HashMap;
+
+use openfnv_core::FormId;
 use rapier3d::prelude::*;
 
 /// A handle to one body in the world.
@@ -60,6 +63,9 @@ pub struct PhysicsWorld {
 
     /// Rapier handles in creation order.
     handles: Vec<RigidBodyHandle>,
+
+    /// Bodies built from placed references, keyed by their Rapier handle.
+    body_owners: HashMap<RigidBodyHandle, FormId>,
 }
 
 impl PhysicsWorld {
@@ -80,6 +86,7 @@ impl PhysicsWorld {
             soft_bodies: SoftBodySet::new(),
             ccd: CCDSolver::new(),
             handles: Vec::new(),
+            body_owners: HashMap::new(),
         }
     }
 
@@ -133,11 +140,31 @@ impl PhysicsWorld {
     ///
     /// Returns `None` when Rapier cannot form a hull from the points.
     pub fn add_static_convex_hull(&mut self, vertices: &[[f32; 3]]) -> Option<BodyHandle> {
+        self.add_static_convex_hull_for(None, vertices)
+    }
+
+    /// Adds a fixed convex hull owned by a placed reference.
+    ///
+    /// Aim queries report the owner's FormID for colliders built from references.
+    pub fn add_owned_static_convex_hull(
+        &mut self,
+        owner: FormId,
+        vertices: &[[f32; 3]],
+    ) -> Option<BodyHandle> {
+        self.add_static_convex_hull_for(Some(owner), vertices)
+    }
+
+    /// Builds a static hull with an optional placed-reference owner.
+    fn add_static_convex_hull_for(
+        &mut self,
+        owner: Option<FormId>,
+        vertices: &[[f32; 3]],
+    ) -> Option<BodyHandle> {
         let center = bounds_center(vertices)?;
         let points = rapier_points(vertices, center);
         let shape = ColliderBuilder::convex_hull(&points)?;
 
-        Some(self.add_fixed_shape_at(center, shape))
+        Some(self.add_fixed_shape_at(center, shape, owner))
     }
 
     /// Adds a fixed triangle mesh from world-space game vertices.
@@ -151,11 +178,33 @@ impl PhysicsWorld {
         vertices: &[[f32; 3]],
         triangles: &[[u32; 3]],
     ) -> Option<BodyHandle> {
+        self.add_static_trimesh_for(None, vertices, triangles)
+    }
+
+    /// Adds a fixed triangle mesh owned by a placed reference.
+    ///
+    /// Aim queries report the owner's FormID for colliders built from references.
+    pub fn add_owned_static_trimesh(
+        &mut self,
+        owner: FormId,
+        vertices: &[[f32; 3]],
+        triangles: &[[u32; 3]],
+    ) -> Option<BodyHandle> {
+        self.add_static_trimesh_for(Some(owner), vertices, triangles)
+    }
+
+    /// Builds a static triangle mesh with an optional placed-reference owner.
+    fn add_static_trimesh_for(
+        &mut self,
+        owner: Option<FormId>,
+        vertices: &[[f32; 3]],
+        triangles: &[[u32; 3]],
+    ) -> Option<BodyHandle> {
         let center = bounds_center(vertices)?;
         let points = rapier_points(vertices, center);
         let shape = ColliderBuilder::trimesh(points, triangles.to_vec()).ok()?;
 
-        Some(self.add_fixed_shape_at(center, shape))
+        Some(self.add_fixed_shape_at(center, shape, owner))
     }
 
     /// Returns one body's translation in game coordinates, or `None` for a stale handle.
@@ -172,6 +221,7 @@ impl PhysicsWorld {
         &mut self,
         position: [f32; 3],
         shape: ColliderBuilder,
+        owner: Option<FormId>,
     ) -> BodyHandle {
         let body = self.bodies.insert(
             RigidBodyBuilder::fixed()
@@ -182,16 +232,32 @@ impl PhysicsWorld {
         self.colliders
             .insert_with_parent(shape.build(), body, &mut self.bodies);
 
+        if let Some(owner) = owner {
+            self.body_owners.insert(body, owner);
+        }
+
         let index = self.handles.len();
         self.handles.push(body);
 
         BodyHandle { index }
     }
 
+    /// Returns the placed reference that owns a collider, when it has one.
+    pub(crate) fn collider_owner(&self, handle: ColliderHandle) -> Option<FormId> {
+        let parent = self.colliders.get(handle)?.parent()?;
+
+        self.body_owners.get(&parent).copied()
+    }
+
     /// Returns the number of bodies ever added; bodies are never removed.
     #[must_use]
     pub fn body_count(&self) -> usize {
         self.handles.len()
+    }
+
+    /// Updates broad-phase state for scene queries without advancing time.
+    pub fn refresh_queries(&mut self) {
+        self.step(0.0);
     }
 
     /// Advances the world by one fixed step of `quantum` seconds.
