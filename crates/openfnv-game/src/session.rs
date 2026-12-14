@@ -29,9 +29,9 @@ const ACTIVATE_RANGE: f32 = 160.0;
 /// Downward acceleration in world units per second squared.
 const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
 
-/// Temporary fly speed in world units per second.
+/// Temporary ground speed multiplier while sprinting.
 // TODO(#239): remove with the retail console.
-const FLY_SPEED: f32 = 600.0;
+const SPRINT_MULTIPLIER: f32 = 2.0;
 
 /// Input for one host frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -58,6 +58,10 @@ pub struct Input {
     /// Vertical fly axis, positive up.
     // TODO(#239): remove with the retail console.
     pub vertical: f32,
+
+    /// Temporary sprint request.
+    // TODO(#239): remove with the retail console.
+    pub sprint: bool,
 }
 
 /// A cell and player pose.
@@ -146,12 +150,13 @@ impl Session {
 
         Self::add_window_terrain(&mut physics, &world, cell);
 
-        let eye = [
+        let config = CharacterConfig::default();
+        let center = [
             spawn.transform.position.x,
             spawn.transform.position.y,
-            spawn.transform.position.z + 64.0,
+            spawn.transform.position.z + config.center_height(),
         ];
-        let character = physics.add_character(eye, CharacterConfig::default());
+        let character = physics.add_character(center, config);
 
         Ok(Self {
             world,
@@ -179,7 +184,14 @@ impl Session {
         }
 
         if self.flying {
-            self.fly(input, delta);
+            crate::fly::fly(
+                &mut self.physics,
+                &mut self.character,
+                self.rotation,
+                input,
+                delta,
+            );
+            self.jump_requested = false;
             self.update_cell();
 
             return;
@@ -188,13 +200,19 @@ impl Session {
         self.jump_requested |= input.jump;
 
         let plan = self.clock.advance(delta);
+        let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
 
         for index in 0..plan.steps {
             let direction = self.direction(input);
             let jump = self.jump_requested && index == 0;
 
-            self.physics
-                .move_character(&mut self.character, direction, jump, plan.quantum);
+            self.physics.move_character(
+                &mut self.character,
+                direction,
+                jump,
+                speed_scale,
+                plan.quantum,
+            );
             self.physics.step(plan.quantum);
         }
 
@@ -260,7 +278,7 @@ impl Session {
         let position = [
             teleport.transform.position.x,
             teleport.transform.position.y,
-            teleport.transform.position.z + 64.0,
+            teleport.transform.position.z + self.character.center_height(),
         ];
 
         self.physics
@@ -368,41 +386,6 @@ impl Session {
     #[must_use]
     pub const fn is_flying(&self) -> bool {
         self.flying
-    }
-
-    /// Moves the capsule freely along the view direction.
-    fn fly(&mut self, input: Input, delta: f32) {
-        let Some(position) = self.physics.character_position(&self.character) else {
-            return;
-        };
-        let (yaw_sine, yaw_cosine) = self.rotation.yaw.sin_cos();
-        let (pitch_sine, pitch_cosine) = self.rotation.pitch.sin_cos();
-        let forward = [
-            -yaw_sine * pitch_cosine,
-            yaw_cosine * pitch_cosine,
-            pitch_sine,
-        ];
-        let right = [yaw_cosine, yaw_sine, 0.0];
-        let mut wish = [
-            forward[0] * input.forward + right[0] * input.right,
-            forward[1] * input.forward + right[1] * input.right,
-            forward[2] * input.forward + input.vertical,
-        ];
-        let length = (wish[0] * wish[0] + wish[1] * wish[1] + wish[2] * wish[2]).sqrt();
-
-        if length > f32::EPSILON {
-            wish = wish.map(|value| value / length * FLY_SPEED * delta);
-        } else {
-            wish = [0.0; 3];
-        }
-
-        let target = [
-            position[0] + wish[0],
-            position[1] + wish[1],
-            position[2] + wish[2],
-        ];
-        self.physics.teleport_character(&mut self.character, target);
-        self.jump_requested = false;
     }
 
     /// Returns the current game hour in `0..24`.

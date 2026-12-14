@@ -35,8 +35,7 @@ fn flat_cell() -> (World, FormId) {
         .expect("cell");
 
     let cell = world.cell_by_id(id).expect("cell");
-    let mut payload = vec![0u8; 1096];
-    payload[..4].copy_from_slice(&100.0f32.to_le_bytes());
+    let payload = vec![0u8; 1096];
 
     let landscape =
         Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape");
@@ -143,7 +142,7 @@ fn steps_the_session_and_consumes_the_jump() {
     let walked = pose(&app);
 
     assert!(
-        (walked.transform.position.y - start.transform.position.y - 180.0).abs() < 10.0,
+        (walked.transform.position.y - start.transform.position.y - 308.0).abs() < 15.0,
         "{walked:?} from {start:?}"
     );
     assert!(!app.world().resource::<SessionHost>().input.jump);

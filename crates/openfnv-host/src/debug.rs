@@ -89,7 +89,7 @@ pub(crate) fn update(
         .is_some_and(|session| session.is_flying());
 
     text.0 = format!(
-        "FPS {:.1}\ncell {:08x}\npos {:.1} {:.1} {:.1}\nrot {:.3} {:.3} {:.3}\nhour {:.2}\nfly {}",
+        "FPS {:.1}\ncell {:08x}\npos {:.1} {:.1} {:.1}\nrot {:.3} {:.3} {:.3}\nhour {:.2}\nfly {}\nsprint {}",
         overlay.fps,
         pose.cell.raw(),
         position.x,
@@ -102,5 +102,6 @@ pub(crate) fn update(
             .as_ref()
             .map_or(0.0, |session| session.game_hour()),
         if flying { "on" } else { "off" },
+        if host.input.sprint { "on" } else { "off" },
     );
 }

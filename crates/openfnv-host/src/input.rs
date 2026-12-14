@@ -19,6 +19,7 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
             keys.pressed(KeyCode::Space),
             keys.pressed(KeyCode::ControlLeft),
         ),
+        sprint: keys.pressed(KeyCode::ShiftLeft),
         ..Input::default()
     }
 }

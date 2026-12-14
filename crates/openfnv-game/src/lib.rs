@@ -6,6 +6,7 @@
 //! so a headless test and the Bevy app run the same loop.
 
 mod error;
+mod fly;
 mod session;
 
 #[cfg(test)]

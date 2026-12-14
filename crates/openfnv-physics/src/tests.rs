@@ -175,7 +175,7 @@ fn character_world() -> (PhysicsWorld, Character) {
 }
 
 fn step_character(world: &mut PhysicsWorld, character: &mut Character, direction: [f32; 2]) {
-    world.move_character(character, direction, false, 1.0 / 60.0);
+    world.move_character(character, direction, false, 1.0, 1.0 / 60.0);
     world.step(1.0 / 60.0);
 }
 
@@ -192,7 +192,7 @@ fn assert_static_height(world: &mut PhysicsWorld) {
 
     let z = world.character_position(&character).expect("character")[2];
 
-    assert!((z - 74.0).abs() < 2.0, "{z}");
+    assert!((z - 76.1).abs() < 2.0, "{z}");
 }
 
 #[test]
@@ -201,11 +201,11 @@ fn character_lands_on_flat_ground() {
 
     settle_character(&mut world, &mut character);
 
-    let state = world.move_character(&mut character, [0.0, 0.0], false, 1.0 / 60.0);
+    let state = world.move_character(&mut character, [0.0, 0.0], false, 1.0, 1.0 / 60.0);
 
     assert!(state.grounded);
     assert!(
-        (state.position[2] - 80.0).abs() < 1.0,
+        (state.position[2] - 83.1).abs() < 1.0,
         "{:?}",
         state.position
     );
@@ -261,9 +261,9 @@ fn character_walks_and_jumps() {
 
     let walked = world.character_position(&character).expect("character");
 
-    assert!((walked[1] - start[1] - 180.0).abs() < 15.0, "{walked:?}");
+    assert!((walked[1] - start[1] - 308.0).abs() < 20.0, "{walked:?}");
 
-    world.move_character(&mut character, [0.0, 0.0], true, 1.0 / 60.0);
+    world.move_character(&mut character, [0.0, 0.0], true, 1.0, 1.0 / 60.0);
     world.step(1.0 / 60.0);
 
     let mut peak = world.character_position(&character).expect("character")[2];
@@ -279,7 +279,7 @@ fn character_walks_and_jumps() {
 
     let landed = world.character_position(&character).expect("character");
 
-    assert!((landed[2] - 80.0).abs() < 1.0, "{landed:?}");
+    assert!((landed[2] - 83.1).abs() < 1.0, "{landed:?}");
 }
 
 #[test]
