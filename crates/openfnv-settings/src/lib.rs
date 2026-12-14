@@ -167,7 +167,12 @@ pub struct Display {
     /// [display]
     /// vsync = true
     /// ```
-    #[config(default = true, default_text = "true", ui = "toggle")]
+    #[config(
+        default = true,
+        default_text = "true",
+        ui = "toggle",
+        ini_field = "iPresentInterval"
+    )]
     pub vsync: bool,
 }
 
@@ -184,7 +189,13 @@ pub struct Graphics {
     /// [graphics]
     /// antialiasing = "off"
     /// ```
-    #[config(value_enum, default, default_text = "off", ui = "options")]
+    #[config(
+        value_enum,
+        default,
+        default_text = "off",
+        ui = "options",
+        ini_field = "iMultiSample"
+    )]
     pub antialiasing: Antialiasing,
 }
 
