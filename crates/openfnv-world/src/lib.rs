@@ -11,6 +11,7 @@ mod error;
 mod form;
 mod query;
 mod reference;
+mod region;
 mod world;
 
 #[cfg(test)]

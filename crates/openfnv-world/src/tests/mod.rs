@@ -11,6 +11,7 @@ use openfnv_formats_esm::Signature;
 use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 
 mod cells;
+mod region;
 mod weather;
 
 fn id(raw: u32) -> FormId {
