@@ -23,6 +23,7 @@ mod sun;
 mod terrain;
 mod transform;
 mod vertex;
+mod world_material;
 mod world_scene;
 
 #[cfg(test)]

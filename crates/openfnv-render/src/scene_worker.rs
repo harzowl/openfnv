@@ -14,6 +14,7 @@ use openfnv_core::FormId;
 use openfnv_world::World;
 
 use crate::scene_assets::{image_from_dds, material_from_scene, mesh_from_scene};
+use crate::world_material::WorldMaterial;
 use crate::world_scene::{SceneCache, WorldScene};
 
 /// One mesh prepared for the main thread.
@@ -22,7 +23,7 @@ pub(crate) struct PreparedMesh {
     pub mesh: Mesh,
 
     /// Material with no texture handle yet.
-    pub material: StandardMaterial,
+    pub material: WorldMaterial,
 
     /// Texture index into the prepared image list.
     pub texture: Option<usize>,

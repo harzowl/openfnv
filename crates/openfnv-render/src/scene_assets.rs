@@ -3,6 +3,7 @@
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::state::{BlendMode, CullMode, ShaderModel};
+use crate::world_material::{WorldAlphaPolicy, WorldMaterial};
 use crate::world_scene::SceneMesh;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -57,14 +58,16 @@ pub(crate) fn mesh_from_vertices(
     Some(mesh)
 }
 
-/// Builds a standard material from extracted render state.
+/// Builds a world material from extracted render state.
 ///
 /// Texture handles are passed separately so a prepared mesh can name its
-/// texture by index before the images are uploaded.
+/// texture by index before the images are uploaded. The returned material
+/// starts with coverage off; the scene streamer applies the live renderer
+/// setting before adding it to the assets.
 pub(crate) fn material_from_scene(
     scene: &SceneMesh,
     textures: &[Option<Handle<Image>>],
-) -> StandardMaterial {
+) -> WorldMaterial {
     let state = &scene.material.state;
     let mut material = StandardMaterial {
         base_color: Color::WHITE,
@@ -78,20 +81,30 @@ pub(crate) fn material_from_scene(
         ..StandardMaterial::default()
     };
     material.alpha_mode = alpha_mode(&scene.material);
-    material
+
+    let policy = WorldAlphaPolicy {
+        blend: !matches!(scene.material.state.blend, BlendMode::Opaque),
+        alpha_test: scene.material.state.alpha_test.map(|test| test.function),
+    };
+
+    WorldMaterial::new(material, policy)
 }
 
-/// Maps NIF blend and alpha-test state onto a Bevy alpha mode.
+/// Maps NIF alpha state onto the inner standard material uniform.
 ///
-/// Blending takes precedence over the alpha test.
-fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
-    if !matches!(material.state.blend, BlendMode::Opaque) {
-        return AlphaMode::Blend;
+/// An alpha test keeps `AlphaMode::Mask` so its cutoff reaches the shader.
+/// `WorldMaterial` chooses the actual blend or mask pipeline from the NIF
+/// flags; a tested, blended material keeps both the cutoff and the blend.
+pub(crate) fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
+    if let Some(test) = material.state.alpha_test {
+        return AlphaMode::Mask(f32::from(test.threshold) / 255.0);
     }
 
-    material.state.alpha_test.map_or(AlphaMode::Opaque, |test| {
-        AlphaMode::Mask(f32::from(test.threshold) / 255.0)
-    })
+    if matches!(material.state.blend, BlendMode::Opaque) {
+        AlphaMode::Opaque
+    } else {
+        AlphaMode::Blend
+    }
 }
 
 /// Maps NIF cull state onto a Bevy face.

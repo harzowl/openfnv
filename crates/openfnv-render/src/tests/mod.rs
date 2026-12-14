@@ -66,6 +66,25 @@ fn shader(shader_type: u32) -> Shader {
     }
 }
 
+fn no_lighting(shader_flags2: u32) -> NoLightingProperty {
+    NoLightingProperty {
+        property_flags: 0,
+        shader_type: 33,
+        shader_flags: 0,
+        shader_flags2,
+        environment_scale: 0.0,
+        clamp_mode: 0,
+        texture: None,
+    }
+}
+
+fn alpha_material(flags: u16, threshold: u8) -> RenderMaterial {
+    RenderMaterial::from_nif(&Material {
+        alpha: Some(Alpha { flags, threshold }),
+        ..Material::default()
+    })
+}
+
 #[test]
 fn selects_lit_and_unlit_models() {
     let lit = RenderMaterial::from_nif(&Material::default());
@@ -78,15 +97,7 @@ fn selects_lit_and_unlit_models() {
     assert_eq!(unlit.state.shader, ShaderModel::Unlit);
 
     let legacy = RenderMaterial::from_nif(&Material {
-        no_lighting: Some(NoLightingProperty {
-            property_flags: 0,
-            shader_type: 33,
-            shader_flags: 0,
-            shader_flags2: 0,
-            environment_scale: 0.0,
-            clamp_mode: 0,
-            texture: None,
-        }),
+        no_lighting: Some(no_lighting(0)),
         ..Material::default()
     });
 
@@ -96,13 +107,7 @@ fn selects_lit_and_unlit_models() {
 #[test]
 fn maps_blend_and_alpha_test() {
     let flags = 0x0001 | (6 << 1) | (7 << 5) | 0x0200 | (3 << 10);
-    let material = RenderMaterial::from_nif(&Material {
-        alpha: Some(Alpha {
-            flags,
-            threshold: 128,
-        }),
-        ..Material::default()
-    });
+    let material = alpha_material(flags, 128);
 
     assert_eq!(
         material.state.blend,
@@ -118,6 +123,31 @@ fn maps_blend_and_alpha_test() {
             threshold: 128,
         })
     );
+}
+
+#[test]
+fn blended_alpha_test_keeps_blending_and_its_cutoff() {
+    use bevy::pbr::Material as _;
+    use bevy::prelude::AlphaMode;
+
+    let flags = 0x0001 | (6 << 1) | (7 << 5) | 0x0200 | (4 << 10);
+    let material = alpha_material(flags, 128);
+
+    assert_eq!(
+        crate::scene_assets::alpha_mode(&material),
+        AlphaMode::Mask(128.0 / 255.0)
+    );
+
+    let scene = crate::SceneMesh {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        material,
+        texture: None,
+    };
+    let converted = crate::scene_assets::material_from_scene(&scene, &[]);
+
+    assert_eq!(converted.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
+    assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
 }
 
 #[test]
