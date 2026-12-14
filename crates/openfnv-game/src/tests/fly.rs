@@ -9,9 +9,9 @@ fn flies_without_gravity() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
 
+    session.set_flying(true);
     session.step(
         Input {
-            toggle_fly: true,
             vertical: 1.0,
             ..Input::default()
         },
@@ -24,13 +24,7 @@ fn flies_without_gravity() {
 
     assert!(end.transform.position.z > start.transform.position.z + 500.0);
 
-    session.step(
-        Input {
-            toggle_fly: true,
-            ..Input::default()
-        },
-        0.0,
-    );
+    session.set_flying(false);
 
     assert!(!session.is_flying());
 }

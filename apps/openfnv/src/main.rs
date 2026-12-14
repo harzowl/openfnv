@@ -12,7 +12,9 @@ use openfnv::assets::AssetSource;
 use openfnv::core::FormId;
 use openfnv::formats::esm::PluginSet;
 use openfnv::game::Session;
-use openfnv::host::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
+use openfnv::host::{
+    DataDirectory, GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost,
+};
 use openfnv::loader::Loader;
 use openfnv::world::World;
 use openfnv_settings::{ConfigError, Settings};
@@ -72,6 +74,7 @@ fn main() {
         )
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
         .insert_resource(host)
+        .insert_resource(DataDirectory::new(settings.paths.data_dir.clone()))
         .insert_resource(GameAssets::new(assets))
         .add_systems(Update, close_on_escape);
 

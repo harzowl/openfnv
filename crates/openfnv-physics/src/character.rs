@@ -123,6 +123,17 @@ impl Character {
     pub const fn center_height(&self) -> f32 {
         self.config.center_height()
     }
+
+    /// Returns the configured ground speed in game units per second.
+    #[must_use]
+    pub const fn move_speed(&self) -> f32 {
+        self.config.move_speed
+    }
+
+    /// Changes the ground speed in game units per second.
+    pub fn set_move_speed(&mut self, move_speed: f32) {
+        self.config.move_speed = move_speed;
+    }
 }
 
 /// Applies gravity while airborne and starts a jump from grounded state.

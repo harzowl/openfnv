@@ -1,5 +1,6 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+mod debug;
 mod fly;
 mod sprint;
 
