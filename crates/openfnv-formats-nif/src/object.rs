@@ -20,8 +20,8 @@ pub struct Object {
     /// Object-space translation.
     pub translation: [f32; 3],
 
-    /// Object-space rotation, row-major; scene building transposes it for
-    /// column-vector multiplication.
+    /// Object-space rotation rows in file order; scene building multiplies
+    /// column vectors by these rows directly.
     pub rotation: [[f32; 3]; 3],
 
     /// Uniform scale applied to all three axes.

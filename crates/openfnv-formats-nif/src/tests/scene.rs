@@ -47,7 +47,7 @@ fn composes_a_child_transform() {
 }
 
 #[test]
-fn transposes_a_rotated_shape_into_column_form() {
+fn keeps_a_rotated_shape_in_file_row_order() {
     let scene = scene(
         &[b"NiTriStrips\0", b"NiTriShapeData\0"],
         &[0, 1],
@@ -58,9 +58,9 @@ fn transposes_a_rotated_shape_into_column_form() {
     );
     let world = only_mesh(&scene).world;
 
-    assert!(world[0][0].abs() < 1e-6);
-    assert!((world[1][0] - 1.0).abs() < 1e-6);
-    assert!(world[2][0].abs() < 1e-6);
+    assert_eq!(world[0][..3], [0.0, 1.0, 0.0]);
+    assert_eq!(world[1][..3], [-1.0, 0.0, 0.0]);
+    assert_eq!(world[2][..3], [0.0, 0.0, 1.0]);
 }
 
 fn crate_identity() -> [[f32; 4]; 4] {
