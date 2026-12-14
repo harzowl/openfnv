@@ -167,7 +167,7 @@ impl Session {
             worldspace,
             clock: PhysicsClock::new(),
             flying: false,
-            rotation: spawn.transform.rotation,
+            rotation: player_rotation(spawn.transform.rotation),
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
             hours_per_second: time_scale / 3600.0,
@@ -286,7 +286,7 @@ impl Session {
         self.cell = cell;
         self.cell_id = form.id();
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
-        self.rotation = teleport.transform.rotation;
+        self.rotation = player_rotation(teleport.transform.rotation);
 
         true
     }
@@ -460,6 +460,15 @@ impl Session {
             forward[1] * input.forward + right[1] * input.right,
         ]
     }
+}
+
+/// Converts a reference rotation to the player look basis.
+///
+/// Gamebryo reference yaw turns clockwise from +Y, while the player look basis
+/// turns counter-clockwise. The reference pitch points down; the player look
+/// pitch points up. Roll has no first-person look component.
+fn player_rotation(rotation: Rotation) -> Rotation {
+    Rotation::new(-rotation.pitch, 0.0, -rotation.yaw)
 }
 
 /// Wraps an angle to `[-pi, pi)`.
