@@ -13,7 +13,8 @@ use openfnv_data::Rotation;
 
 use crate::SessionHost;
 use crate::celestial::update_sun_billboards;
-use crate::interior::InteriorFog;
+use crate::exterior_fog::FogValues;
+use crate::image_space_post::{ImageSpacePostPlugin, ImageSpaceUniform};
 use crate::scene_assets::to_bevy;
 use crate::sky::{Sky, SkyLook};
 use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
@@ -81,6 +82,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::world_material::WorldMaterialPlugin)
+            .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene_stream::SceneStreamPlugin)
             .add_systems(Startup, (spawn_camera, spawn_light, spawn_sky_dome))
             .add_systems(
@@ -112,6 +114,7 @@ fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSet
         Tonemapping::None,
         DebandDither::Disabled,
         exterior_fog(),
+        ImageSpaceUniform::default(),
         Transform::IDENTITY,
         PlayerCamera,
     ));
@@ -171,6 +174,7 @@ fn update_weather(
     mut ambient: ResMut<GlobalAmbientLight>,
     mut sun: Query<(&mut DirectionalLight, &mut Transform)>,
     mut distance_fog: Query<&mut DistanceFog, With<PlayerCamera>>,
+    mut image_space: Query<&mut ImageSpaceUniform, With<PlayerCamera>>,
 ) {
     let Some(host) = host else {
         return;
@@ -203,6 +207,14 @@ fn update_weather(
         light.illuminance = SUN_ILLUMINANCE;
         *transform = crate::sun::sun_transform(sun_direction);
     }
+
+    if let Ok(mut uniform) = image_space.single_mut() {
+        *uniform = look
+            .as_ref()
+            .map_or_else(ImageSpaceUniform::default, |look| {
+                ImageSpaceUniform::from_look(look.image_space)
+            });
+    }
 }
 
 /// Returns the disabled distance fog used by exterior views.
@@ -218,13 +230,13 @@ pub(crate) fn exterior_fog() -> DistanceFog {
     }
 }
 
-/// Writes one cell's interior fog into the camera fog uniform.
+/// Writes one frame's distance fog into the camera fog uniform.
 ///
-/// Bevy's distance fog cannot apply the `XCLL` falloff exponent, so its
-/// colour alpha stays clear and [`WorldMaterial`] applies the retail fog
-/// formula from the same uniform. A non-clear directional-light alpha marks
-/// interior fog active for that shader.
-pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<InteriorFog>) {
+/// Bevy's distance fog cannot apply the falloff exponent, so its colour alpha
+/// stays clear and [`WorldMaterial`] applies the retail fog formula from the
+/// same uniform. A non-clear directional-light alpha marks fog active for that
+/// shader.
+pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<FogValues>) {
     let Some(value) = interior else {
         *fog = exterior_fog();
 

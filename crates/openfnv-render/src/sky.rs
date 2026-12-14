@@ -5,10 +5,11 @@ use openfnv_world::{CellHandle, WeatherFrame, World};
 pub use crate::sky_color::Sky;
 pub(crate) use crate::sky_color::color;
 use crate::sky_color::{
-    CloudLayer, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, cloud_layer,
-    finish_color,
+    CloudLayer, DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair,
+    cloud_layer, finish_color,
 };
 
+use crate::exterior_fog::{ExteriorFog, FogValues};
 use crate::interior::InteriorFog;
 use crate::sun::{SunLook, Timing, WeatherMix};
 
@@ -24,11 +25,14 @@ pub(crate) struct SkyLook {
     /// Whether the cell is interior and should hide the sky dome.
     pub interior: bool,
 
-    /// Interior distance fog from `XCLL`, absent outdoors.
-    pub fog: Option<InteriorFog>,
+    /// Blended distance fog, from `XCLL` indoors or weather `FNAM` outdoors.
+    pub fog: Option<FogValues>,
 
     /// Directional light, sun billboard and climate texture inputs.
     pub sun_look: SunLook,
+
+    /// Weighted per-slot weather tint and fade.
+    pub image_space: crate::image_space::ImageSpaceLook,
 }
 
 impl SkyLook {
@@ -41,6 +45,7 @@ impl SkyLook {
             interior: false,
             fog: None,
             sun_look: SunLook::neutral(),
+            image_space: crate::image_space::ImageSpaceLook::default(),
         }
     }
 
@@ -109,8 +114,9 @@ impl SkyLook {
                 sky: Sky::interior(lighting),
                 clouds: std::array::from_fn(|_| CloudLayer::default()),
                 interior: true,
-                fog: Some(InteriorFog::from_lighting(lighting)),
+                fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
+                image_space: crate::image_space::ImageSpaceLook::default(),
             });
         };
         let climate_id = world.worldspace_data(worldspace)?.climate?;
@@ -124,7 +130,10 @@ impl SkyLook {
             1.0
         };
         let timing = Timing::from_climate(climate_data);
-        let (first, second, weight) = timing.blend(hour);
+        let extension = world
+            .game_setting_float("fDaytimeColorExtension")
+            .unwrap_or(DAYTIME_EXTENSION);
+        let (first, second, weight) = timing.blend_with_extension(hour, extension);
         let flash = if previous.is_none() {
             frame.flash.clamp(0.0, 1.0)
         } else {
@@ -176,6 +185,24 @@ impl SkyLook {
             hour,
             sun_color,
         );
+        let fog_color = finish_color(
+            blend_pair(
+                weather.fog,
+                previous.map(|weather| weather.fog),
+                first,
+                second,
+                weight,
+                percent,
+            ),
+            0.0,
+            limits,
+        );
+        let fog = ExteriorFog::resolve(
+            weather, previous, percent, hour, timing, extension, fog_color,
+        );
+        let image_space = crate::image_space::resolve_for(
+            world, weather, previous, percent, hour, timing, extension,
+        );
 
         Some(Self {
             sky: Sky {
@@ -215,18 +242,7 @@ impl SkyLook {
                     0.0,
                     limits,
                 ),
-                fog: finish_color(
-                    blend_pair(
-                        weather.fog,
-                        previous.map(|weather| weather.fog),
-                        first,
-                        second,
-                        weight,
-                        percent,
-                    ),
-                    0.0,
-                    limits,
-                ),
+                fog: fog_color,
                 ambient: finish_color(
                     blend_pair(
                         weather.ambient,
@@ -254,8 +270,9 @@ impl SkyLook {
             },
             clouds,
             interior: false,
-            fog: None,
+            fog: Some(fog.into()),
             sun_look,
+            image_space,
         })
     }
 }
@@ -390,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn weather_colours_convert_from_srgb() {
+    fn weather_colours_stay_normalized_bytes() {
         let value = WeatherColor {
             red: 255,
             green: 128,
@@ -399,7 +416,7 @@ mod tests {
         };
 
         assert!((color(value)[0] - 1.0).abs() < 1e-6);
-        assert!((color(value)[1] - 0.215_86).abs() < 1e-4);
+        assert!((color(value)[1] - 128.0 / 255.0).abs() < 1e-6);
         assert!(color(value)[2].abs() < 1e-6);
     }
 }

@@ -1,6 +1,7 @@
 //! Render-state, transform and terrain tests.
 
 mod retail;
+mod sky;
 mod transform;
 
 use openfnv_formats_nif::{
@@ -405,7 +406,7 @@ fn distance_fog_follows_interior_lighting() {
     let interior = crate::interior::InteriorFog::from_lighting(Some(lighting));
     let mut fog = crate::render::exterior_fog();
 
-    crate::render::apply_distance_fog(&mut fog, Some(interior));
+    crate::render::apply_distance_fog(&mut fog, Some(interior.into()));
 
     match fog.falloff {
         FogFalloff::Linear { start, end } => {
