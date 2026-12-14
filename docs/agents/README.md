@@ -100,7 +100,8 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
 - Name the crate and its licence compatibility in the PR when a dependency is new.
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
-- `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item and the `unsafe` rule.
+- `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item, the `unsafe` rule and no shadow tables.
+- A setting is one field. Never hand-wire it into app startup, a runtime resource constructor, an in-game binding table or metadata; the schema derive generates defaults, runtime accessors and in-game controls. See [No manual setting wiring](../../STYLE.md#no-manual-setting-wiring).
 
 ## Ledger
 

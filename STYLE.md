@@ -40,6 +40,36 @@ it or derives from it.
 
 Two copies drift. One source cannot.
 
+### No shadow tables
+
+A shadow table is a second copy of a fact that already has an owner: a parallel
+enum or constant, a lookup or `match` over keys another table defines, or a
+local list of names, labels, bounds, defaults or conversions. The owner can be
+a type, parser, schema, generated metadata or canonical table anywhere in the
+workspace. Derive, link or call the owner instead; never restate its entries in
+a consumer.
+
+This applies across the workspace, not only settings and UI. Settings value
+labels live on the enum variant with `#[value(label = "...")]`, and conversions
+live on the type or generated traits (`Display`, `FromStr`); other domains keep
+their facts on their owning type, parser or table in the same way.
+
+`xtask check` rejects duplicated string-keyed mapping tables and literal
+branches over generated enum spellings.
+
+### No manual setting wiring
+
+A setting is declared once. Its schema derive owns the config surfaces, help,
+generated reference, default value, in-game control metadata and generic runtime
+getters and setters. Never hand-copy a setting field into app startup, a runtime
+resource constructor, an in-game control enum, a path table or a metadata map.
+Removing a field must remove those references automatically.
+
+Hand-written consumer code may implement the field's semantic effect by reading
+the field from the settings type. If a setting needs new shared behavior, extend
+the derive or schema metadata instead of adding another per-field match or
+constructor argument.
+
 ## Rust
 
 - Model closed sets as enums and handle them with `match`. Do not pass strings
