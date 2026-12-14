@@ -1,10 +1,14 @@
 //! Region polygons and point weights from `REGN` records.
 
 use crate::bytes;
-use crate::error::Result;
-use crate::signature::{EDID, RPLD, RPLI, WNAM};
+use crate::error::{DataError, Result};
+use crate::signature::{EDID, RDAT, RDWT, RPLD, RPLI, WNAM};
+use crate::weather::ClimateWeather;
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
+
+/// Region weather data type in an `RDAT` entry.
+const WEATHER_DATA_TYPE: u32 = 3;
 
 /// One point in a region polygon, in world X/Y.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -119,6 +123,9 @@ pub struct Region {
 
     /// Polygons in file order.
     pub shapes: Vec<RegionShape>,
+
+    /// Weather chance list from a weather data entry.
+    pub weathers: Vec<ClimateWeather>,
 }
 
 impl Region {
@@ -126,12 +133,31 @@ impl Region {
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut region = Self::default();
         let mut shape: Option<RegionShape> = None;
+        let mut weather_entry = false;
 
         for (signature, data) in fields {
             match signature {
                 EDID => region.editor_id = Some(bytes::text(signature, data)?),
                 WNAM => {
                     region.worldspace = Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                }
+                RDAT => {
+                    if data.len() < 4 {
+                        return Err(DataError::WrongSize {
+                            signature,
+                            size: data.len(),
+                            expected: 8,
+                        });
+                    }
+
+                    weather_entry = bytes::u32_value(signature, &data[..4])? == WEATHER_DATA_TYPE;
+                }
+                RDWT => {
+                    if weather_entry {
+                        region
+                            .weathers
+                            .extend(crate::weather::weather_entries(signature, data)?);
+                    }
                 }
                 RPLI => {
                     push_shape(&mut region, shape.take());
@@ -206,5 +232,32 @@ mod tests {
         assert_eq!(region.shapes[0].edge_falloff, 4);
         assert!((region.weight(RegionPoint { x: 5.0, y: 5.0 }) - 1.0).abs() < 1e-3);
         assert_eq!(region.weight(RegionPoint { x: 20.0, y: 5.0 }), 0.0);
+    }
+
+    #[test]
+    fn decodes_region_weather_data() {
+        let mut data_entry = 3u32.to_le_bytes().to_vec();
+        data_entry.extend_from_slice(&[0, 100, 0, 0]);
+
+        let mut weather = Vec::new();
+        weather.extend_from_slice(&0x800u32.to_le_bytes());
+        weather.extend_from_slice(&100u32.to_le_bytes());
+        weather.extend_from_slice(&0x801u32.to_le_bytes());
+
+        let region = Region::decode([
+            (Signature::new(*b"EDID"), b"WeatherRegion\0".as_slice()),
+            (Signature::new(*b"RDAT"), &data_entry),
+            (Signature::new(*b"RDWT"), &weather),
+        ])
+        .expect("region");
+
+        assert_eq!(
+            region.weathers,
+            [ClimateWeather {
+                weather: FormId::from_raw(0x800),
+                chance: 100,
+                global: Some(FormId::from_raw(0x801)),
+            }]
+        );
     }
 }

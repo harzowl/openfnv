@@ -56,6 +56,31 @@ fn decodes_weather_colours_and_cloud_layers() {
         weather.weather_data,
         [50, 45, 45, 255, 54, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0]
     );
+    assert_eq!(weather.fog_data, crate::WeatherFog::default());
+}
+
+#[test]
+fn decodes_weather_fog_distances_and_powers() {
+    let mut fog = Vec::new();
+
+    for value in [100.0f32, 200.0, 300.0, 400.0, 1.5, 2.5] {
+        fog.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let weather = Weather::decode(fields([(b"FNAM", &fog)])).expect("weather");
+
+    assert_eq!(weather.fog_data.day_near, 100.0);
+    assert_eq!(weather.fog_data.day_far, 200.0);
+    assert_eq!(weather.fog_data.night_near, 300.0);
+    assert_eq!(weather.fog_data.night_far, 400.0);
+    assert_eq!(weather.fog_data.day_power, 1.5);
+    assert_eq!(weather.fog_data.night_power, 2.5);
+
+    let old = Weather::decode(fields([(b"FNAM", &fog[..16])])).expect("old fog");
+    assert_eq!(old.fog_data.day_near, 100.0);
+    assert_eq!(old.fog_data.night_far, 400.0);
+    assert_eq!(old.fog_data.day_power, 1.0);
+    assert_eq!(old.fog_data.night_power, 1.0);
 }
 
 #[test]

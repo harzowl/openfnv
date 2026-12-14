@@ -41,4 +41,5 @@ pub use textures::{LandTexture, TextureSet};
 pub use transform::{Transform, Vector3};
 pub use weather::{
     Climate, ClimateTiming, ClimateWeather, Global, Weather, WeatherColor, WeatherColors,
+    WeatherFog,
 };

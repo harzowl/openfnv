@@ -223,6 +223,11 @@ fn resolves_the_goodsprings_region() {
         .expect("region");
 
     assert_eq!(region.editor_id.as_deref(), Some("GSWeatherRegion"));
+    assert_eq!(region.weathers.len(), 1);
+    assert_eq!(
+        weather_name(&world, &region.weathers[0]),
+        Some("NVWastelandGS")
+    );
 }
 
 #[test]

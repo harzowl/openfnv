@@ -160,6 +160,12 @@ pub(crate) const RPLI: Signature = Signature::new(*b"RPLI");
 /// A region polygon's point list.
 pub(crate) const RPLD: Signature = Signature::new(*b"RPLD");
 
+/// Region data entry header.
+pub(crate) const RDAT: Signature = Signature::new(*b"RDAT");
+
+/// Region weather list.
+pub(crate) const RDWT: Signature = Signature::new(*b"RDWT");
+
 /// The exterior cell grid subrecord.
 pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
 
