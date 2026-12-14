@@ -26,7 +26,7 @@ budgeted release.
 ## Scene budgets
 
 The main thread applies at most eight meshes per frame and releases four assets
-per frame. A scene root hides the whole window at once; the children are
+per frame. The first scene uses 64 meshes per frame so startup is not blank. A scene root hides the whole window at once; the children are
 despawned under the retire budget. The constants are deliberately small because
 the Bevy command flush scales with queued spawns, not with the time spent
 queueing them. Raise them only with a trace that shows the flush is not
