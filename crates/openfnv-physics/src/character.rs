@@ -1,28 +1,8 @@
-//! A kinematic capsule on Rapier's move-and-slide controller.
+//! Character capsule state and tuning.
 
-use std::f32::consts::FRAC_PI_4;
-
-use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
-use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
-
-/// Gap kept between the capsule and the world, in game units.
-///
-/// The skin keeps shape casts numerically stable on triangle edges. An
-/// absolute game-unit value avoids Rapier's metre-scale relative default.
-const CONTROLLER_SKIN: f32 = 0.1;
-
-/// Minimum free width beyond a step, relative to the capsule height.
-const AUTOSTEP_MIN_WIDTH: f32 = 0.5;
-
-/// Maximum climbable slope and the angle where sliding starts, in radians.
-const SLOPE_LIMIT: f32 = FRAC_PI_4;
-
-/// Provisional ground-snap distance in game units.
-// TODO(#134): confirm the original snap distance from the oracle.
-const GROUND_SNAP_DISTANCE: f32 = 16.0;
 
 /// Character tuning in game units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,29 +64,26 @@ impl Default for CharacterConfig {
 
 /// A kinematic character capsule.
 ///
-/// Holds the Rapier body and its move-and-slide controller; move it through
-/// [`PhysicsWorld`] so the body and the cached state stay in step.
+/// Holds the Rapier body and movement tuning; move it through [`PhysicsWorld`]
+/// so the body and the cached state stay in step.
 pub struct Character {
     /// Rapier body owned by this controller.
-    body: RigidBodyHandle,
+    pub(crate) body: RigidBodyHandle,
 
     /// Capsule collider attached to `body`.
-    collider: ColliderHandle,
+    pub(crate) collider: ColliderHandle,
 
     /// Capsule dimensions reused for movement and collider builds.
-    shape: Capsule,
-
-    /// Move-and-slide controller.
-    controller: KinematicCharacterController,
+    pub(crate) shape: Capsule,
 
     /// Tuning values.
-    config: CharacterConfig,
+    pub(crate) config: CharacterConfig,
 
     /// Current upward velocity.
-    vertical_velocity: f32,
+    pub(crate) vertical_velocity: f32,
 
     /// Whether the last move touched the ground.
-    grounded: bool,
+    pub(crate) grounded: bool,
 }
 
 /// The result of one character move.
@@ -156,53 +133,6 @@ impl Character {
     }
 }
 
-/// Applies gravity while airborne and starts a jump from grounded state.
-fn update_vertical_velocity(character: &mut Character, jump: bool, dt: f32) {
-    if character.grounded {
-        character.vertical_velocity = 0.0;
-    }
-
-    if jump && character.grounded {
-        character.vertical_velocity = character.config.jump_speed;
-        character.grounded = false;
-    }
-
-    if !character.grounded {
-        character.vertical_velocity += character.config.gravity * dt;
-    }
-}
-
-/// Builds the desired capsule translation for one fixed step.
-fn desired_translation(
-    character: &Character,
-    direction: [f32; 2],
-    speed_scale: f32,
-    dt: f32,
-) -> Vector {
-    let speed = character.config.move_speed * speed_scale;
-    let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
-    let (wish_x, wish_y) = if length > f32::EPSILON {
-        (direction[0] / length * speed, direction[1] / length * speed)
-    } else {
-        (0.0, 0.0)
-    };
-
-    to_rapier_point([wish_x * dt, wish_y * dt, character.vertical_velocity * dt])
-}
-
-/// Casts the capsule down and returns the distance to ground within snap range.
-fn ground_snap(pipeline: &QueryPipeline, character: &Character, position: Pose) -> Option<f32> {
-    let options = ShapeCastOptions {
-        target_distance: CONTROLLER_SKIN,
-        stop_at_penetration: false,
-        max_time_of_impact: GROUND_SNAP_DISTANCE,
-        compute_impact_geometry_on_penetration: true,
-    };
-    let (_, hit) = pipeline.cast_shape(&position, -Vector::Y, &character.shape, options)?;
-
-    Some(hit.time_of_impact)
-}
-
 impl PhysicsWorld {
     /// Adds a kinematic capsule centred at a game-space position.
     #[must_use]
@@ -217,25 +147,10 @@ impl PhysicsWorld {
             body,
             &mut self.bodies,
         );
-        let controller = KinematicCharacterController {
-            offset: CharacterLength::Absolute(CONTROLLER_SKIN),
-            snap_to_ground: Some(CharacterLength::Absolute(GROUND_SNAP_DISTANCE)),
-            max_slope_climb_angle: SLOPE_LIMIT,
-            min_slope_slide_angle: SLOPE_LIMIT,
-            // TODO(#134): read the step height from actor settings.
-            autostep: Some(CharacterAutostep {
-                max_height: CharacterLength::Absolute(32.0),
-                min_width: CharacterLength::Relative(AUTOSTEP_MIN_WIDTH),
-                include_dynamic_bodies: false,
-            }),
-            ..KinematicCharacterController::default()
-        };
-
         Character {
             body,
             collider,
             shape: Capsule::new_y(config.half_height, config.radius),
-            controller,
             config,
             vertical_velocity: 0.0,
             grounded: false,
@@ -253,79 +168,6 @@ impl PhysicsWorld {
                 .exclude_rigid_body(character.body)
                 .exclude_sensors(),
         )
-    }
-
-    /// Moves a character and returns its new state.
-    ///
-    /// `direction` is a game-space horizontal wish direction in `(x, y)`;
-    /// `jump` requests a jump when the character is grounded. `speed_scale`
-    /// multiplies the configured ground speed.
-    pub fn move_character(
-        &mut self,
-        character: &mut Character,
-        direction: [f32; 2],
-        jump: bool,
-        speed_scale: f32,
-        dt: f32,
-    ) -> CharacterState {
-        let was_grounded = character.grounded;
-
-        update_vertical_velocity(character, jump, dt);
-
-        let desired = desired_translation(character, direction, speed_scale, dt);
-        let Some(body) = self.bodies.get(character.body) else {
-            return CharacterState {
-                position: from_rapier_point(Vec3::ZERO),
-                grounded: false,
-                vertical_velocity: character.vertical_velocity,
-            };
-        };
-        let position = body.translation();
-        let (translation, grounded) = {
-            let pipeline = self.character_query_pipeline(character);
-            let movement = character.controller.move_shape(
-                dt,
-                &pipeline,
-                &character.shape,
-                &Pose::from_translation(position),
-                desired,
-                |_| {},
-            );
-            let mut translation = movement.translation;
-            let mut grounded = movement.grounded;
-
-            if was_grounded
-                && !grounded
-                && character.vertical_velocity <= 0.0
-                && let Some(distance) = ground_snap(
-                    &pipeline,
-                    character,
-                    Pose::from_translation(position + translation),
-                )
-            {
-                translation -= Vector::Y * distance;
-                grounded = true;
-            }
-
-            (translation, grounded)
-        };
-        let target = position + translation;
-
-        if let Some(body) = self.bodies.get_mut(character.body) {
-            body.set_next_kinematic_translation(target);
-        }
-
-        character.grounded = grounded;
-
-        if character.grounded && character.vertical_velocity < 0.0 {
-            character.vertical_velocity = 0.0;
-        }
-
-        CharacterState {
-            position: from_rapier_point(target),
-            grounded: character.grounded,
-            vertical_velocity: character.vertical_velocity,
-        }
     }
 
     /// Teleports a character and clears its velocity and support.
