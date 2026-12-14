@@ -245,6 +245,7 @@ fn resolves_the_wasteland_weather() {
     let climate = world.climate_data(climate_form).expect("climate");
 
     assert_eq!(climate.editor_id.as_deref(), Some("NVDefaultClimate"));
+    assert_eq!(climate.stars_model.as_deref(), Some("Sky\\Stars.nif"));
 
     let timing = climate.timing.expect("timing");
     assert_eq!(

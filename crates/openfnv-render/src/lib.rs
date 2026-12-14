@@ -23,6 +23,7 @@ mod settings;
 mod sky;
 mod sky_color;
 mod sky_dome;
+mod stars;
 mod state;
 mod sun;
 mod terrain;

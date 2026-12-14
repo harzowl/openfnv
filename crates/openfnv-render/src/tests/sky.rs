@@ -1,14 +1,11 @@
-//! Exterior sky colour, fog and image-space tests against retail data.
+//! Exterior sky colour, fog, image-space and star tests against retail data.
+
+use openfnv_data::Weather;
+use openfnv_world::{CellHandle, World};
 
 use super::retail::goodsprings_world;
 
-#[test]
-fn resolves_goodsprings_weather_fog_and_tint() {
-    let Some((world, _assets, cell)) = goodsprings_world() else {
-        return;
-    };
-    let look = crate::sky::SkyLook::for_cell(&world, cell, 11.0).expect("exterior look");
-    let fog = look.fog.expect("weather fog");
+fn goodsprings_weather(world: &World, cell: CellHandle) -> &Weather {
     let cell_data = world.cell(cell).expect("cell");
     let space = cell_data.worldspace().expect("worldspace");
     let climate_id = world
@@ -17,17 +14,50 @@ fn resolves_goodsprings_weather_fog_and_tint() {
         .expect("climate");
     let climate = world.form(climate_id).expect("climate form");
     let spawn = world.entry_spawn(cell).expect("spawn");
-    let weather = world
+
+    world
         .weather_at(
             climate,
             space,
             spawn.transform.position.x,
             spawn.transform.position.y,
         )
-        .expect("weather");
+        .expect("weather")
+}
+
+fn goodsprings_case(hour: f32) -> Option<(crate::sky::SkyLook, Weather)> {
+    let (world, _assets, cell) = goodsprings_world()?;
+    let look = crate::sky::SkyLook::for_cell(&world, cell, hour)?;
+    let weather = goodsprings_weather(&world, cell).clone();
+
+    Some((look, weather))
+}
+
+#[test]
+fn resolves_goodsprings_weather_fog_and_tint() {
+    let Some((look, weather)) = goodsprings_case(11.0) else {
+        return;
+    };
+    let fog = look.fog.expect("weather fog");
 
     assert!((fog.near - weather.fog_data.day_near).abs() < 1e-4);
     assert!((fog.far - weather.fog_data.day_far).abs() < 1e-4);
     assert!(fog.far > fog.near && fog.near > 0.0);
     assert!((look.image_space.tint[3] - 0.392).abs() < 0.01);
+}
+
+#[test]
+fn resolves_goodsprings_night_stars() {
+    let Some((look, weather)) = goodsprings_case(22.0) else {
+        return;
+    };
+    let stars = &look.stars_look;
+    let night = weather.stars.values[3].to_array();
+
+    assert_eq!(stars.model.as_deref(), Some("Sky\\Stars.nif"));
+    assert_eq!(stars.alpha, 1.0);
+
+    for (value, byte) in stars.tint.iter().zip(night) {
+        assert!((value - f32::from(byte) / 255.0).abs() < 1e-6);
+    }
 }
