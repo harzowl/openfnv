@@ -6,11 +6,17 @@ use crate::state::{
     AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,
 };
 
+/// Shader flag 2 bit 22: disable transparency multisampling for this material.
+const NO_TRANSPARENCY_MULTISAMPLING: u32 = 0x0040_0000;
+
 /// One NIF material's state and texture paths, flattened for the pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderMaterial {
     /// Final pipeline state after the NIF flags and defaults are applied.
     pub state: RenderState,
+
+    /// Whether the material carries the `No_Transparency_Multisampling` flag.
+    pub no_transparency_multisampling: bool,
 
     /// Texture paths in slot order; empty slots stay in place.
     pub textures: Vec<String>,
@@ -55,6 +61,18 @@ impl RenderMaterial {
             Some(stencil) if stencil.draw_mode() == 3 => CullMode::None,
             _ => CullMode::Back,
         };
+        let shader_flags2 = material
+            .no_lighting
+            .as_ref()
+            .map(|property| property.shader_flags2)
+            .or_else(|| {
+                material
+                    .shader
+                    .as_ref()
+                    .map(|property| property.shader_flags2)
+            })
+            .unwrap_or(0);
+        let no_transparency_multisampling = shader_flags2 & NO_TRANSPARENCY_MULTISAMPLING != 0;
         let textures = material
             .textures
             .as_ref()
@@ -69,6 +87,7 @@ impl RenderMaterial {
                 depth,
                 cull,
             },
+            no_transparency_multisampling,
             textures,
         }
     }

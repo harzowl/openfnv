@@ -1,9 +1,11 @@
-//! Scene material with Gamebryo-style alpha testing and blending.
+//! Scene material with Gamebryo-style transparency multisampling.
 //!
-//! The retail renderer can test alpha and blend the surviving fragments in
-//! the same draw. Bevy's stock StandardMaterial chooses one or the other, so
-//! this wrapper keeps the standard material bind group and applies both rules
-//! in a small fragment shader.
+//! The retail renderer replaces the alpha test with alpha-to-coverage when
+//! transparency multisampling is active. Bevy's built-in alpha-to-coverage
+//! path sharpens alpha around the material cutoff, while the retail
+//! Direct3D 9 path takes coverage directly from the fragment alpha and drops
+//! materials whose comparison function would fail. This wrapper keeps the
+//! standard material bind group and selects that branch in a small shader.
 
 use core::marker::PhantomData;
 
@@ -30,6 +32,20 @@ pub(crate) const WORLD_MATERIAL_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     PhantomData,
 );
 
+/// How a world material uses MSAA coverage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+pub(crate) enum CoverageMode {
+    /// The regular alpha path from the inner standard material.
+    #[default]
+    Off,
+
+    /// Alpha-to-coverage from the fragment alpha.
+    Alpha,
+
+    /// Alpha-to-coverage with no samples covered.
+    Discard,
+}
+
 /// The NIF alpha behavior that determines pipeline state and shader branches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct WorldAlphaPolicy {
@@ -38,6 +54,9 @@ pub(crate) struct WorldAlphaPolicy {
 
     /// Comparison used by the NIF alpha test, when enabled.
     pub(crate) alpha_test: Option<Compare>,
+
+    /// Coverage behavior allowed for this material by its NIF state.
+    pub(crate) coverage: CoverageMode,
 }
 
 /// Data carried by the material specialization key.
@@ -51,12 +70,16 @@ pub(crate) struct WorldMaterialKey {
 
     /// Comparison used by the NIF alpha test, when enabled.
     alpha_test: Option<Compare>,
+
+    /// Coverage mode currently enabled by renderer settings.
+    coverage: CoverageMode,
 }
 
 /// A converted world material.
 ///
-/// The wrapper keeps the standard material bind group and lets the fragment
-/// shader combine the NIF alpha test with blending.
+/// The wrapper selects the MSAA coverage pipeline without changing the inner
+/// material's alpha mode, so the standard material uniform still carries the
+/// NIF state and bindless batching keeps its standard bind group.
 #[derive(Clone, Debug, Reflect)]
 pub(crate) struct WorldMaterial {
     /// The standard PBR material and its bind group.
@@ -68,17 +91,40 @@ pub(crate) struct WorldMaterial {
     /// Comparison used by the NIF alpha test, when enabled.
     #[reflect(ignore)]
     alpha_test: Option<Compare>,
+
+    /// Coverage behavior allowed for this material by its NIF state.
+    coverage_policy: CoverageMode,
+
+    /// Coverage mode currently enabled by renderer settings.
+    coverage: CoverageMode,
 }
 
 impl WorldMaterial {
-    /// Wraps a standard material with its alpha behavior.
+    /// Wraps a standard material with its alpha and coverage behavior.
     #[must_use]
     pub(crate) fn new(base: StandardMaterial, policy: WorldAlphaPolicy) -> Self {
         Self {
             base,
             blend: policy.blend,
             alpha_test: policy.alpha_test,
+            coverage_policy: policy.coverage,
+            coverage: CoverageMode::Off,
         }
+    }
+
+    /// Applies the current transparency multisampling setting.
+    pub(crate) fn set_coverage_enabled(&mut self, enabled: bool) {
+        let coverage = if enabled {
+            self.coverage_policy
+        } else {
+            CoverageMode::Off
+        };
+
+        if self.coverage == coverage {
+            return;
+        }
+
+        self.coverage = coverage;
     }
 
     /// Returns the inner standard material.
@@ -93,12 +139,25 @@ impl WorldMaterial {
         &mut self.base
     }
 
+    /// Returns the coverage mode selected by the renderer settings.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn coverage(&self) -> CoverageMode {
+        self.coverage
+    }
+
+    /// Returns whether this material uses transparency multisampling.
+    fn uses_coverage(&self) -> bool {
+        self.coverage != CoverageMode::Off
+    }
+
     /// Returns the key bits that drive shader branches for this material.
     fn key(&self) -> WorldMaterialKey {
         WorldMaterialKey {
             base: self.base.bind_group_data(),
             blend: self.blend,
             alpha_test: self.alpha_test,
+            coverage: self.coverage,
         }
     }
 }
@@ -169,7 +228,11 @@ impl Material for WorldMaterial {
 
     fn alpha_mode(&self) -> AlphaMode {
         if self.blend {
-            AlphaMode::Blend
+            return AlphaMode::Blend;
+        }
+
+        if self.uses_coverage() {
+            AlphaMode::AlphaToCoverage
         } else {
             self.base.alpha_mode
         }
@@ -217,6 +280,7 @@ impl Material for WorldMaterial {
         layout: &MeshVertexBufferLayoutRef,
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        let samples = key.mesh_key.msaa_samples();
         let data = key.bind_group_data;
         <StandardMaterial as Material>::specialize(
             pipeline,
@@ -228,7 +292,21 @@ impl Material for WorldMaterial {
             },
         )?;
 
+        if data.coverage != CoverageMode::Off {
+            // Write deterministic sample masks in the fragment shader instead of
+            // hardware alpha-to-coverage, which can dither coverage on Vulkan.
+            descriptor.multisample.alpha_to_coverage_enabled = false;
+        }
+
         if let Some(fragment) = descriptor.fragment.as_mut() {
+            let def = match samples {
+                2 => "WORLD_MSAA_2",
+                4 => "WORLD_MSAA_4",
+                8 => "WORLD_MSAA_8",
+                _ => "WORLD_MSAA_1",
+            };
+            fragment.shader_defs.push(def.into());
+
             if data.blend {
                 fragment.shader_defs.push("WORLD_BLEND".into());
             }
@@ -236,6 +314,14 @@ impl Material for WorldMaterial {
             if let Some(compare) = data.alpha_test {
                 fragment.shader_defs.push("WORLD_ALPHA_TEST".into());
                 fragment.shader_defs.push(compare_def(compare).into());
+            }
+
+            if data.coverage != CoverageMode::Off {
+                fragment.shader_defs.push("WORLD_COVERAGE".into());
+
+                if data.coverage == CoverageMode::Discard {
+                    fragment.shader_defs.push("WORLD_COVERAGE_DISCARD".into());
+                }
             }
         }
 

@@ -1,9 +1,11 @@
-// World PBR fragment shader with Gamebryo-style alpha testing and blending.
+// World PBR fragment shader with Gamebryo-style alpha test, blending and
+// transparency multisampling.
 //
-// The retail path applies the NIF alpha test and blend together. Bevy's stock
-// StandardMaterial shader cannot combine them with a custom blend pipeline, so
-// this shader keeps the standard material binding and selects the test from
-// material key defines.
+// The retail path applies the NIF alpha test and blend together. Under
+// transparency multisampling the alpha test becomes coverage from the
+// fragment alpha. Bevy's stock StandardMaterial shader cannot combine these
+// with the custom blend pipeline, so this shader keeps the standard material
+// binding and selects the branches from material key defines.
 
 import bevy_pbr::render::{
     pbr_functions::{
@@ -19,8 +21,18 @@ import bevy_pbr::decal::clustered::apply_decals;
 @if(VISIBILITY_RANGE_DITHER)
 import bevy_pbr::render::pbr_functions::visibility_range_dither;
 
+@if(WORLD_MSAA_1)
+const WORLD_SAMPLES: u32 = 1u;
+@if(WORLD_MSAA_2)
+const WORLD_SAMPLES: u32 = 2u;
+@if(WORLD_MSAA_4)
+const WORLD_SAMPLES: u32 = 4u;
+@if(WORLD_MSAA_8)
+const WORLD_SAMPLES: u32 = 8u;
+
 struct WorldFragmentOutput {
     @location(0) color: vec4<f32>,
+    @builtin(sample_mask) sample_mask: u32,
 }
 
 @fragment
@@ -35,6 +47,10 @@ fn fragment(
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
 
+@if(WORLD_COVERAGE_DISCARD)
+    discard;
+@if(!WORLD_COVERAGE)
+{
 @if(WORLD_ALPHA_TEST)
     if !alpha_test_passes(
         pbr_input.material.base_color.a,
@@ -44,6 +60,7 @@ fn fragment(
     }
 @if(!WORLD_BLEND)
     pbr_input.material.base_color.a = 1.0;
+}
 
     apply_decals(&pbr_input);
 
@@ -55,7 +72,12 @@ fn fragment(
     }
     color = main_pass_post_lighting_processing(pbr_input, color);
 
-    return WorldFragmentOutput(color);
+@if(WORLD_COVERAGE)
+    let mask = coverage_mask(color.a);
+@if(!WORLD_COVERAGE)
+    let mask = 0xffffffffu;
+
+    return WorldFragmentOutput(color, mask);
 }
 
 @if(WORLD_ALPHA_TEST)
@@ -76,4 +98,11 @@ fn alpha_test_passes(alpha: f32, threshold: f32) -> bool {
     return alpha >= threshold;
 @if(WORLD_COMPARE_NEVER)
     return false;
+}
+
+/// Converts alpha into a fixed-coverage sample mask without spatial dithering.
+fn coverage_mask(alpha: f32) -> u32 {
+    let clamped = clamp(alpha, 0.0, 1.0);
+    let count = min(u32(round(clamped * f32(WORLD_SAMPLES))), WORLD_SAMPLES);
+    return select((1u << count) - 1u, 0u, count == 0u);
 }

@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::scene_worker::{PreparedScene, SceneService};
+use crate::settings::RenderSettings;
 use crate::world_material::WorldMaterial;
 
 /// Meshes spawned per frame.
@@ -169,6 +170,7 @@ fn poll_scene(
 /// Applies a few prepared meshes and textures.
 fn spawn_scene(
     mut commands: Commands,
+    settings: Res<RenderSettings>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<WorldMaterial>>,
     mut images: ResMut<Assets<Image>>,
@@ -188,7 +190,14 @@ fn spawn_scene(
         apply_images(spawning, &mut images);
     }
 
-    spawn_prepared_meshes(&mut commands, spawning, &mut meshes, &mut materials, budget);
+    spawn_prepared_meshes(
+        &mut commands,
+        spawning,
+        &mut meshes,
+        &mut materials,
+        budget,
+        settings.transparency_coverage(),
+    );
 
     let finished = spawning.scene.meshes.is_empty();
 
@@ -213,6 +222,7 @@ fn spawn_prepared_meshes(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<WorldMaterial>,
     budget: usize,
+    transparency_coverage: bool,
 ) {
     for _ in 0..budget {
         let Some(prepared) = spawning.scene.meshes.pop_front() else {
@@ -223,6 +233,7 @@ fn spawn_prepared_meshes(
         material.base_mut().base_color_texture = prepared
             .texture
             .and_then(|index| spawning.images.get(index)?.clone());
+        material.set_coverage_enabled(transparency_coverage);
 
         let material = materials.add(material);
         let entity = commands
