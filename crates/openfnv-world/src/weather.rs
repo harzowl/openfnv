@@ -1,6 +1,6 @@
 //! Weather, climate and game-global components.
 
-use openfnv_data::{Climate, GameSetting, Global, RecordKind, Weather};
+use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -91,24 +91,55 @@ impl World {
     /// A weather entry's global replaces its static chance when present.
     #[must_use]
     pub fn active_weather(&self, climate: FormHandle) -> Option<&Weather> {
-        self.climate_data(climate)?
-            .weathers
-            .iter()
-            .find_map(|entry| {
-                let weight = match entry.global {
-                    Some(global) => self
-                        .form(global)
-                        .and_then(|form| self.global_data(form))
-                        .map_or(0.0, |global| global.value),
-                    None => entry.chance as f32,
-                };
+        let climate = self.climate_data(climate)?;
 
-                if weight <= 0.0 {
-                    return None;
-                }
+        self.weather_from_entries(&climate.weathers)
+    }
 
-                self.form(entry.weather)
-                    .and_then(|form| self.weather_data(form))
-            })
+    /// Returns the region's first weather with a positive weight.
+    #[must_use]
+    pub fn region_weather(&self, region: &openfnv_data::Region) -> Option<&Weather> {
+        self.weather_from_entries(&region.weathers)
+    }
+
+    /// Returns the weather for a position, preferring the containing region.
+    ///
+    /// An empty or zero-weight region weather list falls back to the
+    /// climate's weather list.
+    #[must_use]
+    pub fn weather_at(
+        &self,
+        climate: FormHandle,
+        worldspace: FormHandle,
+        x: f32,
+        y: f32,
+    ) -> Option<&Weather> {
+        if let Some(region) = self.region_at(worldspace, x, y)
+            && let Some(weather) = self.region_weather(region)
+        {
+            return Some(weather);
+        }
+
+        self.active_weather(climate)
+    }
+
+    /// Resolves the first weighted weather entry with positive weight.
+    fn weather_from_entries(&self, entries: &[ClimateWeather]) -> Option<&Weather> {
+        entries.iter().find_map(|entry| {
+            let weight = match entry.global {
+                Some(global) => self
+                    .form(global)
+                    .and_then(|form| self.global_data(form))
+                    .map_or(0.0, |global| global.value),
+                None => entry.chance as f32,
+            };
+
+            if weight <= 0.0 {
+                return None;
+            }
+
+            self.form(entry.weather)
+                .and_then(|form| self.weather_data(form))
+        })
     }
 }

@@ -27,6 +27,7 @@ fn finds_the_highest_weight_region_containing_a_point() {
                 editor_id: Some("TestRegion".to_string()),
                 worldspace: Some(id(0x800)),
                 shapes: vec![shape],
+                ..Region::default()
             },
         )
         .expect("region");
