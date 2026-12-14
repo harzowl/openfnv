@@ -110,7 +110,7 @@ fn spawn_light(mut commands: Commands) {
             shadow_maps_enabled: false,
             ..DirectionalLight::default()
         },
-        Transform::from_translation(Vec3::ZERO).looking_to(Vec3::new(0.2, -1.0, -0.2), Vec3::Y),
+        crate::sun::sun_transform([0.0, 0.0, 1.0]),
     ));
 }
 
@@ -153,7 +153,7 @@ fn update_weather(
     host: Option<Res<SessionHost>>,
     mut clear: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut sun: Query<&mut DirectionalLight>,
+    mut sun: Query<(&mut DirectionalLight, &mut Transform)>,
 ) {
     let Some(host) = host else {
         return;
@@ -162,7 +162,11 @@ fn update_weather(
         return;
     };
     let _span = tracing::trace_span!("update_weather").entered();
-    let sky = active_sky(&host);
+    let look = active_look(&host);
+    let sky = look.as_ref().map_or_else(Sky::neutral, |look| look.sky);
+    let sun_direction = look
+        .as_ref()
+        .map_or([0.0, 0.0, 1.0], |look| look.sun_look.light);
 
     let interior = session
         .world()
@@ -173,9 +177,10 @@ fn update_weather(
     ambient.color = linear_color(sky.ambient);
     ambient.brightness = ambient_brightness(interior);
 
-    if let Ok(mut sun) = sun.single_mut() {
-        sun.color = linear_color(sky.sunlight);
-        sun.illuminance = SUN_ILLUMINANCE;
+    if let Ok((mut light, mut transform)) = sun.single_mut() {
+        light.color = linear_color(sky.sunlight);
+        light.illuminance = SUN_ILLUMINANCE;
+        *transform = crate::sun::sun_transform(sun_direction);
     }
 }
 
@@ -193,11 +198,6 @@ pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
     let session = host.session.as_ref()?;
 
     SkyLook::for_cell(session.world(), session.cell(), session.game_hour())
-}
-
-/// Resolves the active weather sky for the current session.
-fn active_sky(host: &SessionHost) -> Sky {
-    active_look(host).map_or_else(Sky::neutral, |look| look.sky)
 }
 
 /// Builds a linear colour; the channels are not sRGB-encoded.

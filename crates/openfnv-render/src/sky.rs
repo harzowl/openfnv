@@ -3,6 +3,8 @@
 use openfnv_data::{CellLighting, Climate, Weather, WeatherColor, WeatherColors};
 use openfnv_world::{CellHandle, World};
 
+use crate::sun::{SunLook, Timing};
+
 /// Extra colour-extension time before sunrise and after sunset, in hours.
 const DAYTIME_EXTENSION: f32 = 0.5;
 
@@ -30,22 +32,6 @@ const NIGHT: usize = 3;
 
 /// High-noon palette slot.
 const HIGH_NOON: usize = 4;
-
-/// One climate's day boundaries in hours.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Timing {
-    /// First blended sunrise hour.
-    sunrise_begin: f32,
-
-    /// End of the sunrise blend.
-    sunrise_end: f32,
-
-    /// Start of the sunset blend.
-    sunset_begin: f32,
-
-    /// Last blended sunset hour.
-    sunset_end: f32,
-}
 
 impl Timing {
     /// Reads the climate `TNAM` bytes in 10-minute units.
@@ -133,6 +119,9 @@ pub(crate) struct SkyLook {
 
     /// Whether the cell is interior and should hide the sky dome.
     pub interior: bool,
+
+    /// Directional light, sun billboard and climate texture inputs.
+    pub sun_look: SunLook,
 }
 
 /// UV turns per second for a full cloud speed byte at full wind.
@@ -149,6 +138,7 @@ impl SkyLook {
             sky: Sky::neutral(),
             clouds: std::array::from_fn(|_| CloudLayer::default()),
             interior: false,
+            sun_look: SunLook::neutral(),
         }
     }
 
@@ -161,15 +151,19 @@ impl SkyLook {
                 sky: Sky::interior(cell.lighting()),
                 clouds: std::array::from_fn(|_| CloudLayer::default()),
                 interior: true,
+                sun_look: SunLook::interior(cell.lighting()),
             });
         };
         let climate = world.worldspace_data(worldspace)?.climate?;
         let climate_form = world.form(climate)?;
         let climate_data = world.climate_data(climate_form)?;
         let weather = world.active_weather(climate_form)?;
-        let (first, second, weight) = Timing::from_climate(climate_data).blend(hour);
+        let timing = Timing::from_climate(climate_data);
+        let (first, second, weight) = timing.blend(hour);
         let clouds =
             std::array::from_fn(|index| cloud_layer(weather, index, first, second, weight));
+        let sun_color = blend(weather.sun, first, second, weight);
+        let sun_look = SunLook::resolve(world, climate_data, weather, timing, hour, sun_color);
 
         Some(Self {
             sky: Sky {
@@ -182,6 +176,7 @@ impl SkyLook {
             },
             clouds,
             interior: false,
+            sun_look,
         })
     }
 }

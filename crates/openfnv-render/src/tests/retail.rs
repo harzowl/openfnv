@@ -93,6 +93,68 @@ fn builds_the_goodsprings_scene_when_available() {
     }
 }
 
+fn goodsprings_sun_look(hour: f32) -> Option<(crate::sky::SkyLook, AssetSource)> {
+    let (world, assets, cell) = goodsprings_world()?;
+    let look = crate::sky::SkyLook::for_cell(&world, cell, hour)?;
+
+    Some((look, assets))
+}
+
+#[test]
+fn resolves_the_goodsprings_sun_direction() {
+    let Some((look, _assets)) = goodsprings_sun_look(11.0) else {
+        return;
+    };
+    let sun = look.sun_look.light;
+
+    assert!((sun[0] - 0.850_390_4).abs() < 1e-4, "{sun:?}");
+    assert!((sun[1] - 0.372_045_8).abs() < 1e-4, "{sun:?}");
+    assert!((sun[2] - 0.372_045_8).abs() < 1e-4, "{sun:?}");
+}
+
+#[test]
+fn resolves_goodsprings_sun_billboards_and_textures() {
+    let Some((look, assets)) = goodsprings_sun_look(11.0) else {
+        return;
+    };
+    let sun = &look.sun_look;
+
+    assert!(
+        sun.base_texture
+            .as_deref()
+            .is_some_and(|path| path.eq_ignore_ascii_case("Sky\\Sun.dds")),
+        "{:?}",
+        sun.base_texture
+    );
+    assert!(
+        sun.glare_texture
+            .as_deref()
+            .is_some_and(|path| path.eq_ignore_ascii_case("Sky\\NV_sunglare.dds")),
+        "{:?}",
+        sun.glare_texture
+    );
+    assert!((sun.disc_alpha - 1.0).abs() < 1e-6, "{}", sun.disc_alpha);
+    assert!(
+        sun.glare_alpha > 0.0 && sun.glare_alpha < 1.0,
+        "{}",
+        sun.glare_alpha
+    );
+    assert!(sun.billboard[2] > 0.0, "{:?}", sun.billboard);
+
+    for path in [
+        sun.base_texture.as_deref().expect("base path"),
+        sun.glare_texture.as_deref().expect("glare path"),
+    ] {
+        let bytes = assets
+            .read_texture(path)
+            .or_else(|| assets.read_archive_path(path))
+            .expect("sun texture");
+        let dds = openfnv_formats_dds::Dds::from_bytes(bytes).expect("sun dds");
+
+        assert!(dds.width() > 0 && dds.height() > 0);
+    }
+}
+
 #[test]
 fn loads_the_retail_sky_models_when_available() {
     let Some((_world, assets, _cell)) = goodsprings_world() else {
