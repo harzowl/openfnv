@@ -68,7 +68,7 @@ struct Diagnostics {
     ///
     /// `off` disables tracing, `all` records every OpenFNV span, and `cpu`,
     /// `gpu` and `frame` select one group. A bare --trace means all.
-    #[config(cli, env, value_enum, implicit = TraceTargets::All, default, default_text = "off")]
+    #[config(cli, env, value_enum, implicit = TraceTargets::All, default = TraceTargets::Off)]
     trace: TraceTargets,
 
     /// File to write the trace report to.
@@ -83,20 +83,20 @@ struct Game {
     /// Maximum number of queued scene builds.
     ///
     /// This is a config-only setting: TOML and `--set` only.
-    #[config(default = 4, default_text = "4")]
+    #[config(default = 4)]
     scene_build_budget: usize,
 
     /// Runtime-only queue limit.
     ///
     /// This field is not part of TOML or `--set`; it must use its flag.
-    #[config(no_config, cli, default = 1, default_text = "1")]
+    #[config(no_config, cli, default = 1)]
     runtime_budget: usize,
 
     /// Environment-only queue limit.
     ///
     /// This field has no dedicated flag but still accepts the generated
     /// environment alias and `--set`.
-    #[config(env, default = 2, default_text = "2")]
+    #[config(env, default = 2)]
     env_only_budget: usize,
 }
 

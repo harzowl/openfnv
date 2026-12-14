@@ -2,6 +2,6 @@ error: add #[config(default_text = "...")] so the generated reference can show t
  --> tests/ui/missing_default_text.rs:5:5
   |
 5 | /     /// Value with an undocumented default.
-6 | |     #[config(default)]
+6 | |     #[config(default = usize::MAX)]
 7 | |     value: usize,
   | |________________^

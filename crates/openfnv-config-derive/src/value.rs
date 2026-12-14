@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, Ident, LitStr};
 
-use crate::model::docs_for;
+use crate::model::{docs_for, kebab_value};
 
 /// One documented enum variant.
 struct Variant {
@@ -63,7 +63,7 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
         let label = parse_label(&variant.attrs)?;
         variants.push(Variant {
             ident: variant.ident.clone(),
-            value: LitStr::new(&kebab(&variant.ident), variant.ident.span()),
+            value: LitStr::new(&kebab_value(&variant.ident), variant.ident.span()),
             label,
             help: LitStr::new(&docs.join(" "), variant.ident.span()),
         });
@@ -279,20 +279,4 @@ fn value_arms(
         .iter()
         .map(|variant| body(&variant.ident, &variant.value))
         .collect()
-}
-
-/// Lowercases the identifier and inserts `-` before each later capital.
-fn kebab(ident: &Ident) -> String {
-    let text = ident.to_string();
-    let mut out = String::new();
-
-    for (index, ch) in text.chars().enumerate() {
-        if ch.is_uppercase() && index > 0 {
-            out.push('-');
-        }
-
-        out.extend(ch.to_lowercase());
-    }
-
-    out
 }
