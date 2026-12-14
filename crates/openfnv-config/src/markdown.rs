@@ -52,7 +52,7 @@ pub fn render_markdown(title: &str, prefix: &str, file: &str, sections: &[Sectio
     out
 }
 
-/// Renders one field section.
+/// Renders the heading, source bullets, docs and possible values for one field.
 fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str) {
     let path = format!("{section}.{}", field.key);
     let _ = writeln!(out);

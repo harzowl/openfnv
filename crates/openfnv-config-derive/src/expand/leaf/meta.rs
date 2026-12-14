@@ -38,7 +38,7 @@ pub(super) fn option_lit(value: Option<&str>, span: proc_macro2::Span) -> TokenS
     }
 }
 
-/// Builds a parser expression.
+/// Enum types need the explicit `EnumValueParser`; other types use `value_parser!`.
 pub(super) fn parser(inner: &Type, value_enum: bool) -> TokenStream {
     if value_enum {
         quote! {

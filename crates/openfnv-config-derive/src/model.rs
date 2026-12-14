@@ -10,9 +10,9 @@ use syn::{
     PathArguments, Type,
 };
 
-/// A parsed settings struct.
+/// Validated derive input: root attributes plus fields in declaration order.
 pub(crate) struct Schema {
-    /// Struct name.
+    /// Type that receives the generated impls.
     pub(crate) name: Ident,
 
     /// Environment prefix for root settings.
@@ -28,26 +28,26 @@ pub(crate) struct Schema {
     pub(crate) fields: Vec<Field>,
 }
 
-/// One schema field.
+/// A section or leaf parsed from one field in the settings struct.
 pub(crate) struct Field {
-    /// Field name.
+    /// Field name, also the TOML key, `--set` segment and env-suffix root.
     pub(crate) ident: Ident,
 
-    /// Doc comment lines.
+    /// Doc comment lines; they become help text and reference prose.
     pub(crate) docs: Vec<String>,
 
-    /// Generated short option.
+    /// `None` without `cli`; otherwise the explicit char or the name's first letter.
     pub(crate) short: Option<char>,
 
-    /// Field role.
+    /// Section or leaf, chosen by `#[config(section)]`.
     pub(crate) kind: FieldKind,
 }
 
-/// Leaf or section.
+/// How one field participates in the generated command, file and metadata.
 pub(crate) enum FieldKind {
     /// A nested settings struct.
     Section {
-        /// Nested type name.
+        /// Type whose `add_args`, `resolve` and `FIELDS` the generated code calls.
         section: Ident,
     },
 
@@ -68,7 +68,7 @@ pub(crate) enum FieldKind {
         /// Whether a value is required after merging.
         required: bool,
 
-        /// Default expression.
+        /// Applied when every source is empty.
         default: Box<DefaultValue>,
 
         /// Whether a dedicated command-line option is generated.
@@ -88,21 +88,21 @@ pub(crate) enum FieldKind {
 /// How a leaf gets its fallback value.
 #[derive(Clone, Default)]
 pub(crate) enum DefaultValue {
-    /// No default.
+    /// No fallback: the field must be optional or marked required.
     #[default]
     None,
 
     /// `Default::default()`.
     Default,
 
-    /// Explicit expression.
+    /// `#[config(default = ...)]`; the expression builds the fallback.
     Expr {
         /// Expression that produces the fallback value.
         value: Box<Expr>,
     },
 }
 
-/// Parses the derive input.
+/// Parses and validates the derive input, rejecting non-structs and unnamed fields.
 pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
     let name = input.ident;
     let Data::Struct(data) = input.data else {
@@ -162,7 +162,7 @@ fn parse_root_attr(meta: &ParseNestedMeta<'_>, schema: &mut Schema) -> syn::Resu
     Err(meta.error("expected prefix, file or title"))
 }
 
-/// Parses a root attribute string.
+/// Reads the string literal of `prefix`, `file` or `title`.
 fn root_value(meta: &ParseNestedMeta<'_>) -> syn::Result<String> {
     Ok(meta.value()?.parse::<LitStr>()?.value())
 }
@@ -204,7 +204,8 @@ fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfi
     Ok(config)
 }
 
-/// Derives and validates the optional short option.
+/// Picks the short from the name and rejects reserved `c`/`h` or a short
+/// without `cli`.
 fn derive_short(ident: &Ident, config: &FieldConfig) -> syn::Result<Option<char>> {
     if !config.cli {
         if config.short.is_some() {
@@ -342,7 +343,7 @@ fn validate_default(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     Ok(())
 }
 
-/// Returns the type name for a section field.
+/// Extracts the section type name and rejects generics and self-nesting.
 fn type_ident(ty: &Type, ident: &Ident) -> syn::Result<Ident> {
     let Type::Path(path) = ty else {
         return Err(syn::Error::new_spanned(ty, "section needs a struct type"));

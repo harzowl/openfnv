@@ -94,7 +94,7 @@ pub struct Diagnostics {
     )]
     pub trace: TraceTargets,
 
-    /// Trace report path.
+    /// Where `--trace` writes the report; a missing parent directory is created.
     ///
     /// Defaults to a timestamped file under the data directory's `traces/`.
     ///
@@ -105,7 +105,7 @@ pub struct Diagnostics {
     pub trace_out: Option<PathBuf>,
 }
 
-/// Trace event groups.
+/// Groups of trace events the layer may record; TOML uses the kebab-case names.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, OpenFnvValueEnum)]
 pub enum TraceTargets {
     /// Tracing is disabled.
@@ -126,12 +126,13 @@ pub enum TraceTargets {
 }
 
 impl TraceTargets {
-    /// Returns whether any tracing is active.
+    /// `false` only for `Off`; trace setup and frame-event recording gate on this.
     pub fn enabled(self) -> bool {
         !matches!(self, Self::Off)
     }
 
-    /// Returns whether a span or event with `target` is selected.
+    /// `cpu` keeps every target except `openfnv_render`, `gpu` keeps only render
+    /// targets, and `frame` keeps none because it records frames only.
     pub fn records_span(self, target: &str) -> bool {
         match self {
             Self::Off => false,
@@ -142,7 +143,7 @@ impl TraceTargets {
         }
     }
 
-    /// Returns whether frame events are selected.
+    /// Frame events are recorded alongside spans in every mode except `Off`.
     pub fn records_frame(self) -> bool {
         self.enabled()
     }

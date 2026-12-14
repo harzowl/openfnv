@@ -5,25 +5,26 @@ use syn::{Attribute, Expr, ExprLit, Ident, Lit, LitStr, Meta, Token};
 
 use super::DefaultValue;
 
-/// Temporary field attributes.
+/// Field attributes as parsed, before they become a `FieldKind`.
 #[derive(Default)]
 pub(crate) struct FieldConfig {
-    /// Nested settings.
+    /// Set by `#[config(section)]`; recurses instead of generating a leaf.
     pub(crate) section: bool,
 
-    /// Short option.
+    /// `None` disables the short; `Some(None)` derives it from the field name and
+    /// `Some(Some(c))` uses `c`.
     pub(crate) short: Option<Option<char>>,
 
-    /// Enum values.
+    /// `#[config(value_enum)]`: generated metadata uses the type's `VALUES` constant.
     pub(crate) value_enum: bool,
 
-    /// Bare-switch value.
+    /// Value used when the flag is present without one.
     pub(crate) implicit: Option<Expr>,
 
-    /// Required after merge.
+    /// Reject the load when no source supplies a value.
     pub(crate) required: bool,
 
-    /// Default expression.
+    /// Fallback after every source is checked.
     pub(crate) default: DefaultValue,
 
     /// Dedicated command-line option.
@@ -32,14 +33,14 @@ pub(crate) struct FieldConfig {
     /// Environment alias.
     pub(crate) env: bool,
 
-    /// TOML file and `--set` support.
+    /// TOML file and `--set` support; cleared by `#[config(no_config)]`.
     pub(crate) config: bool,
 
     /// Human-readable default for documentation.
     pub(crate) default_text: Option<String>,
 }
 
-/// Parses one field attribute.
+/// Dispatches one `#[config(...)]` entry and rejects unknown names.
 pub(crate) fn parse_field_attr(
     meta: &ParseNestedMeta<'_>,
     config: &mut FieldConfig,
@@ -100,7 +101,8 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
     Ok(true)
 }
 
-/// Extracts and validates doc comments.
+/// Joins the doc lines and rejects empty, name-only or very short text, because
+/// it becomes help and reference prose.
 pub(crate) fn docs_for(attrs: &[Attribute], ident: &Ident, what: &str) -> syn::Result<Vec<String>> {
     let mut lines = Vec::new();
 

@@ -1,6 +1,7 @@
 #![deny(unsafe_code)]
 
-//! Repository checks for source size, nesting, duplication, spacing and safety rules.
+//! Repository checks for source size, nesting, duplication, spacing, safety and
+//! generated docs.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
@@ -72,7 +73,7 @@ fn check() -> std::process::ExitCode {
 /// Accumulated failures and duplicate windows for one repository scan.
 #[derive(Default)]
 struct Check {
-    /// Messages already reported.
+    /// Formatted `path:line: message` entries.
     failures: Vec<String>,
 
     /// Token windows seen so far, keyed by their hash.
@@ -96,7 +97,7 @@ struct Window {
 
 /// One flattened token with its source line.
 struct FlatToken {
-    /// Token text.
+    /// Flattened spelling used when hashing duplicate token windows.
     text: String,
 
     /// Line where the token starts.
@@ -126,7 +127,7 @@ impl Check {
         }
     }
 
-    /// Checks one Rust source file.
+    /// Runs every per-file check: size, safety, docs, spacing, shapes and duplicates.
     fn file(&mut self, path: &Path) {
         let Ok(text) = fs::read_to_string(path) else {
             return;
@@ -336,7 +337,7 @@ impl Check {
     }
 }
 
-/// Returns whether the file holds test-only support code.
+/// Test support and `tests/` files are exempt from the doc-comment checker.
 fn is_test_support(path: &Path) -> bool {
     path.components().any(|part| part.as_os_str() == "tests")
         || matches!(
@@ -359,7 +360,7 @@ fn is_crate_root(path: &Path) -> bool {
     is_root_file && in_src
 }
 
-/// Builds one flattened token.
+/// Wrapper that keeps the `ident` count used by the duplicate filter.
 fn flat(text: String, line: usize, ident: bool) -> FlatToken {
     FlatToken { text, line, ident }
 }

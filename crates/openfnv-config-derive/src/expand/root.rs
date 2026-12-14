@@ -6,7 +6,7 @@ use syn::{Ident, LitStr};
 
 use crate::model::Schema;
 
-/// Builds the root-only items.
+/// Builds the unique check, `SECTIONS`, `markdown`, `command` and the loaders.
 pub(crate) fn expand_root(
     name: &Ident,
     schema: &Schema,
@@ -67,7 +67,7 @@ fn documentation(
     }
 }
 
-/// Builds the `command` constructor.
+/// Builds `command`, adding `--config` and `--set` on top of the field flags.
 fn command_fn(env_prefix: &LitStr) -> TokenStream {
     quote! {
         /// Builds the clap command for these settings.
@@ -101,10 +101,10 @@ fn command_fn(env_prefix: &LitStr) -> TokenStream {
     }
 }
 
-/// Builds the loaders.
+/// Builds `try_load_from` (rewrite `--set`, parse, read TOML, merge) and `load`.
 fn load_fn(file_name: &Ident, file: &LitStr) -> TokenStream {
     quote! {
-        /// Parses settings from the given arguments.
+        /// Parses settings from explicit arguments instead of the process arguments.
         pub fn try_load_from(
             args: impl IntoIterator<Item = std::ffi::OsString>,
         ) -> Result<Self, ::openfnv_config::ConfigError> {

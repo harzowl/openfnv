@@ -86,7 +86,7 @@ Possible values:
 - Override: `--set diagnostics.trace_out=<VALUE>`
 - Default: a timestamped file under <data-dir>/traces/
 
-Trace report path.
+Where `--trace` writes the report; a missing parent directory is created.
 
 Defaults to a timestamped file under the data directory's `traces/`.
 

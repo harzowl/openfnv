@@ -9,7 +9,7 @@ mod root;
 
 use crate::model::{Field, FieldKind, Schema};
 
-/// One field's generated pieces.
+/// One field's generated pieces, assembled into a single impl by `expand`.
 struct FieldPart {
     /// TOML field declaration; empty when the field opted out of the file.
     file: TokenStream,
@@ -36,7 +36,8 @@ struct FieldPart {
     section_meta: Option<TokenStream>,
 }
 
-/// Expands one schema.
+/// Emits the hidden TOML struct, the inherent helpers and, for a root, the
+/// command and loaders.
 pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
     let name = &schema.name;
     let file_name = format_ident!("__OpenFnv{}File", name);
@@ -137,7 +138,7 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
     }
 }
 
-/// Builds `add_args`.
+/// Builds `add_args`, which collects the flags of this struct and its sections.
 fn add_args(parts: &[FieldPart]) -> TokenStream {
     let body = parts.iter().map(|part| &part.arg);
 
@@ -153,7 +154,7 @@ fn add_args(parts: &[FieldPart]) -> TokenStream {
     }
 }
 
-/// Builds `resolve`.
+/// Builds `resolve`, which merges the sources into `Self`.
 fn resolve(parts: &[FieldPart], file_name: &Ident) -> TokenStream {
     let body = parts.iter().map(|part| &part.resolve);
     let values = parts.iter().map(|part| &part.value);
@@ -170,7 +171,7 @@ fn resolve(parts: &[FieldPart], file_name: &Ident) -> TokenStream {
     }
 }
 
-/// Builds the `FIELDS` constant.
+/// Builds `FIELDS` from leaf metadata; sections publish their own.
 fn field_meta(parts: &[FieldPart]) -> TokenStream {
     let entries = parts.iter().filter_map(|part| part.meta.as_ref());
     quote! {
@@ -181,7 +182,7 @@ fn field_meta(parts: &[FieldPart]) -> TokenStream {
     }
 }
 
-/// Builds `collect_set_targets`.
+/// Builds `collect_set_targets`, which pushes every leaf's dotted path.
 fn collect_targets(parts: &[FieldPart]) -> TokenStream {
     let body = parts.iter().map(|part| &part.target);
 
@@ -212,7 +213,7 @@ fn collect_const_fields(parts: &[FieldPart]) -> TokenStream {
     }
 }
 
-/// Returns the file struct name.
+/// Names the hidden `__OpenFnv...File` struct that mirrors one settings struct.
 fn file_name(section: &Ident) -> Ident {
     format_ident!("__OpenFnv{}File", section)
 }

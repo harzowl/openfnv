@@ -5,16 +5,16 @@
 //! The facade re-exports the small subsystem crates so the public path stays
 //! stable while the implementation moves behind it.
 
-/// Core identity and storage.
+/// FormIDs, arena handles and the storage shared by the engine.
 pub use openfnv_core as core;
 
-/// Typed plugin records.
+/// Typed records decoded from ESM/ESP subrecords.
 pub use openfnv_data as data;
 
-/// Runtime world state.
+/// Runtime world state built on the core arenas.
 pub use openfnv_world as world;
 
-/// Plugin-to-world loading.
+/// Builds runtime worlds from plugin records.
 pub use openfnv_loader as loader;
 
 /// Physics stepping, filtering and bodies.
@@ -29,10 +29,10 @@ pub use openfnv_save as save;
 /// The playable session loop.
 pub use openfnv_game as game;
 
-/// The Bevy host.
+/// Bevy host for the walking session: window, input and schedules.
 pub use openfnv_host as host;
 
-/// Game data archives.
+/// Game data directory and archive access.
 pub use openfnv_assets as assets;
 
 /// Game data formats.
@@ -43,9 +43,9 @@ pub mod formats {
     /// ESM/ESP plugin containers.
     pub use openfnv_formats_esm as esm;
 
-    /// DDS textures.
+    /// DirectDraw Surface texture headers and mip layout.
     pub use openfnv_formats_dds as dds;
 
-    /// NIF meshes.
+    /// Gamebryo NIF containers and scene data.
     pub use openfnv_formats_nif as nif;
 }

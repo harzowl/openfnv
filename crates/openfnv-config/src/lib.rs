@@ -35,13 +35,14 @@ pub use openfnv_config_derive::{OpenFnvConfig, OpenFnvValueEnum};
 pub use serde;
 pub use toml;
 
-/// One value accepted by a settings enum.
+/// One accepted spelling and the help text shown for it in CLI help and the
+/// generated reference.
 #[derive(Debug, Clone, Copy)]
 pub struct ValueMeta {
     /// Kebab-case spelling written in TOML and after `--set`.
     pub name: &'static str,
 
-    /// Vendor description used by generated reference pages and help.
+    /// Description from the variant's doc comment, shown in help and the reference.
     pub help: &'static str,
 }
 
@@ -79,13 +80,13 @@ pub struct FieldMeta {
     pub implicit: bool,
 }
 
-/// One nested settings section.
+/// One `[section]` in the generated reference and a prefix in every `--set` path.
 #[derive(Debug, Clone, Copy)]
 pub struct SectionMeta {
     /// TOML section name and `--set` prefix.
     pub key: &'static str,
 
-    /// Section documentation.
+    /// Text rendered under the section heading in the generated reference.
     pub docs: &'static str,
 
     /// Leaf settings in declaration order.
@@ -95,23 +96,23 @@ pub struct SectionMeta {
 /// Why settings could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    /// The config file could not be read.
+    /// I/O failure opening or reading a config file, separate from parse errors.
     #[error("cannot read {path}: {source}")]
     Read {
-        /// File path.
+        /// Path shown in the error so callers can report the file that failed.
         path: PathBuf,
 
-        /// I/O error.
+        /// Original I/O failure, preserved so callers can inspect the kind.
         source: std::io::Error,
     },
 
-    /// The config file could not be parsed.
+    /// TOML syntax or structure failure, separate from filesystem errors.
     #[error("cannot parse {path}: {source}")]
     Parse {
-        /// File path.
+        /// Path shown in the error so callers can report the file that failed.
         path: PathBuf,
 
-        /// TOML error.
+        /// Parser error with the line and column that rejected the document.
         source: toml::de::Error,
     },
 
@@ -126,7 +127,7 @@ pub enum ConfigError {
         value: String,
     },
 
-    /// `--set` or a TOML key named an unknown setting.
+    /// A `--set` path matched no field in the schema.
     #[error("unknown setting '{value}'{hint}")]
     UnknownSetting {
         /// Dotted setting path that was not found.
@@ -187,7 +188,7 @@ pub fn default_config_dir() -> PathBuf {
         .unwrap_or_else(|_| std::env::temp_dir().join("openfnv"))
 }
 
-/// Returns the default config file path under the platform config directory.
+/// Joins `file` onto `default_config_dir`; the file need not exist.
 #[must_use]
 pub fn default_config_path(file: &str) -> PathBuf {
     default_config_dir().join(file)
@@ -209,6 +210,12 @@ pub fn default_data_dir() -> PathBuf {
 /// without showing a second flag in help. Callers resolve the conflict between a
 /// dedicated option and `--set` after parsing, because clap knows whether the
 /// value came from a flag or from the environment.
+///
+/// ```text
+/// args    = ["openfnv", "--set", "paths.data_dir=/data"]
+/// targets = ["paths.data_dir"]
+/// result  = ["openfnv", "--set.paths.data_dir=/data"]
+/// ```
 pub fn apply_set_args(
     args: Vec<OsString>,
     targets: &[String],
@@ -277,7 +284,8 @@ fn unknown_config_key(value: &str, candidates: &[String], path: &Path) -> Config
     }
 }
 
-/// Returns the suffix after the quoted unknown path.
+/// Returns the suffix after the quoted path: a suggestion or a `--help`
+/// pointer.
 fn suggestion_hint(value: &str, candidates: &[String]) -> String {
     suggest(value, candidates).map_or_else(
         || "; run --help to list settings".to_string(),
@@ -285,7 +293,7 @@ fn suggestion_hint(value: &str, candidates: &[String]) -> String {
     )
 }
 
-/// Returns the closest candidate above a confidence threshold.
+/// Picks the highest-scoring Jaro–Winkler candidate above `0.82`.
 fn suggest(value: &str, candidates: &[String]) -> Option<String> {
     candidates
         .iter()
@@ -356,7 +364,7 @@ pub const fn validate_unique(fields: &[Option<FieldMeta>], len: usize) {
     }
 }
 
-/// Compares two strings in a constant context.
+/// Byte-wise equality usable in a `const fn`, where `str::eq` is not.
 const fn str_eq(left: &str, right: &str) -> bool {
     let left = left.as_bytes();
     let right = right.as_bytes();

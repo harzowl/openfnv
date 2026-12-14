@@ -1,6 +1,7 @@
 #![deny(unsafe_code)]
 
-//! Derive macros for `openfnv-config`.
+//! Derive macros behind `#[derive(OpenFnvConfig)]` and
+//! `#[derive(OpenFnvValueEnum)]`.
 
 mod expand;
 mod model;
