@@ -37,7 +37,10 @@ The default surface is TOML plus `--set`. A field opts into more:
 - `#[config(cli)]`: dedicated long option; `short` requires this;
 - `#[config(env)]`: `OPENFNV_<FIELD>` environment alias;
 - `#[config(short)]`: short option derived from the field name;
-- `#[config(no_config)]`: removes TOML and `--set`; needs `cli` or `env`.
+- `#[config(no_config)]`: removes TOML and `--set`; needs `cli` or `env`;
+- `#[config(ini_field = "fSomeSettingFromINI")]`: records the original game
+  setting name shown in the generated reference; it does not change parsing or
+  precedence.
 
 `cli` and `env` together give a setting all three surfaces. A config-only setting
 has no flag and no environment variable; `--set` is its command-line form. This is
