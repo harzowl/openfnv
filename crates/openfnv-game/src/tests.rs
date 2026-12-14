@@ -1,5 +1,7 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+mod fly;
+
 use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;

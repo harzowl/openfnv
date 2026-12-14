@@ -11,6 +11,7 @@ use openfnv_world::DEFAULT_CELL_RADIUS;
 
 use crate::GameAssets;
 use crate::SessionHost;
+use crate::debug;
 use crate::input::{look_rotation, map_input};
 
 /// Adds the session resources and systems.
@@ -21,11 +22,21 @@ impl Plugin for OpenFnvSessionPlugin {
         app.init_resource::<SessionHost>()
             .init_resource::<CollisionCell>()
             .init_resource::<ColliderCache>()
+            .init_resource::<debug::DebugOverlay>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
+            .add_systems(Startup, debug::setup)
             .add_systems(
                 Update,
-                (read_input, debug_save, step_session, refresh_collision).chain(),
+                (
+                    read_input,
+                    debug_save,
+                    step_session,
+                    refresh_collision,
+                    debug::toggle,
+                    debug::update,
+                )
+                    .chain(),
             );
     }
 }
