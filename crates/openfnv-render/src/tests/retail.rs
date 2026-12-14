@@ -125,6 +125,32 @@ fn loads_the_retail_sky_models_when_available() {
 }
 
 #[test]
+fn loads_the_vulture_no_lighting_model() {
+    let Some((_world, assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let scene = crate::world_scene::load_scene(&assets, "effects\\ambient\\fxvulturesnv.nif")
+        .expect("vulture model");
+
+    assert!(!scene.meshes.is_empty());
+
+    for mesh in &scene.meshes {
+        assert!(mesh.material.no_lighting.is_some());
+
+        let path = mesh
+            .material
+            .textures
+            .as_ref()
+            .and_then(|set| set.paths.first())
+            .expect("base texture");
+        let bytes = assets.read_archive_path(path).expect("vulture texture");
+        let dds = openfnv_formats_dds::Dds::from_bytes(bytes).expect("vulture dds");
+
+        assert!(dds.width() > 0 && dds.height() > 0);
+    }
+}
+
+#[test]
 fn builds_colliders_for_the_saloon_door() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
