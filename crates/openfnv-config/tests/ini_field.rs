@@ -13,7 +13,7 @@ struct Settings {
 #[derive(Debug, OpenFnvConfig)]
 struct Game {
     /// A renamed setting with the original INI name recorded.
-    #[config(default = 3, default_text = "3", ini_field = "fSomeSettingFromINI")]
+    #[config(default = 3, ini_field = "fSomeSettingFromINI")]
     custom_named_setting: i32,
 }
 

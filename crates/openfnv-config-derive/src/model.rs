@@ -1,10 +1,13 @@
 //! Parse the settings schema.
 
 mod attrs;
+mod default;
 mod ui;
 
 pub(crate) use attrs::docs_for;
 use attrs::{FieldConfig, parse_field_attr};
+use default::infer_default_text;
+pub(crate) use default::kebab_value;
 use syn::meta::ParseNestedMeta;
 use syn::{
     Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, LitStr,
@@ -337,6 +340,10 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
     }
 
     let (optional, inner) = option_inner(ty);
+    let default_text = config
+        .default_text
+        .clone()
+        .or_else(|| infer_default_text(&config.default, &inner, config.value_enum));
 
     Ok(FieldKind::Leaf {
         optional,
@@ -348,7 +355,7 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
         cli: config.cli,
         env: config.env,
         config: config.config,
-        default_text: config.default_text.clone(),
+        default_text,
     })
 }
 
