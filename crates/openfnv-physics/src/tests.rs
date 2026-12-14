@@ -7,6 +7,8 @@ use crate::{
     PhysicsWorld,
 };
 
+mod character;
+
 fn filter(raw: u32) -> CollisionFilter {
     CollisionFilter::from_raw(raw)
 }
