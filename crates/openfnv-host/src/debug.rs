@@ -260,8 +260,10 @@ fn place_labels<'a>(session: &'a Session, x: f32, y: f32) -> PlaceLabels<'a> {
         .and_then(|form| world.climate_data(form))
         .and_then(|climate| climate.editor_id.as_deref())
         .unwrap_or("--");
-    let weather = climate_form
-        .and_then(|form| world.active_weather(form))
+    let weather = session
+        .weather_frame()
+        .current
+        .and_then(|form| world.weather_data(form))
         .and_then(|weather| weather.editor_id.as_deref())
         .unwrap_or("--");
     let region = worldspace_form
