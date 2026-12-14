@@ -59,7 +59,21 @@ Each cell's 33 by 33 height grid becomes one fixed triangle mesh at the cell's w
 
 The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The first skeleton latches the input request until a fixed step and applies a fixed upward speed. Settings-driven height, actor scale and the full jumping state are tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
 
-The character is a capsule driven by Rapier's kinematic move-and-slide. Each move applies gravity, normalises the wish direction to the configured walk speed, casts the capsule and stores the corrected translation as the body's next kinematic position. The controller reports the support state and the character keeps an upward velocity for jumps. Snap-to-ground is disabled until the oracle records the original snap policy; the controller offset is one world unit. The default capsule is 128 units tall, with a 40-unit cylinder half-height and a 24-unit bottom radius; the wider bottom sphere slides over terrain triangle seams. The eye sits 120 units above the feet (56 above the capsule centre), the walk is 180 units/s, the jump reaches the 64-unit `fJumpHeightMin` default and gravity is 800 units/s². These are first-skeleton values, not measured parity values.
+The character is a capsule driven by Rapier's kinematic move-and-slide. Each move applies gravity, normalises the wish direction to the configured ground speed, casts the capsule and stores the corrected translation as the body's next kinematic position. The controller reports the support state and the character keeps an upward velocity for jumps. Snap-to-ground is disabled until the oracle records the original snap policy; the controller offset is one world unit.
+
+The default capsule follows the player skeleton's `BSBound`, which is a centre of 66.10 units and half extents of 23.09, 17.66 and 66.10. A capsule must fit inside that box, so the radius is the smaller horizontal half extent, 17.66, and the cylinder half-height is `66.10 - 17.66 = 48.44`. The total height is 132.20. The actor position is the feet, so spawn and `XTEL` teleport put the capsule centre at `feet + 66.10`. The eye sits 120 units above the feet, or 53.90 above the capsule centre.
+
+The default ground speed is the retail run: `fMoveBaseSpeed` 77 times `fMoveRunMult` 4 at `SpeedMult` 100, which is 308 units/s. The jump uses the 64-unit `fJumpHeightMin` default and 800 units/s² gravity, so the upward speed is `sqrt(2 * 800 * 64) = 320` units/s. Step height, slope limits and the snap policy remain first-skeleton values until the oracle records them.
+
+## Player movement sources
+
+- `PlayerMover::Update` (0x009e9e50) supplies animation displacement and calls `MobileObject::Move` (0x0092f260). The character controller owns the vertical state; the mover does not integrate gravity itself.
+- `GamePlayFormulas::GetActorWalkSpeed` (0x00647d10) computes `SpeedMult * 0.01 * fMoveBaseSpeed` and applies armor, weapon, leg-condition and sneak modifiers. `GetActorRunSpeed` multiplies the walk result by `fMoveRunMult`.
+- `MobileObject::Jump` passes `fJumpHeightMin * actor scale` to `bhkCharacterController::Jump` (0x00c6d4b0). `fJumpHeightMin` defaults to 64 in the engine; `fMoveBaseSpeed` 77 and `fMoveRunMult` 4 are the `FalloutNV.esm` GMST values.
+- `Actor::GetActorHeight` (0x008853a0) is the actor bound's maximum Z minus its minimum Z, times actor scale. The player skeleton's `BSBound` supplies the capsule box.
+- `TESObjectDOOR::QueueDoorTeleport` (0x00518b70) copies the `XTEL` position and rotation unchanged. `PlayerCharacter::PositionPlayer` (0x0093c200) sets that pose and the controller receives the position as its fall start height. There is no forward step and no half turn.
+
+The temporary debug sprint and fly controls are tracked for removal in [#239](https://github.com/harzowl/openfnv/issues/239). They are not parity behaviour.
 
 ## Shapes and identity
 
