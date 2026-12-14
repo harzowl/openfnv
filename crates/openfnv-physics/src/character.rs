@@ -222,6 +222,19 @@ impl PhysicsWorld {
         }
     }
 
+    /// Builds a query pipeline that ignores the character capsule and sensors.
+    fn character_query_pipeline<'a>(&'a self, character: &Character) -> QueryPipeline<'a> {
+        self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.bodies,
+            &self.colliders,
+            QueryFilter::default()
+                .exclude_collider(character.collider)
+                .exclude_rigid_body(character.body)
+                .exclude_sensors(),
+        )
+    }
+
     /// Moves a character and returns its new state.
     ///
     /// `direction` is a game-space horizontal wish direction in `(x, y)`;
@@ -249,12 +262,7 @@ impl PhysicsWorld {
         };
         let position = body.translation();
         let (translation, grounded) = {
-            let pipeline = self.broad_phase.as_query_pipeline(
-                self.narrow_phase.query_dispatcher(),
-                &self.bodies,
-                &self.colliders,
-                QueryFilter::default().exclude_collider(character.collider),
-            );
+            let pipeline = self.character_query_pipeline(character);
             let movement = character.controller.move_shape(
                 dt,
                 &pipeline,
@@ -319,5 +327,27 @@ impl PhysicsWorld {
         let body = self.bodies.get(character.body)?;
 
         Some(from_rapier_point(body.translation()))
+    }
+
+    /// Returns whether a ray from a game-space point along a direction hits static collision.
+    ///
+    /// The queried character's own capsule is ignored.
+    #[must_use]
+    pub fn ray_intersects(
+        &self,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        character: &Character,
+    ) -> bool {
+        let direction = to_rapier_point(direction);
+
+        if direction.length_squared() <= f32::EPSILON {
+            return false;
+        }
+
+        let ray = Ray::new(to_rapier_point(origin), direction.normalize());
+        let pipeline = self.character_query_pipeline(character);
+
+        pipeline.cast_ray(&ray, f32::INFINITY, true).is_some()
     }
 }

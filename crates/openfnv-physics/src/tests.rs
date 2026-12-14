@@ -288,6 +288,16 @@ fn character_walks_and_jumps() {
 }
 
 #[test]
+fn ray_ignores_the_character_and_hits_static_geometry() {
+    let (mut world, character) = character_world();
+
+    world.step(1.0 / 60.0);
+
+    assert!(!world.ray_intersects([0.0, 0.0, 200.0], [0.0, 0.0, 1.0], &character));
+    assert!(world.ray_intersects([0.0, 0.0, 200.0], [0.0, 0.0, -1.0], &character));
+}
+
+#[test]
 fn teleports_a_character() {
     let (mut world, mut character) = character_world();
 
