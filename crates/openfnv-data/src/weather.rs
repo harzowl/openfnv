@@ -3,9 +3,11 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{f32_value, text};
+use crate::bytes::{f32_value, text, u32_value};
 use crate::error::{DataError, Result};
-use crate::signature::{EDID, FLTV, NAM0, TNAM, WLST};
+use crate::signature::{
+    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, LNAM, MODL, NAM0, ONAM, PNAM, TNAM, WLST,
+};
 
 /// One RGBA weather colour.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -69,18 +71,58 @@ pub struct Weather {
 
     /// Horizon colours from `NAM0` group 8.
     pub horizon: WeatherColors,
+
+    /// Sun-disc colours from `NAM0` group 5.
+    pub sun: WeatherColors,
+
+    /// Star colours from `NAM0` group 6.
+    pub stars: WeatherColors,
+
+    /// Cloud-layer texture paths from `DNAM`, `CNAM`, `ANAM` and `BNAM`.
+    pub cloud_textures: [Option<String>; 4],
+
+    /// Raw cloud-layer scroll speeds from `ONAM`.
+    pub cloud_layer_speeds: [u8; 4],
+
+    /// Cloud-layer colours from `PNAM`, four layers by six time slots.
+    pub cloud_colors: [WeatherColors; 4],
+
+    /// Number of active cloud layers from `LNAM`; 3 when the field is absent.
+    pub cloud_layer_count: u32,
+
+    /// Wind speed byte from the first `DATA` byte, zero when absent.
+    pub wind_speed: u8,
 }
 
 impl Weather {
     /// Decodes a `WTHR` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut weather = Self::default();
+        let mut weather = Self {
+            cloud_layer_count: 3,
+            ..Self::default()
+        };
         let mut colors = None;
 
         for (signature, data) in fields {
             match signature {
                 EDID => weather.editor_id = Some(text(signature, data)?),
                 NAM0 => colors = Some(data),
+                DNAM => weather.cloud_textures[0] = Some(text(signature, data)?),
+                CNAM => weather.cloud_textures[1] = Some(text(signature, data)?),
+                ANAM => weather.cloud_textures[2] = Some(text(signature, data)?),
+                BNAM => weather.cloud_textures[3] = Some(text(signature, data)?),
+                ONAM => {
+                    if let Ok(bytes) = <[u8; 4]>::try_from(data) {
+                        weather.cloud_layer_speeds = bytes;
+                    }
+                }
+                PNAM => weather.cloud_colors = cloud_colors(data)?,
+                LNAM => weather.cloud_layer_count = u32_value(signature, data)?,
+                DATA => {
+                    if let Some(&speed) = data.first() {
+                        weather.wind_speed = speed;
+                    }
+                }
                 _ => {}
             }
         }
@@ -90,6 +132,8 @@ impl Weather {
             weather.fog = weather_colors(colors, 1)?;
             weather.ambient = weather_colors(colors, 3)?;
             weather.sunlight = weather_colors(colors, 4)?;
+            weather.sun = weather_colors(colors, 5)?;
+            weather.stars = weather_colors(colors, 6)?;
             weather.sky_lower = weather_colors(colors, 7)?;
             weather.horizon = weather_colors(colors, 8)?;
         }
@@ -144,6 +188,12 @@ pub struct Climate {
 
     /// Day boundaries from `TNAM`.
     pub timing: Option<ClimateTiming>,
+
+    /// Sun-disc texture paths from `FNAM` and `GNAM`.
+    pub sun_textures: [Option<String>; 2],
+
+    /// Night-sky model path from `MODL`.
+    pub stars_model: Option<String>,
 }
 
 impl Climate {
@@ -154,6 +204,9 @@ impl Climate {
         for (signature, data) in fields {
             match signature {
                 EDID => climate.editor_id = Some(text(signature, data)?),
+                FNAM => climate.sun_textures[0] = Some(text(signature, data)?),
+                GNAM => climate.sun_textures[1] = Some(text(signature, data)?),
+                MODL => climate.stars_model = Some(text(signature, data)?),
                 TNAM => {
                     let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {
                         signature,
@@ -191,6 +244,30 @@ impl Climate {
     }
 }
 
+/// Reads the four cloud-layer colour groups from a `PNAM` payload.
+fn cloud_colors(data: &[u8]) -> Result<[WeatherColors; 4]> {
+    let slots = match data.len() {
+        96 => 6,
+        64 => 4,
+        size => {
+            return Err(DataError::WrongSize {
+                signature: PNAM,
+                size,
+                expected: 96,
+            });
+        }
+    };
+    let mut layers = [WeatherColors::default(); 4];
+
+    for (layer, colors) in layers.iter_mut().enumerate() {
+        for (slot, value) in colors.values.iter_mut().enumerate().take(slots) {
+            *value = color_at(data, (layer * slots + slot) * 4);
+        }
+    }
+
+    Ok(layers)
+}
+
 /// Reads one colour group from a `NAM0` payload.
 ///
 /// Newer records store six time slots per group; older ones store four. The
@@ -212,18 +289,22 @@ fn weather_colors(data: &[u8], group: usize) -> Result<WeatherColors> {
     let mut values = [WeatherColor::default(); 6];
 
     for (index, value) in values.iter_mut().take(slots).enumerate() {
-        let offset = base + index * 4;
-        let bytes = &data[offset..offset + 4];
-
-        *value = WeatherColor {
-            red: bytes[0],
-            green: bytes[1],
-            blue: bytes[2],
-            alpha: bytes[3],
-        };
+        *value = color_at(data, base + index * 4);
     }
 
     Ok(WeatherColors { values })
+}
+
+/// Reads one RGBA colour at a validated byte offset.
+fn color_at(data: &[u8], offset: usize) -> WeatherColor {
+    let bytes = &data[offset..offset + 4];
+
+    WeatherColor {
+        red: bytes[0],
+        green: bytes[1],
+        blue: bytes[2],
+        alpha: bytes[3],
+    }
 }
 
 /// Fields decoded from a `GLOB` record.

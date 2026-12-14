@@ -1,0 +1,113 @@
+//! Weather, climate and game-global decoding tests.
+
+use openfnv_core::FormId;
+
+use super::fields;
+use crate::{Climate, ClimateWeather, Global, Weather};
+
+#[test]
+fn decodes_weather_colours_and_cloud_layers() {
+    let mut colors = vec![0u8; 10 * 24];
+    colors[4..8].copy_from_slice(&[10, 20, 30, 0]);
+    colors[3 * 24 + 4..3 * 24 + 8].copy_from_slice(&[7, 8, 9, 0]);
+    colors[4 * 24 + 4..4 * 24 + 8].copy_from_slice(&[11, 12, 13, 0]);
+    colors[7 * 24 + 4..7 * 24 + 8].copy_from_slice(&[4, 5, 6, 0]);
+    colors[8 * 24 + 4..8 * 24 + 8].copy_from_slice(&[1, 2, 3, 0]);
+
+    let mut cloud_colors = vec![0u8; 96];
+    cloud_colors[4..8].copy_from_slice(&[21, 22, 23, 0]);
+    cloud_colors[88..92].copy_from_slice(&[31, 32, 33, 0]);
+
+    let weather = Weather::decode(fields([
+        (b"EDID", b"NVWastelandClear\0"),
+        (b"NAM0", &colors),
+        (b"DNAM", b"Sky\\alpha.dds\0"),
+        (b"CNAM", b"Sky\\alpha.dds\0"),
+        (b"ANAM", b"Sky\\alpha.dds\0"),
+        (b"BNAM", b"Sky\\NVCloudlight.dds\0"),
+        (b"ONAM", &[52, 0, 0, 65]),
+        (b"PNAM", &cloud_colors),
+        (b"LNAM", &4u32.to_le_bytes()),
+        (
+            b"DATA",
+            &[50, 45, 45, 255, 54, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0],
+        ),
+    ]))
+    .expect("weather");
+
+    assert_eq!(weather.sky_upper.day().to_array(), [10, 20, 30, 0]);
+    assert_eq!(weather.ambient.day().to_array(), [7, 8, 9, 0]);
+    assert_eq!(weather.sunlight.day().to_array(), [11, 12, 13, 0]);
+    assert_eq!(weather.sky_lower.day().to_array(), [4, 5, 6, 0]);
+    assert_eq!(weather.horizon.day().to_array(), [1, 2, 3, 0]);
+    assert_eq!(weather.cloud_layer_count, 4);
+    assert_eq!(weather.cloud_layer_speeds, [52, 0, 0, 65]);
+    assert_eq!(weather.cloud_textures[0].as_deref(), Some("Sky\\alpha.dds"));
+    assert_eq!(
+        weather.cloud_textures[3].as_deref(),
+        Some("Sky\\NVCloudlight.dds")
+    );
+    assert_eq!(weather.cloud_colors[0].day().to_array(), [21, 22, 23, 0]);
+    assert_eq!(
+        weather.cloud_colors[3].values[4].to_array(),
+        [31, 32, 33, 0]
+    );
+    assert_eq!(weather.wind_speed, 50);
+}
+
+#[test]
+fn widens_the_older_four_slot_weather_colours() {
+    let mut old = vec![0u8; 10 * 16];
+    old[4..8].copy_from_slice(&[40, 50, 60, 0]);
+
+    let old = Weather::decode(fields([(b"NAM0", &old)])).expect("old weather");
+
+    assert_eq!(old.sky_upper.day().to_array(), [40, 50, 60, 0]);
+    assert_eq!(old.sky_upper.values[4], Default::default());
+}
+
+#[test]
+fn decodes_climate_weathers_timing_and_textures() {
+    let mut list = Vec::new();
+    list.extend_from_slice(&0x800u32.to_le_bytes());
+    list.extend_from_slice(&100u32.to_le_bytes());
+    list.extend_from_slice(&0x801u32.to_le_bytes());
+
+    let climate = Climate::decode(fields([
+        (b"EDID", b"NVWasteland\0"),
+        (b"WLST", &list),
+        (b"TNAM", &[36, 48, 108, 120, 0, 131]),
+        (b"FNAM", b"Sky\\Sun.dds\0"),
+        (b"GNAM", b"Sky\\NV_sunglare.dds\0"),
+        (b"MODL", b"Sky\\Stars.nif\0"),
+    ]))
+    .expect("climate");
+
+    assert_eq!(
+        climate.weathers,
+        [ClimateWeather {
+            weather: FormId::from_raw(0x800),
+            chance: 100,
+            global: Some(FormId::from_raw(0x801)),
+        }]
+    );
+    assert_eq!(climate.timing.expect("timing").sunset_end, 120);
+    assert_eq!(climate.sun_textures[0].as_deref(), Some("Sky\\Sun.dds"));
+    assert_eq!(
+        climate.sun_textures[1].as_deref(),
+        Some("Sky\\NV_sunglare.dds")
+    );
+    assert_eq!(climate.stars_model.as_deref(), Some("Sky\\Stars.nif"));
+}
+
+#[test]
+fn decodes_a_game_global() {
+    let global = Global::decode(fields([
+        (b"EDID", b"VNig\0"),
+        (b"FLTV", &0.0f32.to_le_bytes()),
+    ]))
+    .expect("global");
+
+    assert_eq!(global.editor_id.as_deref(), Some("VNig"));
+    assert_eq!(global.value, 0.0);
+}

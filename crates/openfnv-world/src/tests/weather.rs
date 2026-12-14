@@ -57,7 +57,7 @@ fn selects_the_first_weather_with_positive_weight() {
                         global: None,
                     },
                 ],
-                timing: None,
+                ..Climate::default()
             },
         )
         .expect("climate");

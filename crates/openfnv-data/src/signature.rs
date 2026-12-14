@@ -144,10 +144,11 @@ pub(crate) const NAME: Signature = Signature::new(*b"NAME");
 /// The reference scale subrecord.
 pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
 
-/// The static model-path subrecord.
+/// A model-path subrecord, used by statics and the climate night-sky model.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");
 
-/// The static-collection part base-form subrecord.
+/// A subrecord whose meaning depends on the record: a static-collection part
+/// base form or a weather cloud-speed table.
 pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 
 /// The weather colour group subrecord.
@@ -156,8 +157,30 @@ pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
 /// The climate weather-list subrecord.
 pub(crate) const WLST: Signature = Signature::new(*b"WLST");
 
-/// The worldspace climate subrecord.
+/// A subrecord whose meaning depends on the record: a worldspace climate or a
+/// weather cloud-layer texture.
 pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
+
+/// A weather cloud-layer texture.
+pub(crate) const ANAM: Signature = Signature::new(*b"ANAM");
+
+/// A weather cloud-layer texture.
+pub(crate) const BNAM: Signature = Signature::new(*b"BNAM");
+
+/// A weather cloud-layer texture.
+pub(crate) const DNAM: Signature = Signature::new(*b"DNAM");
+
+/// A climate sun texture or weather fog-distance table.
+pub(crate) const FNAM: Signature = Signature::new(*b"FNAM");
+
+/// A climate sun texture.
+pub(crate) const GNAM: Signature = Signature::new(*b"GNAM");
+
+/// A weather cloud-layer count.
+pub(crate) const LNAM: Signature = Signature::new(*b"LNAM");
+
+/// A weather cloud-layer colour table.
+pub(crate) const PNAM: Signature = Signature::new(*b"PNAM");
 
 /// The reference teleport-link subrecord.
 pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
