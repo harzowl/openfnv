@@ -1,0 +1,35 @@
+#![deny(unsafe_code)]
+
+//! Derive macros for `openfnv-config`.
+
+mod expand;
+mod model;
+mod value;
+
+use proc_macro::TokenStream;
+
+/// Generates CLI arguments, environment mappings, TOML parsing and `--set`
+/// resolution from one settings struct.
+#[proc_macro_derive(OpenFnvConfig, attributes(config))]
+pub fn derive(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+
+    match model::parse(input).and_then(expand::expand) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Generates a documented clap `ValueEnum` and a matching TOML `Deserialize`.
+///
+/// Every variant needs a doc description; the description becomes the possible
+/// value's help.
+#[proc_macro_derive(OpenFnvValueEnum, attributes(value))]
+pub fn value(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+
+    match value::expand(input) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}

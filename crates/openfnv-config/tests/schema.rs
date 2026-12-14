@@ -1,0 +1,296 @@
+//! Schema generation tests.
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+use openfnv_config::OpenFnvConfig;
+use openfnv_config::clap::ColorChoice;
+use serial_test::serial;
+
+const PATHS: &str = r#"
+[paths]
+game_data_dir = "/file-game"
+data_dir = "/file-data"
+"#;
+
+const GAME: &str = r#"
+[paths]
+game_data_dir = "/file-game"
+"#;
+
+const FRAME: &str = r#"
+[paths]
+game_data_dir = "/file-game"
+data_dir = "/file-data"
+
+[diagnostics]
+trace = "frame"
+"#;
+
+const UNKNOWN_KEY: &str = r#"
+[paths]
+game_data_dir = "/game"
+nope = 1
+"#;
+
+#[derive(Debug, PartialEq, OpenFnvConfig)]
+#[config(prefix = "OPENFNV", file = "openfnv.toml")]
+struct Settings {
+    /// Filesystem paths used by OpenFNV.
+    #[config(section)]
+    paths: Paths,
+
+    /// Diagnostic output settings.
+    #[config(section)]
+    diagnostics: Diagnostics,
+}
+
+#[derive(Debug, PartialEq, OpenFnvConfig)]
+struct Paths {
+    /// Directory containing FalloutNV.esm and the game archives.
+    ///
+    /// Required unless provided by the command line or environment.
+    #[config(short, required)]
+    game_data_dir: PathBuf,
+
+    /// Directory for logs, saves, traces and the default config file.
+    ///
+    /// Created on first run. Defaults to the platform data directory.
+    #[config(short, bootstrap)]
+    data_dir: PathBuf,
+}
+
+#[derive(Debug, PartialEq, OpenFnvConfig)]
+struct Diagnostics {
+    /// Which subsystems the trace report records.
+    ///
+    /// `off` disables tracing, `all` records every OpenFNV span, and `cpu`,
+    /// `gpu` and `frame` select one group. A bare --trace means all.
+    #[config(value_enum, implicit = TraceTargets::All, default)]
+    trace: TraceTargets,
+
+    /// File to write the trace report to.
+    ///
+    /// Defaults to a timestamped file under <data-dir>/traces.
+    trace_out: Option<PathBuf>,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, openfnv_config::OpenFnvValueEnum)]
+enum TraceTargets {
+    /// Tracing is disabled.
+    #[default]
+    Off,
+
+    /// Record every OpenFNV span and frame.
+    All,
+
+    /// Record CPU-side spans and frames.
+    Cpu,
+
+    /// Record GPU-side render spans.
+    Gpu,
+
+    /// Record only frame durations.
+    Frame,
+}
+
+fn args(values: &[&str]) -> Vec<OsString> {
+    values.iter().map(OsString::from).collect()
+}
+
+/// Serialises settings loads because environment variables are process-wide.
+fn load(values: &[&str]) -> Result<Settings, openfnv_config::ConfigError> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    Settings::try_load_from(args(values))
+}
+
+/// Writes a temporary config file and returns its directory and path.
+fn config(text: &str) -> (tempfile::TempDir, String) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("openfnv.toml");
+    std::fs::write(&path, text).expect("config");
+
+    (dir, path.to_str().expect("path").to_string())
+}
+
+#[test]
+#[serial]
+fn help_shows_descriptions_and_values() {
+    let help = Settings::command()
+        .color(ColorChoice::Never)
+        .render_help()
+        .to_string();
+
+    assert!(
+        help.contains("Directory containing FalloutNV.esm"),
+        "{help}"
+    );
+    assert!(
+        help.contains("Which subsystems the trace report records"),
+        "{help}"
+    );
+    assert!(
+        help.contains("possible values: off, all, cpu, gpu, frame"),
+        "{help}"
+    );
+    assert!(help.contains("--trace-out"), "{help}");
+    assert!(help.contains("--config"), "{help}");
+    assert!(help.contains("--set"), "{help}");
+}
+
+#[test]
+#[serial]
+fn dedicated_option_beats_set_and_file() {
+    let (_dir, path) = config(FRAME);
+
+    let settings = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--game-data-dir",
+        "/cli-game",
+        "--set",
+        "paths.data_dir=/set-data",
+    ])
+    .expect("load");
+
+    assert_eq!(settings.paths.game_data_dir, PathBuf::from("/cli-game"));
+    assert_eq!(settings.paths.data_dir, PathBuf::from("/set-data"));
+    assert_eq!(settings.diagnostics.trace, TraceTargets::Frame);
+}
+
+#[test]
+#[serial]
+fn set_overrides_environment_style_and_file() {
+    let (_dir, path) = config(PATHS);
+
+    let settings = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--set",
+        "diagnostics.trace=cpu",
+    ])
+    .expect("load");
+
+    assert_eq!(settings.paths.game_data_dir, PathBuf::from("/file-game"));
+    assert_eq!(settings.paths.data_dir, PathBuf::from("/file-data"));
+    assert_eq!(settings.diagnostics.trace, TraceTargets::Cpu);
+}
+
+#[test]
+#[serial]
+fn bare_trace_means_all() {
+    let (_dir, path) = config(GAME);
+
+    let settings = load(&["openfnv", "--config", &path, "--trace"]).expect("load");
+
+    assert_eq!(settings.diagnostics.trace, TraceTargets::All);
+}
+
+#[test]
+#[serial]
+fn missing_required_is_an_error() {
+    let (_dir, path) = config("");
+
+    let error = load(&["openfnv", "--config", &path]).expect_err("missing game data");
+
+    assert!(error.to_string().contains("paths.game_data_dir"), "{error}");
+}
+
+#[test]
+#[serial]
+fn unknown_set_key_is_an_error() {
+    let error = load(&[
+        "openfnv",
+        "--set",
+        "paths.nope=1",
+        "--game-data-dir",
+        "/game",
+    ])
+    .expect_err("unknown setting");
+
+    assert!(error.to_string().contains("paths.nope"), "{error}");
+}
+
+#[test]
+#[serial]
+fn environment_beats_file_and_set_beats_environment() {
+    let (_dir, path) = config(PATHS);
+
+    temp_env::with_vars(
+        [
+            ("OPENFNV_GAME_DATA_DIR", Some("/env-game")),
+            ("OPENFNV_PATHS_DATA_DIR", Some("/wrong-env")),
+        ],
+        || {
+            let settings =
+                load(&["openfnv", "--config", &path]).expect("environment wins over the file");
+
+            assert_eq!(settings.paths.game_data_dir, PathBuf::from("/env-game"));
+            assert_eq!(settings.paths.data_dir, PathBuf::from("/file-data"));
+        },
+    );
+
+    temp_env::with_var("OPENFNV_GAME_DATA_DIR", Some("/env-game"), || {
+        let settings = load(&[
+            "openfnv",
+            "--config",
+            &path,
+            "--set",
+            "paths.game_data_dir=/set-game",
+        ])
+        .expect("set wins over the environment");
+
+        assert_eq!(settings.paths.game_data_dir, PathBuf::from("/set-game"));
+    });
+}
+
+#[test]
+#[serial]
+fn unknown_file_key_is_an_error() {
+    let (_dir, path) = config(UNKNOWN_KEY);
+
+    let error = load(&["openfnv", "--config", &path]).expect_err("unknown key");
+
+    assert!(error.to_string().contains("nope"), "{error}");
+}
+
+#[test]
+#[serial]
+fn missing_explicit_config_is_an_error() {
+    let error = load(&["openfnv", "--config", "/nope/openfnv.toml"]).expect_err("missing file");
+
+    assert!(error.to_string().contains("/nope/openfnv.toml"), "{error}");
+}
+
+#[test]
+#[serial]
+fn config_defaults_to_off_without_a_bare_trace() {
+    let (_dir, path) = config(GAME);
+
+    let settings = load(&["openfnv", "--config", &path]).expect("load");
+
+    assert_eq!(settings.diagnostics.trace, TraceTargets::Off);
+}
+
+#[test]
+#[serial]
+fn missing_default_file_is_ignored() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let data_dir = dir.path().to_str().expect("path");
+
+    let settings = load(&[
+        "openfnv",
+        "--data-dir",
+        data_dir,
+        "--game-data-dir",
+        "/game",
+    ])
+    .expect("load without a config file");
+
+    assert_eq!(settings.paths.game_data_dir, PathBuf::from("/game"));
+    assert_eq!(settings.paths.data_dir, dir.path());
+}
