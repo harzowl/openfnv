@@ -5,14 +5,15 @@ use std::f32::consts::{PI, TAU};
 use openfnv_core::FormId;
 use openfnv_data::{CELL_SIZE, Rotation, Transform, Vector3};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
-use openfnv_save::State;
-use openfnv_world::{CellHandle, FormHandle, World};
+use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
 use crate::error::{Result, SessionError};
 
 mod activation;
 mod physics;
+mod save;
 mod terrain;
+mod weather;
 
 pub use terrain::add_window_terrain;
 
@@ -121,6 +122,9 @@ pub struct Session {
 
     /// Game hours per real second from `TimeScale`.
     hours_per_second: f32,
+
+    /// Climate, region and forced weather selection with transition state.
+    weather: WeatherState,
 }
 
 impl Session {
@@ -151,6 +155,21 @@ impl Session {
             .global_by_editor_id("TimeScale")
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
+        let mut weather = WeatherState::new();
+
+        if let Some(space) = worldspace
+            && let Some(climate_id) = world.worldspace_data(space).and_then(|space| space.climate)
+            && let Some(climate) = world.form(climate_id)
+        {
+            weather.update(
+                &world,
+                climate,
+                Some(space),
+                Some([spawn.transform.position.x, spawn.transform.position.y]),
+                DEFAULT_GAME_HOUR,
+            );
+        }
+
         let mut physics = PhysicsWorld::new(GRAVITY);
 
         terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
@@ -180,6 +199,7 @@ impl Session {
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
             hours_per_second: time_scale / 3600.0,
+            weather,
         })
     }
 
@@ -190,6 +210,7 @@ impl Session {
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
         self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
+        self.decay_weather_flash(delta);
 
         if self.flying {
             crate::fly::fly(
@@ -201,6 +222,7 @@ impl Session {
             );
             self.jump_requested = false;
             self.update_cell();
+            self.update_weather();
 
             return;
         }
@@ -209,6 +231,7 @@ impl Session {
 
         if self.physics_pending {
             self.update_cell();
+            self.update_weather();
 
             return;
         }
@@ -239,6 +262,7 @@ impl Session {
         }
 
         self.update_cell();
+        self.update_weather();
     }
 
     /// Moves the player through one load-door link.
@@ -275,6 +299,7 @@ impl Session {
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
         self.rotation = player_rotation(teleport.transform.rotation);
         self.physics_pending = true;
+        self.update_weather();
 
         true
     }
@@ -368,6 +393,7 @@ impl Session {
     /// Sets the hour of day, wrapping values outside `0..24`.
     pub fn set_game_hour(&mut self, hour: f32) {
         self.game_hour = hour.rem_euclid(24.0);
+        self.update_weather();
     }
 
     /// Returns the current cell, which follows the player across the exterior grid.
@@ -397,39 +423,6 @@ impl Session {
     #[must_use]
     pub fn world_handle(&self) -> std::sync::Arc<World> {
         std::sync::Arc::clone(&self.world)
-    }
-
-    /// Writes a debug save.
-    pub fn save(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let pose = self.pose().ok_or(SessionError::MissingPose)?;
-
-        openfnv_save::write_state(
-            path,
-            State {
-                cell: pose.cell,
-                transform: pose.transform,
-            },
-        )?;
-
-        Ok(())
-    }
-
-    /// Restores a debug save that belongs to this cell.
-    pub fn load(&mut self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let state = openfnv_save::read_state(path)?;
-
-        if state.cell != self.cell_id {
-            return Err(SessionError::WrongCell {
-                saved: state.cell,
-                current: self.cell_id,
-            });
-        }
-
-        self.physics
-            .teleport_character(&mut self.character, state.transform.position.to_array());
-        self.rotation = state.transform.rotation;
-
-        Ok(())
     }
 
     /// Applies a mouse-look delta to the player rotation.
