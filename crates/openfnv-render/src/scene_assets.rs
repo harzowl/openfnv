@@ -2,8 +2,8 @@
 
 use crate::Vertex;
 use crate::material::RenderMaterial;
-use crate::state::{BlendMode, CullMode, ShaderModel};
-use crate::world_material::{WorldAlphaPolicy, WorldMaterial};
+use crate::state::{BlendMode, Compare, CullMode, ShaderModel};
+use crate::world_material::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
 use crate::world_scene::SceneMesh;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -85,6 +85,7 @@ pub(crate) fn material_from_scene(
     let policy = WorldAlphaPolicy {
         blend: !matches!(scene.material.state.blend, BlendMode::Opaque),
         alpha_test: scene.material.state.alpha_test.map(|test| test.function),
+        coverage: coverage_mode(&scene.material),
     };
 
     WorldMaterial::new(material, policy)
@@ -105,6 +106,36 @@ pub(crate) fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
     } else {
         AlphaMode::Blend
     }
+}
+
+/// Selects the retail alpha-to-coverage behavior for one material.
+///
+/// The retail path applies coverage to alpha-tested materials unless the NIF
+/// sets `No_Transparency_Multisampling`. With coverage active, comparisons
+/// that pass in the retail test draw coverage from fragment alpha, while the
+/// remaining comparisons draw nothing.
+pub(crate) fn coverage_mode(material: &RenderMaterial) -> CoverageMode {
+    let Some(test) = material.state.alpha_test else {
+        return CoverageMode::Off;
+    };
+
+    if material.no_transparency_multisampling {
+        return CoverageMode::Off;
+    }
+
+    if coverage_passes(test.function) {
+        CoverageMode::Alpha
+    } else {
+        CoverageMode::Discard
+    }
+}
+
+/// Returns whether the retail alpha test passes under transparency multisampling.
+fn coverage_passes(function: Compare) -> bool {
+    matches!(
+        function,
+        Compare::Always | Compare::Greater | Compare::NotEqual | Compare::GreaterEqual
+    )
 }
 
 /// Maps NIF cull state onto a Bevy face.

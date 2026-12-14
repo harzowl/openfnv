@@ -126,6 +126,18 @@ fn maps_blend_and_alpha_test() {
 }
 
 #[test]
+fn reads_the_no_transparency_multisampling_flag() {
+    let material = Material {
+        no_lighting: Some(no_lighting(0x0040_0000)),
+        ..Material::default()
+    };
+    let converted = RenderMaterial::from_nif(&material);
+
+    assert!(converted.no_transparency_multisampling);
+    assert!(!RenderMaterial::from_nif(&Material::default()).no_transparency_multisampling);
+}
+
+#[test]
 fn blended_alpha_test_keeps_blending_and_its_cutoff() {
     use bevy::pbr::Material as _;
     use bevy::prelude::AlphaMode;
@@ -144,10 +156,88 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
         material,
         texture: None,
     };
-    let converted = crate::scene_assets::material_from_scene(&scene, &[]);
+    let mut converted = crate::scene_assets::material_from_scene(&scene, &[]);
 
     assert_eq!(converted.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
     assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
+    assert_eq!(
+        converted.coverage(),
+        crate::world_material::CoverageMode::Off
+    );
+
+    converted.set_coverage_enabled(true);
+    assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
+    assert_eq!(
+        converted.coverage(),
+        crate::world_material::CoverageMode::Alpha
+    );
+}
+
+#[test]
+fn transparency_multisampling_follows_the_retail_alpha_test() {
+    let alpha = |function: u16| alpha_material(0x0200 | (function << 10), 128);
+
+    assert_eq!(
+        crate::scene_assets::coverage_mode(&alpha(4)),
+        crate::world_material::CoverageMode::Alpha
+    );
+    assert_eq!(
+        crate::scene_assets::coverage_mode(&alpha(6)),
+        crate::world_material::CoverageMode::Alpha
+    );
+    assert_eq!(
+        crate::scene_assets::coverage_mode(&alpha(3)),
+        crate::world_material::CoverageMode::Discard
+    );
+
+    let flagged = RenderMaterial::from_nif(&Material {
+        alpha: Some(Alpha {
+            flags: 0x0200 | (4 << 10),
+            threshold: 128,
+        }),
+        no_lighting: Some(no_lighting(0x0040_0000)),
+        ..Material::default()
+    });
+    assert_eq!(
+        crate::scene_assets::coverage_mode(&flagged),
+        crate::world_material::CoverageMode::Off
+    );
+}
+
+#[test]
+fn coverage_material_uses_bevy_alpha_to_coverage_pipeline() {
+    use bevy::pbr::Material as _;
+    use bevy::prelude::AlphaMode;
+
+    let material = |function: u16| {
+        let scene = crate::SceneMesh {
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            material: alpha_material(0x0200 | (function << 10), 128),
+            texture: None,
+        };
+
+        crate::scene_assets::material_from_scene(&scene, &[])
+    };
+    let mut pass = material(4);
+    let mut fail = material(3);
+
+    assert_eq!(pass.coverage(), crate::world_material::CoverageMode::Off);
+    assert_eq!(pass.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
+    pass.set_coverage_enabled(true);
+    fail.set_coverage_enabled(true);
+    assert_eq!(pass.coverage(), crate::world_material::CoverageMode::Alpha);
+    assert_eq!(
+        fail.coverage(),
+        crate::world_material::CoverageMode::Discard
+    );
+    assert_eq!(pass.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
+    assert_eq!(fail.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
+    assert_eq!(pass.alpha_mode(), AlphaMode::AlphaToCoverage);
+    assert_eq!(fail.alpha_mode(), AlphaMode::AlphaToCoverage);
+    fail.set_coverage_enabled(false);
+    assert_eq!(fail.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
+    assert_eq!(fail.alpha_mode(), AlphaMode::Mask(128.0 / 255.0));
 }
 
 #[test]
