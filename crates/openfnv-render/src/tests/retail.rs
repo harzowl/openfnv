@@ -78,9 +78,9 @@ fn scene_contains(scene: &WorldScene, meshes: &[Vec<[f32; 3]>]) -> bool {
 
 /// Returns a collider's world-space vertices.
 fn collider_vertices(collider: &crate::StaticCollider) -> &[[f32; 3]] {
-    match collider {
-        crate::StaticCollider::Hull { vertices }
-        | crate::StaticCollider::Trimesh { vertices, .. } => vertices,
+    match &collider.shape {
+        crate::ColliderShape::Hull { vertices }
+        | crate::ColliderShape::Trimesh { vertices, .. } => vertices,
     }
 }
 
@@ -304,6 +304,11 @@ fn builds_colliders_for_the_saloon_door() {
     };
 
     assert!(!colliders.is_empty(), "door has no collision");
+    assert!(
+        colliders
+            .iter()
+            .all(|collider| collider.owner == openfnv_core::FormId::from_raw(0x0010_636f))
+    );
 
     let near = colliders.iter().any(|collider| {
         collider_vertices(collider).iter().any(|vertex| {
@@ -405,8 +410,8 @@ fn builds_static_colliders_for_goodsprings() {
 
     assert!(colliders.len() > 100, "{}", colliders.len());
     assert!(colliders.iter().any(|collider| matches!(
-        collider,
-        crate::StaticCollider::Trimesh { indices, .. } if !indices.is_empty()
+        &collider.shape,
+        crate::ColliderShape::Trimesh { indices, .. } if !indices.is_empty()
     )));
 
     let around = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
