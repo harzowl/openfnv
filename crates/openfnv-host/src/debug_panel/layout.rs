@@ -11,6 +11,7 @@ use super::SpeedSliderTrack;
 use super::SpeedValueText;
 use super::TabButton;
 use super::TabPage;
+use super::time::{TimeSliderFill, TimeSliderTrack, TimeValueText};
 use super::{FlyButton, FlyButtonText, ResetSpeedButton};
 use super::{VsyncButton, VsyncButtonText};
 
@@ -156,6 +157,25 @@ fn spawn_debug_page(parent: &mut ChildSpawnerCommands<'_>) {
                 SpeedValueText,
             ));
             spawn_speed_row(page);
+            page.spawn((
+                Text::new("Time 10:00"),
+                TextFont {
+                    font_size: bevy::text::FontSize::Px(16.0),
+                    ..TextFont::default()
+                },
+                TextColor(Color::WHITE),
+                TimeValueText,
+            ));
+            spawn_slider(
+                page,
+                Node {
+                    width: Val::Percent(100.0),
+                    height: Val::Px(SLIDER_HEIGHT),
+                    ..Node::default()
+                },
+                TimeSliderTrack,
+                TimeSliderFill,
+            );
             spawn_fly_button(page);
         });
 }

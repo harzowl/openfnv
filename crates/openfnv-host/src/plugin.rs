@@ -53,6 +53,7 @@ impl Plugin for OpenFnvSessionPlugin {
                     debug_panel::update_visibility,
                     debug_panel::update_tabs,
                     debug_panel::update_speed,
+                    debug_panel::update_time,
                     debug_panel::update_fly,
                     debug_panel::update_vsync,
                     toast::update,
