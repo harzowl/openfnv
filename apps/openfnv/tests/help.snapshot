@@ -1,0 +1,49 @@
+Usage: openfnv [OPTIONS]
+
+Options:
+      --game-data-dir <GAME_DATA_DIR>
+          Directory containing FalloutNV.esm and the game archives.
+          
+          Required; there is no platform default for game data.
+          
+          [env: OPENFNV_GAME_DATA_DIR]
+
+      --data-dir <DATA_DIR>
+          Directory for logs, saves and trace reports.
+          
+          Defaults to the platform data directory.
+          
+          [env: OPENFNV_DATA_DIR]
+
+      --trace [<TRACE>]
+          Which trace event groups to record.
+          
+          `off` disables tracing, `all` records every OpenFNV span and frame, and
+          `cpu`, `gpu` and `frame` select one group. A bare `--trace` means all.
+
+          Possible values:
+          - off:   Tracing is disabled.
+          - all:   Record every OpenFNV span and frame.
+          - cpu:   Record CPU-side spans and frames.
+          - gpu:   Record only render spans and frames.
+          - frame: Record only frame durations.
+          
+          [env: OPENFNV_TRACE]
+
+      --trace-out <TRACE_OUT>
+          Trace report path.
+          
+          Defaults to a timestamped file under the data directory's `traces/`.
+          
+          [env: OPENFNV_TRACE_OUT]
+
+  -c, --config <FILE>
+          TOML config file. Defaults to <data-dir>/openfnv.toml.
+          
+          [env: OPENFNV_CONFIG]
+
+      --set <KEY=VALUE>
+          Set one setting as section.field=value. A dedicated option wins.
+
+  -h, --help
+          Print help (see a summary with '-h')
