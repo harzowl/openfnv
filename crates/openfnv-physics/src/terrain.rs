@@ -44,6 +44,8 @@ pub fn terrain_collider(grid_x: i32, grid_y: i32, heights: &HeightGrid) -> Optio
 
 impl PhysicsWorld {
     /// Adds a fixed terrain collider for one exterior cell.
+    ///
+    /// Panics when Rapier rejects the generated grid.
     #[must_use]
     pub fn add_terrain(&mut self, grid_x: i32, grid_y: i32, heights: &HeightGrid) -> BodyHandle {
         let shape = terrain_collider(grid_x, grid_y, heights).expect("valid terrain grid");

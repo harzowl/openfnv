@@ -14,10 +14,10 @@ const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
 
 /// One prepared physics world.
 pub(crate) struct PreparedCollision {
-    /// Center cell.
+    /// Cell at the centre of the built window.
     pub cell: FormId,
 
-    /// Request generation.
+    /// Sequence number of the request that produced this world.
     pub generation: u64,
 
     /// Prepared world, when the build succeeded.
@@ -26,19 +26,19 @@ pub(crate) struct PreparedCollision {
 
 /// A request for one cell window.
 struct CollisionRequest {
-    /// Center cell.
+    /// Cell at the centre of the requested window.
     cell: FormId,
 
-    /// Request generation.
+    /// Sequence number the response must echo to stay current.
     generation: u64,
 }
 
 /// A completed world or a failed build.
 struct CollisionResponse {
-    /// Center cell.
+    /// Cell at the centre of the built window.
     cell: FormId,
 
-    /// Request generation.
+    /// Sequence number of the request that produced this response.
     generation: u64,
 
     /// Prepared world, when the build succeeded.
@@ -51,7 +51,7 @@ pub(crate) struct CollisionService {
     /// Request sender.
     requests: SyncSender<CollisionRequest>,
 
-    /// Response receiver.
+    /// Receives worker responses; the matching sender lives in the request queue.
     responses: Mutex<Receiver<CollisionResponse>>,
 
     /// Last accepted request generation.
@@ -83,6 +83,8 @@ impl CollisionService {
     }
 
     /// Requests one cell unless it is already requested.
+    ///
+    /// Drops the request when the worker is busy; the next frame retries.
     pub(crate) fn request(&mut self, cell: FormId) {
         if self.pending_cell == Some(cell) {
             return;

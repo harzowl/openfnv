@@ -37,7 +37,7 @@ pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
     )
 }
 
-/// Builds the column-vector transform of one collection part placement.
+/// Builds a collection part's local transform, relative to its collection reference.
 #[must_use]
 pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
     pose_transform(
@@ -47,7 +47,7 @@ pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
     )
 }
 
-/// Builds the column-vector transform of a position, Euler rotation and scale.
+/// Builds the column-vector transform of a position, Euler rotation and uniform scale.
 fn pose_transform(position: Vector3, rotation: Rotation, scale: f32) -> [[f32; 4]; 4] {
     let (sine_x, cosine_x) = rotation.pitch.sin_cos();
     let (sine_y, cosine_y) = rotation.roll.sin_cos();
@@ -86,7 +86,7 @@ fn pose_transform(position: Vector3, rotation: Rotation, scale: f32) -> [[f32; 4
     transform
 }
 
-/// Places a NIF mesh by a reference transform.
+/// Multiplies the mesh's world matrix by `transform`, leaving geometry unchanged.
 #[must_use]
 pub fn place_mesh(mesh: &Mesh, transform: &[[f32; 4]; 4]) -> Mesh {
     Mesh {
@@ -95,13 +95,13 @@ pub fn place_mesh(mesh: &Mesh, transform: &[[f32; 4]; 4]) -> Mesh {
     }
 }
 
-/// Places every mesh of a NIF scene by a reference.
+/// Places every mesh of a NIF scene using the reference's own pose.
 #[must_use]
 pub fn place_scene(scene: &Scene, reference: &Reference) -> Vec<Mesh> {
     place_scene_with_transform(scene, &reference_transform(reference))
 }
 
-/// Places every mesh of a NIF scene by a transform.
+/// Places every mesh of a NIF scene with one already-composed world transform.
 #[must_use]
 pub fn place_scene_with_transform(scene: &Scene, transform: &[[f32; 4]; 4]) -> Vec<Mesh> {
     scene

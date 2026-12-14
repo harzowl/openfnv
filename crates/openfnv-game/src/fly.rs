@@ -12,7 +12,7 @@ const FLY_SPEED: f32 = 2400.0;
 /// Fly boost while sprinting.
 const FLY_SPRINT_MULTIPLIER: f32 = 4.0;
 
-/// Moves the capsule freely along the view direction.
+/// Moves the capsule freely along the view direction, ignoring collision and gravity.
 pub(crate) fn fly(
     physics: &mut PhysicsWorld,
     character: &mut Character,

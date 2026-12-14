@@ -47,7 +47,7 @@ pub(crate) fn toggle(keys: Res<ButtonInput<KeyCode>>, mut overlay: ResMut<DebugO
     }
 }
 
-/// Updates the overlay text.
+/// Smooths the frame rate every frame and rewrites the text while F3 shows the overlay.
 pub(crate) fn update(
     time: Res<Time>,
     host: Option<Res<SessionHost>>,

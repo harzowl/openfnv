@@ -1,6 +1,6 @@
 //! Small vector helpers shared by scene extraction.
 
-/// Returns the right-handed cross product.
+/// Right-handed cross product used by the camera basis.
 pub(crate) fn cross(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
     [
         left[1] * right[2] - left[2] * right[1],

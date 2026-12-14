@@ -40,12 +40,12 @@ const SUN_ILLUMINANCE: f32 = 12_000.0;
 /// The game archives, inserted by the app.
 #[derive(Resource)]
 pub struct GameAssets {
-    /// The archive source.
+    /// The archive source, shared with the background scene and collision workers.
     pub source: Arc<AssetSource>,
 }
 
 impl GameAssets {
-    /// Wraps the game archives as a Bevy resource.
+    /// Wraps the game archives so app systems can reach them as a resource.
     #[must_use]
     pub fn new(source: AssetSource) -> Self {
         Self {
@@ -53,7 +53,7 @@ impl GameAssets {
         }
     }
 
-    /// Returns a handle that a background scene builder can own.
+    /// Returns a handle that the scene or collision worker can own.
     #[must_use]
     pub fn source_handle(&self) -> Arc<AssetSource> {
         Arc::clone(&self.source)
@@ -81,7 +81,7 @@ struct SkyDomeState {
     last: Option<Sky>,
 }
 
-/// The Bevy scene, camera, light and sky.
+/// Installs the scene worker and the per-frame camera, weather and sky updates.
 pub struct OpenFnvRenderPlugin;
 
 impl Plugin for OpenFnvRenderPlugin {
@@ -116,7 +116,7 @@ fn spawn_camera(mut commands: Commands) {
     ));
 }
 
-/// Spawns the sun.
+/// Spawns the unshadowed directional light that stands in for the sun.
 fn spawn_light(mut commands: Commands) {
     commands.spawn((
         DirectionalLight {
@@ -129,7 +129,7 @@ fn spawn_light(mut commands: Commands) {
     ));
 }
 
-/// Spawns the gradient sky dome.
+/// Spawns the gradient sky dome with a one-pixel placeholder texture.
 fn spawn_sky_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -276,7 +276,7 @@ fn active_sky(host: &SessionHost) -> Sky {
     })
 }
 
-/// Returns a linear colour from three channels.
+/// Builds a linear colour; the channels are not sRGB-encoded.
 fn linear_color(channels: [f32; 3]) -> Color {
     Color::linear_rgb(channels[0], channels[1], channels[2])
 }

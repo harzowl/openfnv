@@ -7,6 +7,8 @@ use openfnv_data::Rotation;
 use openfnv_game::{Input, MOUSE_SENSITIVITY};
 
 /// Maps the current keyboard state to session axes.
+///
+/// Space serves as both the jump request and the fly-mode up axis.
 #[must_use]
 pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
     Input {

@@ -39,19 +39,19 @@ pub(crate) struct PreparedScene {
 
 /// A request for one cell window.
 struct SceneRequest {
-    /// Center cell.
+    /// Cell at the centre of the requested window.
     cell: FormId,
 
-    /// Request generation.
+    /// Sequence number the response must echo to stay current.
     generation: u64,
 }
 
 /// A completed scene or a failed build.
 pub(crate) struct SceneResponse {
-    /// Center cell.
+    /// Cell at the centre of the built window.
     cell: FormId,
 
-    /// Request generation.
+    /// Sequence number of the request that produced this response.
     generation: u64,
 
     /// Prepared scene, when the build succeeded.
@@ -64,7 +64,7 @@ pub(crate) struct SceneService {
     /// Request sender.
     requests: SyncSender<SceneRequest>,
 
-    /// Response receiver.
+    /// Receives worker responses paired with the request queue.
     responses: Mutex<Receiver<SceneResponse>>,
 
     /// Last accepted request generation.

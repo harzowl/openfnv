@@ -3,58 +3,58 @@
 /// The shader model used for a surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ShaderModel {
-    /// Lit surface.
+    /// Receives scene lighting; the fallback for every shader other than type 33.
     Lit,
 
-    /// Unlit surface.
+    /// Ignores scene lighting; selected by NIF shader type 33.
     Unlit,
 }
 
-/// One blend factor.
+/// One weight in the source-plus-destination blend equation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum BlendFactor {
-    /// One.
+    /// Multiply by the source value unchanged.
     One,
 
-    /// Zero.
+    /// Contribute nothing; the term is dropped.
     Zero,
 
-    /// Source colour.
+    /// Weight by the source colour, per channel.
     SourceColor,
 
-    /// Inverse source colour.
+    /// Weight by one minus the source colour.
     InverseSourceColor,
 
-    /// Destination colour.
+    /// Weight by the colour already in the target.
     DestinationColor,
 
-    /// Inverse destination colour.
+    /// Weight by one minus the target colour.
     InverseDestinationColor,
 
-    /// Source alpha.
+    /// Weight by the source alpha.
     SourceAlpha,
 
-    /// Inverse source alpha.
+    /// Weight by one minus the source alpha.
     InverseSourceAlpha,
 
-    /// Destination alpha.
+    /// Weight by the target's alpha.
     DestinationAlpha,
 
-    /// Inverse destination alpha.
+    /// Weight by one minus the target alpha.
     InverseDestinationAlpha,
 
-    /// Source alpha saturated.
+    /// Weight by the smaller of source alpha and one minus target alpha.
     SourceAlphaSaturated,
 
-    /// A value outside the documented set.
+    /// A mode outside the documented set; the raw value keeps pipeline keys separate.
     Unknown {
-        /// The raw mode.
+        /// The original blend-mode value, used to build the pipeline key.
         raw: u16,
     },
 }
 
 impl BlendFactor {
-    /// Decodes a blend mode.
+    /// Maps a NIF blend-mode value; unknown values survive as [`BlendFactor::Unknown`].
     #[must_use]
     pub const fn from_raw(raw: u16) -> Self {
         match raw {
@@ -77,49 +77,49 @@ impl BlendFactor {
 /// Whether a surface blends and with which factors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum BlendMode {
-    /// Opaque.
+    /// No blending; the fragment replaces the target.
     Opaque,
 
-    /// Alpha blending.
+    /// Blend the incoming fragment and the target by two factors.
     Blend {
-        /// Source factor.
+        /// Weight applied to the incoming fragment.
         source: BlendFactor,
 
-        /// Destination factor.
+        /// Weight applied to the existing target pixel.
         destination: BlendFactor,
     },
 }
 
-/// A comparison function.
+/// A depth or stencil comparison.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Compare {
-    /// Always passes.
+    /// Comparison always passes, regardless of depth.
     Always,
 
-    /// Less than.
+    /// Passes when the incoming value is below the stored value.
     Less,
 
-    /// Equal.
+    /// Passes only on an exact match.
     Equal,
 
-    /// Less than or equal.
+    /// Passes at or below the stored value.
     LessEqual,
 
-    /// Greater than.
+    /// Passes when the incoming value is above the stored value.
     Greater,
 
-    /// Not equal.
+    /// Passes unless the values match.
     NotEqual,
 
-    /// Greater than or equal.
+    /// Passes at or above the stored value.
     GreaterEqual,
 
-    /// Never passes.
+    /// Comparison never passes, so the draw is skipped.
     Never,
 }
 
 impl Compare {
-    /// Decodes a three-bit compare function.
+    /// Maps a NIF compare code; out-of-range codes become [`Compare::Never`].
     #[must_use]
     pub const fn from_raw(raw: u16) -> Self {
         match raw {
@@ -135,26 +135,26 @@ impl Compare {
     }
 }
 
-/// Alpha-test state.
+/// Alpha-test state: fragments failing the comparison are discarded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AlphaTest {
-    /// Compare function.
+    /// How the fragment's alpha is compared with the threshold.
     pub function: Compare,
 
-    /// Threshold.
+    /// Threshold in the NIF `0..=255` alpha range.
     pub threshold: u8,
 }
 
-/// Depth state.
+/// Depth test and write state for a surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DepthState {
-    /// Depth testing.
+    /// Whether the fragment's depth is compared against the buffer.
     pub test: bool,
 
-    /// Depth writing.
+    /// Whether a passing fragment updates the buffer.
     pub write: bool,
 
-    /// Depth compare function.
+    /// How the fragment depth is compared.
     pub function: Compare,
 }
 
@@ -174,28 +174,28 @@ pub enum CullMode {
     /// Draw both faces.
     None,
 
-    /// Cull back faces.
+    /// Discard faces wound away from the camera; the default when the NIF has no stencil data.
     Back,
 
-    /// Cull front faces.
+    /// Discard faces wound towards the camera.
     Front,
 }
 
 /// Backend-neutral state shared by a material and a pipeline key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RenderState {
-    /// Shader model.
+    /// Lit or unlit shading path.
     pub shader: ShaderModel,
 
-    /// Blend mode.
+    /// How the fragment is combined with the target.
     pub blend: BlendMode,
 
-    /// Alpha test.
+    /// Optional cutout test applied after shading.
     pub alpha_test: Option<AlphaTest>,
 
-    /// Depth state.
+    /// Depth test and write behaviour.
     pub depth: DepthState,
 
-    /// Cull mode.
+    /// Which triangle faces are drawn.
     pub cull: CullMode,
 }

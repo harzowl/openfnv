@@ -46,7 +46,7 @@ struct SceneHandles {
     /// Mesh entities, children of the root.
     entities: Vec<Entity>,
 
-    /// Mesh assets.
+    /// Mesh handles spawned for the current scene; cleared on rebuild.
     meshes: Vec<Handle<Mesh>>,
 
     /// Material assets.

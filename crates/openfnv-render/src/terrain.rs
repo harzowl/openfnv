@@ -25,7 +25,7 @@ pub struct TerrainMesh {
     /// World-space vertices with position, normal and quadrant UVs.
     pub vertices: Vec<Vertex>,
 
-    /// Triangle indices.
+    /// Triangle indices into `vertices`.
     pub indices: Vec<u32>,
 
     /// The quadrant this mesh covers.
@@ -37,7 +37,8 @@ pub struct TerrainMesh {
 
 /// Builds one mesh per quadrant for a landscape in an exterior cell.
 ///
-/// Returns an empty list when the landscape has no heights.
+/// `grid_x` and `grid_y` locate the cell on the exterior grid. Returns an
+/// empty list when the landscape has no heights.
 #[must_use]
 pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<TerrainMesh> {
     let Some(heights) = landscape.heights.as_ref() else {
@@ -66,7 +67,7 @@ pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Te
         .collect()
 }
 
-/// Builds one quadrant mesh.
+/// Builds one quadrant mesh, taking missing normals and colours from defaults.
 fn build_quadrant(
     heights: &HeightGrid,
     normals: Option<&NormalGrid>,

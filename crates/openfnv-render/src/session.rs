@@ -19,7 +19,7 @@ pub struct SessionHost {
 }
 
 impl SessionHost {
-    /// Wraps a loaded session.
+    /// Starts with empty input and no debug save path.
     #[must_use]
     pub fn new(session: Session) -> Self {
         Self {
@@ -29,7 +29,7 @@ impl SessionHost {
         }
     }
 
-    /// Returns the current pose.
+    /// Returns the pose, or `None` before a world is loaded.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
         self.session.as_ref()?.pose()

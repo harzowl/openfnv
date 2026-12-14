@@ -11,7 +11,7 @@ pub enum LoadError {
     /// The format layer failed.
     #[error(transparent)]
     Esm {
-        /// The format error.
+        /// The plugin parser or archive error that stopped the load.
         #[from]
         source: EsmError,
     },
@@ -19,7 +19,7 @@ pub enum LoadError {
     /// A typed record failed to decode.
     #[error(transparent)]
     Data {
-        /// The decoder error.
+        /// The typed-record decoder error.
         #[from]
         source: DataError,
     },
@@ -27,7 +27,7 @@ pub enum LoadError {
     /// A world operation failed.
     #[error(transparent)]
     World {
-        /// The world error.
+        /// The world mutation that failed.
         #[from]
         source: WorldError,
     },
@@ -35,44 +35,44 @@ pub enum LoadError {
     /// A cell child has no enclosing cell-children group.
     #[error("record {record:?} has no enclosing cell group")]
     MissingCellGroup {
-        /// The record's resolved FormID.
+        /// The child record found outside a cell group.
         record: FormId,
     },
 
     /// A record's form header is missing from the world.
     #[error("form {form:?} is not in the world")]
     MissingForm {
-        /// The record's resolved FormID.
+        /// The record whose header is missing.
         form: FormId,
     },
 
     /// A cell group label has no cell in the world.
     #[error("cell {cell:?} is not in the world")]
     MissingCell {
-        /// The cell's resolved FormID.
+        /// The group label with no matching cell.
         cell: FormId,
     },
 
     /// A cell's worldspace label has no worldspace in the world.
     #[error("cell {cell:?} has no worldspace {worldspace:?}")]
     MissingWorldspace {
-        /// The cell's resolved FormID.
+        /// The cell being placed in a worldspace.
         cell: FormId,
 
-        /// The worldspace's resolved FormID.
+        /// The label that has no worldspace form.
         worldspace: FormId,
     },
 
     /// A reference's base form is not in the world.
     #[error("reference {reference:?} has no base form {base:?}")]
     MissingBase {
-        /// The reference's resolved FormID.
+        /// Placed reference that failed, when the loader can identify it.
         reference: FormId,
 
-        /// The base form's resolved FormID.
+        /// Its base form, which is missing.
         base: FormId,
     },
 }
 
-/// A result with the loader error.
+/// Every fallible load returns this.
 pub type Result<T> = std::result::Result<T, LoadError>;
