@@ -11,9 +11,6 @@ use crate::model::{Field, FieldKind, Schema};
 
 /// One field's generated pieces.
 struct FieldPart {
-    /// Field name as a string.
-    key: String,
-
     /// TOML field declaration; empty when the field opted out of the file.
     file: TokenStream,
 
@@ -37,9 +34,6 @@ struct FieldPart {
 
     /// Optional section metadata.
     section_meta: Option<TokenStream>,
-
-    /// Whether the data directory bootstrap reads this field.
-    bootstrap: bool,
 }
 
 /// Expands one schema.
@@ -140,8 +134,6 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
             docs: #docs,
             fields: #section::FIELDS,
         })),
-        bootstrap: false,
-        key,
     }
 }
 
@@ -178,22 +170,14 @@ fn resolve(parts: &[FieldPart], file_name: &Ident) -> TokenStream {
     }
 }
 
-/// Builds the `FIELDS` and `BOOTSTRAP` constants.
+/// Builds the `FIELDS` constant.
 fn field_meta(parts: &[FieldPart]) -> TokenStream {
     let entries = parts.iter().filter_map(|part| part.meta.as_ref());
-    let bootstrap = parts
-        .iter()
-        .filter(|part| part.bootstrap)
-        .map(|part| &part.key);
-
     quote! {
         pub(crate) const FIELDS: &'static [::openfnv_config::FieldMeta] = &[
             #(#entries),*
         ];
 
-        pub(crate) const BOOTSTRAP: &'static [&'static str] = &[
-            #(#bootstrap),*
-        ];
     }
 }
 

@@ -129,8 +129,6 @@ pub(super) fn leaf_part(field: &Field) -> syn::Result<FieldPart> {
         collect: TokenStream::new(),
         meta: Some(leaf_meta(&leaf)),
         section_meta: None,
-        bootstrap: field.bootstrap,
-        key,
     })
 }
 
