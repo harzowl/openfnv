@@ -132,7 +132,9 @@ Name things by the game concept they represent. A struct should read the same in
 ## Diagnostics
 
 - Use structured `tracing` spans with subsystem targets.
-- Write the console log and a daily file log under the data directory.
+- Log state transitions at `info`, load and cell batch detail at `debug`, and
+  per-frame or hot subsystem detail at `trace`. See [diagnostics](docs/design/diagnostics.md).
+- Write the console log and a non-blocking daily file log under the data directory.
 - Install a panic hook that logs before the default handler runs.
 - The game exposes an in-game console and a debug overlay.
 - A log or trace intended for sharing contains no retail path, user name or asset contents.
