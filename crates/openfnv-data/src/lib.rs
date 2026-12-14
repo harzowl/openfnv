@@ -10,6 +10,7 @@ mod bytes;
 mod error;
 mod landscape;
 mod records;
+mod region;
 mod rotation;
 mod signature;
 mod textures;
@@ -29,6 +30,7 @@ pub use records::{
     Cell, CellGrid, CellLighting, CollectionPlacement, Named, Reference, Static, StaticCollection,
     StaticCollectionPart, Teleport, Vector3, Worldspace,
 };
+pub use region::{Region, RegionPoint, RegionShape};
 pub use rotation::Rotation;
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};
