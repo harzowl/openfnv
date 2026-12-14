@@ -4,6 +4,7 @@
 - [Parity ledger](parity/ledger.md) — per-function coverage, classification and status.
 - [Formats](formats/) — what the game's data files contain.
 - [Settings](settings.md) — settings files, platform directories and precedence.
+- [Code style](../STYLE.md) — code, rustdoc, documentation, settings and test rules.
 - [Configuration reference](configuration.md) — generated engine settings.
 - [Configuration design](design/configuration.md) — the schema framework and writing rules.
 - [Architecture decisions](adr/) — settled decisions and why they were made.
