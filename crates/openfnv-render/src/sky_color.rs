@@ -37,10 +37,10 @@ impl Sky {
     #[must_use]
     pub fn neutral() -> Self {
         Self {
-            upper: linear(0.55, 0.68, 0.82),
-            horizon: linear(0.72, 0.80, 0.88),
-            lower: linear(0.35, 0.38, 0.42),
-            fog: linear(0.55, 0.68, 0.82),
+            upper: [0.55, 0.68, 0.82],
+            horizon: [0.72, 0.80, 0.88],
+            lower: [0.35, 0.38, 0.42],
+            fog: [0.55, 0.68, 0.82],
             ambient: [0.25; 3],
             sunlight: [0.75; 3],
         }
@@ -99,29 +99,15 @@ pub(crate) fn blend_pair(
     ]
 }
 
-/// Converts a weather colour into linear RGB.
+/// Normalizes a weather colour byte triple without a gamma conversion.
 pub(crate) fn color(value: WeatherColor) -> [f32; 3] {
     let [red, green, blue, _] = value.to_array();
 
-    linear(
+    [
         f32::from(red) / 255.0,
         f32::from(green) / 255.0,
         f32::from(blue) / 255.0,
-    )
-}
-
-/// Converts an sRGB triple into linear RGB.
-fn linear(red: f32, green: f32, blue: f32) -> [f32; 3] {
-    [channel(red), channel(green), channel(blue)]
-}
-
-/// Converts one sRGB channel into linear space.
-fn channel(value: f32) -> f32 {
-    if value <= 0.040_45 {
-        value / 12.92
-    } else {
-        ((value + 0.055) / 1.055).powf(2.4)
-    }
+    ]
 }
 
 /// Weather-driven cloud layer inputs for the cloud dome.
@@ -186,10 +172,16 @@ impl Timing {
         }
     }
 
-    /// Returns the two adjacent slots and the first slot's weight.
+    /// Returns the two adjacent slots with the default daytime extension.
+    #[cfg(test)]
     pub(crate) fn blend(self, hour: f32) -> (usize, usize, f32) {
-        let sunrise_begin = (self.sunrise_begin - DAYTIME_EXTENSION).max(0.0);
-        let sunset_end = (self.sunset_end + DAYTIME_EXTENSION).min(LAST_HOUR);
+        self.blend_with_extension(hour, DAYTIME_EXTENSION)
+    }
+
+    /// Returns the two adjacent slots and the first slot's weight.
+    pub(crate) fn blend_with_extension(self, hour: f32, extension: f32) -> (usize, usize, f32) {
+        let sunrise_begin = (self.sunrise_begin - extension).max(0.0);
+        let sunset_end = (self.sunset_end + extension).min(LAST_HOUR);
 
         if hour > sunrise_begin && hour < self.sunrise_end {
             let half = (self.sunrise_end - sunrise_begin) * 0.5;

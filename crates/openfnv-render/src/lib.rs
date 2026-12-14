@@ -8,6 +8,9 @@
 mod celestial;
 mod collision;
 mod collision_shapes;
+mod exterior_fog;
+mod image_space;
+mod image_space_post;
 mod interior;
 mod material;
 mod math;

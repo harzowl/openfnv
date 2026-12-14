@@ -100,7 +100,7 @@ fn collider_is_included(door: &crate::StaticCollider, window: &[crate::StaticCol
     })
 }
 
-fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::CellHandle)> {
+pub(super) fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::CellHandle)> {
     let path = openfnv_test_support::game_data_file("FalloutNV.esm")?;
     let data_dir = path.parent()?.to_path_buf();
     let set = PluginSet::open([path]).ok()?;
