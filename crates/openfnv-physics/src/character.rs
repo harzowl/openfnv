@@ -134,6 +134,15 @@ impl Character {
     pub fn set_move_speed(&mut self, move_speed: f32) {
         self.config.move_speed = move_speed;
     }
+
+    /// Copies vertical motion and support state from another character.
+    ///
+    /// A replacement physics world creates a fresh capsule; copying these
+    /// fields keeps an in-progress jump or fall continuous across the swap.
+    pub fn copy_vertical_motion_from(&mut self, other: &Self) {
+        self.vertical_velocity = other.vertical_velocity;
+        self.grounded = other.grounded;
+    }
 }
 
 /// Applies gravity while airborne and starts a jump from grounded state.
