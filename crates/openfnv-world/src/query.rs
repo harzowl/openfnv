@@ -11,7 +11,8 @@ use crate::world::World;
 const INITIALLY_DISABLED: u32 = 0x800;
 
 impl World {
-    /// Returns the cell at one exterior grid coordinate.
+    /// Looks up the cell covering an exterior grid coordinate; `None` when the world
+    /// has no cell there.
     #[must_use]
     pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
         self.cells.iter().find_map(|(handle, cell)| {
@@ -81,7 +82,7 @@ impl World {
     }
 }
 
-/// Returns the world-space bounds of a cell window.
+/// World-space bounds covering the cells within `radius` of `grid`.
 fn window_bounds(grid: openfnv_data::CellGrid, radius: i32) -> [f32; 4] {
     [
         (grid.x - radius) as f32 * CELL_SIZE,

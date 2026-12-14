@@ -7,7 +7,7 @@ use crate::form::FormHandle;
 use crate::world::World;
 
 impl World {
-    /// Sets a weather component.
+    /// Requires a `WTHR` form.
     pub fn set_weather(&mut self, form: FormHandle, value: Weather) -> Result<()> {
         self.require_kind(form, RecordKind::Weather)?;
         self.weathers.insert(form, value);
@@ -15,13 +15,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a weather component.
+    /// `None` when absent.
     #[must_use]
     pub fn weather_data(&self, form: FormHandle) -> Option<&Weather> {
         self.weathers.get(&form)
     }
 
-    /// Sets a climate component.
+    /// Requires a `CLMT` form.
     pub fn set_climate(&mut self, form: FormHandle, value: Climate) -> Result<()> {
         self.require_kind(form, RecordKind::Climate)?;
         self.climates.insert(form, value);
@@ -29,13 +29,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a climate component.
+    /// `None` when absent.
     #[must_use]
     pub fn climate_data(&self, form: FormHandle) -> Option<&Climate> {
         self.climates.get(&form)
     }
 
-    /// Sets a game-global component.
+    /// Requires a `GLOB` form.
     pub fn set_global(&mut self, form: FormHandle, value: Global) -> Result<()> {
         self.require_kind(form, RecordKind::Global)?;
         self.globals.insert(form, value);
@@ -43,13 +43,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a game-global component.
+    /// `None` when absent.
     #[must_use]
     pub fn global_data(&self, form: FormHandle) -> Option<&Global> {
         self.globals.get(&form)
     }
 
-    /// Returns a game global by editor ID.
+    /// Linear scan by editor ID; `None` when no global has that name.
     #[must_use]
     pub fn global_by_editor_id(&self, editor_id: &str) -> Option<&Global> {
         self.globals

@@ -7,7 +7,7 @@ use crate::bytes::{text, u32_value};
 use crate::error::Result;
 use crate::signature::{EDID, TNAM, TX00, TX01};
 
-/// A landscape texture.
+/// An `LTEX` record: editor ID and optional texture set.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LandTexture {
     /// Editor ID from `EDID`.
@@ -32,7 +32,7 @@ impl LandTexture {
     }
 }
 
-/// A texture set.
+/// A `TXST` record: editor ID plus diffuse and normal texture paths.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TextureSet {
     /// Editor ID from `EDID`.

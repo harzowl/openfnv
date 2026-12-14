@@ -5,19 +5,19 @@ use openfnv_data::{Rotation, Transform, Vector3};
 
 use crate::error::{Result, SaveError};
 
-/// The file magic.
+/// Leading bytes that identify a debug save.
 const MAGIC: [u8; 6] = *b"OFNVSV";
 
-/// The current format version.
+/// Written after the magic; readers reject any other value.
 pub const VERSION: u32 = 1;
 
-/// The encoded length.
+/// Encoded length in bytes: magic, version, FormID and six floats.
 pub const LEN: usize = 38;
 
 /// The state restored by a debug save.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct State {
-    /// The cell FormID.
+    /// ID of the cell the player was in, as stored by the world.
     pub cell: FormId,
 
     /// Player position and rotation.
@@ -25,7 +25,9 @@ pub struct State {
 }
 
 impl State {
-    /// Encodes the state.
+    /// Encodes the state to exactly [`LEN`] bytes.
+    ///
+    /// The layout matches the decode in [`Self::from_bytes`].
     #[must_use]
     pub fn to_bytes(self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(LEN);
@@ -86,11 +88,13 @@ impl State {
 }
 
 /// Reads a little-endian `u32` at an offset.
+///
+/// The caller must have length-checked the slice first.
 fn read_u32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(read_array(bytes, offset))
 }
 
-/// Reads four bytes at an offset.
+/// Reads four bytes at an offset, panicking when fewer remain.
 fn read_array(bytes: &[u8], offset: usize) -> [u8; 4] {
     let mut value = [0u8; 4];
     value.copy_from_slice(&bytes[offset..offset + 4]);

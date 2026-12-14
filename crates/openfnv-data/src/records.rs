@@ -10,7 +10,7 @@ use crate::signature::{CNAM, DATA, EDID, FULL, MODL, NAME, ONAM, XCLC, XCLL, XSC
 use crate::transform::Transform;
 use crate::weather::WeatherColor;
 
-/// A static object.
+/// A `STAT` model reference; doors reuse the same fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Static {
     /// Editor ID from `EDID`.
@@ -80,7 +80,7 @@ fn decode_named<'a>(
     Ok(named)
 }
 
-/// A worldspace.
+/// A `WRLD` record: shared naming fields and a climate link.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Worldspace {
     /// Shared editor ID, name and flags.
@@ -109,14 +109,14 @@ impl Worldspace {
 /// An exterior cell grid coordinate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CellGrid {
-    /// Grid X coordinate.
+    /// Grid X coordinate in cell units, not world units.
     pub x: i32,
 
-    /// Grid Y coordinate.
+    /// Grid Y coordinate in cell units, not world units.
     pub y: i32,
 }
 
-/// A cell.
+/// A `CELL` record: naming fields, exterior grid and interior lighting.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cell {
     /// Shared editor ID, name and flags.
@@ -132,19 +132,19 @@ pub struct Cell {
 /// Interior cell lighting from `XCLL`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CellLighting {
-    /// Ambient colour.
+    /// Ambient light colour for the interior.
     pub ambient: WeatherColor,
 
-    /// Directional colour.
+    /// Directional light colour for the interior.
     pub directional: WeatherColor,
 
-    /// Fog colour.
+    /// Fog colour used by the interior.
     pub fog: WeatherColor,
 
-    /// Near fog distance.
+    /// Near fog plane; the retail unit is not established here.
     pub fog_near: f32,
 
-    /// Far fog distance.
+    /// Far fog plane; the retail unit is not established here.
     pub fog_far: f32,
 
     /// Directional rotation around XY.
@@ -153,13 +153,13 @@ pub struct CellLighting {
     /// Directional rotation around Z.
     pub directional_z: u32,
 
-    /// Directional fade.
+    /// Directional-light fade exponent from `XCLL`.
     pub directional_fade: f32,
 
-    /// Fog clip distance.
+    /// Distance where interior fog reaches full opacity.
     pub fog_clip: f32,
 
-    /// Fog power.
+    /// Fog falloff exponent from `XCLL`.
     pub fog_power: f32,
 }
 
@@ -275,7 +275,7 @@ pub struct CollectionPlacement {
     /// Position and rotation relative to the collection origin.
     pub transform: Transform,
 
-    /// Uniform scale.
+    /// Uniform scale; `1.0` when the shorter placement omits it.
     pub scale: f32,
 }
 
@@ -320,21 +320,21 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
     Ok(value)
 }
 
-/// A three-component vector.
+/// World-space position or offset used by records and the save format.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Vector3 {
-    /// X component.
+    /// X component in world units.
     pub x: f32,
 
-    /// Y component.
+    /// Y component in world units.
     pub y: f32,
 
-    /// Z component.
+    /// Z component in world units.
     pub z: f32,
 }
 
 impl Vector3 {
-    /// Builds a vector from its components.
+    /// No axis conversion; components are stored as given.
     #[must_use]
     pub const fn new(x: f32, y: f32, z: f32) -> Self {
         Self { x, y, z }
@@ -357,7 +357,7 @@ impl Vector3 {
     }
 }
 
-/// A placed reference.
+/// A `REFR` record: base form, world pose and optional teleport link.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
     /// Editor ID from `EDID`.

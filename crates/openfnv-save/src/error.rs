@@ -8,7 +8,7 @@ pub enum SaveError {
     /// The input ended before the magic.
     #[error("save data has {size} bytes, too short for a header")]
     TooShort {
-        /// The stored length.
+        /// Length of the input, in bytes.
         size: usize,
     },
 
@@ -16,31 +16,31 @@ pub enum SaveError {
     #[error("save data has the wrong magic")]
     BadMagic,
 
-    /// The version is not supported.
+    /// Written by a version this reader does not understand.
     #[error("save version {version} is not supported")]
     UnsupportedVersion {
-        /// The stored version.
+        /// Version found in the file, to compare against the supported one.
         version: u32,
     },
 
     /// The record has trailing or missing bytes.
     #[error("save data has {size} bytes, expected 38")]
     WrongLength {
-        /// The stored length.
+        /// Length of the input, in bytes.
         size: usize,
     },
 
     /// The file could not be read or written.
     #[error("cannot access {path:?}: {source}")]
     Io {
-        /// The file path.
+        /// Path included in the error message.
         path: PathBuf,
 
-        /// The operating-system error.
+        /// Preserves the operating-system cause for callers.
         #[source]
         source: std::io::Error,
     },
 }
 
-/// A result with the save error.
+/// Result type for reading and writing debug saves.
 pub type Result<T> = std::result::Result<T, SaveError>;

@@ -9,7 +9,7 @@ pub enum WorldError {
     /// A form with this ID is already in the world.
     #[error("form {id:?} already exists")]
     DuplicateForm {
-        /// The duplicate FormID.
+        /// ID already present in the form index.
         id: FormId,
     },
 
@@ -28,7 +28,7 @@ pub enum WorldError {
     /// A cell with this FormID is already in the world.
     #[error("cell {id:?} already exists")]
     DuplicateCell {
-        /// The duplicate FormID.
+        /// ID of the form that already has a cell entry.
         id: FormId,
     },
 
@@ -53,5 +53,5 @@ pub enum WorldError {
     },
 }
 
-/// A result with the world error.
+/// Result type for fallible world mutations.
 pub type Result<T> = std::result::Result<T, WorldError>;

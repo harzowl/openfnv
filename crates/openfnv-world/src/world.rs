@@ -20,7 +20,7 @@ use crate::reference::{Reference, ReferenceHandle};
 // TODO(#211): read uGridsToLoad from the retail INI.
 pub const DEFAULT_CELL_RADIUS: i32 = 2;
 
-/// The runtime world.
+/// Owns every arena and component table for one loaded game.
 #[derive(Default)]
 pub struct World {
     /// Every form header, including cells and references.
@@ -29,51 +29,51 @@ pub struct World {
     /// Resolved FormID to form header.
     by_form_id: HashMap<FormId, FormHandle>,
 
-    /// Static components.
+    /// Model paths for statics and doors, keyed by form.
     statics: HashMap<FormHandle, Static>,
 
-    /// Static-collection components.
+    /// Static-collection parts, keyed by form.
     static_collections: HashMap<FormHandle, StaticCollection>,
 
-    /// Worldspace components.
+    /// Climate link and name data, keyed by form.
     worldspaces: HashMap<FormHandle, Worldspace>,
 
-    /// Weather components.
+    /// Colour tables, keyed by form.
     pub(crate) weathers: HashMap<FormHandle, Weather>,
 
-    /// Climate components.
+    /// Weather list and timing, keyed by form.
     pub(crate) climates: HashMap<FormHandle, Climate>,
 
-    /// Game-global components.
+    /// Named scalar values, keyed by form.
     pub(crate) globals: HashMap<FormHandle, Global>,
 
-    /// Landscape texture components.
+    /// Texture-set links, keyed by form.
     land_textures: HashMap<FormHandle, LandTexture>,
 
-    /// Texture set components.
+    /// Diffuse and normal paths, keyed by form.
     texture_sets: HashMap<FormHandle, TextureSet>,
 
-    /// Cells.
+    /// Cell arena; insertion order is load order.
     pub(crate) cells: Arena<Cell>,
 
-    /// Cell form to cell data.
+    /// Prevents the same cell form from being added twice.
     by_cell_form: HashMap<FormHandle, CellHandle>,
 
-    /// Reference form to reference data.
+    /// Lets [`Self::place_reference`] replace an existing placement.
     by_reference_form: HashMap<FormHandle, ReferenceHandle>,
 
-    /// Placed references.
+    /// Reference arena; each cell keeps its own ordered subset.
     pub(crate) references: Arena<Reference>,
 }
 
 impl World {
-    /// Creates an empty world.
+    /// Starts with no forms, cells or components; the loader fills it.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Adds a form header.
+    /// Fails when the ID is already indexed. Flags are kept raw.
     pub fn add_form(&mut self, id: FormId, kind: RecordKind, flags: u32) -> Result<FormHandle> {
         if self.by_form_id.contains_key(&id) {
             return Err(WorldError::DuplicateForm { id });
@@ -85,13 +85,13 @@ impl World {
         Ok(handle)
     }
 
-    /// Returns the form with this ID.
+    /// `None` when no form uses the ID.
     #[must_use]
     pub fn form(&self, id: FormId) -> Option<FormHandle> {
         self.by_form_id.get(&id).copied()
     }
 
-    /// Returns one form header.
+    /// `None` for a stale handle.
     #[must_use]
     pub fn form_data(&self, form: FormHandle) -> Option<&Form> {
         self.forms.get(form)
@@ -102,7 +102,7 @@ impl World {
         self.forms.iter()
     }
 
-    /// Sets a static or door model component.
+    /// Accepts `STAT`, `MSTT` and `DOOR` forms; rejects every other kind.
     pub fn set_static(&mut self, form: FormHandle, value: Static) -> Result<()> {
         let kind = self.forms.get(form).ok_or(WorldError::StaleForm)?.kind();
 
@@ -118,13 +118,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a static component.
+    /// `None` when the form has no static or door component.
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
         self.statics.get(&form)
     }
 
-    /// Sets a static-collection component.
+    /// Requires an `SCOL` form.
     pub fn set_static_collection(
         &mut self,
         form: FormHandle,
@@ -136,13 +136,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a static-collection component.
+    /// `None` when absent or when the form has another kind.
     #[must_use]
     pub fn static_collection_data(&self, form: FormHandle) -> Option<&StaticCollection> {
         self.static_collections.get(&form)
     }
 
-    /// Sets a worldspace component.
+    /// Requires a `WRLD` form.
     pub fn set_worldspace(&mut self, form: FormHandle, value: Worldspace) -> Result<()> {
         self.require_kind(form, RecordKind::Worldspace)?;
         self.worldspaces.insert(form, value);
@@ -150,13 +150,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a worldspace component.
+    /// `None` when absent.
     #[must_use]
     pub fn worldspace_data(&self, form: FormHandle) -> Option<&Worldspace> {
         self.worldspaces.get(&form)
     }
 
-    /// Sets a landscape texture component.
+    /// Requires an `LTEX` form.
     pub fn set_land_texture(&mut self, form: FormHandle, value: LandTexture) -> Result<()> {
         self.require_kind(form, RecordKind::LandTexture)?;
         self.land_textures.insert(form, value);
@@ -164,13 +164,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a landscape texture component.
+    /// `None` when absent.
     #[must_use]
     pub fn land_texture(&self, form: FormHandle) -> Option<&LandTexture> {
         self.land_textures.get(&form)
     }
 
-    /// Sets a texture set component.
+    /// Requires a `TXST` form.
     pub fn set_texture_set(&mut self, form: FormHandle, value: TextureSet) -> Result<()> {
         self.require_kind(form, RecordKind::TextureSet)?;
         self.texture_sets.insert(form, value);
@@ -178,13 +178,15 @@ impl World {
         Ok(())
     }
 
-    /// Returns a texture set component.
+    /// `None` when absent.
     #[must_use]
     pub fn texture_set(&self, form: FormHandle) -> Option<&TextureSet> {
         self.texture_sets.get(&form)
     }
 
-    /// Adds a cell and returns its handle.
+    /// Fails when the form already has a cell entry.
+    ///
+    /// The form must be a `CELL`; an exterior worldspace must be a `WRLD`.
     pub fn add_cell(
         &mut self,
         form: FormHandle,
@@ -205,7 +207,7 @@ impl World {
         Ok(cell)
     }
 
-    /// Returns one cell.
+    /// `None` for a stale handle.
     #[must_use]
     pub fn cell(&self, cell: CellHandle) -> Option<&Cell> {
         self.cells.get(cell)
@@ -231,13 +233,13 @@ impl World {
         self.add_cell(form, data, worldspace)
     }
 
-    /// Returns the cell for a form header.
+    /// `None` when the form is not a cell or has no cell entry.
     #[must_use]
     pub fn cell_by_form(&self, form: FormHandle) -> Option<CellHandle> {
         self.by_cell_form.get(&form).copied()
     }
 
-    /// Returns the cell with this FormID.
+    /// Looks the form up first, so an unknown FormID returns `None`.
     #[must_use]
     pub fn cell_by_id(&self, id: FormId) -> Option<CellHandle> {
         let form = self.form(id)?;
@@ -245,7 +247,7 @@ impl World {
         self.cell_by_form(form)
     }
 
-    /// Sets a cell's decoded landscape.
+    /// Fails on a stale cell handle.
     pub fn set_landscape(&mut self, cell: CellHandle, value: Landscape) -> Result<()> {
         let target = self.cells.get_mut(cell).ok_or(WorldError::StaleCell)?;
         target.set_landscape(value);
@@ -253,13 +255,13 @@ impl World {
         Ok(())
     }
 
-    /// Returns a cell's decoded landscape.
+    /// `None` for a stale handle or a cell without `LAND`.
     #[must_use]
     pub fn landscape(&self, cell: CellHandle) -> Option<&Landscape> {
         self.cells.get(cell)?.landscape()
     }
 
-    /// Sets a cell's preferred entry pose.
+    /// Fails on a stale cell handle.
     pub fn set_spawn(&mut self, cell: CellHandle, spawn: Spawn) -> Result<()> {
         let target = self.cells.get_mut(cell).ok_or(WorldError::StaleCell)?;
         target.set_spawn(spawn);
@@ -267,7 +269,7 @@ impl World {
         Ok(())
     }
 
-    /// Returns a cell's preferred entry pose.
+    /// `None` when the handle is stale or no marker set a pose.
     #[must_use]
     pub fn spawn(&self, cell: CellHandle) -> Option<Spawn> {
         self.cells.get(cell)?.spawn()
@@ -366,13 +368,13 @@ impl World {
         Ok(reference)
     }
 
-    /// Returns the reference for a form header.
+    /// `None` when the form has no placed reference.
     #[must_use]
     pub fn reference_by_form(&self, form: FormHandle) -> Option<ReferenceHandle> {
         self.by_reference_form.get(&form).copied()
     }
 
-    /// Returns one reference.
+    /// `None` for a stale handle.
     #[must_use]
     pub fn reference(&self, reference: ReferenceHandle) -> Option<&Reference> {
         self.references.get(reference)
@@ -383,7 +385,7 @@ impl World {
         self.references.iter()
     }
 
-    /// Moves a reference to another cell.
+    /// Keeps both cell lists in sync; fails on a stale reference or target.
     pub fn move_reference(&mut self, reference: ReferenceHandle, target: CellHandle) -> Result<()> {
         let current = self
             .references
@@ -444,7 +446,7 @@ impl World {
         Some(value)
     }
 
-    /// Removes a form header and its ID index.
+    /// Also drops the ID index entry so the ID can be reused.
     fn remove_form(&mut self, form: FormHandle) -> Option<Form> {
         let value = self.forms.remove(form)?;
         self.by_form_id.remove(&value.id());
@@ -452,7 +454,7 @@ impl World {
         Some(value)
     }
 
-    /// Requires a cell form and an optional worldspace form.
+    /// Checks the cell kind and, when supplied, the worldspace kind.
     fn require_cell(&self, form: FormHandle, worldspace: Option<FormHandle>) -> Result<()> {
         self.require_kind(form, RecordKind::Cell)?;
 
@@ -463,7 +465,7 @@ impl World {
         Ok(())
     }
 
-    /// Requires a live form of one kind.
+    /// Rejects stale handles and kinds that would not accept the component.
     pub(crate) fn require_kind(&self, form: FormHandle, expected: RecordKind) -> Result<()> {
         let value = self.forms.get(form).ok_or(WorldError::StaleForm)?;
 

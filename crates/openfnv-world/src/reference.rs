@@ -9,23 +9,23 @@ use crate::form::FormHandle;
 /// A handle to one placed reference.
 pub type ReferenceHandle = Handle<Reference>;
 
-/// A runtime placed reference.
+/// A `REFR` instantiated in the world, linked to its cell and base form.
 pub struct Reference {
-    /// The reference's own form header.
+    /// Own header; its ID keys the world's reference index.
     form: FormHandle,
 
-    /// The base form.
+    /// Form this placement instantiates.
     base: FormHandle,
 
-    /// The parent cell.
+    /// Cell whose ordered list currently contains the reference.
     cell: CellHandle,
 
-    /// The decoded reference definition.
+    /// Decoded `REFR` fields, including the transform.
     data: ReferenceData,
 }
 
 impl Reference {
-    /// Builds a reference from its form, base, cell and definition.
+    /// The caller has already checked that `base` matches `data.base`.
     pub(crate) const fn new(
         form: FormHandle,
         base: FormHandle,
@@ -40,41 +40,41 @@ impl Reference {
         }
     }
 
-    /// Returns the reference's form header.
+    /// Own header, distinct from the base it instantiates.
     #[must_use]
     pub const fn form(&self) -> FormHandle {
         self.form
     }
 
-    /// Returns the base form.
+    /// Handle kept equal to the decoded `data.base`.
     #[must_use]
     pub const fn base(&self) -> FormHandle {
         self.base
     }
 
-    /// Returns the parent cell.
+    /// Cell that currently owns the reference in its ordered list.
     #[must_use]
     pub const fn cell(&self) -> CellHandle {
         self.cell
     }
 
-    /// Returns the decoded reference definition.
+    /// Decoded fields, including the transform used by window queries.
     #[must_use]
     pub const fn data(&self) -> &ReferenceData {
         &self.data
     }
 
-    /// Updates the base form.
+    /// Caller must keep it equal to the decoded `data.base`.
     pub(crate) fn set_base(&mut self, base: FormHandle) {
         self.base = base;
     }
 
-    /// Updates the parent cell.
+    /// Does not move the reference between cell lists; see `World::move_reference`.
     pub(crate) fn set_cell(&mut self, cell: CellHandle) {
         self.cell = cell;
     }
 
-    /// Replaces the decoded reference definition.
+    /// Does not re-check the base link against the new data.
     pub(crate) fn set_data(&mut self, data: ReferenceData) {
         self.data = data;
     }

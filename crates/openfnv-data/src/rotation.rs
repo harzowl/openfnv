@@ -6,25 +6,25 @@
 /// The reference transform applies them X, then Y, then Z.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rotation {
-    /// Rotation about X.
+    /// Pitch in radians, about X.
     pub pitch: f32,
 
-    /// Rotation about Y.
+    /// Roll in radians, about Y.
     pub roll: f32,
 
-    /// Rotation about Z.
+    /// Yaw in radians, about Z.
     pub yaw: f32,
 }
 
 impl Rotation {
-    /// The zero rotation.
+    /// No rotation; all three angles are zero.
     pub const ZERO: Self = Self {
         pitch: 0.0,
         roll: 0.0,
         yaw: 0.0,
     };
 
-    /// Builds a rotation from pitch, roll and yaw.
+    /// Takes the angles in file order, all in radians.
     #[must_use]
     pub const fn new(pitch: f32, roll: f32, yaw: f32) -> Self {
         Self { pitch, roll, yaw }
