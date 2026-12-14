@@ -60,3 +60,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
 
       - run: cargo nextest run --workspace --exclude openfnv-app
+
+      - run: cargo test --workspace --doc
