@@ -16,3 +16,4 @@ cargo clippy --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 cargo deny check
 cargo nextest run --workspace --exclude openfnv-app
+cargo test --workspace --doc
