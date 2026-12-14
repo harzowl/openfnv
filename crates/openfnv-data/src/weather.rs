@@ -90,8 +90,11 @@ pub struct Weather {
     /// Number of active cloud layers from `LNAM`; 3 when the field is absent.
     pub cloud_layer_count: u32,
 
-    /// Wind speed byte from the first `DATA` byte, zero when absent.
-    pub wind_speed: u8,
+    /// Raw `DATA` bytes in file order, padded with zero when absent.
+    ///
+    /// The first byte is wind speed, byte 4 is sun glare, byte 3 is the
+    /// weather transition spread, and bytes 11 to 13 are lightning colour.
+    pub weather_data: [u8; 15],
 }
 
 impl Weather {
@@ -119,8 +122,8 @@ impl Weather {
                 PNAM => weather.cloud_colors = cloud_colors(data)?,
                 LNAM => weather.cloud_layer_count = u32_value(signature, data)?,
                 DATA => {
-                    if let Some(&speed) = data.first() {
-                        weather.wind_speed = speed;
+                    if let Ok(bytes) = <[u8; 15]>::try_from(data) {
+                        weather.weather_data = bytes;
                     }
                 }
                 _ => {}

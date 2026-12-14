@@ -52,7 +52,10 @@ fn decodes_weather_colours_and_cloud_layers() {
         weather.cloud_colors[3].values[4].to_array(),
         [31, 32, 33, 0]
     );
-    assert_eq!(weather.wind_speed, 50);
+    assert_eq!(
+        weather.weather_data,
+        [50, 45, 45, 255, 54, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0]
+    );
 }
 
 #[test]
