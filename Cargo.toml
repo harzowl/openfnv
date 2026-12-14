@@ -12,6 +12,7 @@ members = [
   "crates/openfnv-formats-bsa",
   "crates/openfnv-physics",
   "crates/openfnv-render",
+  "crates/openfnv-settings",
   "crates/openfnv-save",
   "crates/openfnv-formats-dds",
   "crates/openfnv-formats-nif",
@@ -40,6 +41,7 @@ quote = "1.0.47"
 syn = { version = "3.0.10", features = ["full", "visit"] }
 rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
 serde = { version = "1", features = ["derive"] }
+strsim = "0.11"
 toml = "0.8"
 tempfile = "3"
 thiserror = "2.0.21"

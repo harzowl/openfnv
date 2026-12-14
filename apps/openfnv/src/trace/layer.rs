@@ -15,7 +15,7 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::Context as LayerContext;
 use tracing_subscriber::registry::LookupSpan;
 
-use crate::config::TraceTargets;
+use openfnv_settings::TraceTargets;
 
 use super::FRAME_NAME;
 use super::writer::TraceWriter;

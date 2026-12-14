@@ -22,11 +22,13 @@ struct Variant {
 pub(crate) fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let name = &input.ident;
     let variants = parse(&input)?;
+    let values = values_const(name, &variants);
     let value_enum = value_enum_impl(name, &variants);
     let display = display_impl(name, &variants);
     let deserialize = deserialize_impl(name, &variants);
 
     Ok(quote! {
+        #values
         #value_enum
         #display
         #deserialize
@@ -68,6 +70,29 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
     }
 
     Ok(variants)
+}
+
+/// Builds the metadata constant used by generated reference pages.
+fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
+    let entries = variants.iter().map(|variant| {
+        let value = &variant.value;
+        let help = &variant.help;
+        quote! {
+            ::openfnv_config::ValueMeta {
+                name: #value,
+                help: #help,
+            }
+        }
+    });
+
+    quote! {
+        impl #name {
+            /// Accepted spellings and their help text.
+            pub const VALUES: &'static [::openfnv_config::ValueMeta] = &[
+                #(#entries),*
+            ];
+        }
+    }
 }
 
 /// Builds the `ValueEnum` implementation.

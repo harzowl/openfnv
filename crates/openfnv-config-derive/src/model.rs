@@ -1,9 +1,13 @@
 //! Parse the settings schema.
 
+mod attrs;
+
+pub(crate) use attrs::docs_for;
+use attrs::{FieldConfig, parse_field_attr};
 use syn::meta::ParseNestedMeta;
 use syn::{
-    Attribute, Data, DeriveInput, Expr, ExprLit, Field as SynField, Fields, GenericArgument, Ident,
-    Lit, LitStr, Meta, PathArguments, Token, Type,
+    Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, LitStr,
+    PathArguments, Type,
 };
 
 /// A parsed settings struct.
@@ -16,6 +20,9 @@ pub(crate) struct Schema {
 
     /// Config file name for root settings.
     pub(crate) file: Option<String>,
+
+    /// Human-readable product name for generated documentation.
+    pub(crate) title: Option<String>,
 
     /// Fields in declaration order.
     pub(crate) fields: Vec<Field>,
@@ -37,21 +44,6 @@ pub(crate) struct Field {
 
     /// Field role.
     pub(crate) kind: FieldKind,
-}
-
-impl Field {
-    /// Returns whether this leaf uses a value enum.
-    pub(crate) fn value_enum(&self) -> bool {
-        matches!(&self.kind, FieldKind::Leaf { value_enum, .. } if *value_enum)
-    }
-
-    /// Returns the bare-switch value, when the flag has one.
-    pub(crate) fn implicit(&self) -> Option<&Expr> {
-        match &self.kind {
-            FieldKind::Leaf { implicit, .. } => implicit.as_deref(),
-            FieldKind::Section { .. } => None,
-        }
-    }
 }
 
 /// Leaf or section.
@@ -81,6 +73,18 @@ pub(crate) enum FieldKind {
 
         /// Default expression.
         default: Box<DefaultValue>,
+
+        /// Whether a dedicated command-line option is generated.
+        cli: bool,
+
+        /// Whether an environment alias is generated.
+        env: bool,
+
+        /// Whether the setting belongs in the TOML file and `--set`.
+        config: bool,
+
+        /// Human-readable default for generated documentation.
+        default_text: Option<String>,
     },
 }
 
@@ -117,6 +121,7 @@ pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
         name,
         prefix: None,
         file: None,
+        title: None,
         fields: Vec::new(),
     };
 
@@ -143,16 +148,26 @@ pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
 /// Parses one root attribute.
 fn parse_root_attr(meta: &ParseNestedMeta<'_>, schema: &mut Schema) -> syn::Result<()> {
     if meta.path.is_ident("prefix") {
-        schema.prefix = Some(meta.value()?.parse::<LitStr>()?.value());
+        schema.prefix = Some(root_value(meta)?);
         return Ok(());
     }
 
     if meta.path.is_ident("file") {
-        schema.file = Some(meta.value()?.parse::<LitStr>()?.value());
+        schema.file = Some(root_value(meta)?);
         return Ok(());
     }
 
-    Err(meta.error("expected prefix or file"))
+    if meta.path.is_ident("title") {
+        schema.title = Some(root_value(meta)?);
+        return Ok(());
+    }
+
+    Err(meta.error("expected prefix, file or title"))
+}
+
+/// Parses a root attribute string.
+fn root_value(meta: &ParseNestedMeta<'_>) -> syn::Result<String> {
+    Ok(meta.value()?.parse::<LitStr>()?.value())
 }
 
 /// Parses one named field.
@@ -165,7 +180,7 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
     let mut config = parse_field_config(&field, &ident)?;
     apply_bootstrap_default(&mut config);
 
-    let short = derive_short(&ident, config.short)?;
+    let short = derive_short(&ident, &config)?;
     let kind = field_kind(&field.ty, &ident, &config)?;
     validate_kind(&field, &config, &kind)?;
 
@@ -180,7 +195,10 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
 
 /// Parses the field's `#[config(...)]` attributes.
 fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfig> {
-    let mut config = FieldConfig::default();
+    let mut config = FieldConfig {
+        config: true,
+        ..FieldConfig::default()
+    };
 
     for attr in &field.attrs {
         if attr.path().is_ident("config") {
@@ -201,7 +219,18 @@ fn apply_bootstrap_default(config: &mut FieldConfig) {
 }
 
 /// Derives and validates the optional short option.
-fn derive_short(ident: &Ident, configured: Option<Option<char>>) -> syn::Result<Option<char>> {
+fn derive_short(ident: &Ident, config: &FieldConfig) -> syn::Result<Option<char>> {
+    if !config.cli {
+        if config.short.is_some() {
+            return Err(syn::Error::new_spanned(
+                ident,
+                "#[config(short)] needs #[config(cli)]",
+            ));
+        }
+
+        return Ok(None);
+    }
+
     if matches!(ident.to_string().as_str(), "config" | "set" | "help") {
         return Err(syn::Error::new_spanned(
             ident,
@@ -209,7 +238,7 @@ fn derive_short(ident: &Ident, configured: Option<Option<char>>) -> syn::Result<
         ));
     }
 
-    let short = configured.map(|explicit| {
+    let short = config.short.map(|explicit| {
         explicit.unwrap_or_else(|| {
             ident
                 .to_string()
@@ -246,18 +275,35 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
         implicit: config.implicit.clone().map(Box::new),
         required: config.required,
         default: Box::new(config.default.clone()),
+        cli: config.cli,
+        env: config.env,
+        config: config.config,
+        default_text: config.default_text.clone(),
     })
 }
 
 /// Validates bootstrap and fallback requirements.
 fn validate_kind(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
-    if !matches!(kind, FieldKind::Leaf { .. }) && config.bootstrap {
+    validate_section(field, config, kind)?;
+    validate_required(field, kind)?;
+    validate_roles(field, config, kind)?;
+    validate_default(field, kind)
+}
+
+/// Rejects bootstrap on a section.
+fn validate_section(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
+    if config.bootstrap && !matches!(kind, FieldKind::Leaf { .. }) {
         return Err(syn::Error::new_spanned(
             field,
             "bootstrap is only valid on a leaf",
         ));
     }
 
+    Ok(())
+}
+
+/// Requires a default or `required` on a non-optional leaf.
+fn validate_required(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     if let FieldKind::Leaf {
         optional: false,
         required: false,
@@ -275,120 +321,59 @@ fn validate_kind(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> sy
     Ok(())
 }
 
-/// Temporary field attributes.
-#[derive(Default)]
-struct FieldConfig {
-    /// Nested settings.
-    section: bool,
-
-    /// Short option.
-    short: Option<Option<char>>,
-
-    /// Bootstrap before the file.
-    bootstrap: bool,
-
-    /// Enum values.
-    value_enum: bool,
-
-    /// Bare-switch value.
-    implicit: Option<Expr>,
-
-    /// Required after merge.
-    required: bool,
-
-    /// Default expression.
-    default: DefaultValue,
-}
-
-/// Parses one field attribute.
-fn parse_field_attr(
-    meta: &ParseNestedMeta<'_>,
-    config: &mut FieldConfig,
-    ident: &Ident,
-) -> syn::Result<()> {
-    if meta.path.is_ident("section") {
-        config.section = true;
-        return Ok(());
-    }
-
-    if meta.path.is_ident("bootstrap") {
-        config.bootstrap = true;
-        return Ok(());
-    }
-
-    if meta.path.is_ident("required") {
-        config.required = true;
-        return Ok(());
-    }
-
-    if meta.path.is_ident("value_enum") {
-        config.value_enum = true;
-        return Ok(());
-    }
-
-    if meta.path.is_ident("short") {
-        config.short = Some(if meta.input.is_empty() || meta.input.peek(Token![,]) {
-            None
-        } else {
-            Some(meta.value()?.parse::<syn::LitChar>()?.value())
-        });
-        return Ok(());
-    }
-
-    if meta.path.is_ident("implicit") {
-        config.implicit = Some(meta.value()?.parse()?);
-        return Ok(());
-    }
-
-    if meta.path.is_ident("default") {
-        config.default = if meta.input.is_empty() || meta.input.peek(Token![,]) {
-            DefaultValue::Default
-        } else {
-            DefaultValue::Expr {
-                value: Box::new(meta.value()?.parse()?),
-            }
-        };
-        return Ok(());
-    }
-
-    Err(meta.error(format!("unknown attribute for field '{ident}'")))
-}
-
-/// Extracts and validates doc comments.
-pub(crate) fn docs_for(attrs: &[Attribute], ident: &Ident, what: &str) -> syn::Result<Vec<String>> {
-    let mut lines = Vec::new();
-
-    for attr in attrs {
-        if attr.path().is_ident("doc")
-            && let Meta::NameValue(value) = &attr.meta
-            && let Expr::Lit(ExprLit {
-                lit: Lit::Str(text),
-                ..
-            }) = &value.value
-        {
-            lines.push(text.value().trim().to_string());
-        }
-    }
-
-    let joined = lines.join(" ");
-    let normalized = joined.trim_end_matches('.').trim().to_lowercase();
-    let field_name = ident.to_string().replace('_', " ").to_lowercase();
-
-    if normalized.is_empty() || normalized == field_name {
+/// Checks the combinations of `no_config`, `cli`, `env`, `implicit` and `bootstrap`.
+fn validate_roles(field: &SynField, config: &FieldConfig, kind: &FieldKind) -> syn::Result<()> {
+    if let FieldKind::Leaf {
+        config: false,
+        cli: false,
+        env: false,
+        ..
+    } = kind
+    {
         return Err(syn::Error::new_spanned(
-            ident,
-            format!("{what} needs a description that explains what it controls"),
+            field,
+            "#[config(no_config)] needs #[config(cli)] or #[config(env)]",
         ));
     }
 
-    if joined.chars().count() < 12 {
+    if let FieldKind::Leaf {
+        cli: false,
+        implicit: Some(_),
+        ..
+    } = kind
+    {
         return Err(syn::Error::new_spanned(
-            ident,
-            format!("{what} description is too short"),
+            field,
+            "#[config(implicit = ...)] needs #[config(cli)]",
         ));
     }
 
-    Ok(lines)
+    if config.bootstrap && matches!(kind, FieldKind::Leaf { cli: false, .. }) {
+        return Err(syn::Error::new_spanned(
+            field,
+            "#[config(bootstrap)] needs #[config(cli)]",
+        ));
+    }
+
+    Ok(())
+}
+
+/// Requires a readable default when a fallback exists.
+fn validate_default(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
+    if let FieldKind::Leaf {
+        default,
+        default_text: None,
+        ..
+    } = kind
+        && !matches!(**default, DefaultValue::None)
+    {
+        return Err(syn::Error::new_spanned(
+            field,
+            "add #[config(default_text = \"...\")] so the generated reference can show the default",
+        ));
+    }
+
+    Ok(())
 }
 
 /// Returns the type name for a section field.

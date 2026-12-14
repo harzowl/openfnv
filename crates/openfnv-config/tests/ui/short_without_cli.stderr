@@ -1,0 +1,5 @@
+error: #[config(short)] needs #[config(cli)]
+ --> tests/ui/short_without_cli.rs:7:5
+  |
+7 |     value: usize,
+  |     ^^^^^

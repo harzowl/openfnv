@@ -1,0 +1,7 @@
+error: add #[config(default_text = "...")] so the generated reference can show the default
+ --> tests/ui/missing_default_text.rs:5:5
+  |
+5 | /     /// Value with an undocumented default.
+6 | |     #[config(default)]
+7 | |     value: usize,
+  | |________________^

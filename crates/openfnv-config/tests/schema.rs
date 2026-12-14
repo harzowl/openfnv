@@ -34,7 +34,7 @@ nope = 1
 "#;
 
 #[derive(Debug, PartialEq, OpenFnvConfig)]
-#[config(prefix = "OPENFNV", file = "openfnv.toml")]
+#[config(prefix = "OPENFNV", file = "openfnv.toml", title = "Test")]
 struct Settings {
     /// Filesystem paths used by OpenFNV.
     #[config(section)]
@@ -43,6 +43,10 @@ struct Settings {
     /// Diagnostic output settings.
     #[config(section)]
     diagnostics: Diagnostics,
+
+    /// Gameplay tuning values.
+    #[config(section)]
+    game: Game,
 }
 
 #[derive(Debug, PartialEq, OpenFnvConfig)]
@@ -50,13 +54,13 @@ struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     ///
     /// Required unless provided by the command line or environment.
-    #[config(short, required)]
+    #[config(cli, env, required)]
     game_data_dir: PathBuf,
 
     /// Directory for logs, saves, traces and the default config file.
     ///
     /// Created on first run. Defaults to the platform data directory.
-    #[config(short, bootstrap)]
+    #[config(cli, env, bootstrap, default_text = "platform data directory")]
     data_dir: PathBuf,
 }
 
@@ -66,13 +70,36 @@ struct Diagnostics {
     ///
     /// `off` disables tracing, `all` records every OpenFNV span, and `cpu`,
     /// `gpu` and `frame` select one group. A bare --trace means all.
-    #[config(value_enum, implicit = TraceTargets::All, default)]
+    #[config(cli, env, value_enum, implicit = TraceTargets::All, default, default_text = "off")]
     trace: TraceTargets,
 
     /// File to write the trace report to.
     ///
     /// Defaults to a timestamped file under <data-dir>/traces.
+    #[config(cli, env)]
     trace_out: Option<PathBuf>,
+}
+
+#[derive(Debug, PartialEq, OpenFnvConfig)]
+struct Game {
+    /// Maximum number of queued scene builds.
+    ///
+    /// This is a config-only setting: TOML and `--set` only.
+    #[config(default = 4, default_text = "4")]
+    scene_build_budget: usize,
+
+    /// Runtime-only queue limit.
+    ///
+    /// This field is not part of TOML or `--set`; it must use its flag.
+    #[config(no_config, cli, default = 1, default_text = "1")]
+    runtime_budget: usize,
+
+    /// Environment-only queue limit.
+    ///
+    /// This field has no dedicated flag but still accepts the generated
+    /// environment alias and `--set`.
+    #[config(env, default = 2, default_text = "2")]
+    env_only_budget: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, openfnv_config::OpenFnvValueEnum)]
@@ -138,6 +165,8 @@ fn help_shows_descriptions_and_values() {
     assert!(help.contains("--trace-out"), "{help}");
     assert!(help.contains("--config"), "{help}");
     assert!(help.contains("--set"), "{help}");
+    assert!(!help.contains("scene-build-budget"), "{help}");
+    assert!(!help.contains("env-only-budget"), "{help}");
 }
 
 #[test]
@@ -178,6 +207,120 @@ fn set_overrides_environment_style_and_file() {
     assert_eq!(settings.paths.game_data_dir, PathBuf::from("/file-game"));
     assert_eq!(settings.paths.data_dir, PathBuf::from("/file-data"));
     assert_eq!(settings.diagnostics.trace, TraceTargets::Cpu);
+}
+
+#[test]
+#[serial]
+fn generated_reference_includes_config_only_fields() {
+    let markdown = Settings::markdown();
+
+    assert!(
+        markdown.contains("### `game.scene_build_budget`"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("--set game.scene_build_budget=<VALUE>"),
+        "{markdown}"
+    );
+    assert!(!markdown.contains('|'), "{markdown}");
+}
+
+#[test]
+#[serial]
+fn config_only_field_is_reachable_through_set() {
+    let (_dir, path) = config(GAME);
+
+    let settings = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--set",
+        "game.scene_build_budget=8",
+    ])
+    .expect("config-only setting");
+
+    assert_eq!(settings.game.scene_build_budget, 8);
+}
+
+#[test]
+#[serial]
+fn no_config_field_rejects_set_and_uses_its_flag() {
+    let (_dir, path) = config(GAME);
+    let error = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--game-data-dir",
+        "/game",
+        "--set",
+        "game.runtime_budget=2",
+    ])
+    .expect_err("set must not reach a no_config field");
+
+    assert!(error.to_string().contains("game.runtime_budget"), "{error}");
+
+    let settings = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--game-data-dir",
+        "/game",
+        "--runtime-budget",
+        "2",
+    ])
+    .expect("flag");
+
+    assert_eq!(settings.game.runtime_budget, 2);
+}
+
+#[test]
+#[serial]
+fn env_only_field_reads_the_generated_alias() {
+    let (_dir, path) = config(GAME);
+
+    temp_env::with_var("OPENFNV_ENV_ONLY_BUDGET", Some("7"), || {
+        let settings = load(&["openfnv", "--config", &path, "--game-data-dir", "/game"])
+            .expect("environment-only setting");
+
+        assert_eq!(settings.game.env_only_budget, 7);
+    });
+}
+
+#[test]
+#[serial]
+fn dedicated_option_and_set_conflict() {
+    let (_dir, path) = config(GAME);
+
+    let error = load(&[
+        "openfnv",
+        "--config",
+        &path,
+        "--game-data-dir",
+        "/cli-game",
+        "--set",
+        "paths.game_data_dir=/set-game",
+    ])
+    .expect_err("conflicting sources");
+
+    assert!(error.to_string().contains("duplicates"), "{error}");
+}
+
+#[test]
+#[serial]
+fn unknown_set_suggests_the_closest_path() {
+    let error = load(&[
+        "openfnv",
+        "--set",
+        "paths.data_dr=/y",
+        "--game-data-dir",
+        "/game",
+    ])
+    .expect_err("unknown setting");
+
+    assert!(
+        error.to_string().contains("did you mean 'paths.data_dir'"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -256,6 +399,25 @@ fn unknown_file_key_is_an_error() {
     let error = load(&["openfnv", "--config", &path]).expect_err("unknown key");
 
     assert!(error.to_string().contains("nope"), "{error}");
+}
+
+#[test]
+#[serial]
+fn unknown_file_key_suggests_the_closest_path() {
+    let (_dir, path) = config(
+        r#"
+[paths]
+game_data_dir = "/game"
+data_dr = "/wrong"
+"#,
+    );
+
+    let error = load(&["openfnv", "--config", &path]).expect_err("unknown key");
+
+    assert!(
+        error.to_string().contains("did you mean 'paths.data_dir'"),
+        "{error}"
+    );
 }
 
 #[test]
