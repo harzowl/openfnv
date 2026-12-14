@@ -10,6 +10,9 @@ repository.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
   "2d_bevy_render",
   "bevy_pbr",
+  "bevy_ui",
+  "bevy_ui_render",
+  "default_font",
   "bevy_winit",
   "bevy_window",
   "default_app",

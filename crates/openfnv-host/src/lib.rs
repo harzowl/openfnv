@@ -5,6 +5,7 @@
 //! The host owns the window, input and schedules. The session owns the fixed
 //! step, so a headless test and the app run the same order.
 
+mod debug;
 mod input;
 mod plugin;
 

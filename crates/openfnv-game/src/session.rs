@@ -29,6 +29,10 @@ const ACTIVATE_RANGE: f32 = 160.0;
 /// Downward acceleration in world units per second squared.
 const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
 
+/// Temporary fly speed in world units per second.
+// TODO(#239): remove with the retail console.
+const FLY_SPEED: f32 = 600.0;
+
 /// Input for one host frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Input {
@@ -46,6 +50,14 @@ pub struct Input {
 
     /// Use request.
     pub activate: bool,
+
+    /// Fly-mode toggle request.
+    // TODO(#239): remove with the retail console.
+    pub toggle_fly: bool,
+
+    /// Vertical fly axis, positive up.
+    // TODO(#239): remove with the retail console.
+    pub vertical: f32,
 }
 
 /// A cell and player pose.
@@ -83,6 +95,10 @@ pub struct Session {
 
     /// Fixed-step clock.
     clock: PhysicsClock,
+
+    /// Temporary free-flight mode.
+    // TODO(#239): remove with the retail console.
+    flying: bool,
 
     /// Player rotation.
     rotation: Rotation,
@@ -145,6 +161,7 @@ impl Session {
             cell_id,
             worldspace,
             clock: PhysicsClock::new(),
+            flying: false,
             rotation: spawn.transform.rotation,
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
@@ -156,6 +173,18 @@ impl Session {
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
         self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
+
+        if input.toggle_fly {
+            self.flying = !self.flying;
+        }
+
+        if self.flying {
+            self.fly(input, delta);
+            self.update_cell();
+
+            return;
+        }
+
         self.jump_requested |= input.jump;
 
         let plan = self.clock.advance(delta);
@@ -333,6 +362,47 @@ impl Session {
             transform: Transform::new(Vector3::from_array(position), self.rotation),
             eye_height: self.character.eye_height(),
         })
+    }
+
+    /// Returns whether the temporary fly mode is active.
+    #[must_use]
+    pub const fn is_flying(&self) -> bool {
+        self.flying
+    }
+
+    /// Moves the capsule freely along the view direction.
+    fn fly(&mut self, input: Input, delta: f32) {
+        let Some(position) = self.physics.character_position(&self.character) else {
+            return;
+        };
+        let (yaw_sine, yaw_cosine) = self.rotation.yaw.sin_cos();
+        let (pitch_sine, pitch_cosine) = self.rotation.pitch.sin_cos();
+        let forward = [
+            -yaw_sine * pitch_cosine,
+            yaw_cosine * pitch_cosine,
+            pitch_sine,
+        ];
+        let right = [yaw_cosine, yaw_sine, 0.0];
+        let mut wish = [
+            forward[0] * input.forward + right[0] * input.right,
+            forward[1] * input.forward + right[1] * input.right,
+            forward[2] * input.forward + input.vertical,
+        ];
+        let length = (wish[0] * wish[0] + wish[1] * wish[1] + wish[2] * wish[2]).sqrt();
+
+        if length > f32::EPSILON {
+            wish = wish.map(|value| value / length * FLY_SPEED * delta);
+        } else {
+            wish = [0.0; 3];
+        }
+
+        let target = [
+            position[0] + wish[0],
+            position[1] + wish[1],
+            position[2] + wish[2],
+        ];
+        self.physics.teleport_character(&mut self.character, target);
+        self.jump_requested = false;
     }
 
     /// Returns the current game hour in `0..24`.
