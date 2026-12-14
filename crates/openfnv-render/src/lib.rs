@@ -18,6 +18,7 @@ mod scene_worker;
 mod session;
 mod settings;
 mod sky;
+mod sky_color;
 mod sky_dome;
 mod state;
 mod sun;
