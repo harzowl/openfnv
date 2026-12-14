@@ -42,4 +42,12 @@ impl GameSetting {
 
         Some(f32::from_le_bytes(bytes))
     }
+
+    /// Returns the stored value when the payload is a four-byte integer.
+    #[must_use]
+    pub fn int(&self) -> Option<i32> {
+        let bytes: [u8; 4] = self.data.as_slice().try_into().ok()?;
+
+        Some(i32::from_le_bytes(bytes))
+    }
 }
