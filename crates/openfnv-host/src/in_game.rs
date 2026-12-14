@@ -274,6 +274,7 @@ mod tests {
             long: None,
             short: None,
             env: None,
+            ini_field: None,
             docs: "",
             required: false,
             default: None,

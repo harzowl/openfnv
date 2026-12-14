@@ -55,6 +55,9 @@ pub(crate) struct Field {
     /// Slider value format for this leaf.
     pub(crate) format: Option<UiFormat>,
 
+    /// Original game setting name for generated documentation.
+    pub(crate) ini_field: Option<String>,
+
     /// Section or leaf, chosen by `#[config(section)]`.
     pub(crate) kind: FieldKind,
 }
@@ -196,6 +199,13 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
     let kind = field_kind(&field.ty, &ident, &config)?;
     validate_kind(&field, &kind)?;
 
+    if matches!(kind, FieldKind::Section { .. }) && config.ini_field.is_some() {
+        return Err(syn::Error::new_spanned(
+            field,
+            "sections cannot set ini_field; put it on a leaf setting",
+        ));
+    }
+
     let range = validate_ui(&field, &config)?;
 
     Ok(Field {
@@ -206,6 +216,7 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
         ui: config.ui,
         range,
         format: config.format,
+        ini_field: config.ini_field,
         kind,
     })
 }

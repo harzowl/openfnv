@@ -39,6 +39,9 @@ pub(crate) struct FieldConfig {
     /// Human-readable default for documentation.
     pub(crate) default_text: Option<String>,
 
+    /// Original game setting name for generated documentation.
+    pub(crate) ini_field: Option<String>,
+
     /// In-game page link on a section or placement override on a leaf.
     pub(crate) in_game: Option<InGameAttr>,
 
@@ -112,6 +115,14 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
         };
     } else if meta.path.is_ident("default_text") {
         config.default_text = Some(meta.value()?.parse::<LitStr>()?.value());
+    } else if meta.path.is_ident("ini_field") {
+        let value = meta.value()?.parse::<LitStr>()?.value();
+
+        if value.trim().is_empty() {
+            return Err(meta.error("ini_field needs the original setting name"));
+        }
+
+        config.ini_field = Some(value);
     } else if meta.path.is_ident("in_game") {
         config.in_game = Some(parse_in_game(meta)?);
     } else if meta.path.is_ident("ui") {
