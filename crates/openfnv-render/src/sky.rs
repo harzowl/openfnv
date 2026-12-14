@@ -1,8 +1,9 @@
 //! Weather-derived sky colours and the gradient pass.
 
-use openfnv_data::{CellLighting, Climate, Weather, WeatherColor, WeatherColors};
+use openfnv_data::{Climate, Weather, WeatherColor, WeatherColors};
 use openfnv_world::{CellHandle, World};
 
+use crate::interior::InteriorFog;
 use crate::sun::{SunLook, Timing};
 
 /// Extra colour-extension time before sunrise and after sunset, in hours.
@@ -13,10 +14,6 @@ const NOON: f32 = 12.0;
 
 /// Latest hour the sunset blend may reach.
 const LAST_HOUR: f32 = 23.99;
-
-/// Scale for cell lighting until point lights and emissive surfaces land.
-// TODO(#217): replace with the real interior light path.
-const INTERIOR_LIGHT_SCALE: f32 = 4.0;
 
 /// Sunrise palette slot.
 const SUNRISE: usize = 0;
@@ -120,6 +117,9 @@ pub(crate) struct SkyLook {
     /// Whether the cell is interior and should hide the sky dome.
     pub interior: bool,
 
+    /// Interior distance fog from `XCLL`, absent outdoors.
+    pub fog: Option<InteriorFog>,
+
     /// Directional light, sun billboard and climate texture inputs.
     pub sun_look: SunLook,
 }
@@ -138,6 +138,7 @@ impl SkyLook {
             sky: Sky::neutral(),
             clouds: std::array::from_fn(|_| CloudLayer::default()),
             interior: false,
+            fog: None,
             sun_look: SunLook::neutral(),
         }
     }
@@ -147,11 +148,14 @@ impl SkyLook {
     pub(crate) fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
         let cell = world.cell(cell)?;
         let Some(worldspace) = cell.worldspace() else {
+            let lighting = cell.lighting();
+
             return Some(Self {
-                sky: Sky::interior(cell.lighting()),
+                sky: Sky::interior(lighting),
                 clouds: std::array::from_fn(|_| CloudLayer::default()),
                 interior: true,
-                sun_look: SunLook::interior(cell.lighting()),
+                fog: Some(InteriorFog::from_lighting(lighting)),
+                sun_look: SunLook::interior(lighting),
             });
         };
         let climate = world.worldspace_data(worldspace)?.climate?;
@@ -176,6 +180,7 @@ impl SkyLook {
             },
             clouds,
             interior: false,
+            fog: None,
             sun_look,
         })
     }
@@ -220,35 +225,6 @@ impl Sky {
             fog: linear(0.55, 0.68, 0.82),
             ambient: [0.25; 3],
             sunlight: [0.75; 3],
-        }
-    }
-
-    /// Returns the interior sky from the cell lighting.
-    ///
-    /// Without cell lighting the fog turns black while ambient and sunlight
-    /// keep their neutral values.
-    #[must_use]
-    pub fn interior(lighting: Option<CellLighting>) -> Self {
-        let Some(lighting) = lighting else {
-            return Self {
-                upper: [0.0; 3],
-                horizon: [0.0; 3],
-                lower: [0.0; 3],
-                fog: [0.0; 3],
-                ambient: [0.25; 3],
-                sunlight: [0.75; 3],
-            };
-        };
-        let fog = color(lighting.fog);
-        let scale = |value: [f32; 3]| value.map(|channel| channel * INTERIOR_LIGHT_SCALE);
-
-        Self {
-            upper: fog,
-            horizon: fog,
-            lower: fog,
-            fog,
-            ambient: scale(color(lighting.ambient)),
-            sunlight: scale(color(lighting.directional)),
         }
     }
 
@@ -321,7 +297,7 @@ fn blend(colors: WeatherColors, first: usize, second: usize, weight: f32) -> [f3
 }
 
 /// Converts a weather colour into linear RGB.
-fn color(value: WeatherColor) -> [f32; 3] {
+pub(crate) fn color(value: WeatherColor) -> [f32; 3] {
     let [red, green, blue, _] = value.to_array();
 
     linear(
