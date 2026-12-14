@@ -26,6 +26,9 @@ pub enum RecordKind {
     /// `GLOB`; a named scalar that other records can reference.
     Global,
 
+    /// `GMST`; engine defaults and named game settings.
+    GameSetting,
+
     /// `WRLD`; the space that exterior cells belong to.
     Worldspace,
 
@@ -60,6 +63,7 @@ impl RecordKind {
             CLMT => Some(Self::Climate),
             REGN => Some(Self::Region),
             GLOB => Some(Self::Global),
+            GMST => Some(Self::GameSetting),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -81,6 +85,7 @@ impl RecordKind {
             Self::Climate => Some(CLMT),
             Self::Region => Some(REGN),
             Self::Global => Some(GLOB),
+            Self::GameSetting => Some(GMST),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
@@ -118,6 +123,9 @@ const REGN: Signature = Signature::new(*b"REGN");
 
 /// The game-global record signature.
 const GLOB: Signature = Signature::new(*b"GLOB");
+
+/// The game-setting record signature.
+const GMST: Signature = Signature::new(*b"GMST");
 
 /// Signature used to match `CELL` records.
 const CELL: Signature = Signature::new(*b"CELL");
