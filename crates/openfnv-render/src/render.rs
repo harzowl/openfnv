@@ -32,6 +32,13 @@ const INTERIOR_AMBIENT_BRIGHTNESS: f32 = 1_200.0;
 /// Directional light illuminance in Bevy's physical units.
 const SUN_ILLUMINANCE: f32 = 12_000.0;
 
+/// Ambient fill for exterior faces turned away from the sun, as a share of
+/// the sun.
+///
+/// The original keeps static world geometry out of dynamic sun shadows and
+/// lights it with an unshadowed ambient pass plus the directional pass.
+const UNLIT_FILL_SHARE: f32 = 0.25;
+
 /// The game archives, inserted by the app.
 #[derive(Resource)]
 pub struct GameAssets {
@@ -164,15 +171,20 @@ fn update_weather(
 
     clear.0 = linear_color(sky.fog);
     ambient.color = linear_color(sky.ambient);
-    ambient.brightness = if interior {
-        INTERIOR_AMBIENT_BRIGHTNESS
-    } else {
-        AMBIENT_BRIGHTNESS
-    };
+    ambient.brightness = ambient_brightness(interior);
 
     if let Ok(mut sun) = sun.single_mut() {
         sun.color = linear_color(sky.sunlight);
         sun.illuminance = SUN_ILLUMINANCE;
+    }
+}
+
+/// Returns the ambient light brightness for an exterior or interior cell.
+pub(crate) fn ambient_brightness(interior: bool) -> f32 {
+    if interior {
+        INTERIOR_AMBIENT_BRIGHTNESS
+    } else {
+        AMBIENT_BRIGHTNESS + SUN_ILLUMINANCE * UNLIT_FILL_SHARE
     }
 }
 

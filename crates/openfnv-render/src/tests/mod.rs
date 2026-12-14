@@ -249,3 +249,17 @@ fn terrain_triangles_face_up() {
 fn a_landscape_without_heights_has_no_meshes() {
     assert!(crate::terrain_meshes(&openfnv_data::Landscape::default(), 0, 0).is_empty());
 }
+
+#[test]
+fn exterior_ambient_fills_faces_turned_away_from_the_sun() {
+    let exterior = crate::render::ambient_brightness(false);
+    let interior = crate::render::ambient_brightness(true);
+
+    assert!(exterior > interior);
+    assert!((exterior - (250.0 + 12_000.0 * 0.25)).abs() < 0.01);
+}
+
+#[test]
+fn interior_ambient_keeps_its_own_brightness() {
+    assert_eq!(crate::render::ambient_brightness(true), 1_200.0);
+}
