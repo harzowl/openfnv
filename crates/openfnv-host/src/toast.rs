@@ -3,16 +3,13 @@
 
 use bevy::prelude::*;
 
-use crate::debug::DEBUG_BORDER;
+use crate::debug::OVERLAY_BACKGROUND;
 
 /// How long one toast stays visible, in seconds.
 const TOAST_LIFETIME: f32 = 3.0;
 
 /// Width of the top-right toast column in logical pixels.
 const TOAST_COLUMN_WIDTH: f32 = 320.0;
-
-/// Background colour of a toast panel.
-const TOAST_BACKGROUND: Color = Color::srgba(0.07, 0.08, 0.1, 0.92);
 
 /// Pending messages waiting for the toast UI to spawn them.
 #[derive(Resource, Default)]
@@ -74,12 +71,9 @@ pub(crate) fn update(
             .spawn((
                 Node {
                     padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                    border: UiRect::all(Val::Px(1.0)),
-                    border_radius: BorderRadius::all(Val::Px(4.0)),
                     ..Node::default()
                 },
-                BackgroundColor(TOAST_BACKGROUND),
-                BorderColor::all(DEBUG_BORDER),
+                BackgroundColor(OVERLAY_BACKGROUND),
                 ToastLifetime {
                     remaining: TOAST_LIFETIME,
                 },

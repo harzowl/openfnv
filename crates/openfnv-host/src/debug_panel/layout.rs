@@ -4,12 +4,15 @@
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::debug::{DEBUG_BORDER, DEBUG_RADIUS, DebugTab};
+use crate::debug::{DebugTab, OVERLAY_BACKGROUND};
 
-use super::{
-    DebugPanelRoot, FlyButton, FlyButtonText, ResetSpeedButton, SpeedSliderFill, SpeedSliderThumb,
-    SpeedSliderTrack, SpeedValueText, TabButton, TabPage, VsyncButton, VsyncButtonText,
-};
+use super::SpeedSliderFill;
+use super::SpeedSliderTrack;
+use super::SpeedValueText;
+use super::TabButton;
+use super::TabPage;
+use super::{FlyButton, FlyButtonText, ResetSpeedButton};
+use super::{VsyncButton, VsyncButtonText};
 
 /// Width of the centred debug panel in logical pixels.
 const PANEL_WIDTH: f32 = 420.0;
@@ -17,26 +20,20 @@ const PANEL_WIDTH: f32 = 420.0;
 /// Minimum height of the debug panel in logical pixels.
 const MIN_PANEL_HEIGHT: f32 = 600.0;
 
-/// Height of the speed slider track in logical pixels.
+/// Height of a slider track in logical pixels.
 const SLIDER_HEIGHT: f32 = 18.0;
 
-/// Width of the slider thumb in logical pixels.
-const THUMB_WIDTH: f32 = 14.0;
-
-/// Panel background colour.
-const PANEL_BACKGROUND: Color = Color::srgba(0.07, 0.08, 0.1, 0.94);
-
 /// Background colour of the active tab and enabled controls.
-pub(crate) const ACTIVE_BACKGROUND: Color = Color::srgb(0.22, 0.4, 0.68);
+pub(crate) const ACTIVE_BACKGROUND: Color = Color::srgb(0.6, 0.45, 0.15);
 
 /// Background colour of an inactive button.
-pub(crate) const BUTTON_BACKGROUND: Color = Color::srgb(0.16, 0.18, 0.22);
+pub(crate) const BUTTON_BACKGROUND: Color = Color::srgba(0.2, 0.2, 0.2, 0.9);
 
-/// Background colour of the slider track.
-const TRACK_BACKGROUND: Color = Color::srgb(0.12, 0.13, 0.16);
+/// Background colour of a slider track.
+const TRACK_BACKGROUND: Color = Color::srgba(0.15, 0.15, 0.15, 0.9);
 
-/// Foreground colour of the slider fill and thumb.
-const ACCENT: Color = Color::srgb(0.42, 0.68, 0.98);
+/// Foreground colour of slider fills.
+const ACCENT: Color = Color::srgb(0.9, 0.7, 0.2);
 
 /// Spawns the hidden F4 panel.
 pub(crate) fn setup(mut commands: Commands) {
@@ -54,7 +51,7 @@ pub(crate) fn setup(mut commands: Commands) {
                 ..Node::default()
             },
             Visibility::Hidden,
-            DebugPanelRoot,
+            super::DebugPanelRoot,
         ))
         .with_children(|root| {
             root.spawn((
@@ -65,12 +62,9 @@ pub(crate) fn setup(mut commands: Commands) {
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(12.0),
                     padding: UiRect::all(Val::Px(14.0)),
-                    border: UiRect::all(Val::Px(1.0)),
-                    border_radius: BorderRadius::all(Val::Px(8.0)),
                     ..Node::default()
                 },
-                BackgroundColor(PANEL_BACKGROUND),
-                BorderColor::all(DEBUG_BORDER),
+                BackgroundColor(OVERLAY_BACKGROUND),
             ))
             .with_children(|panel| {
                 spawn_tab_bar(panel);
@@ -105,21 +99,12 @@ fn spawn_scroll_area(parent: &mut ChildSpawnerCommands<'_>) {
 /// Builds the category tab bar at the top of the panel.
 fn spawn_tab_bar(parent: &mut ChildSpawnerCommands<'_>) {
     parent
-        .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                column_gap: Val::Px(6.0),
-                padding: UiRect::bottom(Val::Px(6.0)),
-                border: UiRect::bottom(Val::Px(1.0)),
-                ..Node::default()
-            },
-            BorderColor {
-                top: Color::NONE,
-                right: Color::NONE,
-                bottom: DEBUG_BORDER,
-                left: Color::NONE,
-            },
-        ))
+        .spawn((Node {
+            flex_direction: FlexDirection::Row,
+            column_gap: Val::Px(6.0),
+            padding: UiRect::bottom(Val::Px(6.0)),
+            ..Node::default()
+        },))
         .with_children(|tabs| {
             spawn_tab(tabs, DebugTab::Debug, "Debug", ACTIVE_BACKGROUND);
             spawn_tab(tabs, DebugTab::Display, "Display", BUTTON_BACKGROUND);
@@ -132,7 +117,6 @@ fn spawn_tab(parent: &mut ChildSpawnerCommands<'_>, tab: DebugTab, label: &str, 
         .spawn((
             Node {
                 padding: UiRect::axes(Val::Px(12.0), Val::Px(4.0)),
-                border_radius: DEBUG_RADIUS,
                 ..Node::default()
             },
             RelativeCursorPosition::default(),
@@ -216,52 +200,46 @@ fn spawn_speed_row(parent: &mut ChildSpawnerCommands<'_>) {
             ..Node::default()
         })
         .with_children(|row| {
-            spawn_speed_slider(row);
+            spawn_slider(
+                row,
+                Node {
+                    flex_grow: 1.0,
+                    height: Val::Px(SLIDER_HEIGHT),
+                    ..Node::default()
+                },
+                SpeedSliderTrack,
+                SpeedSliderFill,
+            );
             spawn_reset_speed_button(row);
         });
 }
 
-/// Builds the draggable speed slider track and its visual children.
-fn spawn_speed_slider(parent: &mut ChildSpawnerCommands<'_>) {
+/// Builds one draggable slider track and its fill child.
+fn spawn_slider<T: Component, F: Component>(
+    parent: &mut ChildSpawnerCommands<'_>,
+    node: Node,
+    track_marker: T,
+    fill_marker: F,
+) {
     parent
         .spawn((
-            Node {
-                flex_grow: 1.0,
-                height: Val::Px(SLIDER_HEIGHT),
-                border_radius: DEBUG_RADIUS,
-                ..Node::default()
-            },
+            node,
             BackgroundColor(TRACK_BACKGROUND),
             RelativeCursorPosition::default(),
-            SpeedSliderTrack,
+            track_marker,
         ))
         .with_children(|track| {
             track.spawn((
                 Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(0.0),
-                    top: Val::Px(4.0),
-                    height: Val::Px(SLIDER_HEIGHT - 8.0),
+                    height: Val::Percent(100.0),
                     width: Val::Percent(0.0),
-                    border_radius: BorderRadius::all(Val::Px(2.0)),
-                    ..Node::default()
-                },
-                BackgroundColor(ACCENT),
-                SpeedSliderFill,
-            ));
-            track.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Percent(0.0),
                     top: Val::Px(0.0),
-                    width: Val::Px(THUMB_WIDTH),
-                    height: Val::Px(SLIDER_HEIGHT),
-                    margin: UiRect::left(Val::Px(-THUMB_WIDTH / 2.0)),
-                    border_radius: BorderRadius::all(Val::Px(3.0)),
+                    left: Val::Px(0.0),
+                    position_type: PositionType::Absolute,
                     ..Node::default()
                 },
                 BackgroundColor(ACCENT),
-                SpeedSliderThumb,
+                fill_marker,
             ));
         });
 }
@@ -276,13 +254,10 @@ fn spawn_reset_speed_button(parent: &mut ChildSpawnerCommands<'_>) {
                 padding: UiRect::horizontal(Val::Px(8.0)),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: DEBUG_RADIUS,
                 ..Node::default()
             },
             RelativeCursorPosition::default(),
             BackgroundColor(BUTTON_BACKGROUND),
-            BorderColor::all(DEBUG_BORDER),
             ResetSpeedButton,
         ))
         .with_children(|button| {
@@ -319,12 +294,9 @@ fn spawn_toggle_button<T: Component, L: Component>(
             Node {
                 width: Val::Percent(100.0),
                 padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)),
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: DEBUG_RADIUS,
                 ..Node::default()
             },
             BackgroundColor(BUTTON_BACKGROUND),
-            BorderColor::all(DEBUG_BORDER),
             RelativeCursorPosition::default(),
             marker,
         ))
