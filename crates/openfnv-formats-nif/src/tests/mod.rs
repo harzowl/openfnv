@@ -270,15 +270,19 @@ fn multi_nif(types: &[&[u8]], indices: &[u16], bodies: &[&[u8]], root: u32) -> V
     bytes
 }
 
+fn shader_prefix(body: &mut Vec<u8>, environment_scale: f32) {
+    object_prefix(body);
+    push_u16(body, 1);
+    push_u32(body, 1);
+    push_u32(body, 0x100);
+    push_u32(body, 0x0001_8200);
+    push_f32(body, environment_scale);
+}
+
 fn shader_body() -> Vec<u8> {
     let mut body = Vec::new();
 
-    object_prefix(&mut body);
-    push_u16(&mut body, 1);
-    push_u32(&mut body, 1);
-    push_u32(&mut body, 0x100);
-    push_u32(&mut body, 0x0001_8200);
-    push_f32(&mut body, 1.0);
+    shader_prefix(&mut body, 1.0);
     push_u32(&mut body, 3);
     push_u32(&mut body, u32::MAX);
     push_f32(&mut body, 0.0);
