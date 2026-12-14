@@ -101,8 +101,7 @@ pub struct Diagnostics {
         env,
         value_enum,
         implicit = TraceTargets::All,
-        default,
-        default_text = "off"
+        default = TraceTargets::Off
     )]
     pub trace: TraceTargets,
 
@@ -124,14 +123,7 @@ pub struct Debug {
     ///
     /// The slider covers 50 to 1000; the default matches the player
     /// controller's normal ground speed.
-    #[config(
-        default = 308.0,
-        default_text = "308",
-        ui = "slider",
-        min = 50.0,
-        max = 1000.0,
-        step = 0.5
-    )]
+    #[config(default = 308.0, ui = "slider", min = 50.0, max = 1000.0, step = 0.5)]
     pub move_speed: f32,
 
     /// Game hour displayed and edited by the time slider.
@@ -140,7 +132,6 @@ pub struct Debug {
     /// so the slider follows time of day.
     #[config(
         default = 10.0,
-        default_text = "10",
         ui = "slider",
         min = 0.0,
         max = 24.0,
@@ -150,7 +141,7 @@ pub struct Debug {
     pub game_hour: f32,
 
     /// Whether debug flight is enabled for the player.
-    #[config(default = false, default_text = "false", ui = "toggle")]
+    #[config(default = false, ui = "toggle")]
     pub flying: bool,
 }
 
@@ -167,12 +158,7 @@ pub struct Display {
     /// [display]
     /// vsync = true
     /// ```
-    #[config(
-        default = true,
-        default_text = "true",
-        ui = "toggle",
-        ini_field = "iPresentInterval"
-    )]
+    #[config(default = true, ui = "toggle", ini_field = "iPresentInterval")]
     pub vsync: bool,
 }
 
@@ -191,8 +177,7 @@ pub struct Graphics {
     /// ```
     #[config(
         value_enum,
-        default,
-        default_text = "off",
+        default = Antialiasing::Off,
         ui = "options",
         ini_field = "iMultiSample"
     )]
