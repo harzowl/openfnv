@@ -264,7 +264,7 @@ impl Loader {
                 world.set_texture_set(form, data)?;
             }
             RecordKind::Reference => {}
-            RecordKind::Other => {}
+            RecordKind::GameSetting | RecordKind::Other => {}
         }
 
         Ok(())

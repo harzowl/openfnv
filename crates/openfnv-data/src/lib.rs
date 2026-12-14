@@ -12,6 +12,7 @@ mod landscape;
 mod records;
 mod region;
 mod rotation;
+mod settings;
 mod signature;
 mod textures;
 mod transform;
@@ -32,6 +33,7 @@ pub use records::{
 };
 pub use region::{Region, RegionPoint, RegionShape};
 pub use rotation::Rotation;
+pub use settings::GameSetting;
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};
 pub use transform::Transform;

@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::fields;
-use crate::{Climate, ClimateWeather, Global, Weather};
+use crate::{Climate, ClimateWeather, GameSetting, Global, Weather};
 
 #[test]
 fn decodes_weather_colours_and_cloud_layers() {
@@ -113,4 +113,16 @@ fn decodes_a_game_global() {
 
     assert_eq!(global.editor_id.as_deref(), Some("VNig"));
     assert_eq!(global.value, 0.0);
+}
+
+#[test]
+fn decodes_a_game_setting_float() {
+    let setting = GameSetting::decode(fields([
+        (b"EDID", b"fSunXExtreme\0"),
+        (b"DATA", &800.0f32.to_le_bytes()),
+    ]))
+    .expect("game setting");
+
+    assert_eq!(setting.editor_id.as_deref(), Some("fSunXExtreme"));
+    assert_eq!(setting.float(), Some(800.0));
 }
