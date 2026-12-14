@@ -15,6 +15,7 @@ mod scene_stream;
 mod scene_worker;
 mod session;
 mod sky;
+mod sky_dome;
 mod state;
 mod terrain;
 mod transform;

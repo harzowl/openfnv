@@ -385,7 +385,7 @@ fn add_model(
 }
 
 /// Loads one NIF scene from the mesh archive.
-fn load_scene(assets: &AssetSource, model: &str) -> Option<Scene> {
+pub(crate) fn load_scene(assets: &AssetSource, model: &str) -> Option<Scene> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
     nif.build_scene().ok()
