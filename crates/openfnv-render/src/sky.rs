@@ -144,11 +144,28 @@ impl SkyLook {
     }
 
     /// Resolves the full sky look for a game hour from the cell weather.
+    ///
+    /// Uses the cell's entry-spawn position to pick a region weather override.
     #[must_use]
     pub(crate) fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
-        let cell = world.cell(cell)?;
-        let Some(worldspace) = cell.worldspace() else {
-            let lighting = cell.lighting();
+        let position = world
+            .entry_spawn(cell)
+            .map(|spawn| [spawn.transform.position.x, spawn.transform.position.y]);
+
+        Self::for_cell_at(world, cell, position, hour)
+    }
+
+    /// Resolves the sky look for a world position and game hour.
+    #[must_use]
+    pub(crate) fn for_cell_at(
+        world: &World,
+        cell: CellHandle,
+        position: Option<[f32; 2]>,
+        hour: f32,
+    ) -> Option<Self> {
+        let cell_data = world.cell(cell)?;
+        let Some(worldspace) = cell_data.worldspace() else {
+            let lighting = cell_data.lighting();
 
             return Some(Self {
                 sky: Sky::interior(lighting),
@@ -161,7 +178,10 @@ impl SkyLook {
         let climate = world.worldspace_data(worldspace)?.climate?;
         let climate_form = world.form(climate)?;
         let climate_data = world.climate_data(climate_form)?;
-        let weather = world.active_weather(climate_form)?;
+        let weather = match position {
+            Some([x, y]) => world.weather_at(climate_form, worldspace, x, y)?,
+            None => world.active_weather(climate_form)?,
+        };
         let timing = Timing::from_climate(climate_data);
         let (first, second, weight) = timing.blend(hour);
         let clouds =
