@@ -23,6 +23,18 @@ impl Session {
         self.character.set_move_speed(move_speed);
     }
 
+    /// Returns whether world geometry blocks the line from the eye toward the sun.
+    #[must_use]
+    pub fn sun_occluded(&self, direction: [f32; 3]) -> bool {
+        let Some(pose) = self.pose() else {
+            return false;
+        };
+        let position = pose.transform.position;
+        let eye = [position.x, position.y, position.z + pose.eye_height];
+
+        self.physics.ray_intersects(eye, direction, &self.character)
+    }
+
     /// Replaces the physics world with one prepared for `cell_id`.
     ///
     /// The character keeps its centre and loses its velocity. The host builds
