@@ -20,6 +20,7 @@ mod scene;
 mod scene_data;
 mod shape;
 mod sky;
+mod texturing;
 
 #[cfg(test)]
 mod tests;
@@ -35,3 +36,4 @@ pub use scene::Node;
 pub use scene_data::{Material, Mesh, Scene};
 pub use shape::Shape;
 pub use sky::SkyShader;
+pub use texturing::{NoLightingProperty, SourceTexture, TexturingProperty};

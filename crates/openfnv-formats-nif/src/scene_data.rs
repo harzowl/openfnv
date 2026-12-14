@@ -8,6 +8,7 @@ use crate::prelude::*;
 use crate::properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 use crate::scene::is_node;
 use crate::shape::is_shape;
+use crate::texturing::{NoLightingProperty, TexturingProperty};
 
 /// The maximum node nesting a scene build follows.
 const MAX_DEPTH: usize = 64;
@@ -60,6 +61,9 @@ pub struct Material {
 
     /// Sky shader property for atmosphere, cloud and star models.
     pub sky: Option<crate::sky::SkyShader>,
+
+    /// Legacy no-lighting shader property, when present.
+    pub no_lighting: Option<NoLightingProperty>,
 }
 
 /// A flattened NIF scene.
@@ -205,6 +209,8 @@ impl Nif {
 
     /// Applies a property list to a material.
     fn apply_properties(&self, properties: &[u32], material: &mut Material) -> Result<()> {
+        let mut legacy = None;
+
         for index in properties {
             let block = *self
                 .blocks()
@@ -212,18 +218,22 @@ impl Nif {
                 .ok_or(NifError::InvalidReference { index: *index })?;
 
             if let Some(shader) = self.parse_shader(block)? {
-                material.textures = match shader.texture_set {
-                    Some(texture_set) => {
-                        let texture_block = *self
-                            .blocks()
-                            .get(texture_set as usize)
-                            .ok_or(NifError::InvalidReference { index: texture_set })?;
-
-                        self.parse_texture_set(texture_block)?
-                    }
-                    None => None,
-                };
+                material.textures = self.shader_textures(&shader)?;
                 material.shader = Some(shader);
+            }
+
+            if let Some(value) = self.parse_no_lighting_property(block)? {
+                if let Some(texture) = &value.texture {
+                    material.textures = Some(TextureSet {
+                        paths: vec![texture.clone()],
+                    });
+                }
+
+                material.no_lighting = Some(value);
+            }
+
+            if let Some(value) = self.parse_texturing_property(block)? {
+                legacy = Some(value);
             }
 
             if let Some(value) = self.parse_material_property(block)? {
@@ -239,7 +249,36 @@ impl Nif {
             }
         }
 
+        if let Some(legacy) = legacy {
+            apply_legacy_textures(material, legacy);
+        }
+
         Ok(())
+    }
+
+    /// Resolves the texture set referenced by a lighting shader.
+    fn shader_textures(&self, shader: &Shader) -> Result<Option<TextureSet>> {
+        let Some(texture_set) = shader.texture_set else {
+            return Ok(None);
+        };
+        let texture_block = *self
+            .blocks()
+            .get(texture_set as usize)
+            .ok_or(NifError::InvalidReference { index: texture_set })?;
+
+        self.parse_texture_set(texture_block)
+    }
+}
+
+/// Uses legacy texturing when no shader texture supplied a base or normal map.
+fn apply_legacy_textures(material: &mut Material, legacy: TexturingProperty) {
+    let has_shader_texture = material
+        .textures
+        .as_ref()
+        .is_some_and(|set| set.paths.iter().take(2).any(|path| !path.is_empty()));
+
+    if !has_shader_texture {
+        material.textures = Some(legacy.into_texture_set());
     }
 }
 
