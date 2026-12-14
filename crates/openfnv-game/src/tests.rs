@@ -186,6 +186,18 @@ fn sets_the_game_hour_with_day_wrap() {
 }
 
 #[test]
+fn advances_days_when_the_clock_wraps() {
+    let (world, id) = world();
+    let mut session = Session::new(world, id, 2).expect("session");
+
+    session.set_game_hour(23.99);
+    session.step(Input::default(), 2.0);
+
+    assert_eq!(session.days_passed(), 1);
+    assert!(session.game_hour() < 0.5);
+}
+
+#[test]
 fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
