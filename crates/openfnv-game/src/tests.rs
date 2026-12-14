@@ -14,7 +14,7 @@ use openfnv_data::{
     Worldspace,
 };
 use openfnv_formats_esm::Signature;
-use openfnv_world::World;
+use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::{DEFAULT_GAME_HOUR, Input, LOOK_LIMIT, Session, SessionError};
 
@@ -51,6 +51,33 @@ fn world() -> (World, FormId) {
     (world, id)
 }
 
+fn add_landscape_cell(
+    world: &mut World,
+    raw: u32,
+    grid: CellGrid,
+    worldspace: Option<FormHandle>,
+) -> CellHandle {
+    let form = world
+        .add_form(FormId::from_raw(raw), RecordKind::Cell, 0)
+        .expect("cell form");
+    let cell = world
+        .add_cell(
+            form,
+            CellData {
+                named: Named::default(),
+                grid: Some(grid),
+                lighting: None,
+            },
+            worldspace,
+        )
+        .expect("cell");
+    world
+        .set_landscape(cell, flat_landscape())
+        .expect("landscape");
+
+    cell
+}
+
 fn streaming_world() -> (World, FormId, FormId) {
     let mut world = World::new();
     let space_form = world
@@ -67,22 +94,7 @@ fn streaming_world() -> (World, FormId, FormId) {
         .expect("worldspace");
 
     for (raw, x) in [(0x900, -18), (0x901, -17)] {
-        let id = FormId::from_raw(raw);
-        let form = world.add_form(id, RecordKind::Cell, 0).expect("cell form");
-        let cell = world
-            .add_cell(
-                form,
-                CellData {
-                    named: Named::default(),
-                    grid: Some(CellGrid { x, y: 0 }),
-                    lighting: None,
-                },
-                Some(space_form),
-            )
-            .expect("cell");
-        world
-            .set_landscape(cell, flat_landscape())
-            .expect("landscape");
+        add_landscape_cell(&mut world, raw, CellGrid { x, y: 0 }, Some(space_form));
     }
 
     (world, FormId::from_raw(0x900), FormId::from_raw(0x901))
@@ -96,14 +108,14 @@ fn settle(session: &mut Session) {
 
 fn session_with_directory() -> (Session, tempfile::TempDir) {
     let (world, id) = world();
-    let session = Session::new(world, id).expect("session");
+    let session = Session::new(world, id, 2).expect("session");
 
     (session, tempfile::tempdir().expect("temp dir"))
 }
 
 fn settled_session() -> Session {
     let (world, id) = world();
-    let mut session = Session::new(world, id).expect("session");
+    let mut session = Session::new(world, id, 2).expect("session");
 
     settle(&mut session);
 
@@ -149,7 +161,7 @@ fn wrapped_yaw(session: &Session) -> f32 {
 #[test]
 fn starts_at_ten_and_advances_time() {
     let (world, id) = world();
-    let mut session = Session::new(world, id).expect("session");
+    let mut session = Session::new(world, id, 2).expect("session");
 
     assert!((session.game_hour() - DEFAULT_GAME_HOUR).abs() < 1e-6);
 
@@ -161,7 +173,7 @@ fn starts_at_ten_and_advances_time() {
 #[test]
 fn sets_the_game_hour_with_day_wrap() {
     let (world, id) = world();
-    let mut session = Session::new(world, id).expect("session");
+    let mut session = Session::new(world, id, 2).expect("session");
 
     session.set_game_hour(18.5);
 
@@ -318,7 +330,7 @@ fn a_session_needs_a_cell() {
     let (world, _) = world();
 
     assert!(matches!(
-        Session::new(world, FormId::from_raw(0x901)),
+        Session::new(world, FormId::from_raw(0x901), 2),
         Err(SessionError::MissingCell { .. })
     ));
 }
@@ -354,7 +366,7 @@ fn runs_on_goodsprings_when_available() {
     openfnv_loader::Loader::load_set(&plugins, &mut world).expect("build world");
 
     let cell = FormId::from_raw(0x000d_aebb);
-    let mut session = Session::new(world, cell).expect("Goodsprings session");
+    let mut session = Session::new(world, cell, 2).expect("Goodsprings session");
 
     settle(&mut session);
 
@@ -374,7 +386,7 @@ fn runs_on_goodsprings_when_available() {
 #[test]
 fn follows_the_cell_under_the_player() {
     let (world, start, next) = streaming_world();
-    let mut session = Session::new(world, start).expect("session");
+    let mut session = Session::new(world, start, 2).expect("session");
     let directory = tempfile::tempdir().expect("temp dir");
     let path = directory.path().join("state.sav");
 

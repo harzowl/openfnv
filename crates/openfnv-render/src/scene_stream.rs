@@ -107,15 +107,16 @@ fn start_worker(
 }
 
 /// Requests the cell window under the player.
-fn request_scene(host: Option<Res<SessionHost>>, service: Option<ResMut<SceneService>>) {
-    let (Some(host), Some(mut service)) = (host, service) else {
-        return;
-    };
-    let Some(cell) = host.pose().map(|pose| pose.cell) else {
-        return;
-    };
-
-    service.request(cell);
+fn request_scene(
+    host: Option<Res<SessionHost>>,
+    settings: Option<Res<RenderSettings>>,
+    service: Option<ResMut<SceneService>>,
+) {
+    if let (Some(host), Some(settings), Some(mut service)) = (host, settings, service)
+        && let Some(cell) = host.pose().map(|pose| pose.cell)
+    {
+        service.request(cell, settings.cell_radius());
+    }
 }
 
 /// Starts a prepared scene when its request is still current.

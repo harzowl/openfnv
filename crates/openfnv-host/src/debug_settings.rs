@@ -31,6 +31,10 @@ pub(crate) fn apply(settings: Option<Res<RenderSettings>>, host: Option<ResMut<S
     if (session.game_hour() - debug.game_hour).abs() > 1.0e-4 {
         session.set_game_hour(debug.game_hour);
     }
+
+    if session.cell_radius() != settings.cell_radius() {
+        session.set_cell_radius(settings.cell_radius());
+    }
 }
 
 /// Writes the session clock back into debug settings without flagging a change.

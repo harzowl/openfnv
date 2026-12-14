@@ -22,4 +22,4 @@ pub use cell::{Cell, CellHandle, Spawn};
 pub use error::{Result, WorldError};
 pub use form::{Form, FormHandle};
 pub use reference::{Reference, ReferenceHandle};
-pub use world::{DEFAULT_CELL_RADIUS, World};
+pub use world::World;

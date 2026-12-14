@@ -7,7 +7,7 @@ use openfnv_core::FormId;
 use openfnv_data::RecordKind;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::{Material, Nif, Scene};
-use openfnv_world::{DEFAULT_CELL_RADIUS, ReferenceHandle, World};
+use openfnv_world::{ReferenceHandle, World};
 
 use crate::{
     RenderMaterial, Vertex, multiply, place_scene_with_transform, placement_transform,
@@ -69,14 +69,15 @@ pub struct WorldScene {
 impl WorldScene {
     /// Builds a cell scene from the runtime world and the game archives.
     ///
-    /// Covers the [`DEFAULT_CELL_RADIUS`] window around `cell`. Returns `None`
-    /// when the cell FormID is not in the world.
+    /// Covers cells within `radius` of `cell`. Returns `None` when the cell
+    /// FormID is not in the world.
     #[must_use]
     pub fn build(
         world: &World,
         cell: FormId,
         assets: &AssetSource,
         scenes: &mut SceneCache,
+        radius: i32,
     ) -> Option<Self> {
         let span = tracing::trace_span!(
             "build_world_scene",
@@ -87,7 +88,7 @@ impl WorldScene {
         );
         let _enter = span.enter();
         let cell_handle = world.cell_by_id(cell)?;
-        let cells = world.cells_around(cell_handle, DEFAULT_CELL_RADIUS);
+        let cells = world.cells_around(cell_handle, radius);
         let mut scene = Self::default();
 
         for handle in &cells {
@@ -127,7 +128,7 @@ impl WorldScene {
         }
 
         let outside_cells: Vec<_> = world
-            .references_in_window(cell_handle, DEFAULT_CELL_RADIUS)
+            .references_in_window(cell_handle, radius)
             .into_iter()
             .filter(|handle| !in_cells.contains(handle))
             .collect();

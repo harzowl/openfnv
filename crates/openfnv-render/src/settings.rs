@@ -35,6 +35,12 @@ impl RenderSettings {
         &mut self.settings
     }
 
+    /// Returns the exterior cell radius derived from `graphics.grids_to_load`.
+    #[must_use]
+    pub fn cell_radius(&self) -> i32 {
+        self.settings.graphics.cell_radius()
+    }
+
     /// Reads a linked setting value by section and field key.
     #[must_use]
     pub fn in_game_value(&self, section: &str, field: &str) -> Option<InGameValue> {
