@@ -23,6 +23,13 @@ fn flags(raw: u32) -> RecordFlags {
     RecordFlags::from_raw(raw)
 }
 
+#[test]
+fn reads_the_reference_initial_disabled_flag() {
+    assert!(flags(0x0000_0800).is_initially_disabled());
+    assert!(!flags(0).is_initially_disabled());
+    assert!(!flags(0x0000_0400).is_initially_disabled());
+}
+
 fn form(raw: u32) -> FormId {
     FormId::from_raw(raw)
 }
