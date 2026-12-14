@@ -5,6 +5,7 @@ use std::sync::Arc;
 use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
+use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
@@ -12,6 +13,7 @@ use openfnv_data::Rotation;
 
 use crate::SessionHost;
 use crate::celestial::update_sun_billboards;
+use crate::interior::InteriorFog;
 use crate::scene_assets::to_bevy;
 use crate::sky::{Sky, SkyLook};
 use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
@@ -109,6 +111,7 @@ fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSet
         settings.msaa(),
         Tonemapping::None,
         DebandDither::Disabled,
+        exterior_fog(),
         Transform::IDENTITY,
         PlayerCamera,
     ));
@@ -161,12 +164,13 @@ fn update_camera(
     }
 }
 
-/// Updates the clear colour and lights from the active weather.
+/// Updates the clear colour, distance fog and lights from the active cell.
 fn update_weather(
     host: Option<Res<SessionHost>>,
     mut clear: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
     mut sun: Query<(&mut DirectionalLight, &mut Transform)>,
+    mut distance_fog: Query<&mut DistanceFog, With<PlayerCamera>>,
 ) {
     let Some(host) = host else {
         return;
@@ -190,11 +194,50 @@ fn update_weather(
     ambient.color = linear_color(sky.ambient);
     ambient.brightness = ambient_brightness(interior);
 
+    if let Ok(mut fog) = distance_fog.single_mut() {
+        apply_distance_fog(&mut fog, look.as_ref().and_then(|look| look.fog));
+    }
+
     if let Ok((mut light, mut transform)) = sun.single_mut() {
         light.color = linear_color(sky.sunlight);
         light.illuminance = SUN_ILLUMINANCE;
         *transform = crate::sun::sun_transform(sun_direction);
     }
+}
+
+/// Returns the disabled distance fog used by exterior views.
+pub(crate) fn exterior_fog() -> DistanceFog {
+    DistanceFog {
+        color: Color::NONE,
+        falloff: FogFalloff::Linear {
+            start: 0.0,
+            end: 1.0,
+        },
+        directional_light_color: Color::NONE,
+        directional_light_exponent: 1.0,
+    }
+}
+
+/// Writes one cell's interior fog into the camera fog uniform.
+///
+/// Bevy's distance fog cannot apply the `XCLL` falloff exponent, so its
+/// colour alpha stays clear and [`WorldMaterial`] applies the retail fog
+/// formula from the same uniform. A non-clear directional-light alpha marks
+/// interior fog active for that shader.
+pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<InteriorFog>) {
+    let Some(value) = interior else {
+        *fog = exterior_fog();
+
+        return;
+    };
+
+    fog.color = Color::linear_rgba(value.color[0], value.color[1], value.color[2], 0.0);
+    fog.falloff = FogFalloff::Linear {
+        start: value.near,
+        end: value.far,
+    };
+    fog.directional_light_color = Color::linear_rgba(0.0, 0.0, 0.0, 1.0);
+    fog.directional_light_exponent = value.power;
 }
 
 /// Returns the ambient light brightness for an exterior or interior cell.

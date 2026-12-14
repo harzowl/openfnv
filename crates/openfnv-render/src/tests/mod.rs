@@ -396,3 +396,31 @@ fn exterior_ambient_fills_faces_turned_away_from_the_sun() {
 fn interior_ambient_keeps_its_own_brightness() {
     assert_eq!(crate::render::ambient_brightness(true), 1_200.0);
 }
+
+#[test]
+fn distance_fog_follows_interior_lighting() {
+    use bevy::pbr::FogFalloff;
+
+    let lighting = crate::interior::saloon_lighting();
+    let interior = crate::interior::InteriorFog::from_lighting(Some(lighting));
+    let mut fog = crate::render::exterior_fog();
+
+    crate::render::apply_distance_fog(&mut fog, Some(interior));
+
+    match fog.falloff {
+        FogFalloff::Linear { start, end } => {
+            assert_eq!((start, end), (64.0, 3750.0));
+        }
+        _ => panic!("interior fog is not linear"),
+    }
+
+    assert_eq!(fog.directional_light_exponent, 1.25);
+    assert_eq!(fog.color.to_linear().alpha, 0.0);
+    assert!(fog.color.to_linear().blue > fog.color.to_linear().red);
+    assert_eq!(fog.directional_light_color.to_linear().alpha, 1.0);
+
+    crate::render::apply_distance_fog(&mut fog, None);
+
+    assert_eq!(fog.color, bevy::color::Color::NONE);
+    assert_eq!(fog.directional_light_color, bevy::color::Color::NONE);
+}

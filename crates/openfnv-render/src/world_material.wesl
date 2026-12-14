@@ -13,6 +13,7 @@ import bevy_pbr::render::{
         main_pass_post_lighting_processing,
     },
     forward_io::VertexOutput,
+    mesh_view_bindings as view_bindings,
     pbr_fragment::pbr_input_from_standard_material,
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
 };
@@ -70,6 +71,8 @@ fn fragment(
     } else {
         color = pbr_input.material.base_color;
     }
+@if(DISTANCE_FOG)
+    color = apply_interior_fog(color, pbr_input.world_position.xyz);
     color = main_pass_post_lighting_processing(pbr_input, color);
 
 @if(WORLD_COVERAGE)
@@ -78,6 +81,26 @@ fn fragment(
     let mask = 0xffffffffu;
 
     return WorldFragmentOutput(color, mask);
+}
+
+@if(DISTANCE_FOG)
+/// Applies the retail `XCLL` fog formula when the interior flag is set.
+///
+/// The camera fog uniform carries the fog colour, near and far distance and
+/// the falloff exponent; its base-colour alpha stays clear so Bevy's built-in
+/// linear fog is a no-op.
+fn apply_interior_fog(color: vec4<f32>, world_position: vec3<f32>) -> vec4<f32> {
+    let fog = view_bindings::fog;
+    if (fog.directional_light_color.a <= 0.0) {
+        return color;
+    }
+    let distance = length(world_position - view_bindings::view.world_position.xyz);
+    let span = max(fog.be.y - fog.be.x, 1e-4);
+    let amount = pow(
+        clamp((distance - fog.be.x) / span, 0.0, 1.0),
+        max(fog.directional_light_exponent, 0.0),
+    );
+    return vec4<f32>(mix(color.rgb, fog.base_color.rgb, amount), color.a);
 }
 
 @if(WORLD_ALPHA_TEST)
