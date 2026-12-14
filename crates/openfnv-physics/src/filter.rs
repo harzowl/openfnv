@@ -6,7 +6,7 @@ const LAYER_MASK: u32 = 0x007f;
 /// The body-part mask, five bits at bit 8.
 const PART_MASK: u32 = 0x1f00;
 
-/// The body-part shift.
+/// Bit position of the body-part field in the collision filter.
 const PART_SHIFT: u32 = 8;
 
 /// The group mask, the high sixteen bits.
@@ -15,16 +15,16 @@ const GROUP_MASK: u32 = 0xffff_0000;
 /// The group filter table index mask.
 const TABLE_MASK: u32 = 0x1f;
 
-/// The sub-part comparison mask.
+/// Mask for the five-bit sub-part field.
 const SUB_PART_MASK: u32 = 0x03e0;
 
-/// The sub-part shift.
+/// Bit position of the sub-part field.
 const SUB_PART_SHIFT: u32 = 5;
 
 /// The number of layer-table rows.
 const LAYER_COUNT: usize = 32;
 
-/// One packed collision filter word.
+/// One packed Havok collision filter word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CollisionFilter {
     /// The stored word.
@@ -38,7 +38,7 @@ impl CollisionFilter {
         Self { raw }
     }
 
-    /// Returns the raw word.
+    /// Returns the original packed word for round-tripping Havok data.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw
@@ -92,6 +92,9 @@ impl GroupFilter {
     }
 
     /// Returns whether two raw filter words collide.
+    ///
+    /// Words in the same group use the sub-part rule; every other pair indexes
+    /// the table by the low five bits.
     #[must_use]
     pub fn collides_raw(&self, first: u32, second: u32) -> bool {
         if (first ^ second) & GROUP_MASK == 0 && first & GROUP_MASK != 0 {
@@ -112,7 +115,7 @@ impl GroupFilter {
         self.table[row] & (1 << column) != 0
     }
 
-    /// Disables collisions between two table layers.
+    /// Disables collisions between two table layers in both directions.
     pub fn disable_pair(&mut self, first: u8, second: u8) {
         let first = usize::from(first) & (LAYER_COUNT - 1);
         let second = usize::from(second) & (LAYER_COUNT - 1);

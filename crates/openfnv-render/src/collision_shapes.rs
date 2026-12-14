@@ -9,20 +9,20 @@ use crate::transform::multiply;
 /// Game units per Havok unit for collision dimensions and local offsets.
 const HAVOK_SCALE: f32 = 7.0;
 
-/// One collision shape in NIF space.
+/// One collision shape in NIF space, after the Havok scale.
 pub(crate) enum LocalShape {
-    /// Convex hull vertices.
+    /// A hull that Rapier builds as a convex shape.
     Hull {
-        /// Hull vertices.
+        /// Points of the hull in NIF space.
         vertices: Vec<[f32; 3]>,
     },
 
-    /// Mesh vertices and triangles.
+    /// A mesh that Rapier builds as a triangle mesh.
     Mesh {
-        /// Mesh vertices.
+        /// Points of the mesh in NIF space.
         vertices: Vec<[f32; 3]>,
 
-        /// Triangle indices.
+        /// Triangle indices into `vertices`.
         indices: Vec<[u32; 3]>,
     },
 }
@@ -30,7 +30,7 @@ pub(crate) enum LocalShape {
 /// Local body transform and shape, cached per model.
 pub(crate) type LocalColliders = Vec<([[f32; 4]; 4], LocalShape)>;
 
-/// Applies a matrix to every vertex.
+/// Applies a matrix to every vertex, returning a new list.
 pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) -> Vec<[f32; 3]> {
     vertices
         .iter()
@@ -39,6 +39,8 @@ pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) 
 }
 
 /// Loads the collision shapes of one model in NIF space.
+///
+/// Boxes, spheres and capsules become sampled convex hulls.
 pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
@@ -98,7 +100,7 @@ fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// Builds a body-local offset matrix.
+/// Builds a body-local matrix from a quaternion and a translation in Havok units.
 fn body_offset_matrix(offset: BodyOffset) -> [[f32; 4]; 4] {
     let [x, y, z, w] = offset.rotation;
     let xx = x * x;
@@ -150,7 +152,7 @@ fn box_hull(half_extents: [f32; 3]) -> Vec<[f32; 3]> {
     vertices
 }
 
-/// Builds a sampled sphere hull.
+/// Builds a sphere approximation from six axis points and eight diagonal points.
 fn sphere_hull(radius: f32) -> Vec<[f32; 3]> {
     let diagonal = radius / 3.0f32.sqrt();
     let mut vertices = vec![
@@ -173,7 +175,7 @@ fn sphere_hull(radius: f32) -> Vec<[f32; 3]> {
     vertices
 }
 
-/// Builds a sampled capsule hull.
+/// Builds a capsule approximation with a ring at each endpoint and an apex beyond each.
 fn capsule_hull(first: [f32; 3], second: [f32; 3], radius: f32) -> Vec<[f32; 3]> {
     let axis = normalize([
         second[0] - first[0],

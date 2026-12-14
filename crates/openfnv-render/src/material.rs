@@ -6,18 +6,18 @@ use crate::state::{
     AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,
 };
 
-/// Flattened render state for one mesh.
+/// One NIF material's state and texture paths, flattened for the pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderMaterial {
-    /// Pipeline state.
+    /// Final pipeline state after the NIF flags and defaults are applied.
     pub state: RenderState,
 
-    /// Texture paths in slot order.
+    /// Texture paths in slot order; empty slots stay in place.
     pub textures: Vec<String>,
 }
 
 impl RenderMaterial {
-    /// Builds render state from a NIF material.
+    /// Applies the NIF shader, alpha, depth and stencil flags, filling in defaults.
     #[must_use]
     pub fn from_nif(material: &Material) -> Self {
         let shader = match &material.shader {

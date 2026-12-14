@@ -37,7 +37,7 @@ pub struct CharacterConfig {
     /// required upward speed is `sqrt(2 * 800 * 64)`.
     pub jump_speed: f32,
 
-    /// Downward acceleration.
+    /// Downward acceleration in game units per second squared; expected negative.
     pub gravity: f32,
 }
 
@@ -64,14 +64,17 @@ impl Default for CharacterConfig {
 }
 
 /// A kinematic character capsule.
+///
+/// Holds the Rapier body and its move-and-slide controller; move it through
+/// [`PhysicsWorld`] so the body and the cached state stay in step.
 pub struct Character {
-    /// Body handle.
+    /// Rapier body owned by this controller.
     body: RigidBodyHandle,
 
-    /// Collider handle.
+    /// Capsule collider attached to `body`.
     collider: ColliderHandle,
 
-    /// The query shape.
+    /// Capsule dimensions reused for movement and collider builds.
     shape: Capsule,
 
     /// Move-and-slide controller.

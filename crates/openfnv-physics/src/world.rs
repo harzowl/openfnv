@@ -10,7 +10,7 @@ pub struct BodyHandle {
 }
 
 impl BodyHandle {
-    /// Returns the internal index.
+    /// Returns the creation-order index used to look the Rapier body back up.
     #[must_use]
     pub const fn index(self) -> usize {
         self.index
@@ -25,37 +25,37 @@ pub struct PhysicsWorld {
     /// Gravity vector in game coordinates.
     gravity: Vector,
 
-    /// Integration parameters.
+    /// Rapier integration parameters advanced each fixed step.
     integration: IntegrationParameters,
 
-    /// The physics pipeline.
+    /// Rapier pipeline stepped after integration.
     pipeline: PhysicsPipeline,
 
     /// Island manager.
     islands: IslandManager,
 
-    /// Broad phase.
+    /// Rapier BVH-accelerated broad phase.
     pub(crate) broad_phase: BroadPhaseBvh,
 
-    /// Narrow phase.
+    /// Rapier narrow-phase results for the current step.
     pub(crate) narrow_phase: NarrowPhase,
 
-    /// Rigid bodies.
+    /// Rapier rigid bodies keyed by handle.
     pub(crate) bodies: RigidBodySet,
 
-    /// Colliders.
+    /// Rapier colliders attached to bodies.
     pub(crate) colliders: ColliderSet,
 
-    /// Impulse joints.
+    /// Passed to the pipeline each step; empty until constraints are added.
     impulse_joints: ImpulseJointSet,
 
-    /// Multibody joints.
+    /// Multibody joint storage passed to the pipeline each step.
     multibody_joints: MultibodyJointSet,
 
-    /// Soft bodies.
+    /// Rapier soft bodies, when the scene creates any.
     soft_bodies: SoftBodySet,
 
-    /// CCD solver.
+    /// Rapier continuous-collision solver.
     ccd: CCDSolver,
 
     /// Rapier handles in creation order.
@@ -83,12 +83,14 @@ impl PhysicsWorld {
         }
     }
 
-    /// Adds a fixed box.
+    /// Adds a fixed box that the solver never moves.
     pub fn add_static_box(&mut self, position: [f32; 3], half_extents: [f32; 3]) -> BodyHandle {
         self.add_box(position, half_extents, None)
     }
 
-    /// Adds a dynamic box with a density.
+    /// Adds a dynamic box that the solver moves.
+    ///
+    /// `density` only selects a dynamic body; it is not yet applied to the collider.
     pub fn add_dynamic_box(
         &mut self,
         position: [f32; 3],
@@ -98,7 +100,7 @@ impl PhysicsWorld {
         self.add_box(position, half_extents, Some(density))
     }
 
-    /// Adds one box body.
+    /// Builds a fixed or dynamic body from the density option and records its handle.
     fn add_box(
         &mut self,
         position: [f32; 3],
@@ -148,7 +150,7 @@ impl PhysicsWorld {
         Some(self.add_fixed_shape(shape))
     }
 
-    /// Returns one body's translation.
+    /// Returns one body's translation in game coordinates, or `None` for a stale handle.
     #[must_use]
     pub fn body_position(&self, handle: BodyHandle) -> Option<[f32; 3]> {
         let body = self.handles.get(handle.index)?;
@@ -170,13 +172,13 @@ impl PhysicsWorld {
         BodyHandle { index }
     }
 
-    /// Returns the number of bodies.
+    /// Returns the number of bodies ever added; bodies are never removed.
     #[must_use]
     pub fn body_count(&self) -> usize {
         self.handles.len()
     }
 
-    /// Advances the world by one fixed step.
+    /// Advances the world by one fixed step of `quantum` seconds.
     pub fn step(&mut self, quantum: f32) {
         self.integration.dt = quantum;
         self.pipeline.step(

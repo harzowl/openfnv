@@ -9,7 +9,7 @@ const MAX_STEPS: u32 = 3;
 /// The quick-sim step cap.
 const QUICK_SIM_STEPS: u32 = 1;
 
-/// The default nominal step.
+/// 60 Hz nominal step before the time scale is applied.
 const DEFAULT_STEP_BASE: f32 = 1.0 / 60.0;
 
 /// The result of one clock advance.
@@ -28,7 +28,7 @@ pub struct PhysicsClock {
     /// Unconsumed elapsed time.
     accumulator: f32,
 
-    /// Global time scale.
+    /// Multiplier applied to the nominal step before clamping.
     time_scale: f32,
 
     /// Nominal step before the time scale.
@@ -56,7 +56,7 @@ impl PhysicsClock {
         }
     }
 
-    /// Sets the global time scale.
+    /// Sets the global time scale, which stretches the step quantum.
     pub fn set_time_scale(&mut self, time_scale: f32) {
         self.time_scale = time_scale;
     }
@@ -66,7 +66,7 @@ impl PhysicsClock {
         self.step_base = step_base;
     }
 
-    /// Enables or disables quick-sim.
+    /// Enables or disables quick-sim, which caps a frame at one step.
     pub fn set_quick_sim(&mut self, quick_sim: bool) {
         self.quick_sim = quick_sim;
     }
@@ -78,6 +78,19 @@ impl PhysicsClock {
     }
 
     /// Adds elapsed time and returns the steps to run.
+    ///
+    /// Non-finite or negative deltas are ignored, and the accumulator is
+    /// clamped to 166.67 ms.
+    ///
+    /// ```
+    /// # use openfnv_physics::PhysicsClock;
+    /// let mut clock = PhysicsClock::new();
+    /// let plan = clock.advance(1.0 / 30.0);
+    ///
+    /// for _ in 0..plan.steps {
+    ///     // Step the world by `plan.quantum` seconds.
+    /// }
+    /// ```
     pub fn advance(&mut self, delta: f32) -> StepPlan {
         if delta.is_finite() && delta > 0.0 {
             self.accumulator = (self.accumulator + delta).min(MAX_ACCUMULATED_SECONDS);

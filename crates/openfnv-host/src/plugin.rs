@@ -11,7 +11,7 @@ use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::log::warn;
 use bevy::prelude::*;
 
-/// Adds the session resources and systems.
+/// Runs the session in Bevy's `Update` schedule and starts the collision worker.
 pub struct OpenFnvSessionPlugin;
 
 impl Plugin for OpenFnvSessionPlugin {
@@ -69,7 +69,7 @@ fn debug_save(keys: Res<ButtonInput<KeyCode>>, mut host: ResMut<SessionHost>) {
     }
 }
 
-/// Advances the session by the frame delta.
+/// Advances the session by the frame delta, then clears the frame's jump flag.
 fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
     let SessionHost { session, input, .. } = &mut *host;
     let Some(session) = session.as_mut() else {

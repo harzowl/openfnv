@@ -47,7 +47,7 @@ pub struct Input {
     /// Right axis, positive is right.
     pub right: f32,
 
-    /// Jump request.
+    /// Set by input and consumed by the next fixed step.
     pub jump: bool,
 
     /// Look delta in radians for this frame.
@@ -72,7 +72,7 @@ pub struct Input {
 /// A cell and player pose.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pose {
-    /// The cell FormID.
+    /// Cell holding the capsule; used for streaming and saves.
     pub cell: FormId,
 
     /// Capsule centre and rotation.
@@ -87,16 +87,16 @@ pub struct Session {
     /// Runtime world, shared with the scene builder.
     world: std::sync::Arc<World>,
 
-    /// Physics world.
+    /// Owns bodies, colliders and the fixed-step integration state.
     physics: PhysicsWorld,
 
     /// Player capsule.
     character: Character,
 
-    /// Current cell.
+    /// Cell containing the player; replaced on teleport.
     cell: CellHandle,
 
-    /// Current cell FormID.
+    /// Cached FormID used by save and door checks.
     cell_id: FormId,
 
     /// Worldspace containing the cell.
@@ -112,16 +112,15 @@ pub struct Session {
     /// Whether a prepared physics world is still on its way.
     physics_pending: bool,
 
-    /// Player rotation.
+    /// Player yaw and pitch in radians, shared with the camera.
     rotation: Rotation,
 
     /// A jump request latched until a fixed step consumes it.
-    ///
     /// The original controller stores the request as a flag; latching it here
     /// keeps a press made on a frame with no fixed step.
     jump_requested: bool,
 
-    /// Game hour in `0..24`.
+    /// Hour of day, clamped to `0..24` by the clock advance.
     game_hour: f32,
 
     /// Game hours per real second from `TimeScale`.
@@ -130,6 +129,8 @@ pub struct Session {
 
 impl Session {
     /// Builds a session for one exterior cell.
+    ///
+    /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
     pub fn new(world: World, cell_id: FormId) -> Result<Self> {
         let cell = world
             .cell_by_id(cell_id)
@@ -184,6 +185,9 @@ impl Session {
     }
 
     /// Advances the fixed step for one host frame.
+    ///
+    /// Look and the game clock advance every frame; movement and jumping run
+    /// only on the clock's fixed steps. Fly mode skips the clock entirely.
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
         self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
@@ -373,7 +377,7 @@ impl Session {
             .is_some()
     }
 
-    /// Returns the current cell and pose.
+    /// Returns the current cell and pose, including the eye offset.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
         let position = self.physics.character_position(&self.character)?;
@@ -391,25 +395,25 @@ impl Session {
         self.flying
     }
 
-    /// Returns the current game hour in `0..24`.
+    /// Hour used by the sky and weather; advanced by the session clock.
     #[must_use]
     pub const fn game_hour(&self) -> f32 {
         self.game_hour
     }
 
-    /// Returns the current cell.
+    /// Returns the current cell, which follows the player across the exterior grid.
     #[must_use]
     pub const fn cell(&self) -> CellHandle {
         self.cell
     }
 
-    /// Returns the runtime world.
+    /// Returns the runtime world as a read-only view.
     #[must_use]
     pub fn world(&self) -> &World {
         &self.world
     }
 
-    /// Returns a handle that a background scene builder can own.
+    /// Returns a handle that a background scene or collision builder can own.
     #[must_use]
     pub fn world_handle(&self) -> std::sync::Arc<World> {
         std::sync::Arc::clone(&self.world)

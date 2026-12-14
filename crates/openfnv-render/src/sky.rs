@@ -115,7 +115,7 @@ pub struct Sky {
     /// Colour at the zenith.
     pub upper: [f32; 3],
 
-    /// Colour at the horizon.
+    /// Colour at the horizon, blended between upper and lower.
     pub horizon: [f32; 3],
 
     /// Colour below the horizon.
@@ -124,10 +124,10 @@ pub struct Sky {
     /// Fog colour used for the clear fallback.
     pub fog: [f32; 3],
 
-    /// Ambient light colour.
+    /// Colour applied to the global ambient light.
     pub ambient: [f32; 3],
 
-    /// Directional light colour.
+    /// Colour applied to the sun's directional light.
     pub sunlight: [f32; 3],
 }
 
@@ -151,7 +151,10 @@ impl Sky {
         }
     }
 
-    /// Returns the interior sky from the cell lighting, or a neutral fallback.
+    /// Returns the interior sky from the cell lighting.
+    ///
+    /// Without cell lighting the fog turns black while ambient and sunlight
+    /// keep their neutral values.
     #[must_use]
     pub fn interior(lighting: Option<CellLighting>) -> Self {
         let Some(lighting) = lighting else {
@@ -178,6 +181,10 @@ impl Sky {
     }
 
     /// Resolves the sky for a game hour from the cell worldspace weather.
+    ///
+    /// Interior cells always resolve from their lighting. Exteriors return
+    /// `None` when the worldspace data, climate form, active weather or climate
+    /// record is missing.
     #[must_use]
     pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
         let cell = world.cell(cell)?;

@@ -16,6 +16,8 @@ use openfnv_formats_dds::{Dds, PixelFormat};
 const SKY_ROWS: u32 = 256;
 
 /// Builds one Bevy mesh from extracted vertices.
+///
+/// Returns `None` when the mesh has no vertices or no triangles.
 pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
     if scene.vertices.is_empty() || scene.indices.is_empty() {
         return None;
@@ -48,6 +50,9 @@ pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
 }
 
 /// Builds a standard material from extracted render state.
+///
+/// Texture handles are passed separately so a prepared mesh can name its
+/// texture by index before the images are uploaded.
 pub(crate) fn material_from_scene(
     scene: &SceneMesh,
     textures: &[Option<Handle<Image>>],
@@ -69,6 +74,8 @@ pub(crate) fn material_from_scene(
 }
 
 /// Maps NIF blend and alpha-test state onto a Bevy alpha mode.
+///
+/// Blending takes precedence over the alpha test.
 fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
     if !matches!(material.state.blend, BlendMode::Opaque) {
         return AlphaMode::Blend;
@@ -89,6 +96,9 @@ fn cull_mode(material: &RenderMaterial) -> Option<Face> {
 }
 
 /// Converts one DDS texture to a Bevy image.
+///
+/// Keeps every mip level, expands 24-bit pixels to RGBA and samples with
+/// repeat addressing.
 pub(crate) fn image_from_dds(dds: &Dds) -> Option<Image> {
     let format = texture_format(dds.format())?;
 
@@ -139,6 +149,8 @@ pub(crate) fn image_from_dds(dds: &Dds) -> Option<Image> {
 }
 
 /// Maps a DDS pixel format onto a Bevy texture format.
+///
+/// Returns `None` for channel layouts Bevy cannot consume directly.
 fn texture_format(format: PixelFormat) -> Option<TextureFormat> {
     match format {
         PixelFormat::Dxt1 => Some(TextureFormat::Bc1RgbaUnormSrgb),
@@ -154,6 +166,9 @@ fn texture_format(format: PixelFormat) -> Option<TextureFormat> {
 }
 
 /// Builds the vertical sky gradient as a Bevy image.
+///
+/// The top row is [`Sky::upper`], the bottom row [`Sky::lower`] and the
+/// gradient passes through the horizon at the midpoint.
 pub(crate) fn sky_image(sky: Sky) -> Image {
     let mut data = Vec::with_capacity((SKY_ROWS * 4) as usize);
 
@@ -208,6 +223,8 @@ pub(crate) fn placeholder_image() -> Image {
 }
 
 /// Converts a game-space point to Bevy's Y-up frame.
+///
+/// The axis swap matches the one the physics world applies to Rapier.
 pub(crate) fn to_bevy(point: [f32; 3]) -> [f32; 3] {
     [point[0], point[2], -point[1]]
 }

@@ -8,21 +8,21 @@ pub enum SessionError {
     /// The requested cell is not in the world.
     #[error("cell {cell:?} is not in the world")]
     MissingCell {
-        /// The requested FormID.
+        /// The FormID the session was asked to open.
         cell: FormId,
     },
 
     /// The cell has no landscape heights.
     #[error("cell {cell:?} has no landscape heights")]
     MissingLandscape {
-        /// The cell FormID.
+        /// The cell whose landscape is missing or empty.
         cell: FormId,
     },
 
     /// The cell has no exterior grid or entry pose.
     #[error("cell {cell:?} has no entry pose")]
     MissingSpawn {
-        /// The cell FormID.
+        /// The cell with no grid position or entry marker.
         cell: FormId,
     },
 
@@ -33,21 +33,21 @@ pub enum SessionError {
     /// A save belongs to another cell.
     #[error("save cell {saved:?} does not match {current:?}")]
     WrongCell {
-        /// The saved cell.
+        /// The cell stored in the save.
         saved: FormId,
 
-        /// The session cell.
+        /// The cell the session currently occupies.
         current: FormId,
     },
 
     /// The save layer failed.
     #[error(transparent)]
     Save {
-        /// The save error.
+        /// Passed through from the save layer.
         #[from]
         source: openfnv_save::SaveError,
     },
 }
 
-/// A result with the session error.
+/// Every fallible session operation returns this.
 pub type Result<T> = std::result::Result<T, SessionError>;

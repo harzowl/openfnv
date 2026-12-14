@@ -9,10 +9,10 @@ use openfnv_world::{CellHandle, World};
 use crate::collision_shapes::{LocalColliders, LocalShape, load_colliders, transform_vertices};
 use crate::{multiply, placement_transform, reference_transform};
 
-/// World-space collision geometry for one static body.
+/// World-space collision geometry for one static body, already placed in the game frame.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StaticCollider {
-    /// A convex hull.
+    /// Convex hull built from the collider vertices.
     Hull {
         /// Hull vertices in game space.
         vertices: Vec<[f32; 3]>,
@@ -23,7 +23,7 @@ pub enum StaticCollider {
         /// Mesh vertices in game space.
         vertices: Vec<[f32; 3]>,
 
-        /// Triangle indices.
+        /// Triangle indices into `vertices`.
         indices: Vec<[u32; 3]>,
     },
 }
@@ -31,14 +31,14 @@ pub enum StaticCollider {
 /// Parsed collision models kept across cell rebuilds.
 #[derive(Default, bevy::prelude::Resource)]
 pub struct ColliderCache {
-    /// Model path to parsed colliders.
+    /// Model path to parsed colliders; a failed parse is cached as `None`.
     models: HashMap<String, Option<LocalColliders>>,
 }
 
 /// Builds world-space collision geometry for a cell's static references.
 ///
-/// The first slice covers `STAT` and `MSTT` models. `SCOL` parts, body offsets
-/// and wrapper transforms follow.
+/// Covers `STAT` and `MSTT` models plus `SCOL` parts with their body offsets
+/// and wrapper transforms.
 #[must_use]
 pub fn static_colliders(
     world: &World,
@@ -51,6 +51,8 @@ pub fn static_colliders(
 }
 
 /// Builds world-space collision geometry for an exterior cell window.
+///
+/// `radius` counts cells outward from `cell`, so zero is the cell alone.
 #[must_use]
 pub fn static_colliders_around(
     world: &World,
@@ -63,7 +65,7 @@ pub fn static_colliders_around(
     colliders_for_window(&mut cache, world, cell, radius, assets)
 }
 
-/// Builds world-space collision geometry for a window with a shared cache.
+/// Builds world-space collision geometry for a window, reusing parsed models.
 #[must_use]
 pub fn static_colliders_around_cached(
     cache: &mut ColliderCache,
@@ -159,6 +161,8 @@ fn add_persistent_door_colliders(
 }
 
 /// Builds the world-space colliders of one static reference.
+///
+/// Other record kinds and references without a model contribute nothing.
 pub(crate) fn colliders_for_reference(
     world: &World,
     reference: &openfnv_world::Reference,
@@ -178,7 +182,7 @@ pub(crate) fn colliders_for_reference(
     }
 }
 
-/// Builds the colliders of one static reference.
+/// Combines the model's body transforms with the reference's world pose.
 fn reference_colliders(
     world: &World,
     reference: &openfnv_world::Reference,
@@ -196,7 +200,7 @@ fn reference_colliders(
         .collect()
 }
 
-/// Builds the colliders of every placement in a static collection.
+/// Places every part of a static collection under the collection reference.
 fn collection_colliders(
     reference: &openfnv_world::Reference,
     world: &World,
@@ -216,7 +220,7 @@ fn collection_colliders(
     result
 }
 
-/// Builds the colliders of one collection part placement.
+/// Places each part placement under a transform shared by the part's colliders.
 fn part_colliders(
     part: &StaticCollectionPart,
     base: &[[f32; 4]; 4],
@@ -243,14 +247,14 @@ fn part_colliders(
     result
 }
 
-/// Returns a static form's model path.
+/// Returns a static form's model path, or `None` when it has no static component.
 fn static_model(world: &World, form: openfnv_world::FormHandle) -> Option<&str> {
     world
         .static_data(form)
         .and_then(|stat| stat.model.as_deref())
 }
 
-/// Returns one static form's cached colliders.
+/// Resolves a static form's model path and returns that model's cached colliders.
 fn form_colliders<'a>(
     world: &World,
     form: openfnv_world::FormHandle,
@@ -262,7 +266,7 @@ fn form_colliders<'a>(
     model_colliders(model, assets, cache)
 }
 
-/// Returns one model's cached colliders.
+/// Returns a model's colliders, parsing and scaling it on first use.
 fn model_colliders<'a>(
     model: &str,
     assets: &AssetSource,

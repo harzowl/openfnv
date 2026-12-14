@@ -79,7 +79,7 @@ impl Loader {
         Ok(stats)
     }
 
-    /// Adds the form header for one record.
+    /// Adds the form header for one record, reusing an existing header.
     fn add_form(
         plugin: &Plugin,
         load_order: &LoadOrder,
@@ -97,7 +97,7 @@ impl Loader {
         Ok(world.add_form(id, kind, info.flags.raw())?)
     }
 
-    /// Decodes the component for a supported record.
+    /// Decodes the component for a supported record; unknown signatures are skipped.
     fn load_component(
         plugin: &Plugin,
         load_order: &LoadOrder,
@@ -257,6 +257,8 @@ impl Loader {
     }
 
     /// Decodes and places one reference.
+    ///
+    /// References with no base form or transform are counted as skips, not errors.
     fn load_reference(
         plugin: &Plugin,
         load_order: &LoadOrder,
@@ -320,7 +322,7 @@ impl Loader {
         Ok(())
     }
 
-    /// Returns whether a static is the cell's entry marker.
+    /// Returns whether a static editor ID marks the cell's entry point.
     pub(crate) fn is_spawn_marker(editor_id: Option<&str>) -> bool {
         editor_id == Some("XMarkerHeading")
     }

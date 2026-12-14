@@ -20,7 +20,7 @@ pub struct SceneMesh {
     /// World-space vertices.
     pub vertices: Vec<Vertex>,
 
-    /// Triangle indices.
+    /// Triangle indices into `vertices`.
     pub indices: Vec<u32>,
 
     /// Material state and texture paths.
@@ -53,7 +53,7 @@ pub struct WorldScene {
     /// Terrain meshes first, then statics.
     pub meshes: Vec<SceneMesh>,
 
-    /// Uploaded texture sources, in first-use order.
+    /// Texture sources in first-use order, indexed by [`SceneMesh::texture`].
     pub textures: Vec<Dds>,
 
     /// Number of leading terrain meshes.
@@ -68,6 +68,9 @@ pub struct WorldScene {
 
 impl WorldScene {
     /// Builds a cell scene from the runtime world and the game archives.
+    ///
+    /// Covers the [`DEFAULT_CELL_RADIUS`] window around `cell`. Returns `None`
+    /// when the cell FormID is not in the world.
     #[must_use]
     pub fn build(
         world: &World,
@@ -162,7 +165,7 @@ impl WorldScene {
         Some(scene)
     }
 
-    /// Appends a texture source and returns its index.
+    /// Appends a texture source and returns the index stored in [`SceneMesh::texture`].
     fn push_texture(&mut self, texture: Dds) -> usize {
         self.textures.push(texture);
 
@@ -189,7 +192,7 @@ fn terrain_texture(world: &World, assets: &AssetSource, texture: FormId) -> Opti
 /// Statics collected before their textures are merged into the scene.
 #[derive(Default)]
 struct Statics {
-    /// Scene meshes.
+    /// Scene meshes in terrain-first order; see `SceneMesh`.
     meshes: Vec<SceneMesh>,
 
     /// Texture sources, in first-use order.
@@ -198,7 +201,7 @@ struct Statics {
     /// Texture path to index.
     texture_indices: HashMap<String, usize>,
 
-    /// Textured draws.
+    /// Number of scene meshes that resolved a real texture.
     textured: usize,
 
     /// Models skipped because they failed to load.
@@ -269,7 +272,7 @@ fn build_statics(
 
 /// Shared inputs for static placement and extraction.
 struct StaticContext<'a> {
-    /// Runtime world.
+    /// World snapshot read during scene extraction.
     world: &'a World,
 
     /// Game archives.
@@ -344,7 +347,7 @@ fn add_collection(
     }
 }
 
-/// Adds one model with a world transform.
+/// Adds each mesh of one model and counts the model when it fails to load.
 fn add_model(
     context: &StaticContext<'_>,
     model: &str,
