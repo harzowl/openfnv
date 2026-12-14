@@ -23,15 +23,15 @@ Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand
 | Traces      | data directory                                       | data directory                 |
 
 macOS uses its platform application-support directories when support lands. The
-game's engine settings file lives in the data directory beside logs and traces
-([ADR 0015](adr/0015-engine-settings-generation.md)); the config directory is
-reserved for future per-app configuration.
+game's engine settings file lives under the platform config directory
+([ADR 0015](adr/0015-engine-settings-generation.md)); logs, saves and traces stay
+in the data directory.
 
 ## Engine settings
 
-The game executable reads `openfnv.toml` from the data directory by default. The
-generated [configuration reference](configuration.md) lists every current
-section, flag, environment alias, TOML key, default and accepted value.
+The game executable reads `openfnv.toml` from the platform config directory by
+default. The generated [configuration reference](configuration.md) lists every
+current section, flag, environment alias, TOML key, default and accepted value.
 
 The framework rules live in [Configuration design](design/configuration.md).
 Hand-written pages link to the generated reference instead of repeating the

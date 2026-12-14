@@ -67,16 +67,14 @@ A config-only field accepts `--set` because it has no dedicated option.
 ## Loading
 
 1. Parse command-line arguments and environment variables.
-2. Resolve the data directory from `--data-dir`, `OPENFNV_DATA_DIR` or the
-   platform data directory. `--set paths.data_dir=...` changes the resolved
-   setting after the file is located, not the path used to find the file.
-3. Load `<data-dir>/openfnv.toml` unless `--config` or `OPENFNV_CONFIG` names a
-   different file.
-4. Apply `--set`, then validate required fields and defaults.
+2. Load `<config-dir>/openfnv/openfnv.toml` unless `--config` or
+   `OPENFNV_CONFIG` names a different file. The config file is independent of the
+   data directory.
+3. Apply `--set`, then validate required fields and defaults. `paths.data_dir`
+   only controls where logs, saves and traces are written.
 
 A missing default file is ignored. A missing file named by `--config` or
-`OPENFNV_CONFIG` is an error. The config file cannot change the data directory
-that was used to find it.
+`OPENFNV_CONFIG` is an error. The config file cannot move itself.
 
 All generated command-line options are optional at parse time, so the loader can
 locate the file before it validates required values. A missing required value

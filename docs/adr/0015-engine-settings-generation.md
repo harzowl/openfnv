@@ -32,11 +32,10 @@ diagnostics for the engine, not Fallout gameplay options.
 - A dedicated option and `--set` for the same field are rejected together instead
   of silently picking one.
 - `--config` and `--set` are generated, not schema fields.
-- The config file defaults to `<data-dir>/openfnv.toml`. The data directory used
-  to locate it comes from `--data-dir`, `OPENFNV_DATA_DIR` or the platform data
-  directory; the file cannot move itself. `--set paths.data_dir=...` changes the
-  resolved setting after the file is located. A missing default file is ignored;
-  a missing explicitly named file is an error.
+- The config file defaults to the platform config directory, resolved with
+  `etcetera` (`<config-dir>/openfnv/openfnv.toml`). The data directory is
+  independent and only holds logs, saves and traces. The file cannot move itself.
+  A missing default file is ignored; a missing explicitly named file is an error.
 - Unknown TOML keys and unknown `--set` paths are errors.
 - Help is generated from the same descriptions and possible values. It uses
   colour on a terminal and plain text when piped or in snapshots.
@@ -45,9 +44,10 @@ diagnostics for the engine, not Fallout gameplay options.
   copying the current sections, fields, flags, defaults or values. A stale
   generated reference fails the build gate.
 
-This supersedes the config-directory detail of ADR 0002 for the game executable:
-engine settings live in the data directory beside logs and traces. The INI rules
-in ADR 0008 are unchanged.
+This keeps the config-directory rule from ADR 0002 for engine settings: the
+config file lives under the platform config directory, while logs, saves and
+traces stay in the platform data directory. The INI rules in ADR 0008 are
+unchanged.
 
 ## Alternatives
 
