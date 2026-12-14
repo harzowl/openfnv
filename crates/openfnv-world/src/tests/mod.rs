@@ -11,6 +11,7 @@ use openfnv_formats_esm::Signature;
 use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 
 mod cells;
+mod references;
 mod region;
 mod weather;
 
@@ -62,6 +63,27 @@ fn reference_value(base: FormId) -> ReferenceData {
 
 fn add(world: &mut World, raw: u32, kind: RecordKind) -> FormHandle {
     world.add_form(id(raw), kind, 0).expect("form")
+}
+
+fn world_with_worldspace_cell(x: i32, y: i32) -> (World, FormHandle, CellHandle) {
+    let mut world = World::new();
+    let space = add(&mut world, 0x800, RecordKind::Worldspace);
+    world
+        .set_worldspace(
+            space,
+            Worldspace {
+                named: Named::default(),
+                climate: None,
+            },
+        )
+        .expect("worldspace");
+
+    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
+    let cell = world
+        .add_cell(cell_form, cell_value(x, y), Some(space))
+        .expect("cell");
+
+    (world, space, cell)
 }
 
 fn world_with_cell() -> (World, FormHandle, FormHandle, CellHandle) {
@@ -341,26 +363,11 @@ fn rejects_duplicate_cells() {
 
 #[test]
 fn attaches_a_cell_to_a_worldspace() {
-    let mut world = World::new();
-    let worldspace_form = add(&mut world, 0x800, RecordKind::Worldspace);
-    world
-        .set_worldspace(
-            worldspace_form,
-            Worldspace {
-                named: named("WastelandNV"),
-                climate: None,
-            },
-        )
-        .expect("worldspace");
-
-    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
-    let cell = world
-        .add_cell(cell_form, cell_value(1, 2), Some(worldspace_form))
-        .expect("cell");
+    let (world, worldspace, cell) = world_with_worldspace_cell(1, 2);
 
     assert_eq!(
         world.cell(cell).expect("cell").worldspace(),
-        Some(worldspace_form)
+        Some(worldspace)
     );
 }
 

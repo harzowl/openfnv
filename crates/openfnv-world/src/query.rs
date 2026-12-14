@@ -7,9 +7,6 @@ use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
 use crate::world::World;
 
-/// Record flag for a reference that starts disabled.
-const INITIALLY_DISABLED: u32 = 0x800;
-
 impl World {
     /// Looks up the cell covering an exterior grid coordinate; `None` when the world
     /// has no cell there.
@@ -48,18 +45,24 @@ impl World {
             .collect()
     }
 
-    /// Returns references whose world position falls inside a cell window.
+    /// Returns enabled references whose world position falls inside a cell window.
     ///
     /// A worldspace's persistent cell holds references with positions across
     /// the whole map, so the window filters by position rather than by the
-    /// reference's parent cell. An interior cell returns its own references.
+    /// reference's parent cell. An interior cell returns its own enabled
+    /// references.
     #[must_use]
     pub fn references_in_window(&self, center: CellHandle, radius: i32) -> Vec<ReferenceHandle> {
         let Some(cell) = self.cells.get(center) else {
             return Vec::new();
         };
         let Some(origin) = cell.grid() else {
-            return cell.references().to_vec();
+            return cell
+                .references()
+                .iter()
+                .copied()
+                .filter(|handle| self.reference_enabled(*handle))
+                .collect();
         };
         let space = cell.worldspace();
         let [min_x, min_y, max_x, max_y] = window_bounds(origin, radius);
@@ -67,18 +70,72 @@ impl World {
         self.references
             .iter()
             .filter_map(|(handle, reference)| {
-                let cell = self.cells.get(reference.cell())?;
-                let form = self.forms.get(reference.form())?;
+                let parent_cell = self.cells.get(reference.cell())?;
 
-                if cell.worldspace() != space || form.flags() & INITIALLY_DISABLED != 0 {
+                if parent_cell.worldspace() != space {
                     return None;
                 }
 
                 let point = reference.data().transform.position;
-                (point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y)
-                    .then_some(handle)
+                let inside =
+                    point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y;
+
+                (inside && self.reference_enabled(handle)).then_some(handle)
             })
             .collect()
+    }
+
+    /// Returns whether a reference is enabled when its cell loads.
+    ///
+    /// It follows `XESP` enable-state parents and inverts at each link that
+    /// asks for the opposite state. A missing or cyclic parent is ignored and
+    /// the reference falls back to its own initially-disabled flag.
+    #[must_use]
+    pub fn reference_enabled(&self, reference: ReferenceHandle) -> bool {
+        let mut path = Vec::new();
+        let mut current = reference;
+
+        loop {
+            if let Some(index) = path.iter().position(|(node, _)| *node == current) {
+                return self.enabled_after_path(current, &path[..index]);
+            }
+
+            let Some(value) = self.references.get(current) else {
+                return false;
+            };
+            let Some(parent) = value.data().enable_parent else {
+                return self.enabled_after_path(current, &path);
+            };
+            let Some(handle) = self
+                .form(parent.parent)
+                .and_then(|form| self.reference_by_form(form))
+            else {
+                return self.enabled_after_path(current, &path);
+            };
+
+            path.push((current, parent.opposite));
+            current = handle;
+        }
+    }
+
+    /// Resolves the end of an enable-parent chain back to its child.
+    fn enabled_after_path(
+        &self,
+        reference: ReferenceHandle,
+        path: &[(ReferenceHandle, bool)],
+    ) -> bool {
+        let Some(value) = self.references.get(reference) else {
+            return false;
+        };
+        let mut enabled = !value.data().initially_disabled;
+
+        for (_, opposite) in path.iter().rev() {
+            if *opposite {
+                enabled = !enabled;
+            }
+        }
+
+        enabled
     }
 }
 
