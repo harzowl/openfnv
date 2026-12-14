@@ -3,9 +3,6 @@
 //! Boots the game: reads settings and FalloutNV.esm, then runs the Bevy host
 //! on the Goodsprings cell.
 
-use bevy::app::AppExit;
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 use openfnv::assets::AssetSource;
@@ -75,8 +72,7 @@ fn main() {
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
         .insert_resource(host)
         .insert_resource(DataDirectory::new(settings.paths.data_dir.clone()))
-        .insert_resource(GameAssets::new(assets))
-        .add_systems(Update, close_on_escape);
+        .insert_resource(GameAssets::new(assets));
 
     trace::add_frame_timer(&mut app);
     app.run();
@@ -91,12 +87,5 @@ fn load_settings() -> Settings {
             eprintln!("error: {error}");
             std::process::exit(2);
         }
-    }
-}
-
-/// Update system that writes a success exit when Escape is pressed.
-fn close_on_escape(keys: Res<ButtonInput<KeyCode>>, mut exit: MessageWriter<AppExit>) {
-    if keys.just_pressed(KeyCode::Escape) {
-        exit.write(AppExit::Success);
     }
 }
