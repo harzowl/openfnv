@@ -393,6 +393,11 @@ impl Session {
         self.game_hour
     }
 
+    /// Sets the hour of day, wrapping values outside `0..24`.
+    pub fn set_game_hour(&mut self, hour: f32) {
+        self.game_hour = hour.rem_euclid(24.0);
+    }
+
     /// Returns the current cell, which follows the player across the exterior grid.
     #[must_use]
     pub const fn cell(&self) -> CellHandle {
