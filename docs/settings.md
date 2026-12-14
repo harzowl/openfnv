@@ -1,6 +1,6 @@
 # Settings and directories
 
-During parity, game settings come from the original Fallout INI files. The decision is recorded in [ADR 0008](adr/0008-parity-ini-configuration.md). The platform directory rules remain from [ADR 0002](adr/0002-settings-and-platform-directories.md).
+During parity, game settings come from the original Fallout INI files. The decision is recorded in [ADR 0008](adr/0008-parity-ini-configuration.md). OpenFNV's own engine settings use one generated schema; see [Configuration](design/configuration.md). The platform directory rules remain from [ADR 0002](adr/0002-settings-and-platform-directories.md).
 
 ## Game settings
 
@@ -22,16 +22,29 @@ Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand
 | Screenshots | data directory                                       | data directory                 |
 | Traces      | data directory                                       | data directory                 |
 
-macOS uses its platform application-support directories when support lands.
+macOS uses its platform application-support directories when support lands. The
+game's engine settings file lives in the data directory beside logs and traces
+([ADR 0015](adr/0015-engine-settings-generation.md)); the config directory is
+reserved for future per-app configuration.
 
-## Overrides
+## Engine settings
 
-| What            | Flag                 | Environment         |
-| --------------- | -------------------- | ------------------- |
-| Data directory  | `--data-dir <path>`  | `OPENFNV_DATA_DIR`  |
-| Cache directory | `--cache-dir <path>` | `OPENFNV_CACHE_DIR` |
+The game executable reads `openfnv.toml` from the data directory by default and
+generates its command-line options, environment variables and TOML keys from one
+schema. Arguments win over `--set`, then environment variables, then the file,
+then defaults. See [Configuration](design/configuration.md).
 
-The editor and launcher use their own prefix when they exist.
+| What           | Flag                                  | Environment             | TOML                    |
+| -------------- | ------------------------------------- | ----------------------- | ----------------------- |
+| Config file    | `--config <path>`                     | `OPENFNV_CONFIG`        | n/a                     |
+| Game data      | `--game-data-dir <path>`              | `OPENFNV_GAME_DATA_DIR` | `paths.game_data_dir`   |
+| Data directory | `--data-dir <path>`                   | `OPENFNV_DATA_DIR`      | `paths.data_dir`        |
+| Trace groups   | `--trace [off\|all\|cpu\|gpu\|frame]` | `OPENFNV_TRACE`         | `diagnostics.trace`     |
+| Trace report   | `--trace-out <path>`                  | `OPENFNV_TRACE_OUT`     | `diagnostics.trace_out` |
+| Any setting    | `--set section.field=value`           | n/a                     | n/a                     |
+
+A bare `--trace` means `all`; there is no `0`, `1`, `true` or `false` alias. The
+editor and launcher use their own prefix when they exist.
 
 ## Writes
 

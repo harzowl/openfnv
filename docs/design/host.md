@@ -19,11 +19,12 @@ The order matters: input is sampled before the save keys and the fixed step, and
 ## Diagnostics
 
 The app writes a console log and a daily file log under the OpenFNV data
-directory. `OPENFNV_TRACE=1` adds a Chrome Trace Event Format report; see
+directory. `--trace` adds a Chrome Trace Event Format report; see
 [diagnostics](diagnostics.md). The report path is printed at startup and can be
-overridden with `OPENFNV_TRACE_FILE`. The default filter logs state transitions
-and cell/batch boundaries; per-frame detail stays at trace level and costs
-nothing unless tracing is enabled.
+overridden with `--trace-out`. The default filter logs state transitions and
+cell/batch boundaries; per-frame detail stays at trace level and costs nothing
+unless tracing is enabled. Paths and diagnostics come from the generated
+settings schema in [configuration](configuration.md).
 
 ## Debug keys
 
@@ -36,7 +37,7 @@ F5 writes the debug save to the configured path. F9 loads it, rejecting a save f
 ## Running
 
 ```sh
-OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data"   cargo run --release -p openfnv-app
+cargo run --release -p openfnv-app -- --game-data-dir "/path/to/Fallout New Vegas/Data"
 ```
 
 WASD runs, Shift is a temporary debug sprint, Space jumps, E uses a load door, F3 shows a temporary debug overlay (FPS, cell, position, rotation, hour), F4 toggles temporary fly mode, and Shift also boosts flight. F5 saves the debug state to the temporary directory, F9 loads it and Escape closes the window. The camera follows the player capsule. The host watches the session cell and rebuilds terrain, static collision and the render scene when it changes. No HUD, actors or interaction are present yet. The window clears to the active weather's fog colour and draws a sky gradient from the weather's upper, horizon and lower rows. The session clock starts at 10:00 and advances with `TimeScale`, so the sky and the ambient/sunlight colours move through sunrise, day, sunset and night. Weather transitions and precipitation are still absent.

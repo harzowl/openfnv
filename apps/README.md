@@ -4,10 +4,10 @@
 
 This is the OpenMW-style split: executables here, libraries in `crates/`. It keeps the entry points visible and gives the launcher and editor a clear home. The alternative, a pure-Rust all-crates workspace, was considered and rejected for this project.
 
-The game binary is a thin host: it reads the data directory from `OPENFNV_GAME_DATA_DIR`, loads the base plugin, builds a Goodsprings session, and starts the Bevy shell with the session and render plugins. It carries no game rules, no world model and no save logic.
+The game binary is a thin host: it reads the game data directory from `--game-data-dir`, loads the base plugin, builds a Goodsprings session, and starts the Bevy shell with the session and render plugins. It carries no game rules, no world model and no save logic. Every engine setting has one schema that generates the command line, environment and TOML forms; see [Configuration](../docs/design/configuration.md).
 
 ```sh
-OPENFNV_GAME_DATA_DIR="/path/to/Fallout New Vegas/Data"   cargo run --release -p openfnv-app
+cargo run --release -p openfnv-app -- --game-data-dir "/path/to/Fallout New Vegas/Data"
 ```
 
 Launcher and editor binaries will live here too. They use the same crates as the game; they are not separate implementations.
