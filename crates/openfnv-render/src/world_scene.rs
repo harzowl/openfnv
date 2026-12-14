@@ -126,17 +126,12 @@ impl WorldScene {
             }
         }
 
-        let doors: Vec<_> = world
+        let outside_cells: Vec<_> = world
             .references_in_window(cell_handle, DEFAULT_CELL_RADIUS)
             .into_iter()
             .filter(|handle| !in_cells.contains(handle))
-            .filter(|handle| {
-                world
-                    .reference(*handle)
-                    .is_some_and(|reference| reference.data().teleport.is_some())
-            })
             .collect();
-        let statics = build_statics(world, assets, &cells, &doors, scenes);
+        let statics = build_statics(world, assets, &cells, &outside_cells, scenes);
         scene.textured += statics.textured;
         scene.skipped = statics.skipped;
 
@@ -234,12 +229,12 @@ impl Statics {
     }
 }
 
-/// Builds the placed static references of one cell window.
+/// Builds the enabled placed static references of one cell window.
 fn build_statics(
     world: &World,
     assets: &AssetSource,
     cells: &[openfnv_world::CellHandle],
-    doors: &[ReferenceHandle],
+    outside_cells: &[ReferenceHandle],
     scenes: &mut SceneCache,
 ) -> Statics {
     let mut result = Statics::default();
@@ -250,8 +245,12 @@ fn build_statics(
             continue;
         };
 
-        for reference in cell.references() {
-            let Some(reference) = world.reference(*reference) else {
+        for handle in cell.references() {
+            if !world.reference_enabled(*handle) {
+                continue;
+            }
+
+            let Some(reference) = world.reference(*handle) else {
                 continue;
             };
 
@@ -259,7 +258,7 @@ fn build_statics(
         }
     }
 
-    for handle in doors {
+    for handle in outside_cells {
         let Some(reference) = world.reference(*handle) else {
             continue;
         };
