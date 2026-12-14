@@ -57,6 +57,7 @@ impl Loader {
     ///
     /// Override replacement across plugins is not part of this slice.
     pub fn load_set(set: &PluginSet, world: &mut World) -> Result<LoadStats> {
+        let _span = tracing::info_span!("load_plugins").entered();
         let mut stats = LoadStats::default();
 
         for plugin in set.plugins() {
@@ -66,6 +67,14 @@ impl Loader {
             stats.landscapes += loaded.landscapes;
             stats.skipped_landscapes += loaded.skipped_landscapes;
         }
+
+        tracing::info!(
+            references = stats.references,
+            skipped_references = stats.skipped_references,
+            landscapes = stats.landscapes,
+            skipped_landscapes = stats.skipped_landscapes,
+            "plugins loaded"
+        );
 
         Ok(stats)
     }

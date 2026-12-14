@@ -75,6 +75,14 @@ impl WorldScene {
         assets: &AssetSource,
         scenes: &mut SceneCache,
     ) -> Option<Self> {
+        let span = tracing::trace_span!(
+            "build_world_scene",
+            cell = cell.raw(),
+            meshes = tracing::field::Empty,
+            textures = tracing::field::Empty,
+            skipped = tracing::field::Empty
+        );
+        let _enter = span.enter();
         let cell_handle = world.cell_by_id(cell)?;
         let cells = world.cells_around(cell_handle, DEFAULT_CELL_RADIUS);
         let mut scene = Self::default();
@@ -140,6 +148,16 @@ impl WorldScene {
         }
 
         debug_assert_eq!(scene.textures.len(), offset + texture_count);
+
+        span.record("meshes", scene.meshes.len());
+        span.record("textures", scene.textures.len());
+        span.record("skipped", scene.skipped);
+        tracing::info!(
+            cell = cell.raw(),
+            meshes = scene.meshes.len(),
+            skipped = scene.skipped,
+            "scene ready"
+        );
 
         Some(scene)
     }

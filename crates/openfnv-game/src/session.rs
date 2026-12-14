@@ -231,6 +231,7 @@ impl Session {
     ///
     /// Returns whether a door moved the player.
     pub fn activate(&mut self) -> bool {
+        let _span = tracing::trace_span!("activate_door").entered();
         let Some(position) = self.physics.character_position(&self.character) else {
             return false;
         };
@@ -259,6 +260,9 @@ impl Session {
 
     /// Moves the player through one load-door link.
     fn teleport(&mut self, teleport: openfnv_data::Teleport) -> bool {
+        let _span = tracing::trace_span!("teleport_door", door = teleport.door.raw()).entered();
+        tracing::info!(door = teleport.door.raw(), "using load door");
+
         let Some(destination) = self
             .world
             .form(teleport.door)

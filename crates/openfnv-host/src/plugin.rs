@@ -80,8 +80,14 @@ fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
         return;
     };
     let frame = *input;
+    let delta = time.delta_secs();
+    let _span = tracing::trace_span!(
+        "step_session",
+        delta_us = (delta.max(0.0) * 1_000_000.0) as u64
+    )
+    .entered();
 
-    session.step(frame, time.delta_secs());
+    session.step(frame, delta);
     input.jump = false;
 }
 
@@ -113,6 +119,13 @@ fn refresh_collision(
         return;
     }
 
+    let span = tracing::trace_span!(
+        "refresh_collision",
+        cell = pose.cell.raw(),
+        colliders = tracing::field::Empty
+    );
+    let _enter = span.enter();
+
     current.cell = Some(pose.cell);
     session.reset_static_collision();
 
@@ -122,6 +135,12 @@ fn refresh_collision(
         session.cell(),
         DEFAULT_CELL_RADIUS,
         &assets.source,
+    );
+    span.record("colliders", colliders.len());
+    tracing::info!(
+        cell = pose.cell.raw(),
+        colliders = colliders.len(),
+        "collision ready"
     );
 
     for collider in colliders {

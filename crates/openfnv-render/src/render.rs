@@ -199,10 +199,7 @@ fn rebuild_scene(
     host: Option<Res<SessionHost>>,
     assets: Option<Res<GameAssets>>,
 ) {
-    let Some(host) = host else {
-        return;
-    };
-    let Some(assets) = assets else {
+    let (Some(host), Some(assets)) = (host, assets) else {
         return;
     };
     let Some(session) = host.session.as_ref() else {
@@ -215,6 +212,13 @@ fn rebuild_scene(
     if state.cell == Some(pose.cell) {
         return;
     }
+
+    let span = tracing::trace_span!(
+        "rebuild_scene",
+        cell = pose.cell.raw(),
+        meshes = tracing::field::Empty
+    );
+    let _enter = span.enter();
 
     clear_scene(
         &mut commands,
@@ -232,6 +236,7 @@ fn rebuild_scene(
     ) else {
         return;
     };
+    span.record("meshes", scene.meshes.len());
 
     spawn_scene(
         &mut commands,
@@ -320,6 +325,7 @@ fn update_camera(
     let Some(pose) = host.pose() else {
         return;
     };
+    let _span = tracing::trace_span!("update_camera").entered();
     let Ok(mut camera) = camera.single_mut() else {
         return;
     };
@@ -354,6 +360,7 @@ fn update_weather(
     let Some(session) = host.session.as_ref() else {
         return;
     };
+    let _span = tracing::trace_span!("update_weather").entered();
     let sky = active_sky(&host);
 
     let interior = session
@@ -385,6 +392,7 @@ fn update_sky_dome(
     let Some(host) = host else {
         return;
     };
+    let _span = tracing::trace_span!("update_sky_dome").entered();
     let sky = active_sky(&host);
 
     if dome.last == Some(sky) {
@@ -404,6 +412,10 @@ fn update_sky_dome(
     }
 
     dome.last = Some(sky);
+
+    if let Some(session) = host.session.as_ref() {
+        tracing::debug!(hour = session.game_hour(), "sky palette changed");
+    }
 }
 
 /// Resolves the active weather sky for the current session.

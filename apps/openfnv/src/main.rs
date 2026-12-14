@@ -17,46 +17,66 @@ use openfnv::host::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, Sessi
 use openfnv::loader::Loader;
 use openfnv::world::World;
 
+mod trace;
+
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
 fn main() {
-    let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")
-        .map(PathBuf::from)
-        .expect("set OPENFNV_GAME_DATA_DIR to the Fallout New Vegas Data directory");
-    let plugin = data_dir.join("FalloutNV.esm");
-    let set = PluginSet::open([plugin]).expect("open FalloutNV.esm");
-    let mut world = World::new();
+    let _logging = trace::init();
+    tracing::info!(target: "openfnv", "starting OpenFNV");
 
-    Loader::load_set(&set, &mut world).expect("load plugin set");
+    let (session, assets) = tracing::info_span!("startup").in_scope(|| {
+        let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")
+            .map(PathBuf::from)
+            .expect("set OPENFNV_GAME_DATA_DIR to the Fallout New Vegas Data directory");
+        let plugin = data_dir.join("FalloutNV.esm");
+        let set = PluginSet::open([plugin]).expect("open FalloutNV.esm");
+        let mut world = World::new();
 
-    let session = Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
-    let assets = AssetSource::open(&data_dir).expect("game archives");
+        Loader::load_set(&set, &mut world).expect("load plugin set");
+
+        let session =
+            Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
+        let assets = AssetSource::open(&data_dir).expect("game archives");
+
+        (session, assets)
+    });
+
+    tracing::info!(cell = GOODSPRINGS, "session ready");
 
     let mut host = SessionHost::new(session);
 
     // TODO(#134): use the retail save location once saves land.
     host.save_path = Some(std::env::temp_dir().join("openfnv-debug.sav"));
 
-    App::new()
-        .insert_resource(ClearColor(Color::BLACK))
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "OpenFNV".to_string(),
-                ..Window::default()
-            }),
-            primary_cursor_options: Some(CursorOptions {
-                visible: false,
-                grab_mode: CursorGrabMode::Locked,
-                ..CursorOptions::default()
-            }),
-            ..WindowPlugin::default()
-        }))
+    let mut app = App::new();
+
+    app.insert_resource(ClearColor(Color::BLACK))
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "OpenFNV".to_string(),
+                        ..Window::default()
+                    }),
+                    primary_cursor_options: Some(CursorOptions {
+                        visible: false,
+                        grab_mode: CursorGrabMode::Locked,
+                        ..CursorOptions::default()
+                    }),
+                    ..WindowPlugin::default()
+                })
+                // The app owns the subscriber and panic hook.
+                .disable::<bevy::log::LogPlugin>(),
+        )
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
         .insert_resource(host)
         .insert_resource(GameAssets::new(assets))
-        .add_systems(Update, close_on_escape)
-        .run();
+        .add_systems(Update, close_on_escape);
+
+    trace::add_frame_timer(&mut app);
+    app.run();
 }
 
 /// Closes the window on Escape.
