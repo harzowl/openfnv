@@ -29,33 +29,26 @@ struct OverrideSettings {
 #[derive(Debug, OpenFnvConfig)]
 struct OverrideGraphics {
     /// Inherits the section page and widget.
-    #[config(default = true, default_text = "true")]
+    #[config(default = true)]
     inherited: bool,
 
     /// Hidden from the in-game page.
-    #[config(default = true, default_text = "true", in_game = false)]
+    #[config(default = true, in_game = false)]
     hidden: bool,
 
     /// Moved to the Display in-game page.
-    #[config(default = true, default_text = "true", in_game = "Display")]
+    #[config(default = true, in_game = "Display")]
     moved: bool,
 
     /// Overrides the section widget with a slider.
-    #[config(
-        default = 0.5,
-        default_text = "0.5",
-        ui = "slider",
-        min = 0.0,
-        max = 1.0,
-        step = 0.1
-    )]
+    #[config(default = 0.5, ui = "slider", min = 0.0, max = 1.0, step = 0.1)]
     brightness: f32,
 }
 
 #[derive(Debug, OpenFnvConfig)]
 struct OverrideDisplay {
     /// Display section field inheriting its page.
-    #[config(default = true, default_text = "true")]
+    #[config(default = true)]
     vsync: bool,
 }
 
