@@ -1,6 +1,6 @@
-//! Weather, climate and game-global components.
+//! Weather selection, region overrides and transition state.
 
-use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
+use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Region, Weather};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -86,20 +86,55 @@ impl World {
         self.game_setting(editor_id)?.int()
     }
 
+    /// Iterates regions with their handles in arena order.
+    pub(crate) fn regions(&self) -> impl Iterator<Item = (FormHandle, &Region)> {
+        self.regions
+            .iter()
+            .map(|(handle, region)| (*handle, region))
+    }
+
     /// Returns the first climate weather with a positive weight.
     ///
     /// A weather entry's global replaces its static chance when present.
+    /// This is the roll-zero result used when no weighted roll is supplied.
     #[must_use]
     pub fn active_weather(&self, climate: FormHandle) -> Option<&Weather> {
         let climate = self.climate_data(climate)?;
+        let handle = self.weighted_weather(&climate.weathers, 0)?;
 
-        self.weather_from_entries(&climate.weathers)
+        self.weather_data(handle)
     }
 
     /// Returns the region's first weather with a positive weight.
     #[must_use]
-    pub fn region_weather(&self, region: &openfnv_data::Region) -> Option<&Weather> {
-        self.weather_from_entries(&region.weathers)
+    pub fn region_weather(&self, region: &Region) -> Option<&Weather> {
+        let handle = self.weighted_weather(&region.weathers, 0)?;
+
+        self.weather_data(handle)
+    }
+
+    /// Returns the weather handle for a position, preferring the containing region.
+    ///
+    /// Uses the zero roll, a static deterministic selection. Runtime weather
+    /// selection uses [`crate::WeatherState`].
+    #[must_use]
+    pub fn weather_form_at(
+        &self,
+        climate: FormHandle,
+        worldspace: FormHandle,
+        x: f32,
+        y: f32,
+    ) -> Option<FormHandle> {
+        if let Some((region, _)) = self.region_at_handle(worldspace, x, y)
+            && let Some(region_data) = self.region_data(region)
+            && let Some(weather) = self.weighted_weather(&region_data.weathers, 0)
+        {
+            return Some(weather);
+        }
+
+        let climate = self.climate_data(climate)?;
+
+        self.weighted_weather(&climate.weathers, 0)
     }
 
     /// Returns the weather for a position, preferring the containing region.
@@ -114,32 +149,65 @@ impl World {
         x: f32,
         y: f32,
     ) -> Option<&Weather> {
-        if let Some(region) = self.region_at(worldspace, x, y)
-            && let Some(weather) = self.region_weather(region)
-        {
-            return Some(weather);
-        }
+        let handle = self.weather_form_at(climate, worldspace, x, y)?;
 
-        self.active_weather(climate)
+        self.weather_data(handle)
     }
 
-    /// Resolves the first weighted weather entry with positive weight.
-    fn weather_from_entries(&self, entries: &[ClimateWeather]) -> Option<&Weather> {
-        entries.iter().find_map(|entry| {
-            let weight = match entry.global {
-                Some(global) => self
-                    .form(global)
-                    .and_then(|form| self.global_data(form))
-                    .map_or(0.0, |global| global.value),
-                None => entry.chance as f32,
-            };
+    /// Selects one weather from weighted entries using `roll`.
+    ///
+    /// A positive chance uses the static weight; a referenced global replaces
+    /// it, and zero weight skips the entry. Returns `None` when the total
+    /// weight is zero.
+    #[must_use]
+    pub fn weighted_weather(&self, entries: &[ClimateWeather], roll: u32) -> Option<FormHandle> {
+        let weights: Vec<u32> = entries
+            .iter()
+            .map(|entry| self.entry_weight(entry))
+            .collect();
+        let total: u32 = weights
+            .iter()
+            .fold(0u32, |sum, weight| sum.wrapping_add(*weight));
 
-            if weight <= 0.0 {
-                return None;
+        if total == 0 {
+            return None;
+        }
+
+        let roll = roll % total;
+        let mut upper = u32::MAX;
+
+        for (entry, weight) in entries.iter().zip(weights) {
+            if weight == 0 {
+                continue;
             }
 
-            self.form(entry.weather)
-                .and_then(|form| self.weather_data(form))
-        })
+            upper = upper.wrapping_add(weight);
+
+            if roll <= upper {
+                return self.form(entry.weather);
+            }
+        }
+
+        None
+    }
+
+    /// Returns one entry's static or global-backed weight.
+    fn entry_weight(&self, entry: &ClimateWeather) -> u32 {
+        match entry.global {
+            Some(global) => self
+                .form(global)
+                .and_then(|form| self.global_data(form))
+                .map_or(0, |global| float_weight(global.value)),
+            None => entry.chance,
+        }
+    }
+}
+
+/// Truncates a positive global value to the engine's unsigned weight.
+fn float_weight(value: f32) -> u32 {
+    if value.is_finite() && value > 0.0 {
+        value as u32
+    } else {
+        0
     }
 }

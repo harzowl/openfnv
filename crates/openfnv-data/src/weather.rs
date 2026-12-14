@@ -139,6 +139,20 @@ pub struct Weather {
 }
 
 impl Weather {
+    /// Returns one raw `DATA` byte, or zero past the end.
+    #[must_use]
+    pub fn data_byte(&self, index: usize) -> u8 {
+        self.weather_data.get(index).copied().unwrap_or(0)
+    }
+
+    /// Scales one `DATA` byte into the inclusive range `minimum..=maximum`.
+    ///
+    /// The engine reads the byte as an unsigned fraction of 255.
+    #[must_use]
+    pub fn scaled_data(&self, index: usize, maximum: f32, minimum: f32) -> f32 {
+        f32::from(self.data_byte(index)) / 255.0 * (maximum - minimum) + minimum
+    }
+
     /// Decodes a `WTHR` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut weather = Self {

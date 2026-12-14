@@ -24,22 +24,34 @@ impl World {
     /// Returns the highest-weight region containing a point in a worldspace.
     #[must_use]
     pub fn region_at(&self, worldspace: FormHandle, x: f32, y: f32) -> Option<&Region> {
+        self.region_at_handle(worldspace, x, y)
+            .map(|(_, region)| region)
+    }
+
+    /// Returns the highest-weight region handle and data at a point.
+    #[must_use]
+    pub fn region_at_handle(
+        &self,
+        worldspace: FormHandle,
+        x: f32,
+        y: f32,
+    ) -> Option<(FormHandle, &Region)> {
         let worldspace_id = self.form_data(worldspace)?.id();
         let point = RegionPoint { x, y };
-        let mut best: Option<(&Region, f32)> = None;
+        let mut best: Option<(FormHandle, &Region, f32)> = None;
 
-        for region in self.regions.values() {
+        for (handle, region) in self.regions.iter() {
             if region.worldspace != Some(worldspace_id) {
                 continue;
             }
 
             let weight = region.weight(point);
 
-            if weight > 0.0 && best.is_none_or(|(_, best_weight)| weight > best_weight) {
-                best = Some((region, weight));
+            if weight > 0.0 && best.is_none_or(|(_, _, best_weight)| weight > best_weight) {
+                best = Some((*handle, region, weight));
             }
         }
 
-        best.map(|(region, _)| region)
+        best.map(|(handle, region, _)| (handle, region))
     }
 }
