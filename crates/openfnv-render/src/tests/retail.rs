@@ -6,9 +6,14 @@ use std::time::{Duration, Instant};
 use openfnv_assets::AssetSource;
 use openfnv_formats_esm::PluginSet;
 use openfnv_loader::Loader;
-use openfnv_world::{DEFAULT_CELL_RADIUS, World};
+use openfnv_world::World;
 
 use crate::WorldScene;
+
+/// Exterior cell radius from the default schema setting.
+fn default_radius() -> i32 {
+    openfnv_settings::Settings::default().graphics.cell_radius()
+}
 
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
@@ -118,6 +123,7 @@ fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
         openfnv_core::FormId::from_raw(GOODSPRINGS),
         assets,
         &mut scenes,
+        default_radius(),
     )
     .expect("scene")
 }
@@ -330,7 +336,7 @@ fn includes_the_persistent_store_door_collision() {
     let Some((_origin, door_colliders)) = reference_colliders(&world, &assets, 0x0010_6373) else {
         return;
     };
-    let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+    let colliders = crate::static_colliders_around(&world, cell, default_radius(), &assets);
 
     assert!(
         door_colliders
@@ -371,7 +377,7 @@ fn includes_enabled_persistent_colliders_and_skips_disabled() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+    let colliders = crate::static_colliders_around(&world, cell, default_radius(), &assets);
 
     for raw in [0x0010_636f, 0x0013_005f] {
         let (_, expected) =
@@ -414,7 +420,7 @@ fn builds_static_colliders_for_goodsprings() {
         crate::ColliderShape::Trimesh { indices, .. } if !indices.is_empty()
     )));
 
-    let around = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+    let around = crate::static_colliders_around(&world, cell, default_radius(), &assets);
 
     assert!(around.len() > colliders.len(), "{}", around.len());
     assert!(around.len() > 400, "{}", around.len());
@@ -427,7 +433,7 @@ fn prepares_a_scene_off_thread() {
     };
     let mut service = crate::scene_worker::SceneService::new(Arc::new(world), Arc::new(assets));
     let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
-    service.request(cell);
+    service.request(cell, default_radius());
 
     let deadline = Instant::now() + Duration::from_secs(30);
 

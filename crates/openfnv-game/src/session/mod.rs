@@ -95,6 +95,9 @@ pub struct Session {
     /// Worldspace containing the cell.
     worldspace: Option<FormHandle>,
 
+    /// Exterior cell window radius around the player cell.
+    cell_radius: i32,
+
     /// Fixed-step clock.
     clock: PhysicsClock,
 
@@ -121,10 +124,10 @@ pub struct Session {
 }
 
 impl Session {
-    /// Builds a session for one exterior cell.
+    /// Builds a session for one exterior cell and cell window radius.
     ///
     /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
-    pub fn new(world: World, cell_id: FormId) -> Result<Self> {
+    pub fn new(world: World, cell_id: FormId, cell_radius: i32) -> Result<Self> {
         let cell = world
             .cell_by_id(cell_id)
             .ok_or(SessionError::MissingCell { cell: cell_id })?;
@@ -150,7 +153,7 @@ impl Session {
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
         let mut physics = PhysicsWorld::new(GRAVITY);
 
-        terrain::add_window_terrain(&mut physics, &world, cell);
+        terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
 
         let config = CharacterConfig::default();
         let center = [
@@ -169,6 +172,7 @@ impl Session {
             cell,
             cell_id,
             worldspace,
+            cell_radius,
             clock: PhysicsClock::new(),
             flying: false,
             physics_pending: false,
@@ -285,7 +289,7 @@ impl Session {
         };
 
         self.physics = PhysicsWorld::new(GRAVITY);
-        terrain::add_window_terrain(&mut self.physics, &self.world, self.cell);
+        terrain::add_window_terrain(&mut self.physics, &self.world, self.cell, self.cell_radius);
         self.character = self
             .physics
             .add_character(position, CharacterConfig::default());
@@ -370,6 +374,17 @@ impl Session {
     #[must_use]
     pub const fn cell(&self) -> CellHandle {
         self.cell
+    }
+
+    /// Returns the exterior cell window radius used for terrain.
+    #[must_use]
+    pub const fn cell_radius(&self) -> i32 {
+        self.cell_radius
+    }
+
+    /// Changes the exterior cell window radius for future terrain rebuilds.
+    pub fn set_cell_radius(&mut self, cell_radius: i32) {
+        self.cell_radius = cell_radius;
     }
 
     /// Returns the runtime world as a read-only view.

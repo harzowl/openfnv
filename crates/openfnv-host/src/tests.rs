@@ -54,7 +54,7 @@ fn flat_cell() -> (World, FormId) {
 
 fn app() -> App {
     let (world, id) = flat_cell();
-    let session = Session::new(world, id).expect("session");
+    let session = Session::new(world, id, 2).expect("session");
     let mut app = App::new();
 
     app.init_resource::<Time>();
@@ -212,13 +212,14 @@ fn prepares_collision_off_thread() {
         std::sync::Arc::new(world),
     );
     let cell = openfnv_core::FormId::from_raw(0x000d_aebb);
-    service.request(cell);
+    service.request(cell, 2);
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
 
     loop {
         if let Some(prepared) = service.poll() {
             assert_eq!(prepared.cell, cell);
+            assert_eq!(prepared.radius, 2);
             assert_eq!(prepared.generation, service.generation());
 
             let physics = prepared.physics.expect("prepared physics");

@@ -38,10 +38,20 @@ pub(crate) struct PreparedScene {
     pub images: Vec<Option<Image>>,
 }
 
+/// One cell window key used to suppress duplicate requests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SceneKey {
+    /// Cell at the centre of the window.
+    cell: FormId,
+
+    /// Radius in cells around the centre.
+    radius: i32,
+}
+
 /// A request for one cell window.
 struct SceneRequest {
-    /// Cell at the centre of the requested window.
-    cell: FormId,
+    /// Cell and radius of the requested window.
+    key: SceneKey,
 
     /// Sequence number the response must echo to stay current.
     generation: u64,
@@ -71,8 +81,8 @@ pub(crate) struct SceneService {
     /// Last accepted request generation.
     generation: u64,
 
-    /// Cell of the last accepted request.
-    requested: Option<FormId>,
+    /// Cell and radius of the last accepted request.
+    requested: Option<SceneKey>,
 }
 
 impl SceneService {
@@ -99,23 +109,25 @@ impl SceneService {
         self.generation
     }
 
-    /// Requests one cell unless it is already requested.
+    /// Requests one cell window unless it is already requested.
     ///
     /// The channel holds one pending request. When the worker is busy and a
     /// second request is already queued, this returns without changing
     /// `requested`, so the next frame retries.
-    pub(crate) fn request(&mut self, cell: FormId) {
-        if self.requested == Some(cell) {
+    pub(crate) fn request(&mut self, cell: FormId, radius: i32) {
+        let key = SceneKey { cell, radius };
+
+        if self.requested == Some(key) {
             return;
         }
 
         let generation = self.generation + 1;
-        let request = SceneRequest { cell, generation };
+        let request = SceneRequest { key, generation };
 
         match self.requests.try_send(request) {
             Ok(()) => {
                 self.generation = generation;
-                self.requested = Some(cell);
+                self.requested = Some(key);
             }
             Err(TrySendError::Full(_)) => {}
             Err(TrySendError::Disconnected(_)) => {
@@ -140,22 +152,25 @@ fn scene_worker(
     let mut cache = SceneCache::default();
 
     while let Ok(request) = requests.recv() {
-        let scene = WorldScene::build(&world, request.cell, &assets, &mut cache);
+        let cell = request.key.cell;
+        let radius = request.key.radius;
+        let scene = WorldScene::build(&world, cell, &assets, &mut cache, radius);
         let scene = scene.map(prepare);
 
         if let Some(scene) = &scene {
             tracing::info!(
-                cell = request.cell.raw(),
+                cell = cell.raw(),
+                radius,
                 meshes = scene.meshes.len(),
                 images = scene.images.len(),
                 "scene prepared"
             );
         } else {
-            tracing::warn!(cell = request.cell.raw(), "scene build failed");
+            tracing::warn!(cell = cell.raw(), radius, "scene build failed");
         }
 
         let response = SceneResponse {
-            cell: request.cell,
+            cell,
             generation: request.generation,
             scene,
         };

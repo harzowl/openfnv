@@ -148,16 +148,26 @@ fn start_collision_worker(
     tracing::info!("collision worker started");
 }
 
-/// Requests a new static world when the player enters a new cell.
-fn refresh_collision(host: Option<Res<SessionHost>>, service: Option<ResMut<CollisionService>>) {
-    let (Some(host), Some(mut service)) = (host, service) else {
+/// Requests a new static world when the player enters a new cell or window size.
+fn refresh_collision(
+    host: Option<Res<SessionHost>>,
+    render_settings: Option<Res<openfnv_render::RenderSettings>>,
+    service: Option<ResMut<CollisionService>>,
+) {
+    let Some(mut service) = service else {
+        return;
+    };
+    let Some(render_settings) = render_settings else {
+        return;
+    };
+    let Some(host) = host else {
         return;
     };
     let Some(pose) = host.pose() else {
         return;
     };
 
-    service.request(pose.cell);
+    service.request(pose.cell, render_settings.cell_radius());
 }
 
 /// Swaps in a prepared static world when it matches the current cell.
@@ -188,7 +198,11 @@ fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<Collisi
         };
 
         if session.replace_physics(physics, prepared.cell) {
-            tracing::info!(cell = prepared.cell.raw(), "collision ready");
+            tracing::info!(
+                cell = prepared.cell.raw(),
+                radius = prepared.radius,
+                "collision ready"
+            );
         }
     }
 }

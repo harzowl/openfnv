@@ -174,6 +174,36 @@ fn linked_debug_settings_drive_the_session() {
 }
 
 #[test]
+fn grid_window_setting_drives_the_session_radius() {
+    let mut app = app();
+    app.insert_resource(openfnv_render::RenderSettings::default());
+    app.update();
+
+    let radius = |app: &App| {
+        app.world()
+            .resource::<SessionHost>()
+            .session
+            .as_ref()
+            .expect("session")
+            .cell_radius()
+    };
+
+    assert_eq!(
+        radius(&app),
+        openfnv_settings::Settings::default().graphics.cell_radius()
+    );
+
+    app.world_mut()
+        .resource_mut::<openfnv_render::RenderSettings>()
+        .settings_mut()
+        .graphics
+        .grids_to_load = 7;
+    app.update();
+
+    assert_eq!(radius(&app), 3);
+}
+
+#[test]
 fn panel_defaults_to_debug_tab() {
     assert_eq!(
         DebugUi::default().active_tab,

@@ -49,7 +49,7 @@ fn add_door(world: &mut World, cell_id: FormId) -> FormId {
 fn door_host() -> Session {
     let (mut world, cell_id) = flat_cell();
     let door = add_door(&mut world, cell_id);
-    let mut session = Session::new(world, cell_id).expect("session");
+    let mut session = Session::new(world, cell_id, 2).expect("session");
     let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
     let hull = openfnv_test_support::box_hull([14_336.0, 18_512.0, 110.0], [25.0, 5.0, 50.0]);
     assert!(physics.add_owned_static_convex_hull(door, &hull).is_some());

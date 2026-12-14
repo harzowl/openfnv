@@ -11,7 +11,7 @@ fn selects_cells_within_the_exterior_window() {
     let mut world = World::new();
     let mut cells = Vec::new();
 
-    for (raw, x, y) in [(0x800, 1, 2), (0x801, 2, 2), (0x802, 4, 2)] {
+    for (raw, x, y) in [(0x800, 1, 2), (0x801, 2, 2), (0x802, 4, 2), (0x804, 3, 4)] {
         let form = add(&mut world, raw, RecordKind::Cell);
         cells.push(
             world
@@ -36,6 +36,10 @@ fn selects_cells_within_the_exterior_window() {
     let around = world.cells_around(cells[0], 1);
 
     assert_eq!(around, [cells[0], cells[1]]);
+    assert_eq!(
+        world.cells_around(cells[0], 2),
+        [cells[0], cells[1], cells[3]]
+    );
     assert_eq!(world.cells_around(cells[2], 1), [cells[2]]);
 }
 
@@ -60,9 +64,4 @@ fn finds_a_cell_by_grid_coordinate() {
 
     assert_eq!(world.cell_in_grid(space_form, -18, 0), Some(cell));
     assert_eq!(world.cell_in_grid(space_form, -17, 0), None);
-}
-
-#[test]
-fn reports_the_exterior_window_radius() {
-    assert_eq!(crate::DEFAULT_CELL_RADIUS, 2);
 }

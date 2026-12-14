@@ -14,12 +14,6 @@ use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
 
-/// Exterior cells loaded on each side of the player cell.
-///
-/// The retail `uGridsToLoad` default of 5 gives a 5 by 5 window.
-// TODO(#211): read uGridsToLoad from the retail INI.
-pub const DEFAULT_CELL_RADIUS: i32 = 2;
-
 /// Owns every arena and component table for one loaded game.
 #[derive(Default)]
 pub struct World {

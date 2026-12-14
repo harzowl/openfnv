@@ -29,6 +29,8 @@ fn main() {
     let _logging = trace::init(&settings);
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
+    let cell_radius = settings.graphics.cell_radius();
+
     let (session, assets) = tracing::info_span!("startup").in_scope(|| {
         let data_dir = settings.paths.game_data_dir.clone();
         let plugin = data_dir.join("FalloutNV.esm");
@@ -37,8 +39,8 @@ fn main() {
 
         Loader::load_set(&set, &mut world).expect("load plugin set");
 
-        let session =
-            Session::new(world, FormId::from_raw(GOODSPRINGS)).expect("Goodsprings session");
+        let session = Session::new(world, FormId::from_raw(GOODSPRINGS), cell_radius)
+            .expect("Goodsprings session");
         let assets = AssetSource::open(&data_dir).expect("game archives");
 
         (session, assets)
