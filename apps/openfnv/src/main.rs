@@ -2,8 +2,6 @@
 
 //! The OpenFNV game executable.
 
-use std::path::PathBuf;
-
 use bevy::app::AppExit;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
@@ -16,20 +14,21 @@ use openfnv::game::Session;
 use openfnv::host::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
 use openfnv::loader::Loader;
 use openfnv::world::World;
+use openfnv_config::ConfigError;
 
+mod config;
 mod trace;
 
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
 fn main() {
-    let _logging = trace::init();
+    let settings = load_settings();
+    let _logging = trace::init(&settings);
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
     let (session, assets) = tracing::info_span!("startup").in_scope(|| {
-        let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")
-            .map(PathBuf::from)
-            .expect("set OPENFNV_GAME_DATA_DIR to the Fallout New Vegas Data directory");
+        let data_dir = settings.paths.game_data_dir.clone();
         let plugin = data_dir.join("FalloutNV.esm");
         let set = PluginSet::open([plugin]).expect("open FalloutNV.esm");
         let mut world = World::new();
@@ -77,6 +76,18 @@ fn main() {
 
     trace::add_frame_timer(&mut app);
     app.run();
+}
+
+/// Loads settings or exits with help, a config error or a CLI error.
+fn load_settings() -> config::Settings {
+    match config::Settings::load() {
+        Ok(settings) => settings,
+        Err(ConfigError::Cli { source }) => source.exit(),
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+    }
 }
 
 /// Closes the window on Escape.

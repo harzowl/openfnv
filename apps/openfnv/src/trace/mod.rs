@@ -1,7 +1,7 @@
 //! File, console and optional frame tracing.
 //!
 //! Logging is always on: a daily file under the OpenFNV data directory and a
-//! console mirror. `OPENFNV_TRACE=1` adds a Chrome Trace Event Format writer.
+//! console mirror. `--trace` adds a Chrome Trace Event Format writer.
 //! Keep log events to state transitions and batch results. Mark hot per-frame
 //! detail as a trace span, so the default filter drops it before it costs
 //! anything. Recording Bevy's ECS, render and PBR spans is forbidden; it costs
@@ -19,6 +19,8 @@ use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+
+use crate::config::Settings;
 
 mod layer;
 mod writer;
@@ -44,16 +46,16 @@ pub(crate) struct LoggingGuards {
     _trace: Option<TraceGuard>,
 }
 
-/// Returns whether the trace layer is active.
+/// Returns whether the frame timer should run.
 pub(crate) fn enabled() -> bool {
     TRACE_ENABLED.load(Ordering::Relaxed)
 }
 
 /// Installs the panic hook, the file and console logs, and optional tracing.
-pub(crate) fn init() -> LoggingGuards {
+pub(crate) fn init(settings: &Settings) -> LoggingGuards {
     install_panic_hook();
 
-    let data = data_dir();
+    let data = &settings.paths.data_dir;
     let log_dir = data.join("logs");
     std::fs::create_dir_all(&log_dir).expect("create log directory");
 
@@ -64,11 +66,15 @@ pub(crate) fn init() -> LoggingGuards {
         .with_writer(writer)
         .with_ansi(false);
 
-    let trace = std::env::var_os("OPENFNV_TRACE").is_some_and(|value| value != "0");
-    let trace_file = trace.then(|| trace_path(&data));
+    let trace = settings.diagnostics.trace;
+    let trace_file = trace.enabled().then(|| trace_path(data, settings));
     let (trace_layer, trace_guard) = match &trace_file {
         Some(path) => {
-            let (layer, guard) = TraceLayer::new(path).expect("create trace report");
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("create trace directory");
+            }
+
+            let (layer, guard) = TraceLayer::new(path, trace).expect("create trace report");
 
             (Some(layer), Some(guard))
         }
@@ -76,7 +82,7 @@ pub(crate) fn init() -> LoggingGuards {
     };
 
     tracing_subscriber::registry()
-        .with(filter(trace))
+        .with(filter(trace.enabled()))
         .with(console)
         .with(file)
         .with(trace_layer)
@@ -121,7 +127,7 @@ fn install_panic_hook() {
 /// Returns the log and trace filter.
 ///
 /// The default enables state transitions and batch results at info/debug for
-/// OpenFNV crates. `OPENFNV_TRACE` adds trace-level spans for our crates only;
+/// OpenFNV crates. `--trace` adds trace-level spans for our crates only;
 /// Bevy's ECS, render and PBR spans stay dropped unless `RUST_LOG` asks for
 /// them explicitly.
 fn filter(trace: bool) -> EnvFilter {
@@ -153,46 +159,10 @@ fn filter(trace: bool) -> EnvFilter {
     )
 }
 
-/// Returns the OpenFNV data directory.
-///
-/// `OPENFNV_DATA_DIR` overrides it. The fallbacks follow the platform data
-/// directory so logs survive a reboot and stay out of the game data directory.
-fn data_dir() -> PathBuf {
-    if let Some(path) = std::env::var_os("OPENFNV_DATA_DIR") {
-        return PathBuf::from(path);
-    }
-
-    #[cfg(target_os = "windows")]
-    if let Some(path) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(path).join("openfnv");
-    }
-
-    #[cfg(target_os = "macos")]
-    if let Some(path) = std::env::var_os("HOME") {
-        return PathBuf::from(path)
-            .join("Library")
-            .join("Application Support")
-            .join("openfnv");
-    }
-
-    if let Some(path) = std::env::var_os("XDG_DATA_HOME") {
-        return PathBuf::from(path).join("openfnv");
-    }
-
-    if let Some(path) = std::env::var_os("HOME") {
-        return PathBuf::from(path)
-            .join(".local")
-            .join("share")
-            .join("openfnv");
-    }
-
-    std::env::temp_dir().join("openfnv")
-}
-
-/// Returns the report path from `OPENFNV_TRACE_FILE` or the data directory.
-fn trace_path(data_dir: &Path) -> PathBuf {
-    if let Some(path) = std::env::var_os("OPENFNV_TRACE_FILE") {
-        return PathBuf::from(path);
+/// Returns the report path from `--trace-out` or the data directory.
+fn trace_path(data_dir: &Path, settings: &Settings) -> PathBuf {
+    if let Some(path) = &settings.diagnostics.trace_out {
+        return path.clone();
     }
 
     let stamp = SystemTime::now()
