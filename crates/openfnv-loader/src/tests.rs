@@ -180,6 +180,27 @@ fn weather_name<'a>(world: &'a World, entry: &ClimateWeather) -> Option<&'a str>
 }
 
 #[test]
+fn resolves_the_goodsprings_region() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+    let space = world.form(id(0x000d_a726)).expect("WastelandNV");
+    let spawn = world
+        .cell_by_id(id(0x000d_aebb))
+        .and_then(|cell| world.entry_spawn(cell))
+        .expect("Goodsprings spawn");
+    let region = world
+        .region_at(
+            space,
+            spawn.transform.position.x,
+            spawn.transform.position.y,
+        )
+        .expect("region");
+
+    assert_eq!(region.editor_id.as_deref(), Some("GSWeatherRegion"));
+}
+
+#[test]
 fn resolves_the_wasteland_weather() {
     let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
         return;
