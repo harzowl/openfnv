@@ -10,6 +10,7 @@ use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::error::{Result, SessionError};
 
+mod activation;
 mod physics;
 mod terrain;
 
@@ -26,10 +27,6 @@ pub const DEFAULT_GAME_HOUR: f32 = 10.0;
 
 /// The retail `TimeScale` fallback, in game minutes per real minute.
 pub const DEFAULT_TIME_SCALE: f32 = 30.0;
-
-/// Door activation reach until the activation settings are read.
-// TODO(#216): read fActivatePickLength and fActivatePickSphereRadius.
-const ACTIVATE_RANGE: f32 = 160.0;
 
 /// Downward acceleration in world units per second squared.
 const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
@@ -163,6 +160,8 @@ impl Session {
         ];
         let character = physics.add_character(center, config);
 
+        physics.refresh_queries();
+
         Ok(Self {
             world: std::sync::Arc::new(world),
             physics,
@@ -236,37 +235,6 @@ impl Session {
         }
 
         self.update_cell();
-    }
-
-    /// Activates the nearest load door in reach.
-    ///
-    /// Returns whether a door moved the player.
-    pub fn activate(&mut self) -> bool {
-        let _span = tracing::trace_span!("activate_door").entered();
-        let Some(position) = self.physics.character_position(&self.character) else {
-            return false;
-        };
-        let mut nearest: Option<(openfnv_data::Teleport, f32)> = None;
-
-        for handle in self.world.references_in_window(self.cell, 0) {
-            let Some(reference) = self.world.reference(handle) else {
-                continue;
-            };
-            let Some(teleport) = reference.data().teleport else {
-                continue;
-            };
-            let point = reference.data().transform.position;
-            let distance = ((point.x - position[0]).powi(2)
-                + (point.y - position[1]).powi(2)
-                + (point.z - position[2]).powi(2))
-            .sqrt();
-
-            if distance <= ACTIVATE_RANGE && nearest.is_none_or(|(_, best)| distance < best) {
-                nearest = Some((teleport, distance));
-            }
-        }
-
-        nearest.is_some_and(|(teleport, _)| self.teleport(teleport))
     }
 
     /// Moves the player through one load-door link.

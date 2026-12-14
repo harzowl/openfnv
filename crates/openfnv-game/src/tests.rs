@@ -1,5 +1,6 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+mod activation;
 mod debug;
 mod fly;
 mod physics;
@@ -9,11 +10,11 @@ use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Reference as ReferenceData, Rotation,
-    Static, Teleport, Transform, Vector3, Worldspace,
+    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rotation, Transform, Vector3,
+    Worldspace,
 };
 use openfnv_formats_esm::Signature;
-use openfnv_world::{CellHandle, FormHandle, World};
+use openfnv_world::World;
 
 use crate::{DEFAULT_GAME_HOUR, Input, LOOK_LIMIT, Session, SessionError};
 
@@ -389,110 +390,4 @@ fn follows_the_cell_under_the_player() {
     session.step(Input::default(), 0.0);
 
     assert_eq!(session.pose().expect("pose").cell, next);
-}
-
-fn teleport_reference(
-    base: FormId,
-    position: Vector3,
-    teleport: Option<Teleport>,
-) -> ReferenceData {
-    ReferenceData {
-        editor_id: None,
-        base,
-        transform: Transform::new(position, Rotation::ZERO),
-        scale: 1.0,
-        initially_disabled: false,
-        enable_parent: None,
-        teleport,
-    }
-}
-
-fn place_door(world: &mut World, base: FormHandle, cell: CellHandle, destination: FormId) {
-    let door_form = world
-        .add_form(FormId::from_raw(0x804), RecordKind::Reference, 0)
-        .expect("door form");
-
-    world
-        .place_reference(
-            door_form,
-            base,
-            cell,
-            teleport_reference(
-                FormId::from_raw(0x802),
-                Vector3 {
-                    x: -71_680.0,
-                    y: 2048.0,
-                    z: 0.0,
-                },
-                Some(Teleport {
-                    door: destination,
-                    transform: Transform::new(Vector3::new(10.0, 20.0, 30.0), Rotation::yaw(0.5)),
-                }),
-            ),
-        )
-        .expect("door");
-}
-
-fn door_world() -> (World, FormId, FormId) {
-    let (mut world, start_id, _) = streaming_world();
-    let start = world.cell_by_id(start_id).expect("start cell");
-    let inside_form = world
-        .add_form(FormId::from_raw(0x902), RecordKind::Cell, 0)
-        .expect("inside form");
-    let inside = world
-        .add_cell(
-            inside_form,
-            CellData {
-                named: Named::default(),
-                grid: None,
-                lighting: None,
-            },
-            None,
-        )
-        .expect("inside cell");
-    let base = world
-        .add_form(FormId::from_raw(0x802), RecordKind::Static, 0)
-        .expect("base form");
-    world.set_static(base, Static::default()).expect("base");
-
-    let destination_form = world
-        .add_form(FormId::from_raw(0x803), RecordKind::Reference, 0)
-        .expect("destination form");
-    world
-        .place_reference(
-            destination_form,
-            base,
-            inside,
-            teleport_reference(
-                FormId::from_raw(0x802),
-                Vector3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
-                None,
-            ),
-        )
-        .expect("destination");
-
-    place_door(&mut world, base, start, FormId::from_raw(0x803));
-
-    (world, start_id, FormId::from_raw(0x902))
-}
-
-#[test]
-fn enters_an_interior_through_a_door() {
-    let (world, start, inside) = door_world();
-    let mut session = Session::new(world, start).expect("session");
-
-    assert!(session.activate());
-
-    let pose = session.pose().expect("pose");
-
-    assert_eq!(pose.cell, inside);
-
-    assert!((pose.transform.position.x - 10.0).abs() < 1e-3);
-    assert!((pose.transform.position.y - 20.0).abs() < 1e-3);
-    assert!((pose.transform.position.z - 96.1).abs() < 1e-3);
-    assert!((pose.transform.rotation.yaw + 0.5).abs() < 1e-6);
 }
