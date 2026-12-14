@@ -5,21 +5,17 @@ use crate::{CharacterConfig, PhysicsWorld};
 
 fn rotated_box(center: [f32; 3], half: [f32; 3], angle: f32) -> Vec<[f32; 3]> {
     let (sine, cosine) = angle.sin_cos();
-    let mut vertices = Vec::with_capacity(8);
 
-    for x in [-half[0], half[0]] {
-        for y in [-half[1], half[1]] {
-            for z in [-half[2], half[2]] {
-                vertices.push([
-                    center[0] + x * cosine - y * sine,
-                    center[1] + x * sine + y * cosine,
-                    center[2] + z,
-                ]);
-            }
-        }
-    }
-
-    vertices
+    openfnv_test_support::box_hull([0.0; 3], half)
+        .into_iter()
+        .map(|point| {
+            [
+                center[0] + point[0] * cosine - point[1] * sine,
+                center[1] + point[0] * sine + point[1] * cosine,
+                center[2] + point[2],
+            ]
+        })
+        .collect()
 }
 
 fn add_wall(world: &mut PhysicsWorld, hull: bool, center: [f32; 3], angle: f32) {
