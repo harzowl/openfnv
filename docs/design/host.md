@@ -16,6 +16,15 @@ The order matters: input is sampled before the save keys and the fixed step, and
 
 `SessionHost` holds the optional session, the current input and the optional debug save path. `SessionHost::new` wraps a loaded session; `pose` returns the current cell and pose for the camera. A host without a session is inert, which keeps menu and load screens out of the session code.
 
+## Diagnostics
+
+The app writes a console log and a daily file log under the OpenFNV data
+directory. `OPENFNV_TRACE=1` adds a Chrome Trace Event Format report; see
+[diagnostics](diagnostics.md). The report path is printed at startup and can be
+overridden with `OPENFNV_TRACE_FILE`. The default filter logs state transitions
+and cell/batch boundaries; per-frame detail stays at trace level and costs
+nothing unless tracing is enabled.
+
 ## Debug keys
 
 F5 writes the debug save to the configured path. F9 loads it, rejecting a save from another cell. Failures are logged and do not stop the frame.
