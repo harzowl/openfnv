@@ -4,6 +4,19 @@ use openfnv_config::clap::ColorChoice;
 
 use super::*;
 
+fn settings_field(section_key: &str, field_key: &str) -> &'static openfnv_config::FieldMeta {
+    let section = Settings::SECTIONS
+        .iter()
+        .find(|section| section.key == section_key)
+        .expect("settings section");
+
+    section
+        .fields
+        .iter()
+        .find(|field| field.key == field_key)
+        .expect("settings field")
+}
+
 #[test]
 fn help_snapshot_is_plain_and_stable() {
     let help = Settings::command()
@@ -162,6 +175,31 @@ fn graphics_links_to_the_in_game_page() {
 }
 
 #[test]
+fn grids_to_load_normalizes_like_the_original_window_rule() {
+    let mut graphics = Graphics::default();
+
+    assert_eq!(graphics.grids_to_load, 5);
+    assert_eq!(graphics.cell_radius(), 2);
+
+    for (grids, radius) in [(1, 2), (4, 2), (5, 2), (6, 3), (7, 3), (8, 4)] {
+        graphics.grids_to_load = grids;
+        assert_eq!(graphics.cell_radius(), radius, "grids={grids}");
+    }
+}
+
+#[test]
+fn grids_to_load_is_config_only_and_records_the_original_key() {
+    let field = settings_field("graphics", "grids_to_load");
+
+    assert!(field.config);
+    assert_eq!(field.default, Some("5"));
+    assert_eq!(field.ini_field, Some("uGridsToLoad"));
+    assert_eq!(field.in_game, Some(openfnv_config::InGameOverride::Hide));
+    assert_eq!(field.long, None);
+    assert_eq!(field.env, None);
+}
+
+#[test]
 fn antialiasing_names_and_samples_match_the_retail_choices() {
     assert_eq!(Antialiasing::default(), Antialiasing::Off);
     assert_eq!(Antialiasing::Off.samples(), 0);
@@ -242,15 +280,7 @@ fn linked_debug_settings_reset_and_enable_rules() {
 
 #[test]
 fn enum_metadata_carries_the_ui_label() {
-    let graphics = Settings::SECTIONS
-        .iter()
-        .find(|section| section.key == "graphics")
-        .expect("graphics section");
-    let field = graphics
-        .fields
-        .iter()
-        .find(|field| field.key == "antialiasing")
-        .expect("antialiasing field");
+    let field = settings_field("graphics", "antialiasing");
     let labels = field
         .values
         .iter()
