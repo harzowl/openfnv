@@ -180,7 +180,8 @@ fn spawn_sky_dome(
     commands.spawn((
         Mesh3d(mesh),
         MeshMaterial3d(material.clone()),
-        Transform::IDENTITY,
+        // Bevy's UV sphere puts its poles on Z; turn them onto world up.
+        Transform::from_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
         SkyDome,
     ));
 

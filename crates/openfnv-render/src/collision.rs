@@ -102,7 +102,7 @@ fn colliders_for_cells(
 }
 
 /// Builds the world-space colliders of one static reference.
-fn colliders_for_reference(
+pub(crate) fn colliders_for_reference(
     world: &World,
     reference: &openfnv_world::Reference,
     assets: &AssetSource,
@@ -113,7 +113,9 @@ fn colliders_for_reference(
     };
 
     match form.kind() {
-        RecordKind::Static => reference_colliders(world, reference, assets, cache),
+        RecordKind::Static | RecordKind::Door => {
+            reference_colliders(world, reference, assets, cache)
+        }
         RecordKind::StaticCollection => collection_colliders(reference, world, assets, cache),
         _ => Vec::new(),
     }
