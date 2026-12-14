@@ -12,8 +12,8 @@ staging = 13302
 unmapped = 332
 
 [statuses]
-not-started = 33027
-partial = 14
+not-started = 33025
+partial = 16
 implemented = 45
 partial-verified = 0
 verified = 0

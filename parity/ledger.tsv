@@ -11358,7 +11358,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00631ab0	e93f5e704efd	staging	staging	triage			staging-unclassified
 0x00631c50	c10e6dc0d762	fallout-shared	game	not-started			
 0x00631ca0	7c1cd6df8b3e	havok	middleware	not-started			
-0x00631d60	0e3eab751232	havok	middleware	not-started			
+0x00631d60	0e3eab751232	havok	middleware	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::a_fuzzy_candidate_becomes_the_target_off_axis	exact ray and fuzzy sphere pick; collision triangles stand in for drawn triangles, per-body layers, actors, Havok/Gamebryo split and water pick missing; oracle pending
 0x00632b40	e93f5e704efd	staging	staging	triage			staging-unclassified
 0x00632c30	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00632c60	12e498e120dd	staging	staging	triage			staging-unclassified
@@ -15599,7 +15599,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0070bbc0	82d2fce61787	fallout	game	not-started			
 0x0070bbe0	82d2fce61787	fallout	game	not-started			
 0x0070bc00	82d2fce61787	fallout	game	not-started			
-0x0070bc20	82d2fce61787	fallout	game	not-started			
+0x0070bc20	82d2fce61787	fallout	game	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::the_crosshair_targets_a_door_ahead_in_reach	crosshair view pick and load-door target; telekinesis, water pick, HUD target update, pick location and settings-driven range/radius missing; oracle pending
 0x0070c3b0	82d2fce61787	fallout	game	not-started			
 0x0070c3d0	82d2fce61787	fallout	game	not-started			
 0x0070c3f0	82d2fce61787	fallout	game	not-started			
