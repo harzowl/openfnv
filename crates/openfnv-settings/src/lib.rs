@@ -182,6 +182,45 @@ pub struct Graphics {
         ini_field = "iMultiSample"
     )]
     pub antialiasing: Antialiasing,
+
+    /// Number of exterior cells loaded along each side of the player cell.
+    ///
+    /// The original engine uses a 5 by 5 window by default. It raises values
+    /// below 5 to 5 and rounds even values up to the next odd count, producing
+    /// a square window centred on the player cell.
+    ///
+    /// ```toml
+    /// [graphics]
+    /// grids_to_load = 5
+    /// ```
+    #[config(default = 5, in_game = false, ini_field = "uGridsToLoad")]
+    pub grids_to_load: u32,
+}
+
+/// Smallest exterior window side the original engine accepts.
+const MIN_GRIDS_TO_LOAD: u32 = 5;
+
+impl Graphics {
+    /// Returns the exterior cell radius around the player cell.
+    ///
+    /// Applies the original window adjustment: at least five cells per side,
+    /// rounded up to an odd count. The radius is half the adjusted side count,
+    /// so the default five-cell window has radius two.
+    #[must_use]
+    pub const fn cell_radius(&self) -> i32 {
+        let grids = if self.grids_to_load < MIN_GRIDS_TO_LOAD {
+            MIN_GRIDS_TO_LOAD
+        } else {
+            self.grids_to_load
+        };
+        let grids = if grids.is_multiple_of(2) {
+            grids + 1
+        } else {
+            grids
+        };
+
+        (grids / 2) as i32
+    }
 }
 
 /// Multisample anti-aliasing sample count; TOML uses the kebab-case names.

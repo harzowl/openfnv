@@ -2,9 +2,9 @@
 
 # OpenFNV configuration
 
-OpenFNV reads engine settings from `openfnv.toml` in the platform config directory.
+OpenFNV reads its settings from `openfnv.toml` in the platform config directory.
 The default is `<config-dir>/openfnv/openfnv.toml`; a missing default file is ignored.
-Game settings are separate and remain the retail INI files.
+OpenFNV does not read or write the retail game INI files.
 
 ## Precedence
 
@@ -192,3 +192,22 @@ Possible values:
 - `msaa2` — Two-sample MSAA.
 - `msaa4` — Four-sample MSAA.
 - `msaa8` — Eight-sample MSAA.
+
+### `graphics.grids_to_load`
+
+- Original INI: `uGridsToLoad`
+- TOML: `graphics.grids_to_load`
+- Override: `--set graphics.grids_to_load=<VALUE>`
+- Default: 5
+- In-game: hidden
+
+Number of exterior cells loaded along each side of the player cell.
+
+The original engine uses a 5 by 5 window by default. It raises values
+below 5 to 5 and rounds even values up to the next odd count, producing
+a square window centred on the player cell.
+
+```toml
+[graphics]
+grids_to_load = 5
+```

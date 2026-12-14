@@ -22,7 +22,7 @@ pub fn render_markdown(title: &str, prefix: &str, file: &str, sections: &[Sectio
     let _ = writeln!(out);
     let _ = writeln!(
         out,
-        "{title} reads engine settings from `{file}` in the platform config directory.\nThe default is `<config-dir>/{app_dir}/{file}`; a missing default file is ignored.\nGame settings are separate and remain the retail INI files."
+        "{title} reads its settings from `{file}` in the platform config directory.\nThe default is `<config-dir>/{app_dir}/{file}`; a missing default file is ignored.\nOpenFNV does not read or write the retail game INI files."
     );
     let _ = writeln!(out);
     let _ = writeln!(out, "## Precedence");
