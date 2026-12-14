@@ -61,6 +61,7 @@ impl Session {
         );
         character.copy_vertical_motion_from(&self.character);
         self.character = character;
+        self.physics.refresh_queries();
         self.cell = cell;
         self.cell_id = cell_id;
         self.physics_pending = false;
