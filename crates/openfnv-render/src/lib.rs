@@ -11,6 +11,8 @@ mod material;
 mod math;
 mod render;
 mod scene_assets;
+mod scene_stream;
+mod scene_worker;
 mod session;
 mod sky;
 mod state;

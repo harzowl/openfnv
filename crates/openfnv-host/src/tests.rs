@@ -186,3 +186,44 @@ fn saves_and_loads_with_the_debug_keys() {
 
     assert!((restored.transform.position.y - saved.transform.position.y).abs() < 1e-3);
 }
+
+#[test]
+fn prepares_collision_off_thread() {
+    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+        return;
+    };
+    let Some(data_dir) = path.parent().map(std::path::Path::to_path_buf) else {
+        return;
+    };
+    let set = openfnv_formats_esm::PluginSet::open([path]).expect("open FalloutNV.esm");
+    let mut world = openfnv_world::World::default();
+    openfnv_loader::Loader::load_set(&set, &mut world).expect("load plugin set");
+
+    let assets = openfnv_assets::AssetSource::open(data_dir).expect("game archives");
+    let mut service = crate::collision_service::CollisionService::new(
+        std::sync::Arc::new(assets),
+        std::sync::Arc::new(world),
+    );
+    let cell = openfnv_core::FormId::from_raw(0x000d_aebb);
+    service.request(cell);
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+
+    loop {
+        if let Some(prepared) = service.poll() {
+            assert_eq!(prepared.cell, cell);
+            assert_eq!(prepared.generation, service.generation());
+
+            let physics = prepared.physics.expect("prepared physics");
+            assert!(physics.body_count() > 0, "empty physics world");
+
+            return;
+        }
+
+        assert!(
+            std::time::Instant::now() < deadline,
+            "collision worker timed out"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

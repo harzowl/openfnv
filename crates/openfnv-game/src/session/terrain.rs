@@ -1,0 +1,21 @@
+//! Terrain collider window.
+
+use openfnv_physics::PhysicsWorld;
+use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, World};
+
+/// Adds terrain colliders for every cell in `cell`'s window.
+pub fn add_window_terrain(physics: &mut PhysicsWorld, world: &World, cell: CellHandle) {
+    for handle in world.cells_around(cell, DEFAULT_CELL_RADIUS) {
+        let Some(landscape) = world.landscape(handle) else {
+            continue;
+        };
+        let Some(heights) = landscape.heights.as_ref() else {
+            continue;
+        };
+        let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
+            continue;
+        };
+
+        let _ = physics.add_terrain(grid.x, grid.y, heights);
+    }
+}

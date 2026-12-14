@@ -1,18 +1,15 @@
 //! The Bevy plugin that forwards input and frames to the session.
 
+use crate::GameAssets;
+use crate::SessionHost;
+use crate::collision_service::CollisionService;
+use crate::debug;
+use crate::input::{look_rotation, map_input};
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::log::warn;
 use bevy::prelude::*;
-use openfnv_core::FormId;
-use openfnv_render::{ColliderCache, static_colliders_around_cached};
-use openfnv_world::DEFAULT_CELL_RADIUS;
-
-use crate::GameAssets;
-use crate::SessionHost;
-use crate::debug;
-use crate::input::{look_rotation, map_input};
 
 /// Adds the session resources and systems.
 pub struct OpenFnvSessionPlugin;
@@ -20,12 +17,10 @@ pub struct OpenFnvSessionPlugin;
 impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionHost>()
-            .init_resource::<CollisionCell>()
-            .init_resource::<ColliderCache>()
             .init_resource::<debug::DebugOverlay>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<AccumulatedMouseMotion>()
-            .add_systems(Startup, debug::setup)
+            .add_systems(Startup, (debug::setup, start_collision_worker))
             .add_systems(
                 Update,
                 (
@@ -33,6 +28,7 @@ impl Plugin for OpenFnvSessionPlugin {
                     debug_save,
                     step_session,
                     refresh_collision,
+                    apply_collision,
                     debug::toggle,
                     debug::update,
                 )
@@ -91,66 +87,70 @@ fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
     input.jump = false;
 }
 
-/// The cell whose static colliders are loaded.
-#[derive(Resource, Default)]
-struct CollisionCell {
-    /// Current cell FormID.
-    cell: Option<FormId>,
+/// Starts the background static-world worker.
+fn start_collision_worker(
+    mut commands: Commands,
+    host: Option<Res<SessionHost>>,
+    assets: Option<Res<GameAssets>>,
+) {
+    let Some(host) = host else {
+        return;
+    };
+    let Some(assets) = assets else {
+        return;
+    };
+    let Some(session) = host.session.as_ref() else {
+        return;
+    };
+
+    commands.insert_resource(CollisionService::new(
+        assets.source_handle(),
+        session.world_handle(),
+    ));
+    tracing::info!("collision worker started");
 }
 
-/// Rebuilds terrain and static collision when the player enters a new cell.
-fn refresh_collision(
-    mut host: ResMut<SessionHost>,
-    assets: Option<Res<GameAssets>>,
-    mut current: ResMut<CollisionCell>,
-    mut cache: ResMut<ColliderCache>,
-) {
-    let Some(assets) = assets else {
+/// Requests a new static world when the player enters a new cell.
+fn refresh_collision(host: Option<Res<SessionHost>>, service: Option<ResMut<CollisionService>>) {
+    let (Some(host), Some(mut service)) = (host, service) else {
+        return;
+    };
+    let Some(pose) = host.pose() else {
+        return;
+    };
+
+    service.request(pose.cell);
+}
+
+/// Swaps in a prepared static world when it matches the current cell.
+fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<CollisionService>>) {
+    let Some(service) = service else {
         return;
     };
     let Some(session) = host.session.as_mut() else {
         return;
     };
-    let Some(pose) = session.pose() else {
-        return;
-    };
+    let _span = tracing::trace_span!("apply_collision").entered();
 
-    if current.cell == Some(pose.cell) {
-        return;
-    }
+    while let Some(prepared) = service.poll() {
+        if prepared.generation != service.generation() {
+            continue;
+        }
 
-    let span = tracing::trace_span!(
-        "refresh_collision",
-        cell = pose.cell.raw(),
-        colliders = tracing::field::Empty
-    );
-    let _enter = span.enter();
+        let Some(pose) = session.pose() else {
+            continue;
+        };
 
-    current.cell = Some(pose.cell);
-    session.reset_static_collision();
+        if prepared.cell != pose.cell {
+            continue;
+        }
 
-    let colliders = static_colliders_around_cached(
-        &mut cache,
-        session.world(),
-        session.cell(),
-        DEFAULT_CELL_RADIUS,
-        &assets.source,
-    );
-    span.record("colliders", colliders.len());
-    tracing::info!(
-        cell = pose.cell.raw(),
-        colliders = colliders.len(),
-        "collision ready"
-    );
+        let Some(physics) = prepared.physics else {
+            continue;
+        };
 
-    for collider in colliders {
-        match collider {
-            openfnv_render::StaticCollider::Hull { vertices } => {
-                session.add_static_hull(&vertices);
-            }
-            openfnv_render::StaticCollider::Trimesh { vertices, indices } => {
-                session.add_static_trimesh(&vertices, &indices);
-            }
+        if session.replace_physics(physics, prepared.cell) {
+            tracing::info!(cell = prepared.cell.raw(), "collision ready");
         }
     }
 }

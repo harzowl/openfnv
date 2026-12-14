@@ -6,9 +6,14 @@ use openfnv_core::FormId;
 use openfnv_data::{CELL_SIZE, Rotation, Transform, Vector3};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_save::State;
-use openfnv_world::{CellHandle, DEFAULT_CELL_RADIUS, FormHandle, World};
+use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::error::{Result, SessionError};
+
+mod physics;
+mod terrain;
+
+pub use terrain::add_window_terrain;
 
 /// The retail default for `fMouseSensitivity`.
 pub const MOUSE_SENSITIVITY: f32 = 0.002;
@@ -79,8 +84,8 @@ pub struct Pose {
 
 /// The world, physics, character and fixed step in one unit.
 pub struct Session {
-    /// Runtime world.
-    world: World,
+    /// Runtime world, shared with the scene builder.
+    world: std::sync::Arc<World>,
 
     /// Physics world.
     physics: PhysicsWorld,
@@ -103,6 +108,9 @@ pub struct Session {
     /// Temporary free-flight mode.
     // TODO(#239): remove with the retail console.
     flying: bool,
+
+    /// Whether a prepared physics world is still on its way.
+    physics_pending: bool,
 
     /// Player rotation.
     rotation: Rotation,
@@ -148,7 +156,7 @@ impl Session {
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
         let mut physics = PhysicsWorld::new(GRAVITY);
 
-        Self::add_window_terrain(&mut physics, &world, cell);
+        terrain::add_window_terrain(&mut physics, &world, cell);
 
         let config = CharacterConfig::default();
         let center = [
@@ -159,7 +167,7 @@ impl Session {
         let character = physics.add_character(center, config);
 
         Ok(Self {
-            world,
+            world: std::sync::Arc::new(world),
             physics,
             character,
             cell,
@@ -167,6 +175,7 @@ impl Session {
             worldspace,
             clock: PhysicsClock::new(),
             flying: false,
+            physics_pending: false,
             rotation: player_rotation(spawn.transform.rotation),
             jump_requested: false,
             game_hour: DEFAULT_GAME_HOUR,
@@ -198,6 +207,12 @@ impl Session {
         }
 
         self.jump_requested |= input.jump;
+
+        if self.physics_pending {
+            self.update_cell();
+
+            return;
+        }
 
         let plan = self.clock.advance(delta);
         let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
@@ -291,6 +306,7 @@ impl Session {
         self.cell_id = form.id();
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
         self.rotation = player_rotation(teleport.transform.rotation);
+        self.physics_pending = true;
 
         true
     }
@@ -305,27 +321,10 @@ impl Session {
         };
 
         self.physics = PhysicsWorld::new(GRAVITY);
-        Self::add_window_terrain(&mut self.physics, &self.world, self.cell);
+        terrain::add_window_terrain(&mut self.physics, &self.world, self.cell);
         self.character = self
             .physics
             .add_character(position, CharacterConfig::default());
-    }
-
-    /// Adds terrain for every cell in the current exterior window.
-    fn add_window_terrain(physics: &mut PhysicsWorld, world: &World, cell: CellHandle) {
-        for handle in world.cells_around(cell, DEFAULT_CELL_RADIUS) {
-            let Some(landscape) = world.landscape(handle) else {
-                continue;
-            };
-            let Some(heights) = landscape.heights.as_ref() else {
-                continue;
-            };
-            let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
-                continue;
-            };
-
-            let _ = physics.add_terrain(grid.x, grid.y, heights);
-        }
     }
 
     /// Moves the current cell to the grid square under the character.
@@ -406,8 +405,14 @@ impl Session {
 
     /// Returns the runtime world.
     #[must_use]
-    pub const fn world(&self) -> &World {
+    pub fn world(&self) -> &World {
         &self.world
+    }
+
+    /// Returns a handle that a background scene builder can own.
+    #[must_use]
+    pub fn world_handle(&self) -> std::sync::Arc<World> {
+        std::sync::Arc::clone(&self.world)
     }
 
     /// Writes a debug save.

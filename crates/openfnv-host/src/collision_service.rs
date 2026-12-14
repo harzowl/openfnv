@@ -1,0 +1,180 @@
+//! Background static-world preparation.
+
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::{Arc, Mutex};
+
+use openfnv_assets::AssetSource;
+use openfnv_core::FormId;
+use openfnv_physics::PhysicsWorld;
+use openfnv_render::{ColliderCache, StaticCollider, static_colliders_around_cached};
+use openfnv_world::{DEFAULT_CELL_RADIUS, World};
+
+/// Downward acceleration in game units per second squared.
+const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
+
+/// One prepared physics world.
+pub(crate) struct PreparedCollision {
+    /// Center cell.
+    pub cell: FormId,
+
+    /// Request generation.
+    pub generation: u64,
+
+    /// Prepared world, when the build succeeded.
+    pub physics: Option<PhysicsWorld>,
+}
+
+/// A request for one cell window.
+struct CollisionRequest {
+    /// Center cell.
+    cell: FormId,
+
+    /// Request generation.
+    generation: u64,
+}
+
+/// A completed world or a failed build.
+struct CollisionResponse {
+    /// Center cell.
+    cell: FormId,
+
+    /// Request generation.
+    generation: u64,
+
+    /// Prepared world, when the build succeeded.
+    physics: Option<PhysicsWorld>,
+}
+
+/// Owns the collision worker and the latest request state.
+#[derive(bevy::prelude::Resource)]
+pub(crate) struct CollisionService {
+    /// Request sender.
+    requests: SyncSender<CollisionRequest>,
+
+    /// Response receiver.
+    responses: Mutex<Receiver<CollisionResponse>>,
+
+    /// Last accepted request generation.
+    accepted: u64,
+
+    /// Cell of the last accepted request.
+    pending_cell: Option<FormId>,
+}
+
+impl CollisionService {
+    /// Starts the worker with a shared world and archive source.
+    pub(crate) fn new(assets: Arc<AssetSource>, world: Arc<World>) -> Self {
+        let (responses, response_rx) = mpsc::channel::<CollisionResponse>();
+        let (requests, request_rx) = mpsc::sync_channel::<CollisionRequest>(1);
+
+        std::thread::spawn(move || collision_worker(world, assets, &request_rx, &responses));
+
+        Self {
+            pending_cell: None,
+            accepted: 0,
+            responses: Mutex::new(response_rx),
+            requests,
+        }
+    }
+
+    /// Returns the generation of the latest accepted request.
+    pub(crate) fn generation(&self) -> u64 {
+        self.accepted
+    }
+
+    /// Requests one cell unless it is already requested.
+    pub(crate) fn request(&mut self, cell: FormId) {
+        if self.pending_cell == Some(cell) {
+            return;
+        }
+
+        let generation = self.accepted + 1;
+        let request = CollisionRequest { cell, generation };
+
+        let sent = self.requests.try_send(request);
+
+        if sent.is_ok() {
+            self.accepted = generation;
+            self.pending_cell = Some(cell);
+
+            return;
+        }
+
+        if matches!(sent, Err(TrySendError::Disconnected(_))) {
+            tracing::error!("collision worker stopped");
+        }
+    }
+
+    /// Returns one completed response without blocking.
+    pub(crate) fn poll(&self) -> Option<PreparedCollision> {
+        let response = self.responses.lock().ok()?.try_recv().ok()?;
+
+        Some(PreparedCollision {
+            cell: response.cell,
+            generation: response.generation,
+            physics: response.physics,
+        })
+    }
+}
+
+/// Runs physics builds until the request channel closes.
+fn collision_worker(
+    world: Arc<World>,
+    assets: Arc<AssetSource>,
+    requests: &Receiver<CollisionRequest>,
+    responses: &mpsc::Sender<CollisionResponse>,
+) {
+    let mut cache = ColliderCache::default();
+
+    while let Ok(request) = requests.recv() {
+        let physics = build_physics(&world, &assets, request.cell, &mut cache);
+
+        if let Some(physics) = &physics {
+            tracing::info!(
+                cell = request.cell.raw(),
+                bodies = physics.body_count(),
+                "collision prepared"
+            );
+        } else {
+            tracing::warn!(cell = request.cell.raw(), "collision build failed");
+        }
+
+        let response = CollisionResponse {
+            cell: request.cell,
+            generation: request.generation,
+            physics,
+        };
+
+        if responses.send(response).is_err() {
+            break;
+        }
+    }
+}
+
+/// Builds terrain and static colliders for one cell window.
+fn build_physics(
+    world: &World,
+    assets: &AssetSource,
+    cell_id: FormId,
+    cache: &mut ColliderCache,
+) -> Option<PhysicsWorld> {
+    let _span = tracing::trace_span!("build_collision_world", cell = cell_id.raw()).entered();
+    let cell = world.cell_by_id(cell_id)?;
+    let mut physics = PhysicsWorld::new(GRAVITY);
+
+    openfnv_game::add_window_terrain(&mut physics, world, cell);
+
+    for collider in static_colliders_around_cached(cache, world, cell, DEFAULT_CELL_RADIUS, assets)
+    {
+        match collider {
+            StaticCollider::Hull { vertices } => {
+                let _ = physics.add_static_convex_hull(&vertices);
+            }
+            StaticCollider::Trimesh { vertices, indices } => {
+                let _ = physics.add_static_trimesh(&vertices, &indices);
+            }
+        }
+    }
+
+    Some(physics)
+}
