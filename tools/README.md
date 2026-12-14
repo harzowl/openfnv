@@ -20,10 +20,13 @@ Summarises a Trace Event Format report from an OpenFNV run.
 
 ```sh
 python3 tools/trace_report.py trace.json
-python3 tools/trace_report.py trace.json --after 20
-python3 tools/trace_report.py trace.json --span spawn_model
 python3 tools/trace_report.py trace.json --frames
+python3 tools/trace_report.py trace.json --after 20
+python3 tools/trace_report.py trace.json --span build_world_scene
 ```
+
+See [diagnostics](../docs/design/diagnostics.md) for levels, the data directory
+and the tracing guardrails.
 
 ## Parity ledger
 
