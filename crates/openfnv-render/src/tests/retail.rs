@@ -10,6 +10,42 @@ use crate::WorldScene;
 /// The Goodsprings cell FormID.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
+/// Returns a door reference position and its world-space colliders.
+fn door_colliders(
+    world: &World,
+    assets: &AssetSource,
+    raw: u32,
+) -> Option<(openfnv_data::Vector3, Vec<crate::StaticCollider>)> {
+    let form = world.form(openfnv_core::FormId::from_raw(raw))?;
+    let handle = world.reference_by_form(form)?;
+    let reference = world.reference(handle)?;
+    let mut cache = crate::ColliderCache::default();
+    let colliders = crate::collision::colliders_for_reference(world, reference, assets, &mut cache);
+
+    Some((reference.data().transform.position, colliders))
+}
+
+/// Returns a collider's world-space vertices.
+fn collider_vertices(collider: &crate::StaticCollider) -> &[[f32; 3]] {
+    match collider {
+        crate::StaticCollider::Hull { vertices }
+        | crate::StaticCollider::Trimesh { vertices, .. } => vertices,
+    }
+}
+
+/// Returns whether every vertex of one collider appears in another set.
+fn collider_is_included(door: &crate::StaticCollider, window: &[crate::StaticCollider]) -> bool {
+    collider_vertices(door).iter().all(|door_vertex| {
+        window.iter().any(|collider| {
+            collider_vertices(collider).iter().any(|window_vertex| {
+                (door_vertex[0] - window_vertex[0]).abs() < 0.01
+                    && (door_vertex[1] - window_vertex[1]).abs() < 0.01
+                    && (door_vertex[2] - window_vertex[2]).abs() < 0.01
+            })
+        })
+    })
+}
+
 fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::CellHandle)> {
     let path = openfnv_test_support::game_data_file("FalloutNV.esm")?;
     let data_dir = path.parent()?.to_path_buf();
@@ -59,29 +95,14 @@ fn builds_colliders_for_the_saloon_door() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let Some(form) = world.form(openfnv_core::FormId::from_raw(0x0010_aedc)) else {
+    let Some((origin, colliders)) = door_colliders(&world, &assets, 0x0010_aedc) else {
         return;
     };
-    let Some(reference) = world.reference_by_form(form) else {
-        return;
-    };
-    let Some(reference) = world.reference(reference) else {
-        return;
-    };
-    let mut cache = crate::ColliderCache::default();
-    let colliders =
-        crate::collision::colliders_for_reference(&world, reference, &assets, &mut cache);
 
     assert!(!colliders.is_empty(), "door has no collision");
 
-    let origin = reference.data().transform.position;
     let near = colliders.iter().any(|collider| {
-        let vertices = match collider {
-            crate::StaticCollider::Hull { vertices }
-            | crate::StaticCollider::Trimesh { vertices, .. } => vertices,
-        };
-
-        vertices.iter().any(|vertex| {
+        collider_vertices(collider).iter().any(|vertex| {
             (vertex[0] - origin.x).powi(2)
                 + (vertex[1] - origin.y).powi(2)
                 + (vertex[2] - origin.z).powi(2)
@@ -90,6 +111,24 @@ fn builds_colliders_for_the_saloon_door() {
     });
 
     assert!(near, "door collider is not at the door");
+}
+
+#[test]
+fn includes_the_persistent_store_door_collision() {
+    let Some((world, assets, cell)) = goodsprings_world() else {
+        return;
+    };
+    let Some((_origin, door_colliders)) = door_colliders(&world, &assets, 0x000f_b730) else {
+        return;
+    };
+    let colliders = crate::static_colliders_around(&world, cell, DEFAULT_CELL_RADIUS, &assets);
+
+    assert!(
+        door_colliders
+            .iter()
+            .all(|door| collider_is_included(door, &colliders)),
+        "persistent store door collider missing from the window"
+    );
 }
 
 #[test]

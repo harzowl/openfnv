@@ -1,6 +1,6 @@
 //! Static collision geometry from a runtime cell.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
 use openfnv_data::{RecordKind, StaticCollectionPart};
@@ -47,7 +47,7 @@ pub fn static_colliders(
 ) -> Vec<StaticCollider> {
     let mut cache = ColliderCache::default();
 
-    colliders_for_cells(&mut cache, world, &[cell], assets)
+    colliders_for_window(&mut cache, world, cell, 0, assets)
 }
 
 /// Builds world-space collision geometry for an exterior cell window.
@@ -60,7 +60,7 @@ pub fn static_colliders_around(
 ) -> Vec<StaticCollider> {
     let mut cache = ColliderCache::default();
 
-    colliders_for_cells(&mut cache, world, &world.cells_around(cell, radius), assets)
+    colliders_for_window(&mut cache, world, cell, radius, assets)
 }
 
 /// Builds world-space collision geometry for a window with a shared cache.
@@ -72,30 +72,53 @@ pub fn static_colliders_around_cached(
     radius: i32,
     assets: &AssetSource,
 ) -> Vec<StaticCollider> {
-    colliders_for_cells(cache, world, &world.cells_around(cell, radius), assets)
+    colliders_for_window(cache, world, cell, radius, assets)
 }
 
-/// Builds the colliders of several cells with one model cache.
-fn colliders_for_cells(
+/// Builds the colliders of one cell window with one model cache.
+///
+/// Persistent load doors live outside their cell's reference list, so they are
+/// added from the position-filtered window exactly like the render scene.
+fn colliders_for_window(
     cache: &mut ColliderCache,
     world: &World,
-    cells: &[CellHandle],
+    center: CellHandle,
+    radius: i32,
     assets: &AssetSource,
 ) -> Vec<StaticCollider> {
     let mut result = Vec::new();
+    let mut in_cells = HashSet::new();
 
-    for handle in cells {
-        let Some(cell) = world.cell(*handle) else {
+    for handle in world.cells_around(center, radius) {
+        let Some(cell) = world.cell(handle) else {
             continue;
         };
 
         for reference_handle in cell.references() {
+            in_cells.insert(*reference_handle);
+
             let Some(reference) = world.reference(*reference_handle) else {
                 continue;
             };
 
             result.extend(colliders_for_reference(world, reference, assets, cache));
         }
+    }
+
+    for reference_handle in world.references_in_window(center, radius) {
+        if in_cells.contains(&reference_handle) {
+            continue;
+        }
+
+        let Some(reference) = world.reference(reference_handle) else {
+            continue;
+        };
+
+        if reference.data().teleport.is_none() {
+            continue;
+        }
+
+        result.extend(colliders_for_reference(world, reference, assets, cache));
     }
 
     result
