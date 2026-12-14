@@ -9,32 +9,54 @@ use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CharacterConfig {
     /// Capsule radius.
+    ///
+    /// The player skeleton's `BSBound` is 23.09 by 17.66 by 66.10 units.
+    /// A capsule must fit inside that box, so its radius is the smaller
+    /// horizontal half extent.
     pub radius: f32,
 
     /// Half height of the capsule's cylinder section.
+    ///
+    /// `BSBound` centre 66.10 minus the 17.66 radius.
     pub half_height: f32,
 
     /// Eye offset above the capsule centre.
+    ///
+    /// The retail eye level is 120 units above the feet.
     pub eye_height: f32,
 
-    /// Horizontal speed.
-    pub walk_speed: f32,
+    /// Default ground speed.
+    ///
+    /// The retail player runs by default: `fMoveBaseSpeed` 77 times
+    /// `fMoveRunMult` 4 at `SpeedMult` 100.
+    pub move_speed: f32,
 
     /// Upward speed applied on a jump.
+    ///
+    /// `fJumpHeightMin` is 64 units; with -800 units/s² gravity the
+    /// required upward speed is `sqrt(2 * 800 * 64)`.
     pub jump_speed: f32,
 
     /// Downward acceleration.
     pub gravity: f32,
 }
 
+impl CharacterConfig {
+    /// Returns the capsule centre above the actor's feet.
+    #[must_use]
+    pub const fn center_height(&self) -> f32 {
+        self.half_height + self.radius
+    }
+}
+
 impl Default for CharacterConfig {
     fn default() -> Self {
-        // TODO(#134): replace with settings and actor-scale values from the oracle.
+        // TODO(#134): read the actor bounds and settings from the loaded data.
         Self {
-            radius: 24.0,
-            half_height: 40.0,
-            eye_height: 56.0,
-            walk_speed: 180.0,
+            radius: 17.66,
+            half_height: 48.44,
+            eye_height: 53.90,
+            move_speed: 308.0,
             jump_speed: 320.0,
             gravity: -800.0,
         }
@@ -84,6 +106,12 @@ impl Character {
     pub const fn eye_height(&self) -> f32 {
         self.config.eye_height
     }
+
+    /// Returns the capsule centre above the actor's feet.
+    #[must_use]
+    pub const fn center_height(&self) -> f32 {
+        self.config.center_height()
+    }
 }
 
 impl PhysicsWorld {
@@ -102,7 +130,10 @@ impl PhysicsWorld {
         );
         let controller = KinematicCharacterController {
             offset: CharacterLength::Absolute(1.0),
+            // TODO(#134): confirm the original snap distance from the oracle.
             snap_to_ground: None,
+            // Raised from Rapier's 1e-4 for the 7-units-per-Havok-unit world scale.
+            normal_nudge_factor: 0.01,
             // TODO(#134): read the step height from actor settings.
             autostep: Some(CharacterAutostep {
                 max_height: CharacterLength::Absolute(32.0),
@@ -126,12 +157,14 @@ impl PhysicsWorld {
     /// Moves a character and returns its new state.
     ///
     /// `direction` is a game-space horizontal wish direction in `(x, y)`;
-    /// `jump` requests a jump when the character is grounded.
+    /// `jump` requests a jump when the character is grounded. `speed_scale`
+    /// multiplies the configured ground speed.
     pub fn move_character(
         &mut self,
         character: &mut Character,
         direction: [f32; 2],
         jump: bool,
+        speed_scale: f32,
         dt: f32,
     ) -> CharacterState {
         if jump && character.grounded {
@@ -140,12 +173,10 @@ impl PhysicsWorld {
 
         character.vertical_velocity += character.config.gravity * dt;
 
+        let speed = character.config.move_speed * speed_scale;
         let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
         let (wish_x, wish_y) = if length > f32::EPSILON {
-            (
-                direction[0] / length * character.config.walk_speed,
-                direction[1] / length * character.config.walk_speed,
-            )
+            (direction[0] / length * speed, direction[1] / length * speed)
         } else {
             (0.0, 0.0)
         };

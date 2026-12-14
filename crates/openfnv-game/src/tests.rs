@@ -1,6 +1,7 @@
 //! Session tests with a synthetic cell and the retail cell.
 
 mod fly;
+mod sprint;
 
 use std::f32::consts::{PI, TAU};
 
@@ -159,7 +160,7 @@ fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
 
-    assert!((start.transform.position.z - 64.0).abs() < 2.0, "{start:?}");
+    assert!((start.transform.position.z - 66.1).abs() < 2.0, "{start:?}");
 
     walk(&mut session, 60);
 
@@ -168,7 +169,7 @@ fn session_lands_and_walks() {
     let distance = walked.transform.position.y - start.transform.position.y;
 
     assert!(
-        (170.0..190.0).contains(&distance),
+        (300.0..316.0).contains(&distance),
         "{walked:?} from {start:?}"
     );
 }
@@ -474,6 +475,6 @@ fn enters_an_interior_through_a_door() {
 
     assert!((pose.transform.position.x - 10.0).abs() < 1e-3);
     assert!((pose.transform.position.y - 20.0).abs() < 1e-3);
-    assert!((pose.transform.position.z - 94.0).abs() < 1e-3);
+    assert!((pose.transform.position.z - 96.1).abs() < 1e-3);
     assert!((pose.transform.rotation.yaw - 0.5).abs() < 1e-6);
 }
