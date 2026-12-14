@@ -17,14 +17,14 @@ struct LongSettings {
 #[derive(OpenFnvConfig)]
 struct Left {
     /// Directory holding the game data.
-    #[config(default)]
+    #[config(cli, default, default_text = "unused")]
     data_dir: Path,
 }
 
 #[derive(OpenFnvConfig)]
 struct Right {
     /// Directory holding the trace output.
-    #[config(default)]
+    #[config(cli, default, default_text = "unused")]
     data_dir: Path,
 }
 

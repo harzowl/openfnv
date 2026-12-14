@@ -13,11 +13,11 @@ struct ShortSettings {
 #[derive(OpenFnvConfig)]
 struct Files {
     /// Game data location.
-    #[config(short, default)]
+    #[config(cli, short, default, default_text = "unused")]
     data_dir: Path,
 
     /// Debug dump location.
-    #[config(short, default)]
+    #[config(cli, short, default, default_text = "unused")]
     dump_dir: Path,
 }
 

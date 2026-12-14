@@ -4,22 +4,21 @@ Options:
       --game-data-dir <GAME_DATA_DIR>
           Directory containing FalloutNV.esm and the game archives.
           
-          Required; there is no platform default for game data.
+          Required.
           
           [env: OPENFNV_GAME_DATA_DIR]
 
       --data-dir <DATA_DIR>
           Directory for logs, saves and trace reports.
           
-          Defaults to the platform data directory.
+          Default: platform data directory.
           
           [env: OPENFNV_DATA_DIR]
 
       --trace [<TRACE>]
           Which trace event groups to record.
           
-          `off` disables tracing, `all` records every OpenFNV span and frame, and
-          `cpu`, `gpu` and `frame` select one group. A bare `--trace` means all.
+          Default: off.
 
           Possible values:
           - off:   Tracing is disabled.
@@ -33,7 +32,7 @@ Options:
       --trace-out <TRACE_OUT>
           Trace report path.
           
-          Defaults to a timestamped file under the data directory's `traces/`.
+          Default: a timestamped file under <data-dir>/traces/.
           
           [env: OPENFNV_TRACE_OUT]
 
@@ -43,7 +42,7 @@ Options:
           [env: OPENFNV_CONFIG]
 
       --set <KEY=VALUE>
-          Set one setting as section.field=value. A dedicated option wins.
+          Set one setting as section.field=value. Conflicts with a dedicated option.
 
   -h, --help
           Print help (see a summary with '-h')

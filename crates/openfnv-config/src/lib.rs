@@ -2,10 +2,26 @@
 
 //! Schema-generated application settings.
 //!
-//! Settings are declared once with [`OpenFnvConfig`]. The derive generates
-//! clap arguments, environment variables, TOML parsing, `--set` handling and
-//! the resolved settings type. Arguments win over `--set`, then environment
-//! variables, then the config file, then defaults.
+//! Settings are declared once with [`OpenFnvConfig`]. The default surface is
+//! TOML plus `--set`; a field opts into a dedicated command-line option with
+//! `#[config(cli)]` and into an environment alias with `#[config(env)]`.
+//!
+//! Priority is dedicated option, then `--set`, then environment, then TOML,
+//! then the compiled default. A dedicated option and `--set` for the same
+//! field are rejected together instead of silently choosing one.
+//!
+//! ```no_run
+//! #[derive(openfnv_config::OpenFnvConfig)]
+//! #[config(prefix = "OPENFNV", file = "openfnv.toml", title = "Example")]
+//! struct Settings {
+//!     /// Directory containing the game data.
+//!     #[config(cli, env, required)]
+//!     game_data_dir: std::path::PathBuf,
+//! }
+//!
+//! let settings = Settings::load().expect("settings");
+//! println!("{}", settings.game_data_dir.display());
+//! ```
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -19,17 +35,61 @@ pub use openfnv_config_derive::{OpenFnvConfig, OpenFnvValueEnum};
 pub use serde;
 pub use toml;
 
-/// One leaf setting exposed to `--set`.
+/// One value accepted by a settings enum.
+#[derive(Debug, Clone, Copy)]
+pub struct ValueMeta {
+    /// Kebab-case spelling written in TOML and after `--set`.
+    pub name: &'static str,
+
+    /// Vendor description used by generated reference pages and help.
+    pub help: &'static str,
+}
+
+/// One leaf in the flattened settings tree.
 #[derive(Debug, Clone, Copy)]
 pub struct FieldMeta {
-    /// Field name inside its section.
+    /// Key within its section, for example `trace` in `diagnostics.trace`.
     pub key: &'static str,
 
-    /// Generated long option.
-    pub long: &'static str,
+    /// Long option without dashes, when the field opted into `cli`.
+    pub long: Option<&'static str>,
 
-    /// Optional short option.
+    /// Short option, when the field opted into `cli` and `short`.
     pub short: Option<char>,
+
+    /// Environment suffix without the root prefix, when the field opted into `env`.
+    pub env: Option<&'static str>,
+
+    /// Field documentation, shared by help and the generated reference.
+    pub docs: &'static str,
+
+    /// Whether the field has no default and must be supplied.
+    pub required: bool,
+
+    /// Human-readable default, when one exists.
+    pub default: Option<&'static str>,
+
+    /// Accepted values, when the field is a settings enum.
+    pub values: &'static [ValueMeta],
+
+    /// Whether the field belongs in TOML and `--set`.
+    pub config: bool,
+
+    /// Whether the dedicated flag may appear without a value.
+    pub implicit: bool,
+}
+
+/// One nested settings section.
+#[derive(Debug, Clone, Copy)]
+pub struct SectionMeta {
+    /// TOML section name and `--set` prefix.
+    pub key: &'static str,
+
+    /// Section documentation.
+    pub docs: &'static str,
+
+    /// Leaf settings in declaration order.
+    pub fields: &'static [FieldMeta],
 }
 
 /// Why settings could not be loaded.
@@ -66,11 +126,27 @@ pub enum ConfigError {
         value: String,
     },
 
-    /// `--set` named an unknown setting.
-    #[error("unknown setting '{value}'; use a path such as paths.data_dir")]
+    /// `--set` or a TOML key named an unknown setting.
+    #[error("unknown setting '{value}'{hint}")]
     UnknownSetting {
         /// Dotted setting path that was not found.
         value: String,
+
+        /// Suggestion or fallback text after the quoted path.
+        hint: String,
+    },
+
+    /// A TOML key named an unknown setting.
+    #[error("cannot parse {path}: unknown setting '{value}'{hint}")]
+    UnknownConfigKey {
+        /// Config file that contained the key.
+        path: PathBuf,
+
+        /// Dotted setting path that was not found.
+        value: String,
+
+        /// Suggestion or fallback text after the quoted path.
+        hint: String,
     },
 
     /// A required setting was not provided by any source.
@@ -78,6 +154,16 @@ pub enum ConfigError {
     Missing {
         /// Dotted setting path.
         key: String,
+    },
+
+    /// A dedicated option and `--set` target the same field.
+    #[error("--set {path} duplicates --{option}; pass one or the other")]
+    SetConflicts {
+        /// Dotted setting path passed to `--set`.
+        path: String,
+
+        /// Dedicated long option supplied on the same command line.
+        option: &'static str,
     },
 
     /// The command line was invalid.
@@ -100,17 +186,16 @@ pub fn default_data_dir() -> PathBuf {
         .unwrap_or_else(|_| std::env::temp_dir().join("openfnv"))
 }
 
-/// Replaces `--set KEY=VALUE` with the generated long option.
+/// Replaces `--set KEY=VALUE` with hidden clap arguments.
 ///
-/// A dedicated CLI option wins over `--set` for the same field.
+/// The hidden arguments give `--set` the same parsers as dedicated options
+/// without showing a second flag in help. Callers resolve the conflict between a
+/// dedicated option and `--set` after parsing, because clap knows whether the
+/// value came from a flag or from the environment.
 pub fn apply_set_args(
     args: Vec<OsString>,
-    targets: &[(String, &'static str, Option<char>)],
+    targets: &[String],
 ) -> Result<Vec<OsString>, ConfigError> {
-    let target_map: HashMap<&str, (&str, Option<char>)> = targets
-        .iter()
-        .map(|(key, long, short)| (key.as_str(), (*long, *short)))
-        .collect();
     let (mut kept, pairs) = split_set_args(args)?;
     let mut values = HashMap::new();
 
@@ -118,25 +203,16 @@ pub fn apply_set_args(
         let (key, value) = pair.split_once('=').ok_or_else(|| ConfigError::SetFormat {
             value: pair.clone(),
         })?;
-        let (long, _) =
-            target_map
-                .get(key)
-                .copied()
-                .ok_or_else(|| ConfigError::UnknownSetting {
-                    value: key.to_string(),
-                })?;
-        values.insert((key.to_string(), long.to_string()), value.to_string());
-    }
 
-    for ((key, long), value) in values {
-        let (_, short) = target_map[&key.as_str()];
-
-        if has_dedicated(&kept, &long, short) {
-            eprintln!("warning: --{long} overrides --set {key}");
-            continue;
+        if !targets.iter().any(|target| target == key) {
+            return Err(unknown_setting(key, targets));
         }
 
-        kept.push(OsString::from(format!("--{long}={value}")));
+        values.insert(key.to_string(), value.to_string());
+    }
+
+    for (key, value) in values {
+        kept.push(OsString::from(format!("--set.{key}={value}")));
     }
 
     Ok(kept)
@@ -167,6 +243,41 @@ fn split_set_args(args: Vec<OsString>) -> Result<(Vec<OsString>, Vec<String>), C
     Ok((kept, pairs))
 }
 
+/// Builds the unknown-setting error with the closest candidate.
+fn unknown_setting(value: &str, candidates: &[String]) -> ConfigError {
+    ConfigError::UnknownSetting {
+        value: value.to_string(),
+        hint: suggestion_hint(value, candidates),
+    }
+}
+
+/// Builds the unknown-key error for a config file.
+fn unknown_config_key(value: &str, candidates: &[String], path: &Path) -> ConfigError {
+    ConfigError::UnknownConfigKey {
+        path: path.to_path_buf(),
+        value: value.to_string(),
+        hint: suggestion_hint(value, candidates),
+    }
+}
+
+/// Returns the suffix after the quoted unknown path.
+fn suggestion_hint(value: &str, candidates: &[String]) -> String {
+    suggest(value, candidates).map_or_else(
+        || "; run --help to list settings".to_string(),
+        |suggestion| format!("; did you mean '{suggestion}'?"),
+    )
+}
+
+/// Returns the closest candidate above a confidence threshold.
+fn suggest(value: &str, candidates: &[String]) -> Option<String> {
+    candidates
+        .iter()
+        .map(|candidate| (strsim::jaro_winkler(value, candidate), candidate))
+        .filter(|(score, _)| *score > 0.82)
+        .max_by(|left, right| left.0.total_cmp(&right.0))
+        .map(|(_, candidate)| candidate.clone())
+}
+
 /// Appends one field to the compile-time uniqueness buffer.
 ///
 /// # Panics
@@ -181,14 +292,14 @@ pub const fn push_field(buf: &mut [Option<FieldMeta>], len: &mut usize, field: F
     *len += 1;
 }
 
-/// Rejects duplicate long names and short options at compile time.
+/// Rejects duplicate long names, environment names and short options.
 ///
 /// The derive calls this from a constant, so a collision inside the settings
 /// tree fails the build instead of panicking on the first run.
 ///
 /// # Panics
 ///
-/// Panics when two fields share a long name or a short option.
+/// Panics when two fields share a long name, environment suffix or short option.
 pub const fn validate_unique(fields: &[Option<FieldMeta>], len: usize) {
     let mut left = 0;
 
@@ -203,12 +314,20 @@ pub const fn validate_unique(fields: &[Option<FieldMeta>], len: usize) {
                 panic!("settings field buffer is not contiguous");
             };
 
-            if str_eq(a.long, b.long) {
+            if let (Some(left), Some(right)) = (a.long, b.long)
+                && str_eq(left, right)
+            {
                 panic!("duplicate config option name; pick a different field name");
             }
 
-            if let (Some(a), Some(b)) = (a.short, b.short)
-                && a == b
+            if let (Some(left), Some(right)) = (a.env, b.env)
+                && str_eq(left, right)
+            {
+                panic!("duplicate config environment name; rename one field");
+            }
+
+            if let (Some(left), Some(right)) = (a.short, b.short)
+                && left == right
             {
                 panic!("duplicate config short option; remove one #[config(short)]");
             }
@@ -242,24 +361,6 @@ const fn str_eq(left: &str, right: &str) -> bool {
     true
 }
 
-/// Returns whether `args` already contains a dedicated option.
-fn has_dedicated(args: &[OsString], long: &str, short: Option<char>) -> bool {
-    let long_flag = format!("--{long}");
-    let long_eq = format!("--{long}=");
-    let short_flag = short.map(|short| format!("-{short}"));
-
-    args.iter().any(|arg| {
-        let arg = arg.to_string_lossy();
-        arg == long_flag
-            || arg.starts_with(&long_eq)
-            || short_flag.as_ref().is_some_and(|short| {
-                arg == *short
-                    || arg.starts_with(&format!("{short}="))
-                    || arg.starts_with(&format!("{short} "))
-            })
-    })
-}
-
 /// Reads a config file.
 ///
 /// A missing default file is allowed; a missing explicit file is an error.
@@ -274,10 +375,63 @@ pub fn read_config(path: &Path, explicit: bool) -> Result<Option<String>, Config
     }
 }
 
-/// Parses a config document with its path in the error.
-pub fn parse_config<T: DeserializeOwned>(text: &str, path: &Path) -> Result<T, ConfigError> {
+/// Parses a config document after validating every key against the schema.
+///
+/// The schema-aware pass turns `deny_unknown_fields` into a dotted path with a
+/// suggestion, so a misspelled TOML key fails the same way as a misspelled
+/// `--set` path.
+pub fn parse_config<T: DeserializeOwned>(
+    text: &str,
+    path: &Path,
+    known: &[String],
+) -> Result<T, ConfigError> {
+    let value: toml::Value = toml::from_str(text).map_err(|source| ConfigError::Parse {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let mut found = Vec::new();
+    flatten_keys("", &value, &mut found);
+
+    for key in found {
+        if !known
+            .iter()
+            .any(|known| known == &key || known.starts_with(&format!("{key}.")))
+        {
+            return Err(unknown_config_key(&key, known, path));
+        }
+    }
+
     toml::from_str(text).map_err(|source| ConfigError::Parse {
         path: path.to_path_buf(),
         source,
     })
 }
+
+/// Collects every table and leaf path from a TOML value.
+fn flatten_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
+    let Some(table) = value.as_table() else {
+        if !prefix.is_empty() {
+            out.push(prefix.to_string());
+        }
+
+        return;
+    };
+
+    for (key, child) in table {
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}.{key}")
+        };
+
+        if child.is_table() {
+            out.push(path.clone());
+        }
+
+        flatten_keys(&path, child, out);
+    }
+}
+
+mod markdown;
+
+pub use markdown::render_markdown;

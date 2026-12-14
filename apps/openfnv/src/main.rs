@@ -14,9 +14,8 @@ use openfnv::game::Session;
 use openfnv::host::{GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost};
 use openfnv::loader::Loader;
 use openfnv::world::World;
-use openfnv_config::ConfigError;
+use openfnv_settings::{ConfigError, Settings};
 
-mod config;
 mod trace;
 
 /// The Goodsprings cell FormID.
@@ -79,8 +78,8 @@ fn main() {
 }
 
 /// Loads settings or exits with help, a config error or a CLI error.
-fn load_settings() -> config::Settings {
-    match config::Settings::load() {
+fn load_settings() -> Settings {
+    match Settings::load() {
         Ok(settings) => settings,
         Err(ConfigError::Cli { source }) => source.exit(),
         Err(error) => {

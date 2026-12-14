@@ -1,4 +1,4 @@
-//! Generate the root command, loader and schema validation.
+//! Generate the root command, loader, documentation and schema validation.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -6,11 +6,12 @@ use syn::{Ident, LitStr};
 
 use crate::model::{FieldKind, Schema};
 
-/// Builds the root-only command and load functions.
+/// Builds the root-only items.
 pub(crate) fn expand_root(
     name: &Ident,
     schema: &Schema,
     file_name: &Ident,
+    sections: &[&TokenStream],
 ) -> syn::Result<TokenStream> {
     let prefix = schema
         .prefix
@@ -20,12 +21,15 @@ pub(crate) fn expand_root(
         .file
         .as_ref()
         .ok_or_else(|| syn::Error::new_spanned(name, "root needs a file name"))?;
+    let title = schema.title.as_deref().unwrap_or(prefix);
     let env_prefix = format!("{prefix}_");
     let file = LitStr::new(file, proc_macro2::Span::call_site());
+    let title = LitStr::new(title, proc_macro2::Span::call_site());
     let env_prefix = LitStr::new(&env_prefix, proc_macro2::Span::call_site());
     let data_dir = bootstrap_data_dir(schema);
     let command = command_fn(&env_prefix);
     let load = load_fn(file_name, &file, &data_dir);
+    let documentation = documentation(&title, &env_prefix, &file, sections);
 
     Ok(quote! {
         const _: () = {
@@ -36,10 +40,32 @@ pub(crate) fn expand_root(
         };
 
         impl #name {
+            #documentation
             #command
             #load
         }
     })
+}
+
+/// Builds the generated reference metadata and renderer.
+fn documentation(
+    title: &LitStr,
+    prefix: &LitStr,
+    file: &LitStr,
+    sections: &[&TokenStream],
+) -> TokenStream {
+    quote! {
+        /// Sections in declaration order, used by the generated reference.
+        pub const SECTIONS: &'static [::openfnv_config::SectionMeta] = &[
+            #(#sections),*
+        ];
+
+        /// Renders the end-user reference from this schema.
+        #[must_use]
+        pub fn markdown() -> String {
+            ::openfnv_config::render_markdown(#title, #prefix, #file, Self::SECTIONS)
+        }
+    }
 }
 
 /// Builds the `command` constructor.
@@ -70,7 +96,7 @@ fn command_fn(env_prefix: &LitStr) -> TokenStream {
                         .value_name("KEY=VALUE")
                         .action(::openfnv_config::clap::ArgAction::Append)
                         .value_parser(::openfnv_config::clap::value_parser!(String))
-                        .help("Set one setting as section.field=value. A dedicated option wins."),
+                        .help("Set one setting as section.field=value. Conflicts with a dedicated option."),
                 )
         }
     }
@@ -85,7 +111,10 @@ fn load_fn(file_name: &Ident, file: &LitStr, data_dir: &TokenStream) -> TokenStr
         ) -> Result<Self, ::openfnv_config::ConfigError> {
             let mut targets = Vec::new();
             Self::collect_set_targets("", &mut targets);
-            let args = ::openfnv_config::apply_set_args(args.into_iter().collect(), &targets)?;
+            let args = ::openfnv_config::apply_set_args(
+                args.into_iter().collect(),
+                &targets,
+            )?;
             let matches = Self::command()
                 .try_get_matches_from(args)
                 .map_err(|source| ::openfnv_config::ConfigError::Cli { source })?;
@@ -99,6 +128,7 @@ fn load_fn(file_name: &Ident, file: &LitStr, data_dir: &TokenStream) -> TokenStr
                 Some(text) => Some(::openfnv_config::parse_config::<#file_name>(
                     &text,
                     &config_path,
+                    &targets,
                 )?),
                 None => None,
             };

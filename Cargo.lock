@@ -3784,8 +3784,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "openfnv",
- "openfnv-config",
- "serde",
+ "openfnv-settings",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
@@ -3809,6 +3808,7 @@ dependencies = [
  "openfnv-config-derive",
  "serde",
  "serial_test",
+ "strsim",
  "temp-env",
  "tempfile",
  "thiserror 2.0.21",
@@ -3967,6 +3967,14 @@ dependencies = [
  "openfnv-data",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "openfnv-settings"
+version = "0.1.0"
+dependencies = [
+ "openfnv-config",
+ "serde",
 ]
 
 [[package]]
@@ -6266,6 +6274,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "openfnv-settings",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
