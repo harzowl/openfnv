@@ -69,6 +69,9 @@ pub(super) struct Leaf {
 
     /// In-game page placement override.
     in_game: Option<InGameAttr>,
+
+    /// Original game setting name for generated documentation.
+    ini_field: Option<String>,
 }
 
 impl Leaf {
@@ -113,6 +116,7 @@ impl Leaf {
             range: field.range,
             format: field.format,
             in_game: field.in_game.clone(),
+            ini_field: field.ini_field.clone(),
         })
     }
 }

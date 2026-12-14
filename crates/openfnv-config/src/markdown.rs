@@ -68,6 +68,10 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
         let _ = writeln!(out, "- Environment: `{prefix}{env}`");
     }
 
+    if let Some(ini_field) = field.ini_field {
+        let _ = writeln!(out, "- Original INI: `{ini_field}`");
+    }
+
     if field.config {
         let _ = writeln!(out, "- TOML: `{path}`");
         let _ = writeln!(out, "- Override: `--set {path}=<VALUE>`");

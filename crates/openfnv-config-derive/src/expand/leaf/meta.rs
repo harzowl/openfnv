@@ -59,6 +59,7 @@ pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
     let docs = LitStr::new(&leaf.docs, leaf.ident.span());
     let long = option_lit(leaf.long.as_deref(), leaf.ident.span());
     let env = option_lit(leaf.env.as_deref(), leaf.ident.span());
+    let ini_field = option_lit(leaf.ini_field.as_deref(), leaf.ident.span());
     let default = option_lit(leaf.default_text.as_deref(), leaf.ident.span());
     let short = short_value(leaf.short);
     let required = leaf.required;
@@ -80,6 +81,7 @@ pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
         long: #long,
         short: #short,
         env: #env,
+        ini_field: #ini_field,
         docs: #docs,
         required: #required,
         default: #default,

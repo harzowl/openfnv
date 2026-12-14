@@ -134,6 +134,9 @@ pub struct FieldMeta {
     /// Environment suffix without the root prefix, when the field opted into `env`.
     pub env: Option<&'static str>,
 
+    /// Original game setting name, when this setting maps to one in the retail INI files.
+    pub ini_field: Option<&'static str>,
+
     /// Field documentation, shared by help and the generated reference.
     pub docs: &'static str,
 
