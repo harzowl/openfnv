@@ -17,6 +17,7 @@ mod session;
 mod sky;
 mod sky_dome;
 mod state;
+mod sun;
 mod terrain;
 mod transform;
 mod vertex;
