@@ -14,23 +14,28 @@ struct Variant {
     /// Kebab-case value written in TOML and on the command line.
     value: LitStr,
 
+    /// Optional UI label from `#[value(label = "...")]`.
+    label: Option<LitStr>,
+
     /// Help text from the variant doc comment.
     help: LitStr,
 }
 
-/// Emits `VALUES`, `ValueEnum`, `Display` and `Deserialize` for one enum.
+/// Emits `VALUES`, `ValueEnum`, `Display`, `FromStr` and `Deserialize` for one enum.
 pub(crate) fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let name = &input.ident;
     let variants = parse(&input)?;
     let values = values_const(name, &variants);
     let value_enum = value_enum_impl(name, &variants);
     let display = display_impl(name, &variants);
+    let from_str = from_str_impl(name, &variants);
     let deserialize = deserialize_impl(name, &variants);
 
     Ok(quote! {
         #values
         #value_enum
         #display
+        #from_str
         #deserialize
     })
 }
@@ -55,9 +60,11 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
         };
 
         let docs = docs_for(&variant.attrs, &variant.ident, "enum variant")?;
+        let label = parse_label(&variant.attrs)?;
         variants.push(Variant {
             ident: variant.ident.clone(),
             value: LitStr::new(&kebab(&variant.ident), variant.ident.span()),
+            label,
             help: LitStr::new(&docs.join(" "), variant.ident.span()),
         });
     }
@@ -72,14 +79,45 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
     Ok(variants)
 }
 
+/// Reads optional `#[value(label = "...")]` on a variant.
+fn parse_label(attrs: &[syn::Attribute]) -> syn::Result<Option<LitStr>> {
+    let mut label = None;
+
+    for attr in attrs {
+        if !attr.path().is_ident("value") {
+            continue;
+        }
+
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("label") {
+                return Err(meta.error("expected label = \"...\""));
+            }
+
+            if label.is_some() {
+                return Err(meta.error("duplicate label"));
+            }
+
+            label = Some(meta.value()?.parse::<LitStr>()?);
+            Ok(())
+        })?;
+    }
+
+    Ok(label)
+}
+
 /// Builds the metadata constant used by generated reference pages.
 fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
     let entries = variants.iter().map(|variant| {
         let value = &variant.value;
+        let label = match &variant.label {
+            Some(label) => quote!(Some(#label)),
+            None => quote!(None),
+        };
         let help = &variant.help;
         quote! {
             ::openfnv_config::ValueMeta {
                 name: #value,
+                label: #label,
                 help: #help,
             }
         }
@@ -168,6 +206,38 @@ fn display_body(variants: &[Variant]) -> TokenStream {
     }
 }
 
+/// Builds `FromStr`, which parses the same spellings as `Deserialize`.
+fn from_str_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
+    let body = from_str_body(variants);
+
+    quote! {
+        impl ::std::str::FromStr for #name {
+            type Err = ::std::string::String;
+
+            fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
+                #body
+            }
+        }
+    }
+}
+
+/// Parses a spelling into its variant and lists the accepted ones on failure.
+fn from_str_body(variants: &[Variant]) -> TokenStream {
+    let arms = value_arms(variants, |ident, value| quote!(#value => Ok(Self::#ident),));
+    let values = variants.iter().map(|variant| &variant.value);
+
+    quote! {
+        match value {
+            #(#arms)*
+            _ => ::std::result::Result::Err(::std::format!(
+                "unknown value '{}'; expected one of: {}",
+                value,
+                [#(#values),*].join(", ")
+            )),
+        }
+    }
+}
+
 /// Builds the TOML `Deserialize` implementation.
 fn deserialize_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     let body = deserialize_body(variants);
@@ -186,21 +256,17 @@ fn deserialize_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
 
 /// Accepts only the kebab spellings and rejects everything else.
 fn deserialize_body(variants: &[Variant]) -> TokenStream {
-    let arms = value_arms(variants, |ident, value| quote!(#value => Ok(Self::#ident),));
     let values = variants.iter().map(|variant| &variant.value);
 
     quote! {
         let value = <::std::string::String as ::openfnv_config::serde::Deserialize<'de>>::deserialize(deserializer)?;
 
-        match value.as_str() {
-            #(#arms)*
-            _ => ::std::result::Result::Err(
-                <D::Error as ::openfnv_config::serde::de::Error>::unknown_variant(
-                    &value,
-                    &[#(#values),*],
-                ),
-            ),
-        }
+        <Self as ::std::str::FromStr>::from_str(&value).map_err(|_| {
+            <D::Error as ::openfnv_config::serde::de::Error>::unknown_variant(
+                &value,
+                &[#(#values),*],
+            )
+        })
     }
 }
 

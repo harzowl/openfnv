@@ -4,7 +4,9 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{LitStr, Type};
 
-use super::Leaf;
+use super::super::{field_in_game_tokens, range_tokens, ui_tokens};
+use super::{Leaf, short_value};
+use crate::model::UiFormat;
 
 /// Returns the short help text: the first paragraph plus required/default facts.
 pub(super) fn help_text(leaf: &Leaf) -> String {
@@ -48,5 +50,54 @@ pub(super) fn parser(inner: &Type, value_enum: bool) -> TokenStream {
         }
     } else {
         quote!(::openfnv_config::clap::value_parser!(#inner))
+    }
+}
+
+/// Builds the `FieldMeta` entry that the reference and uniqueness check read.
+pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
+    let key = &leaf.key;
+    let docs = LitStr::new(&leaf.docs, leaf.ident.span());
+    let long = option_lit(leaf.long.as_deref(), leaf.ident.span());
+    let env = option_lit(leaf.env.as_deref(), leaf.ident.span());
+    let default = option_lit(leaf.default_text.as_deref(), leaf.ident.span());
+    let short = short_value(leaf.short);
+    let required = leaf.required;
+    let config = leaf.config;
+    let implicit = leaf.implicit.is_some();
+    let values = if leaf.value_enum {
+        let inner = &leaf.inner;
+        quote!(#inner::VALUES)
+    } else {
+        quote!(&[])
+    };
+    let ui = ui_tokens(leaf.ui);
+    let range = range_tokens(leaf.range, leaf.ident.span());
+    let format = format_tokens(leaf.format);
+    let in_game = field_in_game_tokens(leaf.in_game.as_ref(), leaf.ident.span());
+
+    quote!(::openfnv_config::FieldMeta {
+        key: #key,
+        long: #long,
+        short: #short,
+        env: #env,
+        docs: #docs,
+        required: #required,
+        default: #default,
+        values: #values,
+        config: #config,
+        implicit: #implicit,
+        ui: #ui,
+        range: #range,
+        format: #format,
+        in_game: #in_game,
+    })
+}
+
+/// Builds an `Option<UiFormat>` metadata expression.
+fn format_tokens(format: Option<UiFormat>) -> TokenStream {
+    match format {
+        Some(UiFormat::Number) => quote!(Some(::openfnv_config::UiFormat::Number)),
+        Some(UiFormat::Clock) => quote!(Some(::openfnv_config::UiFormat::Clock)),
+        None => quote!(None),
     }
 }

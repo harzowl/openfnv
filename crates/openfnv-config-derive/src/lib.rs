@@ -21,10 +21,12 @@ pub fn derive(input: TokenStream) -> TokenStream {
     }
 }
 
-/// Generates a documented clap `ValueEnum` and a matching TOML `Deserialize`.
+/// Generates a documented clap `ValueEnum`, `Display`, `FromStr` and TOML
+/// `Deserialize`.
 ///
 /// Every variant needs a doc description; the description becomes the possible
-/// value's help.
+/// value's help. `#[value(label = "...")]` adds the UI label to generated
+/// metadata; consumers read it instead of mapping the spelling again.
 #[proc_macro_derive(OpenFnvValueEnum, attributes(value))]
 pub fn value(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
