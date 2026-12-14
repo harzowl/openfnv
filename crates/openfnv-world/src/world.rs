@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    CELL_SIZE, Cell as CellData, Climate, Global, LandTexture, Landscape, RecordKind,
+    CELL_SIZE, Cell as CellData, Climate, GameSetting, Global, LandTexture, Landscape, RecordKind,
     Reference as ReferenceData, Region, Rotation, Static, StaticCollection, TextureSet, Transform,
     Vector3, Weather, Worldspace,
 };
@@ -49,6 +49,9 @@ pub struct World {
 
     /// Named scalar values, keyed by form.
     pub(crate) globals: HashMap<FormHandle, Global>,
+
+    /// Engine and gameplay settings, keyed by editor ID.
+    pub(crate) game_settings: HashMap<String, GameSetting>,
 
     /// Texture-set links, keyed by form.
     land_textures: HashMap<FormHandle, LandTexture>,

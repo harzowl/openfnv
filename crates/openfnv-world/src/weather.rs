@@ -1,6 +1,6 @@
 //! Weather, climate and game-global components.
 
-use openfnv_data::{Climate, Global, RecordKind, Weather};
+use openfnv_data::{Climate, GameSetting, Global, RecordKind, Weather};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -55,6 +55,29 @@ impl World {
         self.globals
             .values()
             .find(|global| global.editor_id.as_deref() == Some(editor_id))
+    }
+
+    /// Requires a `GMST` form.
+    pub fn set_game_setting(&mut self, form: FormHandle, value: GameSetting) -> Result<()> {
+        self.require_kind(form, RecordKind::GameSetting)?;
+
+        if let Some(editor_id) = &value.editor_id {
+            self.game_settings.insert(editor_id.clone(), value);
+        }
+
+        Ok(())
+    }
+
+    /// Returns a setting by its editor ID, including later plugin overrides.
+    #[must_use]
+    pub fn game_setting(&self, editor_id: &str) -> Option<&GameSetting> {
+        self.game_settings.get(editor_id)
+    }
+
+    /// Returns a four-byte float setting by editor ID.
+    #[must_use]
+    pub fn game_setting_float(&self, editor_id: &str) -> Option<f32> {
+        self.game_setting(editor_id)?.float()
     }
 
     /// Returns the first climate weather with a positive weight.
