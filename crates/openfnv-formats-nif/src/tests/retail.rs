@@ -205,6 +205,28 @@ fn parses_the_atmosphere_and_cloud_sky_models() {
 }
 
 #[test]
+fn resolves_the_vulture_no_lighting_texture() {
+    let Some(nif) = retail_nif(r"meshes\effects\ambient\fxvulturesnv.nif") else {
+        return;
+    };
+    let scene = nif.build_scene().expect("scene");
+
+    assert!(!scene.meshes.is_empty());
+
+    for mesh in &scene.meshes {
+        assert!(mesh.material.no_lighting.is_some());
+
+        let paths = &mesh.material.textures.as_ref().expect("textures").paths;
+        let base = paths.first().expect("base texture");
+
+        assert!(
+            base.to_ascii_lowercase().ends_with("vulture01.dds"),
+            "{base}"
+        );
+    }
+}
+
+#[test]
 fn ignores_the_root_fade_rotation_on_a_room_tile() {
     let Some(nif) = retail_nif(r"meshes\dungeons\NV_Goodsprings\NVGSRmWallExSm.NIF") else {
         return;
