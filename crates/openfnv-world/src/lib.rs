@@ -17,9 +17,11 @@ mod world;
 #[cfg(test)]
 mod tests;
 mod weather;
+mod weather_state;
 
 pub use cell::{Cell, CellHandle, Spawn};
 pub use error::{Result, WorldError};
 pub use form::{Form, FormHandle};
 pub use reference::{Reference, ReferenceHandle};
+pub use weather_state::{WeatherFrame, WeatherState};
 pub use world::World;
