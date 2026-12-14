@@ -16,12 +16,12 @@ pub(crate) fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> 
     Ok(())
 }
 
-/// Reads one vec3.
+/// Reads three little-endian floats.
 pub(crate) fn read_vector(cursor: &mut Cursor<'_>) -> Result<[f32; 3]> {
     Ok([cursor.f32()?, cursor.f32()?, cursor.f32()?])
 }
 
-/// Reads a required block reference.
+/// Reads a block reference; `u32::MAX` and out-of-range indices are rejected.
 pub(crate) fn required_ref(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<u32> {
     let index = cursor.u32()?;
 
@@ -32,7 +32,8 @@ pub(crate) fn required_ref(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<u32> {
     Ok(index)
 }
 
-/// Reads a nullable block reference.
+/// Reads a block reference; `u32::MAX` becomes `None`, any other out-of-range
+/// index is an error.
 pub(crate) fn optional_ref(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Option<u32>> {
     let index = cursor.u32()?;
 

@@ -18,15 +18,15 @@ pub enum PixelFormat {
     /// BC5, sixteen bytes per 4x4 block.
     Ati2,
 
-    /// Uncompressed true colour.
+    /// Uncompressed true colour; the bit count gives the pixel stride.
     Uncompressed {
-        /// Bytes per pixel.
+        /// Stride used when decoding one pixel.
         bytes_per_pixel: u8,
     },
 }
 
 impl PixelFormat {
-    /// Returns the block size for a block format.
+    /// Bytes per 4x4 block, or `None` when pixels are stored individually.
     pub(crate) const fn block_size(self) -> Option<usize> {
         match self {
             Self::Dxt1 | Self::Ati1 => Some(8),
@@ -35,7 +35,8 @@ impl PixelFormat {
         }
     }
 
-    /// Returns the stored size of one mip level.
+    /// Rounds width and height up to whole 4x4 blocks for compressed formats,
+    /// then multiplies by the layer count.
     pub(crate) fn level_size(self, width: u32, height: u32, depth: u32) -> u64 {
         let pixels = u64::from(width) * u64::from(height) * u64::from(depth);
 

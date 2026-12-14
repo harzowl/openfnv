@@ -6,7 +6,7 @@ use crate::hash::{file_hash, folder_hash};
 
 /// One file in a synthetic archive.
 pub(crate) struct FileSpec {
-    /// Folder path.
+    /// Folder component prepended to the file name in the index.
     pub(crate) folder: String,
 
     /// Root file name.
@@ -21,13 +21,13 @@ pub(crate) struct FileSpec {
 
 /// Builds a synthetic BSA without game assets.
 pub(crate) struct Builder {
-    /// Container version.
+    /// Container version written into the header; tests use `0x68`.
     pub(crate) version: u32,
 
-    /// Store folder names.
+    /// Whether the folder-name table is written.
     pub(crate) folder_names: bool,
 
-    /// Store file names.
+    /// Whether the file-name table is written.
     pub(crate) file_names: bool,
 
     /// Archive-wide compression default.
@@ -62,7 +62,7 @@ impl Builder {
         self.with_file(folder, name, data, false)
     }
 
-    /// Adds a compressed file.
+    /// Adds a file whose payload is zlib-compressed.
     pub(crate) fn compressed_file(self, folder: &str, name: &str, data: &[u8]) -> Self {
         self.with_file(folder, name, data, true)
     }

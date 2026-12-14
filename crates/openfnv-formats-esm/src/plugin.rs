@@ -14,28 +14,29 @@ use crate::signature::{RecordFlags, Signature};
 use crate::subrecord::{Subrecord, Subrecords};
 use openfnv_core::{FormId, ResolvedFormId};
 
-/// Maximum group nesting.
+/// Maximum group nesting; deeper input is rejected rather than indexed.
 const MAX_GROUP_DEPTH: usize = 32;
 
 /// One indexed record header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordInfo {
-    /// The record signature.
+    /// Four-character record type such as `REFR` or `CELL`.
     pub signature: Signature,
 
-    /// The file-local FormID.
+    /// File-local FormID, not yet mapped through the load order.
     pub form_id: FormId,
 
-    /// The raw record flags.
+    /// Raw flags; compression and deleted bits are exposed through
+    /// [`RecordFlags`].
     pub flags: RecordFlags,
 
-    /// The revision value.
+    /// Revision word from the record header at offset `0x10`.
     pub revision: u32,
 
-    /// The form version.
+    /// Per-record form version from header offset `0x14`.
     pub form_version: u16,
 
-    /// The trailing per-record unknown value.
+    /// Trailing header word at offset `0x16`; not interpreted.
     pub unknown: u16,
 
     /// Byte offset of the record header.
@@ -69,10 +70,10 @@ pub struct Plugin {
     /// Filename used for load-order checks.
     name: String,
 
-    /// Whole plugin file.
+    /// Whole plugin file, retained so record data can borrow slices.
     bytes: Vec<u8>,
 
-    /// Parsed `TES4` header.
+    /// Header decoded before the groups; reused for FormID resolution.
     header: PluginHeader,
 
     /// Indexed groups in file order.
@@ -86,7 +87,8 @@ pub struct Plugin {
 }
 
 impl Plugin {
-    /// Opens a plugin from a file path.
+    /// Uses the file name for load-order checks and keeps the whole file in
+    /// memory.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let name = path
@@ -125,13 +127,13 @@ impl Plugin {
         &self.name
     }
 
-    /// Returns the parsed `TES4` header.
+    /// Header metadata, available without reading any record body.
     #[must_use]
     pub const fn header(&self) -> &PluginHeader {
         &self.header
     }
 
-    /// Returns the indexed groups in file order.
+    /// Indexed groups in file order; parents precede their children.
     #[must_use]
     pub fn groups(&self) -> &[Group] {
         &self.groups

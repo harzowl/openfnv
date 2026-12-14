@@ -13,10 +13,10 @@ const EXTENDED_SIZE_LENGTH: usize = 4;
 /// One subrecord with an owned payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subrecord {
-    /// The subrecord signature.
+    /// Four-character type such as `EDID` or `DATA`.
     signature: Signature,
 
-    /// The subrecord payload.
+    /// Owned payload with the six-byte header removed.
     data: Vec<u8>,
 
     /// Absolute offset of the subrecord header.
@@ -24,19 +24,20 @@ pub struct Subrecord {
 }
 
 impl Subrecord {
-    /// Returns the subrecord signature.
+    /// The type of this payload; an `XXXX` prefix is not reported separately.
     #[must_use]
     pub const fn signature(&self) -> Signature {
         self.signature
     }
 
-    /// Returns the payload.
+    /// Payload bytes; an `XXXX` size word is consumed by the cursor, not
+    /// included here.
     #[must_use]
     pub fn data(&self) -> &[u8] {
         &self.data
     }
 
-    /// Returns the absolute offset of the subrecord header.
+    /// Absolute offset of the subrecord header, used in error messages.
     #[must_use]
     pub const fn offset(&self) -> usize {
         self.offset
@@ -45,7 +46,7 @@ impl Subrecord {
 
 /// A cursor over one record's subrecord stream.
 pub(crate) struct Subrecords<'a> {
-    /// Record data.
+    /// Remaining record bytes after the subrecord header.
     data: &'a [u8],
 
     /// Current relative position.
@@ -56,7 +57,8 @@ pub(crate) struct Subrecords<'a> {
 }
 
 impl<'a> Subrecords<'a> {
-    /// Creates a cursor over a record's data.
+    /// `base_offset` is the record's data offset, so errors can report file
+    /// offsets.
     pub(crate) const fn new(data: &'a [u8], base_offset: usize) -> Self {
         Self {
             data,

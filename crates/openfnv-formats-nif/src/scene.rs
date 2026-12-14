@@ -8,10 +8,10 @@ pub struct Node {
     /// Shared object fields.
     pub object: Object,
 
-    /// Child node references.
+    /// Block indices of child nodes, visited depth-first by the scene builder.
     pub children: Vec<u32>,
 
-    /// Effect block references.
+    /// Effect block references; the scene builder does not visit them.
     pub effects: Vec<u32>,
 }
 

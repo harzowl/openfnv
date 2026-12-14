@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 
-/// Active flag in `bhkCollisionObject`.
+/// Bit 0 of the collision-object flags; set when the body is active.
 const ACTIVE_FLAG: u16 = 0x0001;
 
 /// Maximum wrapper nesting for one shape.
@@ -17,13 +17,13 @@ const PACKED_INDEX_BYTES: usize = 6;
 /// Bytes in one packed sub-shape record.
 const PACKED_SUB_SHAPE_BYTES: usize = 12;
 
-/// A `bhkCollisionObject` block.
+/// Fields decoded from a `bhkCollisionObject` block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CollisionObject {
     /// Target scene object reference.
     pub target: u32,
 
-    /// Collision-object flags.
+    /// Raw flags; bit 0 marks an active body.
     pub flags: u16,
 
     /// Rigid-body reference.
@@ -43,7 +43,7 @@ pub struct BodyOffset {
 /// A `bhkRigidBody` or `bhkRigidBodyT` block.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RigidBody {
-    /// Shape reference.
+    /// Block index of the shape; `None` when the reference is null.
     pub shape: Option<u32>,
 
     /// Offset, only present on `bhkRigidBodyT`.
@@ -65,27 +65,27 @@ pub enum CollisionShape {
         half_extents: [f32; 3],
     },
 
-    /// A sphere.
+    /// A sphere centred on the body origin.
     Sphere {
-        /// Sphere radius.
+        /// Radius before body scaling.
         radius: f32,
     },
 
     /// A capsule around a line segment.
     Capsule {
-        /// First endpoint.
+        /// First endpoint in shape space.
         first: [f32; 3],
 
-        /// Second endpoint.
+        /// Second endpoint in shape space.
         second: [f32; 3],
 
-        /// Capsule radius.
+        /// Smaller of the two stored endpoint radii.
         radius: f32,
     },
 
     /// A triangle mesh in shape space.
     Trimesh {
-        /// Mesh vertices.
+        /// Mesh vertices in shape space.
         vertices: Vec<[f32; 3]>,
 
         /// Triangle indices.
@@ -105,7 +105,7 @@ pub struct CollisionBody {
     /// Target scene object, when the reference is not null.
     pub target: Option<u32>,
 
-    /// Parsed shape.
+    /// Shape decoded from the body reference.
     pub shape: CollisionShape,
 
     /// NIF-space transform of the collision object's target node.
@@ -115,7 +115,7 @@ pub struct CollisionBody {
     pub offset: Option<BodyOffset>,
 }
 
-/// Returns the identity matrix.
+/// Identity used when a block has no transform.
 const fn identity() -> [[f32; 4]; 4] {
     [
         [1.0, 0.0, 0.0, 0.0],
@@ -126,7 +126,7 @@ const fn identity() -> [[f32; 4]; 4] {
 }
 
 impl Nif {
-    /// Parses a `bhkCollisionObject`.
+    /// Parses a `bhkCollisionObject`; returns `None` for another block type.
     pub fn parse_collision_object(&self, block: Block) -> Result<Option<CollisionObject>> {
         if self.block_type(block) != Some("bhkCollisionObject") {
             return Ok(None);
@@ -144,7 +144,8 @@ impl Nif {
         }))
     }
 
-    /// Parses the shape reference of a `bhkRigidBody` or `bhkRigidBodyT`.
+    /// Parses the shape reference of a `bhkRigidBody` or `bhkRigidBodyT`;
+    /// only the transformed variant carries the local offset.
     pub fn parse_rigid_body(&self, block: Block) -> Result<Option<RigidBody>> {
         if !matches!(
             self.block_type(block),
@@ -174,7 +175,8 @@ impl Nif {
         Ok(Some(RigidBody { shape, offset }))
     }
 
-    /// Parses a supported collision shape.
+    /// Parses a supported collision shape; unsupported block types and MOPP
+    /// chains deeper than 8 wrappers return `None`.
     pub fn parse_collision_shape(&self, block: Block) -> Result<Option<CollisionShape>> {
         self.parse_shape_inner(block, 0)
     }
@@ -207,6 +209,9 @@ impl Nif {
     }
 
     /// Returns every active collision object with a supported shape.
+    ///
+    /// Inactive objects and unresolved body or shape links are skipped rather
+    /// than failing the whole file.
     pub fn collision_bodies(&self) -> Result<Vec<CollisionBody>> {
         let mut bodies = Vec::new();
         let matrices = self.object_world_matrices()?;

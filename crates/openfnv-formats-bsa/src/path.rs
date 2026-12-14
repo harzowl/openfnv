@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// Separator used by the archive namespace.
 const SEPARATOR: char = '\\';
 
-/// Text form of [`SEPARATOR`].
+/// Canonical separator used in archive names and lookups.
 const SEPARATOR_TEXT: &str = "\\";
 
 /// Alternative separator folded to [`SEPARATOR`].
@@ -128,7 +128,7 @@ impl ArchivePath {
         Self::under(TEXTURE_PREFIX, input)
     }
 
-    /// Returns the canonical path.
+    /// Borrows the lower-case backslash form used for hashing and lookup.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.raw
@@ -141,7 +141,7 @@ impl ArchivePath {
             .map_or("", |(folder, _)| folder)
     }
 
-    /// Returns the file part.
+    /// Returns the last segment; a root-level path returns the whole path.
     pub(crate) fn file_name(&self) -> &str {
         self.raw
             .rsplit_once(SEPARATOR)
@@ -155,7 +155,7 @@ impl ArchivePath {
         })
     }
 
-    /// Converts the canonical path to an operating-system path.
+    /// Builds a relative OS path with one component per archive segment.
     #[must_use]
     pub fn to_path_buf(&self) -> PathBuf {
         let mut path = PathBuf::new();

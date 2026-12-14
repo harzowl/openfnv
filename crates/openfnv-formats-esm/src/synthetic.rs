@@ -3,7 +3,7 @@
 use crate::signature::{RecordFlags, Signature};
 use openfnv_core::FormId;
 
-/// Builds one record.
+/// Builds one record with a size-prefixed payload and zeroed padding.
 pub(crate) fn record(
     signature: Signature,
     flags: RecordFlags,
@@ -40,7 +40,7 @@ pub(crate) fn xxxx(signature: Signature, data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Builds one group.
+/// Builds one group with the given type and label.
 pub(crate) fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     let size = 24 + children.len() as u32;
     let mut out = Vec::with_capacity(size as usize);
@@ -60,13 +60,13 @@ pub(crate) struct HeaderSpec {
     /// Header record flags.
     pub(crate) flags: RecordFlags,
 
-    /// HEDR version.
+    /// `HEDR` version written into the synthetic header.
     pub(crate) version: f32,
 
-    /// HEDR record count.
+    /// `HEDR` record count written into the synthetic header.
     pub(crate) record_count: u32,
 
-    /// HEDR next object ID.
+    /// `HEDR` next object ID written into the synthetic header.
     pub(crate) next_object_id: u32,
 
     /// Header record form version.
@@ -75,10 +75,10 @@ pub(crate) struct HeaderSpec {
     /// Master filenames and declared sizes.
     pub(crate) masters: Vec<(String, u64)>,
 
-    /// Optional author.
+    /// Optional `CNAM` author text.
     pub(crate) author: Option<String>,
 
-    /// Optional description.
+    /// Optional `SNAM` description text.
     pub(crate) description: Option<String>,
 }
 

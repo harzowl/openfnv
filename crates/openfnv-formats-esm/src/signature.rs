@@ -34,13 +34,14 @@ impl Signature {
     /// Plugin description.
     pub const SNAM: Self = Self::new(*b"SNAM");
 
-    /// Creates a signature from four bytes.
+    /// Keeps the bytes in file order; comparison is byte-exact and
+    /// case-sensitive.
     #[must_use]
     pub const fn new(raw: [u8; 4]) -> Self {
         Self { raw }
     }
 
-    /// Returns the raw bytes.
+    /// Byte view for matching against on-disk headers.
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 4] {
         &self.raw
@@ -56,7 +57,7 @@ impl fmt::Display for Signature {
 /// Raw record flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RecordFlags {
-    /// The stored 32-bit value.
+    /// The stored 32-bit value, including bits this reader does not interpret.
     raw: u32,
 }
 
@@ -73,37 +74,39 @@ impl RecordFlags {
     /// Compressed-record flag.
     const COMPRESSED: u32 = 0x0004_0000;
 
-    /// Wraps a raw flag value.
+    /// Keeps unknown bits so flags this reader ignores survive a round trip.
     #[must_use]
     pub const fn from_raw(raw: u32) -> Self {
         Self { raw }
     }
 
-    /// Returns the raw value.
+    /// Returns the bits including those the reader does not interpret.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw
     }
 
-    /// Returns whether the master flag is set.
+    /// Tests `0x0000_0001`; only meaningful on the `TES4` header.
     #[must_use]
     pub const fn is_master(self) -> bool {
         self.raw & Self::MASTER != 0
     }
 
-    /// Returns whether the localized flag is set.
+    /// Tests `0x0000_0080`; localized plugins are rejected by this reader.
     #[must_use]
     pub const fn is_localized(self) -> bool {
         self.raw & Self::LOCALIZED != 0
     }
 
-    /// Returns whether the record data is compressed.
+    /// Tests `0x0004_0000`; the record body then starts with a size word and a
+    /// zlib stream.
     #[must_use]
     pub const fn is_compressed(self) -> bool {
         self.raw & Self::COMPRESSED != 0
     }
 
-    /// Returns whether the record is marked deleted.
+    /// Tests `0x0000_0020`; exposed so the world layer can skip removed
+    /// references.
     #[must_use]
     pub const fn is_deleted(self) -> bool {
         self.raw & Self::DELETED != 0

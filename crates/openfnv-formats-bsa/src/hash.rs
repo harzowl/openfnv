@@ -29,19 +29,19 @@ const EXTENSION_LAST_SHIFT: u32 = 6;
 /// Shift applied to the second-to-last prefix byte for the extension index.
 const EXTENSION_LAST2_SHIFT: u32 = 7;
 
-/// Extension index for `.nif`.
+/// Index written into the path hash for `.nif` files.
 const EXTENSION_NIF: u8 = 1;
 
-/// Extension index for `.kf`.
+/// Index written into the path hash for `.kf` files.
 const EXTENSION_KF: u8 = 2;
 
-/// Extension index for `.dds`.
+/// Index written into the path hash for `.dds` files.
 const EXTENSION_DDS: u8 = 3;
 
-/// Extension index for `.wav`.
+/// Index written into the path hash for `.wav` files.
 const EXTENSION_WAV: u8 = 4;
 
-/// Extension index for `.adp`.
+/// Index written into the path hash for `.adp` files.
 const EXTENSION_ADP: u8 = 5;
 
 /// A BSA folder or file name hash in its on-disk byte order.

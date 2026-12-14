@@ -17,7 +17,7 @@ const MIN_STREAM_VERSION: u32 = 21;
 /// The newest accepted Bethesda stream version.
 const MAX_STREAM_VERSION: u32 = 34;
 
-/// The little-endian marker.
+/// Header byte that marks little-endian NIF data.
 const LITTLE_ENDIAN: u8 = 1;
 
 /// The block-type skip flag.
@@ -26,7 +26,7 @@ const SKIP_FLAG: u16 = 0x8000;
 /// The mask for the block-type index.
 const TYPE_MASK: u16 = 0x7fff;
 
-/// One indexed block.
+/// One indexed NIF block with its type and body range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Block {
     /// Masked block-type index.
@@ -43,25 +43,27 @@ pub struct Block {
 }
 
 impl Block {
-    /// Returns the block-type index.
+    /// Index into [`Nif::block_types`] after masking the skip bit.
     #[must_use]
     pub const fn type_index(self) -> u16 {
         self.type_index
     }
 
-    /// Returns whether the block is marked as skipped.
+    /// Whether the `0x8000` type-index bit was set; such blocks are not
+    /// instantiated by the engine.
     #[must_use]
     pub const fn skipped(self) -> bool {
         self.skipped
     }
 
-    /// Returns the absolute body offset.
+    /// Absolute offset of the body; type and size live in the tables that
+    /// precede the bodies.
     #[must_use]
     pub const fn offset(self) -> usize {
         self.offset
     }
 
-    /// Returns the body size.
+    /// Body size from the size table, used to skip unparsed blocks.
     #[must_use]
     pub const fn size(self) -> usize {
         self.size
@@ -70,38 +72,40 @@ impl Block {
 
 /// A parsed NIF container.
 pub struct Nif {
-    /// Numeric version.
+    /// Numeric version; only `0x14020007` (20.2.0.7) is accepted.
     version: u32,
 
-    /// User version.
+    /// User version; 11 marks Fallout 3/New Vegas content.
     user_version: u32,
 
-    /// Bethesda stream version.
+    /// Bethesda stream version; retail files use 34.
     bs_version: u32,
 
-    /// Block type names.
+    /// Type names indexed by each block's type index.
     block_types: Vec<String>,
 
-    /// Fixed-string table.
+    /// Fixed-string table; body names are `u32` indices into it.
     strings: Vec<String>,
 
-    /// Indexed blocks.
+    /// Blocks in body order.
     blocks: Vec<Block>,
 
-    /// Footer root block indices.
+    /// Footer root block indices; block zero need not be a root.
     roots: Vec<usize>,
 
-    /// Whole file.
+    /// Whole file, retained so bodies can borrow slices.
     bytes: Vec<u8>,
 }
 
 impl Nif {
-    /// Opens a NIF from a file.
+    /// Reads the file into memory; block bodies are borrowed from the retained
+    /// bytes.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         Self::from_bytes(read_file(path.as_ref())?)
     }
 
-    /// Parses a NIF from its bytes.
+    /// Validates the header, skips the script blocks and indexes bodies by the
+    /// size table.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self> {
         let line_end = bytes
             .iter()
@@ -210,49 +214,50 @@ impl Nif {
         })
     }
 
-    /// Returns the numeric version.
+    /// Encoded version, always `0x14020007` after parsing.
     #[must_use]
     pub const fn version(&self) -> u32 {
         self.version
     }
 
-    /// Returns the user version.
+    /// Bethesda user version; only 11 (Fallout 3/New Vegas) is accepted.
     #[must_use]
     pub const fn user_version(&self) -> u32 {
         self.user_version
     }
 
-    /// Returns the Bethesda stream version.
+    /// Accepted range is 21 through 34.
     #[must_use]
     pub const fn bs_version(&self) -> u32 {
         self.bs_version
     }
 
-    /// Returns the block type names.
+    /// Type table in file order, indexed by [`Block::type_index`].
     #[must_use]
     pub fn block_types(&self) -> &[String] {
         &self.block_types
     }
 
-    /// Returns the fixed-string table.
+    /// Strings in file order; block bodies refer to them by `u32` index.
     #[must_use]
     pub fn strings(&self) -> &[String] {
         &self.strings
     }
 
-    /// Returns the indexed blocks.
+    /// Blocks in file order, with body offsets into the retained bytes.
     #[must_use]
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
     }
 
-    /// Returns the footer roots.
+    /// Root block indices from the footer, used by scene traversal.
     #[must_use]
     pub fn roots(&self) -> &[usize] {
         &self.roots
     }
 
-    /// Returns the type name for a block.
+    /// Looks the masked type index up in the type table; always `Some` for
+    /// blocks produced by this reader.
     #[must_use]
     pub fn block_type(&self, block: Block) -> Option<&str> {
         self.block_types
@@ -260,7 +265,7 @@ impl Nif {
             .map(String::as_str)
     }
 
-    /// Returns the body bytes for a block.
+    /// Borrows the size-table range from the retained file bytes.
     #[must_use]
     pub fn block_body(&self, block: Block) -> &[u8] {
         self.bytes
@@ -269,7 +274,7 @@ impl Nif {
     }
 }
 
-/// Reads a NIF file into memory.
+/// Reads a NIF file into memory; the container indexes bodies from these bytes.
 fn read_file(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(|source| NifError::Io {
         path: path.to_path_buf(),
@@ -277,7 +282,7 @@ fn read_file(path: &Path) -> Result<Vec<u8>> {
     })
 }
 
-/// Validates the fixed header fields.
+/// Rejects another version, big-endian flag, user version or stream version.
 fn validate(version: u32, endian: u8, user_version: u32, bs_version: u32) -> Result<()> {
     if version != VERSION {
         return Err(NifError::UnsupportedVersion { version });
@@ -302,7 +307,8 @@ fn validate(version: u32, endian: u8, user_version: u32, bs_version: u32) -> Res
     Ok(())
 }
 
-/// Skips one `u8`-length script string.
+/// Skips one `u8`-length string: author, process script or export script, in
+/// that order.
 fn skip_script(cursor: &mut Cursor<'_>) -> Result<()> {
     let _ = cursor.string_u8()?;
 

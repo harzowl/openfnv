@@ -41,18 +41,20 @@ pub struct Entry {
     /// On-disk payload length, including the compressed-size word.
     payload_size: u32,
 
-    /// Whether the payload is zlib-compressed.
+    /// Whether the stored payload is a zlib stream preceded by a size word.
     compressed: bool,
 }
 
 impl Entry {
-    /// Returns the folder name when the archive stores names.
+    /// Display name only when the folder-name flag is set; hash-only archives
+    /// return `None`.
     #[must_use]
     pub fn folder_name(&self) -> Option<&str> {
         self.folder_name.as_deref()
     }
 
-    /// Returns the root file name when the archive stores names.
+    /// Root name only when the file-name flag is set; hash-only archives return
+    /// `None`.
     #[must_use]
     pub fn file_name(&self) -> Option<&str> {
         self.file_name.as_deref()
@@ -64,7 +66,7 @@ impl Entry {
         self.payload_size
     }
 
-    /// Returns whether the payload is zlib-compressed.
+    /// Whether [`Archive::read_entry`] inflates the payload before returning it.
     #[must_use]
     pub const fn compressed(&self) -> bool {
         self.compressed
@@ -110,19 +112,21 @@ impl Archive {
         })
     }
 
-    /// Returns the archive location.
+    /// Path used for diagnostics and reopened for every read.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Returns the container version.
+    /// On-disk version word; `0x68` is the Fallout: New Vegas version and the
+    /// newest this reader accepts.
     #[must_use]
     pub const fn version(&self) -> u32 {
         self.header.version
     }
 
-    /// Returns the archive's declared content-type flags.
+    /// Header bits naming the asset kinds the archive holds; retained for
+    /// diagnostics and never consulted while reading.
     #[must_use]
     pub const fn content_flags(&self) -> u16 {
         self.header.content_flags
@@ -159,7 +163,8 @@ impl Archive {
         self.read_entry(entry)
     }
 
-    /// Reads and, when needed, decompresses one entry.
+    /// Reads a previously found entry; compressed payloads are inflated against
+    /// their declared size.
     pub fn read_entry(&self, entry: &Entry) -> Result<Vec<u8>, BsaError> {
         let mut file = self.open_at(entry.payload_offset)?;
         let file_len = file
@@ -192,7 +197,8 @@ impl Archive {
         }
     }
 
-    /// Returns the uncompressed size for diagnostics.
+    /// Returns the inflated length, reading the four-byte size word for
+    /// compressed entries.
     pub fn uncompressed_size(&self, entry: &Entry) -> Result<u64, BsaError> {
         if !entry.compressed {
             return Ok(u64::from(entry.payload_size));
