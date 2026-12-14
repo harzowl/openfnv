@@ -162,25 +162,23 @@ configuration reference lists the current sections."
 
 ## Settings and platform
 
-Settings and writable files follow [ADR 0008](docs/adr/0008-parity-ini-configuration.md),
+Settings and writable files follow [ADR 0016](docs/adr/0016-own-settings-and-ini-provenance.md),
 [ADR 0015](docs/adr/0015-engine-settings-generation.md) and the
 [settings guide](docs/settings.md).
 
-- During parity, the game reads and writes the original Fallout INI files as its
-  configuration. Reproduce the retail file set, precedence, defaults and write
-  behaviour.
-- Do not add a parallel TOML game-settings schema during parity. A TOML
-  game-settings layer is post-parity and needs a new decision; engine settings
-  are separate.
-- OpenFNV's engine settings live in `crates/openfnv-settings` and use
+- OpenFNV owns every setting in its generated schema, including options whose
+  originals live in retail INI files. It never reads or writes retail INI files
+  at runtime.
+- Record an original game setting name with `#[config(ini_field = "...")]` for
+  documentation. The attribute does not affect parsing or precedence.
+- OpenFNV's settings live in `crates/openfnv-settings` and use
   `openfnv-config`. The default surface is TOML plus `--set`; `cli` and `env` are
   explicit opt-ins. Do not read settings with `std::env::var` or add a second
   loader.
 - Resolve OpenFNV's own config, data and cache directories with `etcetera`.
-  The engine config file lives under the platform config directory; logs, saves
-  and traces live under the data directory.
-- User-data writes are atomic. INI writes preserve layout, ordering, comments
-  and unknown keys.
+  The settings file lives under the platform config directory; logs, saves and
+  traces live under the data directory.
+- User-data writes are atomic. Do not write retail INI files.
 
 ## Diagnostics
 

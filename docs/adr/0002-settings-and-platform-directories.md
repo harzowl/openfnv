@@ -1,6 +1,6 @@
 # 0002 Settings and platform directories
 
-- **Status:** Superseded by [0008](0008-parity-ini-configuration.md) and [0015](0015-engine-settings-generation.md)
+- **Status:** Superseded by [0015](0015-engine-settings-generation.md) and [0016](0016-own-settings-and-ini-provenance.md)
 - **Date:** 2026-12-13
 
 ## Context
