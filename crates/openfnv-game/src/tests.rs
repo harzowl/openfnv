@@ -157,6 +157,20 @@ fn starts_at_ten_and_advances_time() {
 }
 
 #[test]
+fn sets_the_game_hour_with_day_wrap() {
+    let (world, id) = world();
+    let mut session = Session::new(world, id).expect("session");
+
+    session.set_game_hour(18.5);
+
+    assert!((session.game_hour() - 18.5).abs() < 1e-6);
+
+    session.set_game_hour(26.0);
+
+    assert!((session.game_hour() - 2.0).abs() < 1e-6);
+}
+
+#[test]
 fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
