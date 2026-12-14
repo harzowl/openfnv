@@ -2,19 +2,17 @@
 
 use std::sync::Arc;
 
-use crate::sky::Sky;
 use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
-use bevy::mesh::Mesh;
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::prelude::*;
-use bevy::render::render_resource::Face;
 use openfnv_assets::AssetSource;
 use openfnv_data::Rotation;
 
 use crate::SessionHost;
-use crate::scene_assets::{placeholder_image, sky_image, to_bevy};
+use crate::scene_assets::to_bevy;
+use crate::sky::{Sky, SkyLook};
+use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
 
 /// Camera vertical field of view in degrees.
 const CAMERA_FOV: f32 = 60.0;
@@ -24,9 +22,6 @@ const CAMERA_NEAR: f32 = 5.0;
 
 /// Camera far plane in world units.
 const CAMERA_FAR: f32 = 200_000.0;
-
-/// Radius of the sky dome in world units.
-const SKY_RADIUS: f32 = 20_000.0;
 
 /// Ambient light brightness in Bevy's physical units.
 const AMBIENT_BRIGHTNESS: f32 = 250.0;
@@ -63,23 +58,6 @@ impl GameAssets {
 /// The first-person camera.
 #[derive(Component)]
 struct PlayerCamera;
-
-/// The sky dome entity.
-#[derive(Component)]
-struct SkyDome;
-
-/// The shared sky-dome material and gradient image.
-#[derive(Resource, Default)]
-struct SkyDomeState {
-    /// Material handle, once the dome exists.
-    material: Option<Handle<StandardMaterial>>,
-
-    /// Current gradient image.
-    image: Option<Handle<Image>>,
-
-    /// Palette the current gradient was built from.
-    last: Option<Sky>,
-}
 
 /// Installs the scene worker and the per-frame camera, weather and sky updates.
 pub struct OpenFnvRenderPlugin;
@@ -127,40 +105,6 @@ fn spawn_light(mut commands: Commands) {
         },
         Transform::from_translation(Vec3::ZERO).looking_to(Vec3::new(0.2, -1.0, -0.2), Vec3::Y),
     ));
-}
-
-/// Spawns the gradient sky dome with a one-pixel placeholder texture.
-fn spawn_sky_dome(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut dome: ResMut<SkyDomeState>,
-) {
-    let image = images.add(placeholder_image());
-    let material = materials.add(StandardMaterial {
-        base_color_texture: Some(image.clone()),
-        unlit: true,
-        cull_mode: Some(Face::Front),
-        double_sided: true,
-        alpha_mode: AlphaMode::Opaque,
-        perceptual_roughness: 1.0,
-        metallic: 0.0,
-        reflectance: 0.0,
-        ..StandardMaterial::default()
-    });
-    let mesh = meshes.add(Sphere::new(SKY_RADIUS).mesh().uv(32, 18));
-
-    commands.spawn((
-        Mesh3d(mesh),
-        MeshMaterial3d(material.clone()),
-        // Bevy's UV sphere puts its poles on Z; turn them onto world up.
-        Transform::from_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
-        SkyDome,
-    ));
-
-    dome.material = Some(material);
-    dome.image = Some(image);
 }
 
 /// Places the camera and sky dome at the session pose.
@@ -232,52 +176,20 @@ fn update_weather(
     }
 }
 
-/// Rebuilds the sky gradient when the weather palette changes.
-fn update_sky_dome(
-    host: Option<Res<SessionHost>>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut dome: ResMut<SkyDomeState>,
-) {
-    let Some(host) = host else {
-        return;
-    };
-    let _span = tracing::trace_span!("update_sky_dome").entered();
-    let sky = active_sky(&host);
+/// Resolves the active weather and cloud inputs for the current session.
+pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
+    let session = host.session.as_ref()?;
 
-    if dome.last == Some(sky) {
-        return;
-    }
-
-    let texture = images.add(sky_image(sky));
-
-    if let Some(old) = dome.image.replace(texture.clone()) {
-        images.remove(old.id());
-    }
-
-    if let Some(material) = dome.material.as_ref()
-        && let Some(mut material) = materials.get_mut(material)
-    {
-        material.base_color_texture = Some(texture);
-    }
-
-    dome.last = Some(sky);
-
-    if let Some(session) = host.session.as_ref() {
-        tracing::debug!(hour = session.game_hour(), "sky palette changed");
-    }
+    SkyLook::for_cell(session.world(), session.cell(), session.game_hour())
 }
 
 /// Resolves the active weather sky for the current session.
 fn active_sky(host: &SessionHost) -> Sky {
-    host.session.as_ref().map_or_else(Sky::neutral, |session| {
-        Sky::for_cell(session.world(), session.cell(), session.game_hour())
-            .unwrap_or_else(Sky::neutral)
-    })
+    active_look(host).map_or_else(Sky::neutral, |look| look.sky)
 }
 
 /// Builds a linear colour; the channels are not sRGB-encoded.
-fn linear_color(channels: [f32; 3]) -> Color {
+pub(crate) fn linear_color(channels: [f32; 3]) -> Color {
     Color::linear_rgb(channels[0], channels[1], channels[2])
 }
 
