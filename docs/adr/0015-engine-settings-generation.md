@@ -10,9 +10,8 @@ There was no single schema, no generated help, no config file and no generic
 override. Adding one setting meant editing several places, and a missing value
 failed with a panic that did not say which setting was missing.
 
-Game settings are separate: [ADR 0008](0008-parity-ini-configuration.md) keeps the
-retail INI files authoritative during parity. This decision covers paths and
-diagnostics for the engine, not Fallout gameplay options.
+Engine and gameplay options share one generated schema; original retail INI
+keys are provenance metadata under [ADR 0016](0016-own-settings-and-ini-provenance.md).
 
 ## Decision
 
@@ -44,10 +43,9 @@ diagnostics for the engine, not Fallout gameplay options.
   copying the current sections, fields, flags, defaults or values. A stale
   generated reference fails the build gate.
 
-This keeps the config-directory rule from ADR 0002 for engine settings: the
-config file lives under the platform config directory, while logs, saves and
-traces stay in the platform data directory. The INI rules in ADR 0008 are
-unchanged.
+This keeps the config-directory rule from ADR 0002: the config file lives under
+the platform config directory, while logs, saves and traces stay in the platform
+data directory. ADR 0016 keeps the retail INI files out of runtime loading.
 
 ## Alternatives
 
@@ -56,8 +54,8 @@ unchanged.
   possible values into help.
 - **Environment variables only.** It keeps startup simple, but there is no
   discoverable reference, no file for repeatable runs and no typed validation.
-- **A second TOML game-settings schema.** It would change the inputs the retail
-  oracle sees; ADR 0008 rejects it during parity.
+- **A separate game-settings layer.** One schema already covers engine and
+  gameplay options; a second layer creates another precedence and reference.
 
 ## Consequences
 

@@ -1,12 +1,12 @@
 # Settings and directories
 
-During parity, game settings come from the original Fallout INI files. The decision is recorded in [ADR 0008](adr/0008-parity-ini-configuration.md). OpenFNV's own engine settings use one generated schema; see [Configuration](design/configuration.md). The platform directory rules remain from [ADR 0002](adr/0002-settings-and-platform-directories.md).
+OpenFNV owns its settings through one generated schema. The decision is recorded in [ADR 0016](adr/0016-own-settings-and-ini-provenance.md). OpenFNV does not read or write `Fallout.ini`, `FalloutPrefs.ini`, `FalloutCustom.ini` or retail registry values. The platform directory rules remain from [ADR 0002](adr/0002-settings-and-platform-directories.md).
 
-## Game settings
+## Settings
 
-The game reads and writes `Fallout.ini`, `FalloutPrefs.ini` and `FalloutCustom.ini` with the retail file set, precedence and built-in defaults. Console commands and scripts that read or change an INI key act on the same settings and persist the same way as the original.
+The schema declares every configurable engine and gameplay option, including values whose originals live in retail INI files. It reproduces their retail defaults and observable normalization in the setting's semantic effect. `openfnv.toml`, `--set`, environment aliases and compiled defaults are the only sources; see [Configuration](design/configuration.md).
 
-OpenFNV does not add a parallel TOML game-settings schema during parity. A TOML game-settings layer is post-parity and needs a new decision. Engine settings are separate and do not change the INI inputs the oracle sees.
+The optional `#[config(ini_field = "...")]` attribute records the original game setting name for the generated reference. It is documentation only and does not read or change retail files. Parity scenarios pin equivalent values on both sides; a player's retail INI files do not change OpenFNV.
 
 ## Directories
 
@@ -23,7 +23,7 @@ Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand
 | Traces      | data directory                                       | data directory                 |
 
 macOS uses its platform application-support directories when support lands. The
-game's engine settings file lives under the platform config directory
+game's settings file lives under the platform config directory
 ([ADR 0015](adr/0015-engine-settings-generation.md)); logs, saves and traces stay
 in the data directory.
 
@@ -39,4 +39,4 @@ current setting list.
 
 ## Writes
 
-OpenFNV's own user data is written atomically: temporary file, flush, rename, then backup rotation where the file is user data. INI writes preserve the file's layout, ordering, comments and unknown keys.
+OpenFNV's own user data is written atomically: temporary file, flush, rename, then backup rotation where the file is user data. OpenFNV never writes retail INI files.

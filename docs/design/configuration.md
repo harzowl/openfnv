@@ -1,8 +1,9 @@
 # Configuration
 
-OpenFNV has one schema for its own engine settings. Game settings are separate:
-during parity they come from the retail INI files under [ADR 0008](../adr/0008-parity-ini-configuration.md).
-The schema here covers paths, diagnostics and graphics, not Fallout gameplay options.
+OpenFNV has one generated schema for engine and gameplay settings under
+[ADR 0016](../adr/0016-own-settings-and-ini-provenance.md). OpenFNV does not read
+or write the retail INI files; original setting names stay in the schema as
+documentation metadata.
 
 The current sections, flags, environment aliases, TOML keys and defaults live in
 the generated [configuration reference](../configuration.md). This page explains
@@ -39,8 +40,8 @@ The default surface is TOML plus `--set`. A field opts into more:
 - `#[config(short)]`: short option derived from the field name;
 - `#[config(no_config)]`: removes TOML and `--set`; needs `cli` or `env`;
 - `#[config(ini_field = "fSomeSettingFromINI")]`: records the original game
-  setting name shown in the generated reference; it does not change parsing or
-  precedence.
+  setting name shown in the generated reference; it does not read retail INI
+  files or change parsing or precedence.
 
 A `default = ...` expression supplies the readable default text for boolean,
 integer, float, string and char literals and for `value_enum` variant paths such

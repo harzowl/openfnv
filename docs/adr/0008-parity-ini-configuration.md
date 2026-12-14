@@ -1,6 +1,6 @@
 # 0008 Read the original INI configuration during parity
 
-- **Status:** Accepted
+- **Status:** Superseded by [0016](0016-own-settings-and-ini-provenance.md)
 - **Date:** 2026-12-13
 
 ## Context
