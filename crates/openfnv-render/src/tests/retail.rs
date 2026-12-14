@@ -145,6 +145,36 @@ fn builds_the_goodsprings_scene_when_available() {
     }
 }
 
+#[test]
+fn resolves_prospector_saloon_interior_lighting() {
+    let Some((world, _assets, _cell)) = goodsprings_world() else {
+        return;
+    };
+    let saloon = world
+        .cell_by_id(openfnv_core::FormId::from_raw(0x0010_6185))
+        .expect("Prospector Saloon interior");
+    let lighting = world
+        .cell(saloon)
+        .and_then(|cell| cell.lighting())
+        .expect("XCLL");
+    let look = crate::sky::SkyLook::for_cell(&world, saloon, 10.0).expect("interior look");
+    let fog = look.fog.expect("interior fog");
+    let light = look.sun_look.light;
+
+    assert_eq!(lighting.ambient.to_array(), [30, 41, 77, 0]);
+    assert_eq!(lighting.directional.to_array(), [26, 32, 49, 0]);
+    assert_eq!(lighting.fog.to_array(), [55, 55, 94, 0]);
+    assert!(look.interior);
+    assert!(look.sky.ambient[2] > look.sky.ambient[1]);
+    assert_eq!(fog.near, 64.0);
+    assert_eq!(fog.far, 3750.0);
+    assert_eq!(fog.power, 1.25);
+    assert!(fog.color[2] > fog.color[1]);
+    assert!((light[0] - 0.342).abs() < 0.01, "{light:?}");
+    assert!(light[1].abs() < 1e-5, "{light:?}");
+    assert!((light[2] - 0.939_692_6).abs() < 0.01, "{light:?}");
+}
+
 fn goodsprings_sun_look(hour: f32) -> Option<(crate::sky::SkyLook, AssetSource)> {
     let (world, assets, cell) = goodsprings_world()?;
     let look = crate::sky::SkyLook::for_cell(&world, cell, hour)?;
