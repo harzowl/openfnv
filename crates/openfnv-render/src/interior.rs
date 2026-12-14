@@ -92,6 +92,7 @@ impl Sky {
                 fog: fog.color,
                 ambient: [0.25; 3],
                 sunlight: [0.75; 3],
+                stars: [0.0; 3],
             };
         };
 
@@ -102,6 +103,7 @@ impl Sky {
             fog: fog.color,
             ambient: color(lighting.ambient),
             sunlight: color(lighting.directional),
+            stars: [0.0; 3],
         }
     }
 }

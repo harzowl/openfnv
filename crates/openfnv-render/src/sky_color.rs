@@ -24,6 +24,9 @@ pub struct Sky {
 
     /// Colour applied to the sun's directional light.
     pub sunlight: [f32; 3],
+
+    /// Colour applied to the climate star layer.
+    pub stars: [f32; 3],
 }
 
 impl Default for Sky {
@@ -43,6 +46,7 @@ impl Sky {
             fog: [0.55, 0.68, 0.82],
             ambient: [0.25; 3],
             sunlight: [0.75; 3],
+            stars: [0.75; 3],
         }
     }
 

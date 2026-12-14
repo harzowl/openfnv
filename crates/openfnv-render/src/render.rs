@@ -78,6 +78,7 @@ pub struct OpenFnvRenderPlugin;
 impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
+            .init_resource::<crate::stars::StarsState>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
@@ -91,6 +92,7 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_camera,
                     update_weather,
                     update_sky_dome,
+                    crate::stars::update_stars,
                     update_sun_billboards,
                     update_render_settings,
                     update_present_mode,
@@ -311,10 +313,11 @@ fn update_present_mode(
 pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
     let session = host.session.as_ref()?;
 
-    SkyLook::for_cell_frame(
+    SkyLook::for_cell_frame_at(
         session.world(),
         session.cell(),
         session.game_hour(),
+        session.days_passed(),
         session.weather_frame(),
     )
 }

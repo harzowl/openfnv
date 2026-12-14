@@ -2,6 +2,7 @@
 
 mod retail;
 mod sky;
+mod sky_units;
 mod transform;
 
 use openfnv_formats_nif::{

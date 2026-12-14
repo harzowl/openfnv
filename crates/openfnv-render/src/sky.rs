@@ -33,6 +33,9 @@ pub(crate) struct SkyLook {
 
     /// Weighted per-slot weather tint and fade.
     pub image_space: crate::image_space::ImageSpaceLook,
+
+    /// Climate star layer fade, tint, rotation and model.
+    pub stars_look: crate::stars::StarsLook,
 }
 
 impl SkyLook {
@@ -46,6 +49,7 @@ impl SkyLook {
             fog: None,
             sun_look: SunLook::neutral(),
             image_space: crate::image_space::ImageSpaceLook::default(),
+            stars_look: crate::stars::StarsLook::default(),
         }
     }
 
@@ -98,12 +102,24 @@ impl SkyLook {
         Self::for_cell_frame(world, cell, hour, frame)
     }
 
-    /// Resolves the sky look from an explicit current and previous weather pair.
+    /// Resolves the sky look from an explicit weather pair on the first day.
     #[must_use]
     pub(crate) fn for_cell_frame(
         world: &World,
         cell: CellHandle,
         hour: f32,
+        frame: WeatherFrame,
+    ) -> Option<Self> {
+        Self::for_cell_frame_at(world, cell, hour, 0, frame)
+    }
+
+    /// Resolves the sky look from an explicit weather pair and days passed.
+    #[must_use]
+    pub(crate) fn for_cell_frame_at(
+        world: &World,
+        cell: CellHandle,
+        hour: f32,
+        days_passed: u32,
         frame: WeatherFrame,
     ) -> Option<Self> {
         let cell_data = world.cell(cell)?;
@@ -117,6 +133,7 @@ impl SkyLook {
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
                 image_space: crate::image_space::ImageSpaceLook::default(),
+                stars_look: crate::stars::StarsLook::default(),
             });
         };
         let climate_id = world.worldspace_data(worldspace)?.climate?;
@@ -203,6 +220,27 @@ impl SkyLook {
         let image_space = crate::image_space::resolve_for(
             world, weather, previous, percent, hour, timing, extension,
         );
+        let stars_color = finish_color(
+            blend_pair(
+                weather.stars,
+                previous.map(|weather| weather.stars),
+                first,
+                second,
+                weight,
+                percent,
+            ),
+            0.0,
+            limits,
+        );
+        let stars_look = crate::stars::StarsLook::resolve(
+            world,
+            climate_data,
+            stars_color,
+            hour,
+            days_passed,
+            timing,
+            extension,
+        );
 
         Some(Self {
             sky: Sky {
@@ -267,12 +305,14 @@ impl SkyLook {
                     flash * flash_directional,
                     limits,
                 ),
+                stars: stars_color,
             },
             clouds,
             interior: false,
             fog: Some(fog.into()),
             sun_look,
             image_space,
+            stars_look,
         })
     }
 }
@@ -286,137 +326,5 @@ impl Sky {
     #[must_use]
     pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
         SkyLook::for_cell(world, cell, hour).map(|look| look.sky)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::sky_color::{DAY, HIGH_NOON, NIGHT, SUNRISE, SUNSET};
-    use openfnv_data::{Weather, WeatherColor};
-
-    #[test]
-    fn neutral_colours_are_linear() {
-        let sky = Sky::neutral();
-
-        assert!(sky.upper[2] > sky.upper[0]);
-        assert!(sky.horizon[0] > sky.upper[0]);
-        assert!(sky.lower[0] < sky.horizon[0]);
-    }
-
-    #[test]
-    fn dawn_blends_night_into_day() {
-        let timing = Timing {
-            sunrise_begin: 6.0,
-            sunrise_end: 8.0,
-            sunset_begin: 18.0,
-            sunset_end: 20.0,
-        };
-
-        let (first, second, weight) = timing.blend(5.6);
-
-        assert_eq!((first, second), (SUNRISE, NIGHT));
-        assert!(weight > 0.0 && weight < 0.2, "{weight}");
-
-        let (first, second, weight) = timing.blend(7.0);
-
-        assert_eq!((first, second), (SUNRISE, DAY));
-        assert!((weight - 0.8).abs() < 0.01, "{weight}");
-    }
-
-    #[test]
-    fn day_and_night_slots_follow_noon_and_sunset() {
-        let timing = Timing {
-            sunrise_begin: 6.0,
-            sunrise_end: 8.0,
-            sunset_begin: 18.0,
-            sunset_end: 20.0,
-        };
-
-        assert_eq!(timing.blend(12.0), (HIGH_NOON, DAY, 1.0));
-        assert_eq!(timing.blend(15.0), (DAY, HIGH_NOON, 0.5));
-
-        let (first, second, weight) = timing.blend(18.5);
-
-        assert_eq!((first, second), (SUNSET, DAY));
-        assert!((weight - 0.4).abs() < 0.01, "{weight}");
-
-        assert_eq!(timing.blend(22.0), (NIGHT, NIGHT, 1.0));
-    }
-
-    #[test]
-    fn atmosphere_masks_select_weather_colours() {
-        let sky = Sky {
-            upper: [0.1, 0.2, 0.3],
-            horizon: [0.4, 0.5, 0.6],
-            lower: [0.7, 0.8, 0.9],
-            fog: [0.0; 3],
-            ambient: [0.0; 3],
-            sunlight: [0.0; 3],
-        };
-
-        assert_eq!(sky.dome_color([1.0, 0.0, 0.0, 0.5]), [0.7, 0.8, 0.9, 0.5]);
-        assert_eq!(sky.dome_color([0.0, 1.0, 0.0, 0.75]), [0.4, 0.5, 0.6, 0.75]);
-        assert_eq!(sky.dome_color([0.0, 0.0, 1.0, 1.0]), [0.1, 0.2, 0.3, 1.0]);
-
-        let mixed = sky.dome_color([0.25, 0.25, 0.5, 1.0]);
-
-        for (value, expected) in mixed[..3].iter().zip([0.325, 0.425, 0.525]) {
-            assert!((value - expected).abs() < 1e-6, "{value}");
-        }
-    }
-
-    #[test]
-    fn cloud_layers_wrap_and_scale_with_wind() {
-        let mut weather = Weather {
-            cloud_layer_count: 3,
-            cloud_layer_speeds: [255, 128, 0, 255],
-            weather_data: [255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            ..Weather::default()
-        };
-        weather.cloud_colors[0].values[DAY] = WeatherColor {
-            red: 255,
-            green: 0,
-            blue: 0,
-            alpha: 0,
-        };
-        weather.cloud_colors[3].values[DAY] = WeatherColor {
-            red: 0,
-            green: 255,
-            blue: 0,
-            alpha: 0,
-        };
-        weather.cloud_textures[3] = Some("sky\\lower.dds".to_string());
-
-        let first = cloud_layer(&weather, None, 1.0, 0, DAY, DAY, 1.0);
-        let third = cloud_layer(&weather, None, 1.0, 3, DAY, DAY, 1.0);
-
-        assert_eq!(first.color, [1.0, 0.0, 0.0]);
-        assert!((first.speed - 0.1).abs() < 1e-6, "{}", first.speed);
-        assert_eq!(third.color, [1.0, 0.0, 0.0]);
-        assert!((third.speed - 0.1).abs() < 1e-6, "{}", third.speed);
-        assert_eq!(third.texture.as_deref(), Some("sky\\lower.dds"));
-
-        let half_wind = Weather {
-            weather_data: [128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            ..weather
-        };
-        let slow = cloud_layer(&half_wind, None, 1.0, 1, DAY, DAY, 1.0);
-
-        assert!((slow.speed - 0.1 * 128.0 / 255.0 * 128.0 / 255.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn weather_colours_stay_normalized_bytes() {
-        let value = WeatherColor {
-            red: 255,
-            green: 128,
-            blue: 0,
-            alpha: 0,
-        };
-
-        assert!((color(value)[0] - 1.0).abs() < 1e-6);
-        assert!((color(value)[1] - 128.0 / 255.0).abs() < 1e-6);
-        assert!(color(value)[2].abs() < 1e-6);
     }
 }
