@@ -147,6 +147,28 @@ fn loads_the_base_plugin() {
 }
 
 #[test]
+fn resolves_reference_enable_parents() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+    let child_form = world.form(id(0x0014_ea61)).expect("child form");
+    let child = world
+        .reference_by_form(child_form)
+        .and_then(|handle| world.reference(handle))
+        .expect("child reference");
+    let parent = child.data().enable_parent.expect("enable parent");
+
+    assert_eq!(parent.parent, id(0x0014_ea5d));
+    assert!(!parent.opposite);
+    assert!(
+        world
+            .form(parent.parent)
+            .and_then(|form| world.reference_by_form(form))
+            .is_some()
+    );
+}
+
+#[test]
 fn loads_static_collections_with_parts() {
     let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
         return;
