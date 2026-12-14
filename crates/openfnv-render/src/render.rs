@@ -298,15 +298,12 @@ fn update_present_mode(
 /// Resolves the active weather and cloud inputs for the current session.
 pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
     let session = host.session.as_ref()?;
-    let position = session
-        .pose()
-        .map(|pose| [pose.transform.position.x, pose.transform.position.y]);
 
-    SkyLook::for_cell_at(
+    SkyLook::for_cell_frame(
         session.world(),
         session.cell(),
-        position,
         session.game_hour(),
+        session.weather_frame(),
     )
 }
 

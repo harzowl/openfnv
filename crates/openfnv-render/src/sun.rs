@@ -52,6 +52,18 @@ pub(crate) struct Timing {
     pub(crate) sunset_end: f32,
 }
 
+/// One current and previous weather pair with its transition share.
+pub(crate) struct WeatherMix<'a> {
+    /// Weather being blended into.
+    pub current: &'a Weather,
+
+    /// Weather blending out, when a transition is active.
+    pub previous: Option<&'a Weather>,
+
+    /// Share of the current weather.
+    pub percent: f32,
+}
+
 /// Sun inputs resolved for the active weather and hour.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SunLook {
@@ -122,14 +134,20 @@ impl SunLook {
     pub(crate) fn resolve(
         world: &World,
         climate: &Climate,
-        weather: &Weather,
+        weather: WeatherMix<'_>,
         timing: Timing,
         hour: f32,
         color: [f32; 3],
     ) -> Self {
         let settings = SunSettings::from_world(world);
         let path = sun_path(hour, timing, &settings);
-        let glare_alpha = path.disc_alpha * f32::from(weather.weather_data[4]) / 255.0;
+        let current_glare = weather
+            .current
+            .scaled_data(4, path.disc_alpha * weather.percent, 0.0);
+        let previous_glare = weather.previous.map_or(0.0, |previous| {
+            previous.scaled_data(4, path.disc_alpha * (1.0 - weather.percent), 0.0)
+        });
+        let glare_alpha = current_glare + previous_glare;
 
         Self {
             light: path.light,
