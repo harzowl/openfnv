@@ -37,7 +37,7 @@ impl Session {
 
     /// Replaces the physics world with one prepared for `cell_id`.
     ///
-    /// The character keeps its centre and loses its velocity. The host builds
+    /// The character keeps its centre and vertical motion. The host builds
     /// the static world off the main thread and swaps it in one frame.
     pub fn replace_physics(&mut self, physics: PhysicsWorld, cell_id: FormId) -> bool {
         let Some(position) = self.physics.character_position(&self.character) else {
@@ -51,13 +51,16 @@ impl Session {
 
         let move_speed = self.character.move_speed();
         self.physics = physics;
-        self.character = self.physics.add_character(
+
+        let mut character = self.physics.add_character(
             position,
             CharacterConfig {
                 move_speed,
                 ..CharacterConfig::default()
             },
         );
+        character.copy_vertical_motion_from(&self.character);
+        self.character = character;
         self.cell = cell;
         self.cell_id = cell_id;
         self.physics_pending = false;
