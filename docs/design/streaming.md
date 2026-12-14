@@ -39,8 +39,8 @@ visibility change rather than one per mesh.
 
 `CollisionService` owns a second worker with its own `ColliderCache`. It builds
 a complete `PhysicsWorld` for the new window: terrain, static hulls and static
-trimeshes, including persistent load doors. On completion the session swaps the
-world in one frame and re-adds the character at its current centre. The old
+trimeshes, including enabled persistent references such as load doors. On
+completion the session swaps the world in one frame and re-adds the character at its current centre. The old
 world stays in use until the new one is ready. A load-door teleport holds the
 character at the destination until the swap, so it cannot fall through an
 unloaded interior floor.

@@ -8,7 +8,7 @@ A load has three passes over the plugin's records:
 
 1. Add a form header for every record. Unsupported record types get `RecordKind::Other`; they still exist for references and saves.
 2. Decode the supported components: `STAT`, `WRLD`, `CELL` and `LAND`. Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
-3. Decode and place `REFR` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and checks that both exist.
+3. Decode and place `REFR` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and enable-state parent and checks that the base exists.
 
 The passes make file order irrelevant for references that point at forms later in the file, matching the data handler's separation of form loading from reference construction.
 
@@ -20,6 +20,10 @@ The container keeps each record's enclosing group. The loader walks the parent c
 - The nearest cell-children, persistent, temporary or visible-distant group label is the reference's cell.
 
 Labels are file-local FormIDs and are resolved through the same load order as record IDs.
+
+## Enable state
+
+`REFR` decodes `XESP` into an enable-state parent and copies the record header's `0x800` flag into the reference's initially-disabled state. The loader resolves the parent FormID through the load order like the base form. Overrides replace those fields with each reference record.
 
 ## Spawn
 
