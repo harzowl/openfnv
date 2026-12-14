@@ -14,6 +14,8 @@ mod image_space_post;
 mod interior;
 mod material;
 mod math;
+mod moons;
+mod moons_render;
 mod render;
 mod scene_assets;
 mod scene_stream;

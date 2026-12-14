@@ -79,6 +79,7 @@ impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
             .init_resource::<crate::stars::StarsState>()
+            .init_resource::<crate::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
@@ -93,6 +94,7 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_weather,
                     update_sky_dome,
                     crate::stars::update_stars,
+                    crate::moons_render::update_moons,
                     update_sun_billboards,
                     update_render_settings,
                     update_present_mode,

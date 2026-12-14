@@ -1,5 +1,6 @@
 //! Render-state, transform and terrain tests.
 
+mod moons;
 mod retail;
 mod sky;
 mod sky_units;

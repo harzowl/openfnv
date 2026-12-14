@@ -36,6 +36,9 @@ pub(crate) struct SkyLook {
 
     /// Climate star layer fade, tint, rotation and model.
     pub stars_look: crate::stars::StarsLook,
+
+    /// Climate moon positions, phases, visibility and textures.
+    pub moons_look: crate::moons::MoonsLook,
 }
 
 impl SkyLook {
@@ -50,6 +53,7 @@ impl SkyLook {
             sun_look: SunLook::neutral(),
             image_space: crate::image_space::ImageSpaceLook::default(),
             stars_look: crate::stars::StarsLook::default(),
+            moons_look: crate::moons::MoonsLook::default(),
         }
     }
 
@@ -132,8 +136,7 @@ impl SkyLook {
                 interior: true,
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
-                image_space: crate::image_space::ImageSpaceLook::default(),
-                stars_look: crate::stars::StarsLook::default(),
+                ..Self::neutral()
             });
         };
         let climate_id = world.worldspace_data(worldspace)?.climate?;
@@ -241,6 +244,13 @@ impl SkyLook {
             timing,
             extension,
         );
+        let moons_look = crate::moons::MoonsLook::resolve(
+            world,
+            climate_data,
+            hour,
+            days_passed,
+            stars_look.alpha,
+        );
 
         Some(Self {
             sky: Sky {
@@ -313,6 +323,7 @@ impl SkyLook {
             sun_look,
             image_space,
             stars_look,
+            moons_look,
         })
     }
 }

@@ -61,3 +61,33 @@ fn resolves_goodsprings_night_stars() {
         assert!((value - f32::from(byte) / 255.0).abs() < 1e-6);
     }
 }
+
+#[test]
+fn resolves_goodsprings_default_masser_and_moon_textures() {
+    let Some((world, assets, cell)) = goodsprings_world() else {
+        return;
+    };
+    let look = crate::sky::SkyLook::for_cell(&world, cell, 22.0).expect("exterior look");
+    let masser = look.moons_look.masser.as_ref().expect("Masser");
+
+    assert!(look.moons_look.secunda.is_none());
+    assert_eq!(masser.size, 85.0);
+    assert_eq!(masser.phase, 0);
+    assert_eq!(
+        masser.texture.as_deref(),
+        Some("Textures\\Sky\\Masser_full.dds")
+    );
+    assert_eq!(masser.alpha, 1.0);
+    assert_eq!(masser.shadow_alpha, 1.0);
+    assert!(
+        assets
+            .read_archive_path(masser.shadow_texture.as_str())
+            .is_some()
+    );
+
+    for phase in [0, 1, 2, 3, 5, 6, 7] {
+        let path = crate::moons::phase_texture(crate::moons::MoonKind::Masser, phase)
+            .expect("phase texture");
+        assert!(assets.read_archive_path(&path).is_some(), "missing {path}");
+    }
+}
