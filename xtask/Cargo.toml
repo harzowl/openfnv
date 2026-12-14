@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+openfnv-settings = { version = "0.1.0", path = "../crates/openfnv-settings" }
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
