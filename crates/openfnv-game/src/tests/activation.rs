@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, Named, RecordKind, Reference as ReferenceData, Rotation, Static, Teleport,
-    Transform, Vector3,
+    Cell as CellData, GameSetting, Named, RecordKind, Reference as ReferenceData, Rotation, Static,
+    Teleport, Transform, Vector3,
 };
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, FormHandle, ReferenceHandle, World};
@@ -146,8 +146,35 @@ fn door_collision(session: &mut Session) {
     );
 }
 
+fn add_setting(world: &mut World, raw: u32, editor_id: &str, data: Vec<u8>) {
+    let form = world
+        .add_form(FormId::from_raw(raw), RecordKind::GameSetting, 0)
+        .expect("setting form");
+    world
+        .set_game_setting(
+            form,
+            GameSetting {
+                editor_id: Some(editor_id.to_string()),
+                data,
+            },
+        )
+        .expect("game setting");
+}
+
+fn add_float_setting(world: &mut World, raw: u32, editor_id: &str, value: f32) {
+    add_setting(world, raw, editor_id, value.to_le_bytes().to_vec());
+}
+
 fn empty_door_session() -> Session {
     let (world, start, _) = door_world();
+
+    Session::new(world, start).expect("session")
+}
+
+fn door_session_with_setting(editor_id: &str, data: Vec<u8>) -> Session {
+    let (mut world, start, _) = door_world();
+
+    add_setting(&mut world, 0x820, editor_id, data);
 
     Session::new(world, start).expect("session")
 }
@@ -156,6 +183,56 @@ fn door_session() -> Session {
     let mut session = empty_door_session();
 
     door_collision(&mut session);
+
+    session
+}
+
+fn door_at(session: &mut Session, front: f32) {
+    replace_with_hull(
+        session,
+        Some(FormId::from_raw(0x804)),
+        [-71_680.0, 2048.0 + front + 5.0, 120.0],
+        [25.0, 5.0, 30.0],
+    );
+}
+
+fn fuzzy_session(radius: Option<f32>) -> Session {
+    let (mut world, cell_id) = world();
+
+    if let Some(radius) = radius {
+        add_float_setting(&mut world, 0x820, "fActivatePickSphereRadius", radius);
+    }
+
+    let cell = world.cell_by_id(cell_id).expect("cell");
+    let base = world
+        .add_form(FormId::from_raw(0x802), RecordKind::Other, 0)
+        .expect("base form");
+    let reference_form = world
+        .add_form(FormId::from_raw(0x804), RecordKind::Reference, 0)
+        .expect("reference form");
+    world
+        .place_reference(
+            reference_form,
+            base,
+            cell,
+            teleport_reference(
+                FormId::from_raw(0x802),
+                Vector3::new(2048.0, 2080.0, 0.0),
+                Some(Teleport {
+                    door: FormId::from_raw(0x803),
+                    transform: Transform::default(),
+                }),
+            ),
+        )
+        .expect("reference");
+
+    let mut session = Session::new(world, cell_id).expect("session");
+    replace_with_hull(
+        &mut session,
+        Some(FormId::from_raw(0x804)),
+        [2068.0, 2128.0, 120.0],
+        [10.0, 10.0, 10.0],
+    );
 
     session
 }
@@ -235,39 +312,36 @@ fn looking_away_clears_the_target() {
 
 #[test]
 fn a_fuzzy_candidate_becomes_the_target_off_axis() {
-    let (mut world, cell_id) = world();
-    let cell = world.cell_by_id(cell_id).expect("cell");
-    let base = world
-        .add_form(FormId::from_raw(0x802), RecordKind::Other, 0)
-        .expect("base form");
-    let reference_form = world
-        .add_form(FormId::from_raw(0x804), RecordKind::Reference, 0)
-        .expect("reference form");
-    world
-        .place_reference(
-            reference_form,
-            base,
-            cell,
-            teleport_reference(
-                FormId::from_raw(0x802),
-                Vector3::new(2048.0, 2080.0, 0.0),
-                Some(Teleport {
-                    door: FormId::from_raw(0x803),
-                    transform: Transform::default(),
-                }),
-            ),
-        )
-        .expect("reference");
-
-    let mut session = Session::new(world, cell_id).expect("session");
-    replace_with_hull(
-        &mut session,
-        Some(FormId::from_raw(0x804)),
-        [2068.0, 2128.0, 120.0],
-        [10.0, 10.0, 10.0],
-    );
-
+    let session = fuzzy_session(None);
     let target = session.activation_target().expect("fuzzy target");
 
     assert_eq!(form_of(&session, target), FormId::from_raw(0x804));
+}
+
+#[test]
+fn the_activation_pick_radius_comes_from_game_settings() {
+    let session = fuzzy_session(Some(5.0));
+
+    assert!(session.activation_target().is_none());
+}
+
+#[test]
+fn the_activation_pick_length_comes_from_game_settings() {
+    let mut defaults = empty_door_session();
+    door_at(&mut defaults, 145.0);
+    assert!(defaults.activation_target().is_some());
+
+    let mut beyond_default = empty_door_session();
+    door_at(&mut beyond_default, 155.0);
+    assert!(beyond_default.activation_target().is_none());
+
+    let mut limited =
+        door_session_with_setting("iActivatePickLength", 100i32.to_le_bytes().to_vec());
+    door_at(&mut limited, 130.0);
+    assert!(limited.activation_target().is_none());
+
+    let mut extended =
+        door_session_with_setting("iActivatePickLength", 200i32.to_le_bytes().to_vec());
+    door_at(&mut extended, 180.0);
+    assert!(extended.activation_target().is_some());
 }
