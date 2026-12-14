@@ -15599,7 +15599,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0070bbc0	82d2fce61787	fallout	game	not-started			
 0x0070bbe0	82d2fce61787	fallout	game	not-started			
 0x0070bc00	82d2fce61787	fallout	game	not-started			
-0x0070bc20	82d2fce61787	fallout	game	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::the_crosshair_targets_a_door_ahead_in_reach	crosshair view pick and load-door target; telekinesis, water pick, HUD target update, pick location and settings-driven range/radius missing; oracle pending
+0x0070bc20	82d2fce61787	fallout	game	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::the_crosshair_targets_a_door_ahead_in_reach	crosshair view pick, game-setting range/radius and load-door target; telekinesis, water pick, HUD target update and pick location missing; oracle pending
 0x0070c3b0	82d2fce61787	fallout	game	not-started			
 0x0070c3d0	82d2fce61787	fallout	game	not-started			
 0x0070c3f0	82d2fce61787	fallout	game	not-started			
