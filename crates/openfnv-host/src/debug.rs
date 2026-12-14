@@ -9,13 +9,7 @@ use crate::SessionHost;
 use openfnv_game::Session;
 
 /// Background colour behind the F3 readout.
-const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.72);
-
-/// Border colour on debug panels.
-pub(crate) const DEBUG_BORDER: Color = Color::srgba(1.0, 1.0, 1.0, 0.28);
-
-/// Corner radius shared by debug controls.
-pub(crate) const DEBUG_RADIUS: BorderRadius = BorderRadius::px(4.0, 4.0, 4.0, 4.0);
+pub(crate) const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
 /// Category tabs in the temporary debug panel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -80,13 +74,10 @@ pub(crate) fn setup(mut commands: Commands) {
                 top: Val::Px(8.0),
                 left: Val::Px(8.0),
                 padding: UiRect::all(Val::Px(8.0)),
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: DEBUG_RADIUS,
                 display: Display::None,
                 ..Node::default()
             },
             BackgroundColor(OVERLAY_BACKGROUND),
-            BorderColor::all(DEBUG_BORDER),
             Visibility::Hidden,
             DebugOverlayRoot,
         ))

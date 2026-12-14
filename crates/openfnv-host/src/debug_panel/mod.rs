@@ -57,10 +57,6 @@ pub(crate) struct SpeedSliderTrack;
 #[derive(Component)]
 pub(crate) struct SpeedSliderFill;
 
-/// The draggable speed slider thumb.
-#[derive(Component)]
-pub(crate) struct SpeedSliderThumb;
-
 /// The speed reset button beside the slider.
 #[derive(Component)]
 pub(crate) struct ResetSpeedButton;
@@ -261,12 +257,11 @@ pub(crate) fn update_tabs(
     }
 }
 
-/// Updates the speed label, fill and thumb from the session speed.
+/// Updates the speed label and fill from the session speed.
 pub(crate) fn update_speed(
     host: Option<Res<SessionHost>>,
     mut value_text: Query<&mut Text, With<SpeedValueText>>,
-    mut fill: Query<&mut Node, (With<SpeedSliderFill>, Without<SpeedSliderThumb>)>,
-    mut thumb: Query<&mut Node, (With<SpeedSliderThumb>, Without<SpeedSliderFill>)>,
+    mut fill: Query<&mut Node, With<SpeedSliderFill>>,
 ) {
     let Some(session) = host.as_ref().and_then(|host| host.session.as_ref()) else {
         return;
@@ -287,14 +282,6 @@ pub(crate) fn update_speed(
 
         if node.width != width {
             node.width = width;
-        }
-    }
-
-    if let Ok(mut node) = thumb.single_mut() {
-        let left = Val::Percent(fraction * 100.0);
-
-        if node.left != left {
-            node.left = left;
         }
     }
 }
