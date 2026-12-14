@@ -6,6 +6,23 @@ use openfnv_physics::{CharacterConfig, PhysicsWorld};
 use super::Session;
 
 impl Session {
+    /// Sets whether temporary free-flight mode is active.
+    // TODO(#239): remove with the retail console.
+    pub fn set_flying(&mut self, flying: bool) {
+        self.flying = flying;
+    }
+
+    /// Returns the character's ground speed in game units per second.
+    #[must_use]
+    pub fn move_speed(&self) -> f32 {
+        self.character.move_speed()
+    }
+
+    /// Changes the character's ground speed in game units per second.
+    pub fn set_move_speed(&mut self, move_speed: f32) {
+        self.character.set_move_speed(move_speed);
+    }
+
     /// Replaces the physics world with one prepared for `cell_id`.
     ///
     /// The character keeps its centre and loses its velocity. The host builds
@@ -19,10 +36,16 @@ impl Session {
         };
 
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
+
+        let move_speed = self.character.move_speed();
         self.physics = physics;
-        self.character = self
-            .physics
-            .add_character(position, CharacterConfig::default());
+        self.character = self.physics.add_character(
+            position,
+            CharacterConfig {
+                move_speed,
+                ..CharacterConfig::default()
+            },
+        );
         self.cell = cell;
         self.cell_id = cell_id;
         self.physics_pending = false;

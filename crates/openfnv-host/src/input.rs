@@ -16,7 +16,6 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
         right: axis(keys.pressed(KeyCode::KeyD), keys.pressed(KeyCode::KeyA)),
         jump: keys.just_pressed(KeyCode::Space),
         activate: keys.just_pressed(KeyCode::KeyE),
-        toggle_fly: keys.just_pressed(KeyCode::F4),
         vertical: axis(
             keys.pressed(KeyCode::Space),
             keys.pressed(KeyCode::ControlLeft),

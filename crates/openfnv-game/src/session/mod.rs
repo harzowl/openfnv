@@ -56,10 +56,6 @@ pub struct Input {
     /// Use request.
     pub activate: bool,
 
-    /// Fly-mode toggle request.
-    // TODO(#239): remove with the retail console.
-    pub toggle_fly: bool,
-
     /// Vertical fly axis, positive up.
     // TODO(#239): remove with the retail console.
     pub vertical: f32,
@@ -191,10 +187,6 @@ impl Session {
     pub fn step(&mut self, input: Input, delta: f32) {
         self.apply_look(input.look);
         self.game_hour = (self.game_hour + delta * self.hours_per_second).rem_euclid(24.0);
-
-        if input.toggle_fly {
-            self.flying = !self.flying;
-        }
 
         if self.flying {
             crate::fly::fly(

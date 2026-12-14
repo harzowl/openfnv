@@ -4,10 +4,13 @@ use crate::GameAssets;
 use crate::SessionHost;
 use crate::collision_service::CollisionService;
 use crate::debug;
+use crate::debug_panel;
 use crate::input::{look_rotation, map_input};
+use crate::screenshot::screenshot_on_f12;
+use crate::toast;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
-use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
 use bevy::log::warn;
 use bevy::prelude::*;
 
@@ -17,20 +20,42 @@ pub struct OpenFnvSessionPlugin;
 impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionHost>()
-            .init_resource::<debug::DebugOverlay>()
+            .init_resource::<debug::DebugUi>()
+            .init_resource::<toast::Toasts>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
             .init_resource::<AccumulatedMouseMotion>()
-            .add_systems(Startup, (debug::setup, start_collision_worker))
+            .init_resource::<AccumulatedMouseScroll>()
+            .add_systems(
+                Startup,
+                (
+                    debug::setup,
+                    debug_panel::setup,
+                    toast::setup,
+                    start_collision_worker,
+                ),
+            )
             .add_systems(
                 Update,
                 (
+                    debug::toggle,
                     read_input,
                     debug_save,
+                    screenshot_on_f12,
+                    debug_panel::interact_tabs,
+                    debug_panel::interact_debug,
+                    debug_panel::interact_display,
+                    debug_panel::scroll,
                     step_session,
                     refresh_collision,
                     apply_collision,
-                    debug::toggle,
                     debug::update,
+                    debug_panel::update_visibility,
+                    debug_panel::update_tabs,
+                    debug_panel::update_speed,
+                    debug_panel::update_fly,
+                    debug_panel::update_vsync,
+                    toast::update,
                 )
                     .chain(),
             );
@@ -41,10 +66,14 @@ impl Plugin for OpenFnvSessionPlugin {
 fn read_input(
     keys: Res<ButtonInput<KeyCode>>,
     motion: Res<AccumulatedMouseMotion>,
+    debug_ui: Option<Res<debug::DebugUi>>,
     mut host: ResMut<SessionHost>,
 ) {
     host.input = map_input(&keys);
-    host.input.look = look_rotation(motion.delta);
+
+    if !debug_ui.is_some_and(|ui| ui.panel_visible) {
+        host.input.look = look_rotation(motion.delta);
+    }
 }
 
 /// Handles the debug save and load keys.

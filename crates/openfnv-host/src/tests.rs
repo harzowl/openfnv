@@ -1,16 +1,25 @@
 //! Headless host tests.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
+use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
+use bevy::window::CursorGrabMode;
+use bevy::window::CursorOptions;
+use bevy::window::PresentMode;
+use bevy::window::PrimaryWindow;
 use openfnv_core::FormId;
 use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind};
 use openfnv_formats_esm::Signature;
 use openfnv_game::Session;
 use openfnv_world::World;
 
+use crate::DataDirectory;
+use crate::debug::DebugUi;
+use crate::debug_panel::{fraction_from_speed, present_mode, speed_from_fraction};
+use crate::screenshot::screenshot_path;
+use crate::toast::{ToastLifetime, Toasts};
 use crate::{OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
 
 fn flat_cell() -> (World, FormId) {
@@ -226,4 +235,113 @@ fn prepares_collision_off_thread() {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+}
+
+#[test]
+fn f3_and_f4_toggle_debug_views_and_cursor() {
+    let mut app = app();
+    let window = app
+        .world_mut()
+        .spawn((
+            PrimaryWindow,
+            CursorOptions {
+                visible: false,
+                grab_mode: CursorGrabMode::Locked,
+                ..CursorOptions::default()
+            },
+        ))
+        .id();
+
+    press_key(&mut app, KeyCode::F3);
+    assert!(app.world().resource::<DebugUi>().overlay_visible);
+
+    press_key(&mut app, KeyCode::F3);
+    assert!(!app.world().resource::<DebugUi>().overlay_visible);
+
+    press_key(&mut app, KeyCode::F4);
+    assert!(app.world().resource::<DebugUi>().panel_visible);
+    assert_eq!(cursor_state(&app, window), (true, CursorGrabMode::None));
+
+    press_key(&mut app, KeyCode::F4);
+    assert!(!app.world().resource::<DebugUi>().panel_visible);
+    assert_eq!(cursor_state(&app, window), (false, CursorGrabMode::Locked));
+}
+
+fn cursor_state(app: &App, window: Entity) -> (bool, CursorGrabMode) {
+    let cursor = app
+        .world()
+        .entity(window)
+        .get::<CursorOptions>()
+        .expect("cursor");
+
+    (cursor.visible, cursor.grab_mode)
+}
+
+#[test]
+fn slider_range_maps_between_speed_limits() {
+    assert_eq!(speed_from_fraction(0.0), 50.0);
+    assert_eq!(speed_from_fraction(1.0), 1000.0);
+    assert_eq!(speed_from_fraction(2.0), 1000.0);
+    assert_eq!(fraction_from_speed(50.0), 0.0);
+    assert_eq!(fraction_from_speed(1000.0), 1.0);
+    assert_eq!(fraction_from_speed(2000.0), 1.0);
+    assert!((speed_from_fraction(0.5) - 525.0).abs() < 1e-6);
+}
+
+fn press_key(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    advance(app, 1.0 / 60.0);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset(key);
+}
+
+#[test]
+fn screenshot_paths_live_under_the_data_directory() {
+    let data = DataDirectory::new(PathBuf::from("/data/openfnv"));
+    let directory = data.screenshot_directory();
+
+    assert_eq!(data.path(), Path::new("/data/openfnv"));
+    assert_eq!(directory, Path::new("/data/openfnv/screenshots"));
+    assert_eq!(
+        screenshot_path(&directory, 123, 4),
+        Path::new("/data/openfnv/screenshots/OpenFNV-123-4.png")
+    );
+}
+
+#[test]
+fn vsync_starts_on_and_maps_to_present_modes() {
+    assert!(DebugUi::default().vsync);
+    assert_eq!(DebugUi::default().active_tab, crate::debug::DebugTab::Debug);
+    assert_eq!(present_mode(true), PresentMode::AutoVsync);
+    assert_eq!(present_mode(false), PresentMode::AutoNoVsync);
+}
+
+#[test]
+fn toasts_spawn_and_expire() {
+    let mut app = app();
+    app.world_mut().run_schedule(Startup);
+    app.world_mut()
+        .resource_mut::<Toasts>()
+        .push("Screenshot saved");
+
+    advance(&mut app, 1.0 / 60.0);
+
+    let count = app
+        .world_mut()
+        .query::<&ToastLifetime>()
+        .iter(app.world())
+        .count();
+    assert_eq!(count, 1);
+
+    advance(&mut app, 4.0);
+
+    let count = app
+        .world_mut()
+        .query::<&ToastLifetime>()
+        .iter(app.world())
+        .count();
+    assert_eq!(count, 0);
 }
