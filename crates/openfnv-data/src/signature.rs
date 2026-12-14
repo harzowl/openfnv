@@ -20,6 +20,9 @@ pub enum RecordKind {
     /// `CLMT`; supplies the weather rotation list.
     Climate,
 
+    /// `REGN`; map regions and their weather areas.
+    Region,
+
     /// `GLOB`; a named scalar that other records can reference.
     Global,
 
@@ -55,6 +58,7 @@ impl RecordKind {
             DOOR => Some(Self::Door),
             WTHR => Some(Self::Weather),
             CLMT => Some(Self::Climate),
+            REGN => Some(Self::Region),
             GLOB => Some(Self::Global),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
@@ -75,6 +79,7 @@ impl RecordKind {
             Self::Door => Some(DOOR),
             Self::Weather => Some(WTHR),
             Self::Climate => Some(CLMT),
+            Self::Region => Some(REGN),
             Self::Global => Some(GLOB),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
@@ -108,6 +113,9 @@ const WTHR: Signature = Signature::new(*b"WTHR");
 /// The climate record signature.
 const CLMT: Signature = Signature::new(*b"CLMT");
 
+/// The region record signature.
+const REGN: Signature = Signature::new(*b"REGN");
+
 /// The game-global record signature.
 const GLOB: Signature = Signature::new(*b"GLOB");
 
@@ -134,6 +142,15 @@ pub(crate) const FULL: Signature = Signature::new(*b"FULL");
 
 /// The record-specific data subrecord.
 pub(crate) const DATA: Signature = Signature::new(*b"DATA");
+
+/// The region parent-worldspace subrecord.
+pub(crate) const WNAM: Signature = Signature::new(*b"WNAM");
+
+/// A region polygon header carrying the edge falloff.
+pub(crate) const RPLI: Signature = Signature::new(*b"RPLI");
+
+/// A region polygon's point list.
+pub(crate) const RPLD: Signature = Signature::new(*b"RPLD");
 
 /// The exterior cell grid subrecord.
 pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
