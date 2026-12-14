@@ -80,14 +80,7 @@ pub(crate) fn update(
                 ChildOf(root),
             ))
             .with_children(|toast| {
-                toast.spawn((
-                    Text::new(message),
-                    TextFont {
-                        font_size: bevy::text::FontSize::Px(16.0),
-                        ..TextFont::default()
-                    },
-                    TextColor(Color::WHITE),
-                ));
+                toast.spawn(crate::ui::text(message, 16.0));
             });
     }
 

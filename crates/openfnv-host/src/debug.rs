@@ -12,14 +12,19 @@ use openfnv_game::Session;
 pub(crate) const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
 /// Category tabs in the temporary debug panel.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DebugTab {
-    /// Character and flying controls.
-    #[default]
-    Debug,
+    /// A linked in-game settings page, indexed in [`InGameSettings`](crate::InGameSettings).
+    InGame {
+        /// Index into the linked in-game pages.
+        index: usize,
+    },
+}
 
-    /// Display controls.
-    Display,
+impl Default for DebugTab {
+    fn default() -> Self {
+        Self::InGame { index: 0 }
+    }
 }
 
 /// Debug UI visibility, category and smoothed frame rate.
@@ -36,15 +41,6 @@ pub(crate) struct DebugUi {
 
     /// Smoothed frames per second.
     fps: f32,
-
-    /// Whether the speed slider is being dragged.
-    pub(crate) dragging_speed: bool,
-
-    /// Whether the time-of-day slider is being dragged.
-    pub(crate) dragging_time: bool,
-
-    /// Whether vsync is enabled.
-    pub(crate) vsync: bool,
 }
 
 impl Default for DebugUi {
@@ -52,11 +48,8 @@ impl Default for DebugUi {
         Self {
             overlay_visible: false,
             panel_visible: false,
-            active_tab: DebugTab::Debug,
+            active_tab: DebugTab::default(),
             fps: 0.0,
-            dragging_speed: false,
-            dragging_time: false,
-            vsync: true,
         }
     }
 }
@@ -110,8 +103,6 @@ pub(crate) fn toggle(
 
     if keys.just_pressed(KeyCode::F4) {
         ui.panel_visible = !ui.panel_visible;
-        ui.dragging_speed = false;
-        ui.dragging_time = false;
 
         for mut cursor in &mut cursors {
             let visible = ui.panel_visible;

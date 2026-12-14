@@ -7,7 +7,6 @@ use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
 use bevy::window::CursorGrabMode;
 use bevy::window::CursorOptions;
-use bevy::window::PresentMode;
 use bevy::window::PrimaryWindow;
 use openfnv_core::FormId;
 use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind};
@@ -17,10 +16,9 @@ use openfnv_world::World;
 
 use crate::DataDirectory;
 use crate::debug::{DebugUi, format_clock, readout};
-use crate::debug_panel::{fraction_from_speed, present_mode, speed_from_fraction};
 use crate::screenshot::screenshot_path;
 use crate::toast::{ToastLifetime, Toasts};
-use crate::{OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
+use crate::{InGameSettings, OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
 
 fn flat_cell() -> (World, FormId) {
     let mut world = World::new();
@@ -277,17 +275,6 @@ fn cursor_state(app: &App, window: Entity) -> (bool, CursorGrabMode) {
     (cursor.visible, cursor.grab_mode)
 }
 
-#[test]
-fn slider_range_maps_between_speed_limits() {
-    assert_eq!(speed_from_fraction(0.0), 50.0);
-    assert_eq!(speed_from_fraction(1.0), 1000.0);
-    assert_eq!(speed_from_fraction(2.0), 1000.0);
-    assert_eq!(fraction_from_speed(50.0), 0.0);
-    assert_eq!(fraction_from_speed(1000.0), 1.0);
-    assert_eq!(fraction_from_speed(2000.0), 1.0);
-    assert!((speed_from_fraction(0.5) - 525.0).abs() < 1e-6);
-}
-
 fn press_key(app: &mut App, key: KeyCode) {
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
@@ -309,14 +296,6 @@ fn screenshot_paths_live_under_the_data_directory() {
         screenshot_path(&directory, 123, 4),
         Path::new("/data/openfnv/screenshots/OpenFNV-123-4.png")
     );
-}
-
-#[test]
-fn vsync_starts_on_and_maps_to_present_modes() {
-    assert!(DebugUi::default().vsync);
-    assert_eq!(DebugUi::default().active_tab, crate::debug::DebugTab::Debug);
-    assert_eq!(present_mode(true), PresentMode::AutoVsync);
-    assert_eq!(present_mode(false), PresentMode::AutoNoVsync);
 }
 
 #[test]
@@ -365,3 +344,5 @@ fn overlay_readout_lists_place_and_weather_lines() {
     assert!(text.contains("\nweather --\n"), "{text}");
     assert!(text.contains("\ntime 10:00\n"), "{text}");
 }
+
+mod debug_panel;

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
+openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
 bevy = { version = "0.20.1", default-features = false, features = [
   "2d_bevy_render",
   "bevy_pbr",
@@ -27,6 +28,7 @@ openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
+openfnv-settings = { version = "0.1.0", path = "../openfnv-settings" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 tracing.workspace = true
 
