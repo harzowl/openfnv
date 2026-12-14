@@ -330,11 +330,15 @@ impl PhysicsWorld {
 
     /// Teleports a character and clears its velocity and support.
     pub fn teleport_character(&mut self, character: &mut Character, position: [f32; 3]) {
-        if let Some(body) = self.bodies.get_mut(character.body) {
-            let target = to_rapier_point(position);
+        let target = to_rapier_point(position);
 
+        if let Some(body) = self.bodies.get_mut(character.body) {
             body.set_translation(target, true);
             body.set_next_kinematic_translation(target);
+        }
+
+        if let Some(collider) = self.colliders.get_mut(character.collider) {
+            collider.set_translation(target);
         }
 
         character.vertical_velocity = 0.0;
