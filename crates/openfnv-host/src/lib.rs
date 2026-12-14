@@ -8,14 +8,20 @@
 mod collision_service;
 mod debug;
 mod debug_panel;
+mod debug_settings;
+mod in_game;
 mod input;
 mod plugin;
 mod screenshot;
 mod toast;
+mod ui;
 
 #[cfg(test)]
 mod tests;
 
+pub use in_game::{
+    InGameControl, InGameControlKind, InGameOption, InGamePage, InGameSetting, InGameSettings,
+};
 pub use input::{look_rotation, map_input};
 pub use openfnv_render::{GameAssets, OpenFnvRenderPlugin, SessionHost};
 pub use plugin::OpenFnvSessionPlugin;

@@ -10,9 +10,11 @@ use openfnv::core::FormId;
 use openfnv::formats::esm::PluginSet;
 use openfnv::game::Session;
 use openfnv::host::{
-    DataDirectory, GameAssets, OpenFnvRenderPlugin, OpenFnvSessionPlugin, SessionHost,
+    DataDirectory, GameAssets, InGameSettings, OpenFnvRenderPlugin, OpenFnvSessionPlugin,
+    SessionHost,
 };
 use openfnv::loader::Loader;
+use openfnv::render::RenderSettings;
 use openfnv::world::World;
 use openfnv_settings::{ConfigError, Settings};
 
@@ -74,8 +76,15 @@ fn main() {
         .insert_resource(DataDirectory::new(settings.paths.data_dir.clone()))
         .insert_resource(GameAssets::new(assets));
 
+    install_settings(&mut app, settings);
     trace::add_frame_timer(&mut app);
     app.run();
+}
+
+/// Installs runtime and in-game settings resources from the loaded config.
+fn install_settings(app: &mut App, settings: Settings) {
+    app.insert_resource(RenderSettings::new(settings))
+        .insert_resource(InGameSettings::from_sections(Settings::SECTIONS));
 }
 
 /// Loads settings or exits with help, a config error or a CLI error.

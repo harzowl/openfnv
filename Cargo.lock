@@ -3901,6 +3901,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "openfnv-assets",
+ "openfnv-config",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-esm",
@@ -3908,6 +3909,7 @@ dependencies = [
  "openfnv-loader",
  "openfnv-physics",
  "openfnv-render",
+ "openfnv-settings",
  "openfnv-test-support",
  "openfnv-world",
  "tempfile",

@@ -5,6 +5,7 @@ use crate::SessionHost;
 use crate::collision_service::CollisionService;
 use crate::debug;
 use crate::debug_panel;
+use crate::debug_settings;
 use crate::input::{look_rotation, map_input};
 use crate::screenshot::screenshot_on_f12;
 use crate::toast;
@@ -38,25 +39,29 @@ impl Plugin for OpenFnvSessionPlugin {
             .add_systems(
                 Update,
                 (
-                    debug::toggle,
-                    read_input,
-                    debug_save,
-                    screenshot_on_f12,
-                    debug_panel::interact_tabs,
-                    debug_panel::interact_debug,
-                    debug_panel::interact_display,
-                    debug_panel::scroll,
-                    step_session,
-                    refresh_collision,
-                    apply_collision,
-                    debug::update,
-                    debug_panel::update_visibility,
-                    debug_panel::update_tabs,
-                    debug_panel::update_speed,
-                    debug_panel::update_time,
-                    debug_panel::update_fly,
-                    debug_panel::update_vsync,
-                    toast::update,
+                    (
+                        debug::toggle,
+                        read_input,
+                        debug_save,
+                        screenshot_on_f12,
+                        debug_panel::interact_tabs,
+                        debug_panel::interact_in_game,
+                        debug_panel::scroll,
+                        debug_settings::apply,
+                        step_session,
+                        debug_settings::store_clock,
+                        refresh_collision,
+                        apply_collision,
+                    )
+                        .chain(),
+                    (
+                        debug::update,
+                        debug_panel::update_visibility,
+                        debug_panel::update_tabs,
+                        debug_panel::update_in_game,
+                        toast::update,
+                    )
+                        .chain(),
                 )
                     .chain(),
             );
