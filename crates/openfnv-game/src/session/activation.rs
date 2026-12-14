@@ -6,13 +6,11 @@ use openfnv_world::ReferenceHandle;
 
 use super::Session;
 
-/// Door activation reach until the activation settings are read.
-// TODO(#216): read fActivatePickLength and fActivatePickSphereRadius.
-const ACTIVATE_RANGE: f32 = 160.0;
+/// Retail built-in default for `iActivatePickLength`.
+const DEFAULT_ACTIVATE_PICK_LENGTH: f32 = 150.0;
 
-/// Retail `fActivatePickSphereRadius` default until the setting is read.
-// TODO(#216): read the activation pick sphere radius from game settings.
-const ACTIVATE_PICK_RADIUS: f32 = 16.0;
+/// Retail `fActivatePickSphereRadius` default from `Fallout_default.ini`.
+const DEFAULT_ACTIVATE_PICK_RADIUS: f32 = 16.0;
 
 /// Maximum fuzzy candidates the view caster ray-checks (`iMaxViewCasterPicksFuzzy`).
 const MAX_FUZZY_CHECKS: u32 = 5;
@@ -98,11 +96,27 @@ impl Session {
     #[must_use]
     pub fn activation_target(&self) -> Option<ReferenceHandle> {
         let (origin, direction) = self.view_ray()?;
-        let exact = self.exact_pick(origin, direction);
-        let fuzzy = self.fuzzy_pick(origin, direction);
+        let length = self.activation_pick_length();
+        let radius = self.activation_pick_radius();
+        let exact = self.exact_pick(origin, direction, length);
+        let fuzzy = self.fuzzy_pick(origin, direction, length, radius);
         let chosen = self.choose_pick(exact, fuzzy)?;
 
         self.can_activate(chosen.0).then_some(chosen.0)
+    }
+
+    /// Returns the activation pick reach from the game settings.
+    fn activation_pick_length(&self) -> f32 {
+        self.world
+            .game_setting_int("iActivatePickLength")
+            .map_or(DEFAULT_ACTIVATE_PICK_LENGTH, |value| value as f32)
+    }
+
+    /// Returns the activation pick sphere radius from the game settings.
+    fn activation_pick_radius(&self) -> f32 {
+        self.world
+            .game_setting_float("fActivatePickSphereRadius")
+            .unwrap_or(DEFAULT_ACTIVATE_PICK_RADIUS)
     }
 
     /// Activates the picked load door.
@@ -144,10 +158,15 @@ impl Session {
     }
 
     /// Returns the first unobstructed reference on the view ray.
-    fn exact_pick(&self, origin: [f32; 3], direction: [f32; 3]) -> Option<(ReferenceHandle, f32)> {
+    fn exact_pick(
+        &self,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        length: f32,
+    ) -> Option<(ReferenceHandle, f32)> {
         let hit = self
             .physics
-            .ray_hit(origin, direction, ACTIVATE_RANGE, &self.character)?;
+            .ray_hit(origin, direction, length, &self.character)?;
         let owner = hit.owner?;
         let reference = self.reference_for_form(owner)?;
 
@@ -159,14 +178,16 @@ impl Session {
     /// Static-layer references are skipped, matching the retail view caster's
     /// layer filter; references on other layers are checked against the view
     /// line and the nearest one wins.
-    fn fuzzy_pick(&self, origin: [f32; 3], direction: [f32; 3]) -> Option<(ReferenceHandle, f32)> {
-        let hits = self.physics.sphere_sweep(
-            origin,
-            direction,
-            ACTIVATE_PICK_RADIUS,
-            ACTIVATE_RANGE,
-            &self.character,
-        );
+    fn fuzzy_pick(
+        &self,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        length: f32,
+        radius: f32,
+    ) -> Option<(ReferenceHandle, f32)> {
+        let hits = self
+            .physics
+            .sphere_sweep(origin, direction, radius, length, &self.character);
         let mut search = FuzzySearch {
             session: self,
             origin,
