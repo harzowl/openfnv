@@ -1,5 +1,6 @@
 //! Render-state, transform and terrain tests.
 
+mod image_space;
 mod moons;
 mod retail;
 mod sky;
@@ -384,24 +385,6 @@ fn terrain_triangles_face_up() {
 #[test]
 fn a_landscape_without_heights_has_no_meshes() {
     assert!(crate::terrain_meshes(&openfnv_data::Landscape::default(), 0, 0).is_empty());
-}
-
-#[test]
-fn image_space_tint_decodes_to_linear_working_space() {
-    let look = crate::image_space::ImageSpaceLook {
-        tint: [0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451],
-        fade: [1.0, 1.0, 1.0, 0.0],
-    };
-    let uniform = crate::image_space_post::ImageSpaceUniform::from_look(look);
-
-    assert!(
-        (uniform.tint.x - 0.038_204_42).abs() < 1e-5,
-        "{:?}",
-        uniform.tint
-    );
-    assert!((uniform.tint.y - 0.184_475).abs() < 1e-5);
-    assert!((uniform.tint.z - 0.838_8).abs() < 1e-4);
-    assert!((uniform.tint.w - 0.627_451).abs() < 1e-6);
 }
 
 #[test]

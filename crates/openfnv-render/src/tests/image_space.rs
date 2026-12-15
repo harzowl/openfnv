@@ -1,0 +1,256 @@
+//! Base and weather image-space resolution and uniform packing.
+
+use bevy::prelude::Vec4;
+use openfnv_core::FormId;
+use openfnv_data::{
+    Cell, ImageSpace, ImageSpaceColorKey, ImageSpaceFloatKey, ImageSpaceModifier, RecordKind,
+    Weather,
+};
+use openfnv_world::{CellHandle, World};
+
+use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
+use crate::image_space_post::ImageSpaceUniform;
+use crate::sun::Timing;
+
+fn timing() -> Timing {
+    Timing {
+        sunrise_begin: 6.0,
+        sunrise_end: 8.0,
+        sunset_begin: 18.0,
+        sunset_end: 20.0,
+    }
+}
+
+fn base_parameters() -> openfnv_data::ImageSpaceParameterData {
+    let mut parameters = openfnv_data::ImageSpaceParameterData::default();
+    parameters.first[14] = 0.55;
+    parameters.second = [0.03, 0.8, 0.2];
+    parameters.color_and_alpha = [
+        1.1,
+        0.2,
+        1.1,
+        1.0,
+        0.984_313_7,
+        0.568_627_5,
+        0.0,
+        0.33,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    ];
+    parameters.shader_constants = 15;
+    parameters
+}
+
+fn world_with_base() -> (World, CellHandle) {
+    let mut world = World::new();
+    let base_form = FormId::from_raw(0x8809d);
+    let worldspace = world
+        .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
+        .expect("worldspace");
+    world
+        .set_worldspace(
+            worldspace,
+            openfnv_data::Worldspace {
+                image_space: Some(base_form),
+                ..openfnv_data::Worldspace::default()
+            },
+        )
+        .expect("worldspace data");
+
+    let base = world
+        .add_form(base_form, RecordKind::ImageSpace, 0)
+        .expect("base form");
+    world
+        .set_image_space(
+            base,
+            ImageSpace {
+                editor_id: Some("NVDefaultExterior".to_string()),
+                parameters: base_parameters(),
+            },
+        )
+        .expect("base image space");
+
+    let cell_form = world
+        .add_form(FormId::from_raw(0x900), RecordKind::Cell, 0)
+        .expect("cell form");
+    let cell = world
+        .add_cell(
+            cell_form,
+            Cell {
+                grid: Some(openfnv_data::CellGrid { x: 0, y: 0 }),
+                ..Cell::default()
+            },
+            Some(worldspace),
+        )
+        .expect("cell");
+
+    (world, cell)
+}
+
+fn generic_modifier(brightness: f32, tint: [f32; 4]) -> ImageSpaceModifier {
+    let mut modifier = ImageSpaceModifier {
+        tint_keys: vec![ImageSpaceColorKey {
+            time: 0.0,
+            color: tint,
+        }],
+        ..ImageSpaceModifier::default()
+    };
+    modifier.rows[20][0] = vec![
+        ImageSpaceFloatKey {
+            time: 0.0,
+            value: brightness,
+        },
+        ImageSpaceFloatKey {
+            time: 1.0,
+            value: 1.1,
+        },
+    ];
+    modifier
+}
+
+fn modifier_form(world: &mut World, raw: u32, modifier: ImageSpaceModifier) -> FormId {
+    let form = world
+        .add_form(FormId::from_raw(raw), RecordKind::ImageSpaceModifier, 0)
+        .expect("modifier form");
+    world
+        .set_image_space_modifier(form, modifier)
+        .expect("modifier data");
+    FormId::from_raw(raw)
+}
+
+fn add_day_modifier(world: &mut World) -> FormId {
+    modifier_form(
+        world,
+        0x810,
+        generic_modifier(1.3, [1.0, 0.737_25, 0.050_98, 0.392_16]),
+    )
+}
+
+fn time_at(hour: f32) -> ImageSpaceTime {
+    ImageSpaceTime {
+        hour,
+        timing: timing(),
+        extension: 0.5,
+    }
+}
+
+fn resolve(world: &World, cell: CellHandle, weather: &Weather, hour: f32) -> ImageSpaceLook {
+    ImageSpaceLook::resolve(world, cell, weather, None, 1.0, time_at(hour))
+}
+
+fn assert_near(actual: f32, expected: f32) {
+    assert!((actual - expected).abs() < 1e-4, "{actual} != {expected}");
+}
+
+fn assert_tint(actual: [f32; 4], expected: [f32; 4]) {
+    for (index, (left, right)) in actual.iter().zip(expected).enumerate() {
+        assert!(
+            (left - right).abs() < 2e-3,
+            "channel {index}: {left} != {right}"
+        );
+    }
+}
+
+#[test]
+fn daytime_combines_base_and_weather_grade() {
+    let (mut world, cell) = world_with_base();
+    let day = add_day_modifier(&mut world);
+    let weather = Weather {
+        image_space_modifiers: [None, Some(day), None, None, Some(day), None],
+        ..Weather::default()
+    };
+    let look = resolve(&world, cell, &weather, 10.0);
+
+    assert_near(look.saturation, 1.1);
+    assert_near(look.contrast_pivot, 0.2);
+    assert_near(look.contrast, 1.1);
+    assert_near(look.brightness, 1.3);
+    assert_eq!(look.shader_constants, 15);
+    assert_tint(look.tint, [0.992_83, 0.660_2, 0.027_68, 0.392_16]);
+}
+
+#[test]
+fn night_preserves_weather_contrast_and_tint() {
+    let (mut world, cell) = world_with_base();
+    let mut modifier = generic_modifier(1.0, [0.215_69, 0.466_67, 0.925_49, 0.627_45]);
+    modifier.rows[18][0] = vec![
+        ImageSpaceFloatKey {
+            time: 0.0,
+            value: 1.2,
+        },
+        ImageSpaceFloatKey {
+            time: 1.0,
+            value: 1.0,
+        },
+    ];
+
+    let night = modifier_form(&mut world, 0x811, modifier);
+    let weather = Weather {
+        image_space_modifiers: [None, None, None, Some(night), None, None],
+        ..Weather::default()
+    };
+    let look = resolve(&world, cell, &weather, 22.0);
+
+    assert_near(look.brightness, 1.0);
+    assert_near(look.contrast_pivot, 0.24);
+    assert_tint(look.tint, [0.480_6, 0.501_7, 0.606_6, 0.627_45]);
+}
+
+#[test]
+fn base_lookup_and_missing_slots_keep_the_base_tint() {
+    let (world, cell) = world_with_base();
+    let base = ImageSpaceLook::for_cell_base(&world, cell);
+    let weather = Weather::default();
+    let resolved = resolve(&world, cell, &weather, 10.0);
+
+    for look in [base, resolved] {
+        assert_near(look.saturation, 1.1);
+        assert_near(look.brightness, 1.0);
+        assert_tint(look.tint, [0.984_313_7, 0.568_627_5, 0.0, 0.33]);
+    }
+}
+
+#[test]
+fn weather_transition_blends_current_and_previous_slots() {
+    let (mut world, cell) = world_with_base();
+    let day = add_day_modifier(&mut world);
+    let night = modifier_form(
+        &mut world,
+        0x811,
+        generic_modifier(1.0, [0.215_69, 0.466_67, 0.925_49, 0.627_45]),
+    );
+    let current = Weather {
+        image_space_modifiers: [None, Some(day), None, None, Some(day), None],
+        ..Weather::default()
+    };
+    let previous = Weather {
+        image_space_modifiers: [None, Some(night), None, None, Some(night), None],
+        ..Weather::default()
+    };
+    let look = ImageSpaceLook::resolve(&world, cell, &current, Some(&previous), 0.5, time_at(10.0));
+
+    assert_near(look.brightness, 1.15);
+    assert_near(look.tint[3], 0.509_8);
+}
+
+#[test]
+fn uniform_carries_display_values_and_flags() {
+    let look = ImageSpaceLook {
+        saturation: 1.1,
+        contrast_pivot: 0.2,
+        contrast: 1.1,
+        brightness: 1.3,
+        tint: [0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451],
+        fade: [1.0, 1.0, 1.0, 0.0],
+        shader_constants: 0x6,
+    };
+    let uniform = ImageSpaceUniform::from_look(look);
+
+    assert!((uniform.tint.x - 0.215_686_28).abs() < 1e-6);
+    assert!((uniform.tint.y - 0.466_666_67).abs() < 1e-6);
+    assert!((uniform.tint.z - 0.925_490_2).abs() < 1e-6);
+    assert_eq!(uniform.cinematic, Vec4::new(1.1, 0.2, 1.1, 1.3));
+    assert_eq!(uniform.enables, Vec4::new(0.0, 1.0, 1.0, 0.0));
+}

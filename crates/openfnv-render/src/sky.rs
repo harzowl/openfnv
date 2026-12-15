@@ -136,6 +136,7 @@ impl SkyLook {
                 interior: true,
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
+                image_space: crate::image_space::ImageSpaceLook::for_cell_base(world, cell),
                 ..Self::neutral()
             });
         };
@@ -220,8 +221,17 @@ impl SkyLook {
         let fog = ExteriorFog::resolve(
             weather, previous, percent, hour, timing, extension, fog_color,
         );
-        let image_space = crate::image_space::resolve_for(
-            world, weather, previous, percent, hour, timing, extension,
+        let image_space = crate::image_space::ImageSpaceLook::resolve(
+            world,
+            cell,
+            weather,
+            previous,
+            percent,
+            crate::image_space::ImageSpaceTime {
+                hour,
+                timing,
+                extension,
+            },
         );
         let stars_color = finish_color(
             blend_pair(
