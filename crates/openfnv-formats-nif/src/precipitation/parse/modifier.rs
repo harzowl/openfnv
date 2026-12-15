@@ -1,0 +1,278 @@
+//! Modifier blocks needed to build precipitation geometry.
+
+use crate::prelude::*;
+
+use super::{cursor_for_block, read_optional_refs, string_at};
+
+/// Parsed common modifier fields and the kind-specific payload.
+pub(super) struct ParsedModifier {
+    /// Fixed-string modifier name used by emitter controllers.
+    pub(super) name: Option<String>,
+
+    /// Kind-specific modifier payload.
+    pub(super) kind: ParsedModifierKind,
+}
+
+/// The modifier payloads precipitation consumes.
+pub(super) enum ParsedModifierKind {
+    /// An emitter modifier and its volume description.
+    Emitter {
+        /// Parsed emitter values.
+        emitter: RawEmitter,
+    },
+
+    /// A rotation modifier with its initial angular speed.
+    Rotation {
+        /// Initial angular speed in radians per second.
+        speed: f32,
+    },
+
+    /// A mesh-particle update modifier naming its mesh objects.
+    MeshUpdate {
+        /// Referenced mesh objects in list order.
+        mesh_refs: Vec<u32>,
+    },
+
+    /// A modifier type precipitation ignores.
+    Other,
+}
+
+/// Emitter fields before resolving node transforms and mesh geometry.
+pub(super) struct RawEmitter {
+    /// Base speed in model units per second.
+    pub(super) speed: f32,
+
+    /// Symmetric speed variation.
+    pub(super) speed_variation: f32,
+
+    /// Base declination in radians.
+    pub(super) declination: f32,
+
+    /// Symmetric declination variation.
+    pub(super) declination_variation: f32,
+
+    /// Base planar angle in radians.
+    pub(super) planar_angle: f32,
+
+    /// Symmetric planar-angle variation.
+    pub(super) planar_angle_variation: f32,
+
+    /// Initial particle radius, used as the billboard quad scale.
+    pub(super) initial_radius: f32,
+
+    /// Particle lifetime in seconds.
+    pub(super) life_span: f32,
+
+    /// Emitter volume description.
+    pub(super) shape: RawShape,
+}
+
+/// Serialized emitter volume data.
+pub(super) enum RawShape {
+    /// Box emitter with its referenced emitter node.
+    Box {
+        /// Referenced emitter object block.
+        object: Option<u32>,
+
+        /// Box width.
+        width: f32,
+
+        /// Box height.
+        height: f32,
+
+        /// Box depth.
+        depth: f32,
+    },
+
+    /// Sphere emitter with its referenced emitter node.
+    Sphere {
+        /// Referenced emitter object block.
+        object: Option<u32>,
+
+        /// Sphere radius.
+        radius: f32,
+    },
+
+    /// Cylinder emitter with its referenced emitter node.
+    Cylinder {
+        /// Referenced emitter object block.
+        object: Option<u32>,
+
+        /// Cylinder radius.
+        radius: f32,
+
+        /// Cylinder height.
+        height: f32,
+    },
+
+    /// Mesh emitter sampling its referenced mesh objects.
+    Mesh {
+        /// Referenced mesh object blocks.
+        mesh_refs: Vec<u32>,
+
+        /// Emission surface mode.
+        emission_type: u32,
+    },
+}
+
+/// Parses one modifier block, or returns `Other` for a block precipitation
+/// does not need.
+pub(super) fn parse_modifier(nif: &Nif, block_index: u32) -> Result<Option<ParsedModifier>> {
+    let Some((mut cursor, type_name)) = cursor_for_block(nif, block_index)? else {
+        return Ok(None);
+    };
+    let name = string_at(nif, cursor.u32()?)?;
+    let _order = cursor.u32()?;
+    let _target = cursor.u32()?;
+    let _active = cursor.u8()?;
+    let kind = parse_kind(nif, type_name, &mut cursor)?;
+
+    Ok(Some(ParsedModifier { name, kind }))
+}
+
+/// Parses the fields following the shared modifier prefix.
+fn parse_kind(nif: &Nif, type_name: &str, cursor: &mut Cursor<'_>) -> Result<ParsedModifierKind> {
+    let kind = match type_name {
+        "NiPSysBoxEmitter" => ParsedModifierKind::Emitter {
+            emitter: box_emitter(nif, cursor)?,
+        },
+        "NiPSysSphereEmitter" => ParsedModifierKind::Emitter {
+            emitter: sphere_emitter(nif, cursor)?,
+        },
+        "NiPSysCylinderEmitter" => ParsedModifierKind::Emitter {
+            emitter: cylinder_emitter(nif, cursor)?,
+        },
+        "NiPSysMeshEmitter" => ParsedModifierKind::Emitter {
+            emitter: mesh_emitter(nif, cursor)?,
+        },
+        "NiPSysRotationModifier" => ParsedModifierKind::Rotation {
+            speed: cursor.f32()?,
+        },
+        "NiPSysMeshUpdateModifier" => ParsedModifierKind::MeshUpdate {
+            mesh_refs: read_optional_refs(nif, cursor)?,
+        },
+        _ => ParsedModifierKind::Other,
+    };
+
+    Ok(kind)
+}
+
+/// Reads the shared `NiPSysEmitter` fields and returns the remaining cursor.
+fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<([f32; 6], f32, f32)> {
+    let fields = [
+        cursor.f32()?,
+        cursor.f32()?,
+        cursor.f32()?,
+        cursor.f32()?,
+        cursor.f32()?,
+        cursor.f32()?,
+    ];
+    let _color = cursor.take(16)?;
+    let initial_radius = cursor.f32()?;
+    let _radius_variation = cursor.f32()?;
+    let life_span = cursor.f32()?;
+    let _life_span_variation = cursor.f32()?;
+
+    Ok((fields, initial_radius, life_span))
+}
+
+/// Reads an emitter base into the common raw structure.
+fn emitter_base(cursor: &mut Cursor<'_>, shape: RawShape) -> Result<RawEmitter> {
+    let (fields, initial_radius, life_span) = emitter_fields(cursor)?;
+
+    Ok(RawEmitter {
+        speed: fields[0],
+        speed_variation: fields[1],
+        declination: fields[2],
+        declination_variation: fields[3],
+        planar_angle: fields[4],
+        planar_angle_variation: fields[5],
+        initial_radius,
+        life_span,
+        shape,
+    })
+}
+
+/// Parses a box emitter volume.
+fn box_emitter(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawEmitter> {
+    let mut emitter = emitter_base(
+        cursor,
+        RawShape::Box {
+            object: None,
+            width: 0.0,
+            height: 0.0,
+            depth: 0.0,
+        },
+    )?;
+    let object = optional_ref(cursor, nif)?;
+    let width = cursor.f32()?;
+    let height = cursor.f32()?;
+    let depth = cursor.f32()?;
+    emitter.shape = RawShape::Box {
+        object,
+        width,
+        height,
+        depth,
+    };
+
+    Ok(emitter)
+}
+
+/// Parses a sphere emitter volume.
+fn sphere_emitter(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawEmitter> {
+    let mut emitter = emitter_base(
+        cursor,
+        RawShape::Sphere {
+            object: None,
+            radius: 0.0,
+        },
+    )?;
+    let object = optional_ref(cursor, nif)?;
+    let radius = cursor.f32()?;
+    emitter.shape = RawShape::Sphere { object, radius };
+
+    Ok(emitter)
+}
+
+/// Parses a cylinder emitter volume.
+fn cylinder_emitter(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawEmitter> {
+    let mut emitter = emitter_base(
+        cursor,
+        RawShape::Cylinder {
+            object: None,
+            radius: 0.0,
+            height: 0.0,
+        },
+    )?;
+    let object = optional_ref(cursor, nif)?;
+    let radius = cursor.f32()?;
+    let height = cursor.f32()?;
+    emitter.shape = RawShape::Cylinder {
+        object,
+        radius,
+        height,
+    };
+
+    Ok(emitter)
+}
+
+/// Parses a mesh emitter and its mesh reference list.
+fn mesh_emitter(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawEmitter> {
+    let mut emitter = emitter_base(
+        cursor,
+        RawShape::Mesh {
+            mesh_refs: Vec::new(),
+            emission_type: 0,
+        },
+    )?;
+    let mesh_refs = read_optional_refs(nif, cursor)?;
+    let _velocity_type = cursor.u32()?;
+    let emission_type = cursor.u32()?;
+    let _axis = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+    emitter.shape = RawShape::Mesh {
+        mesh_refs,
+        emission_type,
+    };
+
+    Ok(emitter)
+}

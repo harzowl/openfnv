@@ -208,7 +208,11 @@ impl Nif {
     }
 
     /// Applies a property list to a material.
-    fn apply_properties(&self, properties: &[u32], material: &mut Material) -> Result<()> {
+    pub(crate) fn apply_properties(
+        &self,
+        properties: &[u32],
+        material: &mut Material,
+    ) -> Result<()> {
         let mut legacy = None;
 
         for index in properties {
