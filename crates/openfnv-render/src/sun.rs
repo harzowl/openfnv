@@ -338,14 +338,17 @@ fn toward_sun(aim: f32, y_extreme: f32, z_extreme: f32) -> [f32; 3] {
     }
 }
 
-/// Resolves the glare texture with the retail non-HDR fallback.
+/// Returns the climate's glare texture path before renderer-mode substitution.
 fn glare_texture(climate: &Climate) -> Option<String> {
-    let path = climate.sun_textures[1].as_deref()?;
+    climate.sun_textures[1].clone()
+}
 
-    if path.eq_ignore_ascii_case(SUN_GLARE_TEXTURE) {
-        Some(SUN_GLARE_NON_HDR_TEXTURE.to_string())
+/// Replaces the default glare map with its non-HDR variant when HDR is off.
+pub(crate) fn resolve_glare_texture(path: &str, hdr: bool) -> String {
+    if !hdr && path.eq_ignore_ascii_case(SUN_GLARE_TEXTURE) {
+        SUN_GLARE_NON_HDR_TEXTURE.to_string()
     } else {
-        Some(path.to_string())
+        path.to_string()
     }
 }
 
@@ -444,15 +447,21 @@ mod tests {
     }
 
     #[test]
-    fn default_glare_texture_uses_the_non_hdr_replacement() {
+    fn default_glare_texture_only_uses_the_non_hdr_replacement_without_hdr() {
         let climate = Climate {
             sun_textures: [None, Some(SUN_GLARE_TEXTURE.to_string())],
             ..Climate::default()
         };
+        let path = glare_texture(&climate).expect("glare path");
 
+        assert_eq!(resolve_glare_texture(&path, true), SUN_GLARE_TEXTURE);
         assert_eq!(
-            glare_texture(&climate).as_deref(),
-            Some(SUN_GLARE_NON_HDR_TEXTURE)
+            resolve_glare_texture(&path, false),
+            SUN_GLARE_NON_HDR_TEXTURE
+        );
+        assert_eq!(
+            resolve_glare_texture("Sky\\NV_sunglare.dds", false),
+            "Sky\\NV_sunglare.dds"
         );
     }
 }
