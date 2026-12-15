@@ -71,7 +71,7 @@ pub(crate) fn spawn_sun_billboards(
     let glare_material = materials.add(SkyBillboardMaterial::new(
         transparent,
         None,
-        SkyBlendMode::Additive,
+        SkyBlendMode::DisplayAdditive,
         SUN_GLARE_DEPTH_BIAS,
     ));
     let base = spawn_billboard(commands, &mesh, &base_material, root);

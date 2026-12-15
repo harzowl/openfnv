@@ -37,7 +37,13 @@ fn fragment(in: VertexOutput) -> SkyBillboardFragmentOutput {
         * material.mode.w;
     var output = vec4<f32>(srgb_to_linear(display), alpha);
 
-    if material.mode.x > 0.5 {
+    if material.mode.y > 0.5 {
+        // Retail blends additive sky layers in stored display space. The
+        // scene target holds linear light for image-space grading, so add the
+        // stored-space contribution directly; linearizing it again here would
+        // dim faint glare until the sun reads as a flat dark disc.
+        output = vec4<f32>(display * alpha, 0.0);
+    } else if material.mode.x > 0.5 {
         output = vec4<f32>(srgb_to_linear(display * alpha), 0.0);
     }
 
