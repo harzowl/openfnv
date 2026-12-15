@@ -178,6 +178,7 @@ fn zero_cloud_slots_take_the_other_weathers_color() {
 
     let from_previous = cloud_layer(&current, Some(&previous), 0.25, 0, DAY, DAY, 1.0);
     assert_eq!(from_previous.color, [0.0, 0.0, 1.0]);
+    assert_eq!(from_previous.texture_blend, Some(0.25));
 
     previous.cloud_colors[0].values[DAY] = WeatherColor::default();
     current.cloud_colors[0].values[DAY] = WeatherColor {

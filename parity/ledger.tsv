@@ -11395,7 +11395,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633e30	b64b7c6abe87	fallout-shared	game	not-started			
 0x00633ed0	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the four cloud layers in model order; oracle pending
 0x006340e0	b64b7c6abe87	fallout-shared	game	not-started			
-0x00634110	b64b7c6abe87	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/sky.rs::cloud_layers_wrap_and_scale_with_wind	scroll, palette and texture update; previous-weather crossfade and background texture load missing; oracle pending
+0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/cloud_dome.rs	crates/openfnv-render/src/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit and retained untextured layers; oracle pending
 0x006347a0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006347c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00634830	ffe6e73b977e	bscore	game	not-started			
@@ -11460,11 +11460,11 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063a3c0	8c603708de3a	fallout	game	not-started			
 0x0063a3f0	da852fc45c26	fallout	game	not-started			
 0x0063a610	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky_dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars, moons and precipitation missing; oracle pending
+0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky_dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; precipitation absent from vanilla weather records; oracle pending
 0x0063ac70	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b0a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::atmosphere_masks_select_weather_colours	time-slot palette blend, atmosphere masks and interior XCLL colours; path mode, flash and full colour table missing; oracle pending
-0x0063b600	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::cloud_layers_wrap_and_scale_with_wind	per-layer palette assignment; weather crossfade missing; oracle pending
+0x0063b600	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_cloud.rs	crates/openfnv-render/src/sky_cloud.rs::tests::carries_tint_transition_and_scroll	per-layer material tint assignment; oracle pending
 0x0063b630	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b9b0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063ba30	a87f8e1e69b2	fallout-shared	game	not-started			

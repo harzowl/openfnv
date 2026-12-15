@@ -2,16 +2,8 @@
 
 use core::marker::PhantomData;
 
-use bevy::asset::load_internal_asset;
-use bevy::asset::uuid::Uuid;
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
-use bevy::prelude::*;
-use bevy::render::mesh::MeshVertexBufferLayoutRef;
-use bevy::render::render_resource::{
-    AsBindGroup, CompareFunction, RenderPipelineDescriptor, ShaderType,
-    SpecializedMeshPipelineError,
-};
-use bevy::shader::{Shader, ShaderRef};
+use crate::sky_material::*;
+use bevy::render::render_resource::CompareFunction;
 
 /// The compiled sky billboard fragment shader.
 const SKY_BILLBOARD_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
@@ -114,54 +106,44 @@ fn linear_vec4(color: Color) -> Vec4 {
     Vec4::new(linear.red, linear.green, linear.blue, linear.alpha)
 }
 
-impl Material for SkyBillboardMaterial {
-    fn fragment_shader() -> ShaderRef {
-        SKY_BILLBOARD_SHADER_HANDLE.into()
-    }
-
-    fn alpha_mode(&self) -> AlphaMode {
-        match self.blend {
-            SkyBlendMode::Alpha => AlphaMode::Blend,
-            SkyBlendMode::Additive | SkyBlendMode::DisplayAdditive | SkyBlendMode::HdrAdditive => {
-                AlphaMode::Add
-            }
+/// Selects the pipeline blend mode for one sky billboard.
+fn billboard_alpha(material: &SkyBillboardMaterial) -> AlphaMode {
+    match material.blend {
+        SkyBlendMode::Alpha => AlphaMode::Blend,
+        SkyBlendMode::Additive | SkyBlendMode::DisplayAdditive | SkyBlendMode::HdrAdditive => {
+            AlphaMode::Add
         }
-    }
-
-    fn depth_bias(&self) -> f32 {
-        self.depth_bias
-    }
-
-    fn enable_prepass() -> bool {
-        false
-    }
-
-    fn enable_shadows() -> bool {
-        false
-    }
-
-    fn enable_oit() -> bool {
-        false
-    }
-
-    fn specialize(
-        _pipeline: &MaterialPipeline,
-        descriptor: &mut RenderPipelineDescriptor,
-        _layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
-    ) -> Result<(), SpecializedMeshPipelineError> {
-        descriptor.primitive.cull_mode = None;
-
-        if let Some(depth) = descriptor.depth_stencil.as_mut() {
-            depth.depth_compare = Some(CompareFunction::GreaterEqual);
-            depth.bias.constant = 0;
-            depth.bias.slope_scale = 0.0;
-            depth.bias.clamp = 0.0;
-        }
-
-        Ok(())
     }
 }
+
+/// Returns the billboard's transparent sort bias.
+fn billboard_bias(material: &SkyBillboardMaterial) -> f32 {
+    material.depth_bias
+}
+
+/// Draws both billboard faces with far-plane depth testing.
+fn billboard_specialize(
+    descriptor: &mut RenderPipelineDescriptor,
+) -> Result<(), SpecializedMeshPipelineError> {
+    descriptor.primitive.cull_mode = None;
+
+    if let Some(depth) = descriptor.depth_stencil.as_mut() {
+        depth.depth_compare = Some(CompareFunction::GreaterEqual);
+        depth.bias.constant = 0;
+        depth.bias.slope_scale = 0.0;
+        depth.bias.clamp = 0.0;
+    }
+
+    Ok(())
+}
+
+sky_material_impl!(
+    SkyBillboardMaterial,
+    SKY_BILLBOARD_SHADER_HANDLE,
+    billboard_alpha,
+    billboard_bias,
+    billboard_specialize
+);
 
 /// Registers the sky billboard material and its shader.
 pub(crate) struct SkyBillboardPlugin;

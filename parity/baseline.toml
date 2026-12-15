@@ -13,8 +13,8 @@ unmapped = 332
 
 [statuses]
 not-started = 33024
-partial = 15
-implemented = 47
+partial = 13
+implemented = 49
 partial-verified = 0
 verified = 0
 replacement = 1
