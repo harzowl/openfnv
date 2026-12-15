@@ -42,6 +42,18 @@ pub(crate) struct SkyLook {
 }
 
 impl SkyLook {
+    /// Returns the outdoor directional sunlight after the image-space dimmer.
+    #[must_use]
+    pub(crate) fn sunlight(&self) -> [f32; 3] {
+        let dimmer = if self.interior {
+            1.0
+        } else {
+            self.image_space.sunlight_dimmer
+        };
+
+        self.sky.sunlight.map(|channel| channel * dimmer)
+    }
+
     /// Returns the neutral look when no weather resolves.
     #[must_use]
     pub(crate) fn neutral() -> Self {

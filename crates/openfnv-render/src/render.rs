@@ -182,6 +182,9 @@ fn update_weather(
     let _span = tracing::trace_span!("update_weather").entered();
     let look = active_look(&host);
     let sky = look.as_ref().map_or_else(Sky::neutral, |look| look.sky);
+    let sunlight = look
+        .as_ref()
+        .map_or_else(|| Sky::neutral().sunlight, SkyLook::sunlight);
     let sun_direction = look
         .as_ref()
         .map_or([0.0, 0.0, 1.0], |look| look.sun_look.light);
@@ -197,7 +200,7 @@ fn update_weather(
     }
 
     if let Ok((mut light, mut transform)) = sun.single_mut() {
-        light.color = linear_color(sky.sunlight);
+        light.color = linear_color(sunlight);
         light.illuminance = sun_illuminance(exposure);
         *transform = crate::sun::sun_transform(sun_direction);
     }

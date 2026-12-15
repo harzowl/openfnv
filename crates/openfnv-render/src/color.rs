@@ -25,7 +25,29 @@ pub(crate) fn retail_color(channels: [f32; 3]) -> Color {
 /// Builds a Bevy colour from retail normalized RGB channels and an alpha.
 #[must_use]
 pub(crate) fn retail_color_alpha(channels: [f32; 3], alpha: f32) -> Color {
-    Color::srgba(channels[0], channels[1], channels[2], alpha)
+    retail_color_scaled_alpha(channels, alpha, 1.0)
+}
+
+/// Builds a Bevy colour after scaling the stored RGB channels.
+#[must_use]
+pub(crate) fn retail_color_scaled_alpha(channels: [f32; 3], alpha: f32, scale: f32) -> Color {
+    Color::srgba(
+        channels[0] * scale,
+        channels[1] * scale,
+        channels[2] * scale,
+        alpha,
+    )
+}
+
+/// Scales the stored RGB channels of a normalized RGBA colour.
+#[must_use]
+pub(crate) fn scale_color(color: [f32; 4], scale: f32) -> [f32; 4] {
+    [
+        color[0] * scale,
+        color[1] * scale,
+        color[2] * scale,
+        color[3],
+    ]
 }
 
 #[cfg(test)]
@@ -44,5 +66,15 @@ mod tests {
         let color = retail_color([0.5, 1.0, 0.0]);
         assert!((color.to_linear().red - 0.214_041_14).abs() < 1e-6);
         assert!((color.to_linear().green - 1.0).abs() < 1e-6);
+
+        let scaled = retail_color_scaled_alpha([0.5, 1.0, 0.0], 0.25, 0.5);
+        assert!((scaled.to_linear().red - 0.050_876_2).abs() < 1e-6);
+        assert!((scaled.to_linear().green - 0.214_041_14).abs() < 1e-6);
+        assert!((scaled.alpha() - 0.25).abs() < 1e-6);
+
+        assert_eq!(
+            scale_color([0.25, 0.5, 1.0, 0.75], 0.5),
+            [0.125, 0.25, 0.5, 0.75]
+        );
     }
 }

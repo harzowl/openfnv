@@ -48,7 +48,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let stored = mix(linear_to_srgb(base.rgb), linear_to_srgb(incoming.rgb), blend);
     let texture_alpha = mix(base.a, incoming.a, blend);
     let vertex = vertex_color(in);
-    let color = stored * material.tint.rgb * vertex.rgb;
+    let color = stored * material.tint.rgb * vertex.rgb * material.params.z;
     let alpha = texture_alpha * material.tint.a * vertex.a;
     return vec4<f32>(srgb_to_linear(color), alpha);
 }

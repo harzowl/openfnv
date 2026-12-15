@@ -31,21 +31,14 @@ fn srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput) -> SkyBillboardFragmentOutput {
     let texture = textureSample(base_color_texture, base_color_sampler, in.uv);
-    let color = material.base_color * texture;
-    var output = color;
+    let alpha = material.base_color.a * texture.a;
+    let display = linear_to_srgb(material.base_color.rgb)
+        * linear_to_srgb(texture.rgb)
+        * material.mode.w;
+    var output = vec4<f32>(srgb_to_linear(display), alpha);
 
-    if material.mode.z > 0.5 {
-        let display = linear_to_srgb(material.base_color.rgb)
-            * linear_to_srgb(texture.rgb)
-            * (material.base_color.a * texture.a);
-        output = vec4<f32>(display * material.mode.w, 0.0);
-    } else if material.mode.y > 0.5 {
-        let display = linear_to_srgb(material.base_color.rgb)
-            * linear_to_srgb(texture.rgb)
-            * (material.base_color.a * texture.a);
-        output = vec4<f32>(srgb_to_linear(display), 0.0);
-    } else if material.mode.x > 0.5 {
-        output = vec4<f32>(color.rgb * color.a, 0.0);
+    if material.mode.x > 0.5 {
+        output = vec4<f32>(srgb_to_linear(display * alpha), 0.0);
     }
 
     var out: SkyBillboardFragmentOutput;

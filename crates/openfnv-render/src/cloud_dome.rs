@@ -147,6 +147,7 @@ pub(crate) fn apply_cloud_materials(
 
         update_cloud_material(materials, &cloud.material, |material| {
             material.set_tint(layer.color);
+            material.set_sky_brightness(look.image_space.sky_brightness);
             material.base_color_texture = base;
             material.transition_texture = transition;
             material.set_transition(blend);

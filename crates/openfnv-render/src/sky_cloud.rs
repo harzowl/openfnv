@@ -16,7 +16,8 @@ pub(crate) struct SkyCloudUniform {
     /// Stored-color tint in normalized RGB and alpha.
     pub(crate) tint: Vec4,
 
-    /// `x` is the incoming texture's blend share and `y` the vertical scroll.
+    /// `x` is the incoming texture's blend share, `y` the vertical scroll and
+    /// `z` the image-space sky brightness.
     pub(crate) params: Vec4,
 }
 
@@ -50,7 +51,7 @@ impl SkyCloudMaterial {
         Self {
             uniform: SkyCloudUniform {
                 tint: Vec4::new(1.0, 1.0, 1.0, 1.0),
-                params: Vec4::ZERO,
+                params: Vec4::new(0.0, 0.0, 1.0, 0.0),
             },
             base_color_texture: None,
             transition_texture: None,
@@ -71,6 +72,11 @@ impl SkyCloudMaterial {
     /// Sets the vertical texture scroll offset in turns.
     pub(crate) fn set_scroll(&mut self, scroll: f32) {
         self.uniform.params.y = scroll;
+    }
+
+    /// Sets the image-space sky brightness applied to the stored output.
+    pub(crate) fn set_sky_brightness(&mut self, brightness: f32) {
+        self.uniform.params.z = brightness;
     }
 }
 
@@ -127,10 +133,12 @@ mod tests {
         material.set_tint([0.25, 0.5, 0.75]);
         material.set_transition(0.4);
         material.set_scroll(0.125);
+        material.set_sky_brightness(0.88);
 
         assert_eq!(material.uniform.tint, Vec4::new(0.25, 0.5, 0.75, 1.0));
         assert!((material.uniform.params.x - 0.4).abs() < 1e-6);
         assert!((material.uniform.params.y - 0.125).abs() < 1e-6);
+        assert!((material.uniform.params.z - 0.88).abs() < 1e-6);
         assert_eq!(material.alpha_mode(), AlphaMode::Blend);
         assert_eq!(material.depth_bias(), -1_000_000.0);
     }

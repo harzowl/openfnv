@@ -17,7 +17,7 @@ use crate::SessionHost;
 use crate::Vertex;
 use crate::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
 use crate::cloud_dome::{CloudDome, apply_cloud_materials, scroll_clouds, spawn_clouds};
-use crate::color::srgb_rgba;
+use crate::color::{scale_color, srgb_rgba};
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
 use crate::sky::{Sky, SkyLook};
@@ -274,10 +274,11 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
     if let Some(atmosphere) = dome.atmosphere.as_ref()
         && let Some(mut mesh) = meshes.get_mut(&atmosphere.mesh)
     {
+        let brightness = look.image_space.sky_brightness;
         let colors: Vec<[f32; 4]> = atmosphere
             .masks
             .iter()
-            .map(|mask| srgb_rgba(look.sky.dome_color(*mask)))
+            .map(|mask| srgb_rgba(scale_color(look.sky.dome_color(*mask), brightness)))
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     }
