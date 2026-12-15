@@ -33,7 +33,7 @@ F5 writes the debug save to the configured path. F9 loads it, rejecting a save f
 
 ## Debug crosshair
 
-While the retail HUD is absent, the host draws a temporary centred text crosshair. It shows `><` by default and `[><]` when `Session::activation_target` returns a load door. The crosshair is removed with the retail reticle under [#292](https://github.com/harzowl/openfnv/issues/292).
+While the retail HUD is absent, the host draws a temporary centred text crosshair with a thin black outline. It shows `><` by default and `[><]` when `Session::activation_target` returns a load door. The crosshair is removed with the retail reticle under [#292](https://github.com/harzowl/openfnv/issues/292).
 
 ## Render stage
 
