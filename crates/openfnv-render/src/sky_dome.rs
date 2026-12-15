@@ -73,6 +73,9 @@ pub(crate) struct SkyDomeState {
 
     /// Sun disc and glare billboards, when spawned.
     pub(crate) sun: Option<SunBillboards>,
+
+    /// Whether the last sky materials used the HDR glare selection.
+    last_hdr: bool,
 }
 
 /// Assets updated while rebuilding the sky dome palette.
@@ -216,6 +219,7 @@ fn spawn_atmosphere(
 pub(crate) fn update_sky_dome(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
+    settings: Res<crate::settings::RenderSettings>,
     mut assets: SkyAssets,
     mut dome: ResMut<SkyDomeState>,
     mut root: Query<&mut Visibility, (With<SkyDome>, Without<CloudLayerMarker>)>,
@@ -226,11 +230,12 @@ pub(crate) fn update_sky_dome(
     };
     let _span = tracing::trace_span!("update_sky_dome").entered();
     let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
+    let hdr = settings.settings().graphics.auto_exposure;
     let delta = time.delta_secs();
 
     scroll_clouds(&mut dome.clouds, &look, delta, &mut assets.cloud_materials);
 
-    if dome.last.as_ref() == Some(&look) {
+    if dome.last.as_ref() == Some(&look) && dome.last_hdr == hdr {
         return;
     }
 
@@ -243,34 +248,47 @@ pub(crate) fn update_sky_dome(
     }
 
     apply_palette(&mut assets.meshes, &dome, &look);
-
-    if let Some(source) = dome.source.clone() {
-        let SkyDomeState {
-            clouds,
-            textures,
-            sun,
-            ..
-        } = &mut *dome;
-        apply_cloud_materials(
-            &source,
-            &mut assets.images,
-            &mut assets.cloud_materials,
-            &mut cloud_visibility,
-            clouds,
-            textures,
-            &look,
-        );
-        apply_sun_materials(
-            &source,
-            &mut assets.images,
-            &mut assets.sky_billboards,
-            textures,
-            sun,
-            &look,
-        );
-    }
+    apply_sky_materials(&mut assets, &mut dome, &mut cloud_visibility, &look, hdr);
 
     dome.last = Some(look);
+    dome.last_hdr = hdr;
+}
+
+/// Rebuilds cloud and sun materials after the palette or HDR mode changes.
+fn apply_sky_materials(
+    assets: &mut SkyAssets,
+    dome: &mut SkyDomeState,
+    cloud_visibility: &mut Query<&mut Visibility, With<CloudLayerMarker>>,
+    look: &SkyLook,
+    hdr: bool,
+) {
+    let Some(source) = dome.source.clone() else {
+        return;
+    };
+    let SkyDomeState {
+        clouds,
+        textures,
+        sun,
+        ..
+    } = dome;
+    apply_cloud_materials(
+        &source,
+        &mut assets.images,
+        &mut assets.cloud_materials,
+        cloud_visibility,
+        clouds,
+        textures,
+        look,
+    );
+    apply_sun_materials(
+        &source,
+        &mut assets.images,
+        &mut assets.sky_billboards,
+        textures,
+        sun,
+        look,
+        hdr,
+    );
 }
 
 /// Rebuilds the atmosphere vertex colours from the blended palette.

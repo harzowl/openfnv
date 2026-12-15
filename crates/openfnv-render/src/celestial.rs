@@ -140,6 +140,7 @@ pub(crate) fn apply_sun_materials(
     textures: &mut HashMap<String, Handle<Image>>,
     sun: &mut Option<SunBillboards>,
     look: &SkyLook,
+    hdr: bool,
 ) {
     let Some(sun) = sun.as_mut() else {
         return;
@@ -153,7 +154,8 @@ pub(crate) fn apply_sun_materials(
         .sun_look
         .glare_texture
         .as_deref()
-        .and_then(|path| sky_texture(source, images, textures, path));
+        .map(|path| crate::sun::resolve_glare_texture(path, hdr))
+        .and_then(|path| sky_texture(source, images, textures, &path));
 
     sun.base_texture = base_texture.is_some();
     sun.glare_texture = glare_texture.is_some();
