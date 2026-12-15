@@ -146,6 +146,15 @@ fn blur(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(sum, alpha);
 }
 
+// Breaks up 8-bit output quantization bands in smooth sky and halo gradients.
+fn screen_space_dither(frag_coord: vec2<f32>) -> vec3<f32> {
+    let dither = fract(
+        vec3<f32>(dot(vec2<f32>(171.0, 231.0), frag_coord))
+            / vec3<f32>(103.0, 71.0, 97.0)
+    );
+    return (dither - vec3<f32>(0.5)) / 255.0;
+}
+
 // ISHDRBLENDINSHADERCIN: scene and bloom under the target luminance, then the
 // cinematic grade and fade on stored values.
 @fragment
@@ -179,5 +188,6 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     c = mix(c, settings.fade.rgb, clamp(settings.fade.a, 0.0, 1.0));
     c = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    c = clamp(c + screen_space_dither(in.position.xy), vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(srgb_to_linear(c), sampled.a);
 }
