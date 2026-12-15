@@ -117,3 +117,31 @@ fn resolves_goodsprings_default_masser_and_moon_textures() {
         assert!(assets.read_archive_path(&path).is_some(), "missing {path}");
     }
 }
+
+#[test]
+fn goodsprings_day_scales_sky_and_sunlight_by_image_space() {
+    let Some((look, _)) = goodsprings_case(11.0) else {
+        return;
+    };
+    let brightness = look.image_space.sky_brightness;
+    let dimmer = look.image_space.sunlight_dimmer;
+
+    assert!((brightness - 0.88).abs() < 1e-4, "{brightness}");
+    assert!((dimmer - 1.21).abs() < 1e-4, "{dimmer}");
+
+    for (scaled, raw) in look.sunlight().iter().zip(look.sky.sunlight) {
+        assert!(
+            (scaled - raw * dimmer).abs() < 1e-5,
+            "{scaled} != {raw} * {dimmer}"
+        );
+    }
+
+    let dome = look.sky.dome_color([0.0, 0.0, 1.0, 1.0]);
+    let scaled = crate::color::scale_color(dome, brightness);
+
+    for channel in 0..3 {
+        assert!((scaled[channel] - dome[channel] * brightness).abs() < 1e-6);
+    }
+
+    assert!((scaled[3] - 1.0).abs() < 1e-6);
+}

@@ -12,7 +12,7 @@ use openfnv_data::Climate;
 use openfnv_world::World;
 
 use crate::SessionHost;
-use crate::color::retail_color_alpha;
+use crate::color::retail_color_scaled_alpha;
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{mesh_from_vertices, to_bevy};
 use crate::sky::SkyLook;
@@ -182,6 +182,7 @@ pub(crate) fn update_stars(
         sky.single().ok(),
         &mut roots,
         &look.stars_look,
+        look.image_space.sky_brightness,
         look.interior,
     );
 }
@@ -193,6 +194,7 @@ fn update_stars_look(
     sky_root: Option<Entity>,
     roots: &mut Query<(&mut Transform, &mut Visibility), With<StarsRoot>>,
     look: &StarsLook,
+    sky_brightness: f32,
     interior: bool,
 ) {
     if interior || look.model.is_none() {
@@ -232,7 +234,7 @@ fn update_stars_look(
     if let Some(material) = state.material.as_ref()
         && let Some(mut material) = render.materials.get_mut(material)
     {
-        material.base_color = retail_color_alpha(look.tint, look.alpha);
+        material.base_color = retail_color_scaled_alpha(look.tint, look.alpha, sky_brightness);
     }
 }
 

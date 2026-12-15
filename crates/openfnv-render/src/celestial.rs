@@ -158,13 +158,17 @@ pub(crate) fn apply_sun_materials(
     sun.base_texture = base_texture.is_some();
     sun.glare_texture = glare_texture.is_some();
 
+    let brightness = look.image_space.sky_brightness;
+
     if let Some(mut material) = materials.get_mut(&sun.base_material) {
         material.set_base_color(tint(look, look.sun_look.disc_alpha));
+        material.set_sky_brightness(brightness);
         material.base_color_texture = base_texture;
     }
 
     if let Some(mut material) = materials.get_mut(&sun.glare_material) {
         material.set_base_color(tint(look, look.sun_look.glare_alpha));
+        material.set_sky_brightness(brightness);
         material.base_color_texture = glare_texture;
     }
 }

@@ -11,9 +11,6 @@ const SKY_BILLBOARD_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     PhantomData,
 );
 
-/// `Fallout_default.ini` `[BlurShaderHDR]` `fSkyBrightness`.
-const DEFAULT_SKY_BRIGHTNESS_HDR: f32 = 0.5;
-
 /// How a sky billboard combines with the rendered sky.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SkyBlendMode {
@@ -36,7 +33,8 @@ pub(crate) struct SkyBillboardUniform {
     /// Linear display-space tint and alpha.
     pub(crate) base_color: Vec4,
 
-    /// `x` marks additive pipelines and `y` marks display-space blending.
+    /// `x` marks additive pipelines, `y` marks display-space blending, `z`
+    /// marks HDR additive blending and `w` is the image-space sky brightness.
     pub(crate) mode: Vec4,
 }
 
@@ -84,7 +82,7 @@ impl SkyBillboardMaterial {
                     f32::from(u8::from(additive)),
                     f32::from(u8::from(display_space)),
                     f32::from(u8::from(hdr)),
-                    DEFAULT_SKY_BRIGHTNESS_HDR,
+                    1.0,
                 ),
             },
             base_color_texture: texture,
@@ -96,6 +94,11 @@ impl SkyBillboardMaterial {
     /// Sets the linear display-space tint and alpha.
     pub(crate) fn set_base_color(&mut self, color: Color) {
         self.uniform.base_color = linear_vec4(color);
+    }
+
+    /// Sets the image-space sky brightness multiplying the stored output.
+    pub(crate) fn set_sky_brightness(&mut self, brightness: f32) {
+        self.uniform.mode.w = brightness;
     }
 }
 
@@ -206,7 +209,23 @@ mod tests {
         assert_eq!(hdr.alpha_mode(), AlphaMode::Add);
         assert_eq!(hdr.uniform.mode.x, 1.0);
         assert_eq!(hdr.uniform.mode.z, 1.0);
-        assert!((hdr.uniform.mode.w - DEFAULT_SKY_BRIGHTNESS_HDR).abs() < 1e-6);
+        assert!((hdr.uniform.mode.w - 1.0).abs() < 1e-6);
+        assert!((moon.uniform.mode.w - 1.0).abs() < 1e-6);
+        assert!((base.uniform.mode.w - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn applies_the_resolved_sky_brightness() {
+        let mut material = SkyBillboardMaterial::new(
+            Color::linear_rgba(1.0, 1.0, 1.0, 1.0),
+            None,
+            SkyBlendMode::HdrAdditive,
+            -1_200_000.0,
+        );
+
+        material.set_sky_brightness(0.88);
+
+        assert!((material.uniform.mode.w - 0.88).abs() < 1e-6);
     }
 
     #[test]

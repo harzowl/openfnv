@@ -218,12 +218,16 @@ fn color_materials(
     sky: &SkyLook,
     look: &MoonLook,
 ) {
+    let brightness = sky.image_space.sky_brightness;
+
     if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
         material.set_base_color(Color::linear_rgba(1.0, 1.0, 1.0, look.alpha));
+        material.set_sky_brightness(brightness);
     }
 
     if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
         material.set_base_color(retail_color_alpha(sky.sky.upper, look.shadow_alpha));
+        material.set_sky_brightness(brightness);
     }
 }
 
