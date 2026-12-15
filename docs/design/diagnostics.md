@@ -27,6 +27,8 @@ the same events on stderr. Set `RUST_LOG` to override the filter for a run.
 The panic hook logs the panic through `tracing` before the default handler
 prints it. Bevy's `LogPlugin` is disabled so the app owns the subscriber and
 the hook. Crash reports and minidumps stay local; there is no telemetry.
+Expected startup data failures print one `error:` line to stderr and exit with
+status 2 instead of panicking, without printing host paths.
 
 ## Log levels
 
