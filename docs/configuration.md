@@ -193,6 +193,48 @@ Possible values:
 - `msaa4` — Four-sample MSAA.
 - `msaa8` — Eight-sample MSAA.
 
+### `graphics.bloom`
+
+- TOML: `graphics.bloom`
+- Override: `--set graphics.bloom=<VALUE>`
+- Default: false
+- Conflicts: `auto_exposure`
+- In-game control: `toggle`
+
+Whether the standalone bloom mode runs.
+
+Bloom mode adds the bright-pass glow without dynamic auto exposure.
+It conflicts with `auto_exposure`: enabling one disables the other.
+HDR auto exposure keeps its own image-space bright pass.
+
+```toml
+[graphics]
+bloom = true
+auto_exposure = false
+```
+
+### `graphics.auto_exposure`
+
+- TOML: `graphics.auto_exposure`
+- Override: `--set graphics.auto_exposure=<VALUE>`
+- Default: true
+- Conflicts: `bloom`
+- In-game control: `toggle`
+
+Whether the engine's HDR image-space auto exposure mode runs.
+
+This is New Vegas's internal HDR eye adaptation: the average luminance
+eases by `1 - eye_adapt_speed^seconds` and scales the scene against the
+target luminance. It is not HDR output to a monitor. HDR mode includes
+its own image-space bright pass. It conflicts with `bloom`: enabling
+one disables the other.
+
+```toml
+[graphics]
+auto_exposure = true
+bloom = false
+```
+
 ### `graphics.grids_to_load`
 
 - Original INI: `uGridsToLoad`

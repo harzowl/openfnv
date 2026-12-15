@@ -44,6 +44,7 @@ impl InGameSettings {
                         field: field.key,
                     },
                     label: title_case(field.key),
+                    conflicts: field.conflicts,
                     kind,
                 });
             }
@@ -91,6 +92,9 @@ pub struct InGameControl {
 
     /// Human-readable field label.
     pub label: String,
+
+    /// Sibling field keys that disable this control while enabled.
+    pub conflicts: &'static [&'static str],
 
     /// UI element type and choices.
     pub kind: InGameControlKind,
@@ -223,7 +227,7 @@ mod tests {
             .iter()
             .find(|page| page.title == "Graphics")
             .expect("graphics page");
-        assert_eq!(page.controls.len(), 1);
+        assert_eq!(page.controls.len(), 3);
         assert_eq!(page.controls[0].label, "Antialiasing");
         assert_eq!(
             page.controls[0].kind,
@@ -248,6 +252,12 @@ mod tests {
                 ],
             }
         );
+        assert_eq!(page.controls[1].label, "Bloom");
+        assert_eq!(page.controls[1].conflicts, ["auto_exposure"]);
+        assert_eq!(page.controls[1].kind, InGameControlKind::Toggle);
+        assert_eq!(page.controls[2].label, "Auto Exposure");
+        assert_eq!(page.controls[2].conflicts, ["bloom"]);
+        assert_eq!(page.controls[2].kind, InGameControlKind::Toggle);
 
         let display = settings
             .pages()
@@ -328,5 +338,20 @@ mod tests {
         vsync.apply(&mut settings, None);
         assert!(settings.settings().display.vsync);
         assert!(vsync.is_selected(&settings, None));
+
+        let bloom = InGameSetting {
+            section: "graphics",
+            field: "bloom",
+        };
+        let auto_exposure = InGameSetting {
+            section: "graphics",
+            field: "auto_exposure",
+        };
+        bloom.apply(&mut settings, None);
+        assert!(settings.settings().graphics.bloom);
+        assert!(!settings.settings().graphics.auto_exposure);
+        auto_exposure.apply(&mut settings, None);
+        assert!(settings.settings().graphics.auto_exposure);
+        assert!(!settings.settings().graphics.bloom);
     }
 }

@@ -183,6 +183,36 @@ pub struct Graphics {
     )]
     pub antialiasing: Antialiasing,
 
+    /// Whether the standalone bloom mode runs.
+    ///
+    /// Bloom mode adds the bright-pass glow without dynamic auto exposure.
+    /// It conflicts with `auto_exposure`: enabling one disables the other.
+    /// HDR auto exposure keeps its own image-space bright pass.
+    ///
+    /// ```toml
+    /// [graphics]
+    /// bloom = true
+    /// auto_exposure = false
+    /// ```
+    #[config(default = false, ui = "toggle", conflict = ["auto_exposure"])]
+    pub bloom: bool,
+
+    /// Whether the engine's HDR image-space auto exposure mode runs.
+    ///
+    /// This is New Vegas's internal HDR eye adaptation: the average luminance
+    /// eases by `1 - eye_adapt_speed^seconds` and scales the scene against the
+    /// target luminance. It is not HDR output to a monitor. HDR mode includes
+    /// its own image-space bright pass. It conflicts with `bloom`: enabling
+    /// one disables the other.
+    ///
+    /// ```toml
+    /// [graphics]
+    /// auto_exposure = true
+    /// bloom = false
+    /// ```
+    #[config(default = true, ui = "toggle", conflict = ["bloom"])]
+    pub auto_exposure: bool,
+
     /// Number of exterior cells loaded along each side of the player cell.
     ///
     /// The original engine uses a 5 by 5 window by default. It raises values
