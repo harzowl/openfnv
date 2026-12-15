@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use bevy::camera::{Camera3d, Exposure, PerspectiveProjection, Projection};
+use bevy::camera::{Camera3d, Exposure, Hdr, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::system::SystemParam;
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
@@ -115,6 +115,7 @@ impl Plugin for OpenFnvRenderPlugin {
 fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSettings>) {
     commands.spawn((
         Camera3d::default(),
+        Hdr,
         Projection::Perspective(PerspectiveProjection {
             fov: CAMERA_FOV.to_radians(),
             near: CAMERA_NEAR,
