@@ -8,6 +8,7 @@
 //! several milliseconds per frame and changes the frame rate the trace is meant
 //! to measure.
 
+use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -37,6 +38,54 @@ const FRAME_TARGET: &str = "openfnv::frame";
 /// Event name the layer treats as a complete frame instead of a begin/end span.
 const FRAME_NAME: &str = "frame";
 
+/// A log or trace output could not be created.
+#[derive(Debug)]
+pub(crate) enum TraceError {
+    /// The log folder in the data directory could not be created.
+    LogDirectory {
+        /// Underlying filesystem error.
+        source: io::Error,
+    },
+
+    /// The trace report folder could not be created.
+    TraceDirectory {
+        /// Underlying filesystem error.
+        source: io::Error,
+    },
+
+    /// The trace report file could not be created.
+    TraceReport {
+        /// Underlying filesystem error.
+        source: io::Error,
+    },
+}
+
+impl fmt::Display for TraceError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LogDirectory { source } => {
+                write!(formatter, "cannot create log directory: {source}")
+            }
+            Self::TraceDirectory { source } => {
+                write!(formatter, "cannot create trace directory: {source}")
+            }
+            Self::TraceReport { source } => {
+                write!(formatter, "cannot create trace report: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for TraceError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::LogDirectory { source }
+            | Self::TraceDirectory { source }
+            | Self::TraceReport { source } => Some(source),
+        }
+    }
+}
+
 /// Keeps the non-blocking file log and the optional trace writer alive.
 pub(crate) struct LoggingGuards {
     /// Held for its drop; dropping flushes the non-blocking file writer.
@@ -53,12 +102,12 @@ pub(crate) fn enabled() -> bool {
 }
 
 /// Installs the panic hook, the file and console logs, and optional tracing.
-pub(crate) fn init(settings: &Settings) -> LoggingGuards {
+pub(crate) fn init(settings: &Settings) -> Result<LoggingGuards, TraceError> {
     install_panic_hook();
 
     let data = &settings.paths.data_dir;
     let log_dir = data.join("logs");
-    std::fs::create_dir_all(&log_dir).expect("create log directory");
+    std::fs::create_dir_all(&log_dir).map_err(|source| TraceError::LogDirectory { source })?;
 
     let file = tracing_appender::rolling::daily(&log_dir, "OpenFNV.log");
     let (writer, file_guard) = tracing_appender::non_blocking(file);
@@ -71,11 +120,10 @@ pub(crate) fn init(settings: &Settings) -> LoggingGuards {
     let trace_file = trace.enabled().then(|| trace_path(data, settings));
     let (trace_layer, trace_guard) = match &trace_file {
         Some(path) => {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).expect("create trace directory");
-            }
+            ensure_trace_parent(path)?;
 
-            let (layer, guard) = TraceLayer::new(path, trace).expect("create trace report");
+            let (layer, guard) = TraceLayer::new(path, trace)
+                .map_err(|source| TraceError::TraceReport { source })?;
 
             (Some(layer), Some(guard))
         }
@@ -100,10 +148,19 @@ pub(crate) fn init(settings: &Settings) -> LoggingGuards {
 
     tracing::info!(log = "OpenFNV.log", "logging started");
 
-    LoggingGuards {
+    Ok(LoggingGuards {
         _file: file_guard,
         _trace: trace_guard,
+    })
+}
+
+/// Creates the parent folder of a trace report when it is missing.
+fn ensure_trace_parent(path: &Path) -> Result<(), TraceError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| TraceError::TraceDirectory { source })?;
     }
+
+    Ok(())
 }
 
 /// Registers the `Last` system that reports one frame duration, but only when
