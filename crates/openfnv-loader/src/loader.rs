@@ -2,9 +2,9 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, ImageSpaceModifier, LandTexture,
-    Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather,
-    Worldspace,
+    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, ImageSpace, ImageSpaceModifier,
+    LandTexture, Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet,
+    Weather, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -148,6 +148,14 @@ impl Loader {
                     data.climate = Some(Self::resolve(plugin, load_order, climate)?);
                 }
 
+                if let Some(image_space) = data.image_space {
+                    data.image_space = Some(Self::resolve(plugin, load_order, image_space)?);
+                }
+
+                if let Some(parent) = data.parent {
+                    data.parent = Some(Self::resolve(plugin, load_order, parent)?);
+                }
+
                 world.set_worldspace(form, data)?;
             }
             RecordKind::Weather => {
@@ -221,6 +229,15 @@ impl Loader {
                 )?;
                 world.set_image_space_modifier(form, data)?;
             }
+            RecordKind::ImageSpace => {
+                let subrecords = plugin.subrecords(info)?;
+                let data = ImageSpace::decode(
+                    subrecords
+                        .iter()
+                        .map(|item| (item.signature(), item.data())),
+                )?;
+                world.set_image_space(form, data)?;
+            }
             RecordKind::Cell => {
                 let subrecords = plugin.subrecords(info)?;
                 let mut data = Cell::decode(
@@ -231,6 +248,10 @@ impl Loader {
 
                 for region in &mut data.regions {
                     *region = Self::resolve(plugin, load_order, *region)?;
+                }
+
+                if let Some(image_space) = data.image_space {
+                    data.image_space = Some(Self::resolve(plugin, load_order, image_space)?);
                 }
 
                 let worldspace = group::worldspace(plugin.groups(), info.group)
@@ -291,7 +312,6 @@ impl Loader {
                 world.set_texture_set(form, data)?;
             }
             RecordKind::Reference => {}
-            RecordKind::ImageSpace => {}
             RecordKind::Other => {}
         }
 

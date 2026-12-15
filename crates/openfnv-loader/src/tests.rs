@@ -317,3 +317,17 @@ fn resolves_goodsprings_weather_image_space_modifiers() {
         ]
     );
 }
+
+#[test]
+fn resolves_goodsprings_base_image_space() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+    let cell = world.cell_by_id(id(0x000d_aebb)).expect("Goodsprings");
+    let image_space = world.usable_image_space(cell).expect("image space");
+
+    assert_eq!(image_space.editor_id.as_deref(), Some("NVDefaultExterior"));
+    assert_eq!(image_space.parameters.shader_constants, 15);
+    assert!((image_space.parameters.color_and_alpha[3] - 1.0).abs() < 1e-6);
+    assert!((image_space.parameters.color_and_alpha[1] - 0.2).abs() < 1e-6);
+}
