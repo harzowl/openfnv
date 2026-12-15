@@ -11395,7 +11395,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633e30	b64b7c6abe87	fallout-shared	game	not-started			
 0x00633ed0	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the four cloud layers in model order; cloud materials carry sky brightness; oracle pending
 0x006340e0	b64b7c6abe87	fallout-shared	game	not-started			
-0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/cloud_dome.rs	crates/openfnv-render/src/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit and retained untextured layers; sky brightness applied; oracle pending
+0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/cloud_dome.rs	crates/openfnv-render/src/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit, retained untextured or unreadable weather textures, hidden textureless layers and sky brightness; oracle pending
 0x006347a0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006347c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00634830	ffe6e73b977e	bscore	game	not-started			

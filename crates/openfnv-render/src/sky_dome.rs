@@ -16,7 +16,9 @@ use openfnv_formats_nif::Scene;
 use crate::SessionHost;
 use crate::Vertex;
 use crate::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
-use crate::cloud_dome::{CloudDome, apply_cloud_materials, scroll_clouds, spawn_clouds};
+use crate::cloud_dome::{
+    CloudDome, CloudLayerMarker, apply_cloud_materials, scroll_clouds, spawn_clouds,
+};
 use crate::color::{scale_color, srgb_rgba};
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
@@ -216,7 +218,8 @@ pub(crate) fn update_sky_dome(
     time: Res<Time>,
     mut assets: SkyAssets,
     mut dome: ResMut<SkyDomeState>,
-    mut root: Query<&mut Visibility, With<SkyDome>>,
+    mut root: Query<&mut Visibility, (With<SkyDome>, Without<CloudLayerMarker>)>,
+    mut cloud_visibility: Query<&mut Visibility, With<CloudLayerMarker>>,
 ) {
     let Some(host) = host else {
         return;
@@ -252,6 +255,7 @@ pub(crate) fn update_sky_dome(
             &source,
             &mut assets.images,
             &mut assets.cloud_materials,
+            &mut cloud_visibility,
             clouds,
             textures,
             &look,
