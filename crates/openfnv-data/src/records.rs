@@ -7,7 +7,7 @@ use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{
-    CNAM, DATA, EDID, FULL, INAM, MODL, ONAM, PNAM, WNAM, XCIM, XCLC, XCLL, XCLR,
+    CNAM, DATA, EDID, FULL, INAM, MODL, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR,
 };
 use crate::transform::{Transform, Vector3};
 use crate::weather::WeatherColor;
@@ -164,6 +164,9 @@ pub struct Cell {
     /// Region forms from `XCLR`, in file order.
     pub regions: Vec<FormId>,
 
+    /// Interior climate from `XCCM`.
+    pub climate: Option<FormId>,
+
     /// Cell image space from `XCIM`.
     pub image_space: Option<FormId>,
 }
@@ -208,6 +211,7 @@ impl Cell {
         let mut grid = None;
         let mut lighting = None;
         let mut regions = Vec::new();
+        let mut climate = None;
         let mut image_space = None;
         let named = decode_named(fields, |signature, data| {
             if signature == XCLL {
@@ -225,6 +229,10 @@ impl Cell {
                 }
             }
 
+            if signature == XCCM {
+                climate = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
+            }
+
             if signature == XCIM {
                 image_space = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
             }
@@ -237,6 +245,7 @@ impl Cell {
             grid,
             lighting,
             regions,
+            climate,
             image_space,
         })
     }

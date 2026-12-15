@@ -194,6 +194,9 @@ pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
 /// The exterior cell region list.
 pub(crate) const XCLR: Signature = Signature::new(*b"XCLR");
 
+/// The interior cell climate form link.
+pub(crate) const XCCM: Signature = Signature::new(*b"XCCM");
+
 /// The cell image-space form link.
 pub(crate) const XCIM: Signature = Signature::new(*b"XCIM");
 

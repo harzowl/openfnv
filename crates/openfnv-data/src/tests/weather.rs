@@ -4,7 +4,7 @@ use openfnv_core::FormId;
 
 use super::fields;
 use super::list::weather_list;
-use crate::{Climate, ClimateWeather, GameSetting, Global, Weather};
+use crate::{Cell, Climate, ClimateWeather, GameSetting, Global, Weather};
 
 #[test]
 fn decodes_weather_colours_and_cloud_layers() {
@@ -313,4 +313,14 @@ fn weather_lists_prepend_sort_and_replace() {
         .collect();
 
     assert_eq!(order, [0x811, 0x812, 0x810]);
+}
+
+#[test]
+fn decodes_interior_cell_climate() {
+    let climate = 0x000d_b00du32.to_le_bytes();
+    let flags = [0x80u8];
+    let cell = Cell::decode(fields([(b"DATA", &flags), (b"XCCM", &climate)])).expect("cell");
+
+    assert_eq!(cell.named.flags, 0x80);
+    assert_eq!(cell.climate, Some(FormId::from_raw(0x000d_b00d)));
 }
