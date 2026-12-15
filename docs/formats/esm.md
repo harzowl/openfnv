@@ -137,7 +137,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM` |
 | `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                       |
 | `GLOB` | `EDID`, `FLTV` value                                                                                                                             |
-| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCIM` image space                                      |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCCM` interior climate, `XCIM` image space             |
 | `IMGS` | `EDID`, `DNAM` base image-space parameters                                                                                                       |
 | `IMAD` | `EDID`, `DNAM` header, `IAD` parameter rows, `TNAM` tint keys, `NAM3` fade keys                                                                  |
 | `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link                               |
@@ -173,7 +173,7 @@ A reference's `XESP` carries a parent reference FormID, a flags byte and three p
 
 A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
 
-An interior `CELL` carries `XCLL`: ambient, directional and fog colours, fog near/far, directional rotation XY and Z, directional fade, fog clip distance and fog power. Retail files store 40 bytes; the save path appends a trailing value for 44. An exterior `CELL` carries `XCLR`, a list of 4-byte region FormIDs in file order. The engine prepends each region to the cell's region list, so region and weather selection walks the list in reverse.
+An interior `CELL` carries `XCLL`: ambient, directional and fog colours, fog near/far, directional rotation XY and Z, directional fade, fog clip distance and fog power. Retail files store 40 bytes; the save path appends a trailing value for 44. An interior cell with `DATA` flag `0x80` behaves like an exterior and may carry a climate in `XCCM`. An exterior `CELL` carries `XCLR`, a list of 4-byte region FormIDs in file order. The engine prepends each region to the cell's region list, so region and weather selection walks the list in reverse.
 
 A region weather entry is an `RDAT` of type 3 followed by its `RDWT` weather list. Byte 4 of the `RDAT` is the override flag and byte 5 is the priority; higher priority wins among entries with the same override state.
 

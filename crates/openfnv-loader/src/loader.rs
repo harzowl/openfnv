@@ -144,17 +144,9 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
 
-                if let Some(climate) = data.climate {
-                    data.climate = Some(Self::resolve(plugin, load_order, climate)?);
-                }
-
-                if let Some(image_space) = data.image_space {
-                    data.image_space = Some(Self::resolve(plugin, load_order, image_space)?);
-                }
-
-                if let Some(parent) = data.parent {
-                    data.parent = Some(Self::resolve(plugin, load_order, parent)?);
-                }
+                data.climate = Self::resolve_link(plugin, load_order, data.climate)?;
+                data.image_space = Self::resolve_link(plugin, load_order, data.image_space)?;
+                data.parent = Self::resolve_link(plugin, load_order, data.parent)?;
 
                 world.set_worldspace(form, data)?;
             }
@@ -254,9 +246,8 @@ impl Loader {
                     *region = Self::resolve(plugin, load_order, *region)?;
                 }
 
-                if let Some(image_space) = data.image_space {
-                    data.image_space = Some(Self::resolve(plugin, load_order, image_space)?);
-                }
+                data.climate = Self::resolve_link(plugin, load_order, data.climate)?;
+                data.image_space = Self::resolve_link(plugin, load_order, data.image_space)?;
 
                 let worldspace = group::worldspace(plugin.groups(), info.group)
                     .map(|label| Self::resolve(plugin, load_order, label))
@@ -447,6 +438,16 @@ impl Loader {
         }
 
         Ok(())
+    }
+
+    /// Resolves an optional file-local FormID link.
+    fn resolve_link(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        id: Option<FormId>,
+    ) -> Result<Option<FormId>> {
+        id.map(|id| Self::resolve(plugin, load_order, id))
+            .transpose()
     }
 
     /// Resolves a file-local FormID through the load order.
