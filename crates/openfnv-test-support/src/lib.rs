@@ -51,6 +51,22 @@ pub fn game_data_file(name: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// Asserts two floating-point values are equal within `tolerance`.
+pub fn assert_close(actual: f32, expected: f32, tolerance: f32) {
+    assert!(
+        (actual - expected).abs() < tolerance,
+        "{actual} != {expected} within {tolerance}"
+    );
+}
+
+/// Asserts corresponding components of two vectors are equal within
+/// `tolerance`.
+pub fn assert_close_vec(actual: [f32; 3], expected: [f32; 3], tolerance: f32) {
+    for (actual, expected) in actual.into_iter().zip(expected) {
+        assert_close(actual, expected, tolerance);
+    }
+}
+
 /// Writes `bytes` to a fresh temporary directory and returns both.
 #[must_use]
 pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {
