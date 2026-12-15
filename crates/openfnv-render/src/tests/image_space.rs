@@ -147,7 +147,7 @@ fn resolve(world: &World, cell: CellHandle, weather: &Weather, hour: f32) -> Ima
     ImageSpaceLook::resolve(world, cell, weather, None, 1.0, time_at(hour))
 }
 
-fn assert_near(actual: f32, expected: f32) {
+pub(super) fn assert_near(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < 1e-4, "{actual} != {expected}");
 }
 

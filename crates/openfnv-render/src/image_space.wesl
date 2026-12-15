@@ -18,6 +18,7 @@ struct ImageSpaceUniform {
     enables: vec4<f32>,
     bloom: vec4<f32>,
     hdr: vec4<f32>,
+    exposure: vec4<f32>,
 }
 
 @group(0) @binding(2) var<uniform> settings: ImageSpaceUniform;
@@ -155,8 +156,8 @@ fn screen_space_dither(frag_coord: vec2<f32>) -> vec3<f32> {
     return (dither - vec3<f32>(0.5)) / 255.0;
 }
 
-// ISHDRBLENDINSHADERCIN: scene and bloom under the target luminance, then the
-// cinematic grade and fade on stored values.
+// ISHDRBLENDINSHADERCIN: adapted exposure and bloom, then the cinematic grade
+// and fade on stored values.
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let sampled = textureSample(source, linear_sampler, in.uv);
@@ -164,13 +165,20 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     let bloom = textureSample(extra, linear_sampler, in.uv);
     let limit = settings.hdr.x;
-    let scale = 1.0 / max(bloom.a, limit);
+    let average = max(bloom.a, 1e-3);
 
     if settings.hdr.y > 0.5 {
-        c = c * limit * scale;
+        // Center adaptation on the target luminance: dark scenes gain up to
+        // the configured maximum, bright scenes darken toward the target.
+        let min_exposure = min(settings.exposure.x, settings.exposure.y);
+        let max_exposure = max(settings.exposure.x, settings.exposure.y);
+        let exposure = clamp(limit / average, min_exposure, max_exposure);
+        c = c * exposure;
+        c += max(bloom.rgb * (0.5 * exposure / limit), vec3<f32>(0.0));
+    } else {
+        let scale = 1.0 / max(average, limit);
+        c += max(bloom.rgb * 0.5 * scale, vec3<f32>(0.0));
     }
-
-    c += max(bloom.rgb * 0.5 * scale, vec3<f32>(0.0));
 
     let lum = dot(c, vec3<f32>(0.299, 0.587, 0.114));
 

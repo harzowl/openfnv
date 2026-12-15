@@ -20,6 +20,19 @@ const BLOOM_DOWNSAMPLE: u32 = 4;
 /// Largest blur radius the 15-tap shader supports.
 pub(crate) const MAX_BLUR_RADIUS: f32 = 7.0;
 
+/// Default largest HDR exposure multiplier applied to a dark view.
+pub(crate) const MAX_HDR_EXPOSURE: f32 = 2.0;
+
+/// Default smallest HDR exposure multiplier applied to a bright view.
+pub(crate) const MIN_HDR_EXPOSURE: f32 = 0.5;
+
+/// Maps the adapted average luminance to the HDR exposure multiplier.
+#[cfg(test)]
+#[must_use]
+pub(crate) fn hdr_exposure(average: f32, target_luminance: f32) -> f32 {
+    (target_luminance.max(1e-3) / average.max(1e-3)).clamp(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE)
+}
+
 /// Smallest clamped average luminance length.
 #[cfg(test)]
 pub(crate) const MIN_LUMINANCE_LENGTH: f32 = 0.01;
