@@ -1,6 +1,7 @@
 //! Render-state, transform and terrain tests.
 
 mod image_space;
+mod image_space_hdr;
 mod moons;
 mod precipitation;
 mod retail;
