@@ -295,6 +295,9 @@ fn resolves_goodsprings_weather_image_space_modifiers() {
         .map(|(handle, _)| handle)
         .expect("NVWastelandGS");
     let weather = world.weather_data(weather_form).expect("weather");
+    assert!(weather.precipitation_model.is_none());
+    assert_eq!(weather.image_space_parameters[0].first[0], 1.0);
+
     let names: Vec<_> = weather
         .image_space_modifiers
         .iter()

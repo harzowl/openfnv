@@ -172,6 +172,10 @@ impl Loader {
                     }
                 }
 
+                for sound in &mut data.sounds {
+                    sound.sound = Self::resolve(plugin, load_order, sound.sound)?;
+                }
+
                 world.set_weather(form, data)?;
             }
             RecordKind::Climate => {
