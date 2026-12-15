@@ -12,7 +12,7 @@ const DEFAULT_TEXT: &str = "><";
 const ACTIVATABLE_TEXT: &str = "[><]";
 
 /// Font size of the temporary crosshair in logical pixels.
-const CROSSHAIR_FONT_SIZE: f32 = 24.0;
+const CROSSHAIR_FONT_SIZE: f32 = 18.0;
 
 /// The crosshair text entity.
 #[derive(Component)]
