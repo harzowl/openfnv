@@ -227,21 +227,16 @@ fn update_weather(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
     settings: Res<crate::settings::RenderSettings>,
-    mut last_image_space_cell: Local<Option<openfnv_world::CellHandle>>,
+    mut adaptation: Local<crate::image_space_bloom::AdaptationState>,
     mut outputs: WeatherOutputs,
 ) {
     let Some(host) = host else {
         return;
     };
-    let cell = host.session.as_ref().map(|session| session.cell());
-    let adapt_seconds = if *last_image_space_cell != cell {
-        -1.0
-    } else {
-        crate::image_space_bloom::adaptation_time(time.delta_secs())
-    };
-    *last_image_space_cell = cell;
+    let has_session = host.session.is_some();
+    let adapt_seconds = adaptation.frame_seconds(has_session, time.delta_secs());
 
-    if host.session.is_none() {
+    if !has_session {
         return;
     }
 
