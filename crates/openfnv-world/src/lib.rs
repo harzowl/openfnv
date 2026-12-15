@@ -9,6 +9,7 @@
 mod cell;
 mod error;
 mod form;
+mod image_space;
 mod query;
 mod reference;
 mod region;
