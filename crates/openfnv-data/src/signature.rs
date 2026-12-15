@@ -29,8 +29,11 @@ pub enum RecordKind {
     /// `GMST`; engine defaults and named game settings.
     GameSetting,
 
-    /// `IMAD`; full-screen tint and fade colour keys attached to weather slots.
+    /// `IMAD`; full-screen colour parameters attached to weather slots.
     ImageSpaceModifier,
+
+    /// `IMGS`; the base cinematic image-space parameters for a cell or worldspace.
+    ImageSpace,
 
     /// `WRLD`; the space that exterior cells belong to.
     Worldspace,
@@ -68,6 +71,7 @@ impl RecordKind {
             GLOB => Some(Self::Global),
             GMST => Some(Self::GameSetting),
             IMAD => Some(Self::ImageSpaceModifier),
+            IMGS => Some(Self::ImageSpace),
             WRLD => Some(Self::Worldspace),
             CELL => Some(Self::Cell),
             REFR => Some(Self::Reference),
@@ -91,6 +95,7 @@ impl RecordKind {
             Self::Global => Some(GLOB),
             Self::GameSetting => Some(GMST),
             Self::ImageSpaceModifier => Some(IMAD),
+            Self::ImageSpace => Some(IMGS),
             Self::Worldspace => Some(WRLD),
             Self::Cell => Some(CELL),
             Self::Reference => Some(REFR),
@@ -135,6 +140,9 @@ const GMST: Signature = Signature::new(*b"GMST");
 /// The image-space modifier record signature.
 const IMAD: Signature = Signature::new(*b"IMAD");
 
+/// The image-space record signature.
+const IMGS: Signature = Signature::new(*b"IMGS");
+
 /// Signature used to match `CELL` records.
 const CELL: Signature = Signature::new(*b"CELL");
 
@@ -159,7 +167,7 @@ pub(crate) const FULL: Signature = Signature::new(*b"FULL");
 /// The record-specific data subrecord.
 pub(crate) const DATA: Signature = Signature::new(*b"DATA");
 
-/// The region parent-worldspace subrecord.
+/// The region or worldspace parent-worldspace subrecord.
 pub(crate) const WNAM: Signature = Signature::new(*b"WNAM");
 
 /// A region polygon header carrying the edge falloff.
@@ -185,6 +193,12 @@ pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
 
 /// The exterior cell region list.
 pub(crate) const XCLR: Signature = Signature::new(*b"XCLR");
+
+/// The cell image-space form link.
+pub(crate) const XCIM: Signature = Signature::new(*b"XCIM");
+
+/// The worldspace image-space form link.
+pub(crate) const INAM: Signature = Signature::new(*b"INAM");
 
 /// The reference base-form subrecord.
 pub(crate) const NAME: Signature = Signature::new(*b"NAME");

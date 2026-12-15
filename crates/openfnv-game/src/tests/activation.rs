@@ -2,7 +2,7 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, GameSetting, Named, RecordKind, Reference as ReferenceData, Rotation, Static,
+    Cell as CellData, GameSetting, RecordKind, Reference as ReferenceData, Rotation, Static,
     Teleport, Transform, Vector3,
 };
 use openfnv_physics::PhysicsWorld;
@@ -60,16 +60,7 @@ fn door_world() -> (World, FormId, FormId) {
         .add_form(FormId::from_raw(0x902), RecordKind::Cell, 0)
         .expect("inside form");
     let inside = world
-        .add_cell(
-            inside_form,
-            CellData {
-                named: Named::default(),
-                grid: None,
-                lighting: None,
-                regions: Vec::new(),
-            },
-            None,
-        )
+        .add_cell(inside_form, CellData::default(), None)
         .expect("inside cell");
     let base = world
         .add_form(FormId::from_raw(0x802), RecordKind::Static, 0)

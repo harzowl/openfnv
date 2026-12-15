@@ -11,8 +11,7 @@ use std::f32::consts::{PI, TAU};
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, CellGrid, Landscape, Named, RecordKind, Rotation, Transform, Vector3,
-    Worldspace,
+    Cell as CellData, CellGrid, Landscape, RecordKind, Rotation, Transform, Vector3, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
@@ -37,10 +36,8 @@ fn world() -> (World, FormId) {
         .add_cell(
             form,
             CellData {
-                named: Named::default(),
                 grid: Some(CellGrid { x: 0, y: 0 }),
-                lighting: None,
-                regions: Vec::new(),
+                ..CellData::default()
             },
             None,
         )
@@ -66,10 +63,8 @@ fn add_landscape_cell(
         .add_cell(
             form,
             CellData {
-                named: Named::default(),
                 grid: Some(grid),
-                lighting: None,
-                regions: Vec::new(),
+                ..CellData::default()
             },
             worldspace,
         )
@@ -87,13 +82,7 @@ fn streaming_world() -> (World, FormId, FormId) {
         .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
         .expect("worldspace form");
     world
-        .set_worldspace(
-            space_form,
-            Worldspace {
-                named: Named::default(),
-                climate: None,
-            },
-        )
+        .set_worldspace(space_form, Worldspace::default())
         .expect("worldspace");
 
     for (raw, x) in [(0x900, -18), (0x901, -17)] {

@@ -1,7 +1,7 @@
 //! Session weather transition and override integration.
 
 use openfnv_core::FormId;
-use openfnv_data::{CellGrid, Climate, ClimateWeather, Named, RecordKind, Weather, Worldspace};
+use openfnv_data::{CellGrid, Climate, ClimateWeather, RecordKind, Weather, Worldspace};
 use openfnv_world::World;
 
 use super::add_landscape_cell;
@@ -54,8 +54,8 @@ fn weather_world() -> (World, FormId) {
         .set_worldspace(
             space,
             Worldspace {
-                named: Named::default(),
                 climate: Some(climate_id),
+                ..Worldspace::default()
             },
         )
         .expect("worldspace");

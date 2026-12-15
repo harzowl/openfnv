@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, EnableParent, Named, RecordKind, Reference as ReferenceData, Rotation,
-    Transform, Vector3,
+    Cell as CellData, EnableParent, RecordKind, Reference as ReferenceData, Rotation, Transform,
+    Vector3,
 };
 
 use crate::{CellHandle, FormHandle, World};
@@ -141,16 +141,7 @@ fn filters_persistent_references_by_position_and_state() {
     let (mut world, space, stat, cell) = exterior();
     let persistent_form = add(&mut world, 0x901, RecordKind::Cell);
     let persistent = world
-        .add_cell(
-            persistent_form,
-            CellData {
-                named: Named::default(),
-                grid: None,
-                lighting: None,
-                regions: Vec::new(),
-            },
-            Some(space),
-        )
+        .add_cell(persistent_form, CellData::default(), Some(space))
         .expect("persistent cell");
     let cell_ref = place(
         &mut world,

@@ -6,7 +6,9 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{CNAM, DATA, EDID, FULL, MODL, ONAM, XCLC, XCLL, XCLR};
+use crate::signature::{
+    CNAM, DATA, EDID, FULL, INAM, MODL, ONAM, PNAM, WNAM, XCIM, XCLC, XCLL, XCLR,
+};
 use crate::transform::{Transform, Vector3};
 use crate::weather::WeatherColor;
 
@@ -80,7 +82,12 @@ fn decode_named<'a>(
     Ok(named)
 }
 
-/// A `WRLD` record: shared naming fields and a climate link.
+/// Reads a four-byte form link subrecord.
+fn link(signature: Signature, data: &[u8]) -> Result<FormId> {
+    Ok(FormId::from_raw(u32_value(signature, data)?))
+}
+
+/// A `WRLD` record: shared naming fields and its links.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Worldspace {
     /// Shared editor ID, name and flags.
@@ -88,21 +95,47 @@ pub struct Worldspace {
 
     /// Climate from `CNAM`.
     pub climate: Option<FormId>,
+
+    /// Base image space from `INAM`.
+    pub image_space: Option<FormId>,
+
+    /// Parent worldspace from `WNAM`.
+    pub parent: Option<FormId>,
+
+    /// Parent inheritance flags from `PNAM`, defaulting to all bits when a
+    /// parent is named.
+    pub parent_use_flags: u16,
 }
 
 impl Worldspace {
     /// Decodes a `WRLD` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut climate = None;
-        let named = decode_named(fields, |signature, data| {
-            if signature == CNAM {
-                climate = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
+        let mut worldspace = Self::default();
+        let mut parent_flags = None;
+
+        for (signature, data) in fields {
+            if worldspace.named.apply(signature, data)? {
+                continue;
             }
 
-            Ok(())
-        })?;
+            match signature {
+                CNAM => worldspace.climate = Some(link(signature, data)?),
+                INAM => worldspace.image_space = Some(link(signature, data)?),
+                WNAM => worldspace.parent = Some(link(signature, data)?),
+                PNAM if data.len() >= 2 => {
+                    parent_flags = Some(u16::from_le_bytes([data[0], data[1]]));
+                }
+                _ => {}
+            }
+        }
 
-        Ok(Self { named, climate })
+        worldspace.parent_use_flags = parent_flags.unwrap_or(if worldspace.parent.is_some() {
+            u16::MAX
+        } else {
+            0
+        });
+
+        Ok(worldspace)
     }
 }
 
@@ -130,6 +163,9 @@ pub struct Cell {
 
     /// Region forms from `XCLR`, in file order.
     pub regions: Vec<FormId>,
+
+    /// Cell image space from `XCIM`.
+    pub image_space: Option<FormId>,
 }
 
 /// Interior cell lighting from `XCLL`.
@@ -172,6 +208,7 @@ impl Cell {
         let mut grid = None;
         let mut lighting = None;
         let mut regions = Vec::new();
+        let mut image_space = None;
         let named = decode_named(fields, |signature, data| {
             if signature == XCLL {
                 lighting = Some(cell_lighting(signature, data)?);
@@ -188,6 +225,10 @@ impl Cell {
                 }
             }
 
+            if signature == XCIM {
+                image_space = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
+            }
+
             Ok(())
         })?;
 
@@ -196,6 +237,7 @@ impl Cell {
             grid,
             lighting,
             regions,
+            image_space,
         })
     }
 }

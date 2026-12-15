@@ -345,6 +345,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
     assert!(reference.scale > 0.0);
 }
 
+mod image_space;
 mod landscape;
 mod rotation;
 mod textures;
@@ -443,4 +444,32 @@ fn classifies_doors_separately() {
         RecordKind::from_signature(sig(b"DOOR")),
         Some(RecordKind::Door)
     );
+}
+
+#[test]
+fn decodes_worldspace_image_space_parent_and_flags() {
+    let image_space = 0x0008_809du32.to_le_bytes();
+    let parent = 0x000d_a726u32.to_le_bytes();
+    let parent_flags = 0x0020u16.to_le_bytes();
+    let world = Worldspace::decode(fields([
+        (b"INAM", &image_space),
+        (b"WNAM", &parent),
+        (b"PNAM", &parent_flags),
+    ]))
+    .expect("worldspace");
+
+    assert_eq!(world.image_space, Some(FormId::from_raw(0x0008_809d)));
+    assert_eq!(world.parent, Some(FormId::from_raw(0x000d_a726)));
+    assert_eq!(world.parent_use_flags, 0x20);
+
+    let default_flags = Worldspace::decode(fields([(b"WNAM", &parent)])).expect("worldspace");
+    assert_eq!(default_flags.parent_use_flags, u16::MAX);
+}
+
+#[test]
+fn decodes_a_cell_image_space() {
+    let image_space = 0x0008_809du32.to_le_bytes();
+    let cell = Cell::decode(fields([(b"XCIM", &image_space)])).expect("cell");
+
+    assert_eq!(cell.image_space, Some(FormId::from_raw(0x0008_809d)));
 }

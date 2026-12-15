@@ -24,7 +24,9 @@ mod weather;
 mod tests;
 
 pub use error::{DataError, Result};
-pub use image_space::{ImageSpaceColorKey, ImageSpaceModifier};
+pub use image_space::{
+    ImageSpace, ImageSpaceColorKey, ImageSpaceFloatKey, ImageSpaceModifier, ImageSpaceParameterData,
+};
 pub use landscape::{
     AlphaLayer, BaseLayer, CELL_SIZE, ColorGrid, GRID_SIDE, HeightGrid, Landscape, LandscapeFlags,
     NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,

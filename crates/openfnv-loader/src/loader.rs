@@ -291,6 +291,7 @@ impl Loader {
                 world.set_texture_set(form, data)?;
             }
             RecordKind::Reference => {}
+            RecordKind::ImageSpace => {}
             RecordKind::Other => {}
         }
 

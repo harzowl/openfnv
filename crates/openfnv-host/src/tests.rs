@@ -35,8 +35,7 @@ fn flat_cell() -> (World, FormId) {
                     flags: 0,
                 },
                 grid: Some(CellGrid { x: 3, y: 4 }),
-                lighting: None,
-                regions: Vec::new(),
+                ..CellData::default()
             },
             None,
         )
