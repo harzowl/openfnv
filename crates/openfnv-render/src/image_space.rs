@@ -21,10 +21,49 @@ pub(crate) struct ImageSpaceLook {
     /// Brightness multiplier.
     pub brightness: f32,
 
+    /// Eye adaptation speed exponent used by the bloom luminance average.
+    pub eye_adapt_speed: f32,
+
+    /// Bloom bright-pass blur radius in texels.
+    pub blur_radius: f32,
+
+    /// Multiplier on lit self-lit surfaces.
+    pub emissive_multiplier: f32,
+
+    /// Target luminance limit used by the final HDR combine.
+    pub target_luminance: f32,
+
+    /// Upper clamp on the adapted average luminance.
+    pub upper_luminance_clamp: f32,
+
+    /// Bright-pass source scale.
+    pub bright_scale: f32,
+
+    /// Bright-pass source clamp.
+    pub bright_clamp: f32,
+
+    /// Effective sky-shader brightness after weather modifiers.
+    pub sky_brightness: f32,
+
+    /// Lower luminance ramp bound.
+    pub luminance_ramp_min: f32,
+
+    /// Upper luminance ramp bound.
+    pub luminance_ramp_max: f32,
+
+    /// Sunlight multiplier used by outdoor lit shaders.
+    pub sunlight_dimmer: f32,
+
+    /// Grass multiplier used by outdoor grass shaders.
+    pub grass_dimmer: f32,
+
+    /// Tree multiplier used by outdoor foliage shaders.
+    pub tree_dimmer: f32,
+
     /// Tint colour in RGBA: RGB is the display-space tint and alpha its strength.
     pub tint: [f32; 4],
 
-    /// Fade colour in RGBA: RGB replaces the image and alpha is its strength.
+    /// Fade colour in RGBA: RGB replaces the image and alpha its strength.
     pub fade: [f32; 4],
 
     /// Shader enable bits from the base `IMGS` parameters.
@@ -38,6 +77,19 @@ impl Default for ImageSpaceLook {
             contrast_pivot: 0.5,
             contrast: 1.0,
             brightness: 1.0,
+            eye_adapt_speed: 0.5,
+            blur_radius: 7.0,
+            emissive_multiplier: 1.0,
+            target_luminance: 1.0,
+            upper_luminance_clamp: 1.0,
+            bright_scale: 2.25,
+            bright_clamp: 0.225,
+            sky_brightness: 1.0,
+            luminance_ramp_min: 0.0,
+            luminance_ramp_max: 0.0,
+            sunlight_dimmer: 1.5,
+            grass_dimmer: 1.5,
+            tree_dimmer: 1.0,
             tint: [1.0, 1.0, 1.0, 0.0],
             fade: [1.0, 1.0, 1.0, 0.0],
             shader_constants: 0,
@@ -239,11 +291,26 @@ impl ImageSpaceLook {
         tint: [f32; 4],
         fade: [f32; 4],
     ) -> Self {
+        let first = parameters.first;
+
         Self {
             saturation: parameters.color_and_alpha[0],
             contrast_pivot: parameters.color_and_alpha[1],
             contrast: parameters.color_and_alpha[2],
             brightness: parameters.color_and_alpha[3],
+            eye_adapt_speed: first[0],
+            blur_radius: first[1],
+            emissive_multiplier: first[3],
+            target_luminance: first[4],
+            upper_luminance_clamp: first[5],
+            bright_scale: first[6],
+            bright_clamp: first[7],
+            sky_brightness: first[8],
+            luminance_ramp_min: first[9],
+            luminance_ramp_max: first[10],
+            sunlight_dimmer: first[11],
+            grass_dimmer: first[12],
+            tree_dimmer: first[13],
             tint,
             fade,
             shader_constants: parameters.shader_constants,
