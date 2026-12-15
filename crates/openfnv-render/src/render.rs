@@ -17,6 +17,10 @@ use crate::celestial::update_sun_billboards;
 use crate::color::retail_color;
 use crate::exterior_fog::FogValues;
 use crate::image_space_post::{ImageSpacePostPlugin, ImageSpaceUniform};
+use crate::precipitation::{
+    PrecipitationState, WeatherRoot, spawn_weather_root, update_precipitation,
+};
+use crate::precipitation_material::PrecipitationMaterialPlugin;
 use crate::scene_assets::to_bevy;
 use crate::sky::{Sky, SkyLook};
 use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
@@ -67,6 +71,7 @@ pub struct OpenFnvRenderPlugin;
 impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
+            .init_resource::<PrecipitationState>()
             .init_resource::<crate::stars::StarsState>()
             .init_resource::<crate::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
@@ -75,15 +80,26 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_plugins(crate::world_material::WorldMaterialPlugin)
             .add_plugins(crate::sky_billboard::SkyBillboardPlugin)
             .add_plugins(crate::sky_cloud::SkyCloudPlugin)
+            .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene_stream::SceneStreamPlugin)
-            .add_systems(Startup, (spawn_camera, spawn_light, spawn_sky_dome))
+            .add_systems(
+                Startup,
+                (
+                    spawn_camera,
+                    spawn_light,
+                    spawn_sky_dome,
+                    spawn_weather_root,
+                ),
+            )
             .add_systems(
                 PostUpdate,
                 (
                     update_camera,
+                    update_weather_root,
                     update_weather,
                     update_sky_dome,
+                    update_precipitation,
                     crate::stars::update_stars,
                     crate::moons_render::update_moons,
                     update_sun_billboards,
@@ -146,11 +162,7 @@ fn update_camera(
         return;
     };
 
-    let eye = [
-        pose.transform.position.x,
-        pose.transform.position.y,
-        pose.transform.position.z + pose.eye_height,
-    ];
+    let eye = eye_position(&pose);
     let look = look_target(eye, pose.transform.rotation);
     let eye = to_bevy(eye);
     let look = to_bevy(look);
@@ -161,6 +173,33 @@ fn update_camera(
     if let Ok(mut dome) = dome.single_mut() {
         dome.translation = eye.into();
     }
+}
+
+/// Places the camera-relative weather root at the camera eye.
+fn update_weather_root(
+    host: Option<Res<SessionHost>>,
+    mut weather: Query<&mut Transform, With<WeatherRoot>>,
+) {
+    let Some(host) = host else {
+        return;
+    };
+    let Some(pose) = host.pose() else {
+        return;
+    };
+    let eye = to_bevy(eye_position(&pose));
+
+    if let Ok(mut weather) = weather.single_mut() {
+        weather.translation = eye.into();
+    }
+}
+
+/// Returns the game-space camera eye for a session pose.
+fn eye_position(pose: &openfnv_game::Pose) -> [f32; 3] {
+    [
+        pose.transform.position.x,
+        pose.transform.position.y,
+        pose.transform.position.z + pose.eye_height,
+    ]
 }
 
 /// Bevy targets updated from the active cell's weather.

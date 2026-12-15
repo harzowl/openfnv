@@ -1,0 +1,108 @@
+//! Particle template geometry: generated billboard quads or a mesh copy.
+
+use openfnv_formats_nif::{PrecipitationMesh, PrecipitationTemplate};
+
+/// Maximum quad count so four vertices per quad fit in sixteen-bit indices.
+const QUAD_COUNT_CAP: u16 = 0x3fff;
+
+/// Maximum vertex count in one generated precipitation shape.
+const MAX_VERTICES: u32 = 0xffff;
+
+/// Quad template corner signs.
+const QUAD_CORNERS: [[f32; 3]; 4] = [
+    [-1.0, 0.0, -1.0],
+    [1.0, 0.0, -1.0],
+    [1.0, 0.0, 1.0],
+    [-1.0, 0.0, 1.0],
+];
+
+/// Quad template texture coordinates.
+const QUAD_UVS: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+
+/// Quad template triangle indices.
+const QUAD_INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
+
+/// Template geometry repeated for every particle.
+pub(super) struct Template {
+    /// Template vertex positions in local template space.
+    pub(super) positions: Vec<[f32; 3]>,
+
+    /// Template vertex texture coordinates.
+    pub(super) uvs: Vec<[f32; 2]>,
+
+    /// Flat triangle indices repeated for each particle.
+    pub(super) indices: Vec<u32>,
+
+    /// Maximum particle count before the vertex-count cap.
+    pub(super) count_cap: u16,
+}
+
+/// Builds the template positions, UVs, indices and particle count cap.
+pub(super) fn build_template(
+    template: &PrecipitationTemplate,
+    initial_radius: f32,
+) -> Option<Template> {
+    match template {
+        PrecipitationTemplate::Quad => Some(Template {
+            positions: QUAD_CORNERS
+                .iter()
+                .map(|corner| {
+                    [
+                        corner[0] * initial_radius,
+                        corner[1] * initial_radius,
+                        corner[2] * initial_radius,
+                    ]
+                })
+                .collect(),
+            uvs: QUAD_UVS.to_vec(),
+            indices: QUAD_INDICES.to_vec(),
+            count_cap: QUAD_COUNT_CAP,
+        }),
+        PrecipitationTemplate::Mesh { geometry } => mesh_template(geometry),
+    }
+}
+
+/// Builds a mesh-particle template with the vertex-count cap.
+fn mesh_template(geometry: &PrecipitationMesh) -> Option<Template> {
+    let vertices = geometry.positions.len();
+
+    if vertices == 0 || geometry.indices.is_empty() {
+        return None;
+    }
+
+    let cap = MAX_VERTICES / vertices as u32;
+
+    if cap == 0 {
+        return None;
+    }
+
+    let uvs = geometry
+        .positions
+        .iter()
+        .enumerate()
+        .map(|(index, _)| geometry.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
+        .collect();
+
+    Some(Template {
+        positions: geometry.positions.clone(),
+        uvs,
+        indices: geometry.indices.clone(),
+        count_cap: cap.min(u32::from(u16::MAX)) as u16,
+    })
+}
+
+/// Builds repeated flat triangle indices for all particles.
+pub(super) fn repeat_indices(template: &Template, count: u16) -> Vec<u32> {
+    let verts = template.positions.len() as u32;
+    let mut indices = Vec::with_capacity(template.indices.len() * usize::from(count));
+
+    for particle in 0..u32::from(count) {
+        let base = particle * verts;
+
+        for index in &template.indices {
+            indices.push(index + base);
+        }
+    }
+
+    indices
+}
