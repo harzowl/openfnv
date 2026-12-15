@@ -108,9 +108,11 @@ impl World {
 
     /// Iterates regions with their handles in arena order.
     pub(crate) fn regions(&self) -> impl Iterator<Item = (FormHandle, &Region)> {
-        self.regions
-            .iter()
-            .map(|(handle, region)| (*handle, region))
+        self.forms.iter().filter_map(|(handle, form)| {
+            (form.kind() == RecordKind::Region)
+                .then(|| self.region_data(handle).map(|region| (handle, region)))
+                .flatten()
+        })
     }
 
     /// Returns the first climate weather with a positive weight.
@@ -145,7 +147,38 @@ impl World {
         x: f32,
         y: f32,
     ) -> Option<FormHandle> {
-        if let Some((region, _)) = self.region_at_handle(worldspace, x, y)
+        let region = self
+            .region_at_handle(worldspace, x, y)
+            .map(|(handle, _)| handle);
+
+        self.weather_form_for_region(region, climate)
+    }
+
+    /// Returns the weather form for a position, using the cell's `XCLR`
+    /// region list to select the weather region.
+    #[must_use]
+    pub fn weather_form_at_cell(
+        &self,
+        cell: crate::CellHandle,
+        climate: FormHandle,
+        worldspace: FormHandle,
+        x: f32,
+        y: f32,
+    ) -> Option<FormHandle> {
+        let region = self
+            .cell_region_at_handle(cell, worldspace, x, y)
+            .map(|(handle, _)| handle);
+
+        self.weather_form_for_region(region, climate)
+    }
+
+    /// Returns the weather for a selected region, falling back to the climate.
+    fn weather_form_for_region(
+        &self,
+        region: Option<FormHandle>,
+        climate: FormHandle,
+    ) -> Option<FormHandle> {
+        if let Some(region) = region
             && let Some(region_data) = self.region_data(region)
             && let Some(weather) = self.weighted_weather(&region_data.weathers, 0)
         {
@@ -170,6 +203,22 @@ impl World {
         y: f32,
     ) -> Option<&Weather> {
         let handle = self.weather_form_at(climate, worldspace, x, y)?;
+
+        self.weather_data(handle)
+    }
+
+    /// Returns the weather for a cell position, selecting among the cell's
+    /// `XCLR` regions.
+    #[must_use]
+    pub fn weather_at_cell(
+        &self,
+        cell: crate::CellHandle,
+        climate: FormHandle,
+        worldspace: FormHandle,
+        x: f32,
+        y: f32,
+    ) -> Option<&Weather> {
+        let handle = self.weather_form_at_cell(cell, climate, worldspace, x, y)?;
 
         self.weather_data(handle)
     }

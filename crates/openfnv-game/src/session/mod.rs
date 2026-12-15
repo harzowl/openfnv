@@ -167,6 +167,7 @@ impl Session {
             weather.update(
                 &world,
                 climate,
+                Some(cell),
                 Some(space),
                 Some([spawn.transform.position.x, spawn.transform.position.y]),
                 DEFAULT_GAME_HOUR,

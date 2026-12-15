@@ -1,6 +1,6 @@
 //! Cells and their ordered reference lists.
 
-use openfnv_core::Handle;
+use openfnv_core::{FormId, Handle};
 use openfnv_data::{Cell as CellData, CellGrid, CellLighting, Landscape, Transform};
 
 use crate::form::FormHandle;
@@ -82,6 +82,12 @@ impl Cell {
     #[must_use]
     pub const fn grid(&self) -> Option<CellGrid> {
         self.data.grid
+    }
+
+    /// Returns the cell's `XCLR` region forms in file order.
+    #[must_use]
+    pub fn regions(&self) -> &[FormId] {
+        &self.data.regions
     }
 
     /// Returns the references in load order.

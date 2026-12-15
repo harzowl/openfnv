@@ -4,7 +4,7 @@ use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Wea
 
 use crate::{FormHandle, WeatherState, World};
 
-use super::{add, id};
+use super::{add, cell_value, id};
 
 #[test]
 fn selects_the_first_weather_with_positive_weight() {
@@ -254,7 +254,7 @@ fn weather_state_keeps_previous_weather_until_transition_finishes() {
     let (mut world, climate, clear, storm) = state_world();
     let mut state = WeatherState::with_seed(1);
 
-    state.update(&world, climate, None, None, 10.0);
+    state.update(&world, climate, None, None, None, 10.0);
     assert_eq!(
         state.frame(),
         crate::WeatherFrame {
@@ -273,7 +273,7 @@ fn weather_state_keeps_previous_weather_until_transition_finishes() {
     let mut list = climate_form;
     list.weathers[0].weather = id(0x822);
     world.set_climate(climate, list).expect("climate");
-    state.update(&world, climate, None, None, 11.0);
+    state.update(&world, climate, None, None, None, 11.0);
     assert_eq!(
         state.frame(),
         crate::WeatherFrame {
@@ -287,11 +287,11 @@ fn weather_state_keeps_previous_weather_until_transition_finishes() {
     // Storm's spread byte 128 yields 0.01 + 128/255 * 0.24 hours.
 
     let duration = 0.01 + 128.0 / 255.0 * 0.24;
-    state.update(&world, climate, None, None, 11.0 + duration * 0.5);
+    state.update(&world, climate, None, None, None, 11.0 + duration * 0.5);
     assert_eq!(state.frame().previous, Some(clear));
     assert!((state.frame().percent - 0.5).abs() < 1e-4);
 
-    state.update(&world, climate, None, None, 11.0 + duration + 0.01);
+    state.update(&world, climate, None, None, None, 11.0 + duration + 0.01);
     assert_eq!(
         state.frame(),
         crate::WeatherFrame {
@@ -303,30 +303,63 @@ fn weather_state_keeps_previous_weather_until_transition_finishes() {
     );
 }
 
+fn current_weather_name<'a>(world: &'a World, state: &WeatherState) -> Option<&'a str> {
+    state
+        .frame()
+        .current
+        .and_then(|form| world.weather_data(form))
+        .and_then(|weather| weather.editor_id.as_deref())
+}
+
 #[test]
 fn weather_state_prefers_region_and_forced_weather() {
     let (world, space, climate) = region_weather_world();
-
     let mut state = WeatherState::with_seed(7);
 
-    state.update(&world, climate, Some(space), Some([5.0, 5.0]), 10.0);
+    state.update(&world, climate, None, Some(space), Some([5.0, 5.0]), 10.0);
 
-    let region_name = state
-        .frame()
-        .current
-        .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref());
-    assert_eq!(region_name, Some("Region"));
+    assert_eq!(current_weather_name(&world, &state), Some("Region"));
 
     let forced = world.form(id(0x801)).expect("forced form");
     state.force_weather(&world, forced, true, 10.5);
-    state.update(&world, climate, Some(space), Some([5.0, 5.0]), 10.5);
+    state.update(&world, climate, None, Some(space), Some([5.0, 5.0]), 10.5);
 
-    let forced_name = state
-        .frame()
-        .current
-        .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref());
-    assert_eq!(forced_name, Some("Climate"));
+    assert_eq!(current_weather_name(&world, &state), Some("Climate"));
     assert_eq!(state.override_weather(), Some(forced));
+}
+
+#[test]
+fn weather_state_uses_the_cells_region_list() {
+    let (mut world, space, climate) = region_weather_world();
+    let listed = world.form(id(0x803)).expect("listed region form");
+    let mut unlisted_data = world.region_data(listed).expect("listed region").clone();
+    unlisted_data.editor_id = Some("Unlisted".to_string());
+    unlisted_data.weather_override = true;
+    unlisted_data.weather_priority = 100;
+
+    let unlisted = add(&mut world, 0x804, RecordKind::Region);
+
+    world
+        .set_region(unlisted, unlisted_data)
+        .expect("unlisted region");
+
+    let mut cell_data = cell_value(0, 0);
+    cell_data.regions = vec![id(0x803)];
+
+    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
+    let cell = world
+        .add_cell(cell_form, cell_data, Some(space))
+        .expect("cell");
+
+    let mut state = WeatherState::with_seed(7);
+    state.update(
+        &world,
+        climate,
+        Some(cell),
+        Some(space),
+        Some([5.0, 5.0]),
+        10.0,
+    );
+
+    assert_eq!(current_weather_name(&world, &state), Some("Region"));
 }
