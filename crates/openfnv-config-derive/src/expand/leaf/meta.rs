@@ -60,6 +60,11 @@ pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
     let long = option_lit(leaf.long.as_deref(), leaf.ident.span());
     let env = option_lit(leaf.env.as_deref(), leaf.ident.span());
     let ini_field = option_lit(leaf.ini_field.as_deref(), leaf.ident.span());
+    let conflicts = leaf
+        .conflicts
+        .iter()
+        .map(|name| LitStr::new(name, leaf.ident.span()))
+        .collect::<Vec<_>>();
     let default = option_lit(leaf.default_text.as_deref(), leaf.ident.span());
     let short = short_value(leaf.short);
     let required = leaf.required;
@@ -82,6 +87,7 @@ pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
         short: #short,
         env: #env,
         ini_field: #ini_field,
+        conflicts: &[#(#conflicts),*],
         docs: #docs,
         required: #required,
         default: #default,

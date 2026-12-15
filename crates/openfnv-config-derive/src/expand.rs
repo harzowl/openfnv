@@ -52,7 +52,7 @@ pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
         .filter(|part| !part.file.is_empty())
         .map(|part| &part.file);
     let cli = add_args(&parts);
-    let resolve = resolve(&parts, &file_name);
+    let resolve = resolve(&schema, &parts, &file_name);
     let collect = collect_targets(&parts);
     let collect_fields = collect_const_fields(&parts);
     let meta = field_meta(&parts);
@@ -174,9 +174,10 @@ fn add_args(parts: &[FieldPart]) -> TokenStream {
 }
 
 /// Builds `resolve`, which merges the sources into `Self`.
-fn resolve(parts: &[FieldPart], file_name: &Ident) -> TokenStream {
+fn resolve(schema: &Schema, parts: &[FieldPart], file_name: &Ident) -> TokenStream {
     let body = parts.iter().map(|part| &part.resolve);
     let values = parts.iter().map(|part| &part.value);
+    let checks = conflict_checks(schema);
 
     quote! {
         pub(crate) fn resolve(
@@ -185,9 +186,53 @@ fn resolve(parts: &[FieldPart], file_name: &Ident) -> TokenStream {
             path: &str,
         ) -> Result<Self, ::openfnv_config::ConfigError> {
             #(#body)*
+            #(#checks)*
             Ok(Self { #(#values),* })
         }
     }
+}
+
+/// Builds one runtime check for each conflicting sibling pair.
+fn conflict_checks(schema: &Schema) -> Vec<TokenStream> {
+    let mut checks = Vec::new();
+
+    for (index, field) in schema.fields.iter().enumerate() {
+        for target in &field.conflicts {
+            if let Some(check) = conflict_check(schema, index, target) {
+                checks.push(check);
+            }
+        }
+    }
+
+    checks
+}
+
+/// Builds the runtime check for one conflicting pair when it is first seen.
+fn conflict_check(schema: &Schema, index: usize, target: &str) -> Option<TokenStream> {
+    let other = schema
+        .fields
+        .iter()
+        .position(|candidate| candidate.ident == target)?;
+
+    if other <= index {
+        return None;
+    }
+
+    let field = &schema.fields[index];
+    let peer = &schema.fields[other];
+    let left = &field.ident;
+    let right = &peer.ident;
+    let left_key = LitStr::new(&field.ident.to_string(), field.ident.span());
+    let right_key = LitStr::new(&peer.ident.to_string(), field.ident.span());
+
+    Some(quote! {
+        if #left && #right {
+            return Err(::openfnv_config::ConfigError::Conflict {
+                left: format!("{path}{}", #left_key),
+                right: format!("{path}{}", #right_key),
+            });
+        }
+    })
 }
 
 /// Builds `FIELDS` from leaf metadata; sections publish their own.

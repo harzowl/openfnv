@@ -85,6 +85,16 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
         let _ = writeln!(out, "- Default: {default}");
     }
 
+    if !field.conflicts.is_empty() {
+        let names = field
+            .conflicts
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = writeln!(out, "- Conflicts: {names}");
+    }
+
     render_in_game_meta(out, field);
 
     let _ = writeln!(out);

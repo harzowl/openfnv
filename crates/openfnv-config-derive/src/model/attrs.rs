@@ -3,7 +3,7 @@
 use syn::meta::ParseNestedMeta;
 use syn::{Attribute, Expr, ExprLit, Ident, Lit, LitStr, Meta, Token};
 
-use super::{DefaultValue, InGameAttr, UiFormat, UiKind};
+use super::{DefaultValue, InGameAttr, Schema, UiFormat, UiKind};
 
 /// Field attributes as parsed, before they become a `FieldKind`.
 #[derive(Default)]
@@ -42,6 +42,9 @@ pub(crate) struct FieldConfig {
     /// Original game setting name for generated documentation.
     pub(crate) ini_field: Option<String>,
 
+    /// Other boolean field keys that cannot be enabled together with this one.
+    pub(crate) conflicts: Vec<String>,
+
     /// In-game page link on a section or placement override on a leaf.
     pub(crate) in_game: Option<InGameAttr>,
 
@@ -61,13 +64,38 @@ pub(crate) struct FieldConfig {
     pub(crate) step: Option<f32>,
 }
 
+/// Parses one root `#[config(...)]` attribute.
+pub(crate) fn parse_root_attr(meta: &ParseNestedMeta<'_>, schema: &mut Schema) -> syn::Result<()> {
+    if meta.path.is_ident("prefix") {
+        schema.prefix = Some(root_value(meta)?);
+        return Ok(());
+    }
+
+    if meta.path.is_ident("file") {
+        schema.file = Some(root_value(meta)?);
+        return Ok(());
+    }
+
+    if meta.path.is_ident("title") {
+        schema.title = Some(root_value(meta)?);
+        return Ok(());
+    }
+
+    Err(meta.error("expected prefix, file or title"))
+}
+
+/// Reads the string literal of `prefix`, `file` or `title`.
+fn root_value(meta: &ParseNestedMeta<'_>) -> syn::Result<String> {
+    Ok(meta.value()?.parse::<LitStr>()?.value())
+}
+
 /// Dispatches one `#[config(...)]` entry and rejects unknown names.
 pub(crate) fn parse_field_attr(
     meta: &ParseNestedMeta<'_>,
     config: &mut FieldConfig,
     ident: &Ident,
 ) -> syn::Result<()> {
-    if parse_flag(meta, config)? || parse_value(meta, config)? {
+    if parse_flag(meta, config)? || parse_value(meta, config)? || parse_conflict(meta, config)? {
         return Ok(());
     }
 
@@ -153,6 +181,50 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
     }
 
     Ok(true)
+}
+
+/// Parses `conflict` into the field's conflict list; returns whether it matched.
+fn parse_conflict(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
+    if !meta.path.is_ident("conflict") {
+        return Ok(false);
+    }
+
+    config.conflicts = parse_conflicts(meta)?;
+
+    Ok(true)
+}
+
+/// Parses one field name or a list of field names for `conflict`.
+fn parse_conflicts(meta: &ParseNestedMeta<'_>) -> syn::Result<Vec<String>> {
+    let expr: syn::Expr = meta.value()?.parse()?;
+    let values = match expr {
+        syn::Expr::Array(array) => array.elems.into_iter().collect::<Vec<_>>(),
+        other => vec![other],
+    };
+    let mut conflicts = Vec::new();
+
+    for value in values {
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(name),
+            ..
+        }) = value
+        else {
+            return Err(meta.error("conflict expects field names as strings"));
+        };
+        let name = name.value();
+
+        if name.trim().is_empty() {
+            return Err(meta.error("conflict field name cannot be empty"));
+        }
+
+        conflicts.push(name);
+    }
+
+    if conflicts.is_empty() {
+        return Err(meta.error("conflict needs at least one field name"));
+    }
+
+    Ok(conflicts)
 }
 
 /// Parses a string page or explicit `false` hide value for `in_game`.

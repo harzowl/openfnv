@@ -137,6 +137,9 @@ pub struct FieldMeta {
     /// Original game setting name, when this setting mirrors one in the retail INI files.
     pub ini_field: Option<&'static str>,
 
+    /// Field keys in the same section that cannot be enabled at the same time.
+    pub conflicts: &'static [&'static str],
+
     /// Field documentation, shared by help and the generated reference.
     pub docs: &'static str,
 
