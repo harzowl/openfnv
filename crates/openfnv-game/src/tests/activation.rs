@@ -66,6 +66,7 @@ fn door_world() -> (World, FormId, FormId) {
                 named: Named::default(),
                 grid: None,
                 lighting: None,
+                regions: Vec::new(),
             },
             None,
         )

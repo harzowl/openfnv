@@ -40,6 +40,7 @@ fn world() -> (World, FormId) {
                 named: Named::default(),
                 grid: Some(CellGrid { x: 0, y: 0 }),
                 lighting: None,
+                regions: Vec::new(),
             },
             None,
         )
@@ -68,6 +69,7 @@ fn add_landscape_cell(
                 named: Named::default(),
                 grid: Some(grid),
                 lighting: None,
+                regions: Vec::new(),
             },
             worldspace,
         )

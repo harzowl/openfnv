@@ -147,6 +147,7 @@ fn filters_persistent_references_by_position_and_state() {
                 named: Named::default(),
                 grid: None,
                 lighting: None,
+                regions: Vec::new(),
             },
             Some(space),
         )

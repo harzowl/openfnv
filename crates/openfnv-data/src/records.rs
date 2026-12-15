@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{CNAM, DATA, EDID, FULL, MODL, ONAM, XCLC, XCLL};
+use crate::signature::{CNAM, DATA, EDID, FULL, MODL, ONAM, XCLC, XCLL, XCLR};
 use crate::transform::{Transform, Vector3};
 use crate::weather::WeatherColor;
 
@@ -127,6 +127,9 @@ pub struct Cell {
 
     /// Interior lighting from `XCLL`.
     pub lighting: Option<CellLighting>,
+
+    /// Region forms from `XCLR`, in file order.
+    pub regions: Vec<FormId>,
 }
 
 /// Interior cell lighting from `XCLL`.
@@ -168,6 +171,7 @@ impl Cell {
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut grid = None;
         let mut lighting = None;
+        let mut regions = Vec::new();
         let named = decode_named(fields, |signature, data| {
             if signature == XCLL {
                 lighting = Some(cell_lighting(signature, data)?);
@@ -178,6 +182,12 @@ impl Cell {
                 grid = Some(CellGrid { x, y });
             }
 
+            if signature == XCLR {
+                for region in cell_regions(signature, data)? {
+                    regions.push(region);
+                }
+            }
+
             Ok(())
         })?;
 
@@ -185,8 +195,27 @@ impl Cell {
             named,
             grid,
             lighting,
+            regions,
         })
     }
+}
+
+/// Reads the region form list from an `XCLR` payload.
+fn cell_regions(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
+    if !data.len().is_multiple_of(4) {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 4,
+        });
+    }
+
+    Ok(data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| FormId::from_raw(u32::from_le_bytes(*chunk)))
+        .collect())
 }
 
 /// Reads the interior lighting payload.

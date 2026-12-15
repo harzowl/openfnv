@@ -28,6 +28,7 @@ fn selects_cells_within_the_exterior_window() {
                 named: Named::default(),
                 grid: None,
                 lighting: None,
+                regions: Vec::new(),
             },
             None,
         )
