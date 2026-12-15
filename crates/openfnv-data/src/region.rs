@@ -1,9 +1,9 @@
 //! Region polygons and point weights from `REGN` records.
 
 use crate::bytes;
+use crate::climate::ClimateWeather;
 use crate::error::{DataError, Result};
 use crate::signature::{EDID, RDAT, RDWT, RPLD, RPLI, WNAM};
-use crate::weather::ClimateWeather;
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
@@ -165,9 +165,11 @@ impl Region {
                 }
                 RDWT => {
                     if weather_entry {
-                        region
-                            .weathers
-                            .extend(crate::weather::weather_entries(signature, data)?);
+                        let entries = crate::climate::weather_entries(signature, data)?;
+
+                        if !entries.is_empty() {
+                            region.weathers = entries;
+                        }
                     }
                 }
                 RPLI => {
@@ -225,6 +227,7 @@ fn push_shape(region: &mut Region, shape: Option<RegionShape>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::list::weather_list;
 
     #[test]
     fn decodes_a_region_polygon() {
@@ -278,5 +281,28 @@ mod tests {
         );
         assert!(!region.weather_override);
         assert_eq!(region.weather_priority, 100);
+    }
+
+    #[test]
+    fn region_weather_list_replaces_and_sorts() {
+        let mut data_entry = 3u32.to_le_bytes().to_vec();
+        data_entry.extend_from_slice(&[0, 100, 0, 0]);
+
+        let first = weather_list(&[(0x810, 10), (0x811, 80)]);
+        let second = weather_list(&[(0x812, 5)]);
+        let decode = |lists: &[&[u8]]| {
+            let mut fields = vec![(Signature::new(*b"RDAT"), data_entry.as_slice())];
+            fields.extend(lists.iter().map(|list| (Signature::new(*b"RDWT"), *list)));
+
+            let region = Region::decode(fields).expect("region");
+            region
+                .weathers
+                .iter()
+                .map(|entry| entry.weather.raw())
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(decode(&[first.as_slice(), &[], second.as_slice()]), [0x812]);
+        assert_eq!(decode(&[first.as_slice()]), [0x811, 0x810]);
     }
 }

@@ -347,6 +347,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 
 mod image_space;
 mod landscape;
+pub(crate) mod list;
 mod rotation;
 mod textures;
 mod weather;

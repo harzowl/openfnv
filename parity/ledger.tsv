@@ -7659,7 +7659,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x005807f0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808e0	d637c1823ee0	fallout-shared	game	not-started			
-0x00580990	d637c1823ee0	fallout-shared	game	not-started			
+0x00580990	d637c1823ee0	fallout-shared	game	implemented	crates/openfnv-data/src/weather.rs	crates/openfnv-data/src/tests/weather.rs::decodes_weather_legacy_data_model_inam_and_sounds	WTHR fields, cloud layers, legacy DATA widening, NAM0 groups, MODL, INAM and SNAM; OBND and legacy fifth cloud slot ignored; oracle pending
 0x005813b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005813d0	d637c1823ee0	fallout-shared	game	not-started			
 0x00581630	d637c1823ee0	fallout-shared	game	not-started			
@@ -7685,7 +7685,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00582690	11766e5ef3c5	fallout-shared	game	not-started			
 0x00582780	11766e5ef3c5	fallout-shared	game	not-started			
 0x005827d0	11766e5ef3c5	fallout-shared	game	not-started			
-0x00582940	11766e5ef3c5	fallout-shared	game	not-started			
+0x00582940	11766e5ef3c5	fallout-shared	game	implemented	crates/openfnv-data/src/climate.rs	crates/openfnv-data/src/tests/weather.rs::weather_lists_prepend_sort_and_replace	prepend order, stable descending static-chance sort and non-empty replacement; oracle pending
 0x00582be0	0859184905ad	staging	staging	triage			staging-unclassified
 0x00582c20	e35e6114d671	fallout-shared	game	not-started			
 0x00582e00	e35e6114d671	fallout-shared	game	not-started			

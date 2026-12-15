@@ -3,16 +3,19 @@
 use openfnv_core::FormId;
 
 use super::fields;
+use super::list::weather_list;
 use crate::{Climate, ClimateWeather, GameSetting, Global, Weather};
 
 #[test]
 fn decodes_weather_colours_and_cloud_layers() {
     let mut colors = vec![0u8; 10 * 24];
     colors[4..8].copy_from_slice(&[10, 20, 30, 0]);
+    colors[2 * 24 + 4..2 * 24 + 8].copy_from_slice(&[5, 6, 7, 0]);
     colors[3 * 24 + 4..3 * 24 + 8].copy_from_slice(&[7, 8, 9, 0]);
     colors[4 * 24 + 4..4 * 24 + 8].copy_from_slice(&[11, 12, 13, 0]);
     colors[7 * 24 + 4..7 * 24 + 8].copy_from_slice(&[4, 5, 6, 0]);
     colors[8 * 24 + 4..8 * 24 + 8].copy_from_slice(&[1, 2, 3, 0]);
+    colors[9 * 24 + 4..9 * 24 + 8].copy_from_slice(&[41, 42, 43, 0]);
 
     let mut cloud_colors = vec![0u8; 96];
     cloud_colors[4..8].copy_from_slice(&[21, 22, 23, 0]);
@@ -40,6 +43,8 @@ fn decodes_weather_colours_and_cloud_layers() {
     assert_eq!(weather.sunlight.day().to_array(), [11, 12, 13, 0]);
     assert_eq!(weather.sky_lower.day().to_array(), [4, 5, 6, 0]);
     assert_eq!(weather.horizon.day().to_array(), [1, 2, 3, 0]);
+    assert_eq!(weather.clouds_lower.day().to_array(), [5, 6, 7, 0]);
+    assert_eq!(weather.clouds_upper.day().to_array(), [41, 42, 43, 0]);
     assert_eq!(weather.cloud_layer_count, 4);
     assert_eq!(weather.cloud_layer_speeds, [52, 0, 0, 65]);
     assert_eq!(weather.cloud_textures[0].as_deref(), Some("Sky\\alpha.dds"));
@@ -246,4 +251,66 @@ fn decodes_image_space_modifier_colour_keys() {
     assert!((middle[1] - 0.75).abs() < 1e-6);
     assert!((middle[3] - 0.25).abs() < 1e-6);
     assert_eq!(modifier.fade_at(2.0), [1.0, 1.0, 1.0, 0.0]);
+}
+
+#[test]
+fn decodes_weather_legacy_data_model_inam_and_sounds() {
+    let mut inam = Vec::new();
+    inam.extend_from_slice(&[0u8; 152]);
+    inam.extend_from_slice(&[0u8; 152]);
+    inam[0..4].copy_from_slice(&1.25f32.to_le_bytes());
+    inam[152..156].copy_from_slice(&2.5f32.to_le_bytes());
+
+    let mut sounds = Vec::new();
+    sounds.extend_from_slice(&0x800u32.to_le_bytes());
+    sounds.extend_from_slice(&3u32.to_le_bytes());
+
+    let weather = Weather::decode(fields([
+        (b"DATA", &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+        (b"MODL", b"Meshes\\Precip.nif\0"),
+        (b"INAM", &inam),
+        (b"SNAM", &sounds),
+    ]))
+    .expect("weather");
+
+    assert_eq!(
+        weather.weather_data,
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 255, 255, 255]
+    );
+    assert_eq!(
+        weather.precipitation_model.as_deref(),
+        Some("Meshes\\Precip.nif")
+    );
+    assert_eq!(weather.image_space_parameters[0].first[0], 1.25);
+    assert_eq!(weather.image_space_parameters[1].first[0], 2.5);
+    assert_eq!(weather.sounds.len(), 1);
+    assert_eq!(weather.sounds[0].sound.raw(), 0x800);
+    assert_eq!(weather.sounds[0].kind, 3);
+    assert!(Weather::decode(fields([(b"INAM", &inam[..300])])).is_err());
+}
+
+#[test]
+fn weather_lists_prepend_sort_and_replace() {
+    let first = weather_list(&[(0x810, 10), (0x811, 50), (0x812, 10)]);
+    let replacement = weather_list(&[(0x813, 20)]);
+
+    let climate = Climate::decode(fields([
+        (b"WLST", first.as_slice()),
+        (b"WLST", &[]),
+        (b"WLST", replacement.as_slice()),
+    ]))
+    .expect("climate");
+
+    assert_eq!(climate.weathers.len(), 1);
+    assert_eq!(climate.weathers[0].weather.raw(), 0x813);
+    assert_eq!(climate.weathers[0].chance, 20);
+
+    let climate = Climate::decode(fields([(b"WLST", &first)])).expect("climate");
+    let order: Vec<_> = climate
+        .weathers
+        .iter()
+        .map(|entry| entry.weather.raw())
+        .collect();
+
+    assert_eq!(order, [0x811, 0x812, 0x810]);
 }

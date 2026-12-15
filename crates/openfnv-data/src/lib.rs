@@ -7,6 +7,7 @@
 //! runtime state; arenas and references belong to `openfnv-world`.
 
 mod bytes;
+mod climate;
 mod error;
 mod image_space;
 mod landscape;
@@ -23,6 +24,7 @@ mod weather;
 #[cfg(test)]
 mod tests;
 
+pub use climate::{Climate, ClimateTiming, ClimateWeather};
 pub use error::{DataError, Result};
 pub use image_space::{
     ImageSpace, ImageSpaceColorKey, ImageSpaceFloatKey, ImageSpaceModifier, ImageSpaceParameterData,
@@ -39,11 +41,8 @@ pub use records::{
 pub use reference::{EnableParent, Reference, Teleport};
 pub use region::{Region, RegionPoint, RegionShape};
 pub use rotation::Rotation;
-pub use settings::GameSetting;
+pub use settings::{GameSetting, Global};
 pub use signature::RecordKind;
 pub use textures::{LandTexture, TextureSet};
 pub use transform::{Transform, Vector3};
-pub use weather::{
-    Climate, ClimateTiming, ClimateWeather, Global, Weather, WeatherColor, WeatherColors,
-    WeatherFog,
-};
+pub use weather::{Weather, WeatherColor, WeatherColors, WeatherFog, WeatherSound};
