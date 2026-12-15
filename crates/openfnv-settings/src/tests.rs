@@ -149,6 +149,16 @@ fn graphics_links_to_the_in_game_page() {
     assert!(graphics.fields.iter().any(|field| {
         field.key == "antialiasing" && field.ui == Some(openfnv_config::UiControl::Options)
     }));
+    assert!(graphics.fields.iter().any(|field| {
+        field.key == "bloom"
+            && field.ui == Some(openfnv_config::UiControl::Toggle)
+            && field.conflicts == ["auto_exposure"]
+    }));
+    assert!(graphics.fields.iter().any(|field| {
+        field.key == "auto_exposure"
+            && field.ui == Some(openfnv_config::UiControl::Toggle)
+            && field.conflicts == ["bloom"]
+    }));
     assert!(
         Settings::SECTIONS
             .iter()
@@ -217,6 +227,8 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
     let mut settings = Settings::default();
     assert!(settings.display.vsync);
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
+    assert!(!settings.graphics.bloom);
+    assert!(settings.graphics.auto_exposure);
     assert!((settings.debug.move_speed - 308.0).abs() < f32::EPSILON);
     assert!((settings.debug.game_hour - 10.0).abs() < f32::EPSILON);
     assert!(!settings.debug.flying);
@@ -250,6 +262,22 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
         }
     ));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa8);
+    assert!(settings.set_in_game_value("graphics", "bloom", InGameValue::Bool { value: true }));
+    assert!(settings.graphics.bloom);
+    assert!(!settings.graphics.auto_exposure);
+    assert!(settings.set_in_game_value(
+        "graphics",
+        "auto_exposure",
+        InGameValue::Bool { value: true }
+    ));
+    assert!(settings.graphics.auto_exposure);
+    assert!(!settings.graphics.bloom);
+    assert!(settings.set_in_game_value(
+        "graphics",
+        "auto_exposure",
+        InGameValue::Bool { value: false }
+    ));
+    assert!(!settings.graphics.auto_exposure);
 }
 
 #[test]

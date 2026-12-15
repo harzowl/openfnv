@@ -17,16 +17,18 @@ fn linked_session_app(session: openfnv_game::Session) -> App {
     app
 }
 
+fn component_count<C: bevy::prelude::Component>(app: &mut App) -> usize {
+    app.world_mut().query::<&C>().iter(app.world()).count()
+}
+
 #[test]
 fn graphics_page_spawns_linked_in_game_controls() {
     let mut app = linked_app();
 
-    let tabs = app
-        .world_mut()
-        .query::<&crate::debug_panel::TabButton>()
-        .iter(app.world())
-        .count();
-    assert_eq!(tabs, 3);
+    assert_eq!(
+        component_count::<crate::debug_panel::TabButton>(&mut app),
+        3
+    );
 
     let texts = app
         .world_mut()
@@ -34,46 +36,38 @@ fn graphics_page_spawns_linked_in_game_controls() {
         .iter(app.world())
         .map(|text| text.0.clone())
         .collect::<Vec<_>>();
-    assert!(texts.iter().any(|text| text == "Debug"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Display"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Graphics"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Antialiasing"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Vsync"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Move Speed"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Game Hour"), "{texts:?}");
-    assert!(texts.iter().any(|text| text == "Flying"), "{texts:?}");
-    assert!(
-        texts.iter().any(|text| text == "Cycle Weather"),
-        "{texts:?}"
+
+    for label in ["Debug", "Display", "Graphics", "Antialiasing", "Bloom"] {
+        assert!(texts.iter().any(|text| text == label), "{texts:?}");
+    }
+
+    for label in [
+        "Auto Exposure",
+        "Vsync",
+        "Move Speed",
+        "Game Hour",
+        "Flying",
+        "Cycle Weather",
+    ] {
+        assert!(texts.iter().any(|text| text == label), "{texts:?}");
+    }
+
+    assert_eq!(
+        component_count::<crate::debug_panel::in_game::InGameToggleTrack>(&mut app),
+        4
     );
-
-    let switches = app
-        .world_mut()
-        .query::<&crate::debug_panel::in_game::InGameToggleTrack>()
-        .iter(app.world())
-        .count();
-    assert_eq!(switches, 2);
-
-    let sliders = app
-        .world_mut()
-        .query::<&crate::debug_panel::in_game::slider::InGameSliderTrack>()
-        .iter(app.world())
-        .count();
-    assert_eq!(sliders, 2);
-
-    let resets = app
-        .world_mut()
-        .query::<&crate::debug_panel::in_game::slider::InGameResetButton>()
-        .iter(app.world())
-        .count();
-    assert_eq!(resets, 2);
-
-    let weather = app
-        .world_mut()
-        .query::<&crate::debug_panel::in_game::WeatherCycleButton>()
-        .iter(app.world())
-        .count();
-    assert_eq!(weather, 1);
+    assert_eq!(
+        component_count::<crate::debug_panel::in_game::slider::InGameSliderTrack>(&mut app),
+        2
+    );
+    assert_eq!(
+        component_count::<crate::debug_panel::in_game::slider::InGameResetButton>(&mut app),
+        2
+    );
+    assert_eq!(
+        component_count::<crate::debug_panel::in_game::WeatherCycleButton>(&mut app),
+        1
+    );
 }
 
 fn test_weather(world: &mut World, raw: u32, name: &str) -> FormId {
