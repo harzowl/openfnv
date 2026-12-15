@@ -22,25 +22,28 @@ fn timing() -> Timing {
 }
 
 fn base_parameters() -> openfnv_data::ImageSpaceParameterData {
-    let mut parameters = openfnv_data::ImageSpaceParameterData::default();
-    parameters.first[14] = 0.55;
-    parameters.second = [0.03, 0.8, 0.2];
-    parameters.color_and_alpha = [
-        1.1,
-        0.2,
-        1.1,
-        1.0,
-        0.984_313_7,
-        0.568_627_5,
-        0.0,
-        0.33,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-    ];
-    parameters.shader_constants = 15;
-    parameters
+    openfnv_data::ImageSpaceParameterData {
+        first: [
+            0.9, 7.0, 3.0, 1.5, 1.4, 1.0, 2.0, 0.6, 1.1, 1.0, 1.0, 1.1, 1.5, 1.0, 0.55,
+        ],
+        second: [0.03, 0.8, 0.2],
+        color_and_alpha: [
+            1.1,
+            0.2,
+            1.1,
+            1.0,
+            0.984_313_7,
+            0.568_627_5,
+            0.0,
+            0.33,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ],
+        shader_constants: 15,
+        ..openfnv_data::ImageSpaceParameterData::default()
+    }
 }
 
 fn world_with_base() -> (World, CellHandle) {
@@ -245,6 +248,7 @@ fn uniform_carries_display_values_and_flags() {
         tint: [0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451],
         fade: [1.0, 1.0, 1.0, 0.0],
         shader_constants: 0x6,
+        ..ImageSpaceLook::default()
     };
     let uniform = ImageSpaceUniform::from_look(look);
 
@@ -253,4 +257,55 @@ fn uniform_carries_display_values_and_flags() {
     assert!((uniform.tint.z - 0.925_490_2).abs() < 1e-6);
     assert_eq!(uniform.cinematic, Vec4::new(1.1, 0.2, 1.1, 1.3));
     assert_eq!(uniform.enables, Vec4::new(0.0, 1.0, 1.0, 0.0));
+}
+
+#[test]
+fn resolves_hdr_dimmer_and_ramp_parameters_with_modifiers() {
+    let (mut world, cell) = world_with_base();
+    let mut modifier = generic_modifier(1.3, [1.0, 0.737_25, 0.050_98, 0.392_16]);
+    modifier.rows[8][0] = vec![ImageSpaceFloatKey {
+        time: 0.0,
+        value: 0.8,
+    }];
+    modifier.rows[11][0] = vec![ImageSpaceFloatKey {
+        time: 0.0,
+        value: 1.1,
+    }];
+
+    let combined = modifier_form(&mut world, 0x812, modifier);
+    let weather = Weather {
+        image_space_modifiers: [None, Some(combined), None, None, Some(combined), None],
+        ..Weather::default()
+    };
+    let look = resolve(&world, cell, &weather, 11.0);
+
+    assert_near(look.eye_adapt_speed, 0.9);
+    assert_near(look.blur_radius, 7.0);
+    assert_near(look.emissive_multiplier, 1.5);
+    assert_near(look.target_luminance, 1.4);
+    assert_near(look.upper_luminance_clamp, 1.0);
+    assert_near(look.bright_scale, 2.0);
+    assert_near(look.bright_clamp, 0.6);
+    assert_near(look.sky_brightness, 0.88);
+    assert_near(look.sunlight_dimmer, 1.21);
+    assert_near(look.grass_dimmer, 1.5);
+    assert_near(look.tree_dimmer, 1.0);
+}
+
+#[test]
+fn goodsprings_day_image_space_has_hdr_and_dimmer_values() {
+    let Some((world, _assets, cell)) = super::retail::goodsprings_world() else {
+        return;
+    };
+    let look = crate::sky::SkyLook::for_cell(&world, cell, 11.0).expect("exterior look");
+    let is = look.image_space;
+
+    assert_near(is.target_luminance, 1.4);
+    assert_near(is.upper_luminance_clamp, 1.0);
+    assert_near(is.bright_scale, 2.0);
+    assert_near(is.bright_clamp, 0.6);
+    assert_near(is.blur_radius, 7.0);
+    assert_near(is.sky_brightness, 0.88);
+    assert_near(is.sunlight_dimmer, 1.21);
+    assert_near(is.emissive_multiplier, 1.5);
 }
