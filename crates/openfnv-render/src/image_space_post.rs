@@ -24,23 +24,27 @@ use bevy::render::view::{ExtractedView, ViewTarget};
 use bevy::render::{GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
-use crate::color::srgb_rgba;
-
 /// Asset handle for the tint/fade fragment shader.
 const IMAGE_SPACE_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     Uuid::from_u128(0x6A1E_2D4B_8C7F_4A90_B3D5_1F6E_9C20_7E41),
     PhantomData,
 );
 
-/// Per-frame tint and fade values sent to the full-screen pass.
+/// Per-frame cinematic grade values sent to the full-screen pass.
 #[derive(Component, Clone, Copy, Debug, PartialEq, ExtractComponent, ShaderType)]
 #[extract_app(RenderApp)]
 pub(crate) struct ImageSpaceUniform {
-    /// Tint RGB and strength.
+    /// Display-space tint RGB and strength.
     pub tint: Vec4,
 
-    /// Fade RGB and strength.
+    /// Display-space fade RGB and strength.
     pub fade: Vec4,
+
+    /// Saturation, contrast pivot, contrast and brightness.
+    pub cinematic: Vec4,
+
+    /// Enable bits for saturation, contrast, tint and brightness.
+    pub enables: Vec4,
 }
 
 impl Default for ImageSpaceUniform {
@@ -48,6 +52,8 @@ impl Default for ImageSpaceUniform {
         Self {
             tint: Vec4::new(1.0, 1.0, 1.0, 0.0),
             fade: Vec4::new(1.0, 1.0, 1.0, 0.0),
+            cinematic: Vec4::new(1.0, 0.5, 1.0, 1.0),
+            enables: Vec4::ZERO,
         }
     }
 }
@@ -55,9 +61,18 @@ impl Default for ImageSpaceUniform {
 impl ImageSpaceUniform {
     /// Builds the uniform from a resolved image-space look.
     pub(crate) fn from_look(look: crate::image_space::ImageSpaceLook) -> Self {
+        let enabled = |bit: u32| f32::from(u8::from(look.shader_constants & bit != 0));
+
         Self {
-            tint: Vec4::from_array(srgb_rgba(look.tint)),
-            fade: Vec4::from_array(srgb_rgba(look.fade)),
+            tint: Vec4::from_array(look.tint),
+            fade: Vec4::from_array(look.fade),
+            cinematic: Vec4::new(
+                look.saturation,
+                look.contrast_pivot,
+                look.contrast,
+                look.brightness,
+            ),
+            enables: Vec4::new(enabled(0x1), enabled(0x2), enabled(0x4), enabled(0x8)),
         }
     }
 }

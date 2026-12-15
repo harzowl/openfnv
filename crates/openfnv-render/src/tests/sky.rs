@@ -44,7 +44,32 @@ fn resolves_goodsprings_weather_fog_and_tint() {
     assert!((fog.near - weather.fog_data.day_near).abs() < 1e-4);
     assert!((fog.far - weather.fog_data.day_far).abs() < 1e-4);
     assert!(fog.far > fog.near && fog.near > 0.0);
-    assert!((look.image_space.tint[3] - 0.392).abs() < 0.01);
+
+    let is = look.image_space;
+    assert!((is.tint[3] - 0.392).abs() < 0.01);
+    assert!((is.saturation - 1.1).abs() < 1e-4, "{is:?}");
+    assert!((is.contrast_pivot - 0.2).abs() < 1e-4, "{is:?}");
+    assert!((is.contrast - 1.1).abs() < 1e-4, "{is:?}");
+    assert!((is.brightness - 1.3).abs() < 1e-4, "{is:?}");
+    assert_eq!(is.shader_constants, 15, "{is:?}");
+    assert!((is.tint[0] - 0.992_83).abs() < 1e-3, "{is:?}");
+    assert!((is.tint[1] - 0.660_2).abs() < 1e-3, "{is:?}");
+    assert!((is.tint[2] - 0.027_68).abs() < 1e-3, "{is:?}");
+}
+
+#[test]
+fn resolves_goodsprings_night_image_space() {
+    let Some((look, _)) = goodsprings_case(22.0) else {
+        return;
+    };
+    let is = look.image_space;
+
+    assert!((is.brightness - 1.0).abs() < 1e-4, "{is:?}");
+    assert!((is.contrast_pivot - 0.24).abs() < 1e-4, "{is:?}");
+    assert!((is.tint[3] - 0.62745).abs() < 1e-4, "{is:?}");
+    assert!((is.tint[0] - 0.4806).abs() < 2e-3, "{is:?}");
+    assert!((is.tint[1] - 0.5017).abs() < 2e-3, "{is:?}");
+    assert!((is.tint[2] - 0.6066).abs() < 2e-3, "{is:?}");
 }
 
 #[test]
