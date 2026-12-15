@@ -20,6 +20,18 @@ pub(crate) use layout::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
 /// Pixels per mouse-wheel line when scrolling the panel.
 const SCROLL_LINE_PIXELS: f32 = 32.0;
 
+/// Opacity multiplier for disabled in-game setting controls.
+pub(crate) const DISABLED_OPACITY: f32 = 0.4;
+
+/// Returns a colour dimmed like a disabled control when requested.
+pub(crate) fn control_color(color: Color, disabled: bool) -> Color {
+    if disabled {
+        color.with_alpha(color.alpha() * DISABLED_OPACITY)
+    } else {
+        color
+    }
+}
+
 /// The F4 panel root, centred over the viewport.
 #[derive(Component)]
 pub(crate) struct DebugPanelRoot;

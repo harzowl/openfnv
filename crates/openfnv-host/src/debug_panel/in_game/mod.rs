@@ -6,7 +6,7 @@ use bevy::ui::RelativeCursorPosition;
 
 use crate::SessionHost;
 use crate::debug::{DebugTab, DebugUi};
-use crate::debug_panel::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
+use crate::debug_panel::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, control_color};
 use crate::in_game::{InGameControl, InGameControlKind, InGamePage, InGameSetting};
 use openfnv_core::FormId;
 use openfnv_data::ClimateWeather;
@@ -14,6 +14,13 @@ use openfnv_game::Session;
 use openfnv_render::RenderSettings;
 use openfnv_world::{FormHandle, World};
 pub(crate) mod slider;
+
+/// Filter that keeps toggle-track styling disjoint from knobs, options and fills.
+type ToggleTrackFilter = (
+    Without<slider::InGameSliderFill>,
+    Without<InGameToggleKnob>,
+    Without<InGameOptionButton>,
+);
 
 /// One clickable in-game setting button.
 #[derive(Component)]
@@ -23,6 +30,19 @@ pub(crate) struct InGameButton {
 
     /// Option value for choices; `None` for toggles.
     pub(crate) value: Option<String>,
+
+    /// Sibling fields that disable this control while enabled.
+    pub(crate) conflicts: &'static [&'static str],
+}
+
+/// Label text dimmed when its control is disabled.
+#[derive(Component)]
+pub(crate) struct InGameControlLabel {
+    /// Runtime setting shown by this label.
+    pub(crate) setting: InGameSetting,
+
+    /// Sibling fields that disable this control while enabled.
+    pub(crate) conflicts: &'static [&'static str],
 }
 
 /// Marks an option button so its active background can be updated.
@@ -34,6 +54,9 @@ pub(crate) struct InGameOptionButton;
 pub(crate) struct InGameToggleTrack {
     /// Runtime setting shown by the switch.
     pub(crate) setting: InGameSetting,
+
+    /// Sibling fields that disable this control while enabled.
+    pub(crate) conflicts: &'static [&'static str],
 }
 
 /// The knob inside a toggle control's switch track.
@@ -41,6 +64,9 @@ pub(crate) struct InGameToggleTrack {
 pub(crate) struct InGameToggleKnob {
     /// Runtime setting shown by the knob.
     pub(crate) setting: InGameSetting,
+
+    /// Sibling fields that disable this control while enabled.
+    pub(crate) conflicts: &'static [&'static str],
 }
 
 /// Button that cycles through the loaded weather records.
@@ -116,15 +142,22 @@ fn spawn_toggle(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl) 
     super::toggle::spawn_row(
         parent,
         &control.label,
+        InGameControlLabel {
+            setting: control.setting,
+            conflicts: control.conflicts,
+        },
         InGameButton {
             setting: control.setting,
             value: None,
+            conflicts: control.conflicts,
         },
         InGameToggleTrack {
             setting: control.setting,
+            conflicts: control.conflicts,
         },
         InGameToggleKnob {
             setting: control.setting,
+            conflicts: control.conflicts,
         },
     );
 }
@@ -135,7 +168,13 @@ fn spawn_options(
     control: &InGameControl,
     options: &[crate::in_game::InGameOption],
 ) {
-    parent.spawn(crate::ui::text(&control.label, 16.0));
+    parent.spawn((
+        crate::ui::text(&control.label, 16.0),
+        InGameControlLabel {
+            setting: control.setting,
+            conflicts: control.conflicts,
+        },
+    ));
 
     parent
         .spawn(Node {
@@ -160,6 +199,7 @@ fn spawn_options(
                     InGameButton {
                         setting: control.setting,
                         value: Some(option.value.clone()),
+                        conflicts: control.conflicts,
                     },
                 ))
                 .with_children(|button| {
@@ -197,7 +237,7 @@ pub(crate) fn interact(
 
     if mouse.just_pressed(left) {
         for (cursor, button) in &buttons {
-            if cursor.cursor_over {
+            if cursor.cursor_over && !button.setting.is_disabled(settings, button.conflicts) {
                 button.setting.apply(settings, button.value.as_deref());
             }
         }
@@ -328,8 +368,9 @@ fn next_weather_id(
 /// Refreshes option selection, toggles and sliders from the live settings.
 pub(crate) fn update(
     settings: Option<Res<RenderSettings>>,
+    mut labels: Query<(&InGameControlLabel, &mut TextColor)>,
     mut options: Query<(&InGameButton, &mut BackgroundColor), With<InGameOptionButton>>,
-    mut tracks: Query<(&InGameToggleTrack, &mut Node), Without<slider::InGameSliderFill>>,
+    mut tracks: Query<(&InGameToggleTrack, &mut Node, &mut BackgroundColor), ToggleTrackFilter>,
     mut knobs: Query<(&InGameToggleKnob, &mut BackgroundColor), Without<InGameOptionButton>>,
     mut slider_texts: Query<(&slider::InGameSliderText, &mut Text)>,
     mut slider_fills: Query<(&slider::InGameSliderFill, &mut Node), Without<InGameToggleTrack>>,
@@ -338,30 +379,59 @@ pub(crate) fn update(
         return;
     };
 
-    for (button, mut background) in &mut options {
+    update_labels(&settings, &mut labels);
+    update_options(&settings, &mut options);
+
+    for (track, mut node, mut background) in &mut tracks {
+        let on = track.setting.is_selected(&settings, None);
+        let disabled = track.setting.is_disabled(&settings, track.conflicts);
+        super::toggle::set_track(&mut node, on);
+        super::toggle::set_track_background(&mut background, disabled);
+    }
+
+    for (knob, mut background) in &mut knobs {
+        let on = knob.setting.is_selected(&settings, None);
+        let disabled = knob.setting.is_disabled(&settings, knob.conflicts);
+        super::toggle::set_knob(&mut background, on, disabled);
+    }
+
+    slider::update(&settings, &mut slider_texts, &mut slider_fills);
+}
+
+/// Applies disabled opacity to linked setting labels.
+fn update_labels(
+    settings: &RenderSettings,
+    labels: &mut Query<(&InGameControlLabel, &mut TextColor)>,
+) {
+    for (label, mut color) in labels {
+        let disabled = label.setting.is_disabled(settings, label.conflicts);
+        let next = control_color(Color::WHITE, disabled);
+
+        if color.0 != next {
+            color.0 = next;
+        }
+    }
+}
+
+/// Refreshes option button selection and disabled opacity.
+fn update_options(
+    settings: &RenderSettings,
+    options: &mut Query<(&InGameButton, &mut BackgroundColor), With<InGameOptionButton>>,
+) {
+    for (button, mut background) in options {
         let selected = button
             .setting
-            .is_selected(&settings, button.value.as_deref());
-        let color = if selected {
+            .is_selected(settings, button.value.as_deref());
+        let disabled = button.setting.is_disabled(settings, button.conflicts);
+        let base = if selected {
             ACTIVE_BACKGROUND
         } else {
             BUTTON_BACKGROUND
         };
+        let color = control_color(base, disabled);
 
         if background.0 != color {
             background.0 = color;
         }
     }
-
-    for (track, mut node) in &mut tracks {
-        let on = track.setting.is_selected(&settings, None);
-        super::toggle::set_track(&mut node, on);
-    }
-
-    for (knob, mut background) in &mut knobs {
-        let on = knob.setting.is_selected(&settings, None);
-        super::toggle::set_knob(&mut background, on);
-    }
-
-    slider::update(&settings, &mut slider_texts, &mut slider_fills);
 }

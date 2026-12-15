@@ -149,6 +149,16 @@ pub struct InGameSetting {
 }
 
 impl InGameSetting {
+    /// Returns whether a conflicting sibling setting is currently enabled.
+    pub(crate) fn is_disabled(self, settings: &RenderSettings, conflicts: &[&str]) -> bool {
+        conflicts.iter().any(|field| {
+            matches!(
+                settings.in_game_value(self.section, field),
+                Some(InGameValue::Bool { value: true })
+            )
+        })
+    }
+
     /// Returns whether an option button or toggle is active in the live settings.
     pub(crate) fn is_selected(self, settings: &RenderSettings, value: Option<&str>) -> bool {
         match (value, settings.in_game_value(self.section, self.field)) {
