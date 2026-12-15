@@ -159,19 +159,15 @@ impl Session {
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
         let mut weather = WeatherState::new();
+        weather.enter_cell(
+            &world,
+            cell,
+            worldspace,
+            spawn.transform.position.to_array(),
+        );
 
-        if let Some(space) = worldspace
-            && let Some(climate_id) = world.worldspace_data(space).and_then(|space| space.climate)
-            && let Some(climate) = world.form(climate_id)
-        {
-            weather.update(
-                &world,
-                climate,
-                Some(cell),
-                Some(space),
-                Some([spawn.transform.position.x, spawn.transform.position.y]),
-                DEFAULT_GAME_HOUR,
-            );
+        if let Some(mode) = weather::sky_mode(&world, cell, worldspace) {
+            weather.update_mode(&world, mode, DEFAULT_GAME_HOUR);
         }
 
         let mut physics = PhysicsWorld::new(GRAVITY);
@@ -312,6 +308,12 @@ impl Session {
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
         self.rotation = player_rotation(teleport.transform.rotation);
         self.physics_pending = true;
+        self.weather.enter_cell(
+            &self.world,
+            cell,
+            self.worldspace,
+            teleport.transform.position.to_array(),
+        );
         self.update_weather();
 
         true
@@ -361,6 +363,8 @@ impl Session {
 
         self.cell = cell;
         self.cell_id = form.id();
+        self.weather
+            .enter_cell(&self.world, cell, self.worldspace, position);
     }
 
     /// Adds one world-space convex hull as static collision.
