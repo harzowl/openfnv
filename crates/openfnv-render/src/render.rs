@@ -186,6 +186,7 @@ struct WeatherOutputs<'w, 's> {
 fn update_weather(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
+    settings: Res<crate::settings::RenderSettings>,
     mut last_image_space_cell: Local<Option<openfnv_world::CellHandle>>,
     mut outputs: WeatherOutputs,
 ) {
@@ -196,7 +197,7 @@ fn update_weather(
     let adapt_seconds = if *last_image_space_cell != cell {
         -1.0
     } else {
-        time.delta_secs()
+        crate::image_space_bloom::adaptation_time(time.delta_secs())
     };
     *last_image_space_cell = cell;
 
@@ -230,7 +231,12 @@ fn update_weather(
         *transform = crate::sun::sun_transform(sun_direction);
     }
 
-    apply_image_space_uniform(&mut outputs.image_space, look.as_ref(), adapt_seconds);
+    apply_image_space_uniform(
+        &mut outputs.image_space,
+        look.as_ref(),
+        adapt_seconds,
+        &settings.settings().graphics,
+    );
 }
 
 /// Writes the resolved image-space grade and frame adaptation time to the camera.
@@ -238,12 +244,18 @@ fn apply_image_space_uniform(
     query: &mut Query<&mut ImageSpaceUniform, With<PlayerCamera>>,
     look: Option<&SkyLook>,
     adapt_seconds: f32,
+    graphics: &openfnv_settings::Graphics,
 ) {
     if let Ok(mut uniform) = query.single_mut() {
         let mut next = look.map_or_else(ImageSpaceUniform::default, |look| {
-            ImageSpaceUniform::from_look(look.image_space)
+            ImageSpaceUniform::from_look(look.image_space, graphics)
         });
-        next.set_adapt_seconds(adapt_seconds);
+        let seconds = if graphics.auto_exposure {
+            adapt_seconds
+        } else {
+            -1.0
+        };
+        next.set_adapt_seconds(seconds);
         *uniform = next;
     }
 }

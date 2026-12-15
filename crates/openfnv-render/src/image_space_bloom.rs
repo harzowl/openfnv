@@ -145,6 +145,20 @@ pub(crate) fn blur_weight(offset: f32, radius: f32) -> f32 {
     (-(offset * offset) / denominator).exp() / total
 }
 
+/// Converts frame seconds into the retail HDR adaptation time input.
+///
+/// The retail HDR parameter update multiplies frame seconds by 15 and clamps
+/// the result to 0..1 before the average shader raises the eye-adapt speed to
+/// it. A negative duration still requests an immediate reset.
+#[must_use]
+pub(crate) fn adaptation_time(seconds: f32) -> f32 {
+    if seconds < 0.0 {
+        -1.0
+    } else {
+        (seconds * 15.0).clamp(0.0, 1.0)
+    }
+}
+
 /// Returns the eye-adaptation blend factor for one frame.
 ///
 /// A negative duration starts over from the current average, zero keeps the

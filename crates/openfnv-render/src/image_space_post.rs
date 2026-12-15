@@ -21,6 +21,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ExtractedView;
 use bevy::render::{GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
+use openfnv_settings::Graphics;
 
 use crate::image_space_bloom::{
     BLOOM_FORMAT, MAX_BLUR_RADIUS, bloom_sampler, prepare_image_space_targets,
@@ -51,7 +52,8 @@ pub(crate) struct ImageSpaceUniform {
     /// Bright clamp, bright scale, blur radius and average luminance clamp.
     pub bloom: Vec4,
 
-    /// Target luminance, HDR enable, eye adaptation speed and frame seconds.
+    /// Target luminance, exposure combine enable, eye adaptation speed and
+    /// frame seconds.
     pub hdr: Vec4,
 }
 
@@ -69,9 +71,12 @@ impl Default for ImageSpaceUniform {
 }
 
 impl ImageSpaceUniform {
-    /// Builds the uniform from a resolved image-space look.
-    pub(crate) fn from_look(look: crate::image_space::ImageSpaceLook) -> Self {
+    /// Builds the uniform from a resolved image-space look and graphics options.
+    pub(crate) fn from_look(look: crate::image_space::ImageSpaceLook, graphics: &Graphics) -> Self {
         let enabled = |bit: u32| f32::from(u8::from(look.shader_constants & bit != 0));
+        let bloom_mode = graphics.auto_exposure || graphics.bloom;
+        let bright_scale = if bloom_mode { look.bright_scale } else { 0.0 };
+        let hdr_enable = f32::from(u8::from(graphics.auto_exposure));
 
         Self {
             tint: Vec4::from_array(look.tint),
@@ -85,13 +90,13 @@ impl ImageSpaceUniform {
             enables: Vec4::new(enabled(0x1), enabled(0x2), enabled(0x4), enabled(0x8)),
             bloom: Vec4::new(
                 look.bright_clamp,
-                look.bright_scale,
+                bright_scale,
                 look.blur_radius.clamp(0.0, MAX_BLUR_RADIUS),
                 look.upper_luminance_clamp,
             ),
             hdr: Vec4::new(
                 look.target_luminance.max(1e-3),
-                1.0,
+                hdr_enable,
                 look.eye_adapt_speed,
                 0.0,
             ),
