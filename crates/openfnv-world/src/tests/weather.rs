@@ -2,9 +2,9 @@
 
 use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
 
-use crate::{FormHandle, WeatherState, World};
+use crate::{FormHandle, World};
 
-use super::{add, cell_value, id};
+use super::{add, id};
 
 #[test]
 fn selects_the_first_weather_with_positive_weight() {
@@ -67,9 +67,30 @@ fn selects_the_first_weather_with_positive_weight() {
     assert_eq!(selected.editor_id.as_deref(), Some("Clear"));
 }
 
-fn region_weather_world() -> (World, FormHandle, FormHandle) {
+pub(super) fn named_weather(world: &mut World, raw: u32, name: &str) -> FormHandle {
+    let form = add(world, raw, RecordKind::Weather);
+    let value = Weather {
+        editor_id: Some(name.to_owned()),
+        ..Weather::default()
+    };
+    world.set_weather(form, value).expect("weather");
+
+    form
+}
+
+pub(super) fn region_weather_world() -> (World, FormHandle, FormHandle) {
     let mut world = World::new();
     let space = add(&mut world, 0x7ff, RecordKind::Worldspace);
+    world
+        .set_worldspace(
+            space,
+            openfnv_data::Worldspace {
+                climate: Some(id(0x800)),
+                ..openfnv_data::Worldspace::default()
+            },
+        )
+        .expect("worldspace");
+
     let climate = add(&mut world, 0x800, RecordKind::Climate);
     let region = add(&mut world, 0x803, RecordKind::Region);
     let entry = |weather| openfnv_data::ClimateWeather {
@@ -79,16 +100,7 @@ fn region_weather_world() -> (World, FormHandle, FormHandle) {
     };
 
     for (raw, name) in [(0x801, "Climate"), (0x802, "Region")] {
-        let form = add(&mut world, raw, RecordKind::Weather);
-        world
-            .set_weather(
-                form,
-                Weather {
-                    editor_id: Some(name.to_string()),
-                    ..Weather::default()
-                },
-            )
-            .expect("weather");
+        named_weather(&mut world, raw, name);
     }
 
     world
@@ -205,161 +217,4 @@ fn weighted_selection_follows_chance_and_global_weights() {
     assert_eq!(world.weighted_weather(&entries, 100), Some(second));
     assert_eq!(world.weighted_weather(&entries, 399), Some(second));
     assert_eq!(world.weighted_weather(&entries, 400), Some(first));
-}
-
-fn state_world() -> (World, FormHandle, FormHandle, FormHandle) {
-    let mut world = World::new();
-    let climate = add(&mut world, 0x820, RecordKind::Climate);
-    let clear = add(&mut world, 0x821, RecordKind::Weather);
-    let storm = add(&mut world, 0x822, RecordKind::Weather);
-    world
-        .set_weather(
-            clear,
-            Weather {
-                editor_id: Some("Clear".to_string()),
-                weather_data: [0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                ..Weather::default()
-            },
-        )
-        .expect("clear");
-    world
-        .set_weather(
-            storm,
-            Weather {
-                editor_id: Some("Storm".to_string()),
-                weather_data: [0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                ..Weather::default()
-            },
-        )
-        .expect("storm");
-    world
-        .set_climate(
-            climate,
-            Climate {
-                weathers: vec![ClimateWeather {
-                    weather: id(0x821),
-                    chance: 100,
-                    global: None,
-                }],
-                ..Climate::default()
-            },
-        )
-        .expect("climate");
-
-    (world, climate, clear, storm)
-}
-
-#[test]
-fn weather_state_keeps_previous_weather_until_transition_finishes() {
-    let (mut world, climate, clear, storm) = state_world();
-    let mut state = WeatherState::with_seed(1);
-
-    state.update(&world, climate, None, None, None, 10.0);
-    assert_eq!(
-        state.frame(),
-        crate::WeatherFrame {
-            current: Some(clear),
-            previous: None,
-            percent: 1.0,
-            flash: 0.0,
-        }
-    );
-
-    // Clearing the cached Default makes the next update roll the new climate
-    // list and transition from the current weather.
-    state.clear_override();
-
-    let climate_form = world.climate_data(climate).expect("climate").clone();
-    let mut list = climate_form;
-    list.weathers[0].weather = id(0x822);
-    world.set_climate(climate, list).expect("climate");
-    state.update(&world, climate, None, None, None, 11.0);
-    assert_eq!(
-        state.frame(),
-        crate::WeatherFrame {
-            current: Some(storm),
-            previous: Some(clear),
-            percent: 0.0,
-            flash: 0.0,
-        }
-    );
-
-    // Storm's spread byte 128 yields 0.01 + 128/255 * 0.24 hours.
-
-    let duration = 0.01 + 128.0 / 255.0 * 0.24;
-    state.update(&world, climate, None, None, None, 11.0 + duration * 0.5);
-    assert_eq!(state.frame().previous, Some(clear));
-    assert!((state.frame().percent - 0.5).abs() < 1e-4);
-
-    state.update(&world, climate, None, None, None, 11.0 + duration + 0.01);
-    assert_eq!(
-        state.frame(),
-        crate::WeatherFrame {
-            current: Some(storm),
-            previous: None,
-            percent: 1.0,
-            flash: 0.0,
-        }
-    );
-}
-
-fn current_weather_name<'a>(world: &'a World, state: &WeatherState) -> Option<&'a str> {
-    state
-        .frame()
-        .current
-        .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref())
-}
-
-#[test]
-fn weather_state_prefers_region_and_forced_weather() {
-    let (world, space, climate) = region_weather_world();
-    let mut state = WeatherState::with_seed(7);
-
-    state.update(&world, climate, None, Some(space), Some([5.0, 5.0]), 10.0);
-
-    assert_eq!(current_weather_name(&world, &state), Some("Region"));
-
-    let forced = world.form(id(0x801)).expect("forced form");
-    state.force_weather(&world, forced, true, 10.5);
-    state.update(&world, climate, None, Some(space), Some([5.0, 5.0]), 10.5);
-
-    assert_eq!(current_weather_name(&world, &state), Some("Climate"));
-    assert_eq!(state.override_weather(), Some(forced));
-}
-
-#[test]
-fn weather_state_uses_the_cells_region_list() {
-    let (mut world, space, climate) = region_weather_world();
-    let listed = world.form(id(0x803)).expect("listed region form");
-    let mut unlisted_data = world.region_data(listed).expect("listed region").clone();
-    unlisted_data.editor_id = Some("Unlisted".to_string());
-    unlisted_data.weather_override = true;
-    unlisted_data.weather_priority = 100;
-
-    let unlisted = add(&mut world, 0x804, RecordKind::Region);
-
-    world
-        .set_region(unlisted, unlisted_data)
-        .expect("unlisted region");
-
-    let mut cell_data = cell_value(0, 0);
-    cell_data.regions = vec![id(0x803)];
-
-    let cell_form = add(&mut world, 0x900, RecordKind::Cell);
-    let cell = world
-        .add_cell(cell_form, cell_data, Some(space))
-        .expect("cell");
-
-    let mut state = WeatherState::with_seed(7);
-    state.update(
-        &world,
-        climate,
-        Some(cell),
-        Some(space),
-        Some([5.0, 5.0]),
-        10.0,
-    );
-
-    assert_eq!(current_weather_name(&world, &state), Some("Region"));
 }
