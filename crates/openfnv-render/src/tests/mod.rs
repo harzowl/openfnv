@@ -2,6 +2,7 @@
 
 mod image_space;
 mod moons;
+mod precipitation;
 mod retail;
 mod sky;
 mod sky_units;

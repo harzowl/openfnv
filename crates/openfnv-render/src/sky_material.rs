@@ -11,8 +11,12 @@ pub(crate) use bevy::shader::{Shader, ShaderRef};
 
 /// Implements the shared no-prepass sky material trait.
 macro_rules! sky_material_impl {
-    ($material:ty, $shader:ident, $alpha:ident, $bias:ident, $specialize:ident) => {
+    ($material:ty, $vertex:expr, $shader:ident, $alpha:ident, $bias:ident, $specialize:ident) => {
         impl Material for $material {
+            fn vertex_shader() -> ShaderRef {
+                $vertex
+            }
+
             fn fragment_shader() -> ShaderRef {
                 $shader.into()
             }
@@ -38,12 +42,12 @@ macro_rules! sky_material_impl {
             }
 
             fn specialize(
-                _pipeline: &MaterialPipeline,
+                pipeline: &MaterialPipeline,
                 descriptor: &mut RenderPipelineDescriptor,
-                _layout: &MeshVertexBufferLayoutRef,
-                _key: MaterialPipelineKey<Self>,
+                layout: &MeshVertexBufferLayoutRef,
+                key: MaterialPipelineKey<Self>,
             ) -> Result<(), SpecializedMeshPipelineError> {
-                $specialize(descriptor)
+                $specialize(pipeline, descriptor, layout, key)
             }
         }
     };

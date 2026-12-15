@@ -126,7 +126,10 @@ fn billboard_bias(material: &SkyBillboardMaterial) -> f32 {
 
 /// Draws both billboard faces with far-plane depth testing.
 fn billboard_specialize(
+    _pipeline: &MaterialPipeline,
     descriptor: &mut RenderPipelineDescriptor,
+    _layout: &MeshVertexBufferLayoutRef,
+    _key: MaterialPipelineKey<SkyBillboardMaterial>,
 ) -> Result<(), SpecializedMeshPipelineError> {
     descriptor.primitive.cull_mode = None;
 
@@ -142,6 +145,7 @@ fn billboard_specialize(
 
 sky_material_impl!(
     SkyBillboardMaterial,
+    ShaderRef::Default,
     SKY_BILLBOARD_SHADER_HANDLE,
     billboard_alpha,
     billboard_bias,

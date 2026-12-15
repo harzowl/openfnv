@@ -92,7 +92,10 @@ fn cloud_bias(material: &SkyCloudMaterial) -> f32 {
 
 /// Draws both cloud faces so the dome is visible from inside.
 fn cloud_specialize(
+    _pipeline: &MaterialPipeline,
     descriptor: &mut RenderPipelineDescriptor,
+    _layout: &MeshVertexBufferLayoutRef,
+    _key: MaterialPipelineKey<SkyCloudMaterial>,
 ) -> Result<(), SpecializedMeshPipelineError> {
     descriptor.primitive.cull_mode = None;
 
@@ -101,6 +104,7 @@ fn cloud_specialize(
 
 sky_material_impl!(
     SkyCloudMaterial,
+    ShaderRef::Default,
     SKY_CLOUD_SHADER_HANDLE,
     cloud_alpha,
     cloud_bias,

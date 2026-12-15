@@ -45,6 +45,17 @@ pub(crate) fn mesh_from_vertices(
     let uvs: Vec<[f32; 2]> = vertices.iter().map(|vertex| vertex.uv).collect();
     let colors: Vec<[f32; 4]> = vertices.iter().map(|vertex| color(vertex.color)).collect();
 
+    Some(triangle_mesh(positions, normals, uvs, colors, indices))
+}
+
+/// Builds a triangle-list mesh from position, normal, UV and colour buffers.
+pub(crate) fn triangle_mesh(
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    colors: Vec<[f32; 4]>,
+    indices: &[u32],
+) -> Mesh {
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
@@ -54,8 +65,7 @@ pub(crate) fn mesh_from_vertices(
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     mesh.insert_indices(Indices::U32(indices.to_vec()));
-
-    Some(mesh)
+    mesh
 }
 
 /// Builds a world material from extracted render state.
@@ -222,6 +232,11 @@ fn texture_format(format: PixelFormat) -> Option<TextureFormat> {
 /// The axis swap matches the one the physics world applies to Rapier.
 pub(crate) fn to_bevy(point: [f32; 3]) -> [f32; 3] {
     [point[0], point[2], -point[1]]
+}
+
+/// Converts a Bevy Y-up point or direction back to game-space axes.
+pub(crate) fn from_bevy(point: [f32; 3]) -> [f32; 3] {
+    [point[0], -point[2], point[1]]
 }
 
 /// Converts a game-space direction to Bevy's Y-up frame.

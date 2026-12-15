@@ -25,6 +25,12 @@ pub(crate) struct SkyLook {
     /// Whether the cell is interior and should hide the sky dome.
     pub interior: bool,
 
+    /// Whether weather precipitation runs in this cell's sky mode.
+    ///
+    /// Ordinary interiors hide precipitation; exteriors and fake-exterior
+    /// interiors flagged `0x80` keep it running.
+    pub precipitation_visible: bool,
+
     /// Blended distance fog, from `XCLL` indoors or weather `FNAM` outdoors.
     pub fog: Option<FogValues>,
 
@@ -61,6 +67,7 @@ impl SkyLook {
             sky: Sky::neutral(),
             clouds: std::array::from_fn(|_| CloudLayer::default()),
             interior: false,
+            precipitation_visible: false,
             fog: None,
             sun_look: SunLook::neutral(),
             image_space: crate::image_space::ImageSpaceLook::default(),
@@ -146,6 +153,7 @@ impl SkyLook {
                 sky: Sky::interior(lighting),
                 clouds: std::array::from_fn(|_| CloudLayer::default()),
                 interior: true,
+                precipitation_visible: cell_data.data().named.flags & 0x80 != 0,
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
                 image_space: crate::image_space::ImageSpaceLook::for_cell_base(world, cell),
@@ -341,6 +349,7 @@ impl SkyLook {
             },
             clouds,
             interior: false,
+            precipitation_visible: true,
             fog: Some(fog.into()),
             sun_look,
             image_space,
