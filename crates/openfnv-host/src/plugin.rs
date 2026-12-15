@@ -48,6 +48,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         screenshot_on_f12,
                         debug_panel::interact_tabs,
                         debug_panel::interact_in_game,
+                        debug_panel::interact_weather_cycle,
                         debug_panel::scroll,
                         debug_settings::apply,
                         step_session,
