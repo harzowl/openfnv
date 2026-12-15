@@ -54,6 +54,8 @@ fn graphics_page_spawns_linked_in_game_controls() {
         "Move Speed",
         "Game Hour",
         "Flying",
+        "Hdr Override",
+        "Hdr Target Luminance",
         "Cycle Weather",
     ] {
         assert!(texts.iter().any(|text| text == label), "{texts:?}");
@@ -61,15 +63,15 @@ fn graphics_page_spawns_linked_in_game_controls() {
 
     assert_eq!(
         component_count::<crate::debug_panel::in_game::InGameToggleTrack>(&mut app),
-        5
+        6
     );
     assert_eq!(
         component_count::<crate::debug_panel::in_game::slider::InGameSliderTrack>(&mut app),
-        2
+        10
     );
     assert_eq!(
         component_count::<crate::debug_panel::in_game::slider::InGameResetButton>(&mut app),
-        2
+        10
     );
     assert_eq!(
         component_count::<crate::debug_panel::in_game::WeatherCycleButton>(&mut app),
