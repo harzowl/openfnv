@@ -367,13 +367,13 @@ fn spawn_materials(
     let moon_material = render.sky_billboards.add(SkyBillboardMaterial::new(
         Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
         None,
-        SkyBlendMode::Additive,
+        SkyBlendMode::HdrAdditive,
         MOON_DEPTH_BIAS,
     ));
     let shadow_material = render.sky_billboards.add(SkyBillboardMaterial::new(
         Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
         None,
-        SkyBlendMode::Additive,
+        SkyBlendMode::Alpha,
         MOON_SHADOW_DEPTH_BIAS,
     ));
     let shadow_texture = sky_texture(
