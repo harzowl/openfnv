@@ -123,6 +123,9 @@ pub(crate) struct CloudLayer {
     /// Cloud texture path from the weather record, when one is set.
     pub texture: Option<String>,
 
+    /// Incoming texture blend share while a weather change is fading.
+    pub texture_blend: Option<f32>,
+
     /// Blended cloud colour as normalized retail channel values.
     pub color: [f32; 3],
 
@@ -280,7 +283,10 @@ pub(crate) fn cloud_layer(
     });
 
     CloudLayer {
-        texture: weather.cloud_textures[index].clone(),
+        texture: weather.cloud_textures[index]
+            .clone()
+            .filter(|path| !path.is_empty()),
+        texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
         color: cloud_color(weather, previous, percent, index, first, second, weight),
         speed: speed * MAX_CLOUD_SPEED * wind,
     }

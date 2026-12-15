@@ -6,6 +6,7 @@
 //! cell scene, and owns the camera, lights and sky.
 
 mod celestial;
+mod cloud_dome;
 mod collision;
 mod collision_shapes;
 mod color;
@@ -25,8 +26,10 @@ mod session;
 mod settings;
 mod sky;
 mod sky_billboard;
+mod sky_cloud;
 mod sky_color;
 mod sky_dome;
+mod sky_material;
 mod stars;
 mod state;
 mod sun;

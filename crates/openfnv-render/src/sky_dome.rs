@@ -3,11 +3,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use bevy::ecs::system::SystemParam;
-use bevy::math::Affine2;
-use bevy::mesh::Mesh;
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
-use bevy::prelude::*;
+use bevy::{
+    ecs::system::SystemParam,
+    mesh::Mesh,
+    pbr::{MeshMaterial3d, StandardMaterial},
+    prelude::*,
+};
 use openfnv_assets::AssetSource;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Scene;
@@ -15,11 +16,13 @@ use openfnv_formats_nif::Scene;
 use crate::SessionHost;
 use crate::Vertex;
 use crate::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
-use crate::color::{retail_color, srgb_rgba};
+use crate::cloud_dome::{CloudDome, apply_cloud_materials, scroll_clouds, spawn_clouds};
+use crate::color::srgb_rgba;
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
 use crate::sky::{Sky, SkyLook};
 use crate::sky_billboard::SkyBillboardMaterial;
+use crate::sky_cloud::SkyCloudMaterial;
 use crate::world_scene::load_scene;
 
 /// Radius of the atmosphere dome in world units.
@@ -36,9 +39,6 @@ const ATMOSPHERE_MODEL: &str = "Sky\\Atmosphere.nif";
 /// Cloud model path inside the mesh archive.
 const CLOUDS_MODEL: &str = "Sky\\Clouds.nif";
 
-/// Cloud layers the retail cloud model carries.
-const CLOUD_LAYERS: usize = 4;
-
 /// Sort bias for the atmosphere, before every cloud layer.
 ///
 /// Bevy uses `StandardMaterial::depth_bias` both as an additive transparent
@@ -46,15 +46,6 @@ const CLOUD_LAYERS: usize = 4;
 /// the atmosphere and clouds behind every other transparent; the dome meshes
 /// sit at the sky radius, so opaque world geometry depth-tests in front of them.
 const ATMOSPHERE_DEPTH_BIAS: f32 = -2_000_000.0;
-
-/// Sort and depth bias for the first cloud layer.
-const CLOUD_DEPTH_BIAS: f32 = -1_000_000.0;
-
-/// Bias step between consecutive cloud layers.
-///
-/// This exceeds the vertical offset between layer bounds, so model order is
-/// kept at every camera pitch.
-const CLOUD_DEPTH_STEP: f32 = 100_000.0;
 
 /// The sky dome entity.
 #[derive(Component)]
@@ -91,11 +82,11 @@ pub(crate) struct SkyAssets<'w> {
     /// Shared image assets.
     pub(crate) images: ResMut<'w, Assets<Image>>,
 
-    /// Standard sky dome materials.
-    pub(crate) materials: ResMut<'w, Assets<StandardMaterial>>,
-
     /// Sky billboard materials.
     pub(crate) sky_billboards: ResMut<'w, Assets<SkyBillboardMaterial>>,
+
+    /// Cloud layer materials.
+    pub(crate) cloud_materials: ResMut<'w, Assets<SkyCloudMaterial>>,
 }
 
 /// One atmosphere mesh and the vertex masks it was built from.
@@ -107,24 +98,13 @@ struct AtmosphereDome {
     masks: Vec<[f32; 4]>,
 }
 
-/// One cloud layer and its per-frame scroll state.
-struct CloudDome {
-    /// Layer material.
-    material: Handle<StandardMaterial>,
-
-    /// Texture from the NIF, used when the weather names none.
-    default_texture: Option<String>,
-
-    /// UV scroll offset in turns, wrapped to one.
-    scroll: f32,
-}
-
 /// Spawns the retail atmosphere, clouds and sun under one camera-relative root.
 pub(crate) fn spawn_sky_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut sky_billboards: ResMut<Assets<SkyBillboardMaterial>>,
+    mut cloud_materials: ResMut<Assets<SkyCloudMaterial>>,
     assets: Option<Res<GameAssets>>,
     mut dome: ResMut<SkyDomeState>,
 ) {
@@ -146,6 +126,7 @@ pub(crate) fn spawn_sky_dome(
         &mut commands,
         &mut meshes,
         &mut materials,
+        &mut cloud_materials,
         &assets.source,
         root,
         &mut dome,
@@ -157,6 +138,7 @@ fn spawn_sky_models(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    cloud_materials: &mut Assets<SkyCloudMaterial>,
     source: &AssetSource,
     root: Entity,
     dome: &mut SkyDomeState,
@@ -179,7 +161,7 @@ fn spawn_sky_models(
         tracing::warn!(model = CLOUDS_MODEL, "cloud model missing");
         return;
     };
-    dome.clouds = spawn_clouds(&clouds, commands, meshes, materials, scale, root);
+    dome.clouds = spawn_clouds(&clouds, commands, meshes, cloud_materials, scale, root);
 
     tracing::info!(
         clouds = dome.clouds.len(),
@@ -228,57 +210,6 @@ fn spawn_atmosphere(
     result
 }
 
-/// Spawns the four cloud layers in model order.
-fn spawn_clouds(
-    scene: &Scene,
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    scale: f32,
-    root: Entity,
-) -> Vec<CloudDome> {
-    let mut layers = Vec::new();
-
-    for (index, source) in scene.meshes.iter().take(CLOUD_LAYERS).enumerate() {
-        let vertices = sky_vertices(source, scale);
-        let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
-            [1.0, 1.0, 1.0, color[3]]
-        }) else {
-            continue;
-        };
-        let mesh = meshes.add(bevy_mesh);
-        let default_texture = source
-            .material
-            .sky
-            .as_ref()
-            .map(|sky| sky.texture.as_str())
-            .filter(|texture| !texture.is_empty())
-            .map(str::to_string);
-        let depth_bias = CLOUD_DEPTH_BIAS + index as f32 * CLOUD_DEPTH_STEP;
-        let material = materials.add(sky_material(
-            Color::WHITE,
-            None,
-            depth_bias,
-            AlphaMode::Blend,
-        ));
-
-        commands.spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(material.clone()),
-            Transform::IDENTITY,
-            Visibility::Visible,
-            ChildOf(root),
-        ));
-        layers.push(CloudDome {
-            material,
-            default_texture,
-            scroll: 0.0,
-        });
-    }
-
-    layers
-}
-
 /// Scrolls cloud UVs and rebuilds the dome and cloud materials on palette change.
 pub(crate) fn update_sky_dome(
     host: Option<Res<SessionHost>>,
@@ -294,7 +225,7 @@ pub(crate) fn update_sky_dome(
     let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
     let delta = time.delta_secs();
 
-    scroll_clouds(&mut dome, &look, delta, &mut assets.materials);
+    scroll_clouds(&mut dome.clouds, &look, delta, &mut assets.cloud_materials);
 
     if dome.last.as_ref() == Some(&look) {
         return;
@@ -311,15 +242,20 @@ pub(crate) fn update_sky_dome(
     apply_palette(&mut assets.meshes, &dome, &look);
 
     if let Some(source) = dome.source.clone() {
+        let SkyDomeState {
+            clouds,
+            textures,
+            sun,
+            ..
+        } = &mut *dome;
         apply_cloud_materials(
             &source,
             &mut assets.images,
-            &mut assets.materials,
-            &mut dome,
+            &mut assets.cloud_materials,
+            clouds,
+            textures,
             &look,
         );
-
-        let SkyDomeState { sun, textures, .. } = &mut *dome;
         apply_sun_materials(
             &source,
             &mut assets.images,
@@ -333,23 +269,6 @@ pub(crate) fn update_sky_dome(
     dome.last = Some(look);
 }
 
-/// Advances each cloud layer's UV offset by its weather speed.
-fn scroll_clouds(
-    dome: &mut SkyDomeState,
-    look: &SkyLook,
-    delta: f32,
-    materials: &mut Assets<StandardMaterial>,
-) {
-    for (index, cloud) in dome.clouds.iter_mut().enumerate() {
-        let layer = &look.clouds[index];
-        cloud.scroll = (cloud.scroll + layer.speed * delta).rem_euclid(1.0);
-
-        if let Some(mut material) = materials.get_mut(&cloud.material) {
-            material.uv_transform = Affine2::from_translation(Vec2::new(cloud.scroll, 0.0));
-        }
-    }
-}
-
 /// Rebuilds the atmosphere vertex colours from the blended palette.
 fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook) {
     if let Some(atmosphere) = dome.atmosphere.as_ref()
@@ -361,33 +280,6 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
             .map(|mask| srgb_rgba(look.sky.dome_color(*mask)))
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-    }
-}
-
-/// Rebuilds each cloud layer's colour and texture from the weather record.
-fn apply_cloud_materials(
-    source: &AssetSource,
-    images: &mut Assets<Image>,
-    materials: &mut Assets<StandardMaterial>,
-    dome: &mut SkyDomeState,
-    look: &SkyLook,
-) {
-    let SkyDomeState {
-        clouds, textures, ..
-    } = dome;
-
-    for (index, cloud) in clouds.iter_mut().enumerate() {
-        let layer = &look.clouds[index];
-        let path = layer
-            .texture
-            .as_deref()
-            .or(cloud.default_texture.as_deref());
-        let texture = path.and_then(|path| sky_texture(source, images, textures, path));
-
-        if let Some(mut material) = materials.get_mut(&cloud.material) {
-            material.base_color = retail_color(layer.color);
-            material.base_color_texture = texture;
-        }
     }
 }
 
@@ -424,7 +316,7 @@ pub(crate) fn scene_radius(scene: &Scene) -> f32 {
 }
 
 /// Returns a model's world-space vertices scaled into the sky radius.
-fn sky_vertices(mesh: &openfnv_formats_nif::Mesh, scale: f32) -> Vec<Vertex> {
+pub(crate) fn sky_vertices(mesh: &openfnv_formats_nif::Mesh, scale: f32) -> Vec<Vertex> {
     Vertex::from_mesh(mesh)
         .into_iter()
         .map(|mut vertex| {

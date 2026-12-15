@@ -73,6 +73,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::world_material::WorldMaterialPlugin)
             .add_plugins(crate::sky_billboard::SkyBillboardPlugin)
+            .add_plugins(crate::sky_cloud::SkyCloudPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene_stream::SceneStreamPlugin)
             .add_systems(Startup, (spawn_camera, spawn_light, spawn_sky_dome))
