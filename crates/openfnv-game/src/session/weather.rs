@@ -1,42 +1,37 @@
 //! Weather state updates for the session.
 
 use openfnv_core::FormId;
-use openfnv_world::WeatherFrame;
+use openfnv_world::{CellHandle, FormHandle, SkyMode, WeatherFrame, World};
 
 use crate::Session;
 
 /// Engine default for `fWeatherFlashDuration` when the setting is absent.
 const DEFAULT_FLASH_DURATION: f32 = 0.25;
 
-impl Session {
-    /// Advances the persistent weather state for the current climate and position.
-    pub(super) fn update_weather(&mut self) {
-        let Some(worldspace) = self.worldspace else {
-            return;
-        };
-        let Some(climate_id) = self
-            .world
-            .worldspace_data(worldspace)
-            .and_then(|space| space.climate)
-        else {
-            return;
-        };
-        let Some(climate) = self.world.form(climate_id) else {
-            return;
-        };
-        let position = self
-            .physics
-            .character_position(&self.character)
-            .map(|position| [position[0], position[1]]);
+/// Returns the sky weather mode for a cell, or `None` for ordinary interiors.
+pub(super) fn sky_mode(
+    world: &World,
+    cell: CellHandle,
+    worldspace: Option<FormHandle>,
+) -> Option<SkyMode> {
+    if worldspace.is_some() {
+        return Some(SkyMode::Exterior);
+    }
 
-        self.weather.update(
-            &self.world,
-            climate,
-            Some(self.cell),
-            Some(worldspace),
-            position,
-            self.game_hour,
-        );
+    world
+        .cell(cell)
+        .is_some_and(|cell| cell.data().named.flags & 0x80 != 0)
+        .then_some(SkyMode::InteriorSky)
+}
+
+impl Session {
+    /// Advances the persistent weather state for the current sky mode.
+    pub(super) fn update_weather(&mut self) {
+        let Some(mode) = sky_mode(&self.world, self.cell, self.worldspace) else {
+            return;
+        };
+
+        self.weather.update_mode(&self.world, mode, self.game_hour);
     }
 
     /// Returns the persistent current/previous weather transition.
@@ -45,18 +40,21 @@ impl Session {
         self.weather.frame()
     }
 
+    /// Returns a loaded weather form for a FormID.
+    fn weather_form(&self, weather: FormId) -> Option<FormHandle> {
+        let form = self.world.form(weather)?;
+
+        self.world.weather_data(form).map(|_| form)
+    }
+
     /// Forces one weather immediately from its FormID.
     ///
     /// Returns `false` when the form is missing or not a weather record.
     /// `override_mode` pins the weather against climate and region selection.
     pub fn force_weather(&mut self, weather: FormId, override_mode: bool) -> bool {
-        let Some(form) = self.world.form(weather) else {
+        let Some(form) = self.weather_form(weather) else {
             return false;
         };
-
-        if self.world.weather_data(form).is_none() {
-            return false;
-        }
 
         self.weather
             .force_weather(&self.world, form, override_mode, self.game_hour);
@@ -64,9 +62,28 @@ impl Session {
         true
     }
 
+    /// Sets the next weather target without forcing it immediately.
+    ///
+    /// Returns `false` when the form is missing or not a weather record.
+    pub fn set_weather(&mut self, weather_id: FormId, override_others: bool) -> bool {
+        let Some(form) = self.weather_form(weather_id) else {
+            return false;
+        };
+
+        self.weather
+            .set_weather(&self.world, form, override_others, self.game_hour);
+
+        true
+    }
+
     /// Clears a forced weather override so climate selection resumes.
     pub fn clear_weather_override(&mut self) {
         self.weather.clear_override();
+    }
+
+    /// Releases the forced weather override, returning whether one was set.
+    pub fn release_weather_override(&mut self) -> bool {
+        self.weather.release_override()
     }
 
     /// Starts a lightning flash on the weather state.
