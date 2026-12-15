@@ -149,13 +149,42 @@ pub(crate) fn blur_weight(offset: f32, radius: f32) -> f32 {
 ///
 /// The retail HDR parameter update multiplies frame seconds by 15 and clamps
 /// the result to 0..1 before the average shader raises the eye-adapt speed to
-/// it. A negative duration still requests an immediate reset.
+/// it. A negative value selects the retail cleared-texture path, which takes
+/// the current average without easing.
 #[must_use]
 pub(crate) fn adaptation_time(seconds: f32) -> f32 {
     if seconds < 0.0 {
         -1.0
     } else {
         (seconds * 15.0).clamp(0.0, 1.0)
+    }
+}
+
+/// Tracks whether the adapted average has been primed for the active session.
+///
+/// The retail adapted light survives cell changes and is cleared when a
+/// session starts or ends. The first active frame takes the current average
+/// without easing; later frames ease from the previous average.
+#[derive(Default)]
+pub(crate) struct AdaptationState {
+    /// Whether an active session has already primed the adapted average.
+    running: bool,
+}
+
+impl AdaptationState {
+    /// Returns the frame adaptation time for one update.
+    pub(crate) fn frame_seconds(&mut self, active: bool, delta_seconds: f32) -> f32 {
+        if !active {
+            self.running = false;
+            return -1.0;
+        }
+
+        if self.running {
+            adaptation_time(delta_seconds)
+        } else {
+            self.running = true;
+            -1.0
+        }
     }
 }
 

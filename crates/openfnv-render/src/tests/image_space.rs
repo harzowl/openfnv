@@ -10,8 +10,8 @@ use openfnv_world::{CellHandle, World};
 
 use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
 use crate::image_space_bloom::{
-    adaptation_step, adaptation_time, adapted_average, bloom_level_sizes, blur_weight,
-    downsample_size,
+    AdaptationState, adaptation_step, adaptation_time, adapted_average, bloom_level_sizes,
+    blur_weight, downsample_size,
 };
 use crate::image_space_post::ImageSpaceUniform;
 use crate::sun::Timing;
@@ -409,4 +409,21 @@ fn eye_adaptation_and_average_clamp_follow_the_recorded_values() {
 
     assert!(adapted[0] > 0.3, "{adapted:?}");
     assert!(adapted[0] < 0.4, "{adapted:?}");
+}
+
+#[test]
+fn eye_adaptation_persists_until_the_session_ends() {
+    let mut state = AdaptationState::default();
+
+    assert_eq!(state.frame_seconds(false, 1.0 / 60.0), -1.0);
+    assert_eq!(state.frame_seconds(true, 1.0 / 60.0), -1.0);
+
+    let eased = adaptation_time(1.0 / 60.0);
+
+    assert!(eased > 0.0);
+    assert_eq!(state.frame_seconds(true, 1.0 / 60.0), eased);
+    assert_eq!(state.frame_seconds(true, 1.0 / 60.0), eased);
+
+    assert_eq!(state.frame_seconds(false, 1.0 / 60.0), -1.0);
+    assert_eq!(state.frame_seconds(true, 1.0 / 60.0), -1.0);
 }
