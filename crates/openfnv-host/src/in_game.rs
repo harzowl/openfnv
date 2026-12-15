@@ -237,7 +237,7 @@ mod tests {
             .iter()
             .find(|page| page.title == "Graphics")
             .expect("graphics page");
-        assert_eq!(page.controls.len(), 3);
+        assert_eq!(page.controls.len(), 4);
         assert_eq!(page.controls[0].label, "Antialiasing");
         assert_eq!(
             page.controls[0].kind,
@@ -268,6 +268,8 @@ mod tests {
         assert_eq!(page.controls[2].label, "Auto Exposure");
         assert_eq!(page.controls[2].conflicts, ["bloom"]);
         assert_eq!(page.controls[2].kind, InGameControlKind::Toggle);
+        assert_eq!(page.controls[3].label, "Precipitation");
+        assert_eq!(page.controls[3].kind, InGameControlKind::Toggle);
 
         let display = settings
             .pages()

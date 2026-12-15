@@ -210,6 +210,29 @@ fn grids_to_load_is_config_only_and_records_the_original_key() {
 }
 
 #[test]
+fn precipitation_defaults_on_and_records_the_original_key() {
+    let mut settings = Settings::default();
+    let field = settings_field("graphics", "precipitation");
+
+    assert!(settings.graphics.precipitation);
+    assert!(field.config);
+    assert_eq!(field.default, Some("true"));
+    assert_eq!(field.ini_field, Some("bPrecipitation"));
+    assert_eq!(field.ui, Some(openfnv_config::UiControl::Toggle));
+    assert_eq!(field.in_game, None);
+    assert_eq!(
+        settings.in_game_value("graphics", "precipitation"),
+        Some(InGameValue::Bool { value: true })
+    );
+    assert!(settings.set_in_game_value(
+        "graphics",
+        "precipitation",
+        InGameValue::Bool { value: false }
+    ));
+    assert!(!settings.graphics.precipitation);
+}
+
+#[test]
 fn antialiasing_names_and_samples_match_the_retail_choices() {
     assert_eq!(Antialiasing::default(), Antialiasing::Off);
     assert_eq!(Antialiasing::Off.samples(), 0);
