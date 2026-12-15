@@ -4,7 +4,7 @@
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use super::ACTIVE_BACKGROUND;
+use super::{ACTIVE_BACKGROUND, control_color};
 
 /// Width of a toggle switch track in logical pixels.
 const TRACK_WIDTH: f32 = 46.0;
@@ -25,9 +25,10 @@ const TRACK_BACKGROUND: Color = Color::srgba(0.12, 0.12, 0.12, 0.95);
 const KNOB_OFF: Color = Color::srgb(0.55, 0.55, 0.55);
 
 /// Spawns a row with its label on the left and sliding switch on the right.
-pub(crate) fn spawn_row<B: Component, T: Component, K: Component>(
+pub(crate) fn spawn_row<B: Component, T: Component, K: Component, L: Component>(
     parent: &mut ChildSpawnerCommands<'_>,
     label: &str,
+    label_marker: L,
     button: B,
     track: T,
     knob: K,
@@ -46,7 +47,7 @@ pub(crate) fn spawn_row<B: Component, T: Component, K: Component>(
             button,
         ))
         .with_children(|row| {
-            row.spawn(crate::ui::text(label, 16.0));
+            row.spawn((crate::ui::text(label, 16.0), label_marker));
             row.spawn((
                 switch_track_node(),
                 BackgroundColor(TRACK_BACKGROUND),
@@ -92,9 +93,19 @@ pub(crate) fn set_track(track: &mut Node, on: bool) {
     }
 }
 
-/// Accents the switch knob while on and dims it while off.
-pub(crate) fn set_knob(knob: &mut BackgroundColor, on: bool) {
-    let color = if on { ACTIVE_BACKGROUND } else { KNOB_OFF };
+/// Updates the switch track background for its disabled state.
+pub(crate) fn set_track_background(background: &mut BackgroundColor, disabled: bool) {
+    let color = control_color(TRACK_BACKGROUND, disabled);
+
+    if background.0 != color {
+        background.0 = color;
+    }
+}
+
+/// Accents the switch knob while on and dims it while off or disabled.
+pub(crate) fn set_knob(knob: &mut BackgroundColor, on: bool, disabled: bool) {
+    let base = if on { ACTIVE_BACKGROUND } else { KNOB_OFF };
+    let color = control_color(base, disabled);
 
     if knob.0 != color {
         knob.0 = color;
@@ -120,10 +131,10 @@ mod tests {
     fn switch_knob_accents_only_when_on() {
         let mut knob = BackgroundColor(KNOB_OFF);
 
-        set_knob(&mut knob, true);
+        set_knob(&mut knob, true, false);
         assert_eq!(knob.0, ACTIVE_BACKGROUND);
 
-        set_knob(&mut knob, false);
+        set_knob(&mut knob, false, false);
         assert_eq!(knob.0, KNOB_OFF);
     }
 }

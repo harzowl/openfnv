@@ -321,6 +321,41 @@ fn graphics_toggles_follow_their_live_settings() {
 }
 
 #[test]
+fn conflicting_toggles_dim_the_disabled_control() {
+    let mut app = linked_app();
+    let label_opacity = |app: &mut App, field: &str| -> f32 {
+        app.world_mut()
+            .query::<(&crate::debug_panel::in_game::InGameControlLabel, &TextColor)>()
+            .iter(app.world())
+            .find(|(label, _)| label.setting.section == "graphics" && label.setting.field == field)
+            .map(|(_, color)| color.0.alpha())
+            .expect("control label")
+    };
+
+    let set = |app: &mut App, field: &str, value: bool| {
+        app.world_mut()
+            .resource_mut::<openfnv_render::RenderSettings>()
+            .set_in_game_value(
+                "graphics",
+                field,
+                openfnv_settings::InGameValue::Bool { value },
+            );
+        app.update();
+    };
+
+    assert!((label_opacity(&mut app, "bloom") - 0.4).abs() < 1e-3);
+    assert!((label_opacity(&mut app, "auto_exposure") - 1.0).abs() < 1e-3);
+
+    set(&mut app, "auto_exposure", false);
+    assert!((label_opacity(&mut app, "bloom") - 1.0).abs() < 1e-3);
+    assert!((label_opacity(&mut app, "auto_exposure") - 1.0).abs() < 1e-3);
+
+    set(&mut app, "bloom", true);
+    assert!((label_opacity(&mut app, "bloom") - 1.0).abs() < 1e-3);
+    assert!((label_opacity(&mut app, "auto_exposure") - 0.4).abs() < 1e-3);
+}
+
+#[test]
 fn linked_debug_settings_drive_the_session() {
     let mut app = app();
     app.insert_resource(openfnv_render::RenderSettings::default());
