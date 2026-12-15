@@ -1,0 +1,215 @@
+//! Emitter controller chain and birth-rate interpolation.
+
+use crate::prelude::*;
+
+use super::{block_at, cursor_for_block, string_at};
+
+/// Maximum controllers followed in one chain.
+const MAX_CONTROLLERS: usize = 64;
+
+/// Bytes in one quadratic key's two stored tangent terms.
+const QUADRATIC_TANGENTS_BYTES: usize = 8;
+
+/// Bytes in one TBC key's parameter block.
+const TBC_PARAMETERS_BYTES: usize = 12;
+
+/// Key type that holds the previous key's value.
+const HOLD_KEY: u32 = 5;
+
+/// Key type with quadratic tangents.
+const QUADRATIC_KEY: u32 = 2;
+
+/// Key type with TBC parameters.
+const TBC_KEY: u32 = 3;
+
+/// The first emitter controller's fields.
+pub(super) struct EmitterController {
+    /// Modifier name the controller drives.
+    pub(super) modifier: Option<String>,
+
+    /// Birth rate interpolated at time zero.
+    pub(super) birth_rate: f32,
+}
+
+/// One parsed float key.
+struct FloatKey {
+    /// Key time in seconds.
+    time: f32,
+
+    /// Key value.
+    value: f32,
+}
+
+/// Parsed curve data for one float interpolator.
+struct FloatInterpolator {
+    /// Fallback value when the key list is empty.
+    value: f32,
+
+    /// Key type word; zero for an empty list.
+    kind: u32,
+
+    /// Keys in file order.
+    keys: Vec<FloatKey>,
+}
+
+impl FloatInterpolator {
+    /// Evaluates the curve at `time`.
+    fn sample(&self, time: f32) -> f32 {
+        let Some(first) = self.keys.first() else {
+            return self.value;
+        };
+        let Some(last) = self.keys.last() else {
+            return self.value;
+        };
+
+        if time <= first.time {
+            return first.value;
+        }
+
+        if time >= last.time {
+            return last.value;
+        }
+
+        let pair = self.keys.windows(2).find(|pair| time <= pair[1].time);
+
+        match pair {
+            Some([left, right]) if self.kind == HOLD_KEY => left.value,
+            Some([left, right]) => interpolate(left, right, time),
+            _ => last.value,
+        }
+    }
+}
+
+/// Linearly blends two neighboring keys.
+fn interpolate(left: &FloatKey, right: &FloatKey, time: f32) -> f32 {
+    let span = right.time - left.time;
+
+    if span.abs() <= f32::EPSILON {
+        return right.value;
+    }
+
+    let share = ((time - left.time) / span).clamp(0.0, 1.0);
+
+    left.value + (right.value - left.value) * share
+}
+
+/// Finds the first emitter controller in a system's controller chain.
+pub(super) fn first_emitter_controller(
+    nif: &Nif,
+    mut next: Option<u32>,
+) -> Result<Option<EmitterController>> {
+    let mut seen = 0usize;
+
+    while let Some(block_index) = next {
+        seen += 1;
+
+        if seen > MAX_CONTROLLERS {
+            return Ok(None);
+        }
+
+        let Some((mut cursor, type_name)) = cursor_for_block(nif, block_index)? else {
+            return Ok(None);
+        };
+        next = optional_ref(&mut cursor, nif)?;
+
+        let _flags = cursor.u16()?;
+        let _frequency = cursor.f32()?;
+        let _phase = cursor.f32()?;
+        let _start = cursor.f32()?;
+        let _stop = cursor.f32()?;
+        let _target = cursor.u32()?;
+
+        if type_name == "NiPSysEmitterCtlr" {
+            return emitter_controller_fields(nif, &mut cursor).map(Some);
+        }
+    }
+
+    Ok(None)
+}
+
+/// Reads the emitter controller's birth-rate and modifier references.
+fn emitter_controller_fields(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<EmitterController> {
+    let birth_interpolator = optional_ref(cursor, nif)?;
+    let modifier = string_at(nif, cursor.u32()?)?;
+    let _active_interpolator = optional_ref(cursor, nif)?;
+    let birth_rate = match birth_interpolator {
+        Some(index) => float_interpolator(nif, index)?.sample(0.0),
+        None => 0.0,
+    };
+
+    Ok(EmitterController {
+        modifier,
+        birth_rate,
+    })
+}
+
+/// Parses a `NiFloatInterpolator` and its optional `NiFloatData` keys.
+fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
+    let block = block_at(nif, index)?;
+
+    if nif.block_type(block) != Some("NiFloatInterpolator") {
+        return Ok(FloatInterpolator {
+            value: 0.0,
+            kind: 0,
+            keys: Vec::new(),
+        });
+    }
+
+    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let value = cursor.f32()?;
+    let data_index = optional_ref(&mut cursor, nif)?;
+    let Some(data_index) = data_index else {
+        return Ok(FloatInterpolator {
+            value,
+            kind: 0,
+            keys: Vec::new(),
+        });
+    };
+    let data_block = block_at(nif, data_index)?;
+
+    if nif.block_type(data_block) != Some("NiFloatData") {
+        return Ok(FloatInterpolator {
+            value,
+            kind: 0,
+            keys: Vec::new(),
+        });
+    }
+
+    let mut data = Cursor::new(nif.block_body(data_block), 0);
+    let key_count = data.u32()? as usize;
+
+    if key_count == 0 {
+        return Ok(FloatInterpolator {
+            value,
+            kind: 0,
+            keys: Vec::new(),
+        });
+    }
+
+    let kind = data.u32()?;
+    let mut keys = Vec::with_capacity(key_count);
+
+    for _ in 0..key_count {
+        let time = data.f32()?;
+        let value = data.f32()?;
+        skip_key_extras(&mut data, kind)?;
+        keys.push(FloatKey { time, value });
+    }
+
+    Ok(FloatInterpolator { value, kind, keys })
+}
+
+/// Skips the tangent or TBC data stored after one key.
+fn skip_key_extras(cursor: &mut Cursor<'_>, kind: u32) -> Result<()> {
+    let bytes = match kind {
+        QUADRATIC_KEY => QUADRATIC_TANGENTS_BYTES,
+        TBC_KEY => TBC_PARAMETERS_BYTES,
+        _ => 0,
+    };
+
+    if bytes > 0 {
+        let _ = cursor.take(bytes)?;
+    }
+
+    Ok(())
+}

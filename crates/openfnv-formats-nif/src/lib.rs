@@ -13,6 +13,7 @@ mod geometry;
 mod materials;
 mod nif;
 mod object;
+mod precipitation;
 mod prelude;
 mod properties;
 mod refs;
@@ -31,6 +32,11 @@ pub use geometry::GeometryData;
 pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
 pub use object::Object;
+pub use precipitation::{
+    PrecipitationBillboard, PrecipitationEmitter, PrecipitationMesh, PrecipitationModel,
+    PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
+    SNOW_MODEL_PATH, is_snow_model,
+};
 pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;
 pub use scene_data::{Material, Mesh, Scene};

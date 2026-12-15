@@ -1,0 +1,205 @@
+//! Weather precipitation particle systems parsed from NIF models.
+//!
+//! Only the pieces used to build retail precipitation geometry are kept: the
+//! first emitter controller and its emitter, the first rotation modifier's
+//! speed, a mesh-particle template where present, node transforms and the
+//! resolved texture path.
+
+mod parse;
+mod transform;
+
+pub use transform::PrecipitationTransform;
+
+use crate::prelude::*;
+
+/// Path compared case-insensitively to select the snow shader variants.
+pub const SNOW_MODEL_PATH: &str = "Sky\\Snow.NIF";
+
+/// Returns whether a precipitation model path selects the snow variants.
+///
+/// The retail loader compares the requested model path with `Sky\Snow.NIF`
+/// ignoring ASCII case; weather flags and mesh names do not select snow.
+#[must_use]
+pub fn is_snow_model(path: &str) -> bool {
+    path.eq_ignore_ascii_case(SNOW_MODEL_PATH)
+}
+
+/// Particle geometry information available for one precipitation system.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PrecipitationModel {
+    /// Renderable particle systems in model child order.
+    pub systems: Vec<PrecipitationSystem>,
+}
+
+/// Billboard orientation selected for one precipitation system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrecipitationBillboard {
+    /// Rotate about the world up axis; the default with no billboard parent.
+    CameraUp,
+
+    /// Face the camera directly; selected by a billboard parent in mode zero.
+    CameraFacing,
+}
+
+/// One particle system's resolved precipitation parameters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecipitationSystem {
+    /// Billboard basis selected by the system's exact parent.
+    pub billboard: PrecipitationBillboard,
+
+    /// Diffuse texture path resolved from the model properties.
+    pub texture: Option<String>,
+
+    /// Emitter parameters and volume used to build particle positions.
+    pub emitter: PrecipitationEmitter,
+
+    /// First rotation modifier's angular speed in radians per second.
+    pub rotation_speed: f32,
+
+    /// Whether the particle system resets its world transform while running.
+    pub world_space: bool,
+
+    /// Mesh repeated for every particle, or a generated quad.
+    pub template: PrecipitationTemplate,
+}
+
+/// Emitter values sampled when building precipitation geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecipitationEmitter {
+    /// Base particle speed in model units per second.
+    pub speed: f32,
+
+    /// Symmetric speed variation around `speed`.
+    pub speed_variation: f32,
+
+    /// Base declination from the +Z axis in radians.
+    pub declination: f32,
+
+    /// Symmetric declination variation.
+    pub declination_variation: f32,
+
+    /// Base planar angle about +Z in radians.
+    pub planar_angle: f32,
+
+    /// Symmetric planar-angle variation.
+    pub planar_angle_variation: f32,
+
+    /// Particle radius serialized on the emitter, also the billboard quad scale.
+    pub initial_radius: f32,
+
+    /// Particle lifetime in seconds.
+    pub life_span: f32,
+
+    /// Birth rate at time zero, in particles per second.
+    pub birth_rate: f32,
+
+    /// Emitter volume and the emitter-to-system transform.
+    pub volume: PrecipitationVolume,
+}
+
+impl PrecipitationEmitter {
+    /// Returns the uncapped particle count at time zero.
+    ///
+    /// The value is `birth_rate * life_span`, truncated to sixteen bits as
+    /// the retail geometry builder does before applying the template cap.
+    #[must_use]
+    pub fn particle_count(&self) -> u16 {
+        trunc_u16(self.birth_rate * self.life_span)
+    }
+}
+
+/// Emitter volume shape with its transform into particle-system space.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PrecipitationVolume {
+    /// Axis-aligned box centered on the emitter, with depth unused by seeds.
+    Box {
+        /// Emitter-to-system transform.
+        transform: PrecipitationTransform,
+
+        /// Box size along X.
+        width: f32,
+
+        /// Box size along Y.
+        height: f32,
+
+        /// Box size along Z from the NIF; seeds use the center plane.
+        depth: f32,
+    },
+
+    /// Spherical volume centered on the emitter.
+    Sphere {
+        /// Emitter-to-system transform.
+        transform: PrecipitationTransform,
+
+        /// Sphere radius.
+        radius: f32,
+    },
+
+    /// Cylindrical volume centered on the emitter along Z.
+    Cylinder {
+        /// Emitter-to-system transform.
+        transform: PrecipitationTransform,
+
+        /// Cylinder radius.
+        radius: f32,
+
+        /// Cylinder height along Z.
+        height: f32,
+    },
+
+    /// Mesh-emitter volume; particles sample the first emitter mesh.
+    Mesh {
+        /// First mesh's transform into system space.
+        transform: PrecipitationTransform,
+
+        /// First mesh geometry and its model bound.
+        mesh: PrecipitationMesh,
+
+        /// Surface sampling mode serialized on the mesh emitter.
+        emission_type: u32,
+    },
+}
+
+/// Template geometry for one particle system.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PrecipitationTemplate {
+    /// Four-corner billboard quad generated at runtime.
+    Quad,
+
+    /// Mesh-particle geometry copied for every particle.
+    Mesh {
+        /// Source geometry repeated for the particle count.
+        geometry: PrecipitationMesh,
+    },
+}
+
+/// Geometry sampled from a mesh emitter or repeated by a mesh particle system.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PrecipitationMesh {
+    /// Vertex positions in mesh space.
+    pub positions: Vec<[f32; 3]>,
+
+    /// Texture coordinates corresponding to the vertex positions.
+    pub uvs: Vec<[f32; 2]>,
+
+    /// Flat triangle indices into `positions`.
+    pub indices: Vec<u32>,
+
+    /// Bound-sphere center stored in the geometry data.
+    pub bound_center: [f32; 3],
+
+    /// Bound-sphere radius stored in the geometry data.
+    pub bound_radius: f32,
+}
+
+impl Nif {
+    /// Parses precipitation particle systems reachable from the model roots.
+    pub fn parse_precipitation_model(&self) -> Result<PrecipitationModel> {
+        parse::parse_model(self)
+    }
+}
+
+/// Truncates a float to a sixteen-bit unsigned count.
+pub(crate) fn trunc_u16(value: f32) -> u16 {
+    value.trunc().clamp(0.0, f32::from(u16::MAX)) as u16
+}

@@ -9,7 +9,12 @@ fn retail_mesh() -> Option<Nif> {
 }
 
 fn retail_nif(path: &str) -> Option<Nif> {
-    let archive_path = openfnv_test_support::game_data_file("Fallout - Meshes.bsa")?;
+    archive_nif("Fallout - Meshes.bsa", path)
+}
+
+/// Reads and parses one NIF from a named retail archive.
+pub(super) fn archive_nif(archive_name: &str, path: &str) -> Option<Nif> {
+    let archive_path = openfnv_test_support::game_data_file(archive_name)?;
     let archive = Archive::open(&archive_path).ok()?;
     let path = ArchivePath::parse(path).ok()?;
     let entry = archive.find(&path)?;
