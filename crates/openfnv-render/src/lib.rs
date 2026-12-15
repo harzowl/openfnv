@@ -12,6 +12,8 @@ mod collision_shapes;
 mod color;
 mod exterior_fog;
 mod image_space;
+mod image_space_bloom;
+mod image_space_pass;
 mod image_space_post;
 mod interior;
 mod material;

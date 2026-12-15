@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use bevy::camera::{Camera3d, Exposure, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
+use bevy::ecs::system::SystemParam;
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
@@ -162,18 +163,42 @@ fn update_camera(
     }
 }
 
+/// Bevy targets updated from the active cell's weather.
+#[derive(SystemParam)]
+struct WeatherOutputs<'w, 's> {
+    /// Background clear colour.
+    clear: ResMut<'w, ClearColor>,
+
+    /// Global ambient light.
+    ambient: ResMut<'w, GlobalAmbientLight>,
+
+    /// Unshadowed directional sun light.
+    sun: Query<'w, 's, (&'static mut DirectionalLight, &'static mut Transform)>,
+
+    /// Camera distance fog.
+    distance_fog: Query<'w, 's, &'static mut DistanceFog, With<PlayerCamera>>,
+
+    /// Camera image-space uniform.
+    image_space: Query<'w, 's, &'static mut ImageSpaceUniform, With<PlayerCamera>>,
+}
+
 /// Updates the clear colour, distance fog and lights from the active cell.
 fn update_weather(
     host: Option<Res<SessionHost>>,
-    mut clear: ResMut<ClearColor>,
-    mut ambient: ResMut<GlobalAmbientLight>,
-    mut sun: Query<(&mut DirectionalLight, &mut Transform)>,
-    mut distance_fog: Query<&mut DistanceFog, With<PlayerCamera>>,
-    mut image_space: Query<&mut ImageSpaceUniform, With<PlayerCamera>>,
+    time: Res<Time>,
+    mut last_image_space_cell: Local<Option<openfnv_world::CellHandle>>,
+    mut outputs: WeatherOutputs,
 ) {
     let Some(host) = host else {
         return;
     };
+    let cell = host.session.as_ref().map(|session| session.cell());
+    let adapt_seconds = if *last_image_space_cell != cell {
+        -1.0
+    } else {
+        time.delta_secs()
+    };
+    *last_image_space_cell = cell;
 
     if host.session.is_none() {
         return;
@@ -191,26 +216,35 @@ fn update_weather(
 
     let exposure = Exposure::default().exposure();
 
-    clear.0 = retail_color(sky.fog);
-    ambient.color = linear_color(sky.ambient);
-    ambient.brightness = ambient_brightness(exposure);
+    outputs.clear.0 = retail_color(sky.fog);
+    outputs.ambient.color = linear_color(sky.ambient);
+    outputs.ambient.brightness = ambient_brightness(exposure);
 
-    if let Ok(mut fog) = distance_fog.single_mut() {
+    if let Ok(mut fog) = outputs.distance_fog.single_mut() {
         apply_distance_fog(&mut fog, look.as_ref().and_then(|look| look.fog));
     }
 
-    if let Ok((mut light, mut transform)) = sun.single_mut() {
+    if let Ok((mut light, mut transform)) = outputs.sun.single_mut() {
         light.color = linear_color(sunlight);
         light.illuminance = sun_illuminance(exposure);
         *transform = crate::sun::sun_transform(sun_direction);
     }
 
-    if let Ok(mut uniform) = image_space.single_mut() {
-        *uniform = look
-            .as_ref()
-            .map_or_else(ImageSpaceUniform::default, |look| {
-                ImageSpaceUniform::from_look(look.image_space)
-            });
+    apply_image_space_uniform(&mut outputs.image_space, look.as_ref(), adapt_seconds);
+}
+
+/// Writes the resolved image-space grade and frame adaptation time to the camera.
+fn apply_image_space_uniform(
+    query: &mut Query<&mut ImageSpaceUniform, With<PlayerCamera>>,
+    look: Option<&SkyLook>,
+    adapt_seconds: f32,
+) {
+    if let Ok(mut uniform) = query.single_mut() {
+        let mut next = look.map_or_else(ImageSpaceUniform::default, |look| {
+            ImageSpaceUniform::from_look(look.image_space)
+        });
+        next.set_adapt_seconds(adapt_seconds);
+        *uniform = next;
     }
 }
 
