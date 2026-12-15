@@ -10,7 +10,8 @@ use openfnv_world::{CellHandle, World};
 
 use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
 use crate::image_space_bloom::{
-    adaptation_step, adapted_average, bloom_level_sizes, blur_weight, downsample_size,
+    adaptation_step, adaptation_time, adapted_average, bloom_level_sizes, blur_weight,
+    downsample_size,
 };
 use crate::image_space_post::ImageSpaceUniform;
 use crate::sun::Timing;
@@ -253,7 +254,7 @@ fn uniform_carries_display_values_and_flags() {
         shader_constants: 0x6,
         ..ImageSpaceLook::default()
     };
-    let uniform = ImageSpaceUniform::from_look(look);
+    let uniform = ImageSpaceUniform::from_look(look, &openfnv_settings::Graphics::default());
 
     assert!((uniform.tint.x - 0.215_686_28).abs() < 1e-6);
     assert!((uniform.tint.y - 0.466_666_67).abs() < 1e-6);
@@ -262,6 +263,33 @@ fn uniform_carries_display_values_and_flags() {
     assert_eq!(uniform.enables, Vec4::new(0.0, 1.0, 1.0, 0.0));
     assert_eq!(uniform.bloom, Vec4::new(0.225, 2.25, 7.0, 1.0));
     assert_eq!(uniform.hdr, Vec4::new(1.0, 1.0, 0.5, 0.0));
+}
+
+#[test]
+fn uniform_switches_follow_graphics_settings() {
+    let look = ImageSpaceLook {
+        bright_scale: 2.0,
+        ..ImageSpaceLook::default()
+    };
+    let mut graphics = openfnv_settings::Graphics::default();
+    let hdr = ImageSpaceUniform::from_look(look, &graphics);
+
+    assert_eq!(hdr.hdr.y, 1.0);
+    assert_near(hdr.bloom.y, 2.0);
+
+    graphics.auto_exposure = false;
+
+    let neither = ImageSpaceUniform::from_look(look, &graphics);
+
+    assert_eq!(neither.hdr.y, 0.0);
+    assert_eq!(neither.bloom.y, 0.0);
+
+    graphics.bloom = true;
+
+    let bloom = ImageSpaceUniform::from_look(look, &graphics);
+
+    assert_eq!(bloom.hdr.y, 0.0);
+    assert_near(bloom.bloom.y, 2.0);
 }
 
 #[test]
@@ -314,7 +342,7 @@ fn goodsprings_day_image_space_has_hdr_and_dimmer_values() {
     assert_near(is.sunlight_dimmer, 1.21);
     assert_near(is.emissive_multiplier, 1.5);
 
-    let uniform = ImageSpaceUniform::from_look(is);
+    let uniform = ImageSpaceUniform::from_look(is, &openfnv_settings::Graphics::default());
 
     assert_near(uniform.bloom.x, 0.6);
     assert_near(uniform.bloom.y, 2.0);
@@ -353,9 +381,14 @@ fn bloom_blur_weights_are_normalized_and_symmetric() {
 
 #[test]
 fn eye_adaptation_and_average_clamp_follow_the_recorded_values() {
-    let step = adaptation_step(0.9, 0.24);
+    assert!((adaptation_time(0.016) - 0.24).abs() < 1e-6);
+    assert_eq!(adaptation_time(0.25), 1.0);
+    assert_eq!(adaptation_time(0.0), 0.0);
+    assert_eq!(adaptation_time(-1.0), -1.0);
 
-    assert!((step - 0.024_969_5).abs() < 1e-6, "{step}");
+    let step = adaptation_step(0.9, adaptation_time(0.016));
+
+    assert!((step - 0.024_969_5).abs() < 1e-5, "{step}");
     assert_eq!(adaptation_step(0.9, 0.0), 0.0);
     assert_eq!(adaptation_step(0.9, -1.0), 1.0);
 
@@ -365,4 +398,15 @@ fn eye_adaptation_and_average_clamp_follow_the_recorded_values() {
     assert!((average[0] - 0.565_253).abs() < 1e-5, "{average:?}");
     assert!((average[1] - 0.576_337).abs() < 1e-5, "{average:?}");
     assert!((average[2] - 0.590_191).abs() < 1e-5, "{average:?}");
+
+    let mut adapted = [0.0; 3];
+    let step = adaptation_time(1.0 / 60.0);
+    let target = [[0.4; 3]; 4];
+
+    for _ in 0..60 {
+        adapted = adapted_average(target, adapted, 0.9, step, 1.0);
+    }
+
+    assert!(adapted[0] > 0.3, "{adapted:?}");
+    assert!(adapted[0] < 0.4, "{adapted:?}");
 }

@@ -153,12 +153,15 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let sampled = textureSample(source, linear_sampler, in.uv);
     var c = linear_to_srgb(sampled.rgb);
 
+    let bloom = textureSample(extra, linear_sampler, in.uv);
+    let limit = settings.hdr.x;
+    let scale = 1.0 / max(bloom.a, limit);
+
     if settings.hdr.y > 0.5 {
-        let bloom = textureSample(extra, linear_sampler, in.uv);
-        let limit = settings.hdr.x;
-        let scale = 1.0 / max(bloom.a, limit);
-        c = c * limit * scale + max(bloom.rgb * 0.5 * scale, vec3<f32>(0.0));
+        c = c * limit * scale;
     }
+
+    c += max(bloom.rgb * 0.5 * scale, vec3<f32>(0.0));
 
     let lum = dot(c, vec3<f32>(0.299, 0.587, 0.114));
 
