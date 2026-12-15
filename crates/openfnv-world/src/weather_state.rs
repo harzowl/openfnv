@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use openfnv_data::Climate;
 
+use crate::cell::CellHandle;
 use crate::form::FormHandle;
 use crate::world::World;
 
@@ -173,12 +174,14 @@ impl WeatherState {
 
     /// Advances weather selection and transition percentage for one game hour.
     ///
-    /// `worldspace` and `position` locate the containing region for its
-    /// weather override. Interiors pass `None` and keep the weather frozen.
+    /// With a cell, `worldspace` and `position` select the weather region from
+    /// the cell's `XCLR` list; without one they use the geometric region
+    /// lookup. Interiors pass `None` and keep the weather frozen.
     pub fn update(
         &mut self,
         world: &World,
         climate: FormHandle,
+        cell: Option<CellHandle>,
         worldspace: Option<FormHandle>,
         position: Option<[f32; 2]>,
         hour: f32,
@@ -218,7 +221,7 @@ impl WeatherState {
         let target = if let Some(forced) = self.override_weather {
             Some(forced)
         } else {
-            self.region_target(world, worldspace, position)
+            self.region_target(world, cell, worldspace, position)
                 .or(self.default_weather)
         };
 
@@ -294,15 +297,19 @@ impl WeatherState {
         }
     }
 
-    /// Returns the containing region's cached weather when present.
+    /// Returns the selected region's cached weather when present.
     fn region_target(
         &self,
         world: &World,
+        cell: Option<CellHandle>,
         worldspace: Option<FormHandle>,
         position: Option<[f32; 2]>,
     ) -> Option<FormHandle> {
         let [x, y] = position?;
-        let (region, _) = world.region_at_handle(worldspace?, x, y)?;
+        let (region, _) = match cell {
+            Some(cell) => world.cell_region_at_handle(cell, worldspace?, x, y)?,
+            None => world.region_at_handle(worldspace?, x, y)?,
+        };
 
         self.region_weathers.get(&region).copied().flatten()
     }

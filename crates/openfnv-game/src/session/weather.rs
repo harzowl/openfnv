@@ -32,6 +32,7 @@ impl Session {
         self.weather.update(
             &self.world,
             climate,
+            Some(self.cell),
             Some(worldspace),
             position,
             self.game_hour,

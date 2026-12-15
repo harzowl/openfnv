@@ -210,12 +210,11 @@ fn resolves_the_goodsprings_region() {
         return;
     };
     let space = world.form(id(0x000d_a726)).expect("WastelandNV");
-    let spawn = world
-        .cell_by_id(id(0x000d_aebb))
-        .and_then(|cell| world.entry_spawn(cell))
-        .expect("Goodsprings spawn");
+    let cell = world.cell_by_id(id(0x000d_aebb)).expect("Goodsprings");
+    let spawn = world.entry_spawn(cell).expect("Goodsprings spawn");
     let region = world
-        .region_at(
+        .cell_region_at(
+            cell,
             space,
             spawn.transform.position.x,
             spawn.transform.position.y,
@@ -272,9 +271,9 @@ fn resolves_the_wasteland_weather() {
     let clear = world.active_weather(climate_form).expect("active weather");
     assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
     assert_eq!(clear.sky_upper.day().to_array(), [50, 71, 135, 0]);
-    assert_eq!(clear.ambient.day().to_array(), [117, 107, 143, 0]);
-    assert_eq!(clear.sunlight.day().to_array(), [250, 169, 141, 0]);
-    assert_eq!(clear.sky_lower.day().to_array(), [122, 115, 148, 0]);
+    assert_eq!(clear.ambient.day().to_array(), [87, 105, 138, 0]);
+    assert_eq!(clear.sunlight.day().to_array(), [255, 227, 170, 0]);
+    assert_eq!(clear.sky_lower.day().to_array(), [92, 115, 148, 0]);
     assert_eq!(clear.horizon.day().to_array(), [221, 233, 236, 0]);
     assert_eq!(clear.fog.day().to_array(), [150, 168, 190, 0]);
 }

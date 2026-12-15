@@ -86,7 +86,7 @@ impl SkyLook {
             let climate_id = world.worldspace_data(worldspace)?.climate?;
             let climate_form = world.form(climate_id)?;
             let current = match position {
-                Some([x, y]) => world.weather_form_at(climate_form, worldspace, x, y),
+                Some([x, y]) => world.weather_form_at_cell(cell, climate_form, worldspace, x, y),
                 None => {
                     let climate = world.climate_data(climate_form)?;
                     world.weighted_weather(&climate.weathers, 0)

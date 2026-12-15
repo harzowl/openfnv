@@ -16,7 +16,8 @@ fn goodsprings_weather(world: &World, cell: CellHandle) -> &Weather {
     let spawn = world.entry_spawn(cell).expect("spawn");
 
     world
-        .weather_at(
+        .weather_at_cell(
+            cell,
             climate,
             space,
             spawn.transform.position.x,
