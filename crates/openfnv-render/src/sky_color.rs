@@ -74,10 +74,17 @@ pub(crate) fn blend(colors: WeatherColors, first: usize, second: usize, weight: 
     let first = color(colors.values[first]);
     let second = color(colors.values[second]);
 
+    mix_rgb(first, second, weight)
+}
+
+/// Mixes two normalized RGB colours by `weight`.
+fn mix_rgb(first: [f32; 3], second: [f32; 3], weight: f32) -> [f32; 3] {
+    let inverse = 1.0 - weight;
+
     [
-        first[0] * weight + second[0] * (1.0 - weight),
-        first[1] * weight + second[1] * (1.0 - weight),
-        first[2] * weight + second[2] * (1.0 - weight),
+        first[0] * weight + second[0] * inverse,
+        first[1] * weight + second[1] * inverse,
+        first[2] * weight + second[2] * inverse,
     ]
 }
 
@@ -96,11 +103,7 @@ pub(crate) fn blend_pair(
     };
     let previous = blend(previous, first, second, weight);
 
-    [
-        current[0] * percent + previous[0] * (1.0 - percent),
-        current[1] * percent + previous[1] * (1.0 - percent),
-        current[2] * percent + previous[2] * (1.0 - percent),
-    ]
+    mix_rgb(current, previous, percent)
 }
 
 /// Normalizes a weather colour byte triple without a gamma conversion.
@@ -251,8 +254,11 @@ const MAX_CLOUD_SPEED: f32 = 0.1;
 /// Resolves one cloud layer from the current and previous weather records.
 ///
 /// Layers past the weather's layer count reuse layer zero for colour and
-/// speed, matching the retail weather accessors. The texture stays indexed by
-/// the model layer so a missing weather texture keeps the model default.
+/// speed, matching the retail weather accessors. Weathers with no cloud
+/// layers use the built-in per-slot colours. During a weather transition a
+/// black slot colour takes the other weather's colour. The texture stays
+/// indexed by the model layer so a missing weather texture keeps the model
+/// default.
 pub(crate) fn cloud_layer(
     weather: &Weather,
     previous: Option<&Weather>,
@@ -275,18 +281,99 @@ pub(crate) fn cloud_layer(
 
     CloudLayer {
         texture: weather.cloud_textures[index].clone(),
-        color: blend_pair(
-            weather.cloud_colors[source],
-            previous
-                .zip(previous_source)
-                .map(|(weather, source)| weather.cloud_colors[source]),
-            first,
-            second,
-            weight,
-            percent,
-        ),
+        color: cloud_color(weather, previous, percent, index, first, second, weight),
         speed: speed * MAX_CLOUD_SPEED * wind,
     }
+}
+
+/// Blends one layer's cloud colour, including zero-layer defaults and the
+/// transition fallback for an all-zero slot colour.
+fn cloud_color(
+    weather: &Weather,
+    previous: Option<&Weather>,
+    percent: f32,
+    index: usize,
+    first: usize,
+    second: usize,
+    weight: f32,
+) -> [f32; 3] {
+    let mut current_first = cloud_color_at(weather, index, first);
+    let mut current_second = cloud_color_at(weather, index, second);
+    let Some(previous) = previous else {
+        return blend_cloud_slots(current_first, current_second, weight);
+    };
+    let mut previous_first = cloud_color_at(previous, index, first);
+    let mut previous_second = cloud_color_at(previous, index, second);
+
+    if is_black(current_first) {
+        current_first = previous_first;
+    }
+
+    if is_black(current_second) {
+        current_second = previous_second;
+    }
+
+    if is_black(previous_first) {
+        previous_first = current_first;
+    }
+
+    if is_black(previous_second) {
+        previous_second = current_second;
+    }
+
+    let current = blend_cloud_slots(current_first, current_second, weight);
+    let previous = blend_cloud_slots(previous_first, previous_second, weight);
+
+    mix_rgb(current, previous, percent)
+}
+
+/// Blends the two adjacent time-slot colours for one weather.
+fn blend_cloud_slots(first: WeatherColor, second: WeatherColor, weight: f32) -> [f32; 3] {
+    mix_rgb(color(first), color(second), weight)
+}
+
+/// Returns one cloud layer's stored colour for a time slot, or the built-in
+/// default colour when the weather has zero cloud layers.
+pub(crate) fn cloud_color_at(weather: &Weather, index: usize, slot: usize) -> WeatherColor {
+    let layers = weather.cloud_layer_count as usize;
+
+    if layers == 0 {
+        return match slot {
+            0 => WeatherColor {
+                red: 0x46,
+                green: 0x4b,
+                blue: 0x5b,
+                alpha: 0,
+            },
+            1 => WeatherColor {
+                red: 0x9b,
+                green: 0x9b,
+                blue: 0x9b,
+                alpha: 0,
+            },
+            3 => WeatherColor {
+                red: 0x0f,
+                green: 0x14,
+                blue: 0x1c,
+                alpha: 0,
+            },
+            _ => WeatherColor {
+                red: 0x53,
+                green: 0x59,
+                blue: 0x6c,
+                alpha: 0,
+            },
+        };
+    }
+
+    let layer = if index >= layers { 0 } else { index };
+
+    weather.cloud_colors[layer].values[slot]
+}
+
+/// Returns whether a packed weather colour is exactly black.
+fn is_black(color: WeatherColor) -> bool {
+    color == WeatherColor::default()
 }
 
 /// Returns the cloud layer source index, wrapping past the layer count to layer zero.

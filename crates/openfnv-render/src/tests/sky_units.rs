@@ -1,7 +1,7 @@
 //! Weather sky colour, timing and cloud layer unit tests.
 
 use crate::sky::*;
-use crate::sky_color::{DAY, HIGH_NOON, NIGHT, SUNRISE, SUNSET, cloud_layer};
+use crate::sky_color::{DAY, HIGH_NOON, NIGHT, SUNRISE, SUNSET, cloud_color_at, cloud_layer};
 use crate::sun::Timing;
 use openfnv_data::{Weather, WeatherColor};
 
@@ -129,4 +129,64 @@ fn weather_colours_stay_normalized_bytes() {
     assert!((color(value)[0] - 1.0).abs() < 1e-6);
     assert!((color(value)[1] - 128.0 / 255.0).abs() < 1e-6);
     assert!(color(value)[2].abs() < 1e-6);
+}
+
+#[test]
+fn zero_layer_weathers_use_built_in_cloud_colors() {
+    let weather = Weather {
+        cloud_layer_count: 0,
+        ..Weather::default()
+    };
+
+    assert_eq!(
+        cloud_color_at(&weather, 2, SUNRISE).to_array(),
+        [70, 75, 91, 0]
+    );
+    assert_eq!(
+        cloud_color_at(&weather, 2, DAY).to_array(),
+        [155, 155, 155, 0]
+    );
+    assert_eq!(
+        cloud_color_at(&weather, 2, SUNSET).to_array(),
+        [83, 89, 108, 0]
+    );
+    assert_eq!(
+        cloud_color_at(&weather, 2, NIGHT).to_array(),
+        [15, 20, 28, 0]
+    );
+    assert_eq!(
+        cloud_color_at(&weather, 2, HIGH_NOON).to_array(),
+        [83, 89, 108, 0]
+    );
+}
+
+#[test]
+fn zero_cloud_slots_take_the_other_weathers_color() {
+    let mut current = Weather {
+        cloud_layer_count: 3,
+        weather_data: [255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ..Weather::default()
+    };
+    let mut previous = current.clone();
+    previous.cloud_colors[0].values[DAY] = WeatherColor {
+        red: 0,
+        green: 0,
+        blue: 255,
+        alpha: 0,
+    };
+    current.cloud_colors[0].values[DAY] = WeatherColor::default();
+
+    let from_previous = cloud_layer(&current, Some(&previous), 0.25, 0, DAY, DAY, 1.0);
+    assert_eq!(from_previous.color, [0.0, 0.0, 1.0]);
+
+    previous.cloud_colors[0].values[DAY] = WeatherColor::default();
+    current.cloud_colors[0].values[DAY] = WeatherColor {
+        red: 255,
+        green: 0,
+        blue: 0,
+        alpha: 0,
+    };
+
+    let from_current = cloud_layer(&current, Some(&previous), 0.25, 0, DAY, DAY, 1.0);
+    assert_eq!(from_current.color, [1.0, 0.0, 0.0]);
 }

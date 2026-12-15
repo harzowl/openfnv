@@ -11470,8 +11470,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063ba30	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bab0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bb40	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063bb70	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063bc60	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::cloud_layers_wrap_and_scale_with_wind	layer wrap and time-slot selection; zero-layer default colours missing; oracle pending
+0x0063bb70	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_cloud_slots_take_the_other_weathers_color	zero-source color fallback during weather blend; oracle pending
+0x0063bc60	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_layer_weathers_use_built_in_cloud_colors	zero-layer default colors, layer wrap and time-slot selection; oracle pending
 0x0063bce0	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/interior.rs	crates/openfnv-render/src/interior.rs::interior_fog_reads_cell_distances_and_power	interior XCLL fog near, far, power and retail fallbacks; water, weather, camera far-plane and sky mode updates missing; oracle pending
 0x0063c420	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c440	a87f8e1e69b2	fallout-shared	game	not-started			
