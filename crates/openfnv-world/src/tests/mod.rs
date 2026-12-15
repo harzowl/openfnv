@@ -15,6 +15,7 @@ mod image_space;
 mod references;
 mod region;
 mod weather;
+mod weather_state;
 
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)
