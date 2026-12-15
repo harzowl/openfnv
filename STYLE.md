@@ -123,6 +123,10 @@ Docs are written for someone who wants to do a thing.
   writing.
 - The README is for a new user. The docs index is for navigation. Do not turn
   either into a changelog.
+- Lead with general instructions that work on every supported system. Treat Nix
+  and NixOS as one supported environment among the others: show ordinary
+  commands first and add `nix` commands as an alternative. Do not make
+  `nix run` or `nix develop` the only instruction, prerequisite or answer.
 
 ### Rustdoc
 

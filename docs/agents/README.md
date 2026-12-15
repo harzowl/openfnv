@@ -14,6 +14,12 @@ Read, in this order:
 
 Local working memory lives in `.scratch/` at the repository root, which is gitignored. Do not copy shared facts into `.scratch/` or this folder.
 
+## Environment
+
+- On Nix or NixOS, run a missing command through Nix (`nix develop --command ...` or `nix shell <package> --command ...`) instead of installing it or skipping the check.
+- Prefer efficient search tools when they are available: `rg` over `grep`, `fd` over `find`, and similar replacements.
+- Write instructions for the general case first, with Nix and NixOS as one supported setup. See [Documentation](../../STYLE.md#documentation).
+
 ## Working the map
 
 - The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). It holds decisions, not implementation work.
