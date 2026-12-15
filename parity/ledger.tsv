@@ -11425,7 +11425,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00636b20	d0101471aab9	fallout-shared	game	not-started			
 0x00636bb0	d0101471aab9	fallout-shared	game	not-started			
 0x00636bd0	d0101471aab9	fallout-shared	game	not-started			
-0x00636c40	d0101471aab9	fallout-shared	game	not-started			
+0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading and previous/current root swap; underwater hiding, add-on archive lookup and shader ambient producer unresolved; oracle pending
 0x00636ed0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377e0	250b7e0d4394	fallout	game	not-started			
@@ -32758,10 +32758,10 @@ address	unit	area	scope	status	rust_path	test	note
 0x00bb0540	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0550	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0660	2bf79cc0e81f	bsshader	game	not-started			
-0x00bb0770	2bf79cc0e81f	bsshader	game	not-started			
+0x00bb0770	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation_material.rs	crates/openfnv-render/src/precipitation_material.rs::tests::applies_shader_variant_and_pipeline_state	billboard and snow variants, alpha blend, depth test and write, and RGB-only writes; texture sampler parity and oracle pending
 0x00bb09b0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0a50	2bf79cc0e81f	bsshader	game	not-started			
-0x00bb0a80	2bf79cc0e81f	bsshader	game	not-started			
+0x00bb0a80	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation_material.rs	crates/openfnv-render/src/precipitation_material.rs::tests::sets_geometry_uniforms_and_animation_controls	geometry, time, rotation speed, camera up, ambient and active-count constants; ambient producer unresolved; oracle pending
 0x00bb0cf0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d10	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d20	2bf79cc0e81f	bsshader	game	not-started			
@@ -33622,7 +33622,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1e850	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e8e0	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e9a0	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
-0x00c1eb20	4547c82c77cc	gamebryo	middleware	not-started			
+0x00c1eb20	4547c82c77cc	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_mesh_emitter_modes_and_repeats_mesh_template	vertex, edge and face mesh emission modes and mesh template repetition; skinning and oracle pending
 0x00c1f050	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1f360	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
 0x00c1f420	d93ee6bf0677	staging	staging	triage			staging-unclassified
@@ -33640,17 +33640,17 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1fa20	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa30	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa40	4547c82c77cc	gamebryo	middleware	not-started			
-0x00c1fa50	d4786a20a549	gamebryo	middleware	not-started			
+0x00c1fa50	d4786a20a549	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	cylinder volume seed sampling; oracle pending
 0x00c1fba0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fbf0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc20	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc40	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fca0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fd00	d4786a20a549	gamebryo	middleware	not-started			
-0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	not-started			
+0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	box volume seed sampling and rotated emitter velocity; oracle pending
 0x00c1fde0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fe10	58936db24f90	gamebryo	middleware	not-started			
-0x00c1fe20	58936db24f90	gamebryo	middleware	not-started			
+0x00c1fe20	58936db24f90	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	sphere volume seed sampling; oracle pending
 0x00c1ffa0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fff0	58936db24f90	gamebryo	middleware	not-started			
 0x00c20020	58936db24f90	gamebryo	middleware	not-started			
