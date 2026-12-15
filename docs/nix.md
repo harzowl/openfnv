@@ -1,6 +1,6 @@
 # Nix
 
-The flake provides the pinned Rust toolchain and the libraries the engine needs. It is the supported development environment on Linux.
+The flake provides the pinned Rust toolchain and the libraries the engine needs. The [README](../README.md#build) gives the general build instructions; the flake is one supported development environment on Linux.
 
 ```sh
 nix develop

@@ -17,22 +17,27 @@ Parity work is tracked on the [project map](https://github.com/harzowl/openfnv/i
 - A legally owned copy of Fallout: New Vegas, Steam app **22380**, version **1.4.0.525**.
 - Linux or Windows. macOS support is planned but not tested yet.
 - A Vulkan-capable GPU on Linux. Windows can use DX12 or Vulkan.
-- Rust 1.100 or newer, or the Nix dev shell.
+- Rust 1.100 or newer; the Nix dev shell provides the pinned version.
+- A C toolchain, `pkg-config`, and the native development libraries the engine links: ALSA, X11 and XKB, Wayland, udev, and a Vulkan loader on Linux.
 
 No game files are in this repository and none will be.
 
 ## Build
 
-The supported development environment is the Nix flake:
+Install Rust 1.100 or newer and the native libraries your platform needs, then build:
+
+```sh
+cargo build
+```
+
+The [Nix flake](docs/nix.md) provides the pinned Rust toolchain and the Linux libraries as one supported development environment:
 
 ```sh
 nix develop
 cargo build
 ```
 
-The flake provides the pinned Rust toolchain, format and lint tools, and the Linux libraries the engine needs. See [docs/nix.md](docs/nix.md).
-
-Run the repository checks:
+Run the repository checks with `tools/check.sh`, or run the individual commands:
 
 ```sh
 cargo fmt --all -- --check
