@@ -58,6 +58,12 @@ broken_intra_doc_links = "deny"
 private_intra_doc_links = "deny"
 unescaped_backticks = "deny"
 
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = "symbols"
+
 [workspace.lints.clippy]
 all = "deny"
 dbg_macro = "deny"
