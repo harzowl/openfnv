@@ -11379,7 +11379,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633080	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633160	77f434383961	fallout-shared	game	not-started			
 0x00633190	77f434383961	fallout-shared	game	not-started			
-0x00633260	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the atmosphere model; sky quad replaced by fog clear colour; exterior sunlight scaled by image-space dimmer; interior distance fog update; exterior weather fog and frustum update missing; oracle pending
+0x00633260	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the atmosphere model; sky quad replaced by fog clear colour; exterior sunlight scaled by image-space dimmer; HDR bloom and final image-space grade run after the scene; interior distance fog update; exterior weather fog and frustum update missing; oracle pending
 0x006335d0	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::atmosphere_masks_select_weather_colours	bakes atmosphere masks into the dome palette scaled by image-space sky brightness; interior fog resolution; weather fog, water and frustum updates missing; oracle pending
 0x00633b40	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633ba0	12e498e120dd	staging	staging	triage			staging-unclassified

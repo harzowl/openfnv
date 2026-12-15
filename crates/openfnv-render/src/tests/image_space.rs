@@ -9,6 +9,9 @@ use openfnv_data::{
 use openfnv_world::{CellHandle, World};
 
 use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
+use crate::image_space_bloom::{
+    adaptation_step, adapted_average, bloom_level_sizes, blur_weight, downsample_size,
+};
 use crate::image_space_post::ImageSpaceUniform;
 use crate::sun::Timing;
 
@@ -257,6 +260,8 @@ fn uniform_carries_display_values_and_flags() {
     assert!((uniform.tint.z - 0.925_490_2).abs() < 1e-6);
     assert_eq!(uniform.cinematic, Vec4::new(1.1, 0.2, 1.1, 1.3));
     assert_eq!(uniform.enables, Vec4::new(0.0, 1.0, 1.0, 0.0));
+    assert_eq!(uniform.bloom, Vec4::new(0.225, 2.25, 7.0, 1.0));
+    assert_eq!(uniform.hdr, Vec4::new(1.0, 1.0, 0.5, 0.0));
 }
 
 #[test]
@@ -308,4 +313,56 @@ fn goodsprings_day_image_space_has_hdr_and_dimmer_values() {
     assert_near(is.sky_brightness, 0.88);
     assert_near(is.sunlight_dimmer, 1.21);
     assert_near(is.emissive_multiplier, 1.5);
+
+    let uniform = ImageSpaceUniform::from_look(is);
+
+    assert_near(uniform.bloom.x, 0.6);
+    assert_near(uniform.bloom.y, 2.0);
+    assert_near(uniform.bloom.z, 7.0);
+    assert_near(uniform.bloom.w, 1.0);
+    assert_near(uniform.hdr.x, 1.4);
+    assert_eq!(uniform.hdr.y, 1.0);
+    assert_near(uniform.hdr.z, 0.9);
+    assert_eq!(uniform.hdr.w, 0.0);
+}
+
+#[test]
+fn bloom_chain_sizes_match_the_retail_downsample_chain() {
+    assert_eq!(
+        bloom_level_sizes(1920, 1080),
+        [(480, 270), (120, 67), (30, 16), (7, 4)]
+    );
+    assert_eq!(downsample_size(3, 2), (1, 1));
+    assert_eq!(downsample_size(1, 1080), (1, 270));
+}
+
+#[test]
+fn bloom_blur_weights_are_normalized_and_symmetric() {
+    let radius = 6.0;
+    let center = blur_weight(0.0, radius);
+    let outer = blur_weight(radius, radius);
+
+    assert!((center - 0.137_022_8).abs() < 1e-6, "{center}");
+    assert!((outer - 0.018_544_0).abs() < 1e-6, "{outer}");
+    assert!((blur_weight(-3.0, radius) - blur_weight(3.0, radius)).abs() < 1e-6);
+
+    let total: f32 = (-6..=6).map(|tap| blur_weight(tap as f32, radius)).sum();
+
+    assert!((total - 1.0).abs() < 1e-5, "{total}");
+}
+
+#[test]
+fn eye_adaptation_and_average_clamp_follow_the_recorded_values() {
+    let step = adaptation_step(0.9, 0.24);
+
+    assert!((step - 0.024_969_5).abs() < 1e-6, "{step}");
+    assert_eq!(adaptation_step(0.9, 0.0), 0.0);
+    assert_eq!(adaptation_step(0.9, -1.0), 1.0);
+
+    let corners = [[0.612, 0.624, 0.639]; 4];
+    let average = adapted_average(corners, [9.0; 3], 0.9, -1.0, 1.0);
+
+    assert!((average[0] - 0.565_253).abs() < 1e-5, "{average:?}");
+    assert!((average[1] - 0.576_337).abs() < 1e-5, "{average:?}");
+    assert!((average[2] - 0.590_191).abs() < 1e-5, "{average:?}");
 }
