@@ -153,6 +153,9 @@ pub(crate) struct StarsRenderAssets<'w, 's> {
     /// Material storage for the additive star material.
     pub(crate) materials: ResMut<'w, Assets<StandardMaterial>>,
 
+    /// Material storage for the moon and shadow sky billboards.
+    pub(crate) sky_billboards: ResMut<'w, Assets<crate::sky_billboard::SkyBillboardMaterial>>,
+
     /// Game archive source.
     pub(crate) assets: Option<Res<'w, GameAssets>>,
 }

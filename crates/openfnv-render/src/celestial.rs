@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 
@@ -13,7 +13,8 @@ use crate::color::retail_color_alpha;
 use crate::render::PlayerCamera;
 use crate::scene_assets::to_bevy;
 use crate::sky::SkyLook;
-use crate::sky_dome::{SKY_RADIUS, SkyDomeState, sky_material, sky_texture};
+use crate::sky_billboard::{SkyBillboardMaterial, SkyBlendMode};
+use crate::sky_dome::{SKY_RADIUS, SkyDomeState, sky_texture};
 
 /// Transparent sort bias between the atmosphere and the first cloud layer.
 const SUN_BASE_DEPTH_BIAS: f32 = -1_500_000.0;
@@ -37,10 +38,10 @@ pub(crate) struct SunBillboards {
     glare: Entity,
 
     /// Base disc material.
-    base_material: Handle<StandardMaterial>,
+    base_material: Handle<SkyBillboardMaterial>,
 
     /// Additive glare material.
-    glare_material: Handle<StandardMaterial>,
+    glare_material: Handle<SkyBillboardMaterial>,
 
     /// Whether the base texture decoded and is bound.
     base_texture: bool,
@@ -56,22 +57,22 @@ pub(crate) struct SunBillboards {
 pub(crate) fn spawn_sun_billboards(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<SkyBillboardMaterial>,
     root: Entity,
 ) -> SunBillboards {
     let mesh = meshes.add(unit_quad());
     let transparent = Color::linear_rgba(0.0, 0.0, 0.0, 0.0);
-    let base_material = materials.add(sky_material(
+    let base_material = materials.add(SkyBillboardMaterial::new(
         transparent,
         None,
+        SkyBlendMode::Alpha,
         SUN_BASE_DEPTH_BIAS,
-        AlphaMode::Blend,
     ));
-    let glare_material = materials.add(sky_material(
+    let glare_material = materials.add(SkyBillboardMaterial::new(
         transparent,
         None,
+        SkyBlendMode::Additive,
         SUN_GLARE_DEPTH_BIAS,
-        AlphaMode::Add,
     ));
     let base = spawn_billboard(commands, &mesh, &base_material, root);
     let glare = spawn_billboard(commands, &mesh, &glare_material, root);
@@ -91,7 +92,7 @@ pub(crate) fn spawn_sun_billboards(
 fn spawn_billboard(
     commands: &mut Commands,
     mesh: &Handle<Mesh>,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<SkyBillboardMaterial>,
     root: Entity,
 ) -> Entity {
     commands
@@ -135,7 +136,7 @@ fn unit_quad() -> Mesh {
 pub(crate) fn apply_sun_materials(
     source: &AssetSource,
     images: &mut Assets<Image>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<SkyBillboardMaterial>,
     textures: &mut HashMap<String, Handle<Image>>,
     sun: &mut Option<SunBillboards>,
     look: &SkyLook,
@@ -158,12 +159,12 @@ pub(crate) fn apply_sun_materials(
     sun.glare_texture = glare_texture.is_some();
 
     if let Some(mut material) = materials.get_mut(&sun.base_material) {
-        material.base_color = tint(look, look.sun_look.disc_alpha);
+        material.set_base_color(tint(look, look.sun_look.disc_alpha));
         material.base_color_texture = base_texture;
     }
 
     if let Some(mut material) = materials.get_mut(&sun.glare_material) {
-        material.base_color = tint(look, look.sun_look.glare_alpha);
+        material.set_base_color(tint(look, look.sun_look.glare_alpha));
         material.base_color_texture = glare_texture;
     }
 }

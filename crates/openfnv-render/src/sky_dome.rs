@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use bevy::ecs::system::SystemParam;
 use bevy::math::Affine2;
 use bevy::mesh::Mesh;
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
@@ -18,6 +19,7 @@ use crate::color::{retail_color, srgb_rgba};
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
 use crate::sky::{Sky, SkyLook};
+use crate::sky_billboard::SkyBillboardMaterial;
 use crate::world_scene::load_scene;
 
 /// Radius of the atmosphere dome in world units.
@@ -37,12 +39,12 @@ const CLOUDS_MODEL: &str = "Sky\\Clouds.nif";
 /// Cloud layers the retail cloud model carries.
 const CLOUD_LAYERS: usize = 4;
 
-/// Sort and depth bias for the atmosphere, before every cloud layer.
+/// Sort bias for the atmosphere, before every cloud layer.
 ///
 /// Bevy uses `StandardMaterial::depth_bias` both as an additive transparent
 /// sort bias and as the GPU depth-bias constant. A large negative bias keeps
-/// the atmosphere and clouds behind every other transparent and clamps their
-/// depth to the far plane, so opaque geometry always occludes them.
+/// the atmosphere and clouds behind every other transparent; the dome meshes
+/// sit at the sky radius, so opaque world geometry depth-tests in front of them.
 const ATMOSPHERE_DEPTH_BIAS: f32 = -2_000_000.0;
 
 /// Sort and depth bias for the first cloud layer.
@@ -80,6 +82,22 @@ pub(crate) struct SkyDomeState {
     pub(crate) sun: Option<SunBillboards>,
 }
 
+/// Assets updated while rebuilding the sky dome palette.
+#[derive(SystemParam)]
+pub(crate) struct SkyAssets<'w> {
+    /// Shared mesh assets.
+    pub(crate) meshes: ResMut<'w, Assets<Mesh>>,
+
+    /// Shared image assets.
+    pub(crate) images: ResMut<'w, Assets<Image>>,
+
+    /// Standard sky dome materials.
+    pub(crate) materials: ResMut<'w, Assets<StandardMaterial>>,
+
+    /// Sky billboard materials.
+    pub(crate) sky_billboards: ResMut<'w, Assets<SkyBillboardMaterial>>,
+}
+
 /// One atmosphere mesh and the vertex masks it was built from.
 struct AtmosphereDome {
     /// Bevy mesh whose colour attribute is rebuilt per palette.
@@ -106,6 +124,7 @@ pub(crate) fn spawn_sky_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut sky_billboards: ResMut<Assets<SkyBillboardMaterial>>,
     assets: Option<Res<GameAssets>>,
     mut dome: ResMut<SkyDomeState>,
 ) {
@@ -119,7 +138,7 @@ pub(crate) fn spawn_sky_dome(
     dome.sun = Some(spawn_sun_billboards(
         &mut commands,
         &mut meshes,
-        &mut materials,
+        &mut sky_billboards,
         root,
     ));
 
@@ -264,9 +283,7 @@ fn spawn_clouds(
 pub(crate) fn update_sky_dome(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut assets: SkyAssets,
     mut dome: ResMut<SkyDomeState>,
     mut root: Query<&mut Visibility, With<SkyDome>>,
 ) {
@@ -277,7 +294,7 @@ pub(crate) fn update_sky_dome(
     let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
     let delta = time.delta_secs();
 
-    scroll_clouds(&mut dome, &look, delta, &mut materials);
+    scroll_clouds(&mut dome, &look, delta, &mut assets.materials);
 
     if dome.last.as_ref() == Some(&look) {
         return;
@@ -291,13 +308,26 @@ pub(crate) fn update_sky_dome(
         };
     }
 
-    apply_palette(&mut meshes, &dome, &look);
+    apply_palette(&mut assets.meshes, &dome, &look);
 
     if let Some(source) = dome.source.clone() {
-        apply_cloud_materials(&source, &mut images, &mut materials, &mut dome, &look);
+        apply_cloud_materials(
+            &source,
+            &mut assets.images,
+            &mut assets.materials,
+            &mut dome,
+            &look,
+        );
 
         let SkyDomeState { sun, textures, .. } = &mut *dome;
-        apply_sun_materials(&source, &mut images, &mut materials, textures, sun, &look);
+        apply_sun_materials(
+            &source,
+            &mut assets.images,
+            &mut assets.sky_billboards,
+            textures,
+            sun,
+            &look,
+        );
     }
 
     dome.last = Some(look);
