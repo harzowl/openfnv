@@ -59,6 +59,16 @@ impl ImageSpace {
     }
 }
 
+/// Decodes one complete 152-byte parameter block, returning `None` on a
+/// different payload size.
+pub(crate) fn fixed_parameter_data(data: &[u8]) -> Option<ImageSpaceParameterData> {
+    if data.len() != 152 {
+        return None;
+    }
+
+    Some(parameter_data(data))
+}
+
 /// Decodes an `IMGS` `DNAM` payload.
 ///
 /// Full 152-byte records hold the complete parameter structure. Shorter

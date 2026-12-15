@@ -5,9 +5,9 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{self, f32_value, text, u32_value};
 use crate::error::{DataError, Result};
+use crate::image_space::{ImageSpaceParameterData, fixed_parameter_data};
 use crate::signature::{
-    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, HNAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM,
-    TNAM, WLST,
+    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FNAM, HNAM, INAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM, SNAM,
 };
 
 /// One RGBA weather colour.
@@ -117,6 +117,15 @@ pub struct Weather {
     /// Star colours from `NAM0` group 6.
     pub stars: WeatherColors,
 
+    /// Lower cloud colours from `NAM0` group 2.
+    pub clouds_lower: WeatherColors,
+
+    /// Upper cloud colours from `NAM0` group 9.
+    pub clouds_upper: WeatherColors,
+
+    /// Precipitation model path from `MODL`.
+    pub precipitation_model: Option<String>,
+
     /// Cloud-layer texture paths from `DNAM`, `CNAM`, `ANAM` and `BNAM`.
     pub cloud_textures: [Option<String>; 4],
 
@@ -141,8 +150,33 @@ pub struct Weather {
     /// Fourteen HDR parameters from `HNAM`, in file order.
     pub hdr_data: [f32; 14],
 
+    /// Two fixed legacy image-space parameter blocks from `INAM`.
+    pub image_space_parameters: [ImageSpaceParameterData; 2],
+
+    /// Weather sound entries from `SNAM`.
+    pub sounds: Vec<WeatherSound>,
+
     /// Per-time-slot image-space modifier forms.
     pub image_space_modifiers: [Option<FormId>; 6],
+}
+
+/// One weather sound entry from `SNAM`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeatherSound {
+    /// Sound form.
+    pub sound: FormId,
+
+    /// Sound category.
+    pub kind: u32,
+}
+
+impl Default for WeatherSound {
+    fn default() -> Self {
+        Self {
+            sound: FormId::from_raw(0),
+            kind: 0,
+        }
+    }
 }
 
 impl Weather {
@@ -172,6 +206,7 @@ impl Weather {
             match signature {
                 EDID => weather.editor_id = Some(text(signature, data)?),
                 NAM0 => colors = Some(data),
+                MODL => weather.precipitation_model = Some(text(signature, data)?),
                 DNAM => weather.cloud_textures[0] = Some(text(signature, data)?),
                 CNAM => weather.cloud_textures[1] = Some(text(signature, data)?),
                 ANAM => weather.cloud_textures[2] = Some(text(signature, data)?),
@@ -184,12 +219,17 @@ impl Weather {
                 PNAM => weather.cloud_colors = cloud_colors(data)?,
                 LNAM => weather.cloud_layer_count = u32_value(signature, data)?,
                 DATA => {
-                    if let Ok(bytes) = <[u8; 15]>::try_from(data) {
-                        weather.weather_data = bytes;
+                    if data.len() == 15 {
+                        weather.weather_data.copy_from_slice(data);
+                    } else if data.len() == 12 {
+                        weather.weather_data[..12].copy_from_slice(data);
+                        weather.weather_data[12..].fill(255);
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
                 HNAM => weather.hdr_data = bytes::f32_array(signature, data)?,
+                INAM => weather.image_space_parameters = image_space_parameters(signature, data)?,
+                SNAM => weather.sounds.extend(weather_sounds(signature, data)?),
                 MNAM => {
                     weather.image_space_modifiers[1] =
                         Some(FormId::from_raw(bytes::u32_value(signature, data)?));
@@ -206,105 +246,17 @@ impl Weather {
         if let Some(colors) = colors {
             weather.sky_upper = weather_colors(colors, 0)?;
             weather.fog = weather_colors(colors, 1)?;
+            weather.clouds_lower = weather_colors(colors, 2)?;
             weather.ambient = weather_colors(colors, 3)?;
             weather.sunlight = weather_colors(colors, 4)?;
             weather.sun = weather_colors(colors, 5)?;
             weather.stars = weather_colors(colors, 6)?;
             weather.sky_lower = weather_colors(colors, 7)?;
             weather.horizon = weather_colors(colors, 8)?;
+            weather.clouds_upper = weather_colors(colors, 9)?;
         }
 
         Ok(weather)
-    }
-}
-
-/// One `WLST` weather entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ClimateWeather {
-    /// Form of the weather to switch to.
-    pub weather: FormId,
-
-    /// Static chance weight.
-    pub chance: u32,
-
-    /// Global whose value replaces the static chance when present.
-    pub global: Option<FormId>,
-}
-
-/// A climate's day boundaries and moon settings from `TNAM`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ClimateTiming {
-    /// Sunrise begin in 10-minute units.
-    pub sunrise_begin: u8,
-
-    /// Sunrise end in 10-minute units.
-    pub sunrise_end: u8,
-
-    /// Sunset begin in 10-minute units.
-    pub sunset_begin: u8,
-
-    /// Sunset end in 10-minute units.
-    pub sunset_end: u8,
-
-    /// Weather-change volatility.
-    pub volatility: u8,
-
-    /// Moon enable bits and phase length.
-    pub moons_and_phase: u8,
-}
-
-/// Fields decoded from a `CLMT` record.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Climate {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
-
-    /// Weather entries from `WLST`, in file order.
-    pub weathers: Vec<ClimateWeather>,
-
-    /// Day boundaries from `TNAM`.
-    pub timing: Option<ClimateTiming>,
-
-    /// Sun-disc texture paths from `FNAM` and `GNAM`.
-    pub sun_textures: [Option<String>; 2],
-
-    /// Night-sky model path from `MODL`.
-    pub stars_model: Option<String>,
-}
-
-impl Climate {
-    /// Decodes a `CLMT` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut climate = Self::default();
-
-        for (signature, data) in fields {
-            match signature {
-                EDID => climate.editor_id = Some(text(signature, data)?),
-                FNAM => climate.sun_textures[0] = Some(text(signature, data)?),
-                GNAM => climate.sun_textures[1] = Some(text(signature, data)?),
-                MODL => climate.stars_model = Some(text(signature, data)?),
-                TNAM => {
-                    let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {
-                        signature,
-                        size: data.len(),
-                        expected: 6,
-                    })?;
-
-                    climate.timing = Some(ClimateTiming {
-                        sunrise_begin: bytes[0],
-                        sunrise_end: bytes[1],
-                        sunset_begin: bytes[2],
-                        sunset_end: bytes[3],
-                        volatility: bytes[4],
-                        moons_and_phase: bytes[5],
-                    });
-                }
-                WLST => climate.weathers.extend(weather_entries(signature, data)?),
-                _ => {}
-            }
-        }
-
-        Ok(climate)
     }
 }
 
@@ -321,23 +273,36 @@ fn image_space_slot(signature: Signature) -> Option<usize> {
     (index <= 5).then_some(index)
 }
 
-/// Reads weather chance entries shared by climate and region lists.
-pub(crate) fn weather_entries(signature: Signature, data: &[u8]) -> Result<Vec<ClimateWeather>> {
-    let mut entries = Vec::with_capacity(data.len() / 12);
+/// Reads the two fixed image-space parameter blocks from `INAM`.
+fn image_space_parameters(
+    signature: Signature,
+    data: &[u8],
+) -> Result<[ImageSpaceParameterData; 2]> {
+    let first = fixed_parameter_data(data.get(..152).unwrap_or_default());
+    let second = fixed_parameter_data(data.get(152..).unwrap_or_default());
 
-    for entry in data.as_chunks::<12>().0 {
-        let weather = crate::bytes::u32_value(signature, &entry[..4])?;
-        let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
-        let global = crate::bytes::u32_value(signature, &entry[8..12])?;
-
-        entries.push(ClimateWeather {
-            weather: FormId::from_raw(weather),
-            chance,
-            global: (global != 0).then(|| FormId::from_raw(global)),
-        });
+    match (first, second) {
+        (Some(first), Some(second)) if data.len() == 304 => Ok([first, second]),
+        _ => Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 304,
+        }),
     }
+}
 
-    Ok(entries)
+/// Reads `SNAM` sound entries.
+fn weather_sounds(signature: Signature, data: &[u8]) -> Result<Vec<WeatherSound>> {
+    data.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|entry| {
+            Ok(WeatherSound {
+                sound: FormId::from_raw(crate::bytes::u32_value(signature, &entry[..4])?),
+                kind: crate::bytes::u32_value(signature, &entry[4..8])?,
+            })
+        })
+        .collect()
 }
 
 /// Reads exterior fog day/night distances and powers from `FNAM`.
@@ -432,32 +397,5 @@ fn color_at(data: &[u8], offset: usize) -> WeatherColor {
         green: bytes[1],
         blue: bytes[2],
         alpha: bytes[3],
-    }
-}
-
-/// Fields decoded from a `GLOB` record.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Global {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
-
-    /// Value from `FLTV`.
-    pub value: f32,
-}
-
-impl Global {
-    /// Decodes a `GLOB` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut global = Self::default();
-
-        for (signature, data) in fields {
-            match signature {
-                EDID => global.editor_id = Some(text(signature, data)?),
-                FLTV => global.value = f32_value(signature, data)?,
-                _ => {}
-            }
-        }
-
-        Ok(global)
     }
 }

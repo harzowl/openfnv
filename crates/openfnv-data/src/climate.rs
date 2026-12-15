@@ -1,0 +1,126 @@
+//! Climate records and weather chance lists.
+
+use openfnv_core::FormId;
+use openfnv_formats_esm::Signature;
+
+use crate::bytes::text;
+use crate::error::{DataError, Result};
+use crate::signature::{EDID, FNAM, GNAM, MODL, TNAM, WLST};
+
+/// One `WLST` weather entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClimateWeather {
+    /// Form of the weather to switch to.
+    pub weather: FormId,
+
+    /// Static chance weight.
+    pub chance: u32,
+
+    /// Global whose value replaces the static chance when present.
+    pub global: Option<FormId>,
+}
+
+/// A climate's day boundaries and moon settings from `TNAM`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClimateTiming {
+    /// Sunrise begin in 10-minute units.
+    pub sunrise_begin: u8,
+
+    /// Sunrise end in 10-minute units.
+    pub sunrise_end: u8,
+
+    /// Sunset begin in 10-minute units.
+    pub sunset_begin: u8,
+
+    /// Sunset end in 10-minute units.
+    pub sunset_end: u8,
+
+    /// Weather-change volatility.
+    pub volatility: u8,
+
+    /// Moon enable bits and phase length.
+    pub moons_and_phase: u8,
+}
+
+/// Fields decoded from a `CLMT` record.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Climate {
+    /// Editor ID from `EDID`.
+    pub editor_id: Option<String>,
+
+    /// Weather entries from `WLST`, in file order.
+    pub weathers: Vec<ClimateWeather>,
+
+    /// Day boundaries from `TNAM`.
+    pub timing: Option<ClimateTiming>,
+
+    /// Sun-disc texture paths from `FNAM` and `GNAM`.
+    pub sun_textures: [Option<String>; 2],
+
+    /// Night-sky model path from `MODL`.
+    pub stars_model: Option<String>,
+}
+
+impl Climate {
+    /// Decodes a `CLMT` subrecord stream.
+    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+        let mut climate = Self::default();
+
+        for (signature, data) in fields {
+            match signature {
+                EDID => climate.editor_id = Some(text(signature, data)?),
+                FNAM => climate.sun_textures[0] = Some(text(signature, data)?),
+                GNAM => climate.sun_textures[1] = Some(text(signature, data)?),
+                MODL => climate.stars_model = Some(text(signature, data)?),
+                TNAM => {
+                    let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {
+                        signature,
+                        size: data.len(),
+                        expected: 6,
+                    })?;
+
+                    climate.timing = Some(ClimateTiming {
+                        sunrise_begin: bytes[0],
+                        sunrise_end: bytes[1],
+                        sunset_begin: bytes[2],
+                        sunset_end: bytes[3],
+                        volatility: bytes[4],
+                        moons_and_phase: bytes[5],
+                    });
+                }
+                WLST => {
+                    let entries = weather_entries(signature, data)?;
+
+                    if !entries.is_empty() {
+                        climate.weathers = entries;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        Ok(climate)
+    }
+}
+
+/// Reads weather chance entries shared by climate and region lists.
+pub(crate) fn weather_entries(signature: Signature, data: &[u8]) -> Result<Vec<ClimateWeather>> {
+    let mut entries = Vec::with_capacity(data.len() / 12);
+
+    for entry in data.as_chunks::<12>().0 {
+        let weather = crate::bytes::u32_value(signature, &entry[..4])?;
+        let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
+        let global = crate::bytes::u32_value(signature, &entry[8..12])?;
+
+        entries.push(ClimateWeather {
+            weather: FormId::from_raw(weather),
+            chance,
+            global: (global != 0).then(|| FormId::from_raw(global)),
+        });
+    }
+
+    entries.reverse();
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.chance));
+
+    Ok(entries)
+}

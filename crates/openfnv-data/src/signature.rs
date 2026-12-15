@@ -216,6 +216,9 @@ pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 /// The weather colour group subrecord.
 pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
 
+/// A weather sound entry.
+pub(crate) const SNAM: Signature = Signature::new(*b"SNAM");
+
 /// The climate weather-list subrecord.
 pub(crate) const WLST: Signature = Signature::new(*b"WLST");
 
