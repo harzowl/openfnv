@@ -7,7 +7,7 @@ use openfnv_world::World;
 
 use super::{advance, app, flat_cell};
 use crate::SessionHost;
-use crate::crosshair::CrosshairText;
+use crate::crosshair::{CrosshairOutline, CrosshairText};
 
 fn add_door(world: &mut World, cell_id: FormId) -> FormId {
     let cell = world.cell_by_id(cell_id).expect("cell");
@@ -107,4 +107,34 @@ fn crosshair_clears_when_not_aiming_at_the_door() {
     advance(&mut app, 1.0 / 60.0);
 
     assert_eq!(named_crosshair_text(&mut app), "><");
+}
+
+#[test]
+fn crosshair_has_a_slight_black_outline() {
+    let mut app = app();
+    app.update();
+
+    let world = app.world_mut();
+    let mut outline = world.query_filtered::<(&Text, &TextColor), With<CrosshairOutline>>();
+    let labels: Vec<_> = outline
+        .iter(world)
+        .map(|(text, color)| (text.0.clone(), color.0))
+        .collect();
+
+    assert_eq!(labels.len(), 8);
+    assert!(
+        labels
+            .iter()
+            .all(|(text, color)| text == "><" && *color == Color::BLACK)
+    );
+}
+
+#[test]
+fn crosshair_outline_tracks_the_activation_label() {
+    let mut app = door_app();
+
+    let world = app.world_mut();
+    let mut outline = world.query_filtered::<&Text, With<CrosshairOutline>>();
+
+    assert!(outline.iter(world).all(|text| text.0 == "[><]"));
 }
