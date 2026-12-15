@@ -143,6 +143,42 @@ pub struct Debug {
     /// Whether debug flight is enabled for the player.
     #[config(default = false, ui = "toggle")]
     pub flying: bool,
+
+    /// Whether the debug HDR sliders override the resolved image-space HDR values.
+    #[config(default = false, ui = "toggle")]
+    pub hdr_override: bool,
+
+    /// Override for the HDR target luminance.
+    #[config(default = 1.2, ui = "slider", min = 0.1, max = 4.0, step = 0.05)]
+    pub hdr_target_luminance: f32,
+
+    /// Override for the HDR upper luminance clamp.
+    #[config(default = 1.0, ui = "slider", min = 0.1, max = 3.0, step = 0.05)]
+    pub hdr_upper_luminance_clamp: f32,
+
+    /// Override for the HDR eye-adaptation speed exponent.
+    #[config(default = 0.9, ui = "slider", min = 0.0, max = 1.0, step = 0.01)]
+    pub hdr_eye_adapt_speed: f32,
+
+    /// Override for the HDR bright-pass clamp.
+    #[config(default = 0.6, ui = "slider", min = 0.0, max = 2.0, step = 0.01)]
+    pub hdr_bright_clamp: f32,
+
+    /// Override for the HDR bright-pass scale.
+    #[config(default = 2.0, ui = "slider", min = 0.0, max = 6.0, step = 0.05)]
+    pub hdr_bright_scale: f32,
+
+    /// Override for the HDR bloom blur radius.
+    #[config(default = 7.0, ui = "slider", min = 0.0, max = 7.0, step = 0.5)]
+    pub hdr_blur_radius: f32,
+
+    /// Override for the minimum HDR exposure multiplier.
+    #[config(default = 0.5, ui = "slider", min = 0.1, max = 2.0, step = 0.05)]
+    pub hdr_min_exposure: f32,
+
+    /// Override for the maximum HDR exposure multiplier.
+    #[config(default = 2.0, ui = "slider", min = 1.0, max = 8.0, step = 0.05)]
+    pub hdr_max_exposure: f32,
 }
 
 /// Monitor and window presentation options.
