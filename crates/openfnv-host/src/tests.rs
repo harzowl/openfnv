@@ -22,6 +22,13 @@ use crate::{InGameSettings, OpenFnvSessionPlugin, SessionHost, look_rotation, ma
 
 fn flat_cell() -> (World, FormId) {
     let mut world = World::new();
+    let space = world
+        .add_form(FormId::from_raw(0x0000_0800), RecordKind::Worldspace, 0)
+        .expect("worldspace");
+    world
+        .set_worldspace(space, openfnv_data::Worldspace::default())
+        .expect("worldspace data");
+
     let id = FormId::from_raw(0x0000_0abc);
     let form = world.add_form(id, RecordKind::Cell, 0).expect("form");
 
@@ -37,7 +44,7 @@ fn flat_cell() -> (World, FormId) {
                 grid: Some(CellGrid { x: 3, y: 4 }),
                 ..CellData::default()
             },
-            None,
+            Some(space),
         )
         .expect("cell");
 
@@ -52,9 +59,17 @@ fn flat_cell() -> (World, FormId) {
     (world, id)
 }
 
-fn app() -> App {
+fn test_session() -> Session {
     let (world, id) = flat_cell();
-    let session = Session::new(world, id, 2).expect("session");
+
+    Session::new(world, id, 2).expect("session")
+}
+
+fn app() -> App {
+    app_with_session(test_session())
+}
+
+fn app_with_session(session: Session) -> App {
     let mut app = App::new();
 
     app.init_resource::<Time>();

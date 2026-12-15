@@ -1,7 +1,14 @@
 use super::*;
+use bevy::input::ButtonInput;
+use bevy::input::mouse::MouseButton;
+use bevy::ui::RelativeCursorPosition;
 
 fn linked_app() -> App {
-    let mut app = super::app();
+    linked_session_app(super::test_session())
+}
+
+fn linked_session_app(session: openfnv_game::Session) -> App {
+    let mut app = super::app_with_session(session);
     app.insert_resource(InGameSettings::from_sections(
         openfnv_settings::Settings::SECTIONS,
     ));
@@ -35,6 +42,10 @@ fn graphics_page_spawns_linked_in_game_controls() {
     assert!(texts.iter().any(|text| text == "Move Speed"), "{texts:?}");
     assert!(texts.iter().any(|text| text == "Game Hour"), "{texts:?}");
     assert!(texts.iter().any(|text| text == "Flying"), "{texts:?}");
+    assert!(
+        texts.iter().any(|text| text == "Cycle Weather"),
+        "{texts:?}"
+    );
 
     let switches = app
         .world_mut()
@@ -56,6 +67,181 @@ fn graphics_page_spawns_linked_in_game_controls() {
         .iter(app.world())
         .count();
     assert_eq!(resets, 2);
+
+    let weather = app
+        .world_mut()
+        .query::<&crate::debug_panel::in_game::WeatherCycleButton>()
+        .iter(app.world())
+        .count();
+    assert_eq!(weather, 1);
+}
+
+fn test_weather(world: &mut World, raw: u32, name: &str) -> FormId {
+    let id = FormId::from_raw(raw);
+    let form = world
+        .add_form(id, RecordKind::Weather, 0)
+        .expect("weather form");
+    world
+        .set_weather(
+            form,
+            openfnv_data::Weather {
+                editor_id: Some(name.to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("weather");
+    id
+}
+
+fn weather_entry(weather: FormId, chance: u32) -> openfnv_data::ClimateWeather {
+    openfnv_data::ClimateWeather {
+        weather,
+        chance,
+        global: None,
+    }
+}
+
+fn add_climate(world: &mut World, space: openfnv_world::FormHandle, clear: FormId, storm: FormId) {
+    let climate_id = FormId::from_raw(0x830);
+    let climate = world
+        .add_form(climate_id, RecordKind::Climate, 0)
+        .expect("climate form");
+    world
+        .set_climate(
+            climate,
+            openfnv_data::Climate {
+                weathers: vec![weather_entry(clear, 100), weather_entry(storm, 100)],
+                ..Default::default()
+            },
+        )
+        .expect("climate");
+    world
+        .set_worldspace(
+            space,
+            openfnv_data::Worldspace {
+                climate: Some(climate_id),
+                ..Default::default()
+            },
+        )
+        .expect("worldspace data");
+}
+
+fn add_weather_region(
+    world: &mut World,
+    cell: openfnv_world::CellHandle,
+    space: openfnv_world::FormHandle,
+    weather: FormId,
+) {
+    let position = world.entry_spawn(cell).expect("spawn").transform.position;
+    let region_id = FormId::from_raw(0x840);
+    let region = world
+        .add_form(region_id, RecordKind::Region, 0)
+        .expect("region form");
+    world
+        .set_region(
+            region,
+            openfnv_data::Region {
+                editor_id: Some("ActiveRegion".to_string()),
+                worldspace: Some(FormId::from_raw(0x800)),
+                shapes: vec![openfnv_data::RegionShape {
+                    edge_falloff: 0,
+                    points: vec![
+                        openfnv_data::RegionPoint {
+                            x: position.x - 1024.0,
+                            y: position.y - 1024.0,
+                        },
+                        openfnv_data::RegionPoint {
+                            x: position.x + 1024.0,
+                            y: position.y - 1024.0,
+                        },
+                        openfnv_data::RegionPoint {
+                            x: position.x + 1024.0,
+                            y: position.y + 1024.0,
+                        },
+                        openfnv_data::RegionPoint {
+                            x: position.x - 1024.0,
+                            y: position.y + 1024.0,
+                        },
+                    ],
+                }],
+                weathers: vec![weather_entry(weather, 100)],
+                weather_override: true,
+                weather_priority: 0,
+            },
+        )
+        .expect("region");
+
+    let mut data = world.cell(cell).expect("cell").data().clone();
+    data.regions.push(region_id);
+
+    let cell_form = world.cell(cell).expect("cell").form();
+    world
+        .upsert_cell(cell_form, data, Some(space))
+        .expect("upsert cell");
+}
+
+fn weather_app() -> App {
+    let (mut world, id) = super::flat_cell();
+    let cell = world.cell_by_id(id).expect("cell");
+    let space = world
+        .cell(cell)
+        .and_then(|cell| cell.worldspace())
+        .expect("worldspace");
+    let clear = test_weather(&mut world, 0x820, "Clear");
+    let storm = test_weather(&mut world, 0x821, "Storm");
+    let _legacy = test_weather(&mut world, 0x822, "Legacy");
+    let region_weather = test_weather(&mut world, 0x823, "RegionWeather");
+
+    add_climate(&mut world, space, clear, storm);
+    add_weather_region(&mut world, cell, space, region_weather);
+
+    let session = openfnv_game::Session::new(world, id, 2).expect("session");
+
+    linked_session_app(session)
+}
+
+#[test]
+fn weather_button_cycles_active_climate_and_region_weathers() {
+    let mut app = weather_app();
+    let button = app
+        .world_mut()
+        .query_filtered::<Entity, With<crate::debug_panel::in_game::WeatherCycleButton>>()
+        .single(app.world())
+        .expect("weather button");
+
+    app.world_mut()
+        .entity_mut(button)
+        .get_mut::<RelativeCursorPosition>()
+        .expect("cursor position")
+        .cursor_over = true;
+    app.world_mut().resource_mut::<DebugUi>().panel_visible = true;
+
+    let weather_name = |app: &App| -> Option<String> {
+        let host = app.world().resource::<SessionHost>();
+        let session = host.session.as_ref().expect("session");
+        let current = session.weather_frame().current?;
+
+        session
+            .world()
+            .weather_data(current)
+            .and_then(|weather| weather.editor_id.clone())
+    };
+
+    let click = |app: &mut App| {
+        let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+        mouse.reset(MouseButton::Left);
+        mouse.press(MouseButton::Left);
+        super::advance(app, 1.0 / 60.0);
+    };
+
+    assert_eq!(weather_name(&app).as_deref(), Some("RegionWeather"));
+    click(&mut app);
+    assert_eq!(weather_name(&app).as_deref(), Some("Clear"));
+    click(&mut app);
+    assert_eq!(weather_name(&app).as_deref(), Some("Storm"));
+    click(&mut app);
+    assert_eq!(weather_name(&app).as_deref(), Some("RegionWeather"));
+    assert_ne!(weather_name(&app).as_deref(), Some("Legacy"));
 }
 
 #[derive(Resource, Default)]
