@@ -191,7 +191,7 @@ fn section_accessors(schema: &Schema) -> TokenStream {
     let mut set_arms = Vec::new();
 
     for field in &schema.fields {
-        if let Some((get, set)) = leaf_arms(field) {
+        if let Some((get, set)) = leaf_arms(field, schema) {
             get_arms.push(get);
             set_arms.push(set);
         }
@@ -200,7 +200,7 @@ fn section_accessors(schema: &Schema) -> TokenStream {
     let reset_arms = schema
         .fields
         .iter()
-        .filter_map(leaf_reset_arm)
+        .filter_map(|field| leaf_reset_arm(field, schema))
         .collect::<Vec<_>>();
     let get = get_method(
         "Reads one linked setting value in this section by field key.",
@@ -230,7 +230,7 @@ fn section_accessors(schema: &Schema) -> TokenStream {
 }
 
 /// Builds paired getter and setter arms for one supported leaf field.
-fn leaf_arms(field: &Field) -> Option<(TokenStream, TokenStream)> {
+fn leaf_arms(field: &Field, schema: &Schema) -> Option<(TokenStream, TokenStream)> {
     let FieldKind::Leaf {
         inner, value_enum, ..
     } = &field.kind
@@ -251,7 +251,7 @@ fn leaf_arms(field: &Field) -> Option<(TokenStream, TokenStream)> {
     };
 
     let arms = match access {
-        LeafAccess::Bool => bool_arms(&key, ident),
+        LeafAccess::Bool => bool_arms(&key, ident, &conflict_idents(field, schema)),
         LeafAccess::Text => text_arms(&key, ident, inner),
         LeafAccess::Number => number_arms(&key, ident, inner),
     };
@@ -259,27 +259,64 @@ fn leaf_arms(field: &Field) -> Option<(TokenStream, TokenStream)> {
     Some(arms)
 }
 
+/// Returns the sibling field identifiers named by one field's conflicts.
+fn conflict_idents(field: &Field, schema: &Schema) -> Vec<Ident> {
+    field
+        .conflicts
+        .iter()
+        .filter_map(|target| {
+            schema
+                .fields
+                .iter()
+                .find(|candidate| candidate.ident == target.as_str())
+                .map(|candidate| candidate.ident.clone())
+        })
+        .collect()
+}
+
 /// Builds the reset arm for one supported leaf field.
-fn leaf_reset_arm(field: &Field) -> Option<TokenStream> {
-    leaf_arms(field)?;
+fn leaf_reset_arm(field: &Field, schema: &Schema) -> Option<TokenStream> {
+    leaf_arms(field, schema)?;
 
     let ident = &field.ident;
     let key = field_key(field);
     let value = default_value(field);
+    let conflicts = conflict_idents(field, schema);
+    let enforce = if conflicts.is_empty() {
+        TokenStream::new()
+    } else {
+        let disable = conflicts.iter().map(|other| quote!(self.#other = false;));
+        quote! {
+            if self.#ident {
+                #(#disable)*
+            }
+        }
+    };
 
     Some(quote! {
         #key => {
             self.#ident = #value;
+            #enforce
             true
         },
     })
 }
 
 /// Builds getter and setter arms for a boolean leaf.
-fn bool_arms(key: &LitStr, ident: &Ident) -> (TokenStream, TokenStream) {
+fn bool_arms(key: &LitStr, ident: &Ident, conflicts: &[Ident]) -> (TokenStream, TokenStream) {
     let variant = Ident::new("Bool", ident.span());
     let get = value_get(key, &variant, quote!(self.#ident));
-    let set = value_set(key, &variant, quote!(self.#ident = value;));
+    let disable = conflicts.iter().map(|other| quote!(self.#other = false;));
+    let set = value_set(
+        key,
+        &variant,
+        quote! {
+            self.#ident = value;
+            if value {
+                #(#disable)*
+            }
+        },
+    );
 
     (get, set)
 }

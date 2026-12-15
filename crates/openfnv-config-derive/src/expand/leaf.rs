@@ -72,6 +72,9 @@ pub(super) struct Leaf {
 
     /// Original game setting name for generated documentation.
     ini_field: Option<String>,
+
+    /// Sibling boolean fields that conflict with this one.
+    conflicts: Vec<String>,
 }
 
 impl Leaf {
@@ -117,6 +120,7 @@ impl Leaf {
             format: field.format,
             in_game: field.in_game.clone(),
             ini_field: field.ini_field.clone(),
+            conflicts: field.conflicts.clone(),
         })
     }
 }

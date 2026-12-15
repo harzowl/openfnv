@@ -115,6 +115,16 @@ pub enum ConfigError {
         option: &'static str,
     },
 
+    /// Two mutually exclusive settings are both enabled.
+    #[error("settings '{left}' and '{right}' conflict; enable only one")]
+    Conflict {
+        /// Dotted path of the first enabled setting.
+        left: String,
+
+        /// Dotted path of the second enabled setting.
+        right: String,
+    },
+
     /// The command line was invalid.
     #[error(transparent)]
     Cli {

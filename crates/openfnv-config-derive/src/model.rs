@@ -1,17 +1,17 @@
 //! Parse the settings schema.
 
 mod attrs;
+mod conflict;
 mod default;
 mod ui;
 
 pub(crate) use attrs::docs_for;
-use attrs::{FieldConfig, parse_field_attr};
+use attrs::{FieldConfig, parse_field_attr, parse_root_attr};
+use conflict::normalize_conflicts;
 use default::infer_default_text;
 pub(crate) use default::kebab_value;
-use syn::meta::ParseNestedMeta;
 use syn::{
-    Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, LitStr,
-    PathArguments, Type,
+    Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, PathArguments, Type,
 };
 pub(crate) use ui::{
     InGameAttr, UiFormat, UiKind, UiRange, is_bool_type, is_numeric_type, validate_ui_type,
@@ -60,6 +60,9 @@ pub(crate) struct Field {
 
     /// Original game setting name for generated documentation.
     pub(crate) ini_field: Option<String>,
+
+    /// Sibling boolean fields that cannot be enabled together with this one.
+    pub(crate) conflicts: Vec<String>,
 
     /// Section or leaf, chosen by `#[config(section)]`.
     pub(crate) kind: FieldKind,
@@ -154,6 +157,8 @@ pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
         schema.fields.push(parse_field(field)?);
     }
 
+    normalize_conflicts(&mut schema)?;
+
     if schema.prefix.is_some() && schema.file.is_none() {
         return Err(syn::Error::new_spanned(
             schema.name,
@@ -162,31 +167,6 @@ pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
     }
 
     Ok(schema)
-}
-
-/// Parses one root attribute.
-fn parse_root_attr(meta: &ParseNestedMeta<'_>, schema: &mut Schema) -> syn::Result<()> {
-    if meta.path.is_ident("prefix") {
-        schema.prefix = Some(root_value(meta)?);
-        return Ok(());
-    }
-
-    if meta.path.is_ident("file") {
-        schema.file = Some(root_value(meta)?);
-        return Ok(());
-    }
-
-    if meta.path.is_ident("title") {
-        schema.title = Some(root_value(meta)?);
-        return Ok(());
-    }
-
-    Err(meta.error("expected prefix, file or title"))
-}
-
-/// Reads the string literal of `prefix`, `file` or `title`.
-fn root_value(meta: &ParseNestedMeta<'_>) -> syn::Result<String> {
-    Ok(meta.value()?.parse::<LitStr>()?.value())
 }
 
 /// Parses one named field.
@@ -209,6 +189,13 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
         ));
     }
 
+    if matches!(kind, FieldKind::Section { .. }) && !config.conflicts.is_empty() {
+        return Err(syn::Error::new_spanned(
+            field,
+            "sections cannot set conflict; put it on boolean leaf settings",
+        ));
+    }
+
     let range = validate_ui(&field, &config)?;
 
     Ok(Field {
@@ -220,6 +207,7 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
         range,
         format: config.format,
         ini_field: config.ini_field,
+        conflicts: config.conflicts,
         kind,
     })
 }
