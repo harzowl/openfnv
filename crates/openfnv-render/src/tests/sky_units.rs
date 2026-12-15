@@ -6,7 +6,7 @@ use crate::sun::Timing;
 use openfnv_data::{Weather, WeatherColor};
 
 #[test]
-fn neutral_colours_are_linear() {
+fn neutral_colours_are_normalized() {
     let sky = Sky::neutral();
 
     assert!(sky.upper[2] > sky.upper[0]);
@@ -66,8 +66,8 @@ fn atmosphere_masks_select_weather_colours() {
         stars: [0.0; 3],
     };
 
-    assert_eq!(sky.dome_color([1.0, 0.0, 0.0, 0.5]), [0.7, 0.8, 0.9, 0.5]);
-    assert_eq!(sky.dome_color([0.0, 1.0, 0.0, 0.75]), [0.4, 0.5, 0.6, 0.75]);
+    assert_eq!(sky.dome_color([1.0, 0.0, 0.0, 0.5]), [0.4, 0.5, 0.6, 0.5]);
+    assert_eq!(sky.dome_color([0.0, 1.0, 0.0, 0.75]), [0.7, 0.8, 0.9, 0.75]);
     assert_eq!(sky.dome_color([0.0, 0.0, 1.0, 1.0]), [0.1, 0.2, 0.3, 1.0]);
 
     let mixed = sky.dome_color([0.25, 0.25, 0.5, 1.0]);

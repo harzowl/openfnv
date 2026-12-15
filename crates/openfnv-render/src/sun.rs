@@ -73,7 +73,7 @@ pub(crate) struct SunLook {
     /// Raw sun billboard translation from the retail sky path, in game coordinates.
     pub(crate) billboard: [f32; 3],
 
-    /// Blended weather sun colour in linear RGB.
+    /// Blended weather sun colour as normalized retail channel values.
     pub(crate) color: [f32; 3],
 
     /// Base disc opacity from the sunrise and sunset transition window.
