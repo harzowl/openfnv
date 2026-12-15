@@ -253,3 +253,23 @@ a square window centred on the player cell.
 [graphics]
 grids_to_load = 5
 ```
+
+### `graphics.precipitation`
+
+- Original INI: `bPrecipitation`
+- TOML: `graphics.precipitation`
+- Override: `--set graphics.precipitation=<VALUE>`
+- Default: true
+- In-game control: `toggle`
+
+Whether weather precipitation models are rendered.
+
+The retail engine gates the precipitation subsystem on its original
+`bPrecipitation` option. Turning it off removes precipitation roots and
+hides precipitation while leaving weather, sky and image-space effects
+unchanged.
+
+```toml
+[graphics]
+precipitation = false
+```

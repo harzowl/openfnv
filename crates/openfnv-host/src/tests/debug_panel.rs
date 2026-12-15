@@ -37,7 +37,14 @@ fn graphics_page_spawns_linked_in_game_controls() {
         .map(|text| text.0.clone())
         .collect::<Vec<_>>();
 
-    for label in ["Debug", "Display", "Graphics", "Antialiasing", "Bloom"] {
+    for label in [
+        "Debug",
+        "Display",
+        "Graphics",
+        "Antialiasing",
+        "Bloom",
+        "Precipitation",
+    ] {
         assert!(texts.iter().any(|text| text == label), "{texts:?}");
     }
 
@@ -54,7 +61,7 @@ fn graphics_page_spawns_linked_in_game_controls() {
 
     assert_eq!(
         component_count::<crate::debug_panel::in_game::InGameToggleTrack>(&mut app),
-        4
+        5
     );
     assert_eq!(
         component_count::<crate::debug_panel::in_game::slider::InGameSliderTrack>(&mut app),

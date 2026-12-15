@@ -225,6 +225,20 @@ pub struct Graphics {
     /// ```
     #[config(default = 5, in_game = false, ini_field = "uGridsToLoad")]
     pub grids_to_load: u32,
+
+    /// Whether weather precipitation models are rendered.
+    ///
+    /// The retail engine gates the precipitation subsystem on its original
+    /// `bPrecipitation` option. Turning it off removes precipitation roots and
+    /// hides precipitation while leaving weather, sky and image-space effects
+    /// unchanged.
+    ///
+    /// ```toml
+    /// [graphics]
+    /// precipitation = false
+    /// ```
+    #[config(default = true, ui = "toggle", ini_field = "bPrecipitation")]
+    pub precipitation: bool,
 }
 
 /// Smallest exterior window side the original engine accepts.
