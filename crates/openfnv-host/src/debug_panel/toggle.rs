@@ -58,25 +58,23 @@ pub(crate) fn spawn_row<B: Component, T: Component, K: Component>(
         });
 }
 
-/// Builds the rounded switch track node.
+/// Builds the square switch track node.
 fn switch_track_node() -> Node {
     Node {
         width: Val::Px(TRACK_WIDTH),
         height: Val::Px(TRACK_HEIGHT),
         padding: UiRect::all(Val::Px(TRACK_PADDING)),
-        border_radius: BorderRadius::MAX,
         align_items: AlignItems::Center,
         justify_content: JustifyContent::FlexEnd,
         ..Node::default()
     }
 }
 
-/// Builds the rounded switch knob node.
+/// Builds the square switch knob node.
 fn switch_knob_node() -> Node {
     Node {
         width: Val::Px(KNOB_SIZE),
         height: Val::Px(KNOB_SIZE),
-        border_radius: BorderRadius::MAX,
         ..Node::default()
     }
 }
