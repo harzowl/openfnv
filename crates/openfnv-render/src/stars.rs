@@ -12,6 +12,7 @@ use openfnv_data::Climate;
 use openfnv_world::World;
 
 use crate::SessionHost;
+use crate::color::retail_color_alpha;
 use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{mesh_from_vertices, to_bevy};
 use crate::sky::SkyLook;
@@ -228,8 +229,7 @@ fn update_stars_look(
     if let Some(material) = state.material.as_ref()
         && let Some(mut material) = render.materials.get_mut(material)
     {
-        material.base_color =
-            Color::linear_rgba(look.tint[0], look.tint[1], look.tint[2], look.alpha);
+        material.base_color = retail_color_alpha(look.tint, look.alpha);
     }
 }
 

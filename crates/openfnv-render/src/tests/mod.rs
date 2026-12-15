@@ -387,17 +387,51 @@ fn a_landscape_without_heights_has_no_meshes() {
 }
 
 #[test]
-fn exterior_ambient_fills_faces_turned_away_from_the_sun() {
-    let exterior = crate::render::ambient_brightness(false);
-    let interior = crate::render::ambient_brightness(true);
+fn image_space_tint_decodes_to_linear_working_space() {
+    let look = crate::image_space::ImageSpaceLook {
+        tint: [0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451],
+        fade: [1.0, 1.0, 1.0, 0.0],
+    };
+    let uniform = crate::image_space_post::ImageSpaceUniform::from_look(look);
 
-    assert!(exterior > interior);
-    assert!((exterior - (250.0 + 12_000.0 * 0.25)).abs() < 0.01);
+    assert!(
+        (uniform.tint.x - 0.038_204_42).abs() < 1e-5,
+        "{:?}",
+        uniform.tint
+    );
+    assert!((uniform.tint.y - 0.184_475).abs() < 1e-5);
+    assert!((uniform.tint.z - 0.838_8).abs() < 1e-4);
+    assert!((uniform.tint.w - 0.627_451).abs() < 1e-6);
 }
 
 #[test]
-fn interior_ambient_keeps_its_own_brightness() {
-    assert_eq!(crate::render::ambient_brightness(true), 1_200.0);
+fn lighting_colours_stay_normalized_weather_multipliers() {
+    let light = crate::render::linear_color([0.5, 1.0, 0.25]);
+    let linear = light.to_linear();
+    let display = bevy::color::Color::srgb(0.5, 1.0, 0.25).to_linear();
+
+    assert!((linear.red - 0.5).abs() < 1e-6);
+    assert!((linear.green - 1.0).abs() < 1e-6);
+    assert!((linear.blue - 0.25).abs() < 1e-6);
+    assert!((linear.red - display.red).abs() > 0.1);
+}
+
+#[test]
+fn normalized_lighting_compensates_bevy_pbr_factors() {
+    use bevy::camera::Exposure;
+
+    let exposure = Exposure::default().exposure();
+    let ambient = crate::render::ambient_brightness(exposure);
+    let sun = crate::render::sun_illuminance(exposure);
+
+    assert!(
+        (ambient * exposure * 0.4524 - 1.0).abs() < 0.01,
+        "{ambient}"
+    );
+    assert!(
+        (sun * exposure / core::f32::consts::PI - 1.0).abs() < 0.01,
+        "{sun}"
+    );
 }
 
 #[test]

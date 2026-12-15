@@ -24,6 +24,8 @@ use bevy::render::view::{ExtractedView, ViewTarget};
 use bevy::render::{GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
+use crate::color::srgb_rgba;
+
 /// Asset handle for the tint/fade fragment shader.
 const IMAGE_SPACE_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     Uuid::from_u128(0x6A1E_2D4B_8C7F_4A90_B3D5_1F6E_9C20_7E41),
@@ -54,8 +56,8 @@ impl ImageSpaceUniform {
     /// Builds the uniform from a resolved image-space look.
     pub(crate) fn from_look(look: crate::image_space::ImageSpaceLook) -> Self {
         Self {
-            tint: Vec4::from_array(look.tint),
-            fade: Vec4::from_array(look.fade),
+            tint: Vec4::from_array(srgb_rgba(look.tint)),
+            fade: Vec4::from_array(srgb_rgba(look.fade)),
         }
     }
 }

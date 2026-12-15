@@ -14,7 +14,8 @@ use openfnv_formats_nif::Scene;
 use crate::SessionHost;
 use crate::Vertex;
 use crate::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
-use crate::render::{GameAssets, active_look, linear_color};
+use crate::color::{retail_color, srgb_rgba};
+use crate::render::{GameAssets, active_look};
 use crate::scene_assets::{image_from_dds, mesh_from_vertices};
 use crate::sky::{Sky, SkyLook};
 use crate::world_scene::load_scene;
@@ -84,7 +85,7 @@ struct AtmosphereDome {
     /// Bevy mesh whose colour attribute is rebuilt per palette.
     mesh: Handle<Mesh>,
 
-    /// Source lower, horizon, upper and fade masks in vertex order.
+    /// Source horizon, lower, upper and fade masks in vertex order.
     masks: Vec<[f32; 4]>,
 }
 
@@ -184,7 +185,7 @@ fn spawn_atmosphere(
         let vertices = sky_vertices(source, scale);
         let masks: Vec<[f32; 4]> = vertices.iter().map(|vertex| vertex.color).collect();
         let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
-            neutral.dome_color(color)
+            srgb_rgba(neutral.dome_color(color))
         }) else {
             continue;
         };
@@ -327,7 +328,7 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
         let colors: Vec<[f32; 4]> = atmosphere
             .masks
             .iter()
-            .map(|mask| look.sky.dome_color(*mask))
+            .map(|mask| srgb_rgba(look.sky.dome_color(*mask)))
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     }
@@ -354,7 +355,7 @@ fn apply_cloud_materials(
         let texture = path.and_then(|path| sky_texture(source, images, textures, path));
 
         if let Some(mut material) = materials.get_mut(&cloud.material) {
-            material.base_color = linear_color(layer.color);
+            material.base_color = retail_color(layer.color);
             material.base_color_texture = texture;
         }
     }

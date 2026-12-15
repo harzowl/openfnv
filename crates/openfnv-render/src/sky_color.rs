@@ -4,13 +4,13 @@ use openfnv_data::{Climate, Weather, WeatherColor, WeatherColors};
 
 use crate::sun::Timing;
 
-/// Sky colours from the active weather, in linear RGB.
+/// Sky colours from the active weather, as normalized retail channel values.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sky {
     /// Colour at the zenith.
     pub upper: [f32; 3],
 
-    /// Colour at the horizon, blended between upper and lower.
+    /// Colour at the horizon.
     pub horizon: [f32; 3],
 
     /// Colour below the horizon.
@@ -50,18 +50,18 @@ impl Sky {
         }
     }
 
-    /// Mixes one atmosphere-dome vertex mask into a linear RGBA colour.
+    /// Mixes one atmosphere-dome vertex mask into a normalized RGBA colour.
     ///
-    /// The red channel weights [`Self::lower`], green [`Self::horizon`] and
+    /// The red channel weights [`Self::horizon`], green [`Self::lower`] and
     /// blue [`Self::upper`]. Alpha is the dome's vertical fade, unchanged.
-    /// Retail masks sum to one on every vertex, so the result is already a
-    /// blend of the three weather colours.
+    /// The channel order follows the retail atmosphere mesh and shader colour
+    /// assignment.
     #[must_use]
     pub(crate) fn dome_color(self, mask: [f32; 4]) -> [f32; 4] {
-        let [lower, horizon, upper, alpha] = mask;
+        let [horizon, lower, upper, alpha] = mask;
         let mix = |channel: usize| {
-            self.lower[channel] * lower
-                + self.horizon[channel] * horizon
+            self.horizon[channel] * horizon
+                + self.lower[channel] * lower
                 + self.upper[channel] * upper
         };
 
@@ -69,7 +69,7 @@ impl Sky {
     }
 }
 
-/// Blends two palette slots in linear space.
+/// Blends two palette slots in the retail color space.
 pub(crate) fn blend(colors: WeatherColors, first: usize, second: usize, weight: f32) -> [f32; 3] {
     let first = color(colors.values[first]);
     let second = color(colors.values[second]);
@@ -120,7 +120,7 @@ pub(crate) struct CloudLayer {
     /// Cloud texture path from the weather record, when one is set.
     pub texture: Option<String>,
 
-    /// Blended cloud colour in linear RGB.
+    /// Blended cloud colour as normalized retail channel values.
     pub color: [f32; 3],
 
     /// UV scroll speed derived from the weather cloud-speed byte.
