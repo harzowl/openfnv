@@ -3,48 +3,47 @@
 //! Boots the game: reads settings and FalloutNV.esm, then runs the Bevy host
 //! on the Goodsprings cell.
 
+use std::fmt;
+use std::process::ExitCode;
+
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
-use openfnv::assets::AssetSource;
 use openfnv::core::FormId;
-use openfnv::formats::esm::PluginSet;
-use openfnv::game::Session;
 use openfnv::host::{
     DataDirectory, GameAssets, InGameSettings, OpenFnvRenderPlugin, OpenFnvSessionPlugin,
     SessionHost,
 };
-use openfnv::loader::Loader;
 use openfnv::render::RenderSettings;
-use openfnv::world::World;
 use openfnv_settings::{ConfigError, Settings};
 
+mod startup;
 mod trace;
 
 /// Startup cell; the boot path enters it directly instead of running a menu
 /// or save-selection flow.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
-fn main() {
-    let settings = load_settings();
-    let _logging = trace::init(&settings);
+fn main() -> ExitCode {
+    let settings = match load_settings() {
+        Ok(settings) => settings,
+        Err(error) => return fail(error),
+    };
+    let logging = match trace::init(&settings) {
+        Ok(logging) => logging,
+        Err(error) => return fail(error),
+    };
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
     let cell_radius = settings.graphics.cell_radius();
-
-    let (session, assets) = tracing::info_span!("startup").in_scope(|| {
-        let data_dir = settings.paths.game_data_dir.clone();
-        let plugin = data_dir.join("FalloutNV.esm");
-        let set = PluginSet::open([plugin]).expect("open FalloutNV.esm");
-        let mut world = World::new();
-
-        Loader::load_set(&set, &mut world).expect("load plugin set");
-
-        let session = Session::new(world, FormId::from_raw(GOODSPRINGS), cell_radius)
-            .expect("Goodsprings session");
-        let assets = AssetSource::open(&data_dir).expect("game archives");
-
-        (session, assets)
-    });
+    let loaded = tracing::info_span!("startup")
+        .in_scope(|| startup::open(&settings, FormId::from_raw(GOODSPRINGS), cell_radius));
+    let (session, assets) = match loaded {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            drop(logging);
+            return fail(error);
+        }
+    };
 
     tracing::info!(cell = GOODSPRINGS, "session ready");
 
@@ -81,6 +80,8 @@ fn main() {
     install_settings(&mut app, settings);
     trace::add_frame_timer(&mut app);
     app.run();
+    drop(logging);
+    ExitCode::SUCCESS
 }
 
 /// Installs runtime and in-game settings resources from the loaded config.
@@ -89,14 +90,17 @@ fn install_settings(app: &mut App, settings: Settings) {
         .insert_resource(InGameSettings::from_sections(Settings::SECTIONS));
 }
 
-/// Loads settings or exits with help, a config error or a CLI error.
-fn load_settings() -> Settings {
+/// Loads settings or exits with help or a CLI parse error.
+fn load_settings() -> Result<Settings, ConfigError> {
     match Settings::load() {
-        Ok(settings) => settings,
+        Ok(settings) => Ok(settings),
         Err(ConfigError::Cli { source }) => source.exit(),
-        Err(error) => {
-            eprintln!("error: {error}");
-            std::process::exit(2);
-        }
+        Err(error) => Err(error),
     }
+}
+
+/// Prints one clean startup error and returns the configuration failure code.
+fn fail(error: impl fmt::Display) -> ExitCode {
+    eprintln!("error: {error}");
+    ExitCode::from(2)
 }
