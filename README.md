@@ -30,6 +30,8 @@ Install Rust 1.100 or newer and the native libraries your platform needs, then b
 cargo build
 ```
 
+The default development profile keeps incremental workspace builds while optimizing workspace code and dependencies for near-release runtime speed. It keeps line tables and disables debug assertions and overflow checks; use `--release` for final measurements.
+
 The [Nix flake](docs/nix.md) provides the pinned Rust toolchain and the Linux libraries as one supported development environment:
 
 ```sh
