@@ -17,13 +17,10 @@ pub(crate) enum SkyBlendMode {
     /// Straight source-alpha blending.
     Alpha,
 
-    /// Input-linear additive blending.
-    Additive,
-
-    /// Display-space additive blending matching the retail sky renderer.
+    /// Stored display-space additive blending matching the retail sky renderer.
     DisplayAdditive,
 
-    /// Retail HDR additive blending scaled by the sky brightness setting.
+    /// HDR additive blending scaled by the sky brightness setting.
     HdrAdditive,
 }
 
@@ -113,9 +110,7 @@ fn linear_vec4(color: Color) -> Vec4 {
 fn billboard_alpha(material: &SkyBillboardMaterial) -> AlphaMode {
     match material.blend {
         SkyBlendMode::Alpha => AlphaMode::Blend,
-        SkyBlendMode::Additive | SkyBlendMode::DisplayAdditive | SkyBlendMode::HdrAdditive => {
-            AlphaMode::Add
-        }
+        SkyBlendMode::DisplayAdditive | SkyBlendMode::HdrAdditive => AlphaMode::Add,
     }
 }
 
@@ -182,13 +177,13 @@ mod tests {
         let glare = SkyBillboardMaterial::new(
             Color::srgb(0.5, 0.5, 0.5),
             None,
-            SkyBlendMode::Additive,
+            SkyBlendMode::DisplayAdditive,
             -500_000.0,
         );
         let moon = SkyBillboardMaterial::new(
             Color::srgb(0.5, 0.5, 0.5),
             None,
-            SkyBlendMode::DisplayAdditive,
+            SkyBlendMode::HdrAdditive,
             -1_300_000.0,
         );
         let hdr = SkyBillboardMaterial::new(
@@ -206,10 +201,12 @@ mod tests {
         assert_eq!(glare.alpha_mode(), AlphaMode::Add);
         assert_eq!(glare.depth_bias(), -500_000.0);
         assert_eq!(glare.uniform.mode.x, 1.0);
-        assert_eq!(glare.uniform.mode.y, 0.0);
+        assert_eq!(glare.uniform.mode.y, 1.0);
+        assert_eq!(glare.uniform.mode.z, 0.0);
         assert_eq!(moon.alpha_mode(), AlphaMode::Add);
         assert_eq!(moon.uniform.mode.x, 1.0);
-        assert_eq!(moon.uniform.mode.y, 1.0);
+        assert_eq!(moon.uniform.mode.y, 0.0);
+        assert_eq!(moon.uniform.mode.z, 1.0);
         assert_eq!(hdr.alpha_mode(), AlphaMode::Add);
         assert_eq!(hdr.uniform.mode.x, 1.0);
         assert_eq!(hdr.uniform.mode.z, 1.0);
