@@ -127,9 +127,9 @@ CI runs `check`. The baseline is exact: any coverage change updates [`parity/bas
 
 | Status             |  Count |
 | ------------------ | -----: |
-| `not-started`      | 33,039 |
-| `partial`          |      3 |
-| `implemented`      |     44 |
+| `not-started`      | 33,015 |
+| `partial`          |     20 |
+| `implemented`      |     51 |
 | `partial-verified` |      0 |
 | `verified`         |      0 |
 | `replacement`      |      1 |
