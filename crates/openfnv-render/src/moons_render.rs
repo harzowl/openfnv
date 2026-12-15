@@ -6,7 +6,8 @@ use crate::color::retail_color_alpha;
 use crate::moons::MoonLook;
 use crate::render::active_look;
 use crate::sky::SkyLook;
-use crate::sky_dome::{SKY_RADIUS, SkyDome, sky_material, sky_texture};
+use crate::sky_billboard::{SkyBillboardMaterial, SkyBlendMode};
+use crate::sky_dome::{SKY_RADIUS, SkyDome, sky_texture};
 use crate::stars::StarsRenderAssets;
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
@@ -38,10 +39,10 @@ struct MoonVisual {
     shadow: Entity,
 
     /// Moon phase material.
-    moon_material: Handle<pbr::StandardMaterial>,
+    moon_material: Handle<SkyBillboardMaterial>,
 
     /// Shadow material.
-    shadow_material: Handle<pbr::StandardMaterial>,
+    shadow_material: Handle<SkyBillboardMaterial>,
 
     /// Phase texture path currently bound.
     phase_texture: Option<String>,
@@ -195,7 +196,7 @@ fn apply_textures(
         };
         visual.phase_texture.clone_from(&look.texture);
 
-        if let Some(mut material) = render.materials.get_mut(&visual.moon_material) {
+        if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
             material.base_color_texture = texture;
         }
     }
@@ -204,7 +205,7 @@ fn apply_textures(
         let texture = sky_texture(source, &mut render.images, textures, &look.shadow_texture);
         visual.shadow_ready = texture.is_some();
 
-        if let Some(mut material) = render.materials.get_mut(&visual.shadow_material) {
+        if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
             material.base_color_texture = texture;
         }
     }
@@ -217,12 +218,12 @@ fn color_materials(
     sky: &SkyLook,
     look: &MoonLook,
 ) {
-    if let Some(mut material) = render.materials.get_mut(&visual.moon_material) {
-        material.base_color = Color::linear_rgba(1.0, 1.0, 1.0, look.alpha);
+    if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
+        material.set_base_color(Color::linear_rgba(1.0, 1.0, 1.0, look.alpha));
     }
 
-    if let Some(mut material) = render.materials.get_mut(&visual.shadow_material) {
-        material.base_color = retail_color_alpha(sky.sky.upper, look.shadow_alpha);
+    if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
+        material.set_base_color(retail_color_alpha(sky.sky.upper, look.shadow_alpha));
     }
 }
 
@@ -359,21 +360,21 @@ fn spawn_materials(
     source: &AssetSource,
     look: &MoonLook,
 ) -> (
-    Handle<pbr::StandardMaterial>,
-    Handle<pbr::StandardMaterial>,
+    Handle<SkyBillboardMaterial>,
+    Handle<SkyBillboardMaterial>,
     bool,
 ) {
-    let moon_material = render.materials.add(sky_material(
+    let moon_material = render.sky_billboards.add(SkyBillboardMaterial::new(
         Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
         None,
+        SkyBlendMode::Additive,
         MOON_DEPTH_BIAS,
-        AlphaMode::Add,
     ));
-    let shadow_material = render.materials.add(sky_material(
+    let shadow_material = render.sky_billboards.add(SkyBillboardMaterial::new(
         Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
         None,
+        SkyBlendMode::Additive,
         MOON_SHADOW_DEPTH_BIAS,
-        AlphaMode::Add,
     ));
     let shadow_texture = sky_texture(
         source,
@@ -383,7 +384,7 @@ fn spawn_materials(
     );
 
     if let Some(texture) = &shadow_texture
-        && let Some(mut material) = render.materials.get_mut(&shadow_material)
+        && let Some(mut material) = render.sky_billboards.get_mut(&shadow_material)
     {
         material.base_color_texture = Some(texture.clone());
     }
@@ -395,7 +396,7 @@ fn spawn_materials(
 fn spawn_quad(
     render: &mut StarsRenderAssets,
     mesh: Handle<Mesh>,
-    material: Handle<pbr::StandardMaterial>,
+    material: Handle<SkyBillboardMaterial>,
     root: Entity,
 ) -> Entity {
     render
