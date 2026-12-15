@@ -41,7 +41,12 @@ The default surface is TOML plus `--set`. A field opts into more:
 - `#[config(no_config)]`: removes TOML and `--set`; needs `cli` or `env`;
 - `#[config(ini_field = "fSomeSettingFromINI")]`: records the original game
   setting name shown in the generated reference; it does not read retail INI
-  files or change parsing or precedence.
+  files or change parsing or precedence;
+- `#[config(conflict = ["other_field", ...])]`: marks boolean sibling fields in
+  the same section as mutually exclusive. The relation is symmetric even when
+  only one field lists it. Enabling both in config is rejected, and in-game
+  enabling one disables the other; a disabled control lowers the opacity of its
+  row and ignores clicks while its peer is enabled.
 
 A `default = ...` expression supplies the readable default text for boolean,
 integer, float, string and char literals and for `value_enum` variant paths such
@@ -98,6 +103,9 @@ pub capture_counter: u32,
 pub brightness: f32,
 ```
 
+Conflict metadata also drives the in-game disabled state: a toggle whose peer is
+enabled dims its label, switch track and knob, and clicks on it are ignored.
+
 The resolved in-game pages are generated from the same schema metadata, so
 moving or hiding a field never needs a separate UI list.
 
@@ -153,6 +161,9 @@ reports its dotted path, for example `paths.game_data_dir`.
   close enough, otherwise point at `--help`.
 - Missing required setting: name the dotted path.
 - Duplicate long name, environment alias or short option: fail the build.
+- Invalid conflict declaration: fail the build when a section, non-boolean field,
+  unknown sibling or self-reference is named.
+- Two conflicting settings enabled at load: fail with both dotted paths.
 - Missing, name-only or duplicate doc description: fail the build.
 - Default with no inferable text and no explicit `default_text`: fail the build,
   because the generated reference would otherwise have no readable default.
