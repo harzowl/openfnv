@@ -60,6 +60,21 @@ fn decodes_weather_colours_and_cloud_layers() {
 }
 
 #[test]
+fn decodes_weather_hdr_parameters() {
+    let mut hdr = Vec::new();
+    let values: [f32; 14] = std::array::from_fn(|index| index as f32 * 0.5 - 1.25);
+
+    for value in values {
+        hdr.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let weather = Weather::decode(fields([(b"HNAM", &hdr)])).expect("weather");
+
+    assert_eq!(weather.hdr_data, values);
+    assert!(Weather::decode(fields([(b"HNAM", &hdr[..52])])).is_err());
+}
+
+#[test]
 fn decodes_weather_fog_distances_and_powers() {
     let mut fog = Vec::new();
 

@@ -66,15 +66,29 @@ pub(crate) fn grid(signature: Signature, data: &[u8]) -> Result<(i32, i32)> {
 
 /// Reads six little-endian floats: position then rotation.
 pub(crate) fn transform(signature: Signature, data: &[u8]) -> Result<[f32; 6]> {
-    let bytes = fixed::<24>(signature, data)?;
-    let mut values = [0.0f32; 6];
+    f32_array(signature, data)
+}
+
+/// Reads a fixed-size array of little-endian floats.
+pub(crate) fn f32_array<const N: usize>(signature: Signature, data: &[u8]) -> Result<[f32; N]> {
+    let expected = N * 4;
+
+    if data.len() != expected {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected,
+        });
+    }
+
+    let mut values = [0.0f32; N];
 
     for (index, value) in values.iter_mut().enumerate() {
         let start = index * 4;
-        let chunk = bytes.get(start..start + 4).ok_or(DataError::WrongSize {
+        let chunk = data.get(start..start + 4).ok_or(DataError::WrongSize {
             signature,
             size: data.len(),
-            expected: 24,
+            expected,
         })?;
 
         *value = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);

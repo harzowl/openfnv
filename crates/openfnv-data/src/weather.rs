@@ -6,8 +6,8 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{self, f32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{
-    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM, TNAM,
-    WLST,
+    ANAM, BNAM, CNAM, DATA, DNAM, EDID, FLTV, FNAM, GNAM, HNAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM,
+    TNAM, WLST,
 };
 
 /// One RGBA weather colour.
@@ -138,6 +138,9 @@ pub struct Weather {
     /// Exterior fog distances and falloff powers from `FNAM`.
     pub fog_data: WeatherFog,
 
+    /// Fourteen HDR parameters from `HNAM`, in file order.
+    pub hdr_data: [f32; 14],
+
     /// Per-time-slot image-space modifier forms.
     pub image_space_modifiers: [Option<FormId>; 6],
 }
@@ -186,6 +189,7 @@ impl Weather {
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
+                HNAM => weather.hdr_data = bytes::f32_array(signature, data)?,
                 MNAM => {
                     weather.image_space_modifiers[1] =
                         Some(FormId::from_raw(bytes::u32_value(signature, data)?));

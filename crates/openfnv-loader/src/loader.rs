@@ -223,11 +223,16 @@ impl Loader {
             }
             RecordKind::Cell => {
                 let subrecords = plugin.subrecords(info)?;
-                let data = Cell::decode(
+                let mut data = Cell::decode(
                     subrecords
                         .iter()
                         .map(|item| (item.signature(), item.data())),
                 )?;
+
+                for region in &mut data.regions {
+                    *region = Self::resolve(plugin, load_order, *region)?;
+                }
+
                 let worldspace = group::worldspace(plugin.groups(), info.group)
                     .map(|label| Self::resolve(plugin, load_order, label))
                     .transpose()?

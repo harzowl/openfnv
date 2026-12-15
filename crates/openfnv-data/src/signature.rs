@@ -183,6 +183,9 @@ pub(crate) const NAM3: Signature = Signature::new(*b"NAM3");
 /// The exterior cell grid subrecord.
 pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
 
+/// The exterior cell region list.
+pub(crate) const XCLR: Signature = Signature::new(*b"XCLR");
+
 /// The reference base-form subrecord.
 pub(crate) const NAME: Signature = Signature::new(*b"NAME");
 
@@ -226,6 +229,9 @@ pub(crate) const LNAM: Signature = Signature::new(*b"LNAM");
 
 /// A weather cloud-layer colour table.
 pub(crate) const PNAM: Signature = Signature::new(*b"PNAM");
+
+/// The weather HDR parameter table.
+pub(crate) const HNAM: Signature = Signature::new(*b"HNAM");
 
 /// The reference enable-state parent subrecord.
 pub(crate) const XESP: Signature = Signature::new(*b"XESP");

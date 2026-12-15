@@ -126,6 +126,12 @@ pub struct Region {
 
     /// Weather chance list from a weather data entry.
     pub weathers: Vec<ClimateWeather>,
+
+    /// Whether the weather data entry overrides non-override regions.
+    pub weather_override: bool,
+
+    /// Weather data priority from the entry header; higher wins.
+    pub weather_priority: u8,
 }
 
 impl Region {
@@ -142,7 +148,7 @@ impl Region {
                     region.worldspace = Some(FormId::from_raw(bytes::u32_value(signature, data)?));
                 }
                 RDAT => {
-                    if data.len() < 4 {
+                    if data.len() < 6 {
                         return Err(DataError::WrongSize {
                             signature,
                             size: data.len(),
@@ -151,6 +157,11 @@ impl Region {
                     }
 
                     weather_entry = bytes::u32_value(signature, &data[..4])? == WEATHER_DATA_TYPE;
+
+                    if weather_entry {
+                        region.weather_override = data[4] != 0;
+                        region.weather_priority = data[5];
+                    }
                 }
                 RDWT => {
                     if weather_entry {
@@ -184,6 +195,12 @@ impl Region {
         push_shape(&mut region, shape);
 
         Ok(region)
+    }
+
+    /// Returns whether any polygon contains the point.
+    #[must_use]
+    pub fn contains(&self, point: RegionPoint) -> bool {
+        self.shapes.iter().any(|shape| shape.contains(point))
     }
 
     /// Returns the highest weight among all polygons at a point.
@@ -259,5 +276,7 @@ mod tests {
                 global: Some(FormId::from_raw(0x801)),
             }]
         );
+        assert!(!region.weather_override);
+        assert_eq!(region.weather_priority, 100);
     }
 }

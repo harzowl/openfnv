@@ -102,6 +102,27 @@ fn decodes_a_cell_grid() {
 }
 
 #[test]
+fn decodes_a_cell_region_list() {
+    let mut xclr = Vec::new();
+    xclr.extend_from_slice(&0x0001_2345u32.to_le_bytes());
+    xclr.extend_from_slice(&0x0006_789au32.to_le_bytes());
+
+    let cell = Cell::decode(fields([(b"XCLR", &xclr)])).expect("cell");
+
+    assert_eq!(
+        cell.regions,
+        [FormId::from_raw(0x0001_2345), FormId::from_raw(0x0006_789a),]
+    );
+}
+
+#[test]
+fn rejects_a_misaligned_cell_region_list() {
+    let error = Cell::decode(fields([(b"XCLR", &[0u8; 5])])).expect_err("region list");
+
+    assert!(matches!(error, DataError::WrongSize { expected: 4, .. }));
+}
+
+#[test]
 fn accepts_an_eight_byte_cell_grid() {
     let mut xclc = Vec::new();
     xclc.extend_from_slice(&4i32.to_le_bytes());
