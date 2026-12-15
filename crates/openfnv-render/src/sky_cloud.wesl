@@ -5,7 +5,7 @@
 // tint and vertex alpha, and scrolls the texture along V. The frame is
 // converted back to Bevy's linear working space after the stored-color math.
 
-#import bevy_pbr::render::forward_io::VertexOutput
+import bevy_pbr::render::forward_io::VertexOutput;
 
 struct SkyCloudUniform {
     tint: vec4<f32>,
