@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use bevy::camera::{Camera3d, PerspectiveProjection, Projection};
+use bevy::camera::{Camera3d, Exposure, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
@@ -13,6 +13,7 @@ use openfnv_data::Rotation;
 
 use crate::SessionHost;
 use crate::celestial::update_sun_billboards;
+use crate::color::retail_color;
 use crate::exterior_fog::FogValues;
 use crate::image_space_post::{ImageSpacePostPlugin, ImageSpaceUniform};
 use crate::scene_assets::to_bevy;
@@ -29,21 +30,8 @@ const CAMERA_NEAR: f32 = 5.0;
 /// Camera far plane in world units.
 const CAMERA_FAR: f32 = 200_000.0;
 
-/// Ambient light brightness in Bevy's physical units.
-const AMBIENT_BRIGHTNESS: f32 = 250.0;
-
-/// Ambient light brightness inside a cell, in Bevy's physical units.
-const INTERIOR_AMBIENT_BRIGHTNESS: f32 = 1_200.0;
-
-/// Directional light illuminance in Bevy's physical units.
-const SUN_ILLUMINANCE: f32 = 12_000.0;
-
-/// Ambient fill for exterior faces turned away from the sun, as a share of
-/// the sun.
-///
-/// The original keeps static world geometry out of dynamic sun shadows and
-/// lights it with an unshadowed ambient pass plus the directional pass.
-const UNLIT_FILL_SHARE: f32 = 0.25;
+/// Bevy's Lambert diffuse factor at perceptual roughness one.
+const LAMBERT_DIFFUSE_SCALE: f32 = 1.0 / core::f32::consts::PI;
 
 /// The game archives, inserted by the app.
 #[derive(Resource)]
@@ -115,6 +103,7 @@ fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSet
             ..PerspectiveProjection::default()
         }),
         settings.msaa(),
+        Exposure::default(),
         Tonemapping::None,
         DebandDither::Disabled,
         exterior_fog(),
@@ -129,7 +118,7 @@ fn spawn_light(mut commands: Commands) {
     commands.spawn((
         DirectionalLight {
             color: Color::WHITE,
-            illuminance: SUN_ILLUMINANCE,
+            illuminance: sun_illuminance(Exposure::default().exposure()),
             shadow_maps_enabled: false,
             ..DirectionalLight::default()
         },
@@ -183,9 +172,11 @@ fn update_weather(
     let Some(host) = host else {
         return;
     };
-    let Some(session) = host.session.as_ref() else {
+
+    if host.session.is_none() {
         return;
-    };
+    }
+
     let _span = tracing::trace_span!("update_weather").entered();
     let look = active_look(&host);
     let sky = look.as_ref().map_or_else(Sky::neutral, |look| look.sky);
@@ -193,14 +184,11 @@ fn update_weather(
         .as_ref()
         .map_or([0.0, 0.0, 1.0], |look| look.sun_look.light);
 
-    let interior = session
-        .world()
-        .cell(session.cell())
-        .is_some_and(|cell| cell.worldspace().is_none());
+    let exposure = Exposure::default().exposure();
 
-    clear.0 = linear_color(sky.fog);
+    clear.0 = retail_color(sky.fog);
     ambient.color = linear_color(sky.ambient);
-    ambient.brightness = ambient_brightness(interior);
+    ambient.brightness = ambient_brightness(exposure);
 
     if let Ok(mut fog) = distance_fog.single_mut() {
         apply_distance_fog(&mut fog, look.as_ref().and_then(|look| look.fog));
@@ -208,7 +196,7 @@ fn update_weather(
 
     if let Ok((mut light, mut transform)) = sun.single_mut() {
         light.color = linear_color(sky.sunlight);
-        light.illuminance = SUN_ILLUMINANCE;
+        light.illuminance = sun_illuminance(exposure);
         *transform = crate::sun::sun_transform(sun_direction);
     }
 
@@ -219,6 +207,14 @@ fn update_weather(
                 ImageSpaceUniform::from_look(look.image_space)
             });
     }
+}
+
+/// Builds a light colour from normalized retail weather channels.
+///
+/// Ambient and sunlight are light multipliers rather than display samples, so
+/// they stay un-decoded like the original stored-value lighting path.
+pub(crate) fn linear_color(channels: [f32; 3]) -> Color {
+    Color::linear_rgb(channels[0], channels[1], channels[2])
 }
 
 /// Returns the disabled distance fog used by exterior views.
@@ -247,7 +243,7 @@ pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<FogValu
         return;
     };
 
-    fog.color = Color::linear_rgba(value.color[0], value.color[1], value.color[2], 0.0);
+    fog.color = Color::srgba(value.color[0], value.color[1], value.color[2], 0.0);
     fog.falloff = FogFalloff::Linear {
         start: value.near,
         end: value.far,
@@ -256,13 +252,42 @@ pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<FogValu
     fog.directional_light_exponent = value.power;
 }
 
-/// Returns the ambient light brightness for an exterior or interior cell.
-pub(crate) fn ambient_brightness(interior: bool) -> f32 {
-    if interior {
-        INTERIOR_AMBIENT_BRIGHTNESS
-    } else {
-        AMBIENT_BRIGHTNESS + SUN_ILLUMINANCE * UNLIT_FILL_SHARE
+/// Returns the ambient light brightness that maps one normalized retail
+/// ambient colour to Bevy's PBR ambient response.
+pub(crate) fn ambient_brightness(exposure: f32) -> f32 {
+    if exposure <= f32::EPSILON {
+        return 0.0;
     }
+
+    (exposure * ambient_diffuse_scale()).recip()
+}
+
+/// Returns the directional illuminance that maps one normalized retail
+/// sunlight colour to Bevy's Lambert diffuse response.
+pub(crate) fn sun_illuminance(exposure: f32) -> f32 {
+    if exposure <= f32::EPSILON {
+        return 0.0;
+    }
+
+    LAMBERT_DIFFUSE_SCALE.recip() * exposure.recip()
+}
+
+/// Evaluates Bevy's split-sum alternating sign polynomial for the diffuse
+/// ambient BRDF term at perceptual roughness one and `NdotV` one.
+///
+/// Bevy uses the polynomial when the optional DFG lookup texture feature is
+/// disabled, which is the build configuration used here.
+fn ambient_diffuse_scale() -> f32 {
+    const ROUGHNESS_TERMS: Vec4 = Vec4::new(-1.0, -0.0275, -0.572, 0.022);
+    const CONSTANT_TERMS: Vec4 = Vec4::new(1.0, 0.0425, 1.04, -0.04);
+    const DFG_LUT_SCALE: f32 = -1.04;
+    const MIN_AMBIENT_SCALE: f32 = 0.000_05;
+
+    let roughness: f32 = 1.0;
+    let n_dot_v: f32 = 1.0;
+    let terms = ROUGHNESS_TERMS * roughness + CONSTANT_TERMS;
+    let a004 = (terms.x * terms.x).min((-9.28 * n_dot_v).exp2()) * terms.x + terms.y;
+    (DFG_LUT_SCALE * a004 + terms.z).max(MIN_AMBIENT_SCALE)
 }
 
 /// Applies live renderer setting changes to the camera and world materials.
@@ -322,11 +347,6 @@ pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
         session.days_passed(),
         session.weather_frame(),
     )
-}
-
-/// Builds a linear colour; the channels are not sRGB-encoded.
-pub(crate) fn linear_color(channels: [f32; 3]) -> Color {
-    Color::linear_rgb(channels[0], channels[1], channels[2])
 }
 
 /// Returns the point 1000 units along the pose rotation.

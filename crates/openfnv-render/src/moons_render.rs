@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use crate::color::retail_color_alpha;
 use crate::moons::MoonLook;
 use crate::render::active_look;
 use crate::sky::SkyLook;
@@ -221,8 +222,7 @@ fn color_materials(
     }
 
     if let Some(mut material) = render.materials.get_mut(&visual.shadow_material) {
-        let [red, green, blue] = sky.sky.upper;
-        material.base_color = Color::linear_rgba(red, green, blue, look.shadow_alpha);
+        material.base_color = retail_color_alpha(sky.sky.upper, look.shadow_alpha);
     }
 }
 

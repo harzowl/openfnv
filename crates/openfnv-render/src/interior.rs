@@ -13,7 +13,7 @@ const NEAR_FOG_FACTOR: f32 = 0.17;
 /// Interior distance-fog values resolved from `XCLL`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct InteriorFog {
-    /// Fog colour in linear RGB.
+    /// Fog colour as normalized retail channel values.
     pub(crate) color: [f32; 3],
 
     /// Distance where fog begins, in world units.

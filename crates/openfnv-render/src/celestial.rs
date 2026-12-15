@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 
 use crate::SessionHost;
+use crate::color::retail_color_alpha;
 use crate::render::PlayerCamera;
 use crate::scene_assets::to_bevy;
 use crate::sky::SkyLook;
@@ -167,11 +168,9 @@ pub(crate) fn apply_sun_materials(
     }
 }
 
-/// Builds one linear colour from the weather sun tint and an alpha.
+/// Builds one colour from the weather sun tint and an alpha.
 fn tint(look: &SkyLook, alpha: f32) -> Color {
-    let [red, green, blue] = look.sun_look.color;
-
-    Color::linear_rgba(red, green, blue, alpha)
+    retail_color_alpha(look.sun_look.color, alpha)
 }
 
 /// Advances the glare scale each frame from occlusion and updates both billboards.
