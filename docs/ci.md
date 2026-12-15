@@ -2,7 +2,7 @@
 
 Three workflows cover pull requests, each in its own file:
 
-- **Format** (`format.yml`): Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook still uses the dev shell, so local and CI versions must be moved together.
+- **Format** (`format.yml`): Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
 - **Lint** (`lint.yml`): `xtask check`, the parity ledger, the Python tests, clippy, the workspace docs with private items and rustdoc warnings denied, and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
 - **Tests** (`tests.yml`): the workspace tests through nextest, excluding the app binary, then the workspace doc tests so `no_run` examples still compile.
 
