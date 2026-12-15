@@ -38,8 +38,7 @@ fn cell_value(x: i32, y: i32) -> CellData {
     CellData {
         named: named("Cell"),
         grid: Some(CellGrid { x, y }),
-        lighting: None,
-        regions: Vec::new(),
+        ..CellData::default()
     }
 }
 
@@ -74,7 +73,7 @@ fn world_with_worldspace_cell(x: i32, y: i32) -> (World, FormHandle, CellHandle)
             space,
             Worldspace {
                 named: Named::default(),
-                climate: None,
+                ..Worldspace::default()
             },
         )
         .expect("worldspace");
@@ -242,7 +241,7 @@ fn rejects_duplicate_forms_and_wrong_kinds() {
             stat,
             Worldspace {
                 named: named("World"),
-                climate: None,
+                ..Worldspace::default()
             }
         ),
         Err(WorldError::WrongKind { .. })

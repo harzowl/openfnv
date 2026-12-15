@@ -1,6 +1,6 @@
 //! Exterior cell window selection.
 
-use openfnv_data::{Cell as CellData, Named, RecordKind};
+use openfnv_data::{Cell as CellData, RecordKind};
 
 use crate::World;
 
@@ -22,16 +22,7 @@ fn selects_cells_within_the_exterior_window() {
 
     let interior = add(&mut world, 0x803, RecordKind::Cell);
     world
-        .add_cell(
-            interior,
-            CellData {
-                named: Named::default(),
-                grid: None,
-                lighting: None,
-                regions: Vec::new(),
-            },
-            None,
-        )
+        .add_cell(interior, CellData::default(), None)
         .expect("interior cell");
 
     let around = world.cells_around(cells[0], 1);
@@ -49,13 +40,7 @@ fn finds_a_cell_by_grid_coordinate() {
     let mut world = World::new();
     let space_form = add(&mut world, 0x900, RecordKind::Worldspace);
     world
-        .set_worldspace(
-            space_form,
-            openfnv_data::Worldspace {
-                named: Named::default(),
-                climate: None,
-            },
-        )
+        .set_worldspace(space_form, openfnv_data::Worldspace::default())
         .expect("worldspace");
 
     let form = add(&mut world, 0x800, RecordKind::Cell);
