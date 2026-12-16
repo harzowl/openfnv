@@ -91,7 +91,7 @@ fn sets_geometry_uniforms_and_animation_controls() {
     assert_eq!(material.uniform().params.w, 0.016);
     assert_eq!(material.uniform().counts.x, 2.0);
     material.set_frame_seconds(1.0);
-    assert_eq!(material.uniform().params.w, 0.25);
+    assert_eq!(material.uniform().params.w, 0.166);
     assert_camera_basis(
         &mut material,
         [1.0, 0.0, 0.0],

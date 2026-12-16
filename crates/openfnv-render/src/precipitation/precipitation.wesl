@@ -67,10 +67,11 @@ fn wrap_position(seed: vec3<f32>, time: f32) -> vec3<f32> {
 }
 
 fn fall_position(seed: vec3<f32>, age: f32) -> vec3<f32> {
-    // Approximation: the current frame step stands in for the per-frame
-    // steps accumulated since spawn, which retail uses for semi-implicit
-    // gravity-then-position integration. Check frame-time sensitivity.
-    // TODO(#372): verify the frame-step approximation against retail.
+    // Approximation: this closed form matches the original semi-implicit
+    // gravity-then-position integration for a constant frame step. A variable
+    // frame step differs because only the current step is available here.
+    // TODO(#372): carry the per-frame integration history if variable-step
+    // parity matters.
     let step = material.params.w;
     return seed
         + material.velocity.xyz * age
