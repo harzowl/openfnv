@@ -8,10 +8,8 @@ use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform};
 
-use crate::precipitation::geometry::{
-    PrecipitationGeometry, PrecipitationVertex, build_model_geometry,
-};
-use crate::precipitation::material::PrecipitationMaterial;
+use super::geometry::{PrecipitationGeometry, PrecipitationVertex, build_model_geometry};
+use super::material::PrecipitationMaterial;
 use crate::scene::assets::{from_bevy, to_bevy};
 use crate::sky::dome::sky_texture;
 
@@ -42,6 +40,9 @@ pub(crate) struct PrecipitationRoot {
 
     /// Particle systems in model order.
     pub(crate) systems: Vec<PrecipitationSystemVisual>,
+
+    /// Model-root placement relative to the camera-relative weather root.
+    pub(crate) placement: PrecipitationTransform,
 }
 
 /// One spawned particle system entity and its assets.
@@ -57,6 +58,9 @@ pub(crate) struct PrecipitationSystemVisual {
 
     /// Capped particle count used for fade scaling.
     pub(crate) particle_count: u16,
+
+    /// System node placement relative to the model root.
+    pub(crate) system_placement: PrecipitationTransform,
 }
 
 /// Loads weather precipitation models and spawns their systems under a new
@@ -82,7 +86,7 @@ pub(crate) fn spawn_root(
     let entity = assets
         .commands
         .spawn((
-            Transform::IDENTITY,
+            system_transform(&root_placement),
             Visibility::Hidden,
             ChildOf(weather_root),
             PrecipitationRootMarker,
@@ -102,7 +106,11 @@ pub(crate) fn spawn_root(
         ));
     }
 
-    Some(PrecipitationRoot { entity, systems })
+    Some(PrecipitationRoot {
+        entity,
+        systems,
+        placement: root_placement,
+    })
 }
 
 /// Parses one weather precipitation model from the archive source.
@@ -147,7 +155,8 @@ fn spawn_systems(
         let Some(mut geometry) = build_model_geometry(system, index) else {
             continue;
         };
-        geometry.placement = root_placement.then_child(&geometry.placement);
+        let system_placement = geometry.placement;
+        geometry.placement = root_placement.then_child(&system_placement);
 
         let Some(texture) = load_texture(
             source,
@@ -167,7 +176,7 @@ fn spawn_systems(
             .spawn((
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
-                system_transform(&geometry.placement),
+                system_transform(&system_placement),
                 Visibility::Inherited,
                 NoFrustumCulling,
                 NoCpuCulling,
@@ -180,6 +189,7 @@ fn spawn_systems(
             mesh,
             material,
             particle_count: geometry.particle_count,
+            system_placement,
         });
     }
 

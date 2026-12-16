@@ -5,7 +5,7 @@ use core::marker::PhantomData;
 use bevy::render::render_resource::{ColorWrites, CompareFunction};
 use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationTransform};
 
-use crate::precipitation::geometry::PrecipitationGeometry;
+use super::geometry::PrecipitationGeometry;
 use crate::sky::material::*;
 
 /// The compiled precipitation vertex and fragment shader.
@@ -171,6 +171,13 @@ impl PrecipitationMaterial {
             gravity_driven,
             placement: geometry.placement,
         }
+    }
+
+    /// Updates the system placement and the local eye uniform after a root move.
+    pub(crate) fn set_placement(&mut self, placement: PrecipitationTransform) {
+        let eye = placement.inverse().apply_point([0.0, 0.0, 0.0]);
+        self.placement = placement;
+        self.uniform.eye = Vec4::new(eye[0], eye[1], eye[2], 1.0);
     }
 
     /// Sets the accumulated animation time in seconds.

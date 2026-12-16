@@ -1,0 +1,22 @@
+use super::*;
+use openfnv_data::{Rotation, Transform, Vector3};
+
+#[test]
+fn places_activator_relative_to_the_camera_eye() {
+    let activator = ActiveActivator {
+        model: "test\\rain.nif".to_string(),
+        transform: Transform::new(
+            Vector3::new(110.0, 220.0, 330.0),
+            Rotation::yaw(std::f32::consts::FRAC_PI_2),
+        ),
+        scale: 2.0,
+    };
+    let placement = activator_placement(&activator, [100.0, 200.0, 300.0]);
+
+    assert_eq!(placement.translation, [10.0, 20.0, 30.0]);
+    assert_eq!(placement.scale, 2.0);
+
+    let rotated = placement.apply_rotation([1.0, 0.0, 0.0]);
+    assert!((rotated[0] - 0.0).abs() < 1e-5);
+    assert!((rotated[1] + 1.0).abs() < 1e-5);
+}

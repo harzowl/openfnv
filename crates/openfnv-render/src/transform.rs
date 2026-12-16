@@ -47,30 +47,24 @@ pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
     )
 }
 
+/// Builds the 3 by 3 column-vector rotation of an Euler pose.
+///
+/// It follows the same clockwise X, Y, Z composition as [`reference_transform`].
+pub(crate) fn pose_rotation(rotation: Rotation) -> [[f32; 3]; 3] {
+    let (sx, cx) = rotation.pitch.sin_cos();
+    let (sy, cy) = rotation.roll.sin_cos();
+    let (sz, cz) = rotation.yaw.sin_cos();
+
+    [
+        [cy * cz, cy * sz, -sy],
+        [cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy],
+        [sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy],
+    ]
+}
+
 /// Builds the column-vector transform of a position, Euler rotation and uniform scale.
 fn pose_transform(position: Vector3, rotation: Rotation, scale: f32) -> [[f32; 4]; 4] {
-    let (sine_x, cosine_x) = rotation.pitch.sin_cos();
-    let (sine_y, cosine_y) = rotation.roll.sin_cos();
-    let (sine_z, cosine_z) = rotation.yaw.sin_cos();
-    let x = [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, cosine_x, sine_x, 0.0],
-        [0.0, -sine_x, cosine_x, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
-    let y = [
-        [cosine_y, 0.0, -sine_y, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [sine_y, 0.0, cosine_y, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
-    let z = [
-        [cosine_z, sine_z, 0.0, 0.0],
-        [-sine_z, cosine_z, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ];
-    let rotation = multiply(&multiply(&x, &y), &z);
+    let rotation = pose_rotation(rotation);
     let mut transform = [[0.0; 4]; 4];
 
     for row in 0..3 {
