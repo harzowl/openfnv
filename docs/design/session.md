@@ -6,7 +6,9 @@
 
 The session owns the capsule, the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock`, the game hour and the ObScript `ScriptRuntime`. The session pose carries the capsule centre, rotation and the current eye height; the host adds the eye height for the first-person camera.
 
-It builds terrain colliders from the `LAND` heights of the current cell and its exterior window sized by `graphics.grids_to_load`, places the capsule above the entry pose, and starts the physics clock at one and the game hour at 10:00, the retail sky's initial hour.
+It builds terrain colliders from the `LAND` heights of the current cell and its exterior window sized by `graphics.grids_to_load`, sizes the character controller from the player skeleton's `BSBound` and loaded GMST settings, places the capsule above the cell's entry pose, and starts the physics clock at one and the game hour at 10:00, the retail sky's initial hour.
+
+Each step also updates the controller's swimming state from the active cell's water height against the actor's feet and full height. Water covering at least 0.7 of the actor height enters the swimming state, where jumps use the `fJumpSwimmingMult` height multiplier.
 
 Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail). Flying or a pending physics swap skips the fixed steps but still updates the cell, weather and scripts.
 
@@ -44,6 +46,8 @@ The look delta is a `Rotation` in radians. The host multiplies the mouse motion 
 ## Save and load
 
 `save` writes the debug state from `openfnv-save`: cell, capsule centre and rotation (pitch, roll, yaw). `load` rejects a save from another cell and teleports the capsule to the stored pose. The debug state does not store the game hour yet. Inventory, actor values and world state are deferred with the retail save format.
+
+The existing debug save, F3/F4 debug UI and temporary crosshair remain tracked in [#134](https://github.com/harzowl/openfnv/issues/134) until their retail replacements land.
 
 ## Host boundary
 

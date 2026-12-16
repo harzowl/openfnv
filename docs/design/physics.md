@@ -65,23 +65,21 @@ Each cell's 33 by 33 height grid becomes one fixed triangle mesh, and the sessio
 
 Terrain vertices are stored relative to the cell bounds centre, and static NIF hulls and meshes use the same local-bounds-centre storage on a fixed body at that centre. Keeping shape vertices near their body origin preserves shape-cast precision in exterior cells far from the world origin; world placement stays on the body transform. The triangles use the same winding as the render mesh. The game frame maps to Rapier as `(x, z, -y)` and back.
 
-The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The first skeleton latches the input request until a fixed step and applies a fixed upward speed. Settings-driven height, actor scale and the full jumping state are tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
+The decomp builds a jump height from `fJumpHeightMin` times actor scale, with the swimming multiplier, and the character controller stores a request flag and height for the jumping state to consume. The session latches a jump request until a fixed step consumes it and uses the configured height, actor scale and swimming state to compute the upward speed.
 
 The character is a capsule moved by explicit shape-cast sweeps against Rapier's query pipeline. Each move applies gravity, normalises the wish direction to the configured ground speed, gathers nearby contact planes and sweeps the capsule along the desired movement. Nearby engine contacts are gathered per collider mesh triangle within a contact reach, then combined with cast hits into one plane set.
 
-The remaining movement is projected onto the nearest movement satisfying every plane, so a capsule pressed between two faces of the same mesh stops instead of alternating between faces. A blocking hit stops the capsule 0.1 units short of the surface, corrects any existing overlap back to the skin and retries up to eight times. Steep face normals also add a horizontal plane so the capsule cannot climb them.
+The remaining movement is projected onto the nearest movement satisfying every plane, so a capsule pressed between two faces of the same mesh stops instead of alternating between faces. A blocking hit stops the capsule 0.35 units short of the surface, corrects any existing overlap back to the skin and retries up to eight times. Steep face normals also add a horizontal plane so the capsule cannot climb them.
 
 This avoids the target-distance shell state that can lose a wall cast after floating-point rounding leaves the capsule just inside the shell. The original Havok character proxy integrates velocity against a contact manifold and solver planes over repeated casts; this sweep keeps the wall-slide contract while staying on Rapier's query API.
 
-Low ledges up to 32 units are probed as steps with 12.5 units of clearance; slopes up to 45 degrees climb and steeper faces slide; ground snap searches 16 units. The step, clearance, slope, snap and contact-reach constants are provisional first-skeleton values until the oracle records the retail policy.
+Low ledges up to the configured step height are probed as steps with clearance set to the step height divided by the maximum-slope tangent; slopes up to 47 degrees climb and steeper faces slide. Contact reach is `0.15 * 6.999_125_7` game units and the contact skin is `0.05 * 6.999_125_7`. The ground-snap probe is still a provisional half-step value tracked in [#134](https://github.com/harzowl/openfnv/issues/134).
 
-The default capsule follows the player skeleton's `BSBound`, which is a centre of 66.10 units and half extents of 23.09, 17.66 and 66.10. A capsule must fit inside that box, so the radius is the smaller horizontal half extent, 17.66, and the cylinder half-height is `66.10 - 17.66 = 48.44`. The total height is 132.20.
+The session sizes the capsule from the player skeleton's `BSBound` when the model loads, falling back to the engine's built-in humanoid half extents `[23.0, 17.5, 64.0]` times actor scale. The capsule radius is half the sum of the horizontal extents, the total height is twice the vertical extent, and the vertical extent is the capsule centre's height above the feet. The retail skeleton's `BSBound` has half extents 23.10 by 17.64 by 66.22, so the radius is 20.37 and the actor is 132.44 units tall.
 
-The actor position is the feet, so spawn and `XTEL` teleport put the capsule centre at `feet + 66.10`. The eye sits 120 units above the feet, or 53.90 above the capsule centre.
+The actor position is the feet, so spawn and `XTEL` teleport put the capsule centre at `feet + center_height`. The eye sits at 120 units above the feet scaled by the actor.
 
-The default ground speed is the retail run: `fMoveBaseSpeed` 77 times `fMoveRunMult` 4 at `SpeedMult` 100, which is 308 units/s. The jump uses the 64-unit `fJumpHeightMin` default and 800 units/s² gravity, so the upward speed is `sqrt(2 * 800 * 64) = 320` units/s.
-
-Step height, slope limits and the snap policy remain first-skeleton values until the oracle records them.
+Ground speed comes from the loaded GMSTs: `fMoveBaseSpeed` default 77, `fMoveRunMult` default 4 and `SpeedMult` 100, giving 308 units/s. Jump height comes from `fJumpHeightMin` default 64 times actor scale, multiplied by `fJumpSwimmingMult` default 2 while the controller is swimming; the upward speed is `sqrt(2 * |gravity| * height)`. World gravity is the Havok world's `98.1 * 6.999_125_7 = 686.61` game units/s². The maximum walkable slope is 47 degrees (cosine `0.681_998_4`), the step height is 31 units scaled by the actor, and the session enters the swimming state when the water covers at least 0.7 of the actor's height.
 
 ## Player movement sources
 

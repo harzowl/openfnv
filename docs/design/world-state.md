@@ -34,4 +34,6 @@ Unit tests cover form lookup, component kinds, ordered cell references, moves, d
 
 ## Spawn
 
-A cell can carry a preferred entry pose. The loader fills it from `XMarkerHeading`; `entry_spawn` returns the marker pose when present, otherwise the cell centre at the bilinearly sampled `LAND` height. A cell without a landscape has no fallback. Goodsprings has no marker, so its entry pose is the centre of grid `(-18, 0)` at the sampled terrain height.
+`entry_spawn` implements the engine's centre-on-cell search. It starts at the cell centre (`grid * 4096 + 2048` on each axis, origin for an interior) with the default rotation, then scans references in load order while skipping deleted (`0x20`) and out-of-cell references. It keeps the first usable built-in `COCMarkerHeading`, `XMarkerHeading` and `XMarker`, the first usable door teleport destination, the first static reference and the last usable reference. The final pose prefers `COCMarkerHeading` (position and rotation), then `XMarkerHeading` (position and rotation), then `XMarker` (position), then the teleport destination, first static reference and last usable reference.
+
+In an exterior cell with a landscape, the final height is raised to at least the bilinearly sampled `LAND` height and the cell's water height. The loader resolves each `XTEL` door FormID so the search can follow the far side's teleport position.
