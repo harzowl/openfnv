@@ -49,7 +49,6 @@ impl Plugin for OpenFnvSessionPlugin {
                         panel::interact_tabs,
                         panel::interact_in_game,
                         panel::interact_weather_cycle,
-                        panel::interact_precipitation_test,
                         panel::scroll,
                         settings::apply,
                         step_session,

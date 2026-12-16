@@ -7,31 +7,20 @@ use bevy::ui::RelativeCursorPosition;
 use openfnv_core::FormId;
 use openfnv_data::ClimateWeather;
 use openfnv_game::Session;
-use openfnv_render::PrecipitationTest;
 use openfnv_world::{FormHandle, World};
 
 use crate::SessionHost;
-use crate::debug::{DebugTab, DebugUi};
 use crate::debug::panel::BUTTON_BACKGROUND;
+use crate::debug::{DebugTab, DebugUi};
 
 /// Button that cycles through the loaded weather records.
 #[derive(Component)]
 pub(crate) struct WeatherCycleButton;
 
-/// Button that cycles the temporary precipitation test model.
-#[derive(Component)]
-pub(crate) struct PrecipitationTestButton;
-
 /// Spawns the temporary button that cycles the active weather.
 // TODO(#134): remove with the retail console and UI.
 pub(super) fn spawn_weather_cycle(parent: &mut ChildSpawnerCommands<'_>) {
     spawn_cycle_button(parent, WeatherCycleButton, "Cycle Weather");
-}
-
-/// Spawns the temporary button that cycles the precipitation test model.
-// TODO(#355): remove with scripted weather activators.
-pub(super) fn spawn_precipitation_test(parent: &mut ChildSpawnerCommands<'_>) {
-    spawn_cycle_button(parent, PrecipitationTestButton, "Cycle Test Precipitation");
 }
 
 /// Spawns one temporary debug cycle button.
@@ -85,31 +74,6 @@ pub(crate) fn interact_weather_cycle(
 
     if buttons.iter().any(|(cursor, _)| cursor.cursor_over) {
         cycle_weather(host);
-    }
-}
-
-/// Cycles the temporary precipitation test model when its debug button is clicked.
-// TODO(#355): remove with scripted weather activators.
-pub(crate) fn interact_precipitation_test(
-    ui: Res<DebugUi>,
-    mouse: Res<ButtonInput<MouseButton>>,
-    buttons: Query<(&RelativeCursorPosition, &PrecipitationTestButton)>,
-    mut test: Option<ResMut<PrecipitationTest>>,
-) {
-    if !panel_click(&ui, &mouse) {
-        return;
-    }
-
-    let Some(test) = test.as_deref_mut() else {
-        return;
-    };
-
-    if buttons.iter().any(|(cursor, _)| cursor.cursor_over) {
-        test.cycle();
-        tracing::info!(
-            models = ?test.paths_for_pitch(0.0),
-            "precipitation test override"
-        );
     }
 }
 
