@@ -11425,7 +11425,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00636b20	d0101471aab9	fallout-shared	game	not-started			
 0x00636bb0	d0101471aab9	fallout-shared	game	not-started			
 0x00636bd0	d0101471aab9	fallout-shared	game	not-started			
-0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading and previous/current root swap; underwater hiding, add-on archive lookup and shader ambient producer unresolved; oracle pending
+0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading, scripted activator roots and previous/current root swap; weather-shader ambient producer and retail script oracle pending
 0x00636ed0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377e0	250b7e0d4394	fallout	game	not-started			
@@ -11460,7 +11460,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063a3c0	8c603708de3a	fallout	game	not-started			
 0x0063a3f0	da852fc45c26	fallout	game	not-started			
 0x0063a610	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; precipitation absent from vanilla weather records; oracle pending
+0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; vanilla precipitation comes from scripted activators; oracle pending
 0x0063ac70	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b0a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/sky/mod.rs::atmosphere_masks_select_weather_colours	time-slot palette blend, atmosphere masks, outdoor sunlight dimmer and interior XCLL colours; path mode, flash and full colour table missing; oracle pending
