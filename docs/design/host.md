@@ -49,13 +49,13 @@ cargo run --release -p openfnv-app -- --game-data-dir "/path/to/Fallout New Vega
 
 WASD runs, Shift is a temporary debug sprint, Space jumps, and E uses the load door under the crosshair. Shift also boosts flight while flying.
 
-For the temporary Honest Hearts rain check, add `--precipitation-test` (or `--set debug.precipitation_test=true`). It loads `HonestHearts.esm` alongside the base plugin, forces the add-on rain weather in Goodsprings and lets the scripted rain activators follow the player. The path is tracked by [#372](https://github.com/harzowl/openfnv/issues/372) until official add-on mounting covers normal play.
+Startup discovers the installed official plugins and add-ons, loads them in retail file-list order, and mounts their main archives in the same order. Use the F4 Debug page's Cycle Weather button to reach the scripted rain weathers in Goodsprings.
 
 Press F3 to toggle the temporary debug overlay on a semi-opaque backing. It shows FPS, cell, region, worldspace, weather, climate, position, rotation, time and movement state.
 
 Press F4 to toggle the temporary centred debug panel. The panel has a fixed height of 80% of the window with a 600-pixel minimum, and its content scrolls with the mouse wheel. Its category tab bar is generated from config sections linked with `in_game`:
 
-- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and the temporary Cycle Weather button. Cycle Weather forces the next weather referenced by the active climate or weather region.
+- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and the temporary Cycle Weather button. Cycle Weather walks the active climate and weather region list first, then loaded rain or snow weathers, so scripted add-on rain can be forced in Goodsprings.
 - **Display** changes vsync live.
 - **Graphics** changes anti-aliasing live.
 
