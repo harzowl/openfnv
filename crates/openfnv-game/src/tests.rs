@@ -5,6 +5,7 @@ mod debug;
 mod fly;
 mod physics;
 mod sprint;
+mod water;
 mod weather;
 
 use std::f32::consts::{PI, TAU};
