@@ -11425,7 +11425,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00636b20	d0101471aab9	fallout-shared	game	not-started			
 0x00636bb0	d0101471aab9	fallout-shared	game	not-started			
 0x00636bd0	d0101471aab9	fallout-shared	game	not-started			
-0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading, scripted activator roots and previous/current root swap; weather-shader ambient producer and retail script oracle pending
+0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading, scripted activator roots and previous/current root swap; retail script oracle pending
 0x00636ed0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377e0	250b7e0d4394	fallout	game	not-started			
@@ -32761,7 +32761,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00bb0770	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation/material.rs	crates/openfnv-render/src/precipitation/material.rs::tests::applies_shader_variant_and_pipeline_state	billboard and snow variants, alpha blend, depth test and write, and RGB-only writes; texture sampler parity and oracle pending
 0x00bb09b0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0a50	2bf79cc0e81f	bsshader	game	not-started			
-0x00bb0a80	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation/material.rs	crates/openfnv-render/src/precipitation/material.rs::tests::sets_geometry_uniforms_and_animation_controls	geometry, time, rotation speed, camera up, ambient and active-count constants; ambient producer unresolved; oracle pending
+0x00bb0a80	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation/material.rs	crates/openfnv-render/src/precipitation/material.rs::tests::sets_geometry_uniforms_and_animation_controls	geometry, gravity, time, rotation speed, camera basis, static white ambient and active-count constants; oracle pending
 0x00bb0cf0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d10	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d20	2bf79cc0e81f	bsshader	game	not-started			
