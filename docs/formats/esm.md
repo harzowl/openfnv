@@ -127,23 +127,23 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 
 `openfnv-data` turns the raw subrecords into the forms the world layer needs. The first slice covers the first-cell types:
 
-| Record | Fields                                                                                                                                           |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `STAT` | `EDID` editor ID, `MODL` model path                                                                                                              |
-| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                                                         |
-| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                                                          |
-| `DOOR` | `EDID`, `MODL` model path                                                                                                                        |
-| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate, `INAM` image space, `WNAM` parent, `PNAM` parent flags                                             |
-| `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM` |
-| `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                       |
-| `GLOB` | `EDID`, `FLTV` value                                                                                                                             |
-| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCCM` interior climate, `XCIM` image space             |
-| `IMGS` | `EDID`, `DNAM` base image-space parameters                                                                                                       |
-| `IMAD` | `EDID`, `DNAM` header, `IAD` parameter rows, `TNAM` tint keys, `NAM3` fade keys                                                                  |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link                               |
-| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers                                               |
-| `LTEX` | `EDID`, `TNAM` texture set                                                                                                                       |
-| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                                                                  |
+| Record | Fields                                                                                                                                                    |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STAT` | `EDID` editor ID, `MODL` model path                                                                                                                       |
+| `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                                                                  |
+| `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                                                                   |
+| `DOOR` | `EDID`, `MODL` model path                                                                                                                                 |
+| `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate, `INAM` image space, `WNAM` parent, `PNAM` parent flags, `NAMD` default land and water heights               |
+| `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM`          |
+| `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                                |
+| `GLOB` | `EDID`, `FLTV` value                                                                                                                                      |
+| `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCCM` interior climate, `XCIM` image space, `XCLW` water height |
+| `IMGS` | `EDID`, `DNAM` base image-space parameters                                                                                                                |
+| `IMAD` | `EDID`, `DNAM` header, `IAD` parameter rows, `TNAM` tint keys, `NAM3` fade keys                                                                           |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link                                        |
+| `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers                                                        |
+| `LTEX` | `EDID`, `TNAM` texture set                                                                                                                                |
+| `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                                                                           |
 
 ### Landscape
 
@@ -155,11 +155,19 @@ A `SCOL` collection places `STAT` parts relative to the reference. Each `ONAM` n
 
 A `WTHR` record's `NAM0` holds ten colour groups of six time slots: sunrise, day, sunset, night, high noon and midnight. Groups 0, 1, 2, 3, 4, 5, 6, 7, 8 and 9 are the sky upper, fog, clouds lower, ambient light, sunlight, sun disc, stars, sky lower, horizon and clouds upper colours. Some records store the older four-slot layout in a 160-byte `NAM0`; the reader widens it and leaves the high-noon and midnight slots at zero, as the engine does.
 
-An `IMGS` record holds its base image-space parameters in `DNAM`: 152 bytes containing fifteen first values, three second, three third, four fourth, twelve colour and alpha values, and four bytes of shader flags. Shorter records follow the retail loader: the first fourteen floats are copied, the fifteenth is set to one, and the remaining bytes are shifted one float later. An `IMAD` record holds a 244-byte `DNAM` header with the override flag at byte 0 and duration from bytes 4 to 7, then twenty-one rows by two columns of float tracks. Each `IAD` signature stores the row in its low six bits and the column in bit 6; a missing track defaults to one in the multiplier column and zero in the additive column. `TNAM` and `NAM3` hold tint and fade colour keys as 20-byte time/RGBA entries, defaulting to transparent white.
+An `IMGS` record holds its base image-space parameters in `DNAM`: 152 bytes containing fifteen first values, three second, three third, four fourth, twelve colour and alpha values, and four bytes of shader flags. Shorter records follow the retail loader: the first fourteen floats are copied, the fifteenth is set to one, and the remaining bytes are shifted one float later.
 
-`DNAM`, `CNAM`, `ANAM` and `BNAM` hold the four cloud-layer texture paths. `LNAM` is the number of active cloud layers, 3 when absent, and `ONAM` is four raw scroll-speed bytes. `PNAM` holds four layers by six time slots of RGBA cloud colours in 96 bytes; 64-byte records use the older four-slot layout, which the reader widens. `DATA` keeps all 15 bytes: the first is wind speed and byte 4 is sun glare; a legacy 12-byte `DATA` fills the trailing three bytes with `255`. `FNAM` holds the exterior day and night fog distances and powers. `HNAM` holds fourteen little-endian HDR parameters in file order. `MODL` is the precipitation model path, `INAM` holds two legacy 152-byte image-space parameter blocks, and each 8-byte `SNAM` entry holds a sound FormID and category. Loose weather paths are relative to `Data\Textures`.
+An `IMAD` record holds a 244-byte `DNAM` header with the override flag at byte 0 and duration from bytes 4 to 7, then twenty-one rows by two columns of float tracks. Each `IAD` signature stores the row in its low six bits and the column in bit 6; a missing track defaults to one in the multiplier column and zero in the additive column. `TNAM` and `NAM3` hold tint and fade colour keys as 20-byte time/RGBA entries, defaulting to transparent white.
 
-A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. Entries are prepended, then stably sorted by descending static chance weight, so equal weights keep reverse file order; a non-empty `WLST` replaces an earlier list while an empty one leaves it untouched. The same rules apply to a region's `RDWT`. When the global is present its value replaces the static weight; a zero weight skips the entry. `TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `FNAM` and `GNAM` are the sun-disc and sun-glare texture paths and `MODL` is the night-sky model, `Sky\Stars.nif` in `NVDefaultClimate`. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00. A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
+`DNAM`, `CNAM`, `ANAM` and `BNAM` hold the four cloud-layer texture paths. `LNAM` is the number of active cloud layers, 3 when absent, and `ONAM` is four raw scroll-speed bytes. `PNAM` holds four layers by six time slots of RGBA cloud colours in 96 bytes; 64-byte records use the older four-slot layout, which the reader widens. `DATA` keeps all 15 bytes: the first is wind speed and byte 4 is sun glare; a legacy 12-byte `DATA` fills the trailing three bytes with `255`.
+
+`FNAM` holds the exterior day and night fog distances and powers. `HNAM` holds fourteen little-endian HDR parameters in file order. `MODL` is the precipitation model path, `INAM` holds two legacy 152-byte image-space parameter blocks, and each 8-byte `SNAM` entry holds a sound FormID and category. Loose weather paths are relative to `Data\Textures`.
+
+A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. Entries are prepended, then stably sorted by descending static chance weight, so equal weights keep reverse file order. A non-empty `WLST` replaces an earlier list while an empty one leaves it untouched. The same rules apply to a region's `RDWT`. When the global is present its value replaces the static weight; a zero weight skips the entry.
+
+`TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `FNAM` and `GNAM` are the sun-disc and sun-glare texture paths and `MODL` is the night-sky model, `Sky\Stars.nif` in `NVDefaultClimate`. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00.
+
+A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
 
 `GLOB` records store their value in `FLTV`. The climate picker reads that value as the entry weight, and the session reads `TimeScale` from the same table (30 game minutes per real minute in retail).
 
@@ -173,7 +181,11 @@ A reference's `XESP` carries a parent reference FormID, a flags byte and three p
 
 A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
 
-An interior `CELL` carries `XCLL`: ambient, directional and fog colours, fog near/far, directional rotation XY and Z, directional fade, fog clip distance and fog power. Retail files store 40 bytes; the save path appends a trailing value for 44. An interior cell with `DATA` flag `0x80` behaves like an exterior and may carry a climate in `XCCM`. An exterior `CELL` carries `XCLR`, a list of 4-byte region FormIDs in file order. The engine prepends each region to the cell's region list, so region and weather selection walks the list in reverse.
+An interior `CELL` carries `XCLL`: ambient, directional and fog colours, fog near/far, directional rotation XY and Z, directional fade, fog clip distance and fog power. Retail files store 40 bytes; the save path appends a trailing value for 44. An interior cell with `DATA` flag `0x80` behaves like an exterior and may carry a climate in `XCCM`.
+
+`DATA` bit `0x2` marks a water surface; exterior cells set it and interiors opt in. `XCLW` holds the cell water height, with `FLT_MAX` inheriting the worldspace `NAMD` default water height (the second float of the default land and water pair; zero when absent).
+
+An exterior `CELL` carries `XCLR`, a list of 4-byte region FormIDs in file order. The engine prepends each region to the cell's region list, so region and weather selection walks the list in reverse.
 
 A region weather entry is an `RDAT` of type 3 followed by its `RDWT` weather list. Byte 4 of the `RDAT` is the override flag and byte 5 is the priority; higher priority wins among entries with the same override state.
 
