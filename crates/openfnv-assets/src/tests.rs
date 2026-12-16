@@ -1,11 +1,20 @@
 //! Asset source tests against a local install.
 
 use crate::AssetSource;
+use crate::source::addon_archive_paths;
 
 fn data_dir() -> Option<std::path::PathBuf> {
     let directory = std::env::var_os("OPENFNV_GAME_DATA_DIR")?;
 
     Some(std::path::PathBuf::from(directory))
+}
+
+fn assert_retail_asset(source: &AssetSource, model_path: &str, texture_path: &str) {
+    let model = source.read_model(model_path).expect("model");
+    let texture = source.read_archive_path(texture_path).expect("texture");
+
+    assert!(model.starts_with(b"Gamebryo File Format"));
+    assert!(texture.starts_with(b"DDS "));
 }
 
 #[test]
@@ -14,15 +23,45 @@ fn opens_the_retail_archives_when_available() {
         return;
     };
     let source = AssetSource::open(directory).expect("source");
-    let model = source
-        .read_model("architecture\\NCR\\SpinningWindmill.NIF")
-        .expect("model");
-    let texture = source
-        .read_archive_path("textures\\architecture\\urban\\metalworkquad01.dds")
-        .expect("texture");
 
-    assert!(model.starts_with(b"Gamebryo File Format"));
-    assert!(texture.starts_with(b"DDS "));
+    assert_retail_asset(
+        &source,
+        "architecture\\NCR\\SpinningWindmill.NIF",
+        "textures\\architecture\\urban\\metalworkquad01.dds",
+    );
+}
+
+#[test]
+fn discovers_addon_main_archives_in_name_order() {
+    let (_directory, files) = openfnv_test_support::write_files(&[
+        ("HonestHearts - Main.bsa", b""),
+        ("Fallout - Meshes.bsa", b""),
+        ("DeadMoney - Main.bsa", b""),
+        ("Update.bsa", b""),
+    ]);
+    let directory = files[0].parent().expect("temporary directory");
+    let paths = addon_archive_paths(directory).expect("add-on archives");
+    let names: Vec<_> = paths
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect();
+
+    assert_eq!(names, ["DeadMoney - Main.bsa", "HonestHearts - Main.bsa"]);
+}
+
+#[test]
+fn reads_addon_archives_when_available() {
+    let Some(directory) = data_dir() else {
+        return;
+    };
+    let source = AssetSource::open(directory).expect("source");
+
+    assert_retail_asset(
+        &source,
+        "meshes\\nvdlc02\\sky\\nvdlc02rain.nif",
+        "textures\\nvdlc02\\sky\\NVDLC02Rain.dds",
+    );
 }
 
 #[test]
