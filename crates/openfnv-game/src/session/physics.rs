@@ -1,7 +1,7 @@
 //! Prepared static physics swaps.
 
 use openfnv_core::FormId;
-use openfnv_physics::{CharacterConfig, PhysicsWorld};
+use openfnv_physics::PhysicsWorld;
 
 use super::Session;
 
@@ -37,16 +37,10 @@ impl Session {
 
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
 
-        let move_speed = self.character.move_speed();
+        let config = *self.character.config();
         self.physics = physics;
 
-        let mut character = self.physics.add_character(
-            position,
-            CharacterConfig {
-                move_speed,
-                ..CharacterConfig::default()
-            },
-        );
+        let mut character = self.physics.add_character(position, config);
         character.copy_vertical_motion_from(&self.character);
         self.character = character;
         self.physics.refresh_queries();
