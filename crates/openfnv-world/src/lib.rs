@@ -13,6 +13,7 @@ mod image_space;
 mod query;
 mod reference;
 mod region;
+mod water;
 mod world;
 
 #[cfg(test)]
