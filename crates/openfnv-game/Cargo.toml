@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
+openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }

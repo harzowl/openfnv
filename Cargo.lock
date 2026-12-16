@@ -3887,6 +3887,7 @@ dependencies = [
  "openfnv-data",
  "openfnv-formats-esm",
  "openfnv-loader",
+ "openfnv-obscript",
  "openfnv-physics",
  "openfnv-save",
  "openfnv-test-support",

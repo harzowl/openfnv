@@ -4,6 +4,7 @@ mod activation;
 mod debug;
 mod fly;
 mod physics;
+mod script;
 mod sprint;
 mod water;
 mod weather;
@@ -51,7 +52,7 @@ fn world() -> (World, FormId) {
     (world, id)
 }
 
-fn add_landscape_cell(
+pub(crate) fn add_landscape_cell(
     world: &mut World,
     raw: u32,
     grid: CellGrid,

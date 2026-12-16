@@ -5,6 +5,8 @@ use openfnv_data::{CELL_SIZE, Rotation, Transform};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
+use openfnv_obscript::ScriptRuntime;
+
 use crate::error::{Result, SessionError};
 
 use access::player_rotation;
@@ -14,6 +16,7 @@ mod activation;
 mod fly;
 mod physics;
 mod save;
+mod script;
 mod terrain;
 mod water;
 mod weather;
@@ -134,6 +137,9 @@ pub struct Session {
 
     /// Climate, region and forced weather selection with transition state.
     weather: WeatherState,
+
+    /// ObScript quest instances, locals and dynamic reference state.
+    script: ScriptRuntime,
 }
 
 impl Session {
@@ -189,6 +195,8 @@ impl Session {
 
         physics.refresh_queries();
 
+        let script = ScriptRuntime::new(&world);
+
         Ok(Self {
             world: std::sync::Arc::new(world),
             physics,
@@ -206,6 +214,7 @@ impl Session {
             days_passed: 0,
             hours_per_second: time_scale / 3600.0,
             weather,
+            script,
         })
     }
 
@@ -237,6 +246,7 @@ impl Session {
             self.jump_requested = false;
             self.update_cell();
             self.update_weather();
+            self.update_scripts(delta);
 
             return;
         }
@@ -246,6 +256,7 @@ impl Session {
         if self.physics_pending {
             self.update_cell();
             self.update_weather();
+            self.update_scripts(delta);
 
             return;
         }
@@ -277,6 +288,7 @@ impl Session {
 
         self.update_cell();
         self.update_weather();
+        self.update_scripts(delta);
     }
 
     /// Moves the player through one load-door link.
