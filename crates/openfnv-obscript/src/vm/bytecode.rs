@@ -78,6 +78,18 @@ pub(crate) enum Token<'a> {
         index: u16,
     },
 
+    /// Variable read from another script's locals.
+    RemoteVariable {
+        /// One-based referenced-object index.
+        index: u16,
+
+        /// Variable kind tag (`f`, `l` or `s`).
+        kind: u8,
+
+        /// Variable ID within the referenced script.
+        id: u16,
+    },
+
     /// Reference owner that qualifies the following function call.
     Owner {
         /// One-based referenced-object index.
@@ -234,7 +246,7 @@ fn token_at<'a>(
 
     match tag {
         b'X' => read_call(rest, at),
-        b'r' => read_owner_or_reference(rest, at, joined),
+        b'r' => read_reference_prefix(rest, at, joined),
         b'G' => read_indexed(rest, at, TokenKind::Global),
         b'Z' => read_indexed(rest, at, TokenKind::Reference),
         b's' | b'f' | b'l' => read_indexed(rest, at, TokenKind::Local),
@@ -283,26 +295,30 @@ fn read_call<'a>(rest: &'a [u8], at: &mut usize) -> Result<Token<'a>, ScriptErro
     Ok(Token::Call { code, params })
 }
 
-/// Reads `r` as an owner when a token follows without a space, else a reference.
-fn read_owner_or_reference<'a>(
+/// Reads `r` as a call owner before `X`, or a remote script variable.
+fn read_reference_prefix<'a>(
     rest: &'a [u8],
     at: &mut usize,
     joined: &mut bool,
 ) -> Result<Token<'a>, ScriptError> {
     let index = read_index(rest)?;
-    *at += 3;
-    *joined = is_owner(rest);
+    let follower = *rest.get(3).ok_or(ScriptError::BadExpression)?;
 
-    Ok(if *joined {
-        Token::Owner { index }
-    } else {
-        Token::Reference { index }
-    })
-}
+    match follower {
+        b'X' => {
+            *at += 3;
+            *joined = true;
 
-/// Returns whether the next byte joins a reference token to its call.
-fn is_owner(rest: &[u8]) -> bool {
-    rest.get(3).is_some_and(|byte| *byte != b' ')
+            Ok(Token::Owner { index })
+        }
+        kind @ (b'f' | b'l' | b's') => {
+            let id = read_word(rest, 4)?;
+            *at += 6;
+
+            Ok(Token::RemoteVariable { index, kind, id })
+        }
+        _ => Err(ScriptError::BadExpression),
+    }
 }
 
 /// Reads an indexed token's one-based table number.
@@ -378,7 +394,7 @@ fn condition_supported(data: &[u8]) -> bool {
         return false;
     };
 
-    expression_supported(condition)
+    super::expression::supported(condition)
 }
 
 /// Returns whether a `Set` payload targets a supported variable and expression.
@@ -404,21 +420,7 @@ fn set_supported(data: &[u8]) -> bool {
         return false;
     };
 
-    expression_supported(expression)
-}
-
-/// Returns whether an expression only calls implemented functions.
-fn expression_supported(bytes: &[u8]) -> bool {
-    let Ok(tokens) = tokenize_expression(bytes) else {
-        return false;
-    };
-
-    tokens.iter().all(|token| match token {
-        Token::Call { code, .. } => {
-            *code >= FIRST_FUNCTION && function_supported(*code - FIRST_FUNCTION)
-        }
-        _ => true,
-    })
+    super::expression::supported(expression)
 }
 
 /// Returns whether a gameplay function index is in this runtime slice.

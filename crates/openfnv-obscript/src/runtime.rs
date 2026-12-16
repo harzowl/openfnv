@@ -1,10 +1,10 @@
 //! Quest script instances, scheduling and active activator selection.
 
 use openfnv_core::FormId;
-use openfnv_data::{RecordKind, Script};
+use openfnv_data::{RecordKind, Script, ScriptReference};
 use openfnv_world::World;
 
-use super::host::{HostAdapter, ScriptView, SharedState};
+use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView, SharedState};
 use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
@@ -78,7 +78,7 @@ impl ScriptRuntime {
             // TODO(#355): run only quest scripts whose commands are
             // implemented; expand the command table and remove this gate as
             // general script coverage lands.
-            if !bytecode::script_supported(script) {
+            if !bytecode::script_supported(script) || !references_supported(world, script) {
                 skipped += 1;
                 continue;
             }
@@ -210,6 +210,26 @@ impl ScriptRuntime {
 
         active
     }
+}
+
+/// Returns whether direct form references fit the runtime's supported surface.
+fn references_supported(world: &World, script: &Script) -> bool {
+    script.references.iter().all(|reference| match reference {
+        ScriptReference::Variable { .. } => true,
+        ScriptReference::Form { form } if *form == PLAYER_REFERENCE => true,
+        ScriptReference::Form { form } => world
+            .form(*form)
+            .and_then(|handle| world.form_data(handle))
+            .is_some_and(|data| {
+                matches!(
+                    data.kind(),
+                    RecordKind::Reference
+                        | RecordKind::Global
+                        | RecordKind::Quest
+                        | RecordKind::Script
+                )
+            }),
+    })
 }
 
 /// Returns one script component by form ID.
