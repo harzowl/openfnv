@@ -30,6 +30,10 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Add newly surfaced tickets as children, then wire blocking edges. Keep the fog in **Not yet specified** until it is sharp enough to ticket.
 - When a ticket sits beyond the destination, close it and record it under **Out of scope**.
 
+## Assumptions
+
+**IMPORTANT:** Never add behavior, values, placements or tuning that are assumed or have not been compared against retail without an inline comment marking the assumption and what needs to be checked against retail later. Tie temporary stand-ins to their tracking issue with `TODO(#issue):`, and remove the assumption marker when retail evidence replaces it.
+
 ## Reference
 
 - The decompilation checkout is external and machine-local. Never commit it, its output or its file layout.
