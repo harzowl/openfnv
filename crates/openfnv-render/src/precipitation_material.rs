@@ -3,7 +3,7 @@
 use core::marker::PhantomData;
 
 use bevy::render::render_resource::{ColorWrites, CompareFunction};
-use openfnv_formats_nif::PrecipitationBillboard;
+use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationTransform};
 
 use crate::precipitation_geometry::PrecipitationGeometry;
 use crate::sky_material::*;
@@ -39,20 +39,33 @@ pub(crate) struct PrecipitationUniform {
     /// Local eye position in the weather root frame.
     pub(crate) eye: Vec4,
 
-    /// `x` is elapsed time and `z` is snow rotation speed.
+    /// `x` is elapsed time, `y` is particle lifetime and `z` is snow rotation
+    /// speed.
     pub(crate) params: Vec4,
 
-    /// Camera up direction in game axes.
+    /// Camera up direction in system space and game axes.
     pub(crate) cam_up: Vec4,
 
     /// Pixel-shader ambient constant.
     ///
-    /// The retail value is static white in the executable, but the runtime
-    /// producer was not resolved; the renderer uses `(1, 1, 1, 1)`.
+    /// The retail weather shader value is static white in the executable, but
+    /// the runtime producer was not resolved; the renderer uses
+    /// `(1, 1, 1, 1)` for that path. Gravity-driven scripted rain uses the
+    /// standard particle shader's texture-times-colour output with no ambient
+    /// addition.
     pub(crate) ambient: Vec4,
 
     /// `x` is the active particle count.
     pub(crate) counts: Vec4,
+
+    /// Constant acceleration in system space used for falling particles.
+    pub(crate) gravity: Vec4,
+
+    /// Full box-depth spawn offset vector in system space.
+    pub(crate) spawn_extent: Vec4,
+
+    /// `x` is grow time, `y` is fade time and `z` is the minimum base scale.
+    pub(crate) grow_fade: Vec4,
 }
 
 /// Unlit alpha-blended precipitation material.
@@ -74,6 +87,13 @@ pub(crate) struct PrecipitationMaterial {
 
     /// Whether the model path selected the rotating snow shader.
     snow: bool,
+
+    /// Whether the system uses gravity-driven standard-particle presentation.
+    gravity_driven: bool,
+
+    /// Model-space placement of this system, used to map camera uniforms into
+    /// system space.
+    placement: PrecipitationTransform,
 }
 
 impl PrecipitationMaterial {
@@ -85,21 +105,46 @@ impl PrecipitationMaterial {
         snow: bool,
     ) -> Self {
         let vec3 = |value: [f32; 3]| Vec4::new(value[0], value[1], value[2], 0.0);
+        let eye = geometry.placement.inverse().apply_point([0.0, 0.0, 0.0]);
+        let grow_fade = geometry
+            .grow_fade
+            .unwrap_or(openfnv_formats_nif::PrecipitationGrowFade {
+                grow_time: 0.0,
+                fade_time: 0.0,
+                base_scale: 1.0,
+            });
+        let gravity_driven =
+            geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0;
+        let ambient = if gravity_driven {
+            Vec4::new(0.0, 0.0, 0.0, 0.0)
+        } else {
+            Vec4::new(1.0, 1.0, 1.0, 1.0)
+        };
 
         Self {
             uniform: PrecipitationUniform {
                 velocity: vec3(geometry.velocity),
                 bounds_min: vec3(geometry.min_position),
                 bounds_max: vec3(geometry.max_position),
-                eye: Vec4::new(0.0, 0.0, 0.0, 1.0),
-                params: Vec4::new(0.0, 0.0, geometry.rotation_speed, 0.0),
+                eye: Vec4::new(eye[0], eye[1], eye[2], 1.0),
+                params: Vec4::new(0.0, geometry.life_span, geometry.rotation_speed, 0.0),
                 cam_up: Vec4::new(0.0, 0.0, 1.0, 0.0),
-                ambient: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                ambient,
                 counts: Vec4::new(f32::from(geometry.particle_count), 0.0, 0.0, 0.0),
+                gravity: vec3(geometry.gravity),
+                spawn_extent: vec3(geometry.spawn_extent),
+                grow_fade: Vec4::new(
+                    grow_fade.grow_time,
+                    grow_fade.fade_time,
+                    grow_fade.base_scale,
+                    0.0,
+                ),
             },
             base_color_texture: texture,
             billboard: geometry.billboard,
             snow,
+            gravity_driven,
+            placement: geometry.placement,
         }
     }
 
@@ -113,9 +158,10 @@ impl PrecipitationMaterial {
         self.uniform.counts.x = f32::from(count);
     }
 
-    /// Sets the camera up vector in game axes.
+    /// Sets the camera up vector from game axes into system space.
     pub(crate) fn set_camera_up(&mut self, up: [f32; 3]) {
-        self.uniform.cam_up = Vec4::new(up[0], up[1], up[2], 0.0);
+        let local = self.placement.inverse().apply_rotation(up);
+        self.uniform.cam_up = Vec4::new(local[0], local[1], local[2], 0.0);
     }
 
     /// Returns the uniform block for material tests.
@@ -129,7 +175,8 @@ impl PrecipitationMaterial {
 impl From<&PrecipitationMaterial> for PrecipitationMaterialKey {
     fn from(material: &PrecipitationMaterial) -> Self {
         Self {
-            face: material.billboard == PrecipitationBillboard::CameraFacing,
+            face: material.billboard == PrecipitationBillboard::CameraFacing
+                || material.gravity_driven,
             snow: material.snow,
         }
     }
@@ -228,166 +275,4 @@ impl Plugin for PrecipitationMaterialPlugin {
 }
 
 #[cfg(test)]
-mod tests {
-    use openfnv_formats_nif::{
-        PrecipitationBillboard, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
-        PrecipitationVolume,
-    };
-
-    use super::*;
-    use crate::precipitation_geometry::build_geometry;
-
-    fn system(billboard: PrecipitationBillboard) -> PrecipitationSystem {
-        PrecipitationSystem {
-            billboard,
-            texture: None,
-            emitter: openfnv_formats_nif::PrecipitationEmitter {
-                speed: 1.0,
-                speed_variation: 0.0,
-                declination: 0.0,
-                declination_variation: 0.0,
-                planar_angle: 0.0,
-                planar_angle_variation: 0.0,
-                initial_radius: 2.0,
-                life_span: 1.0,
-                birth_rate: 4.0,
-                volume: PrecipitationVolume::Box {
-                    transform: PrecipitationTransform::IDENTITY,
-                    width: 2.0,
-                    height: 2.0,
-                    depth: 2.0,
-                },
-            },
-            rotation_speed: 0.75,
-            world_space: false,
-            template: PrecipitationTemplate::Quad,
-        }
-    }
-
-    fn geometry(billboard: PrecipitationBillboard) -> PrecipitationGeometry {
-        build_geometry(&system(billboard), 7).expect("geometry")
-    }
-
-    #[test]
-    fn sets_geometry_uniforms_and_animation_controls() {
-        let geometry = geometry(PrecipitationBillboard::CameraFacing);
-        let mut material = PrecipitationMaterial::new(&geometry, None, true);
-
-        assert_eq!(material.uniform().velocity, Vec4::new(0.0, 0.0, 1.0, 0.0));
-        assert_eq!(
-            material.uniform().bounds_min,
-            Vec4::new(-1.0, -1.0, 0.0, 0.0)
-        );
-        assert_eq!(material.uniform().bounds_max, Vec4::new(1.0, 1.0, 1.0, 0.0));
-        assert_eq!(material.uniform().eye, Vec4::new(0.0, 0.0, 0.0, 1.0));
-        assert_eq!(material.uniform().params, Vec4::new(0.0, 0.0, 0.75, 0.0));
-        assert_eq!(material.uniform().ambient, Vec4::new(1.0, 1.0, 1.0, 1.0));
-        assert_eq!(material.uniform().counts.x, 4.0);
-
-        material.set_time(12.5);
-        material.set_active_particles(2);
-        material.set_camera_up([0.0, 0.5, 0.5]);
-
-        assert_eq!(material.uniform().params.x, 12.5);
-        assert_eq!(material.uniform().counts.x, 2.0);
-        assert_eq!(material.uniform().cam_up, Vec4::new(0.0, 0.5, 0.5, 0.0));
-    }
-
-    #[test]
-    fn selects_the_retail_blend_and_shader_variant() {
-        use bevy::pbr::Material as _;
-
-        let facing = PrecipitationMaterial::new(
-            &geometry(PrecipitationBillboard::CameraFacing),
-            None,
-            false,
-        );
-        let snow =
-            PrecipitationMaterial::new(&geometry(PrecipitationBillboard::CameraUp), None, true);
-
-        assert_eq!(facing.alpha_mode(), AlphaMode::Blend);
-        assert!(!PrecipitationMaterial::enable_prepass());
-        assert!(!PrecipitationMaterial::enable_shadows());
-        assert!(!PrecipitationMaterial::enable_oit());
-        assert_eq!(
-            facing.bind_group_data(),
-            PrecipitationMaterialKey {
-                face: true,
-                snow: false,
-            }
-        );
-        assert_eq!(
-            snow.bind_group_data(),
-            PrecipitationMaterialKey {
-                face: false,
-                snow: true,
-            }
-        );
-        assert_eq!(precipitation_depth_compare(), CompareFunction::GreaterEqual);
-        assert_eq!(
-            precipitation_write_mask(),
-            ColorWrites::RED | ColorWrites::GREEN | ColorWrites::BLUE
-        );
-    }
-
-    #[test]
-    fn applies_shader_variant_and_pipeline_state() {
-        use bevy::render::render_resource::{
-            ColorTargetState, DepthBiasState, DepthStencilState, FragmentState, StencilState,
-            TextureFormat,
-        };
-        use bevy::shader::ShaderDefVal;
-
-        let mut descriptor = RenderPipelineDescriptor {
-            fragment: Some(FragmentState {
-                targets: vec![Some(ColorTargetState::from(TextureFormat::Rgba8Unorm))],
-                ..FragmentState::default()
-            }),
-            depth_stencil: Some(DepthStencilState {
-                format: TextureFormat::Depth32Float,
-                depth_write_enabled: None,
-                depth_compare: None,
-                stencil: StencilState::default(),
-                bias: DepthBiasState::default(),
-            }),
-            ..RenderPipelineDescriptor::default()
-        };
-        apply_precipitation_state(
-            &mut descriptor,
-            PrecipitationMaterialKey {
-                face: false,
-                snow: true,
-            },
-        );
-
-        let expected = [
-            ShaderDefVal::Bool("PRECIP_BILLBOARD_UP".into(), true),
-            ShaderDefVal::Bool("PRECIP_SNOW".into(), true),
-        ];
-        assert_eq!(descriptor.vertex.shader_defs, expected);
-        assert_eq!(
-            &descriptor.fragment.as_ref().expect("fragment").shader_defs,
-            &expected
-        );
-        assert_eq!(descriptor.primitive.cull_mode, None);
-        assert!(!descriptor.multisample.alpha_to_coverage_enabled);
-
-        let Some(Some(target)) = descriptor
-            .fragment
-            .as_ref()
-            .and_then(|fragment| fragment.targets.first())
-        else {
-            panic!("target");
-        };
-        let depth = descriptor.depth_stencil.expect("depth");
-        assert_eq!(
-            target.write_mask,
-            ColorWrites::RED | ColorWrites::GREEN | ColorWrites::BLUE
-        );
-        assert_eq!(depth.depth_write_enabled, Some(false));
-        assert_eq!(depth.depth_compare, Some(CompareFunction::GreaterEqual));
-        assert_eq!(depth.bias.constant, 0);
-        assert_eq!(depth.bias.slope_scale, 0.0);
-        assert_eq!(depth.bias.clamp, 0.0);
-    }
-}
+mod tests;

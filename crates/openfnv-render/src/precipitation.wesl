@@ -1,10 +1,12 @@
 // Precipitation billboard vertex and pixel shaders.
 //
-// The vertex shader wraps each particle seed over the emitter bounds,
-// builds the retail camera-up or camera-facing billboard basis, applies the
-// snow rotation when selected, and fades by distance from the wrap box
-// center. Positions and uniforms stay in game space with Z up and are
-// converted to Bevy's Y-up frame before the mesh world transform.
+// The vertex shader animates each particle seed over the emitter bounds. A
+// system with gravity follows a lifetime-cycled ballistic fall as the
+// standard camera-facing particle path; otherwise it wraps linearly over the
+// emitter bounds with the weather shader's camera-up or camera-facing basis.
+// The snow rotation applies when selected. Positions and uniforms stay in
+// game space with Z up and are converted to Bevy's Y-up frame before the
+// mesh world transform.
 
 import bevy_pbr::render::{
     mesh_functions::{get_world_from_local, mesh_position_local_to_world},
@@ -20,6 +22,9 @@ struct PrecipitationUniform {
     cam_up: vec4<f32>,
     ambient: vec4<f32>,
     counts: vec4<f32>,
+    gravity: vec4<f32>,
+    spawn_extent: vec4<f32>,
+    grow_fade: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> material: PrecipitationUniform;
@@ -55,6 +60,29 @@ fn wrap_position(seed: vec3<f32>, time: f32) -> vec3<f32> {
     let high = material.bounds_max.xyz - displacement;
     let positive = material.velocity.xyz > vec3<f32>(0.0);
     return select(high, low, positive);
+}
+
+fn fall_position(seed: vec3<f32>, age: f32) -> vec3<f32> {
+    return seed
+        + material.velocity.xyz * age
+        + 0.5 * material.gravity.xyz * age * age;
+}
+
+fn particle_scale(age: f32, life: f32) -> f32 {
+    let grow_time = material.grow_fade.x;
+    let fade_time = material.grow_fade.y;
+    let base_scale = material.grow_fade.z;
+    var grow_factor = 1.0;
+    if (grow_time > 0.0 && age < grow_time) {
+        grow_factor = age / grow_time;
+    }
+    var fade_factor = 1.0;
+    let remaining = life - age;
+    if (fade_time > 0.0 && remaining < fade_time) {
+        fade_factor = remaining / fade_time;
+    }
+    let ratio = min(grow_factor, fade_factor);
+    return max(ratio * (1.0 - base_scale) + base_scale, 0.0001);
 }
 
 fn rotate_snow(position: vec3<f32>, seed: vec3<f32>) -> vec3<f32> {
@@ -106,18 +134,30 @@ fn vertex(input: PrecipitationVertexInput) -> PrecipitationVertexOutput {
         out.position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
         return out;
     }
-    let wrapped = wrap_position(input.seed, material.params.x);
-    let range = abs(material.bounds_max.xyz - material.bounds_min.xyz);
-    let mid = material.bounds_max.xyz - 0.5 * range;
-    let distance = length((mid - wrapped) / range);
-    let fade = 1.0 - distance;
-    let local = rotate_snow(input.position, input.seed);
+    let life = material.params.y;
+    let gravity = length(material.gravity.xyz) > 0.0 && life > 0.0;
+    var wrapped = input.seed;
+    var local = input.position;
+    var alpha = 1.0;
+    if (gravity) {
+        let age = fract(material.params.x / life + input.particle.y) * life;
+        let depth_offset = material.spawn_extent.xyz * (input.particle.z - 0.5);
+        wrapped = fall_position(input.seed, age) + depth_offset;
+        local = local * particle_scale(age, life);
+    } else {
+        wrapped = wrap_position(input.seed, material.params.x);
+        let range = abs(material.bounds_max.xyz - material.bounds_min.xyz);
+        let mid = material.bounds_max.xyz - 0.5 * range;
+        let fade = 1.0 - length((mid - wrapped) / range);
+        alpha = fade * fade;
+    }
+    local = rotate_snow(local, input.seed);
     let offset = billboard_offset(wrapped, local);
     let local_bevy = to_bevy(wrapped + offset);
     let world_from_local = get_world_from_local(input.instance_index);
     let world = mesh_position_local_to_world(world_from_local, vec4<f32>(local_bevy, 1.0));
     out.position = position_world_to_clip(world.xyz);
-    out.color = vec4<f32>(1.0, 1.0, 1.0, fade * fade);
+    out.color = vec4<f32>(1.0, 1.0, 1.0, alpha);
     return out;
 }
 
