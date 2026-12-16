@@ -27,7 +27,9 @@ The reader rejects another version, a big-endian file, another user version and 
 
 ## Collision
 
-`Nif::collision_bodies` follows the static Havok chain: `bhkCollisionObject` (target, flags, body reference), `bhkRigidBody`/`bhkRigidBodyT` (shape reference) and `bhkConvexVerticesShape`. The convex reader skips the 24 header bytes after the surface and shell, reads the vertex count and vector4 vertices, then the normal count and 12-byte normals. Box, sphere and capsule shapes are also read. A `bhkRigidBodyT` body carries a local translation and quaternion; a plain `bhkRigidBody` ignores them. Only active collision objects with a supported shape are returned; wrapper and list shapes follow.
+`Nif::collision_bodies` follows the static Havok chain: `bhkCollisionObject` (target, flags, body reference), `bhkRigidBody`/`bhkRigidBodyT` (shape reference) and `bhkConvexVerticesShape`. The convex reader skips the 24 header bytes after the surface and shell, reads the vertex count and vector4 vertices, then the normal count and 12-byte normals. Box, sphere and capsule shapes are also read.
+
+A `bhkRigidBodyT` body carries a local translation and quaternion; a plain `bhkRigidBody` ignores them. Only active collision objects with a supported shape are returned; wrapper and list shapes follow.
 
 ## Tables
 
@@ -76,13 +78,21 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 `Nif::parse_material_property` reads `NiMaterialProperty`: specular and emissive colours, glossiness, alpha and emissive multiplier.
 
-`Nif::parse_sky_shader` reads `SkyShaderProperty`: the `NiObjectNET` prefix, property flags, shader type, two shader flag words, environment scale, sky type word, a length-prefixed texture path and the sky property kind. Kinds 2, 3 and 5 are the atmosphere, cloud layer and star properties. The runtime colour, blend value and layer index are not serialized. The retail `Meshes\Sky\Atmosphere.nif` carries one kind-2 mesh, `Clouds.nif` carries four kind-3 meshes in layer order and `Stars.nif` carries one kind-5 mesh.
+`Nif::parse_sky_shader` reads `SkyShaderProperty`: the `NiObjectNET` prefix, property flags, shader type, two shader flag words, environment scale, sky type word, a length-prefixed texture path and the sky property kind. Kinds 2, 3 and 5 are the atmosphere, cloud layer and star properties. The runtime colour, blend value and layer index are not serialized.
+
+The retail `Meshes\Sky\Atmosphere.nif` carries one kind-2 mesh, `Clouds.nif` carries four kind-3 meshes in layer order and `Stars.nif` carries one kind-5 mesh.
 
 ## Precipitation models
 
-`Nif::parse_precipitation_model` walks the footer roots, composes node translation, rotation and scale and inherits properties down the graph. It selects root particle systems (`NiParticleSystem` and `NiMeshParticleSystem`), and under a root node it selects direct particle-system children and the first particle system under each direct child node. Each system records its exact parent `NiBillboardNode` mode: mode 0 selects camera-facing billboards; every other mode or no billboard parent selects camera-up billboards.
+`Nif::parse_precipitation_model` walks the footer roots, composes node translation, rotation and scale and inherits properties down the graph. It selects root particle systems (`NiParticleSystem` and `NiMeshParticleSystem`), and under a root node it selects direct particle-system children and the first particle system under each direct child node.
 
-The system tail supplies the world-space reset flag and modifier references. The parser follows the controller chain to the first `NiPSysEmitterCtlr`; its modifier name selects the matching emitter and its birth-rate `NiFloatInterpolator` supplies the rate at time zero. Supported emitters are `NiPSysBoxEmitter`, `NiPSysSphereEmitter`, `NiPSysCylinderEmitter` and `NiPSysMeshEmitter`. The parser keeps the first `NiPSysRotationModifier` speed and the first `NiPSysMeshUpdateModifier` mesh. A mesh-particle system needs a `NiTriShape` with `NiTriShapeData` geometry as its template; mesh emitters accept shape or strip geometry. Emitter and mesh transforms are converted into particle-system space, and a world-space system resets its world rotation and translation while preserving scale. The first non-empty texture path from the inherited material properties becomes the system texture. `initial_radius` is kept because it is also the billboard quad scale.
+Each system records its exact parent `NiBillboardNode` mode: mode 0 selects camera-facing billboards; every other mode or no billboard parent selects camera-up billboards.
+
+The system tail supplies the world-space reset flag and modifier references. The parser follows the controller chain to the first `NiPSysEmitterCtlr`; its modifier name selects the matching emitter and its birth-rate `NiFloatInterpolator` supplies the rate at time zero. Supported emitters are `NiPSysBoxEmitter`, `NiPSysSphereEmitter`, `NiPSysCylinderEmitter` and `NiPSysMeshEmitter`.
+
+The parser keeps the first `NiPSysRotationModifier` speed, the first active planar `NiPSysGravityModifier` with zero decay and turbulence as a constant system-space acceleration, the first active `NiPSysGrowFadeModifier`, and the first `NiPSysMeshUpdateModifier` mesh. Gravity strength includes the engine's `1.6` scale and the gravity object's rotation relative to the particle system. Grow and fade times apply when their particle generation is zero. A mesh-particle system needs a `NiTriShape` with `NiTriShapeData` geometry as its template; mesh emitters accept shape or strip geometry.
+
+Emitter and mesh transforms are converted into particle-system space, and a world-space system resets its world rotation and translation while preserving scale. That same reset transform is the system's model-space placement; other systems keep their composed node placement. The first non-empty texture path from the inherited material properties becomes the system texture. `initial_radius` is kept because it is also the billboard quad scale.
 
 `is_snow_model` selects the rotating snow shader only when the requested model path equals `Sky\Snow.NIF`, ignoring ASCII case; weather flags and mesh names do not select snow.
 
@@ -104,7 +114,11 @@ The raw flags are kept. Accessors expose the documented bits: alpha blending, so
 
 `NiTriShape` and `NiTriStrips` blocks carry the shared object prefix, a geometry-data reference, a skin-instance reference and an inline material list. `Nif::parse_shape` reads them.
 
-`Nif::build_scene` follows the footer roots, composes each object's translation, rotation and scale into a column-vector world matrix, and resolves the property list from the root down. The file stores the rotation as three matrix rows that multiply the column vector; keeping them as rows matches the engine, while transposing turns rotated fan blades vertical and rotates room tiles. A root `BSFadeNode` rotation is a bounding and coordinate marker, not a render transform; the builder keeps its translation and scale but ignores the rotation. Shapes named `EditorMarker` are editor-only and are skipped. A shape's own property overrides an inherited one. The shader's texture-set reference is resolved into the texture paths. The result is a `Scene` of world-space `Mesh` values, each with geometry, a 4x4 transform and a resolved `Material`.
+`Nif::build_scene` follows the footer roots, composes each object's translation, rotation and scale into a column-vector world matrix, and resolves the property list from the root down. The file stores the rotation as three matrix rows that multiply the column vector; keeping them as rows matches the engine, while transposing turns rotated fan blades vertical and rotates room tiles.
+
+A root `BSFadeNode` rotation is a bounding and coordinate marker, not a render transform; the builder keeps its translation and scale but ignores the rotation. Shapes named `EditorMarker` are editor-only and are skipped.
+
+A shape's own property overrides an inherited one. The shader's texture-set reference is resolved into the texture paths. The result is a `Scene` of world-space `Mesh` values, each with geometry, a 4x4 transform and a resolved `Material`.
 
 A shape without a geometry reference, an invalid block reference or nesting deeper than 64 levels fails the build.
 
@@ -132,4 +146,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, scene nodes, shapes, triangle and strip geometry, shader, texture set, material and state blocks, scene building and transforms, precipitation controllers, box, sphere, cylinder and mesh emitters, templates, billboard modes, world-space resets and every rejection. The env-gated real tests parse a known mesh from a locally owned `Fallout - Meshes.bsa` and the add-on rain models from a locally owned `HonestHearts - Main.bsa`, check their structures and geometry, and skip when the archives are absent. No game data is committed.
+Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, scene nodes, shapes, triangle and strip geometry, shader, texture set, material and state blocks, scene building and transforms, precipitation controllers, box, sphere, cylinder and mesh emitters, gravity, grow/fade, templates, billboard modes, world-space resets and every rejection.
+
+The env-gated real tests parse a known mesh from a locally owned `Fallout - Meshes.bsa` and the add-on rain models from a locally owned `HonestHearts - Main.bsa`, check their structures and geometry, and skip when the archives are absent. No game data is committed.
