@@ -151,7 +151,15 @@ Parity must therefore trace both sides: commands and their immediate mutations, 
 | Errors        | Stop execution, clear executable size, emit warning and preserve error kind.                       | Produce source diagnostics, line/column and compiler error codes.            |
 | NVSE          | Out of vanilla runtime contract.                                                                   | Optional extension surface; not a parity dependency.                         |
 
-The source text stays in records and save data may refer to variable IDs. Executing vanilla bytecode is therefore sufficient for runtime parity; compiling source is a mod-authoring and round-trip concern.
+The source text stays in records and save data may refer to variable IDs. Executing vanilla bytecode is therefore sufficient to run loaded scripts; console input is the runtime exception because each entered line is compiled as a temporary script before it runs.
+
+### Compiler runtime scope
+
+The executable keeps its script compiler because console input is compiled at runtime. The console owns one compiler object for its lifetime. Running a console line creates a temporary script object, sets its source text, compiles it with the console compiler and the current console reference in output-enabled mode, force-runs the resulting bytecode, and destroys the temporary script. Console batch scripts use the same path.
+
+No loaded script executes the compiler. Loaded `SCPT` records continue to run their stored compiled data, and no script command or save/load path recompiles a script record. Recompilation therefore cannot change an existing script record's variable IDs or saved locals. Console scripts are temporary and never enter saves; their compile-time variable table lives only in the temporary script.
+
+Compiler functions in the executable are runtime-observable console behaviour and remain covered ledger rows, not an exclusion. The external editor compiler is editor tooling and is outside the executable ledger. Tests for the compiler must cover the console temporary-script lifecycle, source diagnostics, variable allocation within one console line, and the absence of mutations to loaded script records.
 
 ## Parity capture points
 
@@ -174,13 +182,12 @@ Traces should record the game tick and enough loop input to compare fixed-step a
 1. **Complete command argument descriptors.** The command table metadata is available in the reference, but each command's wire tags and edge cases need a corpus and decoder tests. Capture every vanilla command used by quest, weather, dialogue and result scripts first.
 2. **Exact argument token format.** The shared TES4 documentation is for Oblivion; FNV deltas in operand tags, string encoding and function argument tags need confirmation against a byte-level corpus [S16].
 3. **`while` skip encoding.** The flow IDs and stack limits are known; exact while/endwhile branch payloads and loop-limit errors need fixtures.
-4. **Compiler runtime scope.** Whether console or scripted recompilation can reach the compiler, and how that affects variable IDs and saves, belongs to [ticket #26](https://github.com/harzowl/openfnv/issues/26).
-5. **Action flag semantics.** Flag bits are command-specific; inventory the bits used by vanilla scripts and capture their set/clear/save lifetime.
-6. **Deferred task ordering.** The main loop drains delayed reference actions after scripts; the complete order against AI, process lists, menu updates and the task queue is a capture point.
-7. **Save version differences.** The locals loader branches on save version for effect payloads and the load flag; capture each supported retail version or record the minimum version in scope.
-8. **Script error policy.** Vanilla records may contain warnings or malformed references; capture whether the game clears executable size, continues other scripts and what it logs.
-9. **String variables and locale.** Vanilla script locals have a string flag, but NVSE introduces broader string features; establish which string operations are vanilla and which are extension-only [S11][S16].
-10. **Dialogue and package result scripts.** These share the VM but have different owner/target/locals and event timing; capture them separately from quest stage scripts.
+4. **Action flag semantics.** Flag bits are command-specific; inventory the bits used by vanilla scripts and capture their set/clear/save lifetime.
+5. **Deferred task ordering.** The main loop drains delayed reference actions after scripts; the complete order against AI, process lists, menu updates and the task queue is a capture point.
+6. **Save version differences.** The locals loader branches on save version for effect payloads and the load flag; capture each supported retail version or record the minimum version in scope.
+7. **Script error policy.** Vanilla records may contain warnings or malformed references; capture whether the game clears executable size, continues other scripts and what it logs.
+8. **String variables and locale.** Vanilla script locals have a string flag, but NVSE introduces broader string features; establish which string operations are vanilla and which are extension-only [S11][S16].
+9. **Dialogue and package result scripts.** These share the VM but have different owner/target/locals and event timing; capture them separately from quest stage scripts.
 
 ## Sources
 
