@@ -219,7 +219,7 @@ impl AsBindGroup for WorldMaterial {
 
 impl Material for WorldMaterial {
     fn vertex_shader() -> ShaderRef {
-        <StandardMaterial as Material>::vertex_shader()
+        WORLD_MATERIAL_SHADER_HANDLE.into()
     }
 
     fn fragment_shader() -> ShaderRef {
@@ -298,14 +298,16 @@ impl Material for WorldMaterial {
             descriptor.multisample.alpha_to_coverage_enabled = false;
         }
 
+        let msaa_def = match samples {
+            2 => "WORLD_MSAA_2",
+            4 => "WORLD_MSAA_4",
+            8 => "WORLD_MSAA_8",
+            _ => "WORLD_MSAA_1",
+        };
+        descriptor.vertex.shader_defs.push(msaa_def.into());
+
         if let Some(fragment) = descriptor.fragment.as_mut() {
-            let def = match samples {
-                2 => "WORLD_MSAA_2",
-                4 => "WORLD_MSAA_4",
-                8 => "WORLD_MSAA_8",
-                _ => "WORLD_MSAA_1",
-            };
-            fragment.shader_defs.push(def.into());
+            fragment.shader_defs.push(msaa_def.into());
 
             if data.blend {
                 fragment.shader_defs.push("WORLD_BLEND".into());
@@ -355,5 +357,28 @@ fn compare_def(compare: Compare) -> &'static str {
         Compare::NotEqual => "WORLD_COMPARE_NOT_EQUAL",
         Compare::GreaterEqual => "WORLD_COMPARE_GREATER_EQUAL",
         Compare::Never => "WORLD_COMPARE_NEVER",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn world_material_uses_its_centroid_vertex_shader() {
+        let ShaderRef::Handle(handle) = WorldMaterial::vertex_shader() else {
+            panic!("world material must use its own vertex shader");
+        };
+        assert_eq!(handle.id(), WORLD_MATERIAL_SHADER_HANDLE.id());
+
+        let source = include_str!("world_material.wesl");
+        assert!(source.contains("struct WorldVertexOutput"));
+        assert!(
+            source
+                .matches("@interpolate(perspective, centroid)")
+                .count()
+                >= 4
+        );
+        assert!(source.contains("@interpolate(flat) instance_index"));
     }
 }
