@@ -25,11 +25,11 @@ impl Session {
 
     /// Returns whether world geometry blocks the line from the eye toward the sun.
     ///
-    /// Assumption to compare with retail: occlusion uses one ray from the eye
-    /// against static collision; the retail sky occlusion rule has not been
-    /// checked against the oracle.
+    /// The retail renderer tests sun visibility with three pixel occlusion
+    /// query slots; this approximation uses one ray from the eye against static
+    /// collision until the renderer can sample the same occlusion queries.
     ///
-    /// TODO(#366): compare sky occlusion against retail.
+    /// TODO(#366): replace the single ray with retail-style occlusion queries.
     #[must_use]
     pub fn sun_occluded(&self, direction: [f32; 3]) -> bool {
         let Some(pose) = self.pose() else {
