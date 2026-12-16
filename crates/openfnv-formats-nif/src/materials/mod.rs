@@ -31,12 +31,13 @@ pub struct Shader {
     /// Texture-set block reference.
     pub texture_set: Option<u32>,
 
-    /// Strength passed to the refraction shader; units are not verified here.
-    // TODO(#366): verify the refraction strength units against retail.
+    /// Raw float strength passed directly to the refraction shader.
     pub refraction_strength: f32,
 
-    /// Frame period for refraction animation; units are not verified here.
-    // TODO(#366): verify the refraction animation period units against retail.
+    /// Integer frame period for refraction animation.
+    ///
+    /// The shader property stores this as an integer; the script assignment
+    /// path truncates a float argument to an integer before storing it.
     pub refraction_fire_period: i32,
 
     /// Maximum parallax passes requested by the shader.
