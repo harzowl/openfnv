@@ -3,6 +3,7 @@
 pub(crate) mod image_space;
 pub(crate) mod query;
 pub(crate) mod region;
+pub(crate) mod scripting;
 pub(crate) mod water;
 pub(crate) mod weather;
 
@@ -11,8 +12,8 @@ use std::collections::HashMap;
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
     CELL_SIZE, Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier,
-    LandTexture, Landscape, RecordKind, Reference as ReferenceData, Region, Rotation, Static,
-    StaticCollection, TextureSet, Transform, Vector3, Weather, Worldspace,
+    LandTexture, Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Rotation,
+    Script, Static, StaticCollection, TextureSet, Transform, Vector3, Weather, Worldspace,
 };
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -65,6 +66,12 @@ pub struct World {
     /// Diffuse and normal paths, keyed by form.
     texture_sets: HashMap<FormHandle, TextureSet>,
 
+    /// Compiled ObScript records, keyed by form.
+    pub(crate) scripts: HashMap<FormHandle, Script>,
+
+    /// Quest flags and attached script links, keyed by form.
+    pub(crate) quests: HashMap<FormHandle, Quest>,
+
     /// Cell arena; insertion order is load order.
     pub(crate) cells: Arena<Cell>,
 
@@ -114,11 +121,14 @@ impl World {
         self.forms.iter()
     }
 
-    /// Accepts `STAT`, `MSTT` and `DOOR` forms; rejects every other kind.
+    /// Accepts `STAT`, `MSTT`, `DOOR` and `ACTI` forms; rejects every other kind.
     pub fn set_static(&mut self, form: FormHandle, value: Static) -> Result<()> {
         let kind = self.forms.get(form).ok_or(WorldError::StaleForm)?.kind();
 
-        if !matches!(kind, RecordKind::Static | RecordKind::Door) {
+        if !matches!(
+            kind,
+            RecordKind::Static | RecordKind::Door | RecordKind::Activator
+        ) {
             return Err(WorldError::WrongKind {
                 expected: RecordKind::Static,
                 actual: kind,
@@ -130,7 +140,7 @@ impl World {
         Ok(())
     }
 
-    /// `None` when the form has no static or door component.
+    /// `None` when the form has no static, door or activator model.
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
         self.statics.get(&form)
