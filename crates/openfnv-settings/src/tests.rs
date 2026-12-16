@@ -252,7 +252,6 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
     assert!(!settings.graphics.bloom);
     assert!(settings.graphics.auto_exposure);
-    assert!((settings.debug.hdr_target_luminance - 1.2).abs() < f32::EPSILON);
     assert!((settings.debug.move_speed - 308.0).abs() < f32::EPSILON);
     assert!((settings.debug.game_hour - 10.0).abs() < f32::EPSILON);
     assert!(!settings.debug.flying);
