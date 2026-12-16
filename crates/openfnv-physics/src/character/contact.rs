@@ -8,25 +8,6 @@ use crate::character::Character;
 use crate::character::triangle::closest_segment_triangle;
 use crate::world::PhysicsWorld;
 
-/// Gap kept between the capsule and the world, in game units.
-///
-/// The skin avoids exact-surface contact so shape casts remain stable while
-/// sliding along walls and triangle edges.
-/// Assumption to compare with retail: this solver skin is not a measured
-/// retail contact gap.
-// TODO(#134): confirm contact skin and softening against the oracle.
-pub(crate) const CONTACT_SKIN: f32 = 0.1;
-
-/// Maximum climbable slope as the surface normal's up component.
-/// Assumption to compare with retail: 45 degrees is a provisional threshold.
-// TODO(#134): confirm the slope limit against the oracle.
-pub(crate) const SLOPE_COSINE: f32 = std::f32::consts::FRAC_1_SQRT_2;
-
-/// Extra reach used when gathering nearby resting contacts, in game units.
-/// Assumption to compare with retail: this contact reach is provisional.
-// TODO(#134): confirm the contact reach against the oracle.
-const CONTACT_MARGIN: f32 = 0.15;
-
 /// Maximum distinct contact planes kept for one move.
 const MAX_CONTACT_PLANES: usize = 12;
 
@@ -51,10 +32,10 @@ impl ContactPlanes {
     }
 
     /// Adds one contact normal and any slope-limiting plane it implies.
-    pub(crate) fn add_contact(&mut self, normal: Vector) {
+    pub(crate) fn add_contact(&mut self, normal: Vector, slope_cosine: f32) {
         self.add_plane(normal);
 
-        if normal.y > PLANE_EPSILON && normal.y < SLOPE_COSINE {
+        if normal.y > PLANE_EPSILON && normal.y < slope_cosine {
             let horizontal = Vector::new(normal.x, 0.0, normal.z);
 
             if horizontal.length_squared() > PLANE_EPSILON * PLANE_EPSILON {
@@ -244,7 +225,7 @@ impl PhysicsWorld {
         position: Vector,
     ) -> ContactPlanes {
         let pose = Pose::from_translation(position);
-        let reach = CONTACT_SKIN + CONTACT_MARGIN;
+        let reach = character.config.contact_skin + character.config.contact_margin;
         let expanded = Capsule::new_y(
             character.config.half_height,
             character.config.radius + reach,
@@ -283,7 +264,10 @@ impl PhysicsWorld {
                 continue;
             };
 
-            planes.add_contact(collider.position().rotation * contact.normal2);
+            planes.add_contact(
+                collider.position().rotation * contact.normal2,
+                character.config.slope_cosine,
+            );
         }
 
         planes
@@ -342,6 +326,6 @@ fn add_trimesh_contacts(
             }
         };
 
-        planes.add_contact(rotation * normal);
+        planes.add_contact(rotation * normal, character.config.slope_cosine);
     }
 }

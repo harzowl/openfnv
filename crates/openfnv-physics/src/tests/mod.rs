@@ -206,9 +206,12 @@ fn character_lands_on_flat_ground() {
 
     let state = world.move_character(&mut character, [0.0, 0.0], false, 1.0, 1.0 / 60.0);
 
+    let config = CharacterConfig::default();
+    let expected = 16.0 + config.center_height() + config.contact_skin;
+
     assert!(state.grounded);
     assert!(
-        (state.position[2] - 82.2).abs() < 1.0,
+        (state.position[2] - expected).abs() < 1.0,
         "{:?}",
         state.position
     );
@@ -286,8 +289,10 @@ fn character_walks_and_jumps() {
     settle_character(&mut world, &mut character);
 
     let landed = world.character_position(&character).expect("character");
+    let config = CharacterConfig::default();
+    let expected = 16.0 + config.center_height() + config.contact_skin;
 
-    assert!((landed[2] - 82.2).abs() < 1.0, "{landed:?}");
+    assert!((landed[2] - expected).abs() < 1.0, "{landed:?}");
 }
 
 #[test]
@@ -397,4 +402,21 @@ fn character_walks_down_a_slope_and_jumps() {
     }
 
     assert!(peak > ground + 10.0, "{peak} from {ground}");
+}
+
+#[test]
+fn jump_speed_uses_gravity_height_and_swimming_multiplier() {
+    let config = CharacterConfig::from_half_extents([23.0, 17.5, 64.0], 1.0, 308.0, 64.0, 2.0);
+    let normal = config.jump_speed(false);
+    let swimming = config.jump_speed(true);
+    let expected = (2.0 * crate::GRAVITY * 64.0).sqrt();
+
+    assert!((normal - expected).abs() < 0.01, "{normal} vs {expected}");
+    assert!((swimming - expected * 2.0_f32.sqrt()).abs() < 0.01);
+
+    let scaled = CharacterConfig::from_half_extents([23.0, 17.5, 64.0], 2.0, 308.0, 64.0, 2.0);
+    assert!((scaled.jump_speed(false) - expected * 2.0_f32.sqrt()).abs() < 0.01);
+    assert!((scaled.center_height() - 128.0).abs() < 0.001);
+    assert!((scaled.radius - 40.5).abs() < 0.001);
+    assert!((scaled.step_height - 62.0).abs() < 0.001);
 }
