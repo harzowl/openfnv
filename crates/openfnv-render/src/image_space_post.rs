@@ -21,7 +21,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ExtractedView;
 use bevy::render::{GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
-use openfnv_settings::{Debug, Graphics};
+use openfnv_settings::Graphics;
 
 use crate::image_space_bloom::{
     BLOOM_FORMAT, MAX_BLUR_RADIUS, MAX_HDR_EXPOSURE, MIN_HDR_EXPOSURE, bloom_sampler,
@@ -109,43 +109,11 @@ impl ImageSpaceUniform {
         }
     }
 
-    /// Builds the uniform with optional debug overrides for the HDR inputs.
-    pub(crate) fn from_look_with_debug(
-        mut look: crate::image_space::ImageSpaceLook,
-        graphics: &Graphics,
-        debug: &Debug,
-    ) -> Self {
-        if debug.hdr_override {
-            look.target_luminance = debug.hdr_target_luminance;
-            look.upper_luminance_clamp = debug.hdr_upper_luminance_clamp;
-            look.eye_adapt_speed = debug.hdr_eye_adapt_speed;
-            look.bright_clamp = debug.hdr_bright_clamp;
-            look.bright_scale = debug.hdr_bright_scale;
-            look.blur_radius = debug.hdr_blur_radius;
-        }
-
-        let mut uniform = Self::from_look(look, graphics);
-
-        if debug.hdr_override {
-            uniform.set_exposure_bounds(debug.hdr_min_exposure, debug.hdr_max_exposure);
-        }
-
-        uniform
-    }
-
     /// Sets the average luminance adaptation time for this frame.
     ///
     /// A negative value takes the current average without easing.
     pub(crate) fn set_adapt_seconds(&mut self, seconds: f32) {
         self.hdr.w = seconds;
-    }
-
-    /// Sets the HDR exposure bounds used by the final combine.
-    pub(crate) fn set_exposure_bounds(&mut self, min: f32, max: f32) {
-        let min = min.max(0.01);
-        let max = max.max(min);
-
-        self.exposure = Vec4::new(min, max, 0.0, 0.0);
     }
 }
 

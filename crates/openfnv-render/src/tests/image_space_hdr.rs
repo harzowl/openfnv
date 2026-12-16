@@ -1,42 +1,6 @@
-//! Debug HDR override and exposure bound tests.
+//! HDR exposure bound tests.
 
-use crate::image_space::ImageSpaceLook;
 use crate::image_space_bloom::hdr_exposure;
-use crate::image_space_post::ImageSpaceUniform;
-use crate::tests::image_space::assert_near;
-
-#[test]
-fn debug_hdr_sliders_override_the_final_uniform() {
-    let look = ImageSpaceLook::default();
-    let graphics = openfnv_settings::Graphics::default();
-    let mut debug = openfnv_settings::Debug::default();
-    let base = ImageSpaceUniform::from_look_with_debug(look, &graphics, &debug);
-
-    assert_near(base.hdr.x, 1.0);
-    assert_near(base.exposure.x, 0.5);
-    assert_near(base.exposure.y, 2.0);
-
-    debug.hdr_override = true;
-    debug.hdr_target_luminance = 1.8;
-    debug.hdr_upper_luminance_clamp = 1.4;
-    debug.hdr_eye_adapt_speed = 0.7;
-    debug.hdr_bright_clamp = 0.4;
-    debug.hdr_bright_scale = 2.5;
-    debug.hdr_blur_radius = 5.0;
-    debug.hdr_min_exposure = 0.3;
-    debug.hdr_max_exposure = 3.0;
-
-    let overridden = ImageSpaceUniform::from_look_with_debug(look, &graphics, &debug);
-
-    assert_near(overridden.hdr.x, 1.8);
-    assert_near(overridden.hdr.z, 0.7);
-    assert_near(overridden.bloom.x, 0.4);
-    assert_near(overridden.bloom.y, 2.5);
-    assert_near(overridden.bloom.z, 5.0);
-    assert_near(overridden.bloom.w, 1.4);
-    assert_near(overridden.exposure.x, 0.3);
-    assert_near(overridden.exposure.y, 3.0);
-}
 
 #[test]
 fn hdr_exposure_brightens_dark_views_and_darkens_bright_views() {
