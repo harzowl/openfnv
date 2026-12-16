@@ -5,7 +5,7 @@ use std::fmt;
 use openfnv::assets::{AssetError, AssetSource};
 use openfnv::core::FormId;
 use openfnv::formats::bsa::BsaError;
-use openfnv::formats::esm::{EsmError, PluginSet};
+use openfnv::formats::esm::{EsmError, Plugin, PluginSet, installed_plugin_paths};
 use openfnv::game::{Session, SessionError};
 use openfnv::loader::{LoadError, Loader};
 use openfnv::world::World;
@@ -13,13 +13,6 @@ use openfnv_settings::Settings;
 
 /// Base plugin opened by every startup path.
 const BASE_PLUGIN: &str = "FalloutNV.esm";
-
-/// Add-on plugin loaded by the explicit precipitation test path.
-const HONEST_HEARTS_PLUGIN: &str = "HonestHearts.esm";
-
-/// Rain weather editor ID used by the test path.
-// TODO(#372): replace this fixed scenario when the explicit test path is removed.
-const HONEST_HEARTS_RAIN_WEATHER: &str = "NVDLC02ZVRainWeather";
 
 /// A startup data error that stops the app with one actionable message.
 #[derive(Debug)]
@@ -48,8 +41,11 @@ pub(crate) enum StartupError {
         source: SessionError,
     },
 
-    /// The explicit rain test weather was missing from the add-on.
-    TestWeather,
+    /// The installed plugin set could not be opened.
+    Plugins {
+        /// Underlying plugin error.
+        source: EsmError,
+    },
 
     /// The game archives could not be opened.
     Assets {
@@ -75,10 +71,12 @@ impl fmt::Display for StartupError {
             Self::Session { source } => {
                 write!(formatter, "cannot start the Goodsprings session: {source}")
             }
-            Self::TestWeather => write!(
-                formatter,
-                "HonestHearts.esm has no rain weather for the precipitation test"
-            ),
+            Self::Plugins { source } => match source {
+                EsmError::Io { source, .. } => {
+                    write!(formatter, "cannot open a game plugin: {source}")
+                }
+                other => write!(formatter, "cannot open the installed plugins: {other}"),
+            },
             Self::Assets { source } => match source {
                 AssetError::Archive { name, source } => {
                     write!(formatter, "cannot open {name}: {}", archive_reason(source))
@@ -97,7 +95,7 @@ impl std::error::Error for StartupError {
             Self::Plugin { source, .. } => Some(source),
             Self::Load { source, .. } => Some(source),
             Self::Session { source } => Some(source),
-            Self::TestWeather => None,
+            Self::Plugins { source } => Some(source),
             Self::Assets { source } => Some(source),
         }
     }
@@ -122,22 +120,6 @@ fn archive_reason(source: &BsaError) -> String {
     }
 }
 
-/// Chooses the plugin name to include in a startup open error.
-fn failed_plugin_name(source: &EsmError, precipitation_test: bool) -> &'static str {
-    if precipitation_test {
-        if matches!(
-            source,
-            EsmError::Io { path, .. } if path.ends_with(HONEST_HEARTS_PLUGIN)
-        ) {
-            return HONEST_HEARTS_PLUGIN;
-        }
-
-        return "FalloutNV.esm or HonestHearts.esm";
-    }
-
-    BASE_PLUGIN
-}
-
 /// Opens the startup plugin set, world session and game archives.
 pub(crate) fn open(
     settings: &Settings,
@@ -145,50 +127,31 @@ pub(crate) fn open(
     cell_radius: i32,
 ) -> Result<(Session, AssetSource), StartupError> {
     let data_dir = settings.paths.game_data_dir.clone();
-    let mut plugins = vec![data_dir.join(BASE_PLUGIN)];
-
-    if settings.debug.precipitation_test {
-        plugins.push(data_dir.join(HONEST_HEARTS_PLUGIN));
-    }
-
-    let set = PluginSet::open(plugins).map_err(|source| StartupError::Plugin {
-        name: failed_plugin_name(&source, settings.debug.precipitation_test),
+    let base_path = data_dir.join(BASE_PLUGIN);
+    Plugin::open_header(&base_path).map_err(|source| StartupError::Plugin {
+        name: BASE_PLUGIN,
         source,
     })?;
+
+    let paths =
+        installed_plugin_paths(&data_dir).map_err(|source| StartupError::Plugins { source })?;
+    let set = PluginSet::open(paths).map_err(|source| StartupError::Plugins { source })?;
+    let plugin_names: Vec<String> = set
+        .plugins()
+        .iter()
+        .map(|plugin| plugin.name().to_string())
+        .collect();
     let mut world = World::new();
-    let plugin_label = if settings.debug.precipitation_test {
-        "FalloutNV.esm and HonestHearts.esm"
-    } else {
-        BASE_PLUGIN
-    };
 
     Loader::load_set(&set, &mut world).map_err(|source| StartupError::Load {
-        plugins: plugin_label,
+        plugins: "the installed plugin set",
         source,
     })?;
 
-    let mut session = Session::new(world, cell, cell_radius)
+    let session = Session::new(world, cell, cell_radius)
         .map_err(|source| StartupError::Session { source })?;
-
-    if settings.debug.precipitation_test {
-        let rain = session
-            .world()
-            .forms()
-            .find_map(|(form, _)| {
-                let weather = session.world().weather_data(form)?;
-
-                (weather.editor_id.as_deref() == Some(HONEST_HEARTS_RAIN_WEATHER))
-                    .then(|| session.world().form_data(form).map(|data| data.id()))
-                    .flatten()
-            })
-            .ok_or(StartupError::TestWeather)?;
-
-        if !session.force_weather(rain, true) {
-            return Err(StartupError::TestWeather);
-        }
-    }
-
-    let assets = AssetSource::open(&data_dir).map_err(|source| StartupError::Assets { source })?;
+    let assets = AssetSource::open_with_plugins(&data_dir, plugin_names)
+        .map_err(|source| StartupError::Assets { source })?;
 
     Ok((session, assets))
 }
