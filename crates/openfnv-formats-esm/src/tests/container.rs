@@ -2,10 +2,10 @@
 
 use openfnv_test_support::zlib_compress;
 
+use super::synthetic::{group, record, sub, xxxx};
 use crate::error::EsmError;
-use crate::group::{GroupKind, GroupLabel};
 use crate::plugin::RecordInfo;
-use crate::synthetic::{group, record, sub, xxxx};
+use crate::record::group::{GroupKind, GroupLabel};
 
 use super::*;
 

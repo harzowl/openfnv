@@ -8,13 +8,13 @@ use openfnv_data::{
 };
 use openfnv_world::{CellHandle, World};
 
-use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
-use crate::image_space_bloom::{
+use crate::image_space::bloom::{
     AdaptationState, adaptation_step, adaptation_time, adapted_average, bloom_level_sizes,
     blur_weight, downsample_size,
 };
-use crate::image_space_post::ImageSpaceUniform;
-use crate::sun::Timing;
+use crate::image_space::post::ImageSpaceUniform;
+use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
+use crate::sky::sun::Timing;
 
 fn timing() -> Timing {
     Timing {

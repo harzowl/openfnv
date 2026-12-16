@@ -43,7 +43,7 @@ fn reference_colliders(
 fn reference_meshes(world: &World, assets: &AssetSource, raw: u32) -> Option<Vec<Vec<[f32; 3]>>> {
     let reference = reference_for(world, raw)?;
     let model = world.static_data(reference.base())?.model.as_deref()?;
-    let scene = crate::world_scene::load_scene(assets, model)?;
+    let scene = crate::scene::world::load_scene(assets, model)?;
     let placed = crate::place_scene(&scene, reference.data());
 
     Some(
@@ -249,7 +249,7 @@ fn loads_the_retail_sky_models_when_available() {
         return;
     };
     let atmosphere =
-        crate::world_scene::load_scene(&assets, "Sky\\Atmosphere.nif").expect("atmosphere");
+        crate::scene::world::load_scene(&assets, "Sky\\Atmosphere.nif").expect("atmosphere");
     assert_eq!(atmosphere.meshes.len(), 1);
     assert_eq!(
         atmosphere.meshes[0]
@@ -260,10 +260,10 @@ fn loads_the_retail_sky_models_when_available() {
         Some(2)
     );
 
-    let radius = crate::sky_dome::scene_radius(&atmosphere);
+    let radius = crate::sky::dome::scene_radius(&atmosphere);
     assert!((radius - 502.98).abs() < 1.0, "{radius}");
 
-    let clouds = crate::world_scene::load_scene(&assets, "Sky\\Clouds.nif").expect("clouds");
+    let clouds = crate::scene::world::load_scene(&assets, "Sky\\Clouds.nif").expect("clouds");
     assert_eq!(clouds.meshes.len(), 4);
     assert!(
         clouds.meshes.iter().all(|mesh| mesh
@@ -279,7 +279,7 @@ fn loads_the_vulture_no_lighting_model() {
     let Some((_world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let scene = crate::world_scene::load_scene(&assets, "effects\\ambient\\fxvulturesnv.nif")
+    let scene = crate::scene::world::load_scene(&assets, "effects\\ambient\\fxvulturesnv.nif")
         .expect("vulture model");
 
     assert!(!scene.meshes.is_empty());
@@ -431,7 +431,7 @@ fn prepares_a_scene_off_thread() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let mut service = crate::scene_worker::SceneService::new(Arc::new(world), Arc::new(assets));
+    let mut service = crate::scene::worker::SceneService::new(Arc::new(world), Arc::new(assets));
     let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
     service.request(cell, default_radius());
 

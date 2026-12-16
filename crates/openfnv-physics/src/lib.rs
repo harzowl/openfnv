@@ -6,13 +6,10 @@
 //! Rapier handles.
 
 mod character;
-mod character_contact;
-mod character_move;
 mod clock;
 mod filter;
 mod query;
 mod terrain;
-mod triangle_contact;
 mod world;
 
 #[cfg(test)]

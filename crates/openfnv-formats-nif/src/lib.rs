@@ -9,26 +9,22 @@
 mod collision;
 mod cursor;
 mod error;
-mod geometry;
 mod materials;
 mod nif;
 mod object;
 mod precipitation;
 mod prelude;
-mod properties;
 mod refs;
 mod scene;
-mod scene_data;
-mod shape;
-mod sky;
-mod texturing;
 
 #[cfg(test)]
 mod tests;
 
 pub use collision::{BodyOffset, CollisionBody, CollisionObject, CollisionShape, RigidBody};
 pub use error::{NifError, Result};
-pub use geometry::GeometryData;
+pub use materials::properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
+pub use materials::sky::SkyShader;
+pub use materials::texturing::{NoLightingProperty, SourceTexture, TexturingProperty};
 pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
 pub use object::Object;
@@ -37,9 +33,7 @@ pub use precipitation::{
     PrecipitationModel, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
     PrecipitationVolume, SNOW_MODEL_PATH, is_snow_model,
 };
-pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;
-pub use scene_data::{Material, Mesh, Scene};
-pub use shape::Shape;
-pub use sky::SkyShader;
-pub use texturing::{NoLightingProperty, SourceTexture, TexturingProperty};
+pub use scene::data::{Material, Mesh, Scene};
+pub use scene::geometry::GeometryData;
+pub use scene::shape::Shape;

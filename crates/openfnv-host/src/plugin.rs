@@ -3,13 +3,13 @@
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::collision_service::CollisionService;
-use crate::crosshair;
 use crate::debug;
-use crate::debug_panel;
-use crate::debug_settings;
+use crate::debug::panel;
+use crate::debug::settings;
 use crate::input::{look_rotation, map_input};
 use crate::screenshot::screenshot_on_f12;
-use crate::toast;
+use crate::ui::crosshair;
+use crate::ui::toast;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
@@ -32,7 +32,7 @@ impl Plugin for OpenFnvSessionPlugin {
                 Startup,
                 (
                     debug::setup,
-                    debug_panel::setup,
+                    panel::setup,
                     crosshair::setup,
                     toast::setup,
                     start_collision_worker,
@@ -46,14 +46,14 @@ impl Plugin for OpenFnvSessionPlugin {
                         read_input,
                         debug_save,
                         screenshot_on_f12,
-                        debug_panel::interact_tabs,
-                        debug_panel::interact_in_game,
-                        debug_panel::interact_weather_cycle,
-                        debug_panel::interact_precipitation_test,
-                        debug_panel::scroll,
-                        debug_settings::apply,
+                        panel::interact_tabs,
+                        panel::interact_in_game,
+                        panel::interact_weather_cycle,
+                        panel::interact_precipitation_test,
+                        panel::scroll,
+                        settings::apply,
                         step_session,
-                        debug_settings::store_clock,
+                        settings::store_clock,
                         refresh_collision,
                         apply_collision,
                     )
@@ -61,9 +61,9 @@ impl Plugin for OpenFnvSessionPlugin {
                     (
                         debug::update,
                         crosshair::update,
-                        debug_panel::update_visibility,
-                        debug_panel::update_tabs,
-                        debug_panel::update_in_game,
+                        panel::update_visibility,
+                        panel::update_tabs,
+                        panel::update_in_game,
                         toast::update,
                     )
                         .chain(),

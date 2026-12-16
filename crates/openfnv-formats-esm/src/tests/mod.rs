@@ -7,12 +7,14 @@ mod container;
 mod load_order;
 mod retail;
 
+pub(crate) mod synthetic;
+
 use tempfile::TempDir;
 
-use crate::header::PluginHeader;
+use self::synthetic::{HeaderSpec, header};
 use crate::plugin::Plugin;
-use crate::signature::{RecordFlags, Signature};
-use crate::synthetic::{HeaderSpec, header};
+use crate::record::header::PluginHeader;
+use crate::record::signature::{RecordFlags, Signature};
 use openfnv_core::{FormId, ObjectId, PluginId};
 
 fn signature(value: &[u8; 4]) -> Signature {

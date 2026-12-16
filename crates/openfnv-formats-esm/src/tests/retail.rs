@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::plugin_set::PluginSet;
+use crate::plugin::set::PluginSet;
 
 use super::*;
 

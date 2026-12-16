@@ -1,15 +1,17 @@
 //! The walking session.
 
-use std::f32::consts::{PI, TAU};
-
 use openfnv_core::FormId;
-use openfnv_data::{CELL_SIZE, Rotation, Transform, Vector3};
+use openfnv_data::{CELL_SIZE, Rotation, Transform};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
 use crate::error::{Result, SessionError};
 
+use access::player_rotation;
+
+mod access;
 mod activation;
+mod fly;
 mod physics;
 mod save;
 mod terrain;
@@ -225,7 +227,7 @@ impl Session {
         self.decay_weather_flash(delta);
 
         if self.flying {
-            crate::fly::fly(
+            self::fly::fly(
                 &mut self.physics,
                 &mut self.character,
                 self.rotation,
@@ -369,124 +371,4 @@ impl Session {
         self.weather
             .enter_cell(&self.world, cell, self.worldspace, position);
     }
-
-    /// Adds one world-space convex hull as static collision.
-    ///
-    /// Returns whether Rapier accepted the hull.
-    pub fn add_static_hull(&mut self, vertices: &[[f32; 3]]) -> bool {
-        self.physics.add_static_convex_hull(vertices).is_some()
-    }
-
-    /// Adds one world-space triangle mesh as static collision.
-    ///
-    /// Returns whether Rapier accepted the mesh.
-    pub fn add_static_trimesh(&mut self, vertices: &[[f32; 3]], triangles: &[[u32; 3]]) -> bool {
-        self.physics
-            .add_static_trimesh(vertices, triangles)
-            .is_some()
-    }
-
-    /// Returns the current cell and pose, including the eye and centre offsets.
-    #[must_use]
-    pub fn pose(&self) -> Option<Pose> {
-        let position = self.physics.character_position(&self.character)?;
-
-        Some(Pose {
-            cell: self.cell_id,
-            transform: Transform::new(Vector3::from_array(position), self.rotation),
-            eye_height: self.character.eye_height(),
-            center_height: self.character.center_height(),
-        })
-    }
-
-    /// Returns whether the temporary fly mode is active.
-    #[must_use]
-    pub const fn is_flying(&self) -> bool {
-        self.flying
-    }
-
-    /// Hour used by the sky and weather; advanced by the session clock.
-    #[must_use]
-    pub const fn game_hour(&self) -> f32 {
-        self.game_hour
-    }
-
-    /// Sets the hour of day, wrapping values outside `0..24`.
-    pub fn set_game_hour(&mut self, hour: f32) {
-        self.game_hour = hour.rem_euclid(24.0);
-        self.update_weather();
-    }
-
-    /// Returns whole game days passed since the session started.
-    #[must_use]
-    pub const fn days_passed(&self) -> u32 {
-        self.days_passed
-    }
-
-    /// Returns the current cell, which follows the player across the exterior grid.
-    #[must_use]
-    pub const fn cell(&self) -> CellHandle {
-        self.cell
-    }
-
-    /// Returns the exterior cell window radius used for terrain.
-    #[must_use]
-    pub const fn cell_radius(&self) -> i32 {
-        self.cell_radius
-    }
-
-    /// Changes the exterior cell window radius for future terrain rebuilds.
-    pub fn set_cell_radius(&mut self, cell_radius: i32) {
-        self.cell_radius = cell_radius;
-    }
-
-    /// Returns the runtime world as a read-only view.
-    #[must_use]
-    pub fn world(&self) -> &World {
-        &self.world
-    }
-
-    /// Returns a handle that a background scene or collision builder can own.
-    #[must_use]
-    pub fn world_handle(&self) -> std::sync::Arc<World> {
-        std::sync::Arc::clone(&self.world)
-    }
-
-    /// Applies a mouse-look delta to the player rotation.
-    ///
-    /// `MobileObject::SetLooking` clamps the looking angle and the heading
-    /// wraps to `[-pi, pi)`. The look is per host frame, so it lands even when
-    /// the clock returns no fixed step.
-    fn apply_look(&mut self, look: Rotation) {
-        self.rotation.yaw = wrap_angle(self.rotation.yaw + look.yaw);
-        self.rotation.pitch = (self.rotation.pitch + look.pitch).clamp(-LOOK_LIMIT, LOOK_LIMIT);
-    }
-
-    /// Maps the axes to a world-space horizontal direction.
-    fn direction(&self, input: Input) -> [f32; 2] {
-        let (sine, cosine) = self.rotation.yaw.sin_cos();
-        let forward = [-sine, cosine];
-        let right = [cosine, sine];
-
-        [
-            forward[0] * input.forward + right[0] * input.right,
-            forward[1] * input.forward + right[1] * input.right,
-        ]
-    }
-}
-
-/// Converts a reference rotation to the player look basis.
-///
-/// Gamebryo reference yaw turns clockwise from +Y, while the player look basis
-/// turns counter-clockwise. The reference pitch points down; the player look
-/// pitch points up. Roll has no first-person look component.
-fn player_rotation(rotation: Rotation) -> Rotation {
-    Rotation::new(-rotation.pitch, 0.0, -rotation.yaw)
-}
-
-/// Wraps an angle to `[-pi, pi)`.
-fn wrap_angle(angle: f32) -> f32 {
-    let angle = angle.rem_euclid(TAU);
-
-    if angle >= PI { angle - TAU } else { angle }
 }

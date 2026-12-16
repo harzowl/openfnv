@@ -19,7 +19,7 @@ pub(super) fn resolve_mesh(
         return Ok(None);
     };
 
-    if crate::shape::is_shape(type_name) {
+    if crate::scene::shape::is_shape(type_name) {
         return shape_mesh(nif, block, tri_shape_data_only);
     }
 
@@ -38,7 +38,7 @@ pub(super) fn resolve_mesh(
         return Ok(None);
     };
 
-    if !crate::shape::is_shape(first_type) {
+    if !crate::scene::shape::is_shape(first_type) {
         return Ok(None);
     }
 

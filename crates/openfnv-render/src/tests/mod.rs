@@ -23,8 +23,8 @@ fn sun_billboard_system_initializes_without_query_conflicts() {
 
     app.init_resource::<Time>();
     app.init_resource::<crate::SessionHost>();
-    app.init_resource::<crate::sky_dome::SkyDomeState>();
-    app.add_systems(Update, crate::celestial::update_sun_billboards);
+    app.init_resource::<crate::sky::dome::SkyDomeState>();
+    app.add_systems(Update, crate::sky::celestial::update_sun_billboards);
     app.update();
 }
 
@@ -152,7 +152,7 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
     let material = alpha_material(flags, 128);
 
     assert_eq!(
-        crate::scene_assets::alpha_mode(&material),
+        crate::scene::assets::alpha_mode(&material),
         AlphaMode::Mask(128.0 / 255.0)
     );
 
@@ -162,20 +162,20 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
         material,
         texture: None,
     };
-    let mut converted = crate::scene_assets::material_from_scene(&scene, &[]);
+    let mut converted = crate::scene::assets::material_from_scene(&scene, &[]);
 
     assert_eq!(converted.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
     assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
     assert_eq!(
         converted.coverage(),
-        crate::world_material::CoverageMode::Off
+        crate::material::world::CoverageMode::Off
     );
 
     converted.set_coverage_enabled(true);
     assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
     assert_eq!(
         converted.coverage(),
-        crate::world_material::CoverageMode::Alpha
+        crate::material::world::CoverageMode::Alpha
     );
 }
 
@@ -184,16 +184,16 @@ fn transparency_multisampling_follows_the_retail_alpha_test() {
     let alpha = |function: u16| alpha_material(0x0200 | (function << 10), 128);
 
     assert_eq!(
-        crate::scene_assets::coverage_mode(&alpha(4)),
-        crate::world_material::CoverageMode::Alpha
+        crate::scene::assets::coverage_mode(&alpha(4)),
+        crate::material::world::CoverageMode::Alpha
     );
     assert_eq!(
-        crate::scene_assets::coverage_mode(&alpha(6)),
-        crate::world_material::CoverageMode::Alpha
+        crate::scene::assets::coverage_mode(&alpha(6)),
+        crate::material::world::CoverageMode::Alpha
     );
     assert_eq!(
-        crate::scene_assets::coverage_mode(&alpha(3)),
-        crate::world_material::CoverageMode::Discard
+        crate::scene::assets::coverage_mode(&alpha(3)),
+        crate::material::world::CoverageMode::Discard
     );
 
     let flagged = RenderMaterial::from_nif(&Material {
@@ -205,8 +205,8 @@ fn transparency_multisampling_follows_the_retail_alpha_test() {
         ..Material::default()
     });
     assert_eq!(
-        crate::scene_assets::coverage_mode(&flagged),
-        crate::world_material::CoverageMode::Off
+        crate::scene::assets::coverage_mode(&flagged),
+        crate::material::world::CoverageMode::Off
     );
 }
 
@@ -223,19 +223,19 @@ fn coverage_material_uses_bevy_alpha_to_coverage_pipeline() {
             texture: None,
         };
 
-        crate::scene_assets::material_from_scene(&scene, &[])
+        crate::scene::assets::material_from_scene(&scene, &[])
     };
     let mut pass = material(4);
     let mut fail = material(3);
 
-    assert_eq!(pass.coverage(), crate::world_material::CoverageMode::Off);
+    assert_eq!(pass.coverage(), crate::material::world::CoverageMode::Off);
     assert_eq!(pass.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
     pass.set_coverage_enabled(true);
     fail.set_coverage_enabled(true);
-    assert_eq!(pass.coverage(), crate::world_material::CoverageMode::Alpha);
+    assert_eq!(pass.coverage(), crate::material::world::CoverageMode::Alpha);
     assert_eq!(
         fail.coverage(),
-        crate::world_material::CoverageMode::Discard
+        crate::material::world::CoverageMode::Discard
     );
     assert_eq!(pass.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
     assert_eq!(fail.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
@@ -423,8 +423,8 @@ fn normalized_lighting_compensates_bevy_pbr_factors() {
 fn distance_fog_follows_interior_lighting() {
     use bevy::pbr::FogFalloff;
 
-    let lighting = crate::interior::saloon_lighting();
-    let interior = crate::interior::InteriorFog::from_lighting(Some(lighting));
+    let lighting = crate::sky::interior::saloon_lighting();
+    let interior = crate::sky::interior::InteriorFog::from_lighting(Some(lighting));
     let mut fog = crate::render::exterior_fog();
 
     crate::render::apply_distance_fog(&mut fog, Some(interior.into()));
