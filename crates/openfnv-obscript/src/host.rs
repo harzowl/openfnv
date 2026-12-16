@@ -7,6 +7,7 @@ use openfnv_data::{Rotation, Transform, Vector3};
 use openfnv_world::World;
 
 use super::error::ScriptError;
+use crate::vm::locals::Locals;
 
 /// Script-level form ID that names the player reference in compiled data.
 pub(super) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
@@ -57,6 +58,9 @@ pub trait ScriptHost {
     /// Writes a global variable float value.
     fn set_global(&mut self, form: FormId, value: f32) -> Result<(), ScriptError>;
 
+    /// Reads a local variable from another quest script.
+    fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError>;
+
     /// Reads a reference's world position.
     fn reference_position(&self, form: FormId) -> Result<[f32; 3], ScriptError>;
 
@@ -89,6 +93,9 @@ pub(super) struct SharedState {
 
     /// Reference enabled and transform overrides keyed by form.
     pub(super) references: BTreeMap<FormId, ReferenceState>,
+
+    /// Latest quest script locals keyed by quest and script form.
+    pub(super) quest_locals: BTreeMap<FormId, Locals>,
 }
 
 /// Script-written state for one placed reference.
@@ -182,6 +189,20 @@ impl ScriptHost for HostAdapter<'_> {
         Ok(f64::from(global.value))
     }
 
+    fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError> {
+        if !matches!(kind, b'f' | b'l' | b's') {
+            return Err(ScriptError::BadExpression);
+        }
+
+        let locals = self
+            .shared
+            .quest_locals
+            .get(&form)
+            .ok_or(ScriptError::MissingReference)?;
+
+        Ok(locals.get(u32::from(id)))
+    }
+
     fn set_global(&mut self, form: FormId, value: f32) -> Result<(), ScriptError> {
         let exists = self
             .world
@@ -204,8 +225,11 @@ impl ScriptHost for HostAdapter<'_> {
             .ok_or(ScriptError::MissingReference)
     }
 
-    // TODO(#371): confirm the player GetAngle X sign and rotation mapping
-    // against the retail oracle.
+    /// Reads stored reference rotation angles in degrees.
+    ///
+    /// The original returns the stored reference angles converted from radians
+    /// to degrees. The player record uses the same pitch-down, yaw-clockwise
+    /// convention that the session's inverse rotation mapping restores.
     fn reference_angles(&self, form: FormId) -> Result<[f64; 3], ScriptError> {
         let transform = self
             .effective_transform(form)

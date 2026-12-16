@@ -8,6 +8,7 @@ use super::bytecode::{
     FUNCTION_GET_DISABLED, FUNCTION_GET_POS, FUNCTION_GET_SECONDS_PASSED, FUNCTION_IS_IN_INTERIOR,
     FUNCTION_IS_RAINING, FUNCTION_MOVE_TO,
 };
+use super::double_to_int;
 use super::locals::Locals;
 use super::reference;
 use crate::ScriptHost;
@@ -96,9 +97,10 @@ fn axis_value(axis: u8, values: [f64; 3]) -> f64 {
 
 /// Executes `Enable` or `Disable` and discards the fade argument.
 ///
-/// TODO(#371): fade delays are ignored and enable/disable apply immediately
-/// rather than through the retail post-frame deferred reference-action list;
-/// verify ordering with scripts that read the state before the frame ends.
+/// The shared enabled override is visible to `GetDisabled` in the same run,
+/// matching the pending-state view of the original's post-frame action queue.
+/// The fade argument does not delay visibility in this runtime yet.
+// TODO(#371): implement faded enable/disable timing once fade nodes exist.
 fn set_enabled(
     owner: Option<FormId>,
     enabled: bool,
@@ -121,8 +123,10 @@ fn get_disabled(owner: FormId, host: &mut dyn ScriptHost) -> Result<f64, ScriptE
 
 /// Executes `MoveTo` with an optional X, Y, Z offset.
 ///
-/// TODO(#371): MoveTo applies immediately; retail queues it through its task
-/// queue when the debug move setting is above one. Verify deferred ordering.
+/// The original's debug move setting defaults to one, which takes the
+/// immediate move path; only higher settings queue the move through the task
+/// queue.
+// TODO(#371): queue moves when the debug move setting above one is exposed.
 fn move_to(
     owner: FormId,
     params: &[u8],
@@ -178,7 +182,7 @@ fn parse_optional_int(
     let value = parse_number_operand(&mut cursor, script, locals, host)?;
 
     if cursor.is_empty() {
-        Ok(value as i32)
+        Ok(double_to_int(value))
     } else {
         Err(ScriptError::BadArguments)
     }

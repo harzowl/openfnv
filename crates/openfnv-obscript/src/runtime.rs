@@ -9,14 +9,8 @@ use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
-/// Public default for quest scripts without their own `DATA` delay.
-///
-/// The original reads `fQuestScriptDelayTime` from its INI settings; OpenFNV
-/// does not model that setting yet, so the documented five-second default is
-/// used.
-// TODO(#371): read the documented quest script delay setting once the
-// session settings surface includes it.
-const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
+/// Original default for `fQuestScriptDelayTime`, in seconds.
+pub const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
 
 /// One enabled quest script instance and its delay timer.
 struct QuestScript {
@@ -41,6 +35,12 @@ struct QuestScript {
     /// Fallback delay for a quest without `DATA` override.
     default_delay: f32,
 
+    /// Startup stagger fraction derived from the quest initialization counter.
+    init_factor: f32,
+
+    /// Whether this instance has entered its delay schedule.
+    started: bool,
+
     /// Set after an error so the script is not run again.
     failed: bool,
 }
@@ -59,6 +59,7 @@ impl ScriptRuntime {
     pub fn new(world: &World) -> Self {
         let mut quests = Vec::new();
         let mut skipped = 0usize;
+        let mut init_counter = 0u32;
 
         for (quest_form, quest) in world.quests() {
             if !quest.is_start_game_enabled() {
@@ -78,6 +79,9 @@ impl ScriptRuntime {
             // TODO(#371): run only quest scripts whose commands are
             // implemented; expand the command table and remove this gate as
             // general script coverage lands.
+            let slot = init_counter;
+            init_counter = init_counter.wrapping_add(1);
+
             if !bytecode::script_supported(script) || !references_supported(world, script) {
                 skipped += 1;
                 continue;
@@ -88,10 +92,12 @@ impl ScriptRuntime {
             };
             let own_delay = quest.script_delay.max(0.0);
             let default_delay = DEFAULT_QUEST_SCRIPT_DELAY;
-
-            // TODO(#371): reproduce the retail initialization stagger for
-            // quest scripts without their own DATA delay.
-            let delay = if own_delay > 0.0 { 0.0 } else { default_delay };
+            let init_factor = stagger_factor(slot);
+            let delay = if own_delay > 0.0 {
+                0.0
+            } else {
+                default_delay * init_factor
+            };
 
             quests.push(QuestScript {
                 quest: quest_id,
@@ -101,6 +107,8 @@ impl ScriptRuntime {
                 buffer: 0.0,
                 own_delay,
                 default_delay,
+                init_factor,
+                started: false,
                 failed: false,
             });
         }
@@ -109,10 +117,52 @@ impl ScriptRuntime {
             tracing::debug!(skipped, "quest scripts with unimplemented commands");
         }
 
-        Self {
-            quests,
-            shared: SharedState::default(),
+        let mut shared = SharedState::default();
+
+        for quest in &quests {
+            shared
+                .quest_locals
+                .insert(quest.quest, quest.locals.clone());
+            shared
+                .quest_locals
+                .insert(quest.script, quest.locals.clone());
         }
+
+        Self { quests, shared }
+    }
+
+    /// Updates the default quest script delay used for stagger and reloads.
+    ///
+    /// Before an instance first runs, its initial stagger delay follows the
+    /// new default; after that only reloads use it.
+    pub fn set_default_delay(&mut self, seconds: f32) {
+        let delay = if seconds.is_finite() && seconds >= 0.0 {
+            seconds
+        } else {
+            0.0
+        };
+
+        for quest in &mut self.quests {
+            quest.default_delay = delay;
+
+            if !quest.started && quest.own_delay == 0.0 {
+                quest.delay = delay * quest.init_factor;
+            }
+        }
+    }
+
+    /// Returns the configured default quest script delay for tests.
+    #[cfg(test)]
+    pub(crate) fn default_delay(&self) -> f32 {
+        self.quests
+            .first()
+            .map_or(DEFAULT_QUEST_SCRIPT_DELAY, |quest| quest.default_delay)
+    }
+
+    /// Returns the current quest script delays for tests.
+    #[cfg(test)]
+    pub(crate) fn quest_delays(&self) -> Vec<f32> {
+        self.quests.iter().map(|quest| quest.delay).collect()
     }
 
     /// Runs due quest scripts for one frame in quest-list order.
@@ -128,6 +178,8 @@ impl ScriptRuntime {
             let Some(script) = script_of(world, quest.script) else {
                 continue;
             };
+
+            quest.started = true;
 
             if !delay_elapsed(quest, elapsed) {
                 continue;
@@ -145,7 +197,16 @@ impl ScriptRuntime {
                 seconds_passed: seconds,
             };
 
-            match vm::run_script(script, &mut quest.locals, &mut host) {
+            let result = vm::run_script(script, &mut quest.locals, &mut host);
+
+            shared
+                .quest_locals
+                .insert(quest.quest, quest.locals.clone());
+            shared
+                .quest_locals
+                .insert(quest.script, quest.locals.clone());
+
+            match result {
                 Ok(()) => reload_delay(quest),
                 Err(error) => {
                     tracing::warn!(
@@ -158,6 +219,12 @@ impl ScriptRuntime {
                 }
             }
         }
+    }
+
+    /// Returns a shared global override for tests.
+    #[cfg(test)]
+    pub(crate) fn global_override(&self, form: FormId) -> Option<f32> {
+        self.shared.globals.get(&form).copied()
     }
 
     /// Returns how many quest script instances passed the support screen.
@@ -250,14 +317,33 @@ fn delay_elapsed(quest: &mut QuestScript, elapsed: f32) -> bool {
     quest.delay <= 0.0
 }
 
+/// Returns the retail startup stagger fraction for one initialization slot.
+fn stagger_factor(counter: u32) -> f32 {
+    if counter.is_multiple_of(256) {
+        return 1.0;
+    }
+
+    let bits = counter & 0xff;
+
+    (0..8u32)
+        .filter(|bit| bits & (1 << bit) != 0)
+        .map(|bit| 1.0 / f64::from(1u32 << (bit + 1)) as f32)
+        .sum()
+}
+
 /// Reloads the delay and clears the seconds buffer after a clean run.
 fn reload_delay(quest: &mut QuestScript) {
-    let reload = if quest.own_delay > 0.0 {
-        quest.own_delay
-    } else {
-        quest.default_delay
-    };
+    if quest.default_delay > 0.0 {
+        let reload = if quest.own_delay > 0.0 {
+            quest.own_delay
+        } else {
+            quest.default_delay
+        };
 
-    quest.delay += reload;
+        quest.delay += reload;
+    } else {
+        quest.delay = 0.0;
+    }
+
     quest.buffer = 0.0;
 }

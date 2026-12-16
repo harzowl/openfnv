@@ -132,18 +132,31 @@ fn execute_set(
         let expression = expression_bytes(&mut cursor)?;
         let value = expression::evaluate(script, locals, host, expression)?;
 
-        // TODO(#371): capture the cast edge cases for out-of-range doubles
-        // before relying on integer script variables for gameplay values.
         let stored = if kind == b'f' {
             value.to_f64()
         } else {
-            f64::from(value.to_f64() as i32)
+            f64::from(double_to_int(value.to_f64()))
         };
         locals.set(u32::from(id), stored);
 
         Ok(())
     } else {
         Err(ScriptError::UnsupportedOperand)
+    }
+}
+
+/// Truncates a double to a 32-bit integer like the original x86 cast.
+///
+/// NaN and values whose truncation lies outside the signed 32-bit range yield
+/// the x86 indefinite integer value.
+pub(crate) fn double_to_int(value: f64) -> i32 {
+    const MIN_VALID_EXCLUSIVE: f64 = -2_147_483_649.0;
+    const MAX_VALID_EXCLUSIVE: f64 = 2_147_483_648.0;
+
+    if !value.is_finite() || value <= MIN_VALID_EXCLUSIVE || value >= MAX_VALID_EXCLUSIVE {
+        i32::MIN
+    } else {
+        value as i32
     }
 }
 
