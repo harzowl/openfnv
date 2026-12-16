@@ -13,6 +13,7 @@ mod activation;
 mod physics;
 mod save;
 mod terrain;
+mod water;
 mod weather;
 
 pub use terrain::add_window_terrain;
