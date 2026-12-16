@@ -195,6 +195,16 @@ fn build_physics(
             ColliderShape::Trimesh { vertices, indices } => {
                 let _ = physics.add_owned_static_trimesh(collider.owner, &vertices, &indices);
             }
+            ColliderShape::Sphere { center, radius } => {
+                let _ = physics.add_owned_static_sphere(collider.owner, center, radius);
+            }
+            ColliderShape::Capsule {
+                first,
+                second,
+                radius,
+            } => {
+                let _ = physics.add_owned_static_capsule(collider.owner, first, second, radius);
+            }
         }
     }
 

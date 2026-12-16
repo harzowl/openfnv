@@ -86,6 +86,7 @@ fn collider_vertices(collider: &crate::StaticCollider) -> &[[f32; 3]] {
     match &collider.shape {
         crate::ColliderShape::Hull { vertices }
         | crate::ColliderShape::Trimesh { vertices, .. } => vertices,
+        _ => &[],
     }
 }
 

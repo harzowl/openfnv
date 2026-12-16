@@ -3,7 +3,6 @@
 use openfnv_assets::AssetSource;
 use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
 
-use crate::math::{cross, normalize};
 use crate::transform::multiply;
 
 /// Game units per Havok unit for collision dimensions and local offsets.
@@ -25,6 +24,27 @@ pub(crate) enum LocalShape {
         /// Triangle indices into `vertices`.
         indices: Vec<[u32; 3]>,
     },
+
+    /// An analytic sphere in NIF space.
+    Sphere {
+        /// Sphere centre in NIF space.
+        center: [f32; 3],
+
+        /// Sphere radius in game units after Havok scaling.
+        radius: f32,
+    },
+
+    /// An analytic capsule segment in NIF space.
+    Capsule {
+        /// First segment endpoint in NIF space.
+        first: [f32; 3],
+
+        /// Second segment endpoint in NIF space.
+        second: [f32; 3],
+
+        /// Capsule radius in game units after Havok scaling.
+        radius: f32,
+    },
 }
 
 /// Local body transform and shape, cached per model.
@@ -40,12 +60,8 @@ pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) 
 
 /// Loads the collision shapes of one model in NIF space.
 ///
-/// Boxes, spheres and capsules become sampled convex hulls.
-///
-/// Assumption to compare with retail: sampled hulls approximate analytic
-/// sphere and capsule primitives; check resting and sliding contact behavior
-/// against the retail physics path.
-// TODO(#366): compare sampled hull contact behavior against retail.
+/// Boxes become convex hulls; spheres and capsules keep their analytic
+/// primitives their Havok shapes represent.
 pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
@@ -68,15 +84,18 @@ pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalC
                     CollisionShape::Cuboid { half_extents } => LocalShape::Hull {
                         vertices: scale(box_hull(half_extents)),
                     },
-                    CollisionShape::Sphere { radius } => LocalShape::Hull {
-                        vertices: scale(sphere_hull(radius)),
+                    CollisionShape::Sphere { radius } => LocalShape::Sphere {
+                        center: [0.0; 3],
+                        radius: radius * HAVOK_SCALE,
                     },
                     CollisionShape::Capsule {
                         first,
                         second,
                         radius,
-                    } => LocalShape::Hull {
-                        vertices: scale(capsule_hull(first, second, radius)),
+                    } => LocalShape::Capsule {
+                        first: scale_vertex(first),
+                        second: scale_vertex(second),
+                        radius: radius * HAVOK_SCALE,
                     },
                 };
 
@@ -91,18 +110,18 @@ pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalC
     )
 }
 
+/// Scales one Havok-space point to game units.
+fn scale_vertex(vertex: [f32; 3]) -> [f32; 3] {
+    [
+        vertex[0] * HAVOK_SCALE,
+        vertex[1] * HAVOK_SCALE,
+        vertex[2] * HAVOK_SCALE,
+    ]
+}
+
 /// Scales Havok vertices to game units.
 fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
-    vertices
-        .into_iter()
-        .map(|vertex| {
-            [
-                vertex[0] * HAVOK_SCALE,
-                vertex[1] * HAVOK_SCALE,
-                vertex[2] * HAVOK_SCALE,
-            ]
-        })
-        .collect()
+    vertices.into_iter().map(scale_vertex).collect()
 }
 
 /// Builds a body-local matrix from a quaternion and a translation in Havok units.
@@ -153,72 +172,6 @@ fn box_hull(half_extents: [f32; 3]) -> Vec<[f32; 3]> {
             }
         }
     }
-
-    vertices
-}
-
-/// Builds a sphere approximation from six axis points and eight diagonal points.
-fn sphere_hull(radius: f32) -> Vec<[f32; 3]> {
-    let diagonal = radius / 3.0f32.sqrt();
-    let mut vertices = vec![
-        [radius, 0.0, 0.0],
-        [-radius, 0.0, 0.0],
-        [0.0, radius, 0.0],
-        [0.0, -radius, 0.0],
-        [0.0, 0.0, radius],
-        [0.0, 0.0, -radius],
-    ];
-
-    for sx in [-1.0, 1.0] {
-        for sy in [-1.0, 1.0] {
-            for sz in [-1.0, 1.0] {
-                vertices.push([diagonal * sx, diagonal * sy, diagonal * sz]);
-            }
-        }
-    }
-
-    vertices
-}
-
-/// Builds a capsule approximation with a ring at each endpoint and an apex beyond each.
-fn capsule_hull(first: [f32; 3], second: [f32; 3], radius: f32) -> Vec<[f32; 3]> {
-    let axis = normalize([
-        second[0] - first[0],
-        second[1] - first[1],
-        second[2] - first[2],
-    ]);
-    let helper = if axis[2].abs() < 0.9 {
-        [0.0, 0.0, 1.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    let right = normalize(cross(axis, helper));
-    let up = cross(axis, right);
-    let mut vertices = Vec::with_capacity(18);
-
-    for endpoint in [first, second] {
-        for step in 0..8 {
-            let angle = step as f32 * std::f32::consts::TAU / 8.0;
-            let (sine, cosine) = angle.sin_cos();
-
-            vertices.push([
-                endpoint[0] + (right[0] * cosine + up[0] * sine) * radius,
-                endpoint[1] + (right[1] * cosine + up[1] * sine) * radius,
-                endpoint[2] + (right[2] * cosine + up[2] * sine) * radius,
-            ]);
-        }
-    }
-
-    vertices.push([
-        first[0] - axis[0] * radius,
-        first[1] - axis[1] * radius,
-        first[2] - axis[2] * radius,
-    ]);
-    vertices.push([
-        second[0] + axis[0] * radius,
-        second[1] + axis[1] * radius,
-        second[2] + axis[2] * radius,
-    ]);
 
     vertices
 }
