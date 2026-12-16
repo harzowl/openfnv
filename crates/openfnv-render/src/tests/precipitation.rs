@@ -8,8 +8,8 @@ use openfnv_formats_nif::{
     PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
 };
 
-use crate::precipitation_geometry::{PrecipitationGeometry, build_geometry};
-use crate::precipitation_root::geometry_mesh;
+use crate::precipitation::geometry::{PrecipitationGeometry, build_geometry};
+use crate::precipitation::root::geometry_mesh;
 use crate::sky::SkyLook;
 
 fn approx(actual: f32, expected: f32) {

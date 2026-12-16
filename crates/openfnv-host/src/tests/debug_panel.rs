@@ -41,7 +41,7 @@ fn assert_panel_texts(app: &mut App, labels: &[&str]) {
 fn graphics_page_spawns_linked_in_game_controls() {
     let mut app = linked_app();
 
-    assert_component_count::<crate::debug_panel::TabButton>(&mut app, 3);
+    assert_component_count::<crate::debug::panel::TabButton>(&mut app, 3);
     assert_panel_texts(
         &mut app,
         &[
@@ -60,11 +60,11 @@ fn graphics_page_spawns_linked_in_game_controls() {
             "Cycle Test Precipitation",
         ],
     );
-    assert_component_count::<crate::debug_panel::in_game::InGameToggleTrack>(&mut app, 5);
-    assert_component_count::<crate::debug_panel::in_game::slider::InGameSliderTrack>(&mut app, 2);
-    assert_component_count::<crate::debug_panel::in_game::slider::InGameResetButton>(&mut app, 2);
-    assert_component_count::<crate::debug_panel::in_game::cycle::WeatherCycleButton>(&mut app, 1);
-    assert_component_count::<crate::debug_panel::in_game::cycle::PrecipitationTestButton>(
+    assert_component_count::<crate::debug::panel::in_game::InGameToggleTrack>(&mut app, 5);
+    assert_component_count::<crate::debug::panel::in_game::slider::InGameSliderTrack>(&mut app, 2);
+    assert_component_count::<crate::debug::panel::in_game::slider::InGameResetButton>(&mut app, 2);
+    assert_component_count::<crate::debug::panel::in_game::cycle::WeatherCycleButton>(&mut app, 1);
+    assert_component_count::<crate::debug::panel::in_game::cycle::PrecipitationTestButton>(
         &mut app, 1,
     );
 }
@@ -102,7 +102,7 @@ fn graphics_toggles_follow_their_live_settings() {
     let switch_state = |app: &mut App| {
         let track = app
             .world_mut()
-            .query::<(&crate::debug_panel::in_game::InGameToggleTrack, &Node)>()
+            .query::<(&crate::debug::panel::in_game::InGameToggleTrack, &Node)>()
             .iter(app.world())
             .find(|(track, _)| {
                 track.setting
@@ -116,7 +116,7 @@ fn graphics_toggles_follow_their_live_settings() {
         let knob = app
             .world_mut()
             .query::<(
-                &crate::debug_panel::in_game::InGameToggleKnob,
+                &crate::debug::panel::in_game::InGameToggleKnob,
                 &BackgroundColor,
             )>()
             .iter(app.world())
@@ -135,7 +135,7 @@ fn graphics_toggles_follow_their_live_settings() {
 
     let (track, knob) = switch_state(&mut app);
     assert_eq!(track, JustifyContent::FlexEnd);
-    assert_eq!(knob, crate::debug_panel::ACTIVE_BACKGROUND);
+    assert_eq!(knob, crate::debug::panel::ACTIVE_BACKGROUND);
 
     app.world_mut()
         .resource_mut::<openfnv_render::RenderSettings>()
@@ -148,7 +148,7 @@ fn graphics_toggles_follow_their_live_settings() {
 
     let (track, knob) = switch_state(&mut app);
     assert_eq!(track, JustifyContent::FlexStart);
-    assert_ne!(knob, crate::debug_panel::ACTIVE_BACKGROUND);
+    assert_ne!(knob, crate::debug::panel::ACTIVE_BACKGROUND);
 }
 
 #[test]
@@ -156,7 +156,10 @@ fn conflicting_toggles_dim_the_disabled_control() {
     let mut app = linked_app();
     let label_opacity = |app: &mut App, field: &str| -> f32 {
         app.world_mut()
-            .query::<(&crate::debug_panel::in_game::InGameControlLabel, &TextColor)>()
+            .query::<(
+                &crate::debug::panel::in_game::InGameControlLabel,
+                &TextColor,
+            )>()
             .iter(app.world())
             .find(|(label, _)| label.setting.section == "graphics" && label.setting.field == field)
             .map(|(_, color)| color.0.alpha())

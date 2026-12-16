@@ -1,0 +1,79 @@
+use super::*;
+use crate::tests::list::weather_list;
+
+#[test]
+fn decodes_a_region_polygon() {
+    let mut points = Vec::new();
+
+    for (x, y) in [(0.0f32, 0.0f32), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)] {
+        points.extend_from_slice(&x.to_le_bytes());
+        points.extend_from_slice(&y.to_le_bytes());
+    }
+
+    let region = Region::decode([
+        (Signature::new(*b"EDID"), b"TestRegion\0".as_slice()),
+        (Signature::new(*b"WNAM"), 0x800u32.to_le_bytes().as_slice()),
+        (Signature::new(*b"RPLI"), 4u32.to_le_bytes().as_slice()),
+        (Signature::new(*b"RPLD"), points.as_slice()),
+    ])
+    .expect("region");
+
+    assert_eq!(region.editor_id.as_deref(), Some("TestRegion"));
+    assert_eq!(region.worldspace, Some(FormId::from_raw(0x800)));
+    assert_eq!(region.shapes.len(), 1);
+    assert_eq!(region.shapes[0].edge_falloff, 4);
+    assert!((region.weight(RegionPoint { x: 5.0, y: 5.0 }) - 1.0).abs() < 1e-3);
+    assert_eq!(region.weight(RegionPoint { x: 20.0, y: 5.0 }), 0.0);
+}
+
+#[test]
+fn decodes_region_weather_data() {
+    let mut data_entry = 3u32.to_le_bytes().to_vec();
+    data_entry.extend_from_slice(&[0, 100, 0, 0]);
+
+    let mut weather = Vec::new();
+    weather.extend_from_slice(&0x800u32.to_le_bytes());
+    weather.extend_from_slice(&100u32.to_le_bytes());
+    weather.extend_from_slice(&0x801u32.to_le_bytes());
+
+    let region = Region::decode([
+        (Signature::new(*b"EDID"), b"WeatherRegion\0".as_slice()),
+        (Signature::new(*b"RDAT"), &data_entry),
+        (Signature::new(*b"RDWT"), &weather),
+    ])
+    .expect("region");
+
+    assert_eq!(
+        region.weathers,
+        [ClimateWeather {
+            weather: FormId::from_raw(0x800),
+            chance: 100,
+            global: Some(FormId::from_raw(0x801)),
+        }]
+    );
+    assert!(!region.weather_override);
+    assert_eq!(region.weather_priority, 100);
+}
+
+#[test]
+fn region_weather_list_replaces_and_sorts() {
+    let mut data_entry = 3u32.to_le_bytes().to_vec();
+    data_entry.extend_from_slice(&[0, 100, 0, 0]);
+
+    let first = weather_list(&[(0x810, 10), (0x811, 80)]);
+    let second = weather_list(&[(0x812, 5)]);
+    let decode = |lists: &[&[u8]]| {
+        let mut fields = vec![(Signature::new(*b"RDAT"), data_entry.as_slice())];
+        fields.extend(lists.iter().map(|list| (Signature::new(*b"RDWT"), *list)));
+
+        let region = Region::decode(fields).expect("region");
+        region
+            .weathers
+            .iter()
+            .map(|entry| entry.weather.raw())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(decode(&[first.as_slice(), &[], second.as_slice()]), [0x812]);
+    assert_eq!(decode(&[first.as_slice()]), [0x811, 0x810]);
+}

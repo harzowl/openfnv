@@ -7,7 +7,6 @@
 //! world crates stay independent of each other where possible.
 
 mod error;
-mod group;
 mod loader;
 
 #[cfg(test)]

@@ -8,11 +8,10 @@
 
 mod dds;
 mod error;
-mod format;
 
 #[cfg(test)]
 mod tests;
 
+pub use dds::format::PixelFormat;
 pub use dds::{Dds, MipLevel};
 pub use error::{DdsError, Result};
-pub use format::PixelFormat;

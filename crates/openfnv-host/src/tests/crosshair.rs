@@ -7,7 +7,7 @@ use openfnv_world::World;
 
 use super::{advance, app, flat_cell};
 use crate::SessionHost;
-use crate::crosshair::{CrosshairOutline, CrosshairText};
+use crate::ui::crosshair::{CrosshairOutline, CrosshairText};
 
 fn add_door(world: &mut World, cell_id: FormId) -> FormId {
     let cell = world.cell_by_id(cell_id).expect("cell");

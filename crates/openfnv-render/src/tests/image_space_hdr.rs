@@ -1,6 +1,6 @@
 //! HDR exposure bound tests.
 
-use crate::image_space_bloom::hdr_exposure;
+use crate::image_space::bloom::hdr_exposure;
 
 #[test]
 fn hdr_exposure_brightens_dark_views_and_darkens_bright_views() {

@@ -1,0 +1,201 @@
+//! Shader, texture-set and material properties.
+
+pub(crate) mod properties;
+pub(crate) mod sky;
+pub(crate) mod texturing;
+
+use crate::prelude::*;
+
+/// Fields decoded from a `BSShaderPPLightingProperty` block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shader {
+    /// Property flags that precede the shader fields.
+    pub property_flags: u16,
+
+    /// Raw shader-type code; only known codes are mapped to a renderer shader
+    /// model.
+    pub shader_type: u32,
+
+    /// First shader flag word.
+    pub shader_flags: u32,
+
+    /// Second shader flag word.
+    pub shader_flags2: u32,
+
+    /// Scale applied to environment-map coordinates.
+    pub environment_scale: f32,
+
+    /// NIF clamp-mode code; not yet mapped to a renderer sampler mode.
+    pub clamp_mode: u32,
+
+    /// Texture-set block reference.
+    pub texture_set: Option<u32>,
+
+    /// Strength passed to the refraction shader; units are not verified here.
+    // TODO(#366): verify the refraction strength units against retail.
+    pub refraction_strength: f32,
+
+    /// Frame period for refraction animation; units are not verified here.
+    // TODO(#366): verify the refraction animation period units against retail.
+    pub refraction_fire_period: i32,
+
+    /// Maximum parallax passes requested by the shader.
+    pub parallax_max_passes: f32,
+
+    /// Depth scale applied to parallax offset.
+    pub parallax_scale: f32,
+}
+
+/// Fields decoded from a `NiMaterialProperty` block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialProperty {
+    /// Specular colour from `NiMaterialProperty`; three floats, not packed
+    /// bytes.
+    pub specular: [f32; 3],
+
+    /// Emissive colour from `NiMaterialProperty`; three floats.
+    pub emissive: [f32; 3],
+
+    /// Specular exponent from `NiMaterialProperty`.
+    pub glossiness: f32,
+
+    /// Opacity from `NiMaterialProperty`, before the shader alpha test.
+    pub alpha: f32,
+
+    /// Multiplier applied to the emissive colour.
+    pub emissive_multiplier: f32,
+}
+
+/// Texture paths decoded from a `BSShaderTextureSet` block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureSet {
+    /// Texture paths in slot order.
+    pub paths: Vec<String>,
+}
+
+/// Shader fields shared by Bethesda shader-property blocks.
+pub(crate) struct ShaderHeader {
+    /// Property flags that precede the shader fields.
+    pub(crate) property_flags: u16,
+
+    /// Raw shader-type code.
+    pub(crate) shader_type: u32,
+
+    /// First shader flag word.
+    pub(crate) shader_flags: u32,
+
+    /// Second shader flag word.
+    pub(crate) shader_flags2: u32,
+
+    /// Scale applied to environment-map coordinates.
+    pub(crate) environment_scale: f32,
+}
+
+/// Opens a shader block of the expected type and reads its shared header.
+pub(crate) fn read_shader_block<'a>(
+    nif: &'a Nif,
+    block: Block,
+    expected: &str,
+) -> Result<Option<(Cursor<'a>, ShaderHeader)>> {
+    if nif.block_type(block) != Some(expected) {
+        return Ok(None);
+    }
+
+    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let header = read_shader_header(&mut cursor, nif)?;
+
+    Ok(Some((cursor, header)))
+}
+
+/// Reads the object prefix and the shader fields common to NIF shader blocks.
+pub(crate) fn read_shader_header(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<ShaderHeader> {
+    read_object_net(cursor, nif)?;
+
+    let property_flags = cursor.u16()?;
+    let shader_type = cursor.u32()?;
+    let shader_flags = cursor.u32()?;
+    let shader_flags2 = cursor.u32()?;
+    let environment_scale = cursor.f32()?;
+
+    Ok(ShaderHeader {
+        property_flags,
+        shader_type,
+        shader_flags,
+        shader_flags2,
+        environment_scale,
+    })
+}
+
+impl Nif {
+    /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
+    pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
+        let Some((mut cursor, header)) =
+            read_shader_block(self, block, "BSShaderPPLightingProperty")?
+        else {
+            return Ok(None);
+        };
+
+        let clamp_mode = cursor.u32()?;
+        let texture_set = optional_ref(&mut cursor, self)?;
+        let refraction_strength = cursor.f32()?;
+        let refraction_fire_period = cursor.u32()? as i32;
+        let parallax_max_passes = cursor.f32()?;
+        let parallax_scale = cursor.f32()?;
+
+        Ok(Some(Shader {
+            property_flags: header.property_flags,
+            shader_type: header.shader_type,
+            shader_flags: header.shader_flags,
+            shader_flags2: header.shader_flags2,
+            environment_scale: header.environment_scale,
+            clamp_mode,
+            texture_set,
+            refraction_strength,
+            refraction_fire_period,
+            parallax_max_passes,
+            parallax_scale,
+        }))
+    }
+
+    /// Parses a `NiMaterialProperty`; returns `None` for another block type.
+    pub fn parse_material_property(&self, block: Block) -> Result<Option<MaterialProperty>> {
+        if self.block_type(block) != Some("NiMaterialProperty") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        read_object_net(&mut cursor, self)?;
+
+        let specular = read_vector(&mut cursor)?;
+        let emissive = read_vector(&mut cursor)?;
+        let glossiness = cursor.f32()?;
+        let alpha = cursor.f32()?;
+        let emissive_multiplier = cursor.f32()?;
+
+        Ok(Some(MaterialProperty {
+            specular,
+            emissive,
+            glossiness,
+            alpha,
+            emissive_multiplier,
+        }))
+    }
+
+    /// Parses a `BSShaderTextureSet`; returns `None` for another block type.
+    pub fn parse_texture_set(&self, block: Block) -> Result<Option<TextureSet>> {
+        if self.block_type(block) != Some("BSShaderTextureSet") {
+            return Ok(None);
+        }
+
+        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let count = cursor.u32()?;
+        let mut paths = Vec::with_capacity(count as usize);
+
+        for _ in 0..count {
+            let (raw, offset) = cursor.string_u32()?;
+            paths.push(decode_text(raw, offset)?);
+        }
+
+        Ok(Some(TextureSet { paths }))
+    }
+}

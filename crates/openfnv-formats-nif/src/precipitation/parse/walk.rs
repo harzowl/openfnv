@@ -78,7 +78,7 @@ impl Graph {
 
         if is_node_type(type_name) {
             self.visit_node(nif, index, block, type_name, state)
-        } else if crate::shape::is_shape(type_name) {
+        } else if crate::scene::shape::is_shape(type_name) {
             self.visit_shape(nif, index, block, state)
         } else if is_particle_system(type_name) {
             self.visit_system(nif, index, block, state)

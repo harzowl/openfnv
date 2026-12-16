@@ -1,0 +1,28 @@
+use super::*;
+
+#[test]
+fn stars_fade_in_after_sunset_midpoint_and_out_before_sunrise_midpoint() {
+    let timing = Timing::from_climate(&Climate::default());
+
+    assert_eq!(fade_alpha(12.0, timing, 0.5), 0.0);
+    assert_eq!(fade_alpha(18.0, timing, 0.5), 0.0);
+    assert_eq!(fade_alpha(19.25, timing, 0.5), 0.0);
+    assert!((fade_alpha(19.875, timing, 0.5) - 0.5).abs() < 1e-6);
+    assert_eq!(fade_alpha(21.0, timing, 0.5), 1.0);
+    assert_eq!(fade_alpha(3.0, timing, 0.5), 1.0);
+    assert!((fade_alpha(6.125, timing, 0.5) - 0.5).abs() < 1e-6);
+    assert_eq!(fade_alpha(6.75, timing, 0.5), 0.0);
+    assert_eq!(fade_alpha(7.0, timing, 0.5), 0.0);
+}
+
+#[test]
+fn stars_rotation_uses_configured_axis_and_period() {
+    let world = World::new();
+    let (axis, angle) = rotation(&world, 0.0, 2);
+
+    assert_eq!(axis, [0.0, 0.0, 1.0]);
+    assert!((angle - std::f32::consts::PI).abs() < 1e-6);
+
+    let (_, angle) = rotation(&world, 12.0, 2);
+    assert!((angle - TAU * 2.5 / 4.0).abs() < 1e-6);
+}

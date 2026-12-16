@@ -1,0 +1,207 @@
+//! Render-pass execution for the bloom chain and final image-space combine.
+
+use bevy::prelude::*;
+use bevy::render::extract_component::{ComponentUniforms, DynamicUniformIndex};
+use bevy::render::render_resource::{
+    BindGroupEntries, BindGroupLayout, BindingResource, Operations, PipelineCache,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, Sampler, TextureView,
+};
+use bevy::render::renderer::{RenderContext, ViewQuery};
+use bevy::render::view::ViewTarget;
+
+use crate::image_space::bloom::{BLOOM_LEVELS, ImageSpaceAverages, ImageSpaceTargets};
+use crate::image_space::post::{ImageSpacePipeline, ImageSpacePipelines, ImageSpaceUniform};
+
+/// Bindings and dynamic uniform offset shared by every post-process pass.
+struct PassBindings<'a> {
+    /// Layout of the source, sampler, uniform and extra texture bindings.
+    layout: &'a BindGroupLayout,
+
+    /// Linear sampler used by bloom and scene sampling.
+    sampler: &'a Sampler,
+
+    /// Dynamic uniform buffer binding for the grade values.
+    uniform: BindingResource<'a>,
+
+    /// Dynamic offset of this view's uniform entry.
+    offset: u32,
+}
+
+/// Resolved render pipelines for the passes ready to run this frame.
+struct ResolvedPipelines<'a> {
+    /// First scene downsample.
+    downsample_scene: &'a RenderPipeline,
+
+    /// Stored-value downsampling.
+    downsample: &'a RenderPipeline,
+
+    /// Average luminance adaptation.
+    average: &'a RenderPipeline,
+
+    /// Bright-pass vertical blur.
+    bright_blur: &'a RenderPipeline,
+
+    /// Bright-pass horizontal blur.
+    blur: &'a RenderPipeline,
+
+    /// Final combine and cinema grade.
+    final_pass: &'a RenderPipeline,
+}
+
+impl<'a> ResolvedPipelines<'a> {
+    /// Resolves every pipeline or returns `None` until all are ready.
+    fn resolve(cache: &'a PipelineCache, ids: &ImageSpacePipelines) -> Option<Self> {
+        Some(Self {
+            downsample_scene: cache.get_render_pipeline(ids.downsample_scene)?,
+            downsample: cache.get_render_pipeline(ids.downsample)?,
+            average: cache.get_render_pipeline(ids.average)?,
+            bright_blur: cache.get_render_pipeline(ids.bright_blur)?,
+            blur: cache.get_render_pipeline(ids.blur)?,
+            final_pass: cache.get_render_pipeline(ids.final_pass)?,
+        })
+    }
+}
+
+/// Runs the bloom chain and final grade after the main 3D pass.
+pub(crate) fn image_space_pass(
+    view: ViewQuery<(
+        Entity,
+        &ViewTarget,
+        &DynamicUniformIndex<ImageSpaceUniform>,
+        &ImageSpacePipelines,
+        &ImageSpaceTargets,
+    )>,
+    pipeline: Res<ImageSpacePipeline>,
+    pipeline_cache: Res<PipelineCache>,
+    settings_uniforms: Res<ComponentUniforms<ImageSpaceUniform>>,
+    averages: Res<ImageSpaceAverages>,
+    mut ctx: RenderContext,
+) {
+    let (entity, view_target, settings_index, ids, targets) = view.into_inner();
+    let Some(pipelines) = ResolvedPipelines::resolve(&pipeline_cache, ids) else {
+        return;
+    };
+    let Some(current_average) = averages.current(entity) else {
+        return;
+    };
+    let Some(previous_average) = averages.previous(entity) else {
+        return;
+    };
+    let Some(uniform) = settings_uniforms.uniforms().binding() else {
+        return;
+    };
+    let layout = pipeline_cache.get_bind_group_layout(&pipeline.layout);
+    let bindings = PassBindings {
+        layout: &layout,
+        sampler: &pipeline.sampler,
+        uniform,
+        offset: settings_index.index(),
+    };
+    let post_process = view_target.post_process_write();
+
+    draw_bloom_chain(
+        &mut ctx,
+        &bindings,
+        &pipelines,
+        targets,
+        post_process.source,
+        current_average,
+        previous_average,
+    );
+    draw_pass(
+        &mut ctx,
+        &bindings,
+        pipelines.final_pass,
+        post_process.source,
+        &targets.horizontal.default_view,
+        post_process.destination,
+    );
+}
+
+/// Draws the downsample levels, average adaptation and two bright-pass blurs.
+fn draw_bloom_chain(
+    ctx: &mut RenderContext,
+    bindings: &PassBindings<'_>,
+    pipelines: &ResolvedPipelines<'_>,
+    targets: &ImageSpaceTargets,
+    scene: &TextureView,
+    current_average: &TextureView,
+    previous_average: &TextureView,
+) {
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.downsample_scene,
+        scene,
+        current_average,
+        &targets.levels[0].default_view,
+    );
+
+    for level in 1..BLOOM_LEVELS {
+        draw_pass(
+            ctx,
+            bindings,
+            pipelines.downsample,
+            &targets.levels[level - 1].default_view,
+            current_average,
+            &targets.levels[level].default_view,
+        );
+    }
+
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.average,
+        &targets.levels[BLOOM_LEVELS - 1].default_view,
+        previous_average,
+        current_average,
+    );
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.bright_blur,
+        &targets.levels[0].default_view,
+        current_average,
+        &targets.vertical.default_view,
+    );
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.blur,
+        &targets.vertical.default_view,
+        current_average,
+        &targets.horizontal.default_view,
+    );
+}
+
+/// Draws one full-screen post-process pass into `target`.
+fn draw_pass(
+    ctx: &mut RenderContext,
+    bindings: &PassBindings<'_>,
+    pipeline: &RenderPipeline,
+    source: &TextureView,
+    extra: &TextureView,
+    target: &TextureView,
+) {
+    let bind_group = ctx.render_device().create_bind_group(
+        "weather image-space bind group",
+        bindings.layout,
+        &BindGroupEntries::sequential((source, bindings.sampler, bindings.uniform.clone(), extra)),
+    );
+    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+        label: Some("weather image-space pass"),
+        color_attachments: &[Some(RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: None,
+            ops: Operations::default(),
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_render_pipeline(pipeline);
+    pass.set_bind_group(0, &bind_group, &[bindings.offset]);
+    pass.draw(0..3, 0..1);
+}

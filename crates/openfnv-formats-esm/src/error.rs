@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use crate::signature::Signature;
+use crate::record::signature::Signature;
 
 /// A plugin could not be read or interpreted.
 #[derive(Debug, thiserror::Error)]

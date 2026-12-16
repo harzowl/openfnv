@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 
-use crate::toast::Toasts;
+use crate::ui::toast::Toasts;
 
 /// The OpenFNV-owned data directory.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]

@@ -1,8 +1,8 @@
 //! Weather sky colour, timing and cloud layer unit tests.
 
+use crate::sky::color::{DAY, HIGH_NOON, NIGHT, SUNRISE, SUNSET, cloud_color_at, cloud_layer};
+use crate::sky::sun::Timing;
 use crate::sky::*;
-use crate::sky_color::{DAY, HIGH_NOON, NIGHT, SUNRISE, SUNSET, cloud_color_at, cloud_layer};
-use crate::sun::Timing;
 use openfnv_data::{Weather, WeatherColor};
 
 #[test]

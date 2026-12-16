@@ -1,0 +1,298 @@
+//! The DDS header parser and mip layout.
+
+pub(crate) mod format;
+
+use std::path::Path;
+
+use crate::dds::format::PixelFormat;
+use crate::error::{DdsError, Result};
+
+/// The fixed 128-byte header that precedes the mip payload.
+const HEADER_SIZE: usize = 128;
+
+/// Header size word; DDS mandates 124, which excludes the four-byte magic.
+const HEADER_SIZE_FIELD: u32 = 124;
+
+/// Four-byte file signature; a different value is rejected before any field is
+/// read.
+const MAGIC: [u8; 4] = *b"DDS ";
+
+/// Pixel-format block size word; DDS mandates 32 bytes.
+const PIXEL_FORMAT_SIZE: u32 = 32;
+
+/// BC1 code; eight bytes per 4x4 block.
+const FOURCC_DXT1: u32 = u32::from_le_bytes(*b"DXT1");
+
+/// BC2 code; sixteen bytes per 4x4 block.
+const FOURCC_DXT3: u32 = u32::from_le_bytes(*b"DXT3");
+
+/// BC3 code; sixteen bytes per 4x4 block.
+const FOURCC_DXT5: u32 = u32::from_le_bytes(*b"DXT5");
+
+/// BC4 code; single-channel, eight bytes per 4x4 block.
+const FOURCC_ATI1: u32 = u32::from_le_bytes(*b"ATI1");
+
+/// BC5 code; two-channel, sixteen bytes per 4x4 block.
+const FOURCC_ATI2: u32 = u32::from_le_bytes(*b"ATI2");
+
+/// One mip level's byte range inside the payload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MipLevel {
+    /// Level width in pixels; each level halves the previous one, stopping at
+    /// one.
+    pub width: u32,
+
+    /// Level height in pixels, clamped to at least one after halving.
+    pub height: u32,
+
+    /// Byte offset from the start of the payload returned by [`Dds::data`].
+    pub offset: usize,
+
+    /// Stored length for this level, including block padding at the edges.
+    pub size: usize,
+}
+
+/// Parsed DDS header and payload, with every mip offset precomputed.
+pub struct Dds {
+    /// Base mip width from the header.
+    width: u32,
+
+    /// Base mip height from the header.
+    height: u32,
+
+    /// Texture depth, or one for a 2D texture.
+    depth: u32,
+
+    /// Mip-level count after treating a zero header value as one.
+    mipmap_count: u32,
+
+    /// Pixel encoding recognised from the header.
+    format: PixelFormat,
+
+    /// Each level's offset and stored size inside `data`.
+    levels: Vec<MipLevel>,
+
+    /// Bytes after the header, retained in full.
+    data: Vec<u8>,
+}
+
+impl Dds {
+    /// Reads the file into memory; the parsed texture owns the bytes after the
+    /// header.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path).map_err(|source| DdsError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+
+        Self::from_bytes(bytes)
+    }
+
+    /// Splits the header from the payload and checks that the payload covers
+    /// every computed mip level.
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self> {
+        let header = Header::parse(&bytes)?;
+        let payload = bytes
+            .get(HEADER_SIZE..)
+            .ok_or(DdsError::TooShort { size: bytes.len() })?;
+        let levels = mip_levels(&header)?;
+        let expected = levels.iter().map(|level| level.size).sum::<usize>();
+
+        if payload.len() < expected {
+            return Err(DdsError::Truncated {
+                expected,
+                actual: payload.len(),
+            });
+        }
+
+        Ok(Self {
+            width: header.width,
+            height: header.height,
+            depth: header.depth,
+            mipmap_count: header.mipmap_count,
+            format: header.format,
+            levels,
+            data: payload.to_vec(),
+        })
+    }
+
+    /// Width of mip level 0; block formats round it up to whole 4x4 blocks when
+    /// sizing levels.
+    #[must_use]
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Height of mip level 0, rounded up to whole 4x4 blocks for block formats.
+    #[must_use]
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Depth of mip level 0; a zero in the header is normalised to one.
+    #[must_use]
+    pub const fn depth(&self) -> u32 {
+        self.depth
+    }
+
+    /// Number of mip levels after treating a zero header count as one.
+    #[must_use]
+    pub const fn mipmap_count(&self) -> u32 {
+        self.mipmap_count
+    }
+
+    /// Pixel encoding derived from the four-character code, or from the bit
+    /// count for uncompressed data.
+    #[must_use]
+    pub const fn format(&self) -> PixelFormat {
+        self.format
+    }
+
+    /// Mip levels in file order, base level first.
+    #[must_use]
+    pub fn levels(&self) -> &[MipLevel] {
+        &self.levels
+    }
+
+    /// Bytes after the header; trailing bytes past the declared mips are kept.
+    #[must_use]
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+}
+
+/// The parsed header fields.
+struct Header {
+    /// Width from header offset `0x10`; zero is rejected.
+    width: u32,
+
+    /// Height from header offset `0x0c`; zero is rejected.
+    height: u32,
+
+    /// Depth from header offset `0x18`; zero means a 2D texture.
+    depth: u32,
+
+    /// Mip count from header offset `0x1c`; zero is treated as one level.
+    mipmap_count: u32,
+
+    /// Encoding decoded from the pixel-format four-character code at `0x54`.
+    format: PixelFormat,
+}
+
+impl Header {
+    /// Reads the fixed fields and normalises a zero depth or mip count.
+    fn parse(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() < HEADER_SIZE {
+            return Err(DdsError::TooShort { size: bytes.len() });
+        }
+
+        if bytes.get(..4) != Some(MAGIC.as_slice()) {
+            return Err(DdsError::MissingMagic);
+        }
+
+        let header_size = u32_at(bytes, 4);
+
+        if header_size != HEADER_SIZE_FIELD {
+            return Err(DdsError::InvalidHeaderSize { size: header_size });
+        }
+
+        let pixel_format_size = u32_at(bytes, 76);
+
+        if pixel_format_size != PIXEL_FORMAT_SIZE {
+            return Err(DdsError::InvalidPixelFormatSize {
+                size: pixel_format_size,
+            });
+        }
+
+        let width = u32_at(bytes, 16);
+        let height = u32_at(bytes, 12);
+
+        if width == 0 || height == 0 {
+            return Err(DdsError::ZeroDimension);
+        }
+
+        let depth = u32_at(bytes, 24).max(1);
+        let mipmap_count = u32_at(bytes, 28).max(1);
+        let max_levels = 32 - width.max(height).leading_zeros();
+
+        if mipmap_count > max_levels {
+            return Err(DdsError::InvalidMipmapCount {
+                count: mipmap_count,
+            });
+        }
+
+        let four_cc = u32_at(bytes, 84);
+        let format = match four_cc {
+            FOURCC_DXT1 => PixelFormat::Dxt1,
+            FOURCC_DXT3 => PixelFormat::Dxt3,
+            FOURCC_DXT5 => PixelFormat::Dxt5,
+            FOURCC_ATI1 => PixelFormat::Ati1,
+            FOURCC_ATI2 => PixelFormat::Ati2,
+            0 => {
+                let bits = u32_at(bytes, 88);
+
+                if bits == 0 || !bits.is_multiple_of(8) || bits > 64 {
+                    return Err(DdsError::InvalidBitCount { bits });
+                }
+
+                PixelFormat::Uncompressed {
+                    bytes_per_pixel: (bits / 8) as u8,
+                }
+            }
+            _ => return Err(DdsError::UnsupportedFormat { four_cc }),
+        };
+
+        Ok(Self {
+            width,
+            height,
+            depth,
+            mipmap_count,
+            format,
+        })
+    }
+}
+
+/// Computes the mip offsets and sizes.
+fn mip_levels(header: &Header) -> Result<Vec<MipLevel>> {
+    let mut levels = Vec::with_capacity(header.mipmap_count as usize);
+    let mut width = header.width;
+    let mut height = header.height;
+    let mut depth = header.depth;
+    let mut offset = 0usize;
+
+    for _ in 0..header.mipmap_count {
+        let size = header.format.level_size(width, height, depth);
+        let size = usize::try_from(size).map_err(|_| DdsError::Truncated {
+            expected: usize::MAX,
+            actual: 0,
+        })?;
+
+        levels.push(MipLevel {
+            width,
+            height,
+            offset,
+            size,
+        });
+        offset = offset.checked_add(size).ok_or(DdsError::Truncated {
+            expected: usize::MAX,
+            actual: 0,
+        })?;
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+        depth = (depth / 2).max(1);
+    }
+
+    Ok(levels)
+}
+
+/// Reads a little-endian `u32` from the header.
+fn u32_at(bytes: &[u8], offset: usize) -> u32 {
+    let mut value = [0u8; 4];
+
+    if let Some(raw) = bytes.get(offset..offset + 4) {
+        value.copy_from_slice(raw);
+    }
+
+    u32::from_le_bytes(value)
+}

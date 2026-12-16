@@ -7,18 +7,10 @@
 
 mod archive;
 mod error;
-mod hash;
-mod header;
-mod parse;
-mod path;
-mod read;
-
-#[cfg(test)]
-mod synthetic;
 
 #[cfg(test)]
 mod tests;
 
+pub use archive::path::{ArchivePath, PathError};
 pub use archive::{Archive, Entry};
 pub use error::BsaError;
-pub use path::{ArchivePath, PathError};

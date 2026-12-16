@@ -1,6 +1,6 @@
 # Cargo output
 target/
-debug/
+/debug/
 **/*.rs.bk
 
 # Windows debug information

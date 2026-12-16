@@ -163,7 +163,7 @@ fn precipitation_button_cycles_the_test_override() {
         ]),
         None,
     ] {
-        click_button::<crate::debug_panel::in_game::cycle::PrecipitationTestButton>(&mut app);
+        click_button::<crate::debug::panel::in_game::cycle::PrecipitationTestButton>(&mut app);
 
         let actual = app
             .world()
@@ -191,7 +191,7 @@ fn weather_button_cycles_active_climate_and_region_weathers() {
     assert_eq!(weather_name(&app).as_deref(), Some("RegionWeather"));
 
     for expected in ["Clear", "Storm", "RegionWeather"] {
-        click_button::<crate::debug_panel::in_game::cycle::WeatherCycleButton>(&mut app);
+        click_button::<crate::debug::panel::in_game::cycle::WeatherCycleButton>(&mut app);
         assert_eq!(weather_name(&app).as_deref(), Some(expected));
     }
 

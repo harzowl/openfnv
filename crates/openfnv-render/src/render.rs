@@ -13,18 +13,18 @@ use openfnv_assets::AssetSource;
 use openfnv_data::Rotation;
 
 use crate::SessionHost;
-use crate::celestial::update_sun_billboards;
 use crate::color::retail_color;
-use crate::exterior_fog::FogValues;
-use crate::image_space_post::{ImageSpacePostPlugin, ImageSpaceUniform};
+use crate::image_space::post::{ImageSpacePostPlugin, ImageSpaceUniform};
+use crate::material::world::WorldMaterial;
+use crate::precipitation::PrecipitationMaterialPlugin;
 use crate::precipitation::{
     PrecipitationState, WeatherRoot, spawn_weather_root, update_precipitation,
 };
-use crate::precipitation_material::PrecipitationMaterialPlugin;
-use crate::scene_assets::to_bevy;
+use crate::scene::assets::to_bevy;
+use crate::sky::celestial::update_sun_billboards;
+use crate::sky::dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
+use crate::sky::exterior_fog::FogValues;
 use crate::sky::{Sky, SkyLook};
-use crate::sky_dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
-use crate::world_material::WorldMaterial;
 
 /// Camera vertical field of view in degrees.
 ///
@@ -82,17 +82,17 @@ impl Plugin for OpenFnvRenderPlugin {
         app.init_resource::<SkyDomeState>()
             .init_resource::<PrecipitationState>()
             .init_resource::<crate::PrecipitationTest>()
-            .init_resource::<crate::stars::StarsState>()
-            .init_resource::<crate::moons_render::MoonsState>()
+            .init_resource::<crate::sky::stars::StarsState>()
+            .init_resource::<crate::sky::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
-            .add_plugins(crate::world_material::WorldMaterialPlugin)
-            .add_plugins(crate::sky_billboard::SkyBillboardPlugin)
-            .add_plugins(crate::sky_cloud::SkyCloudPlugin)
+            .add_plugins(crate::material::world::WorldMaterialPlugin)
+            .add_plugins(crate::sky::billboard::SkyBillboardPlugin)
+            .add_plugins(crate::sky::cloud::SkyCloudPlugin)
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
-            .add_plugins(crate::scene_stream::SceneStreamPlugin)
+            .add_plugins(crate::scene::stream::SceneStreamPlugin)
             .add_systems(
                 Startup,
                 (
@@ -110,8 +110,8 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_weather,
                     update_sky_dome,
                     update_precipitation,
-                    crate::stars::update_stars,
-                    crate::moons_render::update_moons,
+                    crate::sky::stars::update_stars,
+                    crate::sky::moons_render::update_moons,
                     update_sun_billboards,
                     update_render_settings,
                     update_present_mode,
@@ -152,7 +152,7 @@ fn spawn_light(mut commands: Commands) {
             shadow_maps_enabled: false,
             ..DirectionalLight::default()
         },
-        crate::sun::sun_transform([0.0, 0.0, 1.0]),
+        crate::sky::sun::sun_transform([0.0, 0.0, 1.0]),
     ));
 }
 
@@ -237,7 +237,7 @@ fn update_weather(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
     settings: Res<crate::settings::RenderSettings>,
-    mut adaptation: Local<crate::image_space_bloom::AdaptationState>,
+    mut adaptation: Local<crate::image_space::bloom::AdaptationState>,
     mut outputs: WeatherOutputs,
 ) {
     let Some(host) = host else {
@@ -273,7 +273,7 @@ fn update_weather(
     if let Ok((mut light, mut transform)) = outputs.sun.single_mut() {
         light.color = linear_color(sunlight);
         light.illuminance = sun_illuminance(exposure);
-        *transform = crate::sun::sun_transform(sun_direction);
+        *transform = crate::sky::sun::sun_transform(sun_direction);
     }
 
     apply_image_space_uniform(

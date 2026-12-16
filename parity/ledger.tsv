@@ -2712,12 +2712,12 @@ address	unit	area	scope	status	rust_path	test	note
 0x00470ca0	6d602aa036f8	fallout-shared	game	not-started			
 0x00471110	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x00471130	991c85fb968a	fallout-shared	game	not-started			
-0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::header_parses_masters	plugin container core; oracle pending
+0x00471400	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/mod.rs	crates/openfnv-formats-esm/src/tests/container.rs::header_parses_masters	plugin container core; oracle pending
 0x004717f0	991c85fb968a	fallout-shared	game	not-started			
 0x00471820	991c85fb968a	fallout-shared	game	not-started			
 0x00471840	7fbc33fc56f9	bsmain	game	not-started			
 0x00471850	991c85fb968a	fallout-shared	game	not-started			
-0x00471870	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin_set.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_links_master_names_case_insensitively	master linking; oracle pending
+0x00471870	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/set.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_links_master_names_case_insensitively	master linking; oracle pending
 0x00471a10	991c85fb968a	fallout-shared	game	not-started			
 0x00471a60	991c85fb968a	fallout-shared	game	not-started			
 0x00471ad0	991c85fb968a	fallout-shared	game	not-started			
@@ -2737,8 +2737,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00472000	991c85fb968a	fallout-shared	game	not-started			
 0x004720a0	991c85fb968a	fallout-shared	game	not-started			
 0x004720d0	991c85fb968a	fallout-shared	game	not-started			
-0x00472100	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/signature.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
-0x00472150	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
+0x00472100	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/record/signature.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
+0x00472150	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/mod.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
 0x004721d0	991c85fb968a	fallout-shared	game	not-started			
 0x00472380	991c85fb968a	fallout-shared	game	not-started			
 0x004723a0	991c85fb968a	fallout-shared	game	not-started			
@@ -2752,8 +2752,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x004727f0	77f9b4d2f301	top-level	game	not-started			
 0x00472840	991c85fb968a	fallout-shared	game	not-started			
 0x00472890	991c85fb968a	fallout-shared	game	not-started			
-0x00472bc0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
-0x00472d30	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/subrecord.rs	crates/openfnv-formats-esm/src/tests/container.rs::parses_subrecords_and_extended_sizes	plugin container core; oracle pending
+0x00472bc0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/mod.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_records_and_groups	plugin container core; oracle pending
+0x00472d30	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/record/subrecord.rs	crates/openfnv-formats-esm/src/tests/container.rs::parses_subrecords_and_extended_sizes	plugin container core; oracle pending
 0x00472e60	991c85fb968a	fallout-shared	game	not-started			
 0x00472f60	991c85fb968a	fallout-shared	game	not-started			
 0x00472fe0	991c85fb968a	fallout-shared	game	not-started			
@@ -2770,7 +2770,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x004732f0	991c85fb968a	fallout-shared	game	not-started			
 0x00473310	991c85fb968a	fallout-shared	game	not-started			
 0x004733a0	991c85fb968a	fallout-shared	game	not-started			
-0x00473440	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_nested_groups	plugin container core; oracle pending
+0x00473440	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/mod.rs	crates/openfnv-formats-esm/src/tests/container.rs::indexes_nested_groups	plugin container core; oracle pending
 0x00473490	991c85fb968a	fallout-shared	game	not-started			
 0x004734d0	991c85fb968a	fallout-shared	game	not-started			
 0x00473640	991c85fb968a	fallout-shared	game	not-started			
@@ -2778,14 +2778,14 @@ address	unit	area	scope	status	rust_path	test	note
 0x004736c0	991c85fb968a	fallout-shared	game	not-started			
 0x00473830	991c85fb968a	fallout-shared	game	not-started			
 0x00473880	991c85fb968a	fallout-shared	game	not-started			
-0x004738a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/header.rs	crates/openfnv-formats-esm/src/tests/container.rs::rejects_plugins_newer_than_the_engine	version gate; oracle pending
+0x004738a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/record/header.rs	crates/openfnv-formats-esm/src/tests/container.rs::rejects_plugins_newer_than_the_engine	version gate; oracle pending
 0x00473930	991c85fb968a	fallout-shared	game	not-started			
 0x00473960	dab27ebff3c1	bscore	game	not-started			
 0x004739b0	991c85fb968a	fallout-shared	game	not-started			
 0x00473a10	991c85fb968a	fallout-shared	game	not-started			
 0x00473ae0	991c85fb968a	fallout-shared	game	not-started			
 0x00473c70	991c85fb968a	fallout-shared	game	not-started			
-0x00473cb0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/load_order.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_resolves_master_and_self	master indexing; oracle pending
+0x00473cb0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/load_order.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::plugin_set_resolves_master_and_self	master indexing; oracle pending
 0x00473ce0	991c85fb968a	fallout-shared	game	not-started			
 0x00473d00	991c85fb968a	fallout-shared	game	not-started			
 0x00473d20	991c85fb968a	fallout-shared	game	not-started			
@@ -2795,7 +2795,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00473f20	991c85fb968a	fallout-shared	game	not-started			
 0x00473ff0	e35e6114d671	fallout-shared	game	not-started			
 0x00474060	991c85fb968a	fallout-shared	game	not-started			
-0x004740a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/compression.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
+0x004740a0	991c85fb968a	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/record/compression.rs	crates/openfnv-formats-esm/src/tests/container.rs::decompresses_records	plugin container core; oracle pending
 0x00474460	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x00474480	9dc82a2da6e8	staging	staging	triage			staging-unclassified
 0x004744a0	3d3d032edfea	bssystem	game	not-started			
@@ -3247,7 +3247,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00484a70	19d6f3887a63	fallout-shared	game	not-started			
 0x00484ab0	19d6f3887a63	fallout-shared	game	not-started			
 0x00484af0	59097dfe3b9e	fallout-shared	game	not-started			
-0x00484b40	19d6f3887a63	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/load_order.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::resolves_reserved_ids_to_the_base_plugin	reserved IDs; oracle pending
+0x00484b40	19d6f3887a63	fallout-shared	game	implemented	crates/openfnv-formats-esm/src/plugin/load_order.rs	crates/openfnv-formats-esm/src/tests/load_order.rs::resolves_reserved_ids_to_the_base_plugin	reserved IDs; oracle pending
 0x00484b60	19d6f3887a63	fallout-shared	game	not-started			
 0x00484b90	19d6f3887a63	fallout-shared	game	not-started			
 0x00484bc0	19d6f3887a63	fallout-shared	game	not-started			
@@ -6403,8 +6403,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00535ae0	971891390840	fallout-shared	game	not-started			
 0x00535af0	9e852b306d07	fallout-shared	game	not-started			
 0x00535b30	971891390840	fallout-shared	game	implemented	crates/openfnv-render/src/terrain.rs	crates/openfnv-render/src/tests/mod.rs::builds_four_terrain_quadrants	quadrant world offsets; oracle pending
-0x00535b90	971891390840	fallout-shared	game	implemented	crates/openfnv-loader/src/loader.rs	crates/openfnv-loader/src/tests.rs::loads_the_base_plugin	loads landscape into the owning cell; resolves optional climate, image-space and worldspace links and weather sounds; oracle pending
-0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
+0x00535b90	971891390840	fallout-shared	game	implemented	crates/openfnv-loader/src/loader/mod.rs	crates/openfnv-loader/src/tests/mod.rs::loads_the_base_plugin	loads landscape into the owning cell; resolves optional climate, image-space and worldspace links and weather sounds; oracle pending
+0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/records/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
 0x00536d80	971891390840	fallout-shared	game	not-started			
 0x00537100	971891390840	fallout-shared	game	not-started			
 0x00537130	971891390840	fallout-shared	game	not-started			
@@ -6537,7 +6537,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00540ec0	ece20dda2466	top-level	game	not-started			
 0x00540fe0	ece20dda2466	top-level	game	not-started			
 0x00541250	ece20dda2466	top-level	game	not-started			
-0x005412a0	ece20dda2466	top-level	game	implemented	crates/openfnv-data/src/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	LTEX decode and texture set link; oracle pending
+0x005412a0	ece20dda2466	top-level	game	implemented	crates/openfnv-data/src/records/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	LTEX decode and texture set link; oracle pending
 0x00541440	ece20dda2466	top-level	game	not-started			
 0x00541540	971891390840	fallout-shared	game	not-started			
 0x00541570	8c603708de3a	fallout	game	not-started			
@@ -7659,7 +7659,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x005807f0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808e0	d637c1823ee0	fallout-shared	game	not-started			
-0x00580990	d637c1823ee0	fallout-shared	game	implemented	crates/openfnv-data/src/weather.rs	crates/openfnv-data/src/tests/weather.rs::decodes_weather_legacy_data_model_inam_and_sounds	WTHR fields, cloud layers, legacy DATA widening, NAM0 groups, MODL, INAM and SNAM; OBND and legacy fifth cloud slot ignored; oracle pending
+0x00580990	d637c1823ee0	fallout-shared	game	implemented	crates/openfnv-data/src/records/weather.rs	crates/openfnv-data/src/tests/weather.rs::decodes_weather_legacy_data_model_inam_and_sounds	WTHR fields, cloud layers, legacy DATA widening, NAM0 groups, MODL, INAM and SNAM; OBND and legacy fifth cloud slot ignored; oracle pending
 0x005813b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005813d0	d637c1823ee0	fallout-shared	game	not-started			
 0x00581630	d637c1823ee0	fallout-shared	game	not-started			
@@ -7685,7 +7685,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00582690	11766e5ef3c5	fallout-shared	game	not-started			
 0x00582780	11766e5ef3c5	fallout-shared	game	not-started			
 0x005827d0	11766e5ef3c5	fallout-shared	game	not-started			
-0x00582940	11766e5ef3c5	fallout-shared	game	implemented	crates/openfnv-data/src/climate.rs	crates/openfnv-data/src/tests/weather.rs::weather_lists_prepend_sort_and_replace	prepend order, stable descending static-chance sort and non-empty replacement; oracle pending
+0x00582940	11766e5ef3c5	fallout-shared	game	implemented	crates/openfnv-data/src/records/climate.rs	crates/openfnv-data/src/tests/weather.rs::weather_lists_prepend_sort_and_replace	prepend order, stable descending static-chance sort and non-empty replacement; oracle pending
 0x00582be0	0859184905ad	staging	staging	triage			staging-unclassified
 0x00582c20	e35e6114d671	fallout-shared	game	not-started			
 0x00582e00	e35e6114d671	fallout-shared	game	not-started			
@@ -8015,7 +8015,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00592560	4b21c0c89f81	fallout-shared	game	not-started			
 0x005926f0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592810	4b21c0c89f81	fallout-shared	game	not-started			
-0x005928a0	4b21c0c89f81	fallout-shared	game	implemented	crates/openfnv-data/src/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	TXST diffuse and normal paths; oracle pending
+0x005928a0	4b21c0c89f81	fallout-shared	game	implemented	crates/openfnv-data/src/records/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	TXST diffuse and normal paths; oracle pending
 0x00592cc0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592cf0	971891390840	fallout-shared	game	not-started			
 0x00592d20	ab2aa5a8bcd1	bsmenu	game	not-started			
@@ -11380,7 +11380,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633160	77f434383961	fallout-shared	game	not-started			
 0x00633190	77f434383961	fallout-shared	game	not-started			
 0x00633260	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the atmosphere model; sky quad replaced by fog clear colour; exterior sunlight scaled by image-space dimmer; HDR bloom and final image-space grade run after the scene; interior distance fog update; exterior weather fog and frustum update missing; oracle pending
-0x006335d0	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::atmosphere_masks_select_weather_colours	bakes atmosphere masks into the dome palette scaled by image-space sky brightness; interior fog resolution; weather fog, water and frustum updates missing; oracle pending
+0x006335d0	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/sky/mod.rs::atmosphere_masks_select_weather_colours	bakes atmosphere masks into the dome palette scaled by image-space sky brightness; interior fog resolution; weather fog, water and frustum updates missing; oracle pending
 0x00633b40	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633ba0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633bf0	12e498e120dd	staging	staging	triage			staging-unclassified
@@ -11395,7 +11395,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633e30	b64b7c6abe87	fallout-shared	game	not-started			
 0x00633ed0	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the four cloud layers in model order; cloud materials carry sky brightness; oracle pending
 0x006340e0	b64b7c6abe87	fallout-shared	game	not-started			
-0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/cloud_dome.rs	crates/openfnv-render/src/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit, retained untextured or unreadable weather textures, hidden textureless layers and sky brightness; oracle pending
+0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/sky/cloud_dome.rs	crates/openfnv-render/src/sky/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit, retained untextured or unreadable weather textures, hidden textureless layers and sky brightness; oracle pending
 0x006347a0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006347c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00634830	ffe6e73b977e	bscore	game	not-started			
@@ -11425,7 +11425,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00636b20	d0101471aab9	fallout-shared	game	not-started			
 0x00636bb0	d0101471aab9	fallout-shared	game	not-started			
 0x00636bd0	d0101471aab9	fallout-shared	game	not-started			
-0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading and previous/current root swap; underwater hiding, add-on archive lookup and shader ambient producer unresolved; oracle pending
+0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading and previous/current root swap; underwater hiding, add-on archive lookup and shader ambient producer unresolved; oracle pending
 0x00636ed0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377e0	250b7e0d4394	fallout	game	not-started			
@@ -11460,19 +11460,19 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063a3c0	8c603708de3a	fallout	game	not-started			
 0x0063a3f0	da852fc45c26	fallout	game	not-started			
 0x0063a610	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky_dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; precipitation absent from vanilla weather records; oracle pending
+0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; precipitation absent from vanilla weather records; oracle pending
 0x0063ac70	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b0a0	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/sky.rs::atmosphere_masks_select_weather_colours	time-slot palette blend, atmosphere masks, outdoor sunlight dimmer and interior XCLL colours; path mode, flash and full colour table missing; oracle pending
-0x0063b600	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_cloud.rs	crates/openfnv-render/src/sky_cloud.rs::tests::carries_tint_transition_and_scroll	per-layer material tint, transition, scroll and sky brightness assignment; oracle pending
+0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/sky/mod.rs::atmosphere_masks_select_weather_colours	time-slot palette blend, atmosphere masks, outdoor sunlight dimmer and interior XCLL colours; path mode, flash and full colour table missing; oracle pending
+0x0063b600	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/cloud.rs	crates/openfnv-render/src/sky/cloud.rs::tests::carries_tint_transition_and_scroll	per-layer material tint, transition, scroll and sky brightness assignment; oracle pending
 0x0063b630	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b9b0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063ba30	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bab0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bb40	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063bb70	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_cloud_slots_take_the_other_weathers_color	zero-source color fallback during weather blend; oracle pending
-0x0063bc60	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky_color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_layer_weathers_use_built_in_cloud_colors	zero-layer default colors, layer wrap and time-slot selection; oracle pending
-0x0063bce0	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/interior.rs	crates/openfnv-render/src/interior.rs::interior_fog_reads_cell_distances_and_power	interior XCLL fog near, far, power and retail fallbacks; water, weather, camera far-plane and sky mode updates missing; oracle pending
+0x0063bb70	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_cloud_slots_take_the_other_weathers_color	zero-source color fallback during weather blend; oracle pending
+0x0063bc60	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_layer_weathers_use_built_in_cloud_colors	zero-layer default colors, layer wrap and time-slot selection; oracle pending
+0x0063bce0	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/interior.rs	crates/openfnv-render/src/sky/interior.rs::interior_fog_reads_cell_distances_and_power	interior XCLL fog near, far, power and retail fallbacks; water, weather, camera far-plane and sky mode updates missing; oracle pending
 0x0063c420	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c440	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c460	a87f8e1e69b2	fallout-shared	game	not-started			
@@ -11487,7 +11487,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063c8a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c8f0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c9f0	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063ca20	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	climate change reloads sun textures and palette; moons, stars and cloud-state reset missing; sky brightness applied to sun and moon; oracle pending
+0x0063ca20	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	climate change reloads sun textures and palette; moons, stars and cloud-state reset missing; sky brightness applied to sun and moon; oracle pending
 0x0063cfa0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063cfe0	21e1906d19b4	fallout	game	not-started			
 0x0063d000	a87f8e1e69b2	fallout-shared	game	not-started			
@@ -11539,8 +11539,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00640670	89e85270a23e	fallout-shared	game	not-started			
 0x006406a0	89e85270a23e	fallout-shared	game	not-started			
 0x006407e0	89e85270a23e	fallout-shared	game	not-started			
-0x00640810	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/celestial.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	base and glare billboard quads, sizes, materials, sky brightness and climate textures; directional light and occlusion pick missing; oracle pending
-0x00641830	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sun.rs	crates/openfnv-render/src/sun.rs::exterior_sun_follows_the_retail_sky_window	billboard path, disc and glare alpha, light direction and glare scale; occlusion approximated by ray cast; previous-weather crossfade missing; oracle pending
+0x00640810	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/celestial.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	base and glare billboard quads, sizes, materials, sky brightness and climate textures; directional light and occlusion pick missing; oracle pending
+0x00641830	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/sun.rs	crates/openfnv-render/src/sky/sun.rs::exterior_sun_follows_the_retail_sky_window	billboard path, disc and glare alpha, light direction and glare scale; occlusion approximated by ray cast; previous-weather crossfade missing; oracle pending
 0x00642660	89e85270a23e	fallout-shared	game	not-started			
 0x00642680	89e85270a23e	fallout-shared	game	not-started			
 0x006426a0	89e85270a23e	fallout-shared	game	not-started			
@@ -22463,7 +22463,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00931cc0	72764e43840d	fallout	game	not-started			
 0x00931d30	72764e43840d	fallout	game	not-started			
 0x00931d70	72764e43840d	fallout	game	not-started			
-0x00931d90	72764e43840d	fallout	game	partial	crates/openfnv-game/src/session/mod.rs	crates/openfnv-game/src/tests.rs::look_clamps_pitch_to_the_retail_limit	standing player pitch clamp; sitting and actor-type limits missing; oracle pending
+0x00931d90	72764e43840d	fallout	game	partial	crates/openfnv-game/src/session/mod.rs	crates/openfnv-game/src/tests/mod.rs::look_clamps_pitch_to_the_retail_limit	standing player pitch clamp; sitting and actor-type limits missing; oracle pending
 0x00931e50	72764e43840d	fallout	game	not-started			
 0x00931e80	72764e43840d	fallout	game	not-started			
 0x00931ed0	33271970351c	bshavok	game	not-started			
@@ -22650,7 +22650,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00944480	77f9b4d2f301	top-level	game	not-started			
 0x009444a0	786245685ad6	staging	staging	triage			staging-unclassified
 0x009444d0	d555cd84e80e	fallout	game	not-started			
-0x009445b0	d555cd84e80e	fallout	game	partial	crates/openfnv-game/src/session/mod.rs	crates/openfnv-game/src/tests.rs::look_applies_on_a_frame_without_a_fixed_step	first-person mouse path; VATS, aim, gamepad, wheel and third-person missing; oracle pending
+0x009445b0	d555cd84e80e	fallout	game	partial	crates/openfnv-game/src/session/mod.rs	crates/openfnv-game/src/tests/mod.rs::look_applies_on_a_frame_without_a_fixed_step	first-person mouse path; VATS, aim, gamepad, wheel and third-person missing; oracle pending
 0x00946020	d555cd84e80e	fallout	game	not-started			
 0x00946140	d555cd84e80e	fallout	game	not-started			
 0x00946190	d555cd84e80e	fallout	game	not-started			
@@ -30236,8 +30236,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af3c40	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af3fd0	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af4070	7dc5d490763d	staging	staging	triage			staging-unclassified
-0x00af4170	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
-0x00af4200	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/path.rs	crates/openfnv-formats-bsa/src/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
+0x00af4170	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/hash.rs	crates/openfnv-formats-bsa/src/archive/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00af4200	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/path.rs	crates/openfnv-formats-bsa/src/archive/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
 0x00af4250	2733ad541ac2	bsmenu	game	not-started			
 0x00af4310	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00af4390	f328b2cbf912	fallout	game	not-started			
@@ -30248,7 +30248,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af44f0	f0e4f61d5644	bssystem	game	not-started			
 0x00af4540	f0e4f61d5644	bssystem	game	not-started			
 0x00af4550	f0e4f61d5644	bssystem	game	not-started			
-0x00af4be0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af4be0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00af5320	f0e4f61d5644	bssystem	game	not-started			
 0x00af5480	f0e4f61d5644	bssystem	game	not-started			
 0x00af5550	f0e4f61d5644	bssystem	game	not-started			
@@ -30284,17 +30284,17 @@ address	unit	area	scope	status	rust_path	test	note
 0x00af92f0	f0e4f61d5644	bssystem	game	not-started			
 0x00af9410	f0e4f61d5644	bssystem	game	not-started			
 0x00af94c0	f0e4f61d5644	bssystem	game	not-started			
-0x00af96d0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00af9ad0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00af9b60	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00af9ba0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00af9bf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::works_without_file_names	single-archive core; oracle pending
-0x00af9c50	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afa120	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afa550	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afa6e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afa750	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afa8e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/path.rs	crates/openfnv-formats-bsa/src/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
+0x00af96d0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9ad0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9b60	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9ba0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00af9bf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::works_without_file_names	single-archive core; oracle pending
+0x00af9c50	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa120	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa550	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa6e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa750	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afa8e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/path.rs	crates/openfnv-formats-bsa/src/archive/path.rs::normalises_case_separators_and_data_prefix	single-archive core; oracle pending
 0x00afac20	f0e4f61d5644	bssystem	game	not-started			
 0x00afac90	f0e4f61d5644	bssystem	game	not-started			
 0x00afad00	f0e4f61d5644	bssystem	game	not-started			
@@ -30304,22 +30304,22 @@ address	unit	area	scope	status	rust_path	test	note
 0x00afb300	f0e4f61d5644	bssystem	game	not-started			
 0x00afb520	f0e4f61d5644	bssystem	game	not-started			
 0x00afb5f0	ae8d5616d795	bssystem	game	not-started			
-0x00afb670	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afb670	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afb780	ae8d5616d795	bssystem	game	not-started			
-0x00afb7a0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afbbf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afbc70	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
-0x00afbde0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afb7a0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbbf0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbc70	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbde0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afbf50	f0e4f61d5644	bssystem	game	not-started			
 0x00afbf60	ae8d5616d795	bssystem	game	not-started			
-0x00afbf80	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
+0x00afbf80	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_uncompressed_files_and_lists_names	single-archive core; oracle pending
 0x00afbfa0	f0e4f61d5644	bssystem	game	not-started			
 0x00afbfe0	f0e4f61d5644	bssystem	game	not-started			
-0x00afc060	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_compressed_files	single-archive core; oracle pending
+0x00afc060	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_compressed_files	single-archive core; oracle pending
 0x00afc080	f0e4f61d5644	bssystem	game	not-started			
 0x00afc0a0	ae8d5616d795	bssystem	game	not-started			
 0x00afc0c0	cb63aa7288c6	fallout-shared	game	not-started			
-0x00afc0e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive.rs	crates/openfnv-formats-bsa/src/tests.rs::reads_compressed_files	single-archive core; oracle pending
+0x00afc0e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/mod.rs	crates/openfnv-formats-bsa/src/tests/mod.rs::reads_compressed_files	single-archive core; oracle pending
 0x00afc3e0	f0e4f61d5644	bssystem	game	not-started			
 0x00afc3f0	f0e4f61d5644	bssystem	game	not-started			
 0x00afc400	f0e4f61d5644	bssystem	game	not-started			
@@ -30347,13 +30347,13 @@ address	unit	area	scope	status	rust_path	test	note
 0x00afce80	f0e4f61d5644	bssystem	game	not-started			
 0x00afce90	f0e4f61d5644	bssystem	game	not-started			
 0x00afcf00	f0e4f61d5644	bssystem	game	not-started			
-0x00afcfe0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afcfe0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/hash.rs	crates/openfnv-formats-bsa/src/archive/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
 0x00afd020	f0e4f61d5644	bssystem	game	not-started			
 0x00afd1b0	f0e4f61d5644	bssystem	game	not-started			
 0x00afd230	f0e4f61d5644	bssystem	game	not-started			
-0x00afd270	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
-0x00afd390	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
-0x00afd4e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/hash.rs	crates/openfnv-formats-bsa/src/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afd270	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/hash.rs	crates/openfnv-formats-bsa/src/archive/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afd390	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/hash.rs	crates/openfnv-formats-bsa/src/archive/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
+0x00afd4e0	f0e4f61d5644	bssystem	game	implemented	crates/openfnv-formats-bsa/src/archive/hash.rs	crates/openfnv-formats-bsa/src/archive/hash.rs::matches_known_folder_and_file_hashes	single-archive core; oracle pending
 0x00afd860	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00afd8b0	7dc5d490763d	staging	staging	triage			staging-unclassified
 0x00afd920	7dc5d490763d	staging	staging	triage			staging-unclassified
@@ -32758,10 +32758,10 @@ address	unit	area	scope	status	rust_path	test	note
 0x00bb0540	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0550	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0660	2bf79cc0e81f	bsshader	game	not-started			
-0x00bb0770	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation_material.rs	crates/openfnv-render/src/precipitation_material.rs::tests::applies_shader_variant_and_pipeline_state	billboard and snow variants, alpha blend, depth test and write, and RGB-only writes; texture sampler parity and oracle pending
+0x00bb0770	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation/material.rs	crates/openfnv-render/src/precipitation/material.rs::tests::applies_shader_variant_and_pipeline_state	billboard and snow variants, alpha blend, depth test and write, and RGB-only writes; texture sampler parity and oracle pending
 0x00bb09b0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0a50	2bf79cc0e81f	bsshader	game	not-started			
-0x00bb0a80	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation_material.rs	crates/openfnv-render/src/precipitation_material.rs::tests::sets_geometry_uniforms_and_animation_controls	geometry, time, rotation speed, camera up, ambient and active-count constants; ambient producer unresolved; oracle pending
+0x00bb0a80	2bf79cc0e81f	bsshader	game	partial	crates/openfnv-render/src/precipitation/material.rs	crates/openfnv-render/src/precipitation/material.rs::tests::sets_geometry_uniforms_and_animation_controls	geometry, time, rotation speed, camera up, ambient and active-count constants; ambient producer unresolved; oracle pending
 0x00bb0cf0	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d10	2bf79cc0e81f	bsshader	game	not-started			
 0x00bb0d20	2bf79cc0e81f	bsshader	game	not-started			
@@ -33622,7 +33622,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1e850	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e8e0	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e9a0	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
-0x00c1eb20	4547c82c77cc	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_mesh_emitter_modes_and_repeats_mesh_template	vertex, edge and face mesh emission modes and mesh template repetition; skinning and oracle pending
+0x00c1eb20	4547c82c77cc	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_mesh_emitter_modes_and_repeats_mesh_template	vertex, edge and face mesh emission modes and mesh template repetition; skinning and oracle pending
 0x00c1f050	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1f360	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
 0x00c1f420	d93ee6bf0677	staging	staging	triage			staging-unclassified
@@ -33640,17 +33640,17 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1fa20	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa30	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa40	4547c82c77cc	gamebryo	middleware	not-started			
-0x00c1fa50	d4786a20a549	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	cylinder volume seed sampling; oracle pending
+0x00c1fa50	d4786a20a549	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	cylinder volume seed sampling; oracle pending
 0x00c1fba0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fbf0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc20	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc40	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fca0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fd00	d4786a20a549	gamebryo	middleware	not-started			
-0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	box volume seed sampling and rotated emitter velocity; oracle pending
+0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	box volume seed sampling and rotated emitter velocity; oracle pending
 0x00c1fde0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fe10	58936db24f90	gamebryo	middleware	not-started			
-0x00c1fe20	58936db24f90	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation_geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	sphere volume seed sampling; oracle pending
+0x00c1fe20	58936db24f90	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	sphere volume seed sampling; oracle pending
 0x00c1ffa0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fff0	58936db24f90	gamebryo	middleware	not-started			
 0x00c20020	58936db24f90	gamebryo	middleware	not-started			

@@ -5,7 +5,7 @@ use std::f32::consts::PI;
 use openfnv_data::{Climate, ClimateTiming};
 use openfnv_world::World;
 
-use crate::moons::{
+use crate::sky::moons::{
     MOON_SHADOW_TEXTURE, MoonKind, MoonsLook, moon_phase, moon_position, moon_shadow_visibility,
     moon_visibility, phase_texture,
 };
