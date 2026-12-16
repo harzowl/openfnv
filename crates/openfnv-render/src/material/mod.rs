@@ -22,6 +22,15 @@ pub struct RenderMaterial {
 
     /// Texture paths in slot order; empty slots stay in place.
     pub textures: Vec<String>,
+
+    /// Solid colour shown when a named diffuse texture cannot be loaded.
+    ///
+    /// The engine binds its built-in normal map when a lit material's base
+    /// texture is missing, and the normal-gloss variant when shader flag
+    /// `0x80` is set. Untextured non-lighting materials use the renderer's
+    /// default white texture.
+    // TODO(#134): confirm the built-in fallback maps against the oracle.
+    pub missing_texture_color: [u8; 4],
 }
 
 impl RenderMaterial {
@@ -81,6 +90,12 @@ impl RenderMaterial {
             .map(|textures| textures.paths.clone())
             .unwrap_or_default();
 
+        let missing_texture_color = match &material.shader {
+            Some(shader) if shader.shader_flags & 0x80 != 0 => [0x80, 0x80, 0xff, 0x40],
+            Some(_) => [0x80, 0x80, 0xff, 0xff],
+            None => [0xff, 0xff, 0xff, 0xff],
+        };
+
         Self {
             state: RenderState {
                 shader,
@@ -91,6 +106,13 @@ impl RenderMaterial {
             },
             no_transparency_multisampling,
             textures,
+            missing_texture_color,
         }
+    }
+
+    /// Returns whether the material names a diffuse texture path.
+    #[must_use]
+    pub fn has_texture_path(&self) -> bool {
+        self.textures.iter().any(|path| !path.is_empty())
     }
 }

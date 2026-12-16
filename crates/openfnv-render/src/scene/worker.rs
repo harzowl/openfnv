@@ -27,6 +27,9 @@ pub(crate) struct PreparedMesh {
 
     /// Texture index into the prepared image list.
     pub texture: Option<usize>,
+
+    /// Solid fallback colour when a named texture does not resolve.
+    pub fallback_color: Option<[u8; 4]>,
 }
 
 /// One scene prepared off the main thread.
@@ -196,6 +199,10 @@ fn prepare(scene: WorldScene) -> PreparedScene {
             mesh,
             material: material_from_scene(scene_mesh, &[]),
             texture: scene_mesh.texture,
+            fallback_color: scene_mesh
+                .material
+                .has_texture_path()
+                .then_some(scene_mesh.material.missing_texture_color),
         });
     }
 

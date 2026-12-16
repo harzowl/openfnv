@@ -1,6 +1,6 @@
 //! A drawable scene built from one runtime cell.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
@@ -64,6 +64,9 @@ pub struct WorldScene {
 
     /// Models skipped because they failed to load.
     pub skipped: usize,
+
+    /// Missing texture paths and how many draws requested them.
+    pub missing_textures: BTreeMap<String, usize>,
 }
 
 impl WorldScene {
@@ -90,6 +93,7 @@ impl WorldScene {
         let cell_handle = world.cell_by_id(cell)?;
         let cells = world.cells_around(cell_handle, radius);
         let mut scene = Self::default();
+        let mut missing_textures = BTreeMap::new();
 
         for handle in &cells {
             let Some(landscape) = world.landscape(*handle) else {
@@ -102,7 +106,9 @@ impl WorldScene {
             for mesh in terrain_meshes(landscape, grid.x, grid.y) {
                 let texture = mesh
                     .base_texture
-                    .and_then(|texture| terrain_texture(world, assets, texture))
+                    .and_then(|texture| {
+                        terrain_texture(world, assets, texture, &mut missing_textures)
+                    })
                     .map(|dds| scene.push_texture(dds));
 
                 if texture.is_some() {
@@ -135,6 +141,16 @@ impl WorldScene {
         let statics = build_statics(world, assets, &cells, &outside_cells, scenes);
         scene.textured += statics.textured;
         scene.skipped = statics.skipped;
+
+        for (path, count) in statics.missing_textures {
+            *missing_textures.entry(path).or_default() += count;
+        }
+
+        scene.missing_textures = missing_textures;
+
+        for (path, count) in &scene.missing_textures {
+            tracing::warn!(texture = path, count, "missing texture fallback");
+        }
 
         let offset = scene.textures.len();
         let texture_count = statics.textures.len();
@@ -175,14 +191,25 @@ fn default_material() -> RenderMaterial {
 }
 
 /// Resolves a landscape texture through its texture set.
-fn terrain_texture(world: &World, assets: &AssetSource, texture: FormId) -> Option<Dds> {
+fn terrain_texture(
+    world: &World,
+    assets: &AssetSource,
+    texture: FormId,
+    missing: &mut BTreeMap<String, usize>,
+) -> Option<Dds> {
     let form = world.form(texture)?;
     let land = world.land_texture(form)?;
     let set_form = world.form(land.texture_set?)?;
     let set = world.texture_set(set_form)?;
-    let bytes = assets.read_texture(set.diffuse.as_deref()?)?;
+    let path = set.diffuse.as_deref()?;
+    let bytes = assets.read_texture(path);
+    let dds = bytes.and_then(|bytes| Dds::from_bytes(bytes).ok());
 
-    Dds::from_bytes(bytes).ok()
+    if dds.is_none() {
+        *missing.entry(path.to_string()).or_default() += 1;
+    }
+
+    dds
 }
 
 /// Statics collected before their textures are merged into the scene.
@@ -194,14 +221,17 @@ struct Statics {
     /// Texture sources, in first-use order.
     textures: Vec<Dds>,
 
-    /// Texture path to index.
-    texture_indices: HashMap<String, usize>,
+    /// Texture path to loaded index, including cached misses.
+    texture_indices: HashMap<String, Option<usize>>,
 
     /// Number of scene meshes that resolved a real texture.
     textured: usize,
 
     /// Models skipped because they failed to load.
     skipped: usize,
+
+    /// Missing texture paths and how many draws requested them.
+    missing_textures: BTreeMap<String, usize>,
 }
 
 impl Statics {
@@ -209,8 +239,16 @@ impl Statics {
     fn texture(&mut self, assets: &AssetSource, path: Option<&str>) -> Option<usize> {
         let path = path?;
 
+        if path.is_empty() {
+            return None;
+        }
+
         if let Some(index) = self.texture_indices.get(path) {
-            return Some(*index);
+            if index.is_none() {
+                *self.missing_textures.entry(path.to_string()).or_default() += 1;
+            }
+
+            return *index;
         }
 
         let index = assets
@@ -222,9 +260,11 @@ impl Statics {
                 self.textures.len() - 1
             });
 
-        if let Some(index) = index {
-            self.texture_indices.insert(path.to_string(), index);
+        if index.is_none() {
+            *self.missing_textures.entry(path.to_string()).or_default() += 1;
         }
+
+        self.texture_indices.insert(path.to_string(), index);
 
         index
     }

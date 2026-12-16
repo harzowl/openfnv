@@ -231,9 +231,17 @@ fn spawn_prepared_meshes(
         };
         let mesh = meshes.add(prepared.mesh);
         let mut material = prepared.material;
-        material.base_mut().base_color_texture = prepared
+        let texture = prepared
             .texture
             .and_then(|index| spawning.images.get(index)?.clone());
+        material.base_mut().base_color_texture = texture.clone();
+
+        if texture.is_some() {
+            material.base_mut().base_color = Color::WHITE;
+        } else if let Some([red, green, blue, alpha]) = prepared.fallback_color {
+            material.base_mut().base_color = Color::srgba_u8(red, green, blue, alpha);
+        }
+
         material.set_coverage_enabled(transparency_coverage);
 
         let material = materials.add(material);

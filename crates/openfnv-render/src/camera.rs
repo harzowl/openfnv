@@ -43,6 +43,8 @@ pub(crate) fn spawn_camera(mut commands: Commands, settings: Res<crate::settings
         }),
         settings.msaa(),
         Exposure::default(),
+        // The image-space pass converts linear scene colour to stored display
+        // values, applies the retail grade and dithers before presentation.
         Tonemapping::None,
         DebandDither::Disabled,
         exterior_fog(),
