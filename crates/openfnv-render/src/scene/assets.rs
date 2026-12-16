@@ -79,8 +79,15 @@ pub(crate) fn material_from_scene(
     textures: &[Option<Handle<Image>>],
 ) -> WorldMaterial {
     let state = &scene.material.state;
+    let base_color = if scene.texture.is_none() && scene.material.has_texture_path() {
+        let [red, green, blue, alpha] = scene.material.missing_texture_color;
+
+        Color::srgba_u8(red, green, blue, alpha)
+    } else {
+        Color::WHITE
+    };
     let mut material = StandardMaterial {
-        base_color: Color::WHITE,
+        base_color,
         base_color_texture: scene.texture.and_then(|index| textures.get(index)?.clone()),
         unlit: matches!(state.shader, ShaderModel::Unlit),
         perceptual_roughness: 1.0,

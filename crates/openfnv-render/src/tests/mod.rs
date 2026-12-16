@@ -9,6 +9,7 @@ mod retail;
 mod sky;
 mod sky_units;
 mod systems;
+mod texture_fallback;
 mod transform;
 
 use openfnv_formats_nif::{
