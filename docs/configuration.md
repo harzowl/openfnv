@@ -136,6 +136,22 @@ so the slider follows time of day.
 
 Whether debug flight is enabled for the player.
 
+## Gameplay
+
+Gameplay timing and simulation settings.
+
+### `gameplay.quest_script_delay`
+
+- Original INI: `fQuestScriptDelayTime`
+- TOML: `gameplay.quest_script_delay`
+- Override: `--set gameplay.quest_script_delay=<VALUE>`
+- Default: 5
+
+Default delay between quest script updates in seconds.
+
+Quests with their own non-zero script delay keep that delay. This
+setting supplies the default and the startup stagger scale.
+
 ## Display
 
 Monitor and window presentation options.

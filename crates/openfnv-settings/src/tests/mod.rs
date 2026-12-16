@@ -350,3 +350,16 @@ fn target_filters_separate_cpu_gpu_and_frame() {
     assert!(TraceTargets::Frame.records_frame());
     assert!(!TraceTargets::Off.records_frame());
 }
+
+#[test]
+fn quest_script_delay_is_config_only_and_records_the_original_key() {
+    let settings = Settings::default();
+    let field = settings_field("gameplay", "quest_script_delay");
+
+    assert!((settings.gameplay.quest_script_delay - 5.0).abs() < f32::EPSILON);
+    assert!(field.config);
+    assert_eq!(field.default, Some("5"));
+    assert_eq!(field.ini_field, Some("fQuestScriptDelayTime"));
+    assert_eq!(field.long, None);
+    assert_eq!(field.env, None);
+}

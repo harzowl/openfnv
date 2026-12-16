@@ -46,6 +46,10 @@ pub struct Settings {
     #[config(section, in_game = "Debug")]
     pub debug: Debug,
 
+    /// Gameplay timing and simulation settings.
+    #[config(section)]
+    pub gameplay: Gameplay,
+
     /// Monitor and window presentation options.
     #[config(section, in_game = "Display")]
     pub display: Display,
@@ -143,6 +147,17 @@ pub struct Debug {
     /// Whether debug flight is enabled for the player.
     #[config(default = false, ui = "toggle")]
     pub flying: bool,
+}
+
+/// Gameplay timing and simulation settings.
+#[derive(Debug, OpenFnvConfig)]
+pub struct Gameplay {
+    /// Default delay between quest script updates in seconds.
+    ///
+    /// Quests with their own non-zero script delay keep that delay. This
+    /// setting supplies the default and the startup stagger scale.
+    #[config(default = 5.0, ini_field = "fQuestScriptDelayTime")]
+    pub quest_script_delay: f32,
 }
 
 /// Monitor and window presentation options.
