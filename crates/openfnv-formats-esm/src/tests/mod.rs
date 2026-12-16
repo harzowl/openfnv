@@ -4,6 +4,7 @@
 //! tests run only when `OPENFNV_GAME_DATA_DIR` points at an owned install.
 
 mod container;
+mod discovery;
 mod load_order;
 mod retail;
 
