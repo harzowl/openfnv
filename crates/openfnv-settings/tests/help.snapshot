@@ -36,14 +36,6 @@ Options:
           
           [env: OPENFNV_TRACE_OUT]
 
-      --precipitation-test <PRECIPITATION_TEST>
-          Whether to run the explicit Honest Hearts rain precipitation test.
-          
-          Default: false.
-          
-          [env: OPENFNV_PRECIPITATION_TEST]
-          [possible values: true, false]
-
   -c, --config <FILE>
           TOML config file. Defaults to the platform config directory.
           
