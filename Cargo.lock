@@ -3772,6 +3772,7 @@ dependencies = [
  "openfnv-game",
  "openfnv-host",
  "openfnv-loader",
+ "openfnv-obscript",
  "openfnv-physics",
  "openfnv-render",
  "openfnv-save",
@@ -3926,6 +3927,17 @@ dependencies = [
  "openfnv-test-support",
  "openfnv-world",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "openfnv-obscript"
+version = "0.1.0"
+dependencies = [
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-test-support",
+ "openfnv-world",
  "tracing",
 ]
 

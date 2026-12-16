@@ -17,6 +17,9 @@ pub use openfnv_world as world;
 /// Builds runtime worlds from plugin records.
 pub use openfnv_loader as loader;
 
+/// Compiled ObScript runtime and quest scheduler.
+pub use openfnv_obscript as obscript;
+
 /// Physics stepping, filtering and bodies.
 pub use openfnv_physics as physics;
 

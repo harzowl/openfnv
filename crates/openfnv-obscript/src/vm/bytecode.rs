@@ -1,0 +1,465 @@
+//! Decoding of compiled `SCDA` lines, postfix tokens and argument operands.
+
+use crate::error::ScriptError;
+
+/// Flow opcode for `Begin`.
+pub(crate) const FLOW_BEGIN: u16 = 0x10;
+
+/// Flow opcode for `End`.
+pub(crate) const FLOW_END: u16 = 0x11;
+
+/// Flow opcode for `Set`.
+pub(crate) const FLOW_SET: u16 = 0x15;
+
+/// Flow opcode for `If`.
+pub(crate) const FLOW_IF: u16 = 0x16;
+
+/// Flow opcode for `Else`.
+pub(crate) const FLOW_ELSE: u16 = 0x17;
+
+/// Flow opcode for `ElseIf`.
+pub(crate) const FLOW_ELSE_IF: u16 = 0x18;
+
+/// Flow opcode for `EndIf`.
+pub(crate) const FLOW_END_IF: u16 = 0x19;
+
+/// Flow prefix carrying a reference-table index before a real opcode.
+pub(crate) const FLOW_REFERENCE_PREFIX: u16 = 0x1c;
+
+/// Flow opcode for `ScriptName`.
+pub(crate) const FLOW_SCRIPT_NAME: u16 = 0x1d;
+
+/// Flow opcode for `Return`.
+pub(crate) const FLOW_RETURN: u16 = 0x1e;
+
+/// First command opcode in the gameplay function section.
+pub(crate) const FIRST_FUNCTION: u16 = 0x1000;
+
+/// One decoded compiled line.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Line<'a> {
+    /// Optional referenced-object table index for a reference call.
+    pub(crate) owner: Option<u16>,
+
+    /// Flow opcode or command opcode.
+    pub(crate) code: u16,
+
+    /// Line payload bytes after the length word.
+    pub(crate) data: &'a [u8],
+
+    /// Offset of the next line in the bytecode.
+    pub(crate) next: usize,
+}
+
+/// A token in a compiled postfix expression.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Token<'a> {
+    /// Numeric literal or operator text.
+    Text {
+        /// Token text as stored.
+        text: &'a str,
+    },
+
+    /// Local variable read, by variable ID.
+    Local {
+        /// Local variable ID.
+        id: u16,
+    },
+
+    /// Global variable read, by referenced-object table index.
+    Global {
+        /// One-based referenced-object index.
+        index: u16,
+    },
+
+    /// Reference value encoded as a form ID in double bits.
+    Reference {
+        /// One-based referenced-object index.
+        index: u16,
+    },
+
+    /// Reference owner that qualifies the following function call.
+    Owner {
+        /// One-based referenced-object index.
+        index: u16,
+    },
+
+    /// Function call with its packed parameter region.
+    Call {
+        /// Command opcode including the function section base.
+        code: u16,
+
+        /// Packed parameter count and arguments.
+        params: &'a [u8],
+    },
+}
+
+/// Byte cursor over a line payload or packed command argument region.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Cursor<'a> {
+    /// Remaining bytes.
+    data: &'a [u8],
+
+    /// Read position.
+    at: usize,
+}
+
+impl<'a> Cursor<'a> {
+    /// Starts at the beginning of `data`.
+    pub(crate) const fn new(data: &'a [u8]) -> Self {
+        Self { data, at: 0 }
+    }
+
+    /// Reads one byte or reports malformed arguments.
+    pub(crate) fn u8(&mut self) -> Result<u8, ScriptError> {
+        let value = *self.data.get(self.at).ok_or(ScriptError::BadArguments)?;
+        self.at += 1;
+
+        Ok(value)
+    }
+
+    /// Reads an exact byte array from the cursor.
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], ScriptError> {
+        self.bytes(N)?
+            .try_into()
+            .map_err(|_| ScriptError::BadArguments)
+    }
+
+    /// Reads a little-endian `u16`.
+    pub(crate) fn u16(&mut self) -> Result<u16, ScriptError> {
+        Ok(u16::from_le_bytes(self.array()?))
+    }
+
+    /// Reads a little-endian `i16`.
+    pub(crate) fn i16(&mut self) -> Result<i16, ScriptError> {
+        Ok(self.u16()? as i16)
+    }
+
+    /// Reads a little-endian `u32`.
+    pub(crate) fn u32(&mut self) -> Result<u32, ScriptError> {
+        Ok(u32::from_le_bytes(self.array()?))
+    }
+
+    /// Reads a little-endian `i32`.
+    pub(crate) fn i32(&mut self) -> Result<i32, ScriptError> {
+        Ok(self.u32()? as i32)
+    }
+
+    /// Reads a little-endian `f64`.
+    pub(crate) fn f64(&mut self) -> Result<f64, ScriptError> {
+        Ok(f64::from_le_bytes(self.array()?))
+    }
+
+    /// Reads exactly `count` bytes.
+    pub(crate) fn bytes(&mut self, count: usize) -> Result<&'a [u8], ScriptError> {
+        let (_, rest) = self
+            .data
+            .split_at_checked(self.at)
+            .ok_or(ScriptError::BadArguments)?;
+        let (slice, _) = rest
+            .split_at_checked(count)
+            .ok_or(ScriptError::BadArguments)?;
+        self.at += count;
+
+        Ok(slice)
+    }
+
+    /// Returns the number of bytes consumed from the cursor.
+    pub(crate) const fn position(&self) -> usize {
+        self.at
+    }
+
+    /// Returns whether every packed byte has been consumed.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.at >= self.data.len()
+    }
+}
+
+/// Decodes one compiled line starting at `offset`.
+pub(crate) fn line_at(bytes: &[u8], offset: usize) -> Result<Line<'_>, ScriptError> {
+    let start_slice = bytes.get(offset..).ok_or(ScriptError::BadBytecode)?;
+    let mut cursor = Cursor::new(start_slice);
+    let mut code = cursor.u16()?;
+    let mut owner = None;
+
+    if code == FLOW_REFERENCE_PREFIX {
+        owner = Some(cursor.u16()?);
+        code = cursor.u16()?;
+    }
+
+    let length = usize::from(cursor.u16()?);
+    let data = cursor.bytes(length)?;
+    let next = offset
+        .checked_add(cursor.position())
+        .ok_or(ScriptError::BadBytecode)?;
+
+    Ok(Line {
+        owner,
+        code,
+        data,
+        next,
+    })
+}
+
+/// Splits a compiled expression into postfix tokens.
+pub(crate) fn tokenize_expression(bytes: &[u8]) -> Result<Vec<Token<'_>>, ScriptError> {
+    let mut tokens = Vec::new();
+    let mut at = 0usize;
+    let mut joined = false;
+
+    while at < bytes.len() {
+        if bytes[at] == b' ' {
+            at += 1;
+        } else if !joined {
+            return Err(ScriptError::BadExpression);
+        }
+
+        joined = false;
+
+        let token = token_at(bytes, &mut at, &mut joined)?;
+        tokens.push(token);
+    }
+
+    Ok(tokens)
+}
+
+/// Decodes one token from the expression bytes.
+fn token_at<'a>(
+    bytes: &'a [u8],
+    at: &mut usize,
+    joined: &mut bool,
+) -> Result<Token<'a>, ScriptError> {
+    let rest = bytes.get(*at..).ok_or(ScriptError::BadExpression)?;
+    let tag = *rest.first().ok_or(ScriptError::BadExpression)?;
+
+    match tag {
+        b'X' => read_call(rest, at),
+        b'r' => read_owner_or_reference(rest, at, joined),
+        b'G' => read_indexed(rest, at, TokenKind::Global),
+        b'Z' => read_indexed(rest, at, TokenKind::Reference),
+        b's' | b'f' | b'l' => read_indexed(rest, at, TokenKind::Local),
+        _ => read_text(rest, at),
+    }
+}
+
+/// Kind of indexed postfix token.
+enum TokenKind {
+    /// Global variable read.
+    Global,
+
+    /// Form reference value.
+    Reference,
+
+    /// Local variable read.
+    Local,
+}
+
+/// Reads one indexed token and advances the expression cursor.
+fn read_indexed<'a>(
+    rest: &'a [u8],
+    at: &mut usize,
+    kind: TokenKind,
+) -> Result<Token<'a>, ScriptError> {
+    let index = read_index(rest)?;
+    *at += 3;
+
+    Ok(match kind {
+        TokenKind::Global => Token::Global { index },
+        TokenKind::Reference => Token::Reference { index },
+        TokenKind::Local => Token::Local { id: index },
+    })
+}
+
+/// Reads a function call token with its packed parameter bytes.
+fn read_call<'a>(rest: &'a [u8], at: &mut usize) -> Result<Token<'a>, ScriptError> {
+    let code = read_word(rest, 1)?;
+    let length = usize::from(read_word(rest, 3)?);
+    let end = 5usize
+        .checked_add(length)
+        .ok_or(ScriptError::BadExpression)?;
+    let params = rest.get(5..end).ok_or(ScriptError::BadExpression)?;
+    *at += end;
+
+    Ok(Token::Call { code, params })
+}
+
+/// Reads `r` as an owner when a token follows without a space, else a reference.
+fn read_owner_or_reference<'a>(
+    rest: &'a [u8],
+    at: &mut usize,
+    joined: &mut bool,
+) -> Result<Token<'a>, ScriptError> {
+    let index = read_index(rest)?;
+    *at += 3;
+    *joined = is_owner(rest);
+
+    Ok(if *joined {
+        Token::Owner { index }
+    } else {
+        Token::Reference { index }
+    })
+}
+
+/// Returns whether the next byte joins a reference token to its call.
+fn is_owner(rest: &[u8]) -> bool {
+    rest.get(3).is_some_and(|byte| *byte != b' ')
+}
+
+/// Reads an indexed token's one-based table number.
+fn read_index(rest: &[u8]) -> Result<u16, ScriptError> {
+    read_word(rest, 1)
+}
+
+/// Reads one little-endian word at an offset inside a token slice.
+fn read_word(rest: &[u8], offset: usize) -> Result<u16, ScriptError> {
+    let pair = rest
+        .get(offset..offset + 2)
+        .ok_or(ScriptError::BadExpression)?;
+
+    Ok(u16::from_le_bytes([pair[0], pair[1]]))
+}
+
+/// Reads a whitespace-delimited number or operator token.
+fn read_text<'a>(rest: &'a [u8], at: &mut usize) -> Result<Token<'a>, ScriptError> {
+    let length = rest
+        .iter()
+        .position(|byte| *byte == b' ')
+        .unwrap_or(rest.len());
+    let text = std::str::from_utf8(&rest[..length]).map_err(|_| ScriptError::BadExpression)?;
+    *at += length;
+
+    Ok(Token::Text { text })
+}
+
+/// Returns whether every command and expression in the script is implemented.
+pub(crate) fn script_supported(script: &openfnv_data::Script) -> bool {
+    let mut at = 0usize;
+
+    while at < script.bytecode.len() {
+        let Ok(line) = line_at(&script.bytecode, at) else {
+            return false;
+        };
+
+        if !line_supported(line) {
+            return false;
+        }
+
+        at = line.next;
+    }
+
+    true
+}
+
+/// Returns whether one decoded line only uses implemented opcodes and commands.
+fn line_supported(line: Line<'_>) -> bool {
+    match line.code {
+        FLOW_BEGIN => line.data.len() >= 6,
+        FLOW_END | FLOW_END_IF | FLOW_SCRIPT_NAME | FLOW_RETURN => true,
+        FLOW_ELSE => line.data.len() >= 2,
+        FLOW_IF | FLOW_ELSE_IF => condition_supported(line.data),
+        FLOW_SET => set_supported(line.data),
+        code if code >= FIRST_FUNCTION => function_supported(code - FIRST_FUNCTION),
+        _ => false,
+    }
+}
+
+/// Returns whether an `If` or `ElseIf` payload has a supported expression.
+fn condition_supported(data: &[u8]) -> bool {
+    let mut cursor = Cursor::new(data);
+
+    if cursor.u16().is_err() {
+        return false;
+    }
+
+    let Ok(condition_len) = cursor.u16() else {
+        return false;
+    };
+    let Ok(condition) = cursor.bytes(usize::from(condition_len)) else {
+        return false;
+    };
+
+    expression_supported(condition)
+}
+
+/// Returns whether a `Set` payload targets a supported variable and expression.
+fn set_supported(data: &[u8]) -> bool {
+    let mut cursor = Cursor::new(data);
+
+    let Ok(kind) = cursor.u8() else {
+        return false;
+    };
+
+    if !matches!(kind, b'G' | b'f' | b'l' | b's') {
+        return false;
+    }
+
+    if cursor.u16().is_err() {
+        return false;
+    }
+
+    let Ok(expression_len) = cursor.u16() else {
+        return false;
+    };
+    let Ok(expression) = cursor.bytes(usize::from(expression_len)) else {
+        return false;
+    };
+
+    expression_supported(expression)
+}
+
+/// Returns whether an expression only calls implemented functions.
+fn expression_supported(bytes: &[u8]) -> bool {
+    let Ok(tokens) = tokenize_expression(bytes) else {
+        return false;
+    };
+
+    tokens.iter().all(|token| match token {
+        Token::Call { code, .. } => {
+            *code >= FIRST_FUNCTION && function_supported(*code - FIRST_FUNCTION)
+        }
+        _ => true,
+    })
+}
+
+/// Returns whether a gameplay function index is in this runtime slice.
+pub(crate) const fn function_supported(index: u16) -> bool {
+    matches!(
+        index,
+        FUNCTION_GET_POS
+            | FUNCTION_GET_ANGLE
+            | FUNCTION_GET_SECONDS_PASSED
+            | FUNCTION_ENABLE
+            | FUNCTION_DISABLE
+            | FUNCTION_GET_DISABLED
+            | FUNCTION_IS_RAINING
+            | FUNCTION_MOVE_TO
+            | FUNCTION_IS_IN_INTERIOR
+    )
+}
+
+/// `GetPos` function index.
+pub(crate) const FUNCTION_GET_POS: u16 = 0x006;
+
+/// `GetAngle` function index.
+pub(crate) const FUNCTION_GET_ANGLE: u16 = 0x008;
+
+/// `GetSecondsPassed` function index.
+pub(crate) const FUNCTION_GET_SECONDS_PASSED: u16 = 0x00c;
+
+/// `Enable` function index.
+pub(crate) const FUNCTION_ENABLE: u16 = 0x021;
+
+/// `Disable` function index.
+pub(crate) const FUNCTION_DISABLE: u16 = 0x022;
+
+/// `GetDisabled` function index.
+pub(crate) const FUNCTION_GET_DISABLED: u16 = 0x023;
+
+/// `IsRaining` function index.
+pub(crate) const FUNCTION_IS_RAINING: u16 = 0x03e;
+
+/// `MoveTo` function index (canonical name `MoveToMarker`).
+pub(crate) const FUNCTION_MOVE_TO: u16 = 0x09e;
+
+/// `IsInInterior` function index.
+pub(crate) const FUNCTION_IS_IN_INTERIOR: u16 = 0x12c;
