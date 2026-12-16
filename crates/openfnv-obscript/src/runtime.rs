@@ -14,7 +14,7 @@ use crate::vm::locals::Locals;
 /// The original reads `fQuestScriptDelayTime` from its INI settings; OpenFNV
 /// does not model that setting yet, so the documented five-second default is
 /// used.
-// TODO(#355): read the documented quest script delay setting once the
+// TODO(#371): read the documented quest script delay setting once the
 // session settings surface includes it.
 const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
 
@@ -75,7 +75,7 @@ impl ScriptRuntime {
                 continue;
             };
 
-            // TODO(#355): run only quest scripts whose commands are
+            // TODO(#371): run only quest scripts whose commands are
             // implemented; expand the command table and remove this gate as
             // general script coverage lands.
             if !bytecode::script_supported(script) || !references_supported(world, script) {
@@ -89,7 +89,7 @@ impl ScriptRuntime {
             let own_delay = quest.script_delay.max(0.0);
             let default_delay = DEFAULT_QUEST_SCRIPT_DELAY;
 
-            // TODO(#355): reproduce the retail initialization stagger for
+            // TODO(#371): reproduce the retail initialization stagger for
             // quest scripts without their own DATA delay.
             let delay = if own_delay > 0.0 { 0.0 } else { default_delay };
 

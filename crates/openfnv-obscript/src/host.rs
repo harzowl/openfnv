@@ -204,7 +204,7 @@ impl ScriptHost for HostAdapter<'_> {
             .ok_or(ScriptError::MissingReference)
     }
 
-    // TODO(#355): confirm the player GetAngle X sign and rotation mapping
+    // TODO(#371): confirm the player GetAngle X sign and rotation mapping
     // against the retail oracle.
     fn reference_angles(&self, form: FormId) -> Result<[f64; 3], ScriptError> {
         let transform = self

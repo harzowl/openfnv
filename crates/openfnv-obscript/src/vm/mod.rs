@@ -132,7 +132,7 @@ fn execute_set(
         let expression = expression_bytes(&mut cursor)?;
         let value = expression::evaluate(script, locals, host, expression)?;
 
-        // TODO(#355): capture the cast edge cases for out-of-range doubles
+        // TODO(#371): capture the cast edge cases for out-of-range doubles
         // before relying on integer script variables for gameplay values.
         let stored = if kind == b'f' {
             value.to_f64()
