@@ -79,6 +79,38 @@ constructor argument.
   (`pub struct FormId { raw: u32 }`). No tuple structs, tuple enum variants or
   anonymous tuples in public APIs or stored data. A local tuple is fine when a
   name adds nothing.
+- Public library fields never use fixed-size arrays for components. Use a
+  named-field type such as `Position { x, y, z }` or `Rgba { red, green, blue,
+alpha }`; callers resolve components by name, never by an index such as
+  `[0]`. `xtask check` rejects array-typed public struct and enum fields.
+- Do not introduce generic component types named `Vector2`, `Vector3`,
+  `Vector4`, `Matrix3` or `Matrix4` in the library API. Name the value for its
+  role, such as `Position`, `TextureCoordinate`, `RotationMatrix` or
+  `TransformMatrix`. `xtask check` rejects those generic type names.
+- Use role-named value types instead of reusing `Position` for other
+  `[f32; 3]` meanings. A velocity uses `Velocity`, a displacement uses
+  `Offset`, a direction uses `Direction`, and box sizes use `Extents`.
+  `xtask check` rejects `Position` fields and parameters named for other
+  roles.
+- Do not add contextual copies of a shared role type such as `NodePosition`
+  or `ModelVelocity`. Reuse `Position` or the appropriate shared role type.
+  `xtask check` rejects context-prefixed or suffixed copies of core geometry
+  role names.
+- Reuse the shared color types `Rgb`, `Rgba` and `ByteRgba` instead of
+  redeclaring red, green, blue and alpha layouts under another name such as
+  `WeatherColor`. `xtask check` rejects duplicate color layouts.
+- Do not use numbered generic names for fields or enum data, such as `row0`,
+  `layer_1` or `parameter_2`. Use an ordinal word such as `first_row` or a
+  role name. `xtask check` rejects digits in field names.
+- Public functions take unit wrapper types instead of bare scalars for values
+  with units. Durations use `Seconds`, game clock values use `GameTime` (fractional hours with clock conversions and display), lengths and
+  radii use `GameUnits`, speeds use `GameUnitsPerSecond`, and angles use
+  `Radians` or `Degrees`. `xtask check` rejects bare scalar parameters whose
+  names identify a unit.
+- Do not write separate constants for values that form a closed set, such as
+  extension indices or opcodes. Use an enum with `index` and `from_index`
+  conversions. Keep plain constants for independent limits, masks and bit
+  flags. `xtask check` rejects variant-like constant groups.
 - No magic numbers inline. Name masks, limits and bit flags in a `const` with a
   doc comment, or wrap them in a newtype with named accessors. Constants inline,
   so there is no runtime cost.
