@@ -23,6 +23,10 @@ const SUN_BASE_DEPTH_BIAS: f32 = -1_500_000.0;
 const SUN_GLARE_DEPTH_BIAS: f32 = -500_000.0;
 
 /// Exponent applied to the unoccluded fraction when scaling the glare.
+///
+/// Assumption to compare with retail: occlusion is a single binary
+/// eye-to-sun ray and this exponent squares the unoccluded fraction; the
+/// retail occlusion sampling shape has not been compared.
 const GLARE_OCCLUSION_EXPONENT: f32 = 2.0;
 
 /// Marks one camera-facing sun billboard entity.

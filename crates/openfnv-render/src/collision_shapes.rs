@@ -41,6 +41,10 @@ pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) 
 /// Loads the collision shapes of one model in NIF space.
 ///
 /// Boxes, spheres and capsules become sampled convex hulls.
+///
+/// Assumption to compare with retail: sampled hulls approximate analytic
+/// sphere and capsule primitives; check resting and sliding contact behavior
+/// against the retail physics path.
 pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 
