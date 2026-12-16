@@ -11,7 +11,6 @@ mod image_space;
 mod material;
 mod math;
 mod precipitation;
-mod precipitation_test;
 mod render;
 mod scene;
 mod session;
@@ -30,7 +29,6 @@ pub use collision::{
     static_colliders_around_cached,
 };
 pub use material::RenderMaterial;
-pub use precipitation_test::PrecipitationTest;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use scene::{SceneCache, SceneMesh, WorldScene};
 pub use session::SessionHost;

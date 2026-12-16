@@ -81,7 +81,6 @@ impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
             .init_resource::<PrecipitationState>()
-            .init_resource::<crate::PrecipitationTest>()
             .init_resource::<crate::sky::stars::StarsState>()
             .init_resource::<crate::sky::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
@@ -205,7 +204,7 @@ fn update_weather_root(
 }
 
 /// Returns the game-space camera eye for a session pose.
-fn eye_position(pose: &openfnv_game::Pose) -> [f32; 3] {
+pub(crate) fn eye_position(pose: &openfnv_game::Pose) -> [f32; 3] {
     [
         pose.transform.position.x,
         pose.transform.position.y,
