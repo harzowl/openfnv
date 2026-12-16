@@ -12,6 +12,7 @@ mod session;
 mod tests;
 
 pub use error::{Result, SessionError};
+pub use openfnv_obscript::ActiveActivator;
 pub use session::add_window_terrain;
 pub use session::{
     DEFAULT_GAME_HOUR, DEFAULT_TIME_SCALE, Input, LOOK_LIMIT, MOUSE_SENSITIVITY, Pose, Session,
