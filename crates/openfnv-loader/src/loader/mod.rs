@@ -307,8 +307,7 @@ impl Loader {
                 )?;
                 world.set_texture_set(form, data)?;
             }
-            RecordKind::Reference => {}
-            RecordKind::Other => {}
+            _ => {}
         }
 
         Ok(())

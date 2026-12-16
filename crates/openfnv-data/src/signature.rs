@@ -14,6 +14,9 @@ pub enum RecordKind {
     /// `DOOR`; shares the static model component.
     Door,
 
+    /// `ACTI`; activates an object and uses the static model component.
+    Activator,
+
     /// `WTHR`; supplies the colour tables used by the world.
     Weather,
 
@@ -53,6 +56,12 @@ pub enum RecordKind {
     /// `TXST`; diffuse and normal texture paths.
     TextureSet,
 
+    /// `SCPT`; compiled ObScript source, bytecode and variable tables.
+    Script,
+
+    /// `QUST`; quest flags, delay and attached script.
+    Quest,
+
     /// A record type the typed layer does not decode yet.
     Other,
 }
@@ -65,6 +74,7 @@ impl RecordKind {
             STAT | MSTT => Some(Self::Static),
             SCOL => Some(Self::StaticCollection),
             DOOR => Some(Self::Door),
+            ACTI => Some(Self::Activator),
             WTHR => Some(Self::Weather),
             CLMT => Some(Self::Climate),
             REGN => Some(Self::Region),
@@ -78,6 +88,8 @@ impl RecordKind {
             LAND => Some(Self::Landscape),
             LTEX => Some(Self::LandTexture),
             TXST => Some(Self::TextureSet),
+            SCPT => Some(Self::Script),
+            QUST => Some(Self::Quest),
             _ => None,
         }
     }
@@ -89,6 +101,7 @@ impl RecordKind {
             Self::Static => Some(STAT),
             Self::StaticCollection => Some(SCOL),
             Self::Door => Some(DOOR),
+            Self::Activator => Some(ACTI),
             Self::Weather => Some(WTHR),
             Self::Climate => Some(CLMT),
             Self::Region => Some(REGN),
@@ -102,6 +115,8 @@ impl RecordKind {
             Self::Landscape => Some(LAND),
             Self::LandTexture => Some(LTEX),
             Self::TextureSet => Some(TXST),
+            Self::Script => Some(SCPT),
+            Self::Quest => Some(QUST),
             Self::Other => None,
         }
     }
@@ -115,6 +130,15 @@ const SCOL: Signature = Signature::new(*b"SCOL");
 
 /// The movable-static record signature.
 const MSTT: Signature = Signature::new(*b"MSTT");
+
+/// The activator record signature.
+const ACTI: Signature = Signature::new(*b"ACTI");
+
+/// The script record signature.
+const SCPT: Signature = Signature::new(*b"SCPT");
+
+/// The quest record signature.
+const QUST: Signature = Signature::new(*b"QUST");
 
 /// Signature used to match `DOOR` records.
 const DOOR: Signature = Signature::new(*b"DOOR");
@@ -297,3 +321,27 @@ pub(crate) const TX00: Signature = Signature::new(*b"TX00");
 
 /// A texture set's normal path.
 pub(crate) const TX01: Signature = Signature::new(*b"TX01");
+
+/// The compiled script bytecode subrecord.
+pub(crate) const SCDA: Signature = Signature::new(*b"SCDA");
+
+/// The script source text subrecord.
+pub(crate) const SCTX: Signature = Signature::new(*b"SCTX");
+
+/// A script header subrecord.
+pub(crate) const SCHR: Signature = Signature::new(*b"SCHR");
+
+/// A script local variable header subrecord.
+pub(crate) const SLSD: Signature = Signature::new(*b"SLSD");
+
+/// A script local variable name subrecord.
+pub(crate) const SCVR: Signature = Signature::new(*b"SCVR");
+
+/// A script referenced-object form subrecord.
+pub(crate) const SCRO: Signature = Signature::new(*b"SCRO");
+
+/// A script referenced-object local-variable subrecord.
+pub(crate) const SCRV: Signature = Signature::new(*b"SCRV");
+
+/// The quest script submission-link subrecord.
+pub(crate) const SCRI: Signature = Signature::new(*b"SCRI");

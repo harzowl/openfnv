@@ -26,8 +26,10 @@ pub use records::landscape::{
     NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,
     VertexWeight,
 };
+pub use records::quest::Quest;
 pub use records::reference::{EnableParent, Reference, Teleport};
 pub use records::region::{Region, RegionPoint, RegionShape};
+pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 pub use records::settings::{GameSetting, Global};
 pub use records::textures::{LandTexture, TextureSet};
 pub use records::weather::{Weather, WeatherColor, WeatherColors, WeatherFog, WeatherSound};

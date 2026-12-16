@@ -3,8 +3,10 @@
 pub(crate) mod climate;
 pub(crate) mod image_space;
 pub(crate) mod landscape;
+pub(crate) mod quest;
 pub(crate) mod reference;
 pub(crate) mod region;
+pub(crate) mod script;
 pub(crate) mod settings;
 pub(crate) mod textures;
 pub(crate) mod weather;
@@ -21,7 +23,7 @@ use crate::signature::{
 };
 use crate::transform::{Transform, Vector3};
 
-/// A `STAT` model reference; doors reuse the same fields.
+/// A `STAT` model reference; doors and activators reuse the same fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Static {
     /// Editor ID from `EDID`.
