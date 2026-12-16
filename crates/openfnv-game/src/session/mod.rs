@@ -75,6 +75,9 @@ pub struct Pose {
 
     /// Eye offset above the capsule centre.
     pub eye_height: f32,
+
+    /// Capsule centre above the actor's feet.
+    pub center_height: f32,
 }
 
 /// The world, physics, character and fixed step in one unit.
@@ -133,7 +136,6 @@ pub struct Session {
 
 impl Session {
     /// Builds a session for one exterior cell and cell window radius.
-    ///
     /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
     pub fn new(world: World, cell_id: FormId, cell_radius: i32) -> Result<Self> {
         let cell = world
@@ -384,7 +386,7 @@ impl Session {
             .is_some()
     }
 
-    /// Returns the current cell and pose, including the eye offset.
+    /// Returns the current cell and pose, including the eye and centre offsets.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
         let position = self.physics.character_position(&self.character)?;
@@ -393,6 +395,7 @@ impl Session {
             cell: self.cell_id,
             transform: Transform::new(Vector3::from_array(position), self.rotation),
             eye_height: self.character.eye_height(),
+            center_height: self.character.center_height(),
         })
     }
 
