@@ -1,12 +1,12 @@
 // Precipitation billboard vertex and pixel shaders.
 //
 // The vertex shader animates each particle seed over the emitter bounds. A
-// system with gravity follows a lifetime-cycled ballistic fall as the
-// standard camera-facing particle path; otherwise it wraps linearly over the
-// emitter bounds with the weather shader's camera-up or camera-facing basis.
-// The snow rotation applies when selected. Positions and uniforms stay in
-// game space with Z up and are converted to Bevy's Y-up frame before the
-// mesh world transform.
+// system with gravity follows a lifetime-cycled ballistic fall with fresh
+// box sampling as the standard screen-aligned particle path; otherwise it
+// wraps linearly over the emitter bounds with the weather shader's camera-up
+// or camera-facing basis. The snow rotation applies when selected. Positions
+// and uniforms stay in game space with Z up and are converted to Bevy's Y-up
+// frame before the mesh world transform.
 
 import bevy_pbr::render::{
     mesh_functions::{get_world_from_local, mesh_position_local_to_world},
@@ -20,9 +20,13 @@ struct PrecipitationUniform {
     eye: vec4<f32>,
     params: vec4<f32>,
     cam_up: vec4<f32>,
+    cam_right: vec4<f32>,
     ambient: vec4<f32>,
     counts: vec4<f32>,
     gravity: vec4<f32>,
+    spawn_origin: vec4<f32>,
+    spawn_x: vec4<f32>,
+    spawn_y: vec4<f32>,
     spawn_extent: vec4<f32>,
     grow_fade: vec4<f32>,
 }
@@ -63,9 +67,35 @@ fn wrap_position(seed: vec3<f32>, time: f32) -> vec3<f32> {
 }
 
 fn fall_position(seed: vec3<f32>, age: f32) -> vec3<f32> {
+    // Approximation: the current frame step stands in for the per-frame
+    // steps accumulated since spawn, which retail uses for semi-implicit
+    // gravity-then-position integration. Check frame-time sensitivity.
+    let step = material.params.w;
     return seed
         + material.velocity.xyz * age
-        + 0.5 * material.gravity.xyz * age * age;
+        + 0.5 * material.gravity.xyz * age * (age + step);
+}
+
+// Fresh box samples use a deterministic shader hash instead of the retail
+// random stream. The distribution is equivalent, but exact positions per
+// spawn are not a retail RNG reproduction.
+fn hash_u32(value: u32) -> u32 {
+    var hash = value;
+    hash = (hash ^ (hash >> 16u)) * 0x7feb352du;
+    hash = (hash ^ (hash >> 15u)) * 0x846ca68bu;
+    return hash ^ (hash >> 16u);
+}
+
+fn random_unit(particle: u32, cycle: u32, salt: u32) -> f32 {
+    let mixed = (particle * 0x9e3779b9u) ^ (cycle * 0x85ebca6bu) ^ salt;
+    return f32(hash_u32(mixed) & 0x00ffffffu) / 16777216.0;
+}
+
+fn sample_box(particle: u32, cycle: u32) -> vec3<f32> {
+    return material.spawn_origin.xyz
+        + material.spawn_x.xyz * (random_unit(particle, cycle, 0x9e3779b9u) - 0.5)
+        + material.spawn_y.xyz * (random_unit(particle, cycle, 0x85ebca6bu) - 0.5)
+        + material.spawn_extent.xyz * (random_unit(particle, cycle, 0xc2b2ae35u) - 0.5);
 }
 
 fn particle_scale(age: f32, life: f32) -> f32 {
@@ -116,7 +146,10 @@ fn billboard_offset(wrapped: vec3<f32>, local: vec3<f32>) -> vec3<f32> {
         let right = normalize(cross(material.cam_up.xyz, to_eye));
         return right * local.x + to_eye * local.y + material.cam_up.xyz * local.z;
     }
-    @if(!PRECIP_BILLBOARD_UP && !PRECIP_BILLBOARD_FACE) {
+    @if(PRECIP_BILLBOARD_SCREEN) {
+        return material.cam_right.xyz * local.x + material.cam_up.xyz * local.z;
+    }
+    @if(!PRECIP_BILLBOARD_UP && !PRECIP_BILLBOARD_FACE && !PRECIP_BILLBOARD_SCREEN) {
         return vec3<f32>(0.0);
     }
 }
@@ -140,9 +173,15 @@ fn vertex(input: PrecipitationVertexInput) -> PrecipitationVertexOutput {
     var local = input.position;
     var alpha = 1.0;
     if (gravity) {
-        let age = fract(material.params.x / life + input.particle.y) * life;
-        let depth_offset = material.spawn_extent.xyz * (input.particle.z - 0.5);
-        wrapped = fall_position(input.seed, age) + depth_offset;
+        let t = material.params.x / life + input.particle.y;
+        let age = fract(t) * life;
+        var spawn = input.seed;
+        if (material.spawn_origin.w > 0.5) {
+            let particle = u32(input.particle.x + 0.5);
+            let cycle = u32(max(floor(t), 0.0));
+            spawn = sample_box(particle, cycle);
+        }
+        wrapped = fall_position(spawn, age);
         local = local * particle_scale(age, life);
     } else {
         wrapped = wrap_position(input.seed, material.params.x);

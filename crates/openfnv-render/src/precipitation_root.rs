@@ -59,17 +59,26 @@ pub(crate) struct PrecipitationSystemVisual {
     pub(crate) particle_count: u16,
 }
 
-/// Loads a weather precipitation model and spawns its systems under a new
+/// Loads weather precipitation models and spawns their systems under a new
 /// root.
 pub(crate) fn spawn_root(
     assets: &mut PrecipitationAssets<'_, '_>,
     source: &AssetSource,
     weather_root: Entity,
-    path: &str,
+    paths: &[&str],
     snow: bool,
+    root_placement: PrecipitationTransform,
     textures: &mut HashMap<String, Handle<Image>>,
 ) -> Option<PrecipitationRoot> {
-    let model = load_model(source, path)?;
+    let models: Vec<PrecipitationModel> = paths
+        .iter()
+        .filter_map(|path| load_model(source, path))
+        .collect();
+
+    if models.is_empty() {
+        return None;
+    }
+
     let entity = assets
         .commands
         .spawn((
@@ -79,7 +88,19 @@ pub(crate) fn spawn_root(
             PrecipitationRootMarker,
         ))
         .id();
-    let systems = spawn_systems(assets, source, entity, &model, snow, textures);
+    let mut systems = Vec::new();
+
+    for model in &models {
+        systems.extend(spawn_systems(
+            assets,
+            source,
+            entity,
+            model,
+            snow,
+            root_placement,
+            textures,
+        ));
+    }
 
     Some(PrecipitationRoot { entity, systems })
 }
@@ -117,14 +138,17 @@ fn spawn_systems(
     root: Entity,
     model: &PrecipitationModel,
     snow: bool,
+    root_placement: PrecipitationTransform,
     textures: &mut HashMap<String, Handle<Image>>,
 ) -> Vec<PrecipitationSystemVisual> {
     let mut visuals = Vec::new();
 
     for (index, system) in model.systems.iter().enumerate() {
-        let Some(geometry) = build_model_geometry(system, index) else {
+        let Some(mut geometry) = build_model_geometry(system, index) else {
             continue;
         };
+        geometry.placement = root_placement.then_child(&geometry.placement);
+
         let Some(texture) = load_texture(
             source,
             &mut assets.images,
@@ -197,30 +221,10 @@ pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
     crate::scene_assets::triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
 }
 
-/// Encodes one vertex's particle index, lifetime phase and depth phase in the
-/// colour attribute.
+/// Encodes one vertex's particle index and lifetime phase in the colour
+/// attribute.
 fn particle_color(vertex: &PrecipitationVertex) -> [f32; 4] {
-    [
-        f32::from(vertex.particle),
-        vertex.phase,
-        depth_phase(vertex.seed, vertex.particle),
-        1.0,
-    ]
-}
-
-/// Deterministic pseudo-random depth phase from a particle's seed and index.
-fn depth_phase(seed: [f32; 3], particle: u16) -> f32 {
-    let mut hash = u32::from(particle).wrapping_mul(0x9E37_79B9);
-
-    for value in seed {
-        hash ^= value.to_bits();
-        hash = hash.rotate_left(13).wrapping_mul(0x85EB_CA6B);
-    }
-
-    hash ^= hash >> 16;
-    hash = hash.wrapping_mul(0x7FEB_352D);
-    hash ^= hash >> 15;
-    (hash & 0x00FF_FFFF) as f32 / 16_777_216.0
+    [f32::from(vertex.particle), vertex.phase, 0.0, 1.0]
 }
 
 /// Converts the particle system's game-space placement into Bevy's frame.
@@ -303,5 +307,25 @@ mod tests {
         let transform = system_transform(&rotated);
 
         assert_close(transform.rotation * Vec3::X, Vec3::Z);
+    }
+
+    #[test]
+    fn composes_the_scripted_feet_offset_before_system_placement() {
+        let root = PrecipitationTransform {
+            translation: [0.0, 0.0, -120.0],
+            ..PrecipitationTransform::IDENTITY
+        };
+        let model = PrecipitationTransform {
+            translation: [0.0, 0.0, 1024.0],
+            ..PrecipitationTransform::IDENTITY
+        };
+        let placement = root.then_child(&model);
+        let transform = system_transform(&placement);
+
+        assert_close(transform.translation, Vec3::new(0.0, 904.0, 0.0));
+        assert_close(
+            Vec3::from_array(placement.inverse().apply_point([0.0; 3])),
+            Vec3::new(0.0, 0.0, -904.0),
+        );
     }
 }

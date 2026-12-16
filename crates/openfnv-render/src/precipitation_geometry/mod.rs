@@ -53,6 +53,18 @@ pub(crate) struct PrecipitationGeometry {
     /// Constant gravity acceleration in system space, or zero.
     pub(crate) gravity: [f32; 3],
 
+    /// Whether the emitter is a box whose particles are resampled each cycle.
+    pub(crate) spawn_box: bool,
+
+    /// Box emitter centre in system space.
+    pub(crate) spawn_origin: [f32; 3],
+
+    /// Full box width vector in system space.
+    pub(crate) spawn_x: [f32; 3],
+
+    /// Full box height vector in system space.
+    pub(crate) spawn_y: [f32; 3],
+
     /// Full box-depth offset vector in system space, or zero.
     pub(crate) spawn_extent: [f32; 3],
 
@@ -113,13 +125,18 @@ pub(crate) fn build_geometry(
         count,
     )?;
     let indices = repeat_indices(&template, count);
+    let spawn = box_spawn(&system.emitter.volume);
 
     Some(PrecipitationGeometry {
         billboard: system.billboard,
         rotation_speed: system.rotation_speed,
         velocity,
         gravity: system.gravity,
-        spawn_extent: box_spawn_extent(&system.emitter.volume),
+        spawn_box: spawn.is_box,
+        spawn_origin: spawn.origin,
+        spawn_x: spawn.x,
+        spawn_y: spawn.y,
+        spawn_extent: spawn.z,
         life_span: system.emitter.life_span,
         grow_fade: system.grow_fade,
         placement: system.placement,
@@ -131,16 +148,50 @@ pub(crate) fn build_geometry(
     })
 }
 
-/// Returns the box depth extent in system space, or zero for other volumes.
-fn box_spawn_extent(volume: &PrecipitationVolume) -> [f32; 3] {
+/// Box emitter sampling vectors in system space.
+struct BoxSpawn {
+    /// Whether the volume is a box.
+    is_box: bool,
+
+    /// Box centre in system space.
+    origin: [f32; 3],
+
+    /// Full width vector in system space.
+    x: [f32; 3],
+
+    /// Full height vector in system space.
+    y: [f32; 3],
+
+    /// Full depth vector in system space.
+    z: [f32; 3],
+}
+
+/// Returns the box spawn basis in system space, or zero for other volumes.
+fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
     let PrecipitationVolume::Box {
-        transform, depth, ..
+        transform,
+        width,
+        height,
+        depth,
     } = volume
     else {
-        return [0.0; 3];
+        return BoxSpawn {
+            is_box: false,
+            origin: [0.0; 3],
+            x: [0.0; 3],
+            y: [0.0; 3],
+            z: [0.0; 3],
+        };
     };
+    let scale = transform.scale;
 
-    transform.apply_rotation([0.0, 0.0, depth * transform.scale])
+    BoxSpawn {
+        is_box: true,
+        origin: transform.apply_point([0.0; 3]),
+        x: transform.apply_rotation([width * scale, 0.0, 0.0]),
+        y: transform.apply_rotation([0.0, height * scale, 0.0]),
+        z: transform.apply_rotation([0.0, 0.0, depth * scale]),
+    }
 }
 
 /// Builds geometry with the fixed model-load seed.
