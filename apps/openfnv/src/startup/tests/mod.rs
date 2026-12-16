@@ -135,7 +135,17 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
                 .flatten()
         })
         .expect("Honest Hearts rain weather");
-    assert_eq!(rain.plugin_id().raw(), 2);
+    let paths =
+        installed_plugin_paths(&settings.paths.game_data_dir).expect("installed plugin paths");
+    let expected_plugin = paths
+        .iter()
+        .position(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.eq_ignore_ascii_case("HonestHearts.esm"))
+        })
+        .expect("HonestHearts.esm in installed load order");
+    assert_eq!(rain.plugin_id().raw(), expected_plugin as u8);
     assert!(session.force_weather(rain, true));
     session.step(Input::default(), 0.016);
 

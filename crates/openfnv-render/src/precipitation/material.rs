@@ -35,6 +35,9 @@ pub(crate) struct PrecipitationMaterialKey {
     /// Whether gravity-driven standard particles use the fixed screen basis.
     pub(crate) screen: bool,
 
+    /// Whether gravity-driven standard particles use the CPU simulation path.
+    pub(crate) standard: bool,
+
     /// Whether the snow rotation shader branch runs.
     pub(crate) snow: bool,
 }
@@ -227,6 +230,7 @@ impl From<&PrecipitationMaterial> for PrecipitationMaterialKey {
             face: material.billboard == PrecipitationBillboard::CameraFacing
                 && !material.gravity_driven,
             screen: material.gravity_driven,
+            standard: material.gravity_driven,
             snow: material.snow,
         }
     }
@@ -254,6 +258,10 @@ fn apply_precipitation_state(
     } else {
         "PRECIP_BILLBOARD_UP".into()
     }];
+
+    if data.standard {
+        defs.push("PRECIP_STANDARD".into());
+    }
 
     if data.snow {
         defs.push("PRECIP_SNOW".into());

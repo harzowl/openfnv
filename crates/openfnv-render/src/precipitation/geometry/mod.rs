@@ -8,12 +8,14 @@
 mod sample;
 mod template;
 
+pub(crate) use sample::{Random, table_sin_cos};
+
 use openfnv_formats_nif::{
     PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationSystem,
     PrecipitationTransform, PrecipitationVolume,
 };
 
-use sample::{Random, sampled_particles, volume_bounds, volume_velocity};
+use sample::{sampled_particles, volume_bounds, volume_velocity};
 use template::{build_template, repeat_indices};
 
 /// Fixed random-stream seed for deterministic model geometry.
@@ -194,12 +196,17 @@ fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
     }
 }
 
+/// Returns the fixed model-load random seed for one model system.
+pub(crate) fn model_seed(index: usize) -> u32 {
+    GEOMETRY_SEED.wrapping_add(index as u32)
+}
+
 /// Builds geometry with the fixed model-load seed.
 pub(crate) fn build_model_geometry(
     system: &PrecipitationSystem,
     index: usize,
 ) -> Option<PrecipitationGeometry> {
-    build_geometry(system, GEOMETRY_SEED.wrapping_add(index as u32))
+    build_geometry(system, model_seed(index))
 }
 
 /// Samples the initial particle velocity from the emitter's angle parameters.

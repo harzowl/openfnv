@@ -8,13 +8,13 @@ use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 
-use crate::SessionHost;
 use crate::color::retail_color_alpha;
 use crate::render::PlayerCamera;
 use crate::scene::assets::to_bevy;
 use crate::sky::SkyLook;
 use crate::sky::billboard::{SkyBillboardMaterial, SkyBlendMode};
 use crate::sky::dome::{SKY_RADIUS, SkyDomeState, sky_texture};
+use crate::sky::occlusion::{SunOcclusionState, sun_query_matrix};
 
 /// Transparent sort bias between the atmosphere and the first cloud layer.
 const SUN_BASE_DEPTH_BIAS: f32 = -1_500_000.0;
@@ -24,11 +24,7 @@ const SUN_GLARE_DEPTH_BIAS: f32 = -500_000.0;
 
 /// Exponent applied to the unoccluded fraction when scaling the glare.
 ///
-/// The retail value squares the unoccluded fraction. Occlusion sampling is a
-/// local approximation: retail uses three pixel occlusion query slots, while
-/// this renderer uses one binary eye-to-sun geometry ray.
-///
-/// TODO(#366): approximate the retail pixel-occlusion sampling shape closer.
+/// The retail value squares the unoccluded fraction.
 const GLARE_OCCLUSION_EXPONENT: f32 = 2.0;
 
 /// Marks one camera-facing sun billboard entity.
@@ -186,15 +182,19 @@ fn tint(look: &SkyLook, alpha: f32) -> Color {
     retail_color_alpha(look.sun_look.color, alpha)
 }
 
+/// Query of the active camera transform.
+type SunCameraQuery<'w, 's> =
+    Query<'w, 's, &'static Transform, (With<PlayerCamera>, Without<SunBillboard>)>;
+
 /// Advances the glare scale each frame from occlusion and updates both billboards.
 pub(crate) fn update_sun_billboards(
-    host: Option<Res<SessionHost>>,
     time: Res<Time>,
     mut dome: ResMut<SkyDomeState>,
-    camera: Query<&Transform, (With<PlayerCamera>, Without<SunBillboard>)>,
+    mut occlusion_state: Option<ResMut<SunOcclusionState>>,
+    camera: SunCameraQuery<'_, '_>,
     mut billboards: BillboardQuery,
 ) {
-    let Some(host) = host else {
+    let Ok(camera) = camera.single() else {
         return;
     };
     let delta = time.delta_secs();
@@ -206,27 +206,30 @@ pub(crate) fn update_sun_billboards(
     else {
         return;
     };
-    let occluded = !look.interior
-        && host
-            .session
-            .as_ref()
-            .is_some_and(|session| session.sun_occluded(look.sun_look.billboard));
-    let next = advance_glare(sun, look, occluded, delta);
-    let Ok(camera) = camera.single() else {
-        return;
+    let (occlusion, query) = if look.interior {
+        (0.0, None)
+    } else {
+        let occlusion = occlusion_state
+            .as_deref()
+            .map_or(0.0, SunOcclusionState::visibility);
+        (occlusion, sun_query_matrix(look, camera))
     };
+    let next = advance_glare(sun, look, occlusion, delta);
 
     place_sun_billboards(sun, look, next, camera.rotation, &mut billboards);
+
+    if let Some(state) = occlusion_state.as_deref_mut() {
+        state.update_frame(query);
+    }
 }
 
 /// Advances the stored glare scale for one frame and returns the new scale.
 fn advance_glare(
     sun: &mut SunBillboards,
     look: &SkyLook,
-    occluded: bool,
+    occlusion: f32,
     delta: f32,
 ) -> Option<f32> {
-    let occlusion = if occluded { 1.0 } else { 0.0 };
     let step = look.sun_look.reduce_glare_speed * delta;
     let next = next_glare_scale(
         sun.glare_scale,

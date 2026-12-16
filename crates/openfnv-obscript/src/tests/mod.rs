@@ -1,12 +1,14 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
+mod mock;
 mod scheduler;
+
+use mock::MockHost;
 
 use openfnv_core::FormId;
 use openfnv_data::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 use openfnv_test_support::script::{condition, line};
 
-use crate::ScriptHost;
 use crate::error::ScriptError;
 use crate::vm;
 use crate::vm::bytecode::{
@@ -15,91 +17,6 @@ use crate::vm::bytecode::{
 };
 use crate::vm::expression;
 use crate::vm::locals::Locals;
-
-struct MockHost {
-    raining: bool,
-    seconds: f64,
-    global: f64,
-    remote: f64,
-    position: [f32; 3],
-    angles: [f64; 3],
-    disabled: bool,
-    enabled: Option<bool>,
-    moved: Option<(FormId, FormId, [f32; 3])>,
-}
-
-impl Default for MockHost {
-    fn default() -> Self {
-        Self {
-            raining: false,
-            seconds: 0.5,
-            global: 0.25,
-            remote: 2.5,
-            position: [1.0, 2.0, 3.0],
-            angles: [-40.0, 0.0, 90.0],
-            disabled: false,
-            enabled: None,
-            moved: None,
-        }
-    }
-}
-
-impl ScriptHost for MockHost {
-    fn is_raining(&self) -> bool {
-        self.raining
-    }
-
-    fn seconds_passed(&self) -> f64 {
-        self.seconds
-    }
-
-    fn is_in_interior(&self, _form: FormId) -> Result<bool, ScriptError> {
-        Ok(false)
-    }
-
-    fn global_value(&self, _form: FormId) -> Result<f64, ScriptError> {
-        Ok(self.global)
-    }
-
-    fn set_global(&mut self, _form: FormId, value: f32) -> Result<(), ScriptError> {
-        self.global = f64::from(value);
-
-        Ok(())
-    }
-
-    fn remote_variable(&self, _form: FormId, _kind: u8, _id: u16) -> Result<f64, ScriptError> {
-        Ok(self.remote)
-    }
-
-    fn reference_position(&self, _form: FormId) -> Result<[f32; 3], ScriptError> {
-        Ok(self.position)
-    }
-
-    fn reference_angles(&self, _form: FormId) -> Result<[f64; 3], ScriptError> {
-        Ok(self.angles)
-    }
-
-    fn reference_disabled(&self, _form: FormId) -> Result<bool, ScriptError> {
-        Ok(self.disabled)
-    }
-
-    fn move_reference(
-        &mut self,
-        form: FormId,
-        target: FormId,
-        offset: [f32; 3],
-    ) -> Result<(), ScriptError> {
-        self.moved = Some((form, target, offset));
-
-        Ok(())
-    }
-
-    fn set_reference_enabled(&mut self, _form: FormId, enabled: bool) -> Result<(), ScriptError> {
-        self.enabled.replace(enabled);
-
-        Ok(())
-    }
-}
 
 fn prepare_script(body: Vec<u8>, references: Vec<ScriptReference>) -> (Script, Locals, MockHost) {
     let script = script_with_body(body, references);
@@ -110,6 +27,25 @@ fn prepare_script(body: Vec<u8>, references: Vec<ScriptReference>) -> (Script, L
 
 fn run_prepared(script: &Script, locals: &mut Locals, host: &mut MockHost) {
     vm::run_script(script, locals, host).expect("run");
+}
+
+fn call_command(
+    code: u16,
+    owner: Option<FormId>,
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut MockHost,
+) -> Result<f64, ScriptError> {
+    vm::command::call_function(code, owner, params, script, locals, host)
+}
+
+fn command_fixture() -> (FormId, Script, Locals, MockHost) {
+    let form = FormId::from_raw(0x0100_0a01);
+    let script = script_with_body(Vec::new(), vec![ScriptReference::Form { form }]);
+    let locals = Locals::from_script(&script);
+
+    (form, script, locals, MockHost::default())
 }
 
 pub(super) fn local(tag: u8, id: u16) -> Vec<u8> {
@@ -341,7 +277,7 @@ fn executes_reference_commands_and_move_offsets() {
 
     let (script, mut locals, mut host) = prepare_script(body, references);
     run_prepared(&script, &mut locals, &mut host);
-    assert_eq!(host.enabled, Some(true));
+    assert_eq!(host.enabled, Some((true, false)));
 
     let (form, target_form, offset) = host.moved.expect("move");
     assert_eq!(form, moved);
@@ -367,4 +303,94 @@ fn support_screen_accepts_known_commands_and_rejects_others() {
         Vec::new(),
     );
     assert!(!script_supported(&unsupported));
+}
+
+#[test]
+fn executes_transform_scale_and_self_commands() {
+    use openfnv_test_support::script::z_number;
+
+    let (form, script, locals, mut host) = command_fixture();
+
+    let position: Vec<u8> = [2u16.to_le_bytes().to_vec(), vec![b'Z'], z_number(7.5)].concat();
+    call_command(
+        FIRST_FUNCTION + 0x007,
+        Some(form),
+        &position,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("set pos");
+    assert_eq!(host.position[2], 7.5);
+
+    let scale = [1u16.to_le_bytes().to_vec(), z_number(2.0)].concat();
+    call_command(
+        FIRST_FUNCTION + 0x13c,
+        Some(form),
+        &scale,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("set scale");
+    assert_eq!(host.scale, 2.0);
+
+    let self_ref = call_command(
+        FIRST_FUNCTION + 0x0ce,
+        Some(form),
+        &[],
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("self");
+    assert_eq!(self_ref.to_bits() as u32, form.raw());
+}
+
+#[test]
+fn executes_weather_commands() {
+    use openfnv_test_support::script::ref_arg;
+
+    let (form, script, locals, mut host) = command_fixture();
+
+    let set_weather = [
+        2u16.to_le_bytes().to_vec(),
+        ref_arg(1),
+        vec![b'n'],
+        1i32.to_le_bytes().to_vec(),
+    ]
+    .concat();
+    call_command(
+        FIRST_FUNCTION + 0x104,
+        None,
+        &set_weather,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("set weather");
+    assert_eq!(host.set_weather, Some((form, true)));
+
+    let force_weather = [1u16.to_le_bytes().to_vec(), ref_arg(1)].concat();
+    call_command(
+        FIRST_FUNCTION + 0x12d,
+        None,
+        &force_weather,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("force weather");
+    assert_eq!(host.force_weather, Some((form, false)));
+
+    call_command(
+        FIRST_FUNCTION + 0x158,
+        None,
+        &[],
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("release weather");
+    assert!(host.released);
 }

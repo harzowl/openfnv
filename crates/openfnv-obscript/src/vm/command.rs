@@ -1,27 +1,26 @@
 //! Command argument decoding and execution for the implemented ObScript subset.
 
+mod args;
+
+use args::{
+    AxisTarget, counted, ensure_empty, parse_axis, parse_move_args, parse_number_arg,
+    parse_number_operand, parse_optional_int, parse_reference_arg, parse_reference_operand,
+};
 use openfnv_core::FormId;
 use openfnv_data::Script;
 
 use super::bytecode::{
-    Cursor, FIRST_FUNCTION, FUNCTION_DISABLE, FUNCTION_ENABLE, FUNCTION_GET_ANGLE,
-    FUNCTION_GET_DISABLED, FUNCTION_GET_POS, FUNCTION_GET_SECONDS_PASSED, FUNCTION_IS_IN_INTERIOR,
-    FUNCTION_IS_RAINING, FUNCTION_MOVE_TO,
+    FIRST_FUNCTION, FUNCTION_DISABLE, FUNCTION_ENABLE, FUNCTION_FORCE_WEATHER, FUNCTION_GET_ANGLE,
+    FUNCTION_GET_CURRENT_WEATHER_PERCENT, FUNCTION_GET_DISABLED, FUNCTION_GET_DISTANCE,
+    FUNCTION_GET_IS_CURRENT_WEATHER, FUNCTION_GET_POS, FUNCTION_GET_SCALE,
+    FUNCTION_GET_SECONDS_PASSED, FUNCTION_GET_SELF, FUNCTION_IS_IN_INTERIOR, FUNCTION_IS_RAINING,
+    FUNCTION_IS_SNOWING, FUNCTION_MOVE_TO, FUNCTION_RELEASE_WEATHER_OVERRIDE, FUNCTION_SET_ANGLE,
+    FUNCTION_SET_POS, FUNCTION_SET_QUEST_DELAY, FUNCTION_SET_SCALE, FUNCTION_SET_WEATHER,
 };
-use super::double_to_int;
 use super::locals::Locals;
 use super::reference;
 use crate::ScriptHost;
 use crate::error::ScriptError;
-
-/// Decoded `MoveTo` arguments.
-struct MoveArgs {
-    /// Reference to move.
-    target: FormId,
-
-    /// X, Y and Z offsets from the destination origin.
-    offset: [f32; 3],
-}
 
 /// Executes one command call and returns its numeric result.
 pub(crate) fn call_function(
@@ -36,10 +35,84 @@ pub(crate) fn call_function(
         .checked_sub(FIRST_FUNCTION)
         .ok_or(ScriptError::UnsupportedCommand { code })?;
 
+    if let Some(result) = call_reference_function(index, owner, params, script, locals, host) {
+        return result;
+    }
+
     match index {
         FUNCTION_GET_SECONDS_PASSED => Ok(host.seconds_passed()),
         FUNCTION_IS_RAINING => Ok(flag(host.is_raining())),
-        FUNCTION_GET_POS => axis_command(require_owner(owner)?, params, |form| {
+        FUNCTION_IS_SNOWING => Ok(flag(host.is_snowing())),
+        FUNCTION_GET_CURRENT_WEATHER_PERCENT => Ok(f64::from(host.weather_percent())),
+        FUNCTION_GET_IS_CURRENT_WEATHER => {
+            let weather = parse_reference_arg(params, script, locals)?;
+
+            Ok(flag(host.current_weather() == Some(weather)))
+        }
+        FUNCTION_SET_QUEST_DELAY => set_quest_delay(params, script, locals, host),
+        FUNCTION_SET_WEATHER => set_weather(params, script, locals, host),
+        FUNCTION_FORCE_WEATHER => force_weather(params, script, locals, host),
+        FUNCTION_RELEASE_WEATHER_OVERRIDE => host.release_weather_override().map(|()| 0.0),
+        _ => Err(ScriptError::UnsupportedCommand { code }),
+    }
+}
+
+/// Returns whether a game function index takes an owning reference.
+fn is_reference_command(index: u16) -> bool {
+    matches!(
+        index,
+        FUNCTION_GET_DISTANCE
+            | FUNCTION_GET_SELF
+            | FUNCTION_GET_POS
+            | FUNCTION_SET_POS
+            | FUNCTION_GET_ANGLE
+            | FUNCTION_SET_ANGLE
+            | FUNCTION_GET_SCALE
+            | FUNCTION_SET_SCALE
+            | FUNCTION_ENABLE
+            | FUNCTION_DISABLE
+            | FUNCTION_GET_DISABLED
+            | FUNCTION_MOVE_TO
+            | FUNCTION_IS_IN_INTERIOR
+    )
+}
+
+/// Executes commands whose parameter includes an owning reference.
+fn call_reference_function(
+    index: u16,
+    owner: Option<FormId>,
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+) -> Option<Result<f64, ScriptError>> {
+    if !is_reference_command(index) {
+        return None;
+    }
+
+    let owner = match owner {
+        Some(owner) => owner,
+        None => return Some(Err(ScriptError::MissingOwner)),
+    };
+
+    Some(dispatch_reference_command(
+        index, owner, params, script, locals, host,
+    ))
+}
+
+/// Executes owner-reference transform, query and action commands.
+fn dispatch_reference_command(
+    index: u16,
+    owner: FormId,
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+) -> Result<f64, ScriptError> {
+    match index {
+        FUNCTION_GET_DISTANCE => get_distance(owner, params, script, locals, host),
+        FUNCTION_GET_SELF => Ok(reference::encode_form(owner)),
+        FUNCTION_GET_POS => axis_command(owner, params, |form| {
             let position = host.reference_position(form)?;
 
             Ok([
@@ -48,18 +121,23 @@ pub(crate) fn call_function(
                 f64::from(position[2]),
             ])
         }),
-        FUNCTION_GET_ANGLE => axis_command(require_owner(owner)?, params, |form| {
-            host.reference_angles(form)
+        FUNCTION_SET_POS => set_axis(owner, params, script, locals, host, AxisTarget::Position),
+        FUNCTION_GET_ANGLE => axis_command(owner, params, |form| host.reference_angles(form)),
+        FUNCTION_SET_ANGLE => set_axis(owner, params, script, locals, host, AxisTarget::Angle),
+        FUNCTION_GET_SCALE => host.reference_scale(owner).map(f64::from),
+        FUNCTION_SET_SCALE => parse_number_arg(params, script, locals, host).and_then(|value| {
+            host.set_reference_scale(owner, value as f32)?;
+
+            Ok(0.0)
         }),
-        FUNCTION_ENABLE => set_enabled(owner, true, params, script, locals, host),
-        FUNCTION_DISABLE => set_enabled(owner, false, params, script, locals, host),
-        FUNCTION_GET_DISABLED => get_disabled(require_owner(owner)?, host),
-        FUNCTION_MOVE_TO => move_to(require_owner(owner)?, params, script, locals, host),
-        FUNCTION_IS_IN_INTERIOR => {
-            let owner = require_owner(owner)?;
-            Ok(flag(host.is_in_interior(owner)?))
-        }
-        _ => Err(ScriptError::UnsupportedCommand { code }),
+        FUNCTION_ENABLE => set_enabled(Some(owner), true, params, script, locals, host),
+        FUNCTION_DISABLE => set_enabled(Some(owner), false, params, script, locals, host),
+        FUNCTION_GET_DISABLED => get_disabled(owner, host),
+        FUNCTION_MOVE_TO => move_to(host, owner, params, script, locals),
+        FUNCTION_IS_IN_INTERIOR => host.is_in_interior(owner).map(flag),
+        _ => Err(ScriptError::UnsupportedCommand {
+            code: FIRST_FUNCTION + index,
+        }),
     }
 }
 
@@ -95,12 +173,50 @@ fn axis_value(axis: u8, values: [f64; 3]) -> f64 {
     }
 }
 
-/// Executes `Enable` or `Disable` and discards the fade argument.
-///
-/// The shared enabled override is visible to `GetDisabled` in the same run,
-/// matching the pending-state view of the original's post-frame action queue.
-/// The fade argument does not delay visibility in this runtime yet.
-// TODO(#371): implement faded enable/disable timing once fade nodes exist.
+/// Executes `GetDistance` from the owner to another reference.
+fn get_distance(
+    owner: FormId,
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+) -> Result<f64, ScriptError> {
+    let target = parse_reference_arg(params, script, locals)?;
+    let left = host.reference_position(owner)?;
+    let right = host.reference_position(target)?;
+    let delta = [
+        f64::from(left[0] - right[0]),
+        f64::from(left[1] - right[1]),
+        f64::from(left[2] - right[2]),
+    ];
+
+    Ok((delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt())
+}
+
+/// Executes `SetPos` or `SetAngle` for one axis.
+fn set_axis(
+    owner: FormId,
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+    target: AxisTarget,
+) -> Result<f64, ScriptError> {
+    let mut cursor = counted(params, 2)?;
+    let axis = cursor.u8()?;
+    let value = parse_number_operand(&mut cursor, script, locals, host)? as f32;
+
+    ensure_empty(&cursor)?;
+
+    match target {
+        AxisTarget::Position => host.set_reference_position(owner, axis, value)?,
+        AxisTarget::Angle => host.set_reference_angle(owner, axis, value)?,
+    }
+
+    Ok(0.0)
+}
+
+/// Executes `Enable` or `Disable` with its optional fade argument.
 fn set_enabled(
     owner: Option<FormId>,
     enabled: bool,
@@ -110,8 +226,9 @@ fn set_enabled(
     host: &mut dyn ScriptHost,
 ) -> Result<f64, ScriptError> {
     let owner = require_owner(owner)?;
-    let _fade = parse_optional_int(params, script, locals, host)?;
-    host.set_reference_enabled(owner, enabled)?;
+    let fade = parse_optional_int(params, script, locals, host)? != 0;
+
+    host.set_reference_enabled(owner, enabled, fade)?;
 
     Ok(0.0)
 }
@@ -121,123 +238,75 @@ fn get_disabled(owner: FormId, host: &mut dyn ScriptHost) -> Result<f64, ScriptE
     Ok(flag(host.reference_disabled(owner)?))
 }
 
-/// Executes `MoveTo` with an optional X, Y, Z offset.
-///
-/// The original's debug move setting defaults to one, which takes the
-/// immediate move path; only higher settings queue the move through the task
-/// queue.
-// TODO(#371): queue moves when the debug move setting above one is exposed.
+/// Executes `MoveTo` with optional X, Y and Z offsets.
 fn move_to(
+    host: &mut dyn ScriptHost,
     owner: FormId,
     params: &[u8],
     script: &Script,
     locals: &Locals,
-    host: &mut dyn ScriptHost,
 ) -> Result<f64, ScriptError> {
     let args = parse_move_args(params, script, locals, host)?;
+
     host.move_reference(owner, args.target, args.offset)?;
 
     Ok(0.0)
 }
 
-/// Parses a required single axis byte argument.
-fn parse_axis(params: &[u8]) -> Result<u8, ScriptError> {
-    let mut cursor = Cursor::new(params);
-
-    if cursor.u16()? != 1 {
-        return Err(ScriptError::BadArguments);
-    }
-
-    let value = cursor.u8()?;
-
-    if cursor.is_empty() {
-        Ok(value)
-    } else {
-        Err(ScriptError::BadArguments)
-    }
-}
-
-/// Parses an optional single integer argument.
-fn parse_optional_int(
+/// Reads a quest reference and one numeric argument.
+fn reference_and_number(
     params: &[u8],
     script: &Script,
     locals: &Locals,
     host: &mut dyn ScriptHost,
-) -> Result<i32, ScriptError> {
-    if params.is_empty() {
-        return Ok(0);
-    }
-
-    let mut cursor = Cursor::new(params);
-    let count = cursor.u16()?;
-
-    if count == 0 {
-        return Ok(0);
-    }
-
-    if count != 1 {
-        return Err(ScriptError::BadArguments);
-    }
-
+) -> Result<(FormId, f64), ScriptError> {
+    let mut cursor = counted(params, 2)?;
+    let form = parse_reference_operand(&mut cursor, script, locals)?;
     let value = parse_number_operand(&mut cursor, script, locals, host)?;
 
-    if cursor.is_empty() {
-        Ok(double_to_int(value))
-    } else {
-        Err(ScriptError::BadArguments)
-    }
+    ensure_empty(&cursor)?;
+
+    Ok((form, value))
 }
 
-/// Parses `MoveTo` parameters.
-fn parse_move_args(
+/// Executes `SetQuestDelay quest delay`.
+fn set_quest_delay(
     params: &[u8],
-    script: &Script,
-    locals: &Locals,
-    host: &mut dyn ScriptHost,
-) -> Result<MoveArgs, ScriptError> {
-    let mut cursor = Cursor::new(params);
-    let count = cursor.u16()?;
-
-    if !(1..=4).contains(&count) || cursor.u8()? != b'r' {
-        return Err(ScriptError::BadArguments);
-    }
-
-    let index = cursor.u16()?;
-    let target = reference::resolve(script, locals, index)?;
-    let mut offset = [0.0f32; 3];
-
-    for slot in offset.iter_mut().take(usize::from(count).saturating_sub(1)) {
-        *slot = parse_number_operand(&mut cursor, script, locals, host)? as f32;
-    }
-
-    if !cursor.is_empty() {
-        return Err(ScriptError::BadArguments);
-    }
-
-    Ok(MoveArgs { target, offset })
-}
-
-/// Parses one numeric operand accepted by a command parameter.
-fn parse_number_operand(
-    cursor: &mut Cursor<'_>,
     script: &Script,
     locals: &Locals,
     host: &mut dyn ScriptHost,
 ) -> Result<f64, ScriptError> {
-    match cursor.u8()? {
-        b'n' => Ok(f64::from(cursor.i32()?)),
-        b'z' => cursor.f64(),
-        b'G' => {
-            let index = cursor.u16()?;
-            let form = reference::resolve(script, locals, index)?;
+    let (quest, delay) = reference_and_number(params, script, locals, host)?;
 
-            host.global_value(form)
-        }
-        b'f' | b'l' | b's' => {
-            let id = cursor.u16()?;
+    host.set_quest_delay(quest, delay as f32)?;
 
-            Ok(locals.get(u32::from(id)))
-        }
-        _ => Err(ScriptError::BadArguments),
-    }
+    Ok(0.0)
+}
+
+/// Executes `SetWeather weather flag`.
+fn set_weather(
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+) -> Result<f64, ScriptError> {
+    let (weather, flag) = reference_and_number(params, script, locals, host)?;
+
+    host.set_weather(weather, flag != 0.0)?;
+
+    Ok(0.0)
+}
+
+/// Executes `ForceWeather weather`.
+fn force_weather(
+    params: &[u8],
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+) -> Result<f64, ScriptError> {
+    let weather = parse_reference_arg(params, script, locals)?;
+
+    host.force_weather(weather, false)?;
+
+    Ok(0.0)
 }

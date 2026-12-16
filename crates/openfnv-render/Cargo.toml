@@ -23,6 +23,7 @@ openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-settings = { version = "0.1.0", path = "../openfnv-settings" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 tracing.workspace = true
+wgpu = { version = "30.0.2", default-features = false }
 
 [lints]
 workspace = true

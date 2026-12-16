@@ -1,10 +1,14 @@
 //! Quest script instances, scheduling and active activator selection.
 
+#[cfg(test)]
+use std::collections::BTreeMap;
+
 use openfnv_core::FormId;
 use openfnv_data::{RecordKind, Script, ScriptReference};
 use openfnv_world::World;
 
-use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView, SharedState};
+use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView, perform_move};
+use super::state::{SharedState, WeatherAction};
 use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
@@ -52,6 +56,9 @@ pub struct ScriptRuntime {
 
     /// Dynamic globals and reference overrides shared by all scripts.
     shared: SharedState,
+
+    /// Logical processor count selecting the queued script task path.
+    processor_count: u32,
 }
 
 impl ScriptRuntime {
@@ -76,9 +83,8 @@ impl ScriptRuntime {
                 continue;
             };
 
-            // TODO(#371): run only quest scripts whose commands are
-            // implemented; expand the command table and remove this gate as
-            // general script coverage lands.
+            // TODO(#371): run quest scripts once the remaining actor,
+            // inventory, dialogue and quest-stage commands are implemented.
             let slot = init_counter;
             init_counter = init_counter.wrapping_add(1);
 
@@ -128,7 +134,25 @@ impl ScriptRuntime {
                 .insert(quest.script, quest.locals.clone());
         }
 
-        Self { quests, shared }
+        let processor_count = std::thread::available_parallelism()
+            .map_or(1, |count| u32::try_from(count.get()).unwrap_or(u32::MAX));
+
+        Self {
+            quests,
+            shared,
+            processor_count,
+        }
+    }
+
+    /// Overrides the logical processor count used by the script task queue.
+    #[cfg(test)]
+    pub(crate) fn set_processor_count(&mut self, count: u32) {
+        self.processor_count = count.max(1);
+    }
+
+    /// Drains weather changes requested by scripts for the session to apply.
+    pub fn take_weather_actions(&mut self) -> Vec<WeatherAction> {
+        std::mem::take(&mut self.shared.weather_actions)
     }
 
     /// Updates the default quest script delay used for stagger and reloads.
@@ -168,9 +192,19 @@ impl ScriptRuntime {
     /// Runs due quest scripts for one frame in quest-list order.
     pub fn update(&mut self, world: &World, delta: f32, view: &ScriptView) {
         let elapsed = delta.max(0.0);
-        let Self { quests, shared } = self;
+        let Self {
+            quests,
+            shared,
+            processor_count,
+        } = self;
 
-        for quest in quests {
+        for quest in quests.iter_mut() {
+            if let Some(delay) = shared.quest_delays.get(&quest.quest) {
+                quest.own_delay = *delay;
+            }
+        }
+
+        for quest in quests.iter_mut() {
             if quest.failed {
                 continue;
             }
@@ -195,6 +229,7 @@ impl ScriptRuntime {
                 view,
                 shared,
                 seconds_passed: seconds,
+                processor_count: *processor_count,
             };
 
             let result = vm::run_script(script, &mut quest.locals, &mut host);
@@ -207,7 +242,7 @@ impl ScriptRuntime {
                 .insert(quest.script, quest.locals.clone());
 
             match result {
-                Ok(()) => reload_delay(quest),
+                Ok(()) => reload_delay(quest, shared),
                 Err(error) => {
                     tracing::warn!(
                         quest = quest.quest.raw(),
@@ -219,6 +254,8 @@ impl ScriptRuntime {
                 }
             }
         }
+
+        drain_post_frame(world, view, shared, *processor_count);
     }
 
     /// Returns a shared global override for tests.
@@ -231,6 +268,24 @@ impl ScriptRuntime {
     #[cfg(test)]
     pub(crate) fn quest_count(&self) -> usize {
         self.quests.len()
+    }
+
+    /// Returns one reference transform override for tests.
+    #[cfg(test)]
+    pub(crate) fn reference_transform(&self, form: FormId) -> Option<openfnv_data::Transform> {
+        self.shared.references.get(&form)?.transform
+    }
+
+    /// Returns one reference enabled override for tests.
+    #[cfg(test)]
+    pub(crate) fn reference_enabled_override(&self, form: FormId) -> Option<bool> {
+        self.shared.references.get(&form)?.enabled
+    }
+
+    /// Returns quest processing delay overrides for tests.
+    #[cfg(test)]
+    pub(crate) fn quest_delay_overrides(&self) -> BTreeMap<FormId, f32> {
+        self.shared.quest_delays.clone()
     }
 
     /// Returns script-enabled activator references with their models.
@@ -269,9 +324,10 @@ impl ScriptRuntime {
             };
 
             active.push(super::ActiveActivator {
+                form: *id,
                 model: model.to_string(),
                 transform: state.transform.unwrap_or(reference.data().transform),
-                scale: reference.data().scale,
+                scale: state.scale.unwrap_or(reference.data().scale),
             });
         }
 
@@ -279,23 +335,16 @@ impl ScriptRuntime {
     }
 }
 
-/// Returns whether direct form references fit the runtime's supported surface.
+/// Returns whether direct form references resolve to loaded forms.
+///
+/// The loader has already resolved every `SCRO` form ID, so a missing form is
+/// the only unsupported direct reference. Commands still enforce the kind
+/// each parameter expects when they execute.
 fn references_supported(world: &World, script: &Script) -> bool {
     script.references.iter().all(|reference| match reference {
         ScriptReference::Variable { .. } => true,
         ScriptReference::Form { form } if *form == PLAYER_REFERENCE => true,
-        ScriptReference::Form { form } => world
-            .form(*form)
-            .and_then(|handle| world.form_data(handle))
-            .is_some_and(|data| {
-                matches!(
-                    data.kind(),
-                    RecordKind::Reference
-                        | RecordKind::Global
-                        | RecordKind::Quest
-                        | RecordKind::Script
-                )
-            }),
+        ScriptReference::Form { form } => world.form(*form).is_some(),
     })
 }
 
@@ -332,7 +381,11 @@ fn stagger_factor(counter: u32) -> f32 {
 }
 
 /// Reloads the delay and clears the seconds buffer after a clean run.
-fn reload_delay(quest: &mut QuestScript) {
+fn reload_delay(quest: &mut QuestScript, shared: &SharedState) {
+    if let Some(delay) = shared.quest_delays.get(&quest.quest) {
+        quest.own_delay = *delay;
+    }
+
     if quest.default_delay > 0.0 {
         let reload = if quest.own_delay > 0.0 {
             quest.own_delay
@@ -346,4 +399,53 @@ fn reload_delay(quest: &mut QuestScript) {
     }
 
     quest.buffer = 0.0;
+}
+
+/// Runs deferred reference actions, then queued tasks, once per frame.
+fn drain_post_frame(
+    world: &World,
+    view: &ScriptView,
+    shared: &mut SharedState,
+    processor_count: u32,
+) {
+    while let Some(form) = shared.pending_enabled.first().copied() {
+        shared.pending_enabled.remove(0);
+        shared.references.entry(form).or_default().enabled = Some(true);
+    }
+
+    while let Some(form) = shared.pending_disabled.first().copied() {
+        shared.pending_disabled.remove(0);
+        shared.references.entry(form).or_default().enabled = Some(false);
+    }
+
+    // The session has no fade nodes yet, so every faded reference passes the
+    // retail "no fade node or not visible" completion check on this frame.
+    while let Some(form) = shared.pending_fade_disabled.first().copied() {
+        shared.pending_fade_disabled.remove(0);
+        shared.references.entry(form).or_default().enabled = Some(false);
+    }
+
+    if processor_count <= 1 {
+        return;
+    }
+
+    let moves = std::mem::take(&mut shared.queued_moves);
+
+    for queued in moves {
+        if let Err(error) = perform_move(
+            world,
+            view,
+            shared,
+            queued.form,
+            queued.target,
+            queued.offset,
+        ) {
+            tracing::warn!(
+                form = queued.form.raw(),
+                target = queued.target.raw(),
+                ?error,
+                "queued move failed"
+            );
+        }
+    }
 }

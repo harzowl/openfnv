@@ -21,7 +21,9 @@ fn system(billboard: PrecipitationBillboard) -> PrecipitationSystem {
             planar_angle: 0.0,
             planar_angle_variation: 0.0,
             initial_radius: 2.0,
+            initial_radius_variation: 0.0,
             life_span: 1.0,
+            life_span_variation: 0.0,
             birth_rate: 4.0,
             volume: PrecipitationVolume::Box {
                 transform: PrecipitationTransform::IDENTITY,
@@ -134,6 +136,7 @@ fn maps_gravity_and_placement_into_system_space() {
         PrecipitationMaterialKey {
             face: false,
             screen: true,
+            standard: true,
             snow: false,
         }
     );
@@ -187,6 +190,7 @@ fn selects_the_retail_blend_and_shader_variant() {
         PrecipitationMaterialKey {
             face: true,
             screen: false,
+            standard: false,
             snow: false,
         }
     );
@@ -195,6 +199,7 @@ fn selects_the_retail_blend_and_shader_variant() {
         PrecipitationMaterialKey {
             face: false,
             screen: false,
+            standard: false,
             snow: true,
         }
     );
@@ -263,6 +268,7 @@ fn applies_shader_variant_and_pipeline_state() {
         PrecipitationMaterialKey {
             face: false,
             screen: false,
+            standard: false,
             snow: true,
         },
     );
@@ -282,12 +288,24 @@ fn selects_the_screen_billboard_variant_for_gravity() {
         PrecipitationMaterialKey {
             face: false,
             screen: true,
+            standard: true,
             snow: false,
         },
     );
 
     assert_eq!(
         descriptor.vertex.shader_defs,
-        [ShaderDefVal::Bool("PRECIP_BILLBOARD_SCREEN".into(), true)]
+        [
+            ShaderDefVal::Bool("PRECIP_BILLBOARD_SCREEN".into(), true),
+            ShaderDefVal::Bool("PRECIP_STANDARD".into(), true),
+        ]
     );
+}
+
+#[test]
+fn standard_particles_apply_the_retail_distance_fog_formula() {
+    let source = include_str!("../../precipitation.wesl");
+    assert!(source.contains("PRECIP_STANDARD"));
+    assert!(source.contains("view_bindings::fog"));
+    assert!(source.contains("apply_distance_fog"));
 }

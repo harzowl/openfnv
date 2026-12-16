@@ -1,8 +1,6 @@
 //! Precipitation geometry, material, visibility and retail-model tests.
 
 use bevy::mesh::{Mesh, VertexAttributeValues};
-use openfnv_core::FormId;
-use openfnv_data::{Cell as CellData, Named, RecordKind};
 use openfnv_formats_nif::{
     Nif, PrecipitationBillboard, PrecipitationEmitter, PrecipitationMesh, PrecipitationSystem,
     PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
@@ -10,7 +8,6 @@ use openfnv_formats_nif::{
 
 use crate::precipitation::geometry::{PrecipitationGeometry, build_geometry};
 use crate::precipitation::root::geometry_mesh;
-use crate::sky::SkyLook;
 
 fn approx(actual: f32, expected: f32) {
     openfnv_test_support::assert_close(actual, expected, 1e-4);
@@ -29,7 +26,9 @@ fn emitter(volume: PrecipitationVolume) -> PrecipitationEmitter {
         planar_angle: 0.0,
         planar_angle_variation: 0.0,
         initial_radius: 1.0,
+        initial_radius_variation: 0.0,
         life_span: 1.0,
+        life_span_variation: 0.0,
         birth_rate: 1.0,
         volume,
     }
@@ -367,33 +366,6 @@ fn encodes_template_seed_uv_and_particle_index_in_the_mesh() {
     assert!(particles[0][1] >= 0.0 && particles[0][1] <= 1.0);
     assert_eq!(particles[0][1], geometry.vertices[0].phase);
     assert_eq!(particles[0][2], 0.0);
-}
-
-#[test]
-fn precipitation_visibility_follows_sky_mode_flags() {
-    let mut world = openfnv_world::World::new();
-    let interior_form = world
-        .add_form(FormId::from_raw(0x900), RecordKind::Cell, 0)
-        .expect("form");
-    let interior = world
-        .add_cell(interior_form, CellData::default(), None)
-        .expect("cell");
-    let fake_form = world
-        .add_form(FormId::from_raw(0x901), RecordKind::Cell, 0)
-        .expect("form");
-    let fake_data = CellData {
-        named: Named {
-            flags: 0x80,
-            ..Named::default()
-        },
-        ..CellData::default()
-    };
-    let fake = world.add_cell(fake_form, fake_data, None).expect("cell");
-
-    let interior_look = SkyLook::for_cell(&world, interior, 10.0).expect("interior look");
-    let fake_look = SkyLook::for_cell(&world, fake, 10.0).expect("fake look");
-    assert!(interior_look.interior && !interior_look.precipitation_visible);
-    assert!(fake_look.interior && fake_look.precipitation_visible);
 }
 
 fn retail_nif(archive_name: &str, inner_path: &str) -> Option<Nif> {

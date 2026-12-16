@@ -89,6 +89,13 @@ fn missing_transition_texture_keeps_base_without_blend() {
 }
 
 #[test]
+fn clouds_hide_in_interiors() {
+    assert!(cloud_layer_visible(false, true));
+    assert!(!cloud_layer_visible(true, true));
+    assert!(!cloud_layer_visible(false, false));
+}
+
+#[test]
 fn textureless_layer_has_no_base() {
     let mut layer_cloud = cloud(None, None);
     let mut load = |_path: &str| -> Option<Handle<Image>> { None };

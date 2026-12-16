@@ -19,7 +19,7 @@ use crate::precipitation::PrecipitationMaterialPlugin;
 use crate::precipitation::{
     PrecipitationState, WeatherRoot, spawn_weather_root, update_precipitation,
 };
-use crate::scene::assets::to_bevy;
+use crate::scene::assets::{from_bevy, to_bevy};
 use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::exterior_fog::FogValues;
@@ -68,6 +68,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_plugins(crate::material::world::WorldMaterialPlugin)
             .add_plugins(crate::sky::billboard::SkyBillboardPlugin)
             .add_plugins(crate::sky::cloud::SkyCloudPlugin)
+            .add_plugins(crate::sky::occlusion::SunOcclusionPlugin)
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene::stream::SceneStreamPlugin)
@@ -137,6 +138,19 @@ pub(crate) fn eye_position(pose: &openfnv_game::Pose) -> [f32; 3] {
         pose.transform.position.y,
         pose.transform.position.z + pose.eye_height,
     ]
+}
+
+/// Returns camera right, up and forward directions in game axes.
+pub(crate) fn camera_axes(rotation: Quat) -> ([f32; 3], [f32; 3], [f32; 3]) {
+    let right = rotation * Vec3::X;
+    let up = rotation * Vec3::Y;
+    let forward = rotation * Vec3::NEG_Z;
+
+    (
+        from_bevy([right.x, right.y, right.z]),
+        from_bevy([up.x, up.y, up.z]),
+        from_bevy([forward.x, forward.y, forward.z]),
+    )
 }
 
 /// Bevy targets updated from the active cell's weather.

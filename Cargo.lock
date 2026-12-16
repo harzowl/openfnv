@@ -3973,6 +3973,7 @@ dependencies = [
  "openfnv-test-support",
  "openfnv-world",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

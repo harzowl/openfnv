@@ -2,7 +2,7 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{Global, Quest, RecordKind, Script, ScriptReference};
-use openfnv_test_support::script::line;
+use openfnv_test_support::script::{line, ref_arg, z_number};
 
 use super::{expression_bytes, script_with_body, set_local, text};
 use crate::vm::bytecode::FLOW_SET;
@@ -52,14 +52,11 @@ fn rejected_quest_commands_are_left_out_of_runtime_instances() {
 }
 
 #[test]
-fn quest_scripts_with_unsupported_reference_kinds_are_screened_out() {
+fn quest_scripts_with_missing_direct_forms_are_screened_out() {
     let mut world = openfnv_world::World::default();
-    let other = FormId::from_raw(0x0100_0010);
-    world
-        .add_form(other, RecordKind::Other, 0)
-        .expect("other form");
+    let missing = FormId::from_raw(0x0100_0010);
 
-    let script = script_with_body(Vec::new(), vec![ScriptReference::Form { form: other }]);
+    let script = script_with_body(Vec::new(), vec![ScriptReference::Form { form: missing }]);
 
     add_quest_script(&mut world, script);
 
@@ -149,14 +146,205 @@ fn quest_scripts_can_read_another_quests_locals() {
     add_quest_script_with(&mut world, 0x0310, script_b, 0.1);
 
     let mut runtime = ScriptRuntime::new(&world);
-    let view = ScriptView {
-        feet: [0.0; 3],
-        rotation: openfnv_data::Rotation::ZERO,
-        interior: false,
-        raining: false,
-    };
+    let view = view();
     runtime.update(&world, 0.1, &view);
     runtime.update(&world, 0.1, &view);
 
     assert_eq!(runtime.global_override(global), Some(3.0));
+}
+
+fn add_reference(
+    world: &mut openfnv_world::World,
+    raw: u32,
+    position: [f32; 3],
+    disabled: bool,
+) -> FormId {
+    use openfnv_data::{Reference as ReferenceData, Transform, Vector3};
+
+    let cell_id = FormId::from_raw(0x0900);
+
+    if world.cell_by_id(cell_id).is_none() {
+        let cell_form = world
+            .add_form(cell_id, RecordKind::Cell, 0)
+            .expect("cell form");
+        world
+            .add_cell(cell_form, openfnv_data::Cell::default(), None)
+            .expect("cell");
+    }
+
+    let cell = world.cell_by_id(cell_id).expect("cell");
+    let base_id = FormId::from_raw(0x0800);
+
+    if world.form(base_id).is_none() {
+        world
+            .add_form(base_id, RecordKind::Static, 0)
+            .expect("base form");
+    }
+
+    let form = world
+        .add_form(FormId::from_raw(raw), RecordKind::Reference, 0)
+        .expect("ref form");
+    world
+        .place_reference(
+            form,
+            world.form(base_id).expect("base form"),
+            cell,
+            ReferenceData {
+                editor_id: None,
+                base: base_id,
+                transform: Transform::new(
+                    Vector3::from_array(position),
+                    openfnv_data::Rotation::ZERO,
+                ),
+                scale: 1.0,
+                initially_disabled: disabled,
+                enable_parent: None,
+                teleport: None,
+            },
+        )
+        .expect("reference");
+    FormId::from_raw(raw)
+}
+
+fn fade_arg(fade: bool) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(b'n');
+    data.extend_from_slice(&i32::from(fade).to_le_bytes());
+    data
+}
+
+fn enable_line(owner: u16, fade: bool) -> Vec<u8> {
+    line(Some(owner), 0x1021, &fade_arg(fade))
+}
+
+fn disable_line(owner: u16, fade: bool) -> Vec<u8> {
+    line(Some(owner), 0x1022, &fade_arg(fade))
+}
+
+fn move_line(owner: u16, target: u16) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&ref_arg(target));
+    line(Some(owner), 0x109e, &data)
+}
+
+fn view() -> ScriptView {
+    ScriptView {
+        feet: [0.0; 3],
+        rotation: openfnv_data::Rotation::ZERO,
+        interior: false,
+        raining: false,
+        snowing: false,
+        current_weather: None,
+        weather_percent: 0.0,
+    }
+}
+
+fn run_script_once(
+    world: &mut openfnv_world::World,
+    body: Vec<u8>,
+    references: Vec<ScriptReference>,
+    processor_count: u32,
+) -> ScriptRuntime {
+    add_quest_script_with(world, 0x0100_0100, script_with_body(body, references), 0.1);
+
+    let mut runtime = ScriptRuntime::new(world);
+    runtime.set_processor_count(processor_count);
+    runtime.update(world, 0.1, &view());
+
+    runtime
+}
+
+#[test]
+fn enable_and_disable_apply_after_the_script_run_in_lifo_order() {
+    let mut world = openfnv_world::World::default();
+    let first = add_reference(&mut world, 0x0a00, [0.0; 3], true);
+    let second = add_reference(&mut world, 0x0a01, [0.0; 3], true);
+    let references = vec![
+        ScriptReference::Form { form: first },
+        ScriptReference::Form { form: second },
+    ];
+    let body = [enable_line(1, false), enable_line(2, false)].concat();
+    let runtime = run_script_once(&mut world, body, references, 1);
+
+    assert_eq!(runtime.reference_enabled_override(first), Some(true));
+    assert_eq!(runtime.reference_enabled_override(second), Some(true));
+}
+
+#[test]
+fn enable_cancels_a_pending_fade_disable() {
+    let mut world = openfnv_world::World::default();
+    let reference = add_reference(&mut world, 0x0a00, [0.0; 3], false);
+    let body = [disable_line(1, true), enable_line(1, false)].concat();
+    let references = vec![ScriptReference::Form { form: reference }];
+    let runtime = run_script_once(&mut world, body, references, 1);
+
+    assert_ne!(runtime.reference_enabled_override(reference), Some(false));
+}
+
+#[test]
+fn queued_moves_drain_in_fifo_order_after_the_delay_lists() {
+    let mut world = openfnv_world::World::default();
+    let first = add_reference(&mut world, 0x0a00, [0.0; 3], false);
+    let second = add_reference(&mut world, 0x0a01, [10.0, 0.0, 0.0], false);
+    let third = add_reference(&mut world, 0x0a02, [20.0, 0.0, 0.0], false);
+    let references = vec![
+        ScriptReference::Form { form: first },
+        ScriptReference::Form { form: second },
+        ScriptReference::Form { form: third },
+    ];
+    let body = [move_line(1, 2), move_line(2, 3)].concat();
+    let runtime = run_script_once(&mut world, body, references, 2);
+
+    let moved_first = runtime.reference_transform(first).expect("first move");
+    let moved_second = runtime.reference_transform(second).expect("second move");
+    assert!(
+        (moved_first.position.x - 10.0).abs() < 1e-5,
+        "{}",
+        moved_first.position.x
+    );
+    assert!(
+        (moved_second.position.x - 20.0).abs() < 1e-5,
+        "{}",
+        moved_second.position.x
+    );
+}
+
+#[test]
+fn set_quest_delay_stores_a_processing_delay_override() {
+    let mut world = openfnv_world::World::default();
+    let quest = FormId::from_raw(0x0100_0200);
+    let target_form = world
+        .add_form(quest, RecordKind::Quest, 0)
+        .expect("target quest form");
+    world
+        .set_quest(target_form, Quest::default())
+        .expect("target quest");
+
+    let script = script_with_body(
+        line(None, 0x11dc, &{
+            let mut data = Vec::new();
+            data.extend_from_slice(&2u16.to_le_bytes());
+            data.extend_from_slice(&ref_arg(1));
+            data.extend_from_slice(&z_number(0.25));
+            data
+        }),
+        vec![ScriptReference::Form { form: quest }],
+    );
+    add_quest_script_with(&mut world, 0x0100_0100, script, 0.1);
+
+    let mut runtime = ScriptRuntime::new(&world);
+    runtime.update(&world, 0.1, &view());
+
+    assert!(
+        (runtime
+            .quest_delay_overrides()
+            .get(&quest)
+            .copied()
+            .unwrap_or(0.0)
+            - 0.25)
+            .abs()
+            < 1e-6
+    );
 }

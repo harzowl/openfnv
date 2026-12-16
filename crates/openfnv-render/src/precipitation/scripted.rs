@@ -4,14 +4,15 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
+use openfnv_core::FormId;
 use openfnv_formats_nif::{PrecipitationTransform, is_snow_model};
 use openfnv_game::ActiveActivator;
 
-use super::material::PrecipitationMaterial;
 use super::root::{
     PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, despawn_root, spawn_root,
-    system_transform,
+    system_transform, update_root_simulations,
 };
+use super::set_root_visibility;
 
 /// Per-frame inputs used to sync scripted activator roots.
 pub(crate) struct ScriptedFrame<'a> {
@@ -28,18 +29,51 @@ pub(crate) struct ScriptedFrame<'a> {
     pub(crate) eye: [f32; 3],
 }
 
+/// Stable reference identity and model that select one root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ActivatorKey {
+    /// Placed reference form.
+    form: FormId,
+
+    /// Model path relative to `Data\Meshes`.
+    model: String,
+}
+
+impl ActivatorKey {
+    /// Builds the binding key for one scripted activator.
+    fn of(activator: &ActiveActivator) -> Self {
+        Self {
+            form: activator.form,
+            model: activator.model.clone(),
+        }
+    }
+}
+
+/// One cached scripted root and whether its activator is currently enabled.
+struct ScriptedRoot {
+    /// Stable activator binding identity.
+    key: ActivatorKey,
+
+    /// Model root and particle systems.
+    root: PrecipitationRoot,
+
+    /// Whether the binding is enabled by the script now.
+    active: bool,
+}
+
 /// Script-enabled activator roots and the activators they represent.
 #[derive(Default)]
 pub(crate) struct ScriptedPrecipitation {
-    /// One precipitation root per enabled activator model.
-    roots: Vec<PrecipitationRoot>,
-
-    /// Activator list that produced the current roots.
-    key: Vec<ActiveActivator>,
+    /// One cached precipitation root per seen activator binding.
+    entries: Vec<ScriptedRoot>,
 }
 
 impl ScriptedPrecipitation {
-    /// Creates or replaces roots when the active activator set changes.
+    /// Binds script activators to persistent roots without resetting simulations.
+    ///
+    /// Roots stay hidden and keep simulating while their activator is disabled
+    /// or a script swaps the active model, so moving or re-enabling a binding
+    /// continues its running state.
     pub(crate) fn sync(
         &mut self,
         assets: &mut PrecipitationAssets<'_, '_>,
@@ -47,22 +81,28 @@ impl ScriptedPrecipitation {
         textures: &mut HashMap<String, Handle<Image>>,
         transforms: &mut Query<&mut Transform, With<PrecipitationRootMarker>>,
     ) {
-        if self.key == frame.activators
-            && (!self.roots.is_empty() || frame.activators.is_empty() || frame.source.is_none())
-        {
-            self.update_placements(assets, frame.activators, frame.eye, transforms);
-            return;
-        }
-
-        self.clear(assets);
-        self.key = frame.activators.to_vec();
-
         let Some(source) = frame.source else {
             return;
         };
 
+        for entry in &mut self.entries {
+            entry.active = false;
+        }
+
         for activator in frame.activators {
+            let key = ActivatorKey::of(activator);
             let placement = activator_placement(activator, frame.eye);
+
+            if let Some(entry) = self
+                .entries
+                .iter_mut()
+                .find(|entry| !entry.active && entry.key == key)
+            {
+                entry.active = true;
+                set_root_placement(assets, &mut entry.root, placement, transforms);
+                continue;
+            }
+
             let paths = [activator.model.as_str()];
 
             if let Some(root) = spawn_root(
@@ -74,38 +114,35 @@ impl ScriptedPrecipitation {
                 placement,
                 textures,
             ) {
-                self.roots.push(root);
+                self.entries.push(ScriptedRoot {
+                    key,
+                    root,
+                    active: true,
+                });
             }
         }
     }
 
-    /// Updates each root placement relative to the camera eye.
-    pub(crate) fn update_placements(
+    /// Applies full particle count, time and camera basis to every cached root.
+    pub(crate) fn apply_materials(
         &mut self,
         assets: &mut PrecipitationAssets<'_, '_>,
-        activators: &[ActiveActivator],
-        eye: [f32; 3],
-        transforms: &mut Query<&mut Transform, With<PrecipitationRootMarker>>,
-    ) {
-        for (root, activator) in self.roots.iter_mut().zip(activators) {
-            let placement = activator_placement(activator, eye);
-            set_root_placement(assets, root, placement, transforms);
-        }
-    }
-
-    /// Applies full particle count, time and camera basis to scripted roots.
-    pub(crate) fn apply_materials(
-        &self,
-        materials: &mut Assets<PrecipitationMaterial>,
         seconds: f32,
         frame_seconds: f32,
         camera_right: [f32; 3],
         camera_up: [f32; 3],
+        camera_forward: [f32; 3],
     ) {
-        for root in &self.roots {
+        for entry in &mut self.entries {
+            update_root_simulations(
+                &mut assets.meshes,
+                &mut entry.root,
+                frame_seconds,
+                camera_forward,
+            );
             super::apply_materials(
-                materials,
-                root,
+                &mut assets.materials,
+                &entry.root,
                 1.0,
                 seconds,
                 frame_seconds,
@@ -115,23 +152,27 @@ impl ScriptedPrecipitation {
         }
     }
 
-    /// Returns the scripted roots for visibility updates.
-    pub(crate) fn roots(&self) -> impl Iterator<Item = &PrecipitationRoot> {
-        self.roots.iter()
-    }
-
-    /// Returns whether any scripted root exists.
-    pub(crate) fn has_roots(&self) -> bool {
-        !self.roots.is_empty()
-    }
-
-    /// Despawns all scripted roots and clears the activator key.
-    pub(crate) fn clear(&mut self, assets: &mut PrecipitationAssets<'_, '_>) {
-        for root in self.roots.drain(..) {
-            despawn_root(assets, root);
+    /// Updates visibility for active and cached scripted roots.
+    pub(crate) fn set_visibility(
+        &self,
+        visibility: &mut Query<&mut Visibility, With<PrecipitationRootMarker>>,
+        visible: bool,
+    ) {
+        for entry in &self.entries {
+            set_root_visibility(visibility, entry.root.entity, visible && entry.active);
         }
+    }
 
-        self.key.clear();
+    /// Returns whether any cached scripted root exists.
+    pub(crate) fn has_roots(&self) -> bool {
+        !self.entries.is_empty()
+    }
+
+    /// Despawns all scripted roots, including cached hidden bindings.
+    pub(crate) fn clear(&mut self, assets: &mut PrecipitationAssets<'_, '_>) {
+        for entry in self.entries.drain(..) {
+            despawn_root(assets, entry.root);
+        }
     }
 }
 

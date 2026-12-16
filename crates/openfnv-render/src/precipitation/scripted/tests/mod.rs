@@ -4,6 +4,7 @@ use openfnv_data::{Rotation, Transform, Vector3};
 #[test]
 fn places_activator_relative_to_the_camera_eye() {
     let activator = ActiveActivator {
+        form: openfnv_core::FormId::from_raw(0x0100_0a01),
         model: "test\\rain.nif".to_string(),
         transform: Transform::new(
             Vector3::new(110.0, 220.0, 330.0),
@@ -19,4 +20,23 @@ fn places_activator_relative_to_the_camera_eye() {
     let rotated = placement.apply_rotation([1.0, 0.0, 0.0]);
     assert!((rotated[0] - 0.0).abs() < 1e-5);
     assert!((rotated[1] + 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn moving_an_activator_keeps_its_binding_key() {
+    let first = ActiveActivator {
+        form: openfnv_core::FormId::from_raw(0x0100_0a01),
+        model: "test\\rain.nif".to_string(),
+        transform: Transform::new(Vector3::new(1.0, 2.0, 3.0), Rotation::yaw(0.25)),
+        scale: 1.0,
+    };
+    let mut moved = first.clone();
+    moved.transform = Transform::new(Vector3::new(10.0, 20.0, 30.0), Rotation::yaw(-1.0));
+    moved.scale = 2.0;
+
+    assert_eq!(ActivatorKey::of(&first), ActivatorKey::of(&moved));
+
+    let mut replaced = first.clone();
+    replaced.model = "test\\other.nif".to_string();
+    assert_ne!(ActivatorKey::of(&first), ActivatorKey::of(&replaced));
 }

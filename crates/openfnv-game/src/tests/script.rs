@@ -6,23 +6,11 @@ use openfnv_data::{
     Rotation, Script, ScriptHeader, ScriptReference, Static, Transform, Vector3, Weather,
     Worldspace,
 };
-use openfnv_test_support::script::{condition, line};
+use openfnv_test_support::script::{condition, line, ref_arg, z_number as number};
 use openfnv_world::{CellHandle, World};
 
 use super::add_landscape_cell;
 use crate::{Input, Session};
-
-fn number(value: f64) -> Vec<u8> {
-    let mut out = vec![b'z'];
-    out.extend_from_slice(&value.to_le_bytes());
-    out
-}
-
-fn ref_arg(index: u16) -> Vec<u8> {
-    let mut out = vec![b'r'];
-    out.extend_from_slice(&index.to_le_bytes());
-    out
-}
 
 fn move_to_line() -> Vec<u8> {
     let mut data = Vec::new();
@@ -234,6 +222,11 @@ fn script_world() -> (World, FormId) {
     (world, FormId::from_raw(0x0900))
 }
 
+fn install_test_script(world: &mut World, script: Script) {
+    let form = world.form(FormId::from_raw(0x0806)).expect("script form");
+    world.set_script(form, script).expect("script");
+}
+
 fn active_model_names(session: &Session) -> Vec<String> {
     session
         .active_weather_activators()
@@ -353,10 +346,7 @@ fn player_angle_script() -> Script {
 #[test]
 fn player_get_angle_x_reports_the_stored_pitch_degrees() {
     let (mut world, cell_id) = script_world();
-    let script_form = world.form(FormId::from_raw(0x0806)).expect("script form");
-    world
-        .set_script(script_form, player_angle_script())
-        .expect("script");
+    install_test_script(&mut world, player_angle_script());
 
     let mut session = Session::new(world, cell_id, 0).expect("session");
 
@@ -374,4 +364,28 @@ fn player_get_angle_x_reports_the_stored_pitch_degrees() {
     let pose = session.pose().expect("pose");
     assert!((pose.transform.rotation.pitch - 60f32.to_radians()).abs() < 1e-4);
     assert_eq!(session.active_weather_activators().len(), 1);
+}
+
+#[test]
+fn session_applies_weather_requested_by_a_quest_script() {
+    let (mut world, cell_id) = script_world();
+    let dry = FormId::from_raw(0x0803);
+    let body = line(None, 0x112d, &{
+        let mut data = Vec::new();
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&ref_arg(1));
+        data
+    });
+    let script = compiled_quest_script("TestWeatherScript", body, vec![form_ref(0x0803)]);
+    install_test_script(&mut world, script);
+
+    let mut session = Session::new(world, cell_id, 0).expect("session");
+    session.step(Input::default(), 0.016);
+
+    let current = session
+        .weather_frame()
+        .current
+        .and_then(|handle| session.world().form_data(handle))
+        .map(|form| form.id());
+    assert_eq!(current, Some(dry));
 }

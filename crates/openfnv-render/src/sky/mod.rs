@@ -11,6 +11,7 @@ pub(crate) mod interior;
 pub(crate) mod material;
 pub(crate) mod moons;
 pub(crate) mod moons_render;
+pub(crate) mod occlusion;
 pub(crate) mod stars;
 pub(crate) mod sun;
 
