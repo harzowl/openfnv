@@ -304,6 +304,17 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
 }
 
 #[test]
+fn precipitation_test_is_hidden_from_the_in_game_page() {
+    let settings = Settings::default();
+
+    assert!(!settings.debug.precipitation_test);
+    assert_eq!(
+        settings_field("debug", "precipitation_test").in_game,
+        Some(openfnv_config::InGameOverride::Hide)
+    );
+}
+
+#[test]
 fn linked_debug_settings_reset_and_enable_rules() {
     let mut settings = Settings::default();
     assert_eq!(
