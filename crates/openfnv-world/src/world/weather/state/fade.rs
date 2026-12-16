@@ -7,7 +7,20 @@ use super::{
     wrapped_hours,
 };
 
+/// Weather `DATA` byte 11 flag for rain.
+const RAIN_FLAG: u8 = 0x04;
+
 impl WeatherState {
+    /// Returns whether the sky's rain condition holds for the active weather pair.
+    ///
+    /// This is the `IsRaining` script condition: a rainy current weather past
+    /// its `DATA[6]` threshold, or a rainy previous weather below its
+    /// `DATA[7]` threshold during a transition.
+    #[must_use]
+    pub fn is_raining(&self, world: &World) -> bool {
+        self.precipitation(world, RAIN_FLAG)
+    }
+
     /// Returns whether the active weather has rain or snow flag `flag`.
     #[must_use]
     pub fn precipitation(&self, world: &World, flag: u8) -> bool {
