@@ -2,12 +2,13 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, GameSetting, RecordKind, Reference as ReferenceData, Rotation, Static,
-    Teleport, Transform, Vector3,
+    Cell as CellData, RecordKind, Reference as ReferenceData, Rotation, Static, Teleport,
+    Transform, Vector3,
 };
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, FormHandle, ReferenceHandle, World};
 
+use super::add_setting;
 use super::{Input, streaming_world, world};
 use crate::Session;
 
@@ -136,21 +137,6 @@ fn door_collision(session: &mut Session) {
         [-71_680.0, 2098.0, 120.0],
         [25.0, 5.0, 30.0],
     );
-}
-
-fn add_setting(world: &mut World, raw: u32, editor_id: &str, data: Vec<u8>) {
-    let form = world
-        .add_form(FormId::from_raw(raw), RecordKind::GameSetting, 0)
-        .expect("setting form");
-    world
-        .set_game_setting(
-            form,
-            GameSetting {
-                editor_id: Some(editor_id.to_string()),
-                data,
-            },
-        )
-        .expect("game setting");
 }
 
 fn add_float_setting(world: &mut World, raw: u32, editor_id: &str, value: f32) {
