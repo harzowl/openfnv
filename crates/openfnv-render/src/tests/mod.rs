@@ -7,6 +7,7 @@ mod precipitation;
 mod retail;
 mod sky;
 mod sky_units;
+mod systems;
 mod transform;
 
 use openfnv_formats_nif::{
@@ -14,19 +15,6 @@ use openfnv_formats_nif::{
 };
 
 use crate::{BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex};
-
-#[test]
-fn sun_billboard_system_initializes_without_query_conflicts() {
-    use bevy::prelude::{App, Time, Update};
-
-    let mut app = App::new();
-
-    app.init_resource::<Time>();
-    app.init_resource::<crate::SessionHost>();
-    app.init_resource::<crate::sky::dome::SkyDomeState>();
-    app.add_systems(Update, crate::sky::celestial::update_sun_billboards);
-    app.update();
-}
 
 fn geometry() -> GeometryData {
     GeometryData {
