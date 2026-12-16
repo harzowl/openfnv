@@ -16,6 +16,7 @@ pub(super) const IDENTITY_ROTATION: [[f32; 3]; 3] =
 pub(super) const ROTATION_Z: [[f32; 3]; 3] = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// Birth-rate curve choice for a fixture controller.
+#[derive(Clone, Copy)]
 pub(super) enum RateSpec {
     /// Constant interpolator value.
     Constant {
@@ -276,7 +277,7 @@ pub(super) fn add_texture(model: &mut TestModel, texture: &str) -> u32 {
 }
 
 /// Writes the common `NiPSysModifier` prefix.
-fn modifier_prefix(body: &mut Vec<u8>, name: u32) {
+pub(super) fn modifier_prefix(body: &mut Vec<u8>, name: u32) {
     push_words(body, &[name, 1000, 0]);
     body.push(1);
 }

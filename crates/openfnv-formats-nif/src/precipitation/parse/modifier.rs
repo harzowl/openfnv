@@ -9,6 +9,9 @@ pub(super) struct ParsedModifier {
     /// Fixed-string modifier name used by emitter controllers.
     pub(super) name: Option<String>,
 
+    /// Whether the modifier is active.
+    pub(super) active: bool,
+
     /// Kind-specific modifier payload.
     pub(super) kind: ParsedModifierKind,
 }
@@ -27,6 +30,18 @@ pub(super) enum ParsedModifierKind {
         speed: f32,
     },
 
+    /// A constant planar gravity modifier before resolving its object frame.
+    Gravity {
+        /// Parsed gravity values.
+        gravity: RawGravity,
+    },
+
+    /// A grow/fade modifier with its scale curve.
+    GrowFade {
+        /// Parsed grow/fade values.
+        grow_fade: RawGrowFade,
+    },
+
     /// A mesh-particle update modifier naming its mesh objects.
     MeshUpdate {
         /// Referenced mesh objects in list order.
@@ -35,6 +50,48 @@ pub(super) enum ParsedModifierKind {
 
     /// A modifier type precipitation ignores.
     Other,
+}
+
+/// Gravity modifier fields before resolving the gravity object transform.
+pub(super) struct RawGravity {
+    /// Referenced gravity object node.
+    pub(super) object: Option<u32>,
+
+    /// Unnormalized gravity axis in the gravity object's frame.
+    pub(super) axis: [f32; 3],
+
+    /// Distance decay; only zero decays are currently consumed.
+    pub(super) decay: f32,
+
+    /// Raw gravity strength.
+    pub(super) strength: f32,
+
+    /// Zero means planar force along the axis.
+    pub(super) force_type: u32,
+
+    /// Turbulence amount; only zero turbulence is currently consumed.
+    pub(super) turbulence: f32,
+
+    /// Whether the axis is already world aligned.
+    pub(super) world_aligned: bool,
+}
+
+/// Grow/fade modifier fields before matching particle generations.
+pub(super) struct RawGrowFade {
+    /// Growth time in seconds.
+    pub(super) grow_time: f32,
+
+    /// Particle generation that grows.
+    pub(super) grow_generation: u16,
+
+    /// Fade time in seconds.
+    pub(super) fade_time: f32,
+
+    /// Particle generation that fades.
+    pub(super) fade_generation: u16,
+
+    /// Minimum scale during growth and fade.
+    pub(super) base_scale: f32,
 }
 
 /// Emitter fields before resolving node transforms and mesh geometry.
@@ -124,10 +181,10 @@ pub(super) fn parse_modifier(nif: &Nif, block_index: u32) -> Result<Option<Parse
     let name = string_at(nif, cursor.u32()?)?;
     let _order = cursor.u32()?;
     let _target = cursor.u32()?;
-    let _active = cursor.u8()?;
+    let active = cursor.u8()? != 0;
     let kind = parse_kind(nif, type_name, &mut cursor)?;
 
-    Ok(Some(ParsedModifier { name, kind }))
+    Ok(Some(ParsedModifier { name, active, kind }))
 }
 
 /// Parses the fields following the shared modifier prefix.
@@ -148,6 +205,12 @@ fn parse_kind(nif: &Nif, type_name: &str, cursor: &mut Cursor<'_>) -> Result<Par
         "NiPSysRotationModifier" => ParsedModifierKind::Rotation {
             speed: cursor.f32()?,
         },
+        "NiPSysGravityModifier" => ParsedModifierKind::Gravity {
+            gravity: gravity_modifier(nif, cursor)?,
+        },
+        "NiPSysGrowFadeModifier" => ParsedModifierKind::GrowFade {
+            grow_fade: grow_fade_modifier(cursor)?,
+        },
         "NiPSysMeshUpdateModifier" => ParsedModifierKind::MeshUpdate {
             mesh_refs: read_optional_refs(nif, cursor)?,
         },
@@ -155,6 +218,49 @@ fn parse_kind(nif: &Nif, type_name: &str, cursor: &mut Cursor<'_>) -> Result<Par
     };
 
     Ok(kind)
+}
+
+/// Parses a gravity modifier after its shared prefix.
+fn gravity_modifier(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawGravity> {
+    let object = optional_ref(cursor, nif)?;
+    let axis = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+    let decay = cursor.f32()?;
+    let strength = cursor.f32()?;
+    let force_type = cursor.u32()?;
+    let turbulence = cursor.f32()?;
+    let _turbulence_scale = cursor.f32()?;
+    let world_aligned = if nif.bs_version() > 20 {
+        cursor.u8()? != 0
+    } else {
+        false
+    };
+
+    Ok(RawGravity {
+        object,
+        axis,
+        decay,
+        strength,
+        force_type,
+        turbulence,
+        world_aligned,
+    })
+}
+
+/// Parses a grow/fade modifier after its shared prefix.
+fn grow_fade_modifier(cursor: &mut Cursor<'_>) -> Result<RawGrowFade> {
+    let grow_time = cursor.f32()?;
+    let grow_generation = cursor.u16()?;
+    let fade_time = cursor.f32()?;
+    let fade_generation = cursor.u16()?;
+    let base_scale = cursor.f32()?;
+
+    Ok(RawGrowFade {
+        grow_time,
+        grow_generation,
+        fade_time,
+        fade_generation,
+        base_scale,
+    })
 }
 
 /// Reads the shared `NiPSysEmitter` fields and returns the remaining cursor.

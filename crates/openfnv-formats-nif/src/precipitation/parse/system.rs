@@ -1,16 +1,22 @@
 //! Particle-system extraction into precipitation renderer data.
 
 use crate::precipitation::{
-    PrecipitationBillboard, PrecipitationEmitter, PrecipitationMesh, PrecipitationSystem,
-    PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
+    PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationMesh,
+    PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
 };
 use crate::prelude::*;
 
 use super::interpolator;
 use super::mesh;
-use super::modifier::{self, ParsedModifierKind, RawEmitter, RawShape};
+use super::modifier::{self, ParsedModifierKind, RawEmitter, RawGravity, RawShape};
 use super::walk::Graph;
 use super::{SystemCandidate, block_at, read_optional_refs};
+
+/// Engine scale applied to raw gravity modifier strength.
+const GRAVITY_STRENGTH_SCALE: f32 = 1.6;
+
+/// Particle generation used by generated precipitation geometry.
+const PARTICLE_GENERATION: u16 = 0;
 
 /// Parses one candidate particle system if it yields renderable geometry.
 pub(super) fn parse_system(
@@ -38,12 +44,15 @@ pub(super) fn parse_system(
     } else {
         candidate.world
     };
-    let Some(volume) = resolve_volume(nif, graph, world, raw_emitter.shape)? else {
+    let Some(emitter) = build_emitter(nif, graph, world, raw_emitter, controller.birth_rate)?
+    else {
         return Ok(None);
     };
     let Some(template) = resolve_template(type_name, modifiers.template) else {
         return Ok(None);
     };
+    let gravity = resolve_gravity(graph, world, modifiers.gravity);
+    let grow_fade = modifiers.grow_fade.map(grow_fade_for_generated_particles);
     let texture = candidate
         .material
         .textures
@@ -53,21 +62,50 @@ pub(super) fn parse_system(
     Ok(Some(PrecipitationSystem {
         billboard: billboard_for_parent(candidate.parent_billboard),
         texture,
-        emitter: PrecipitationEmitter {
-            speed: raw_emitter.speed,
-            speed_variation: raw_emitter.speed_variation,
-            declination: raw_emitter.declination,
-            declination_variation: raw_emitter.declination_variation,
-            planar_angle: raw_emitter.planar_angle,
-            planar_angle_variation: raw_emitter.planar_angle_variation,
-            initial_radius: raw_emitter.initial_radius,
-            life_span: raw_emitter.life_span,
-            birth_rate: controller.birth_rate,
-            volume,
-        },
+        emitter,
         rotation_speed: modifiers.rotation_speed,
+        gravity,
+        grow_fade,
+        placement: world,
         world_space,
         template,
+    }))
+}
+
+/// Builds the emitter data and resolves its volume in system space.
+fn build_emitter(
+    nif: &Nif,
+    graph: &Graph,
+    world: PrecipitationTransform,
+    raw: RawEmitter,
+    birth_rate: f32,
+) -> Result<Option<PrecipitationEmitter>> {
+    let RawEmitter {
+        speed,
+        speed_variation,
+        declination,
+        declination_variation,
+        planar_angle,
+        planar_angle_variation,
+        initial_radius,
+        life_span,
+        shape,
+    } = raw;
+    let Some(volume) = resolve_volume(nif, graph, world, shape)? else {
+        return Ok(None);
+    };
+
+    Ok(Some(PrecipitationEmitter {
+        speed,
+        speed_variation,
+        declination,
+        declination_variation,
+        planar_angle,
+        planar_angle_variation,
+        initial_radius,
+        life_span,
+        birth_rate,
+        volume,
     }))
 }
 
@@ -98,6 +136,12 @@ struct CollectedModifiers {
     /// Initial speed of the first rotation modifier.
     rotation_speed: f32,
 
+    /// First active gravity modifier.
+    gravity: Option<RawGravity>,
+
+    /// First active grow/fade modifier.
+    grow_fade: Option<modifier::RawGrowFade>,
+
     /// Geometry from the first mesh update modifier.
     template: Option<PrecipitationMesh>,
 }
@@ -107,6 +151,8 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
     let mut emitters = Vec::new();
     let mut rotation_speed = 0.0;
     let mut seen_rotation = false;
+    let mut gravity = None;
+    let mut grow_fade = None;
     let mut template = None;
     let mut seen_mesh_update = false;
 
@@ -114,6 +160,7 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
         let Some(parsed) = modifier::parse_modifier(nif, *index)? else {
             continue;
         };
+        let active = parsed.active;
 
         match parsed.kind {
             ParsedModifierKind::Emitter { emitter } => emitters.push((parsed.name, emitter)),
@@ -121,11 +168,19 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
                 rotation_speed = speed;
                 seen_rotation = true;
             }
+            ParsedModifierKind::Gravity { gravity: raw } if active && gravity.is_none() => {
+                gravity = Some(raw);
+            }
+            ParsedModifierKind::GrowFade { grow_fade: raw } if active && grow_fade.is_none() => {
+                grow_fade = Some(raw);
+            }
             ParsedModifierKind::MeshUpdate { mesh_refs } if !seen_mesh_update => {
                 seen_mesh_update = true;
                 template = mesh_from_refs(nif, &mesh_refs)?;
             }
             ParsedModifierKind::Rotation { .. }
+            | ParsedModifierKind::Gravity { .. }
+            | ParsedModifierKind::GrowFade { .. }
             | ParsedModifierKind::MeshUpdate { .. }
             | ParsedModifierKind::Other => {}
         }
@@ -134,8 +189,76 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
     Ok(CollectedModifiers {
         emitters,
         rotation_speed,
+        gravity,
+        grow_fade,
         template,
     })
+}
+
+/// Resolves a planar zero-decay zero-turbulence gravity modifier into a
+/// constant acceleration in system space.
+fn resolve_gravity(
+    graph: &Graph,
+    system_world: PrecipitationTransform,
+    gravity: Option<RawGravity>,
+) -> [f32; 3] {
+    let Some(raw) = gravity else {
+        return [0.0; 3];
+    };
+
+    if raw.force_type != 0 || raw.decay != 0.0 || raw.turbulence != 0.0 {
+        return [0.0; 3];
+    }
+
+    let Some(object) = raw.object else {
+        return [0.0; 3];
+    };
+
+    let Some(object_world) = graph.worlds.get(&object).copied() else {
+        return [0.0; 3];
+    };
+
+    let rotation = if raw.world_aligned {
+        object_world.rotation
+    } else {
+        system_world.inverse().then_child(&object_world).rotation
+    };
+    let transform = PrecipitationTransform {
+        rotation,
+        ..PrecipitationTransform::IDENTITY
+    };
+    let direction = transform.apply_rotation(raw.axis);
+    let length =
+        (direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2])
+            .sqrt();
+
+    if length == 0.0 || !length.is_finite() {
+        return [0.0; 3];
+    }
+
+    let scale = raw.strength * GRAVITY_STRENGTH_SCALE / length;
+    [
+        direction[0] * scale,
+        direction[1] * scale,
+        direction[2] * scale,
+    ]
+}
+
+/// Keeps grow/fade times only for the particle generation this path emits.
+fn grow_fade_for_generated_particles(raw: modifier::RawGrowFade) -> PrecipitationGrowFade {
+    PrecipitationGrowFade {
+        grow_time: if raw.grow_generation == PARTICLE_GENERATION {
+            raw.grow_time
+        } else {
+            0.0
+        },
+        fade_time: if raw.fade_generation == PARTICLE_GENERATION {
+            raw.fade_time
+        } else {
+            0.0
+        },
+        base_scale: raw.base_scale,
+    }
 }
 
 /// Resolves the first referenced mesh for a mesh update modifier.

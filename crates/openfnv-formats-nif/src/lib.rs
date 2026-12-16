@@ -33,9 +33,9 @@ pub use materials::{MaterialProperty, Shader, TextureSet};
 pub use nif::{Block, Nif};
 pub use object::Object;
 pub use precipitation::{
-    PrecipitationBillboard, PrecipitationEmitter, PrecipitationMesh, PrecipitationModel,
-    PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
-    SNOW_MODEL_PATH, is_snow_model,
+    PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationMesh,
+    PrecipitationModel, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
+    PrecipitationVolume, SNOW_MODEL_PATH, is_snow_model,
 };
 pub use properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use scene::Node;

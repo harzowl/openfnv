@@ -1,12 +1,14 @@
 //! Precipitation model parser tests.
 
 use crate::{
-    Nif, PrecipitationBillboard, PrecipitationModel, PrecipitationTemplate, PrecipitationVolume,
+    Nif, PrecipitationBillboard, PrecipitationGrowFade, PrecipitationModel, PrecipitationTemplate,
+    PrecipitationVolume,
 };
 
 use super::precipitation_fixture::{IDENTITY_ROTATION, ROTATION_Z, RateSpec};
 use super::precipitation_models::{
-    BillboardWrap, BoxOptions, RadialShape, box_model, mesh_model, radial_model,
+    BillboardWrap, BoxOptions, GravitySpec, GrowFadeSpec, RadialShape, box_model, mesh_model,
+    radial_model,
 };
 use super::retail::archive_nif;
 
@@ -33,6 +35,8 @@ fn base_box() -> BoxOptions<'static> {
         birth_rate: RateSpec::Constant { value: 20.0 },
         world_space: false,
         rotation_speed: None,
+        gravity: None,
+        grow_fade: None,
         billboard: None,
     }
 }
@@ -56,6 +60,9 @@ fn parses_box_model_controller_texture_and_billboard() {
     assert!(!system.world_space);
     assert!(!system.rotation_speed.is_nan());
     approx(system.rotation_speed, 1.5);
+    assert_eq!(system.gravity, [0.0; 3]);
+    assert!(system.grow_fade.is_none());
+    approx_vec(system.placement.translation, [0.0; 3]);
     assert_eq!(system.template, PrecipitationTemplate::Quad);
     approx(system.emitter.speed, 3.0);
     approx(system.emitter.initial_radius, 32.0);
@@ -119,6 +126,34 @@ fn parses_wrapped_billboard_facing_and_world_space_reset() {
     approx(transform.rotation[0][0], 0.0);
     approx(transform.rotation[0][1], 1.0);
     approx(transform.rotation[1][0], -1.0);
+}
+
+#[test]
+fn parses_gravity_grow_fade_and_placement() {
+    let mut options = base_box();
+    options.gravity = Some(GravitySpec {
+        axis: [0.0, 0.0, -2.0],
+        strength: 5400.0,
+    });
+    options.grow_fade = Some(GrowFadeSpec {
+        grow_time: 0.25,
+        fade_time: 0.5,
+        base_scale: 0.25,
+    });
+
+    let model = parse(box_model(options));
+    let system = &model.systems[0];
+
+    approx_vec(system.gravity, [0.0, 0.0, -8640.0]);
+    assert_eq!(
+        system.grow_fade,
+        Some(crate::precipitation::PrecipitationGrowFade {
+            grow_time: 0.25,
+            fade_time: 0.5,
+            base_scale: 0.25,
+        })
+    );
+    approx_vec(system.placement.translation, [0.0; 3]);
 }
 
 #[test]
@@ -218,7 +253,13 @@ fn birth_rates(model: &PrecipitationModel) -> Vec<u16> {
         .collect()
 }
 
-fn check_one_rain(nif: &Nif, count: u16, texture: &str) {
+fn check_gravity(gravity: [f32; 3]) {
+    assert!(gravity[0].abs() < 0.01, "{gravity:?}");
+    assert!(gravity[1].abs() < 0.01, "{gravity:?}");
+    assert!((gravity[2] + 8640.0).abs() < 0.01, "{gravity:?}");
+}
+
+fn check_one_rain(nif: &Nif, count: u16, texture: &str, grow_fade: Option<PrecipitationGrowFade>) {
     let parsed = nif.parse_precipitation_model().expect("rain");
 
     assert_eq!(parsed.systems.len(), 1);
@@ -228,6 +269,7 @@ fn check_one_rain(nif: &Nif, count: u16, texture: &str) {
         parsed.systems[0].billboard,
         PrecipitationBillboard::CameraUp
     );
+    assert_eq!(parsed.systems[0].grow_fade, grow_fade);
 
     let PrecipitationVolume::Box {
         transform,
@@ -240,20 +282,30 @@ fn check_one_rain(nif: &Nif, count: u16, texture: &str) {
     };
     approx_vec(transform.translation, [0.0, 0.0, 0.0]);
     assert_eq!((*width, *height, *depth), (1536.0, 1536.0, 129.28));
+    check_gravity(parsed.systems[0].gravity);
+    approx_vec(parsed.systems[0].placement.translation, [0.0, 0.0, 1024.0]);
 }
 
-fn check_multi_rain(nif: &Nif) {
+fn check_multi_rain(nif: &Nif, grow_fade: Option<PrecipitationGrowFade>) {
     let parsed = nif.parse_precipitation_model().expect("rain2");
 
     assert_eq!(parsed.systems.len(), 3);
     assert_eq!(birth_rates(&parsed), [225, 375, 225]);
     assert!(parsed.systems.iter().all(|system| system.world_space));
+    assert!(
+        parsed
+            .systems
+            .iter()
+            .all(|system| system.grow_fade == grow_fade)
+    );
 
     let PrecipitationVolume::Box { transform, .. } = &parsed.systems[0].emitter.volume else {
         panic!("box");
     };
     approx_vec(transform.translation, [1536.0, 128.0, 1024.0]);
     approx(transform.rotation[0][1], 1.0);
+    check_gravity(parsed.systems[0].gravity);
+    approx_vec(parsed.systems[0].placement.translation, [0.0; 3]);
     assert_eq!(
         parsed.systems[0].texture.as_deref(),
         Some("textures\\nvdlc02\\sky\\NVDLC02Rain.dds")
@@ -268,7 +320,7 @@ fn parses_the_retail_dlc_rain_models_when_available() {
     ) else {
         return;
     };
-    check_one_rain(&rain, 300, "textures\\nvdlc02\\sky\\NVDLC02Rain.dds");
+    check_one_rain(&rain, 300, "textures\\nvdlc02\\sky\\NVDLC02Rain.dds", None);
 
     let Some(rain2) = archive_nif(
         "HonestHearts - Main.bsa",
@@ -276,7 +328,7 @@ fn parses_the_retail_dlc_rain_models_when_available() {
     ) else {
         return;
     };
-    check_multi_rain(&rain2);
+    check_multi_rain(&rain2, None);
 
     let Some(rain_up) = archive_nif(
         "HonestHearts - Main.bsa",
@@ -284,7 +336,17 @@ fn parses_the_retail_dlc_rain_models_when_available() {
     ) else {
         return;
     };
-    check_one_rain(&rain_up, 150, "textures\\nvdlc02\\sky\\NVDLC02RainUp.dds");
+    let grow = Some(PrecipitationGrowFade {
+        grow_time: 0.16666667,
+        fade_time: 0.0,
+        base_scale: 0.0,
+    });
+    check_one_rain(
+        &rain_up,
+        150,
+        "textures\\nvdlc02\\sky\\NVDLC02RainUp.dds",
+        grow,
+    );
 
     let Some(rain_up2) = archive_nif(
         "HonestHearts - Main.bsa",
@@ -293,5 +355,5 @@ fn parses_the_retail_dlc_rain_models_when_available() {
         return;
     };
 
-    check_multi_rain(&rain_up2);
+    check_multi_rain(&rain_up2, grow);
 }
