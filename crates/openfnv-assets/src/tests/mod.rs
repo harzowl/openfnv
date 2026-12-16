@@ -73,3 +73,21 @@ fn reports_a_missing_archive() {
 
     assert!(matches!(error, crate::AssetError::Archive { .. }));
 }
+
+#[test]
+fn opens_addon_archives_in_plugin_load_order_when_available() {
+    let Some(directory) = data_dir() else {
+        return;
+    };
+    let source = AssetSource::open_with_plugins(
+        &directory,
+        ["FalloutNV.esm", "HonestHearts.esm", "DeadMoney.esm"],
+    )
+    .expect("source");
+
+    assert_retail_asset(
+        &source,
+        r"meshes\nvdlc02\sky\nvdlc02rain.nif",
+        r"textures\nvdlc02\sky\NVDLC02Rain.dds",
+    );
+}
