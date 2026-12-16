@@ -1,6 +1,7 @@
 //! Session tests with a synthetic cell and the retail cell.
 
 mod activation;
+mod character;
 mod debug;
 mod fly;
 mod physics;
@@ -117,6 +118,25 @@ fn settled_session() -> Session {
     session
 }
 
+fn jump_step(session: &mut Session, dt: f32) {
+    session.step(
+        Input {
+            jump: true,
+            ..Input::default()
+        },
+        dt,
+    );
+}
+
+fn peak_over(session: &mut Session, mut peak: f32, frames: usize) -> f32 {
+    for _ in 0..frames {
+        session.step(Input::default(), 1.0 / 60.0);
+        peak = peak.max(session.pose().expect("pose").transform.position.z);
+    }
+
+    peak
+}
+
 fn walk(session: &mut Session, frames: usize) {
     for _ in 0..frames {
         session.step(
@@ -216,21 +236,10 @@ fn buffers_a_jump_until_a_fixed_step() {
     let ground = session.pose().expect("pose").transform.position.z;
 
     // A frame without a fixed step latches the press for the next step.
-    session.step(
-        Input {
-            jump: true,
-            ..Input::default()
-        },
-        0.0,
-    );
+    jump_step(&mut session, 0.0);
     session.step(Input::default(), 1.0 / 60.0);
 
-    let mut peak = ground;
-
-    for _ in 0..10 {
-        session.step(Input::default(), 1.0 / 60.0);
-        peak = peak.max(session.pose().expect("pose").transform.position.z);
-    }
+    let peak = peak_over(&mut session, ground, 10);
 
     assert!(peak > ground + 2.0, "{peak} from {ground}");
 }

@@ -2,7 +2,9 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{CELL_SIZE, Rotation, Transform};
-use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
+use openfnv_physics::{
+    Character, CharacterConfig, DEFAULT_HALF_EXTENTS, GRAVITY, PhysicsClock, PhysicsWorld,
+};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
 use openfnv_obscript::ScriptRuntime;
@@ -36,7 +38,27 @@ pub const DEFAULT_GAME_HOUR: f32 = 10.0;
 pub const DEFAULT_TIME_SCALE: f32 = 30.0;
 
 /// Downward acceleration in world units per second squared.
-const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
+const WORLD_GRAVITY: [f32; 3] = [0.0, 0.0, -GRAVITY];
+
+/// Fallback ground speed before loaded GMST values override it.
+///
+/// `fMoveBaseSpeed` is 77 and `fMoveRunMult` 4 in `FalloutNV.esm`.
+const DEFAULT_MOVE_BASE_SPEED: f32 = 77.0;
+
+/// Fallback run multiplier before loaded GMST values override it.
+const DEFAULT_MOVE_RUN_MULTIPLIER: f32 = 4.0;
+
+/// Fallback minimum jump height before loaded GMST values override it.
+const DEFAULT_JUMP_HEIGHT: f32 = 64.0;
+
+/// Fallback swimming jump-height multiplier before loaded GMST values override it.
+const DEFAULT_JUMP_SWIMMING_MULTIPLIER: f32 = 2.0;
+
+/// Player actor-value SpeedMult before equipment and condition modifiers.
+const DEFAULT_SPEED_MULTIPLIER: f32 = 100.0;
+
+/// Water depth share of actor height that enters the swimming controller state.
+const SWIMMING_DEPTH_THRESHOLD: f32 = 0.7;
 
 /// Temporary ground speed multiplier while sprinting.
 // TODO(#239): remove with the retail console.
@@ -146,6 +168,19 @@ impl Session {
     /// Builds a session for one exterior cell and cell window radius.
     /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
     pub fn new(world: World, cell_id: FormId, cell_radius: i32) -> Result<Self> {
+        Self::new_with_bound(world, cell_id, cell_radius, None)
+    }
+
+    /// Builds a session using the player skeleton's `BSBound` half extents.
+    ///
+    /// `None` keeps the engine's fallback humanoid extents. Move speed, jump
+    /// height and gravity come from the loaded world's game settings.
+    pub fn new_with_bound(
+        world: World,
+        cell_id: FormId,
+        cell_radius: i32,
+        half_extents: Option<[f32; 3]>,
+    ) -> Result<Self> {
         let cell = world
             .cell_by_id(cell_id)
             .ok_or(SessionError::MissingCell { cell: cell_id })?;
@@ -181,11 +216,11 @@ impl Session {
             weather.update_mode(&world, mode, DEFAULT_GAME_HOUR);
         }
 
-        let mut physics = PhysicsWorld::new(GRAVITY);
+        let mut physics = PhysicsWorld::new(WORLD_GRAVITY);
 
         terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
 
-        let config = CharacterConfig::default();
+        let config = character_config(&world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
         let center = [
             spawn.transform.position.x,
             spawn.transform.position.y,
@@ -252,6 +287,7 @@ impl Session {
         }
 
         self.jump_requested |= input.jump;
+        self.update_swimming();
 
         if self.physics_pending {
             self.update_cell();
@@ -345,11 +381,11 @@ impl Session {
             return;
         };
 
-        self.physics = PhysicsWorld::new(GRAVITY);
+        self.physics = PhysicsWorld::new(WORLD_GRAVITY);
         terrain::add_window_terrain(&mut self.physics, &self.world, self.cell, self.cell_radius);
         self.character = self
             .physics
-            .add_character(position, CharacterConfig::default());
+            .add_character(position, *self.character.config());
     }
 
     /// Moves the current cell to the grid square under the character.
@@ -382,5 +418,54 @@ impl Session {
         self.cell_id = form.id();
         self.weather
             .enter_cell(&self.world, cell, self.worldspace, position);
+    }
+}
+
+/// Builds the player's character tuning from loaded settings and skeleton bounds.
+pub(crate) fn character_config(
+    world: &World,
+    half_extents: [f32; 3],
+    actor_scale: f32,
+) -> CharacterConfig {
+    let setting = |name: &str, fallback: f32| {
+        world
+            .game_setting_float(name)
+            .filter(|value| value.is_finite())
+            .unwrap_or(fallback)
+    };
+    let base_speed = setting("fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
+    let run_multiplier = setting("fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
+    let move_speed = base_speed * DEFAULT_SPEED_MULTIPLIER * 0.01 * run_multiplier;
+    let jump_height = setting("fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
+    let swimming_multiplier = setting("fJumpSwimmingMult", DEFAULT_JUMP_SWIMMING_MULTIPLIER);
+
+    CharacterConfig::from_half_extents(
+        half_extents,
+        actor_scale,
+        move_speed,
+        jump_height,
+        swimming_multiplier,
+    )
+}
+
+impl Session {
+    /// Updates the controller's swimming state from the active cell's water depth.
+    fn update_swimming(&mut self) {
+        let Some(water) = self.water_height() else {
+            self.character.set_swimming(false);
+
+            return;
+        };
+        let Some(position) = self.physics.character_position(&self.character) else {
+            self.character.set_swimming(false);
+
+            return;
+        };
+        let config = *self.character.config();
+        let feet = position[2] - config.center_height();
+        let actor_height = config.actor_height().max(f32::EPSILON);
+        let depth = (water - feet) / actor_height;
+        self.character
+            .set_swimming(depth >= SWIMMING_DEPTH_THRESHOLD);
     }
 }

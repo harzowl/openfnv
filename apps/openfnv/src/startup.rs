@@ -6,6 +6,7 @@ use openfnv::assets::{AssetError, AssetSource};
 use openfnv::core::FormId;
 use openfnv::formats::bsa::BsaError;
 use openfnv::formats::esm::{EsmError, Plugin, PluginSet, installed_plugin_paths};
+use openfnv::formats::nif::Nif;
 use openfnv::game::{Session, SessionError};
 use openfnv::loader::{LoadError, Loader};
 use openfnv::world::World;
@@ -13,6 +14,9 @@ use openfnv_settings::Settings;
 
 /// Base plugin opened by every startup path.
 const BASE_PLUGIN: &str = "FalloutNV.esm";
+
+/// Player skeleton model that carries the controller's `BSBound`.
+const PLAYER_SKELETON: &str = r"Characters\_Male\skeleton.nif";
 
 /// A startup data error that stops the app with one actionable message.
 #[derive(Debug)]
@@ -148,13 +152,34 @@ pub(crate) fn open(
         source,
     })?;
 
-    let session = Session::new(world, cell, cell_radius)
-        .map_err(|source| StartupError::Session { source })?;
     let assets = AssetSource::open_with_plugins(&data_dir, plugin_names)
         .map_err(|source| StartupError::Assets { source })?;
+    let half_extents = player_bound(&assets);
+    let session = Session::new_with_bound(world, cell, cell_radius, half_extents)
+        .map_err(|source| StartupError::Session { source })?;
 
     Ok((session, assets))
 }
 
 #[cfg(test)]
 mod tests;
+
+/// Returns the player skeleton's `BSBound` half extents when the model loads.
+fn player_bound(assets: &AssetSource) -> Option<[f32; 3]> {
+    let bytes = assets.read_model(PLAYER_SKELETON)?;
+    let nif = match Nif::from_bytes(bytes) {
+        Ok(nif) => nif,
+        Err(error) => {
+            tracing::warn!(%error, "player skeleton NIF could not be read");
+
+            return None;
+        }
+    };
+    let Some(bound) = nif.bound() else {
+        tracing::warn!("player skeleton has no BSBound; using fallback bounds");
+
+        return None;
+    };
+
+    Some(bound.half_extents)
+}

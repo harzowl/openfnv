@@ -230,7 +230,10 @@ fn enters_an_interior_through_a_door() {
 
     assert!((pose.transform.position.x - 10.0).abs() < 1e-3);
     assert!((pose.transform.position.y - 20.0).abs() < 1e-3);
-    assert!((pose.transform.position.z - 96.1).abs() < 1e-3);
+    assert!(
+        (pose.transform.position.z - (30.0 + pose.center_height)).abs() < 1e-3,
+        "{pose:?}"
+    );
     assert!((pose.transform.rotation.yaw + 0.5).abs() < 1e-6);
 }
 
