@@ -59,6 +59,7 @@ pub(crate) struct PrecipitationUniform {
     /// not resolved; the renderer uses `(1, 1, 1, 1)` for that path.
     /// Gravity-driven scripted rain uses the standard particle shader's
     /// texture-times-colour output with no ambient addition.
+    // TODO(#355): resolve the weather-shader ambient producer.
     pub(crate) ambient: Vec4,
 
     /// `x` is the active particle count.
@@ -181,6 +182,7 @@ impl PrecipitationMaterial {
     ///
     /// The 0.25 second clamp is a local safeguard against a long frame spike;
     /// retail's own frame-step bound has not been checked against the oracle.
+    // TODO(#355): check the retail frame-step bound.
     pub(crate) fn set_frame_seconds(&mut self, seconds: f32) {
         self.uniform.params.w = seconds.clamp(0.0, 0.25);
     }

@@ -28,6 +28,8 @@ impl Session {
     /// Assumption to compare with retail: occlusion uses one ray from the eye
     /// against static collision; the retail sky occlusion rule has not been
     /// checked against the oracle.
+    ///
+    /// TODO(#366): compare sky occlusion against retail.
     #[must_use]
     pub fn sun_occluded(&self, direction: [f32; 3]) -> bool {
         let Some(pose) = self.pose() else {

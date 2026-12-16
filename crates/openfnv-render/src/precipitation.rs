@@ -193,8 +193,8 @@ fn test_selection(
     };
 
     // The script moves the activator to the player reference origin with a z
-    // offset from its global; that global is zero in the add-on data, but the
-    // script and global are not read at runtime yet (#355).
+    // offset from its global; that global is zero in the add-on data.
+    // TODO(#355): read the script and global at runtime instead of assuming zero.
     let placement = PrecipitationTransform {
         translation: [0.0, 0.0, -(pose.eye_height + pose.center_height)],
         ..PrecipitationTransform::IDENTITY
