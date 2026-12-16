@@ -1,5 +1,7 @@
 //! Euler rotations in the original X, Y, Z order.
 
+use openfnv_core::Radians;
+
 /// A rotation in radians.
 ///
 /// The original records store X, Y, Z Euler angles as pitch, roll and yaw.
@@ -26,33 +28,21 @@ impl Rotation {
 
     /// Takes the angles in file order, all in radians.
     #[must_use]
-    pub const fn new(pitch: f32, roll: f32, yaw: f32) -> Self {
-        Self { pitch, roll, yaw }
+    pub const fn new(pitch: Radians, roll: Radians, yaw: Radians) -> Self {
+        Self {
+            pitch: pitch.value(),
+            roll: roll.value(),
+            yaw: yaw.value(),
+        }
     }
 
     /// Builds a rotation around Z only.
     #[must_use]
-    pub const fn yaw(yaw: f32) -> Self {
+    pub const fn yaw(yaw: Radians) -> Self {
         Self {
             pitch: 0.0,
             roll: 0.0,
-            yaw,
-        }
-    }
-
-    /// Returns the X, Y, Z array used by the file and save formats.
-    #[must_use]
-    pub const fn to_array(self) -> [f32; 3] {
-        [self.pitch, self.roll, self.yaw]
-    }
-
-    /// Builds a rotation from the X, Y, Z array used by the formats.
-    #[must_use]
-    pub const fn from_array(values: [f32; 3]) -> Self {
-        Self {
-            pitch: values[0],
-            roll: values[1],
-            yaw: values[2],
+            yaw: yaw.value(),
         }
     }
 }

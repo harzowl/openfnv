@@ -6,6 +6,7 @@ use bevy::camera::visibility::{NoCpuCulling, NoFrustumCulling};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
+use openfnv_core::{Direction, TransformRow};
 use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform, is_snow_model};
 
 use super::geometry::{
@@ -13,7 +14,7 @@ use super::geometry::{
 };
 use super::material::PrecipitationMaterial;
 use super::simulation::{FrameHistory, StandardSimulation};
-use crate::scene::assets::{from_bevy, to_bevy};
+use crate::scene::assets::{from_bevy_direction, to_bevy_direction, to_bevy_offset};
 use crate::sky::dome::sky_texture;
 
 /// Marker for one current or previous weather precipitation root.
@@ -234,13 +235,13 @@ pub(crate) fn update_root_simulations(
     meshes: &mut Assets<Mesh>,
     root: &mut PrecipitationRoot,
     frame_seconds: f32,
-    camera_forward: [f32; 3],
+    camera_forward: Direction,
 ) {
     let root_placement = root.placement;
 
     for visual in &mut root.systems {
         let composed = root_placement.then_child(&visual.system_placement);
-        let view_direction = composed.inverse().apply_rotation(camera_forward);
+        let view_direction = composed.inverse().apply_direction(camera_forward);
 
         if let Some(simulation) = visual.simulation.as_mut()
             && let Some(mut mesh) = meshes.get_mut(&visual.mesh)
@@ -256,7 +257,8 @@ fn simulation_for(
     geometry: &PrecipitationGeometry,
     spawn: RootSpawn<'_>,
 ) -> Option<StandardSimulation> {
-    (geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0)
+    let gravity = geometry.gravity;
+    ((gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && geometry.life_span > 0.0)
         .then(|| StandardSimulation::new(system, geometry, spawn.random.fork()))
         .flatten()
         .map(|mut simulation| {
@@ -291,10 +293,24 @@ pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
     let positions = geometry
         .vertices
         .iter()
-        .map(|vertex| vertex.position)
+        .map(|vertex| {
+            let value = vertex.position;
+            [value.x, value.y, value.z]
+        })
         .collect();
-    let seeds = geometry.vertices.iter().map(|vertex| vertex.seed).collect();
-    let uvs = geometry.vertices.iter().map(|vertex| vertex.uv).collect();
+    let seeds = geometry
+        .vertices
+        .iter()
+        .map(|vertex| {
+            let value = vertex.seed;
+            [value.x, value.y, value.z]
+        })
+        .collect();
+    let uvs = geometry
+        .vertices
+        .iter()
+        .map(|vertex| [vertex.uv.x, vertex.uv.y])
+        .collect();
     let particles = geometry.vertices.iter().map(particle_color).collect();
 
     crate::scene::assets::triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
@@ -308,30 +324,20 @@ fn particle_color(vertex: &PrecipitationVertex) -> [f32; 4] {
 
 /// Converts the particle system's game-space placement into Bevy's frame.
 pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform {
-    let column = |index: usize| {
-        let bevy_axis = match index {
-            0 => [1.0, 0.0, 0.0],
-            1 => [0.0, 1.0, 0.0],
-            _ => [0.0, 0.0, 1.0],
-        };
-        let game_axis = from_bevy(bevy_axis);
-        let rotated = [
-            placement.rotation[0][0] * game_axis[0]
-                + placement.rotation[0][1] * game_axis[1]
-                + placement.rotation[0][2] * game_axis[2],
-            placement.rotation[1][0] * game_axis[0]
-                + placement.rotation[1][1] * game_axis[1]
-                + placement.rotation[1][2] * game_axis[2],
-            placement.rotation[2][0] * game_axis[0]
-                + placement.rotation[2][1] * game_axis[1]
-                + placement.rotation[2][2] * game_axis[2],
-        ];
-        Vec3::from_array(to_bevy(rotated))
+    let column = |axis: TransformRow| {
+        let game_axis = from_bevy_direction([axis.x, axis.y, axis.z]);
+        let rotated = placement.rotation.apply_direction(game_axis);
+
+        Vec3::from_array(to_bevy_direction(rotated))
     };
-    let rotation = Mat3::from_cols(column(0), column(1), column(2));
+    let rotation = Mat3::from_cols(
+        column(TransformRow::new(1.0, 0.0, 0.0, 0.0)),
+        column(TransformRow::new(0.0, 1.0, 0.0, 0.0)),
+        column(TransformRow::new(0.0, 0.0, 1.0, 0.0)),
+    );
 
     Transform {
-        translation: Vec3::from_array(to_bevy(placement.translation)),
+        translation: Vec3::from_array(to_bevy_offset(placement.translation)),
         rotation: Quat::from_mat3(&rotation),
         scale: Vec3::splat(placement.scale),
     }

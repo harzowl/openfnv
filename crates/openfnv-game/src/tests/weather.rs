@@ -1,5 +1,7 @@
 //! Session weather transition and override integration.
 
+use openfnv_core::{GameTime, Seconds};
+
 use openfnv_core::FormId;
 use openfnv_data::{CellGrid, Climate, ClimateWeather, RecordKind, Weather, Worldspace};
 use openfnv_world::World;
@@ -10,7 +12,7 @@ use crate::{DEFAULT_GAME_HOUR, Input, Session};
 fn weather(name: &str, spread: u8) -> Weather {
     Weather {
         editor_id: Some(name.to_string()),
-        weather_data: [0, 0, 0, spread, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        weather_data: openfnv_data::WeatherData::default().with_transition_spread(spread),
         ..Weather::default()
     }
 }
@@ -91,22 +93,22 @@ fn session_weather_override_and_transition_follow_time() {
 
     assert_eq!(current_name(&session).as_deref(), Some("Clear"));
     assert!(session.force_weather(storm, true));
-    session.step(Input::default(), 0.0);
+    session.step(Input::default(), Seconds::new(0.0));
     assert_eq!(current_name(&session).as_deref(), Some("Storm"));
     assert_eq!(session.weather_frame().percent, 1.0);
 
     session.clear_weather_override();
-    session.step(Input::default(), 0.0);
+    session.step(Input::default(), Seconds::new(0.0));
 
     let frame = session.weather_frame();
     assert_eq!(raw_id(&session, frame.previous), Some(storm));
     assert_eq!(raw_id(&session, frame.current), Some(clear));
     assert_eq!(frame.percent, 0.0);
 
-    session.set_game_hour(DEFAULT_GAME_HOUR + 0.125);
+    session.set_game_hour(GameTime::from_hours(DEFAULT_GAME_HOUR + 0.125));
     assert!((session.weather_frame().percent - 0.5).abs() < 1e-4);
 
-    session.set_game_hour(DEFAULT_GAME_HOUR + 0.251);
+    session.set_game_hour(GameTime::from_hours(DEFAULT_GAME_HOUR + 0.251));
     assert_eq!(session.weather_frame().previous, None);
     assert_eq!(session.weather_frame().percent, 1.0);
 }

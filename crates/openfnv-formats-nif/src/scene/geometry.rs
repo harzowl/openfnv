@@ -12,29 +12,29 @@ const HAS_TANGENTS: u16 = 0x1000;
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeometryData {
     /// Object-space positions.
-    pub positions: Vec<[f32; 3]>,
+    pub positions: Vec<Position>,
 
     /// Authored normals, empty when absent.
-    pub normals: Vec<[f32; 3]>,
+    pub normals: Vec<Direction>,
 
     /// Authored tangents, empty when absent.
-    pub tangents: Vec<[f32; 3]>,
+    pub tangents: Vec<Direction>,
 
     /// Authored bitangents, empty when absent.
-    pub bitangents: Vec<[f32; 3]>,
+    pub bitangents: Vec<Direction>,
 
     /// First UV set, empty when absent.
-    pub uvs: Vec<[f32; 2]>,
+    pub uvs: Vec<TextureCoordinate>,
 
     /// Vertex colours, empty when absent.
-    pub colors: Vec<[f32; 4]>,
+    pub colors: Vec<Rgba>,
 
     /// Flat triples of vertex indices; strips are expanded and degenerates
     /// dropped.
     pub indices: Vec<u32>,
 
     /// Bound-sphere centre.
-    pub bound_center: [f32; 3],
+    pub bound_center: Position,
 
     /// Radius of the block's bound sphere in NIF units.
     pub bound_radius: f32,
@@ -61,26 +61,27 @@ impl Nif {
         let _compress_flags = cursor.u8()?;
         let has_vertices = cursor.u8()? != 0;
         let positions = if has_vertices {
-            read_vectors(&mut cursor, vertex_count)?
+            read_positions(&mut cursor, vertex_count)?
         } else {
             Vec::new()
         };
         let data_flags = cursor.u16()?;
         let has_normals = cursor.u8()? != 0;
         let normals = if has_normals {
-            read_vectors(&mut cursor, vertex_count)?
+            read_directions(&mut cursor, vertex_count)?
         } else {
             Vec::new()
         };
         let (tangents, bitangents) = if has_normals && data_flags & HAS_TANGENTS != 0 {
             (
-                read_vectors(&mut cursor, vertex_count)?,
-                read_vectors(&mut cursor, vertex_count)?,
+                read_directions(&mut cursor, vertex_count)?,
+                read_directions(&mut cursor, vertex_count)?,
             )
         } else {
             (Vec::new(), Vec::new())
         };
-        let bound_center = read_vector(&mut cursor)?;
+        let (x, y, z) = read_components(&mut cursor)?;
+        let bound_center = Position::new(x, y, z);
         let bound_radius = cursor.f32()?;
         let has_colors = cursor.u8()? != 0;
         let colors = if has_colors {
@@ -115,36 +116,57 @@ impl Nif {
     }
 }
 
-/// Reads an array of float tuples.
-fn read_arrays<const N: usize>(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; N]>> {
+/// Reads an array of points.
+fn read_positions(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Position>> {
+    read_named(cursor, count, Position::new)
+}
+
+/// Reads an array of directions.
+fn read_directions(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Direction>> {
+    read_named(cursor, count, Direction::new)
+}
+
+/// Reads `count` named triples through `build`.
+fn read_named<T>(
+    cursor: &mut Cursor<'_>,
+    count: usize,
+    build: impl Fn(f32, f32, f32) -> T,
+) -> Result<Vec<T>> {
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let mut value = [0.0f32; N];
-
-        for part in &mut value {
-            *part = cursor.f32()?;
-        }
-
-        out.push(value);
+        let (x, y, z) = read_components(cursor)?;
+        out.push(build(x, y, z));
     }
 
     Ok(out)
 }
 
-/// Reads a vector array.
-fn read_vectors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; 3]>> {
-    read_arrays::<3>(cursor, count)
-}
-
 /// Reads a UV array.
-fn read_uvs(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; 2]>> {
-    read_arrays::<2>(cursor, count)
+fn read_uvs(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<TextureCoordinate>> {
+    let mut out = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        out.push(TextureCoordinate::new(cursor.f32()?, cursor.f32()?));
+    }
+
+    Ok(out)
 }
 
 /// Reads an RGBA colour array.
-fn read_colors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<[f32; 4]>> {
-    read_arrays::<4>(cursor, count)
+fn read_colors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Rgba>> {
+    let mut out = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        out.push(Rgba::new(
+            cursor.f32()?,
+            cursor.f32()?,
+            cursor.f32()?,
+            cursor.f32()?,
+        ));
+    }
+
+    Ok(out)
 }
 
 /// Reads the 16-bit point list and splits it into triangles; a trailing partial

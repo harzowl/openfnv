@@ -1,4 +1,5 @@
 use super::*;
+use openfnv_core::Rgb;
 use openfnv_data::{Weather, WeatherFog};
 
 fn timing() -> Timing {
@@ -46,7 +47,15 @@ fn weather_fog_blends_day_night_and_previous_weather() {
         ..Weather::default()
     };
 
-    let day = ExteriorFog::resolve(&weather, None, 1.0, 12.0, timing(), 0.5, [0.5; 3]);
+    let day = ExteriorFog::resolve(
+        &weather,
+        None,
+        1.0,
+        12.0,
+        timing(),
+        0.5,
+        Rgb::new(0.5, 0.5, 0.5),
+    );
     assert_eq!((day.near, day.far, day.power), (100.0, 1000.0, 1.0));
 
     let mixed = ExteriorFog::resolve(
@@ -56,7 +65,7 @@ fn weather_fog_blends_day_night_and_previous_weather() {
         19.0,
         timing(),
         0.5,
-        [0.5; 3],
+        Rgb::new(0.5, 0.5, 0.5),
     );
     let day_factor = day_factor(19.0, timing(), 0.5);
     let expected_near = 0.25 * (100.0 * day_factor + 50.0 * (1.0 - day_factor))
@@ -66,5 +75,5 @@ fn weather_fog_blends_day_night_and_previous_weather() {
     let day_power = 1.0 * day_factor + 3.0 * (1.0 - day_factor);
     let previous_power = 2.0 * day_factor + 4.0 * (1.0 - day_factor);
     assert!((mixed.power - (0.25 * day_power + 0.75 * previous_power)).abs() < 1e-4);
-    assert_eq!(mixed.color, [0.5; 3]);
+    assert_eq!(mixed.color, Rgb::new(0.5, 0.5, 0.5));
 }

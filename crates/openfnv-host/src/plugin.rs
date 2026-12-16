@@ -15,6 +15,7 @@ use bevy::input::keyboard::KeyCode;
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
 use bevy::log::warn;
 use bevy::prelude::*;
+use openfnv_core::Seconds;
 
 /// Runs the session in Bevy's `Update` schedule and starts the collision worker.
 pub struct OpenFnvSessionPlugin;
@@ -122,7 +123,7 @@ fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
     )
     .entered();
 
-    session.step(frame, delta);
+    session.step(frame, Seconds::new(delta));
     input.jump = false;
 }
 

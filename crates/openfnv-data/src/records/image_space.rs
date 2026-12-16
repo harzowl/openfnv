@@ -1,36 +1,14 @@
 //! Image-space base records (`IMGS`) and modifiers (`IMAD`).
 
+use openfnv_core::{Rgba, Seconds};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes;
 use crate::error::Result;
+use crate::records::parameter_data::{
+    ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceQuad, ImageSpaceTriple,
+};
 use crate::signature::{DNAM, EDID, NAM3, TNAM};
-
-/// The fixed image-space parameter data carried by `IMGS` and weather slots.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct ImageSpaceParameterData {
-    /// The first fifteen parameters (`First`).
-    pub first: [f32; 15],
-
-    /// The next three parameters (`Second`).
-    pub second: [f32; 3],
-
-    /// The next three parameters (`Third`).
-    pub third: [f32; 3],
-
-    /// The next four parameters (`Fourth`).
-    pub fourth: [f32; 4],
-
-    /// The twelve colour and cinematic parameters.
-    ///
-    /// Indices 0 to 3 are saturation, contrast pivot, contrast and
-    /// brightness. Indices 4 to 7 are tint RGBA and 8 to 11 are fade RGBA.
-    pub color_and_alpha: [f32; 12],
-
-    /// Shader enable bits; bits 0 to 3 enable saturation, contrast, tint and
-    /// brightness.
-    pub shader_constants: u32,
-}
 
 /// An `IMGS` record: editor ID and its base parameter block.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -89,24 +67,78 @@ fn parameter_data(data: &[u8]) -> ImageSpaceParameterData {
         raw[60..152].copy_from_slice(&source[56..148]);
     }
 
-    let float = |offset: usize| -> f32 {
-        let bytes = &raw[offset..offset + 4];
-        f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-    };
-    let constants = &raw[148..152];
-
     ImageSpaceParameterData {
-        first: std::array::from_fn(|index| float(index * 4)),
-        second: std::array::from_fn(|index| float((15 + index) * 4)),
-        third: std::array::from_fn(|index| float((18 + index) * 4)),
-        fourth: std::array::from_fn(|index| float((21 + index) * 4)),
-        color_and_alpha: std::array::from_fn(|index| float((25 + index) * 4)),
-        shader_constants: u32::from_le_bytes([
-            constants[0],
-            constants[1],
-            constants[2],
-            constants[3],
-        ]),
+        first: first_parameters(&raw),
+        second: triple_parameters(&raw, 60),
+        third: triple_parameters(&raw, 72),
+        fourth: quad_parameters(&raw, 84),
+        color_and_alpha: grade_parameters(&raw),
+        shader_constants: u32::from_le_bytes([raw[148], raw[149], raw[150], raw[151]]),
+    }
+}
+
+/// Reads one little-endian float at a byte offset in a parameter block.
+fn block_float(raw: &[u8], offset: usize) -> f32 {
+    let bytes = &raw[offset..offset + 4];
+
+    f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+}
+
+/// Decodes the first fifteen image-space parameters.
+fn first_parameters(raw: &[u8]) -> ImageSpaceFirst {
+    ImageSpaceFirst {
+        eye_adapt_speed: block_float(raw, 0),
+        blur_radius: block_float(raw, 4),
+        reserved_first: block_float(raw, 8),
+        emissive_multiplier: block_float(raw, 12),
+        target_luminance: block_float(raw, 16),
+        upper_luminance_clamp: block_float(raw, 20),
+        bright_scale: block_float(raw, 24),
+        bright_clamp: block_float(raw, 28),
+        sky_brightness: block_float(raw, 32),
+        luminance_ramp_min: block_float(raw, 36),
+        luminance_ramp_max: block_float(raw, 40),
+        sunlight_dimmer: block_float(raw, 44),
+        grass_dimmer: block_float(raw, 48),
+        tree_dimmer: block_float(raw, 52),
+        reserved_last: block_float(raw, 56),
+    }
+}
+
+/// Decodes one three-value image-space parameter group.
+fn triple_parameters(raw: &[u8], offset: usize) -> ImageSpaceTriple {
+    ImageSpaceTriple {
+        first: block_float(raw, offset),
+        second: block_float(raw, offset + 4),
+        third: block_float(raw, offset + 8),
+    }
+}
+
+/// Decodes one four-value image-space parameter group.
+fn quad_parameters(raw: &[u8], offset: usize) -> ImageSpaceQuad {
+    ImageSpaceQuad {
+        first: block_float(raw, offset),
+        second: block_float(raw, offset + 4),
+        third: block_float(raw, offset + 8),
+        fourth: block_float(raw, offset + 12),
+    }
+}
+
+/// Decodes the colour and cinematic image-space parameters.
+fn grade_parameters(raw: &[u8]) -> ImageSpaceGrade {
+    ImageSpaceGrade {
+        saturation: block_float(raw, 100),
+        contrast_pivot: block_float(raw, 104),
+        contrast: block_float(raw, 108),
+        brightness: block_float(raw, 112),
+        tint_red: block_float(raw, 116),
+        tint_green: block_float(raw, 120),
+        tint_blue: block_float(raw, 124),
+        tint_alpha: block_float(raw, 128),
+        fade_red: block_float(raw, 132),
+        fade_green: block_float(raw, 136),
+        fade_blue: block_float(raw, 140),
+        fade_alpha: block_float(raw, 144),
     }
 }
 
@@ -117,7 +149,7 @@ pub struct ImageSpaceColorKey {
     pub time: f32,
 
     /// Red, green, blue and alpha channels.
-    pub color: [f32; 4],
+    pub color: Rgba,
 }
 
 /// One timed float key in an image-space modifier row channel.
@@ -128,6 +160,26 @@ pub struct ImageSpaceFloatKey {
 
     /// Parameter value at the key time.
     pub value: f32,
+}
+
+/// One parameter track's two columns.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ImageSpaceTrackRow {
+    /// Multiplier column.
+    pub multiply: Vec<ImageSpaceFloatKey>,
+
+    /// Additive column.
+    pub add: Vec<ImageSpaceFloatKey>,
+}
+
+/// Selects one of a parameter track's two columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageSpaceColumn {
+    /// Multiplier column, defaulting to one when absent.
+    Multiply,
+
+    /// Additive column, defaulting to zero when absent.
+    Add,
 }
 
 /// Fields decoded from an `IMAD` record.
@@ -142,8 +194,8 @@ pub struct ImageSpaceModifier {
     /// Whether the effect evaluates over its duration instead of at time zero.
     pub override_time: bool,
 
-    /// Twenty-one by two parameter tracks from `IAD` rows and columns.
-    pub rows: [[Vec<ImageSpaceFloatKey>; 2]; 21],
+    /// Twenty-one parameter track rows from `IAD` rows and columns.
+    pub rows: Vec<ImageSpaceTrackRow>,
 
     /// Tint colour keys from `TNAM`.
     pub tint_keys: Vec<ImageSpaceColorKey>,
@@ -158,7 +210,7 @@ impl Default for ImageSpaceModifier {
             editor_id: None,
             duration: 1.0,
             override_time: false,
-            rows: std::array::from_fn(|_| std::array::from_fn(|_| Vec::new())),
+            rows: vec![ImageSpaceTrackRow::default(); 21],
             tint_keys: Vec::new(),
             fade_keys: Vec::new(),
         }
@@ -183,7 +235,12 @@ impl ImageSpaceModifier {
                 NAM3 => modifier.fade_keys = color_keys(signature, data)?,
                 _ => {
                     if let Some((row, column)) = iad_slot(signature) {
-                        modifier.rows[row][column] = float_keys(signature, data)?;
+                        let keys = float_keys(signature, data)?;
+
+                        match column {
+                            ImageSpaceColumn::Multiply => modifier.rows[row].multiply = keys,
+                            ImageSpaceColumn::Add => modifier.rows[row].add = keys,
+                        }
                     }
                 }
             }
@@ -195,16 +252,20 @@ impl ImageSpaceModifier {
     /// Evaluates one parameter row and column at `time`.
     ///
     /// A missing track uses the modifier defaults: one in the multiplier
-    /// column (column zero) and zero in the additive column (column one).
+    /// column and zero in the additive column.
     #[must_use]
-    pub fn row_at(&self, row: usize, column: usize, time: f32) -> f32 {
-        if column >= 2 {
-            return 0.0;
-        }
-
-        let fallback = if column == 0 { 1.0 } else { 0.0 };
-        let Some(keys) = self.rows.get(row).and_then(|row| row.get(column)) else {
+    pub fn row_at(&self, row: usize, column: ImageSpaceColumn, time: Seconds) -> f32 {
+        let time = time.value();
+        let fallback = match column {
+            ImageSpaceColumn::Multiply => 1.0,
+            ImageSpaceColumn::Add => 0.0,
+        };
+        let Some(track) = self.rows.get(row) else {
             return fallback;
+        };
+        let keys = match column {
+            ImageSpaceColumn::Multiply => &track.multiply,
+            ImageSpaceColumn::Add => &track.add,
         };
 
         evaluate_float(keys, time, fallback)
@@ -212,19 +273,19 @@ impl ImageSpaceModifier {
 
     /// Evaluates the tint colour at `time`, defaulting to transparent white.
     #[must_use]
-    pub fn tint_at(&self, time: f32) -> [f32; 4] {
-        evaluate(&self.tint_keys, time, [1.0, 1.0, 1.0, 0.0])
+    pub fn tint_at(&self, time: Seconds) -> Rgba {
+        evaluate(&self.tint_keys, time.value(), Rgba::new(1.0, 1.0, 1.0, 0.0))
     }
 
     /// Evaluates the fade colour at `time`, defaulting to transparent white.
     #[must_use]
-    pub fn fade_at(&self, time: f32) -> [f32; 4] {
-        evaluate(&self.fade_keys, time, [1.0, 1.0, 1.0, 0.0])
+    pub fn fade_at(&self, time: Seconds) -> Rgba {
+        evaluate(&self.fade_keys, time.value(), Rgba::new(1.0, 1.0, 1.0, 0.0))
     }
 }
 
 /// Maps an `IAD` chunk signature to its row and column.
-fn iad_slot(signature: Signature) -> Option<(usize, usize)> {
+fn iad_slot(signature: Signature) -> Option<(usize, ImageSpaceColumn)> {
     let raw = signature.as_bytes();
 
     if raw.get(1..) != Some(b"IAD") {
@@ -233,9 +294,13 @@ fn iad_slot(signature: Signature) -> Option<(usize, usize)> {
 
     let selector = raw[0];
     let row = usize::from(selector & 0x3f);
-    let column = usize::from(selector >> 6);
+    let column = match selector >> 6 {
+        0 => ImageSpaceColumn::Multiply,
+        1 => ImageSpaceColumn::Add,
+        _ => return None,
+    };
 
-    (row < 21 && column < 2).then_some((row, column))
+    (row < 21).then_some((row, column))
 }
 
 /// Reads eight-byte time/value keyframes.
@@ -259,12 +324,12 @@ fn color_keys(signature: Signature, data: &[u8]) -> Result<Vec<ImageSpaceColorKe
     for entry in data.as_chunks::<20>().0 {
         keys.push(ImageSpaceColorKey {
             time: bytes::f32_value(signature, &entry[..4])?,
-            color: [
+            color: Rgba::new(
                 bytes::f32_value(signature, &entry[4..8])?,
                 bytes::f32_value(signature, &entry[8..12])?,
                 bytes::f32_value(signature, &entry[12..16])?,
                 bytes::f32_value(signature, &entry[16..20])?,
-            ],
+            ),
         });
     }
 
@@ -322,20 +387,21 @@ fn evaluate_float(keys: &[ImageSpaceFloatKey], time: f32, default: f32) -> f32 {
 }
 
 /// Linearly interpolates one colour track.
-fn evaluate(keys: &[ImageSpaceColorKey], time: f32, default: [f32; 4]) -> [f32; 4] {
+fn evaluate(keys: &[ImageSpaceColorKey], time: f32, default: Rgba) -> Rgba {
     interpolate(
         keys,
         time,
         |key| key.time,
         |key| key.color,
-        |first: [f32; 4], second: [f32; 4], amount| {
-            let mut color = [0.0f32; 4];
+        |first: Rgba, second: Rgba, amount| {
+            let channel = |a: f32, b: f32| a + (b - a) * amount;
 
-            for index in 0..4 {
-                color[index] = first[index] + (second[index] - first[index]) * amount;
-            }
-
-            color
+            Rgba::new(
+                channel(first.red, second.red),
+                channel(first.green, second.green),
+                channel(first.blue, second.blue),
+                channel(first.alpha, second.alpha),
+            )
         },
     )
     .unwrap_or(default)

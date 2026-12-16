@@ -1,5 +1,7 @@
 //! Weather transition, eye-free precipitation checks and line helpers.
 
+use openfnv_core::GameTime;
+
 use crate::world::World;
 
 use super::{
@@ -33,22 +35,32 @@ impl WeatherState {
     /// Returns whether the active weather has rain or snow flag `flag`.
     #[must_use]
     pub fn precipitation(&self, world: &World, flag: u8) -> bool {
-        let byte =
-            |data: &openfnv_data::Weather, index: usize| f32::from(data.data_byte(index)) / 255.0;
         let current = self
             .current
             .and_then(|form| world.weather_data(form))
-            .is_some_and(|weather| {
-                weather.data_byte(11) & flag != 0 && self.percent > 0.999 * byte(weather, 6)
-            });
+            .is_some_and(|weather| self.current_precipitates(weather, flag));
         let previous = self
             .previous
             .and_then(|form| world.weather_data(form))
-            .is_some_and(|weather| {
-                weather.data_byte(11) & flag != 0 && self.percent < 0.001 + 0.999 * byte(weather, 7)
-            });
+            .is_some_and(|weather| self.previous_precipitates(weather, flag));
 
         current || previous
+    }
+
+    /// Returns whether the current weather is flagged and past its fade-in threshold.
+    fn current_precipitates(&self, weather: &openfnv_data::Weather, flag: u8) -> bool {
+        let data = weather.weather_data;
+
+        data.flags() & flag != 0
+            && self.percent > 0.999 * f32::from(data.precipitation_begin()) / 255.0
+    }
+
+    /// Returns whether the previous weather is flagged and below its fade-out threshold.
+    fn previous_precipitates(&self, weather: &openfnv_data::Weather, flag: u8) -> bool {
+        let data = weather.weather_data;
+        let fade_out = 0.001 + 0.999 * f32::from(data.precipitation_end()) / 255.0;
+
+        data.flags() & flag != 0 && self.percent < fade_out
     }
 
     /// Advances the current/previous transition share.
@@ -58,7 +70,7 @@ impl WeatherState {
 
             return;
         };
-        let length = transition_hours(world, Some(current)).max(1e-4);
+        let length = transition_hours(world, Some(current)).hours().max(1e-4);
         let mut fade = wrapped_hours(hour, self.last_update) / length;
 
         if let Some(start) = self.sped_up {
@@ -79,15 +91,23 @@ impl WeatherState {
 }
 
 /// Returns the transition duration in hours for one weather.
-fn transition_hours(world: &World, weather: Option<FormHandle>) -> f32 {
-    let maximum = world
-        .game_setting_float("fWeatherTransMax")
-        .unwrap_or(DEFAULT_TRANS_MAX);
-    let minimum = world
-        .game_setting_float("fWeatherTransMin")
-        .unwrap_or(DEFAULT_TRANS_MIN);
+fn transition_hours(world: &World, weather: Option<FormHandle>) -> GameTime {
+    let maximum = GameTime::from_hours(
+        world
+            .game_setting_float("fWeatherTransMax")
+            .unwrap_or(DEFAULT_TRANS_MAX),
+    );
+    let minimum = GameTime::from_hours(
+        world
+            .game_setting_float("fWeatherTransMin")
+            .unwrap_or(DEFAULT_TRANS_MIN),
+    );
 
     weather
         .and_then(|form| world.weather_data(form))
-        .map_or(maximum, |weather| weather.scaled_data(3, maximum, minimum))
+        .map_or(maximum, |weather| {
+            weather
+                .weather_data
+                .scaled_transition_spread(maximum, minimum)
+        })
 }

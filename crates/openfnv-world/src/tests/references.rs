@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, EnableParent, RecordKind, Reference as ReferenceData, Rotation, Transform,
-    Vector3,
+    Cell as CellData, EnableParent, Position, RecordKind, Reference as ReferenceData, Rotation,
+    Transform,
 };
 
 use crate::{CellHandle, FormHandle, World};
@@ -14,7 +14,7 @@ fn reference(base: FormId, x: f32, y: f32) -> ReferenceData {
     ReferenceData {
         editor_id: None,
         base,
-        transform: Transform::new(Vector3::new(x, y, 0.0), Rotation::default()),
+        transform: Transform::new(Position::new(x, y, 0.0), Rotation::default()),
         scale: 1.0,
         initially_disabled: false,
         enable_parent: None,

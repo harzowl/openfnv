@@ -1,5 +1,7 @@
 //! Character tuning from actor bounds, settings and water depth.
 
+use openfnv_core::Extents;
+
 use super::water::water_world;
 use super::{add_game_setting, jump_step, peak_over, settle, world};
 use crate::Session;
@@ -13,7 +15,7 @@ fn session_tuning_comes_from_gamemsts_and_skeleton_bounds() {
     add_game_setting(&mut world, 0x942, "fJumpHeightMin", 32.0);
     add_game_setting(&mut world, 0x943, "fJumpSwimmingMult", 3.5);
 
-    let bound = [20.0, 10.0, 50.0];
+    let bound = Extents::new(20.0, 10.0, 50.0);
     let session = Session::new_with_bound(world, id, 2, Some(bound)).expect("session");
     let pose = session.pose().expect("pose");
 

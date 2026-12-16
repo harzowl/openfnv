@@ -20,7 +20,7 @@ pub struct Shader {
     pub shader_flags: u32,
 
     /// Second shader flag word.
-    pub shader_flags2: u32,
+    pub second_shader_flags: u32,
 
     /// Scale applied to environment-map coordinates.
     pub environment_scale: f32,
@@ -52,10 +52,10 @@ pub struct Shader {
 pub struct MaterialProperty {
     /// Specular colour from `NiMaterialProperty`; three floats, not packed
     /// bytes.
-    pub specular: [f32; 3],
+    pub specular: Rgb,
 
     /// Emissive colour from `NiMaterialProperty`; three floats.
-    pub emissive: [f32; 3],
+    pub emissive: Rgb,
 
     /// Specular exponent from `NiMaterialProperty`.
     pub glossiness: f32,
@@ -86,7 +86,7 @@ pub(crate) struct ShaderHeader {
     pub(crate) shader_flags: u32,
 
     /// Second shader flag word.
-    pub(crate) shader_flags2: u32,
+    pub(crate) second_shader_flags: u32,
 
     /// Scale applied to environment-map coordinates.
     pub(crate) environment_scale: f32,
@@ -115,14 +115,14 @@ pub(crate) fn read_shader_header(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<S
     let property_flags = cursor.u16()?;
     let shader_type = cursor.u32()?;
     let shader_flags = cursor.u32()?;
-    let shader_flags2 = cursor.u32()?;
+    let second_shader_flags = cursor.u32()?;
     let environment_scale = cursor.f32()?;
 
     Ok(ShaderHeader {
         property_flags,
         shader_type,
         shader_flags,
-        shader_flags2,
+        second_shader_flags,
         environment_scale,
     })
 }
@@ -147,7 +147,7 @@ impl Nif {
             property_flags: header.property_flags,
             shader_type: header.shader_type,
             shader_flags: header.shader_flags,
-            shader_flags2: header.shader_flags2,
+            second_shader_flags: header.second_shader_flags,
             environment_scale: header.environment_scale,
             clamp_mode,
             texture_set,
@@ -167,8 +167,10 @@ impl Nif {
         let mut cursor = Cursor::new(self.block_body(block), 0);
         read_object_net(&mut cursor, self)?;
 
-        let specular = read_vector(&mut cursor)?;
-        let emissive = read_vector(&mut cursor)?;
+        let (red, green, blue) = read_components(&mut cursor)?;
+        let specular = Rgb::new(red, green, blue);
+        let (red, green, blue) = read_components(&mut cursor)?;
+        let emissive = Rgb::new(red, green, blue);
         let glossiness = cursor.f32()?;
         let alpha = cursor.f32()?;
         let emissive_multiplier = cursor.f32()?;

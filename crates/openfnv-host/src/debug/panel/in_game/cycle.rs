@@ -116,12 +116,8 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
     }
 
     if let Some(pose) = session.pose()
-        && let Some((_, region)) = world.cell_region_at_handle(
-            session.cell(),
-            worldspace,
-            pose.transform.position.x,
-            pose.transform.position.y,
-        )
+        && let Some((_, region)) =
+            world.cell_region_at_handle(session.cell(), worldspace, pose.transform.position)
     {
         push_weather_ids(world, &region.weathers, &mut ids);
     }
@@ -137,7 +133,7 @@ fn append_precipitation_weathers(world: &World, ids: &mut Vec<FormId>) {
         let Some(weather) = world.weather_data(handle) else {
             continue;
         };
-        let flagged = weather.data_byte(11) & 0x0c != 0;
+        let flagged = weather.weather_data.flags() & 0x0c != 0;
         let has_model = weather
             .precipitation_model
             .as_deref()

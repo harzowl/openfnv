@@ -16,9 +16,9 @@ pub(crate) fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> 
     Ok(())
 }
 
-/// Reads three little-endian floats.
-pub(crate) fn read_vector(cursor: &mut Cursor<'_>) -> Result<[f32; 3]> {
-    Ok([cursor.f32()?, cursor.f32()?, cursor.f32()?])
+/// Reads three little-endian floats as named components.
+pub(crate) fn read_components(cursor: &mut Cursor<'_>) -> Result<(f32, f32, f32)> {
+    Ok((cursor.f32()?, cursor.f32()?, cursor.f32()?))
 }
 
 /// Reads a block reference; `u32::MAX` and out-of-range indices are rejected.

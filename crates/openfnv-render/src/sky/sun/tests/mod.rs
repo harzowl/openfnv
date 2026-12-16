@@ -26,16 +26,16 @@ fn settings() -> SunSettings {
 fn exterior_sun_follows_the_retail_sky_window() {
     let sun = sun_path(11.0, timing(), &settings());
 
-    assert!((sun.light[0] - 0.850_390_4).abs() < 1e-5, "{:?}", sun.light);
-    assert!((sun.light[1] - 0.372_045_8).abs() < 1e-5, "{:?}", sun.light);
-    assert!((sun.light[2] - 0.372_045_8).abs() < 1e-5, "{:?}", sun.light);
+    assert!((sun.light.x - 0.850_390_4).abs() < 1e-5, "{:?}", sun.light);
+    assert!((sun.light.y - 0.372_045_8).abs() < 1e-5, "{:?}", sun.light);
+    assert!((sun.light.z - 0.372_045_8).abs() < 1e-5, "{:?}", sun.light);
     assert!(
-        (sun.billboard[0] - 228.571_43).abs() < 1e-3,
+        (sun.billboard.x - 228.571_43).abs() < 1e-3,
         "{:?}",
         sun.billboard
     );
     assert!(
-        (sun.billboard[2] - 571.428_6).abs() < 1e-3,
+        (sun.billboard.z - 571.428_6).abs() < 1e-3,
         "{:?}",
         sun.billboard
     );
@@ -58,7 +58,10 @@ fn sun_alpha_fades_around_the_climate_midpoints() {
 #[test]
 fn default_glare_texture_only_uses_the_non_hdr_replacement_without_hdr() {
     let climate = Climate {
-        sun_textures: [None, Some(SUN_GLARE_TEXTURE.to_string())],
+        sun_textures: openfnv_data::SunTextures {
+            disc: None,
+            glare: Some(SUN_GLARE_TEXTURE.to_string()),
+        },
         ..Climate::default()
     };
     let path = glare_texture(&climate).expect("glare path");

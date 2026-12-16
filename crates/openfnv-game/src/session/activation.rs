@@ -1,6 +1,6 @@
 //! The reference under the crosshair and load-door activation.
 
-use openfnv_core::FormId;
+use openfnv_core::{Direction, FormId, GameUnits, Offset, Position};
 use openfnv_data::RecordKind;
 use openfnv_world::ReferenceHandle;
 
@@ -36,10 +36,10 @@ struct FuzzySearch<'a> {
     session: &'a Session,
 
     /// Eye position at the start of the view ray.
-    origin: [f32; 3],
+    origin: Position,
 
     /// Unit view direction.
-    direction: [f32; 3],
+    direction: Direction,
 
     /// Best visible candidate so far.
     best: Option<FuzzyCandidate>,
@@ -50,7 +50,7 @@ struct FuzzySearch<'a> {
 
 impl FuzzySearch<'_> {
     /// Tests one sweep hit and updates the best candidate when it wins.
-    fn consider(&mut self, reference: ReferenceHandle, owner: FormId, point: [f32; 3]) {
+    fn consider(&mut self, reference: ReferenceHandle, owner: FormId, point: Position) {
         let offset = line_offset(self.origin, self.direction, point);
 
         if self
@@ -139,20 +139,20 @@ impl Session {
     }
 
     /// Returns the eye position and unit view direction.
-    fn view_ray(&self) -> Option<([f32; 3], [f32; 3])> {
+    fn view_ray(&self) -> Option<(Position, Direction)> {
         let position = self.physics.character_position(&self.character)?;
-        let origin = [
-            position[0],
-            position[1],
-            position[2] + self.character.eye_height(),
-        ];
+        let origin = Position::new(
+            position.x,
+            position.y,
+            position.z + self.character.eye_height(),
+        );
         let (yaw_sine, yaw_cosine) = self.rotation.yaw.sin_cos();
         let (pitch_sine, pitch_cosine) = self.rotation.pitch.sin_cos();
-        let direction = [
+        let direction = Direction::new(
             -yaw_sine * pitch_cosine,
             yaw_cosine * pitch_cosine,
             pitch_sine,
-        ];
+        );
 
         Some((origin, direction))
     }
@@ -160,13 +160,13 @@ impl Session {
     /// Returns the first unobstructed reference on the view ray.
     fn exact_pick(
         &self,
-        origin: [f32; 3],
-        direction: [f32; 3],
+        origin: Position,
+        direction: Direction,
         length: f32,
     ) -> Option<(ReferenceHandle, f32)> {
-        let hit = self
-            .physics
-            .ray_hit(origin, direction, length, &self.character)?;
+        let hit =
+            self.physics
+                .ray_hit(origin, direction, GameUnits::new(length), &self.character)?;
         let owner = hit.owner?;
         let reference = self.reference_for_form(owner)?;
 
@@ -180,14 +180,18 @@ impl Session {
     /// line and the nearest one wins.
     fn fuzzy_pick(
         &self,
-        origin: [f32; 3],
-        direction: [f32; 3],
+        origin: Position,
+        direction: Direction,
         length: f32,
         radius: f32,
     ) -> Option<(ReferenceHandle, f32)> {
-        let hits = self
-            .physics
-            .sphere_sweep(origin, direction, radius, length, &self.character);
+        let hits = self.physics.sphere_sweep(
+            origin,
+            direction,
+            GameUnits::new(radius),
+            GameUnits::new(length),
+            &self.character,
+        );
         let mut search = FuzzySearch {
             session: self,
             origin,
@@ -217,18 +221,21 @@ impl Session {
     }
 
     /// Returns whether a fuzzy candidate's touching point is unobstructed.
-    fn fuzzy_point_visible(&self, origin: [f32; 3], point: [f32; 3], owner: FormId) -> bool {
-        let delta = subtract(point, origin);
+    fn fuzzy_point_visible(&self, origin: Position, point: Position, owner: FormId) -> bool {
+        let delta = origin.offset_to(point);
         let length = vector_length(delta);
 
         if length <= LINE_EPSILON {
             return true;
         }
 
-        let direction = scale(delta, 1.0 / length);
-        let hit = self
-            .physics
-            .ray_hit(origin, direction, length + LINE_EPSILON, &self.character);
+        let direction = Direction::new(delta.x / length, delta.y / length, delta.z / length);
+        let hit = self.physics.ray_hit(
+            origin,
+            direction,
+            GameUnits::new(length + LINE_EPSILON),
+            &self.character,
+        );
 
         match hit {
             None => true,
@@ -297,36 +304,30 @@ impl Session {
 }
 
 /// Returns the perpendicular distance from a point to a ray line.
-fn line_offset(origin: [f32; 3], direction: [f32; 3], point: [f32; 3]) -> f32 {
-    let delta = subtract(point, origin);
+fn line_offset(origin: Position, direction: Direction, point: Position) -> f32 {
+    let delta = origin.offset_to(point);
     let along = dot(delta, direction);
-    let nearest = scale(direction, along);
-    let perpendicular = subtract(delta, nearest);
+    let nearest = Offset::new(
+        direction.x * along,
+        direction.y * along,
+        direction.z * along,
+    );
+    let perpendicular = delta.offset_by(nearest.scaled(-1.0));
 
     vector_length(perpendicular)
 }
 
 /// Returns the distance between two game-space points.
-fn distance(left: [f32; 3], right: [f32; 3]) -> f32 {
-    vector_length(subtract(left, right))
+fn distance(left: Position, right: Position) -> f32 {
+    vector_length(left.offset_to(right))
 }
 
-/// Subtracts two game-space vectors.
-fn subtract(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
+/// Returns the dot product of a displacement and a direction.
+fn dot(left: Offset, right: Direction) -> f32 {
+    left.x * right.x + left.y * right.y + left.z * right.z
 }
 
-/// Scales a game-space vector.
-fn scale(vector: [f32; 3], factor: f32) -> [f32; 3] {
-    [vector[0] * factor, vector[1] * factor, vector[2] * factor]
-}
-
-/// Returns the dot product of two game-space vectors.
-fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
-    left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
-}
-
-/// Returns the length of a game-space vector.
-fn vector_length(vector: [f32; 3]) -> f32 {
-    dot(vector, vector).sqrt()
+/// Returns the length of a game-space displacement.
+fn vector_length(vector: Offset) -> f32 {
+    (vector.x * vector.x + vector.y * vector.y + vector.z * vector.z).sqrt()
 }

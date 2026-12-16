@@ -1,6 +1,7 @@
 //! Cell entry placement matching the engine's centre-on-cell search.
 
-use openfnv_data::{CELL_SIZE, CellGrid, Rotation, Transform, Vector3};
+use openfnv_core::GameUnits;
+use openfnv_data::{CELL_SIZE, CellGrid, Position, Rotation, Transform};
 
 use crate::cell::{Cell, CellHandle, Spawn};
 use crate::form::FormHandle;
@@ -43,13 +44,13 @@ struct Placement {
     plain: Option<Transform>,
 
     /// First usable door teleport destination.
-    teleport: Option<Vector3>,
+    teleport: Option<Position>,
 
     /// First usable static reference position.
-    static_reference: Option<Vector3>,
+    static_reference: Option<Position>,
 
     /// Last usable reference position.
-    any: Option<Vector3>,
+    any: Option<Position>,
 }
 
 impl World {
@@ -65,7 +66,7 @@ impl World {
         let cell = self.cells.get(cell)?;
         let grid = cell.grid();
         let half = CELL_SIZE / 2.0;
-        let center = Vector3::new(
+        let center = Position::new(
             grid.map_or(half, |value| value.x as f32 * CELL_SIZE + half),
             grid.map_or(half, |value| value.y as f32 * CELL_SIZE + half),
             0.0,
@@ -213,7 +214,7 @@ impl World {
         let local_x = transform.position.x - grid.x as f32 * CELL_SIZE;
         let local_y = transform.position.y - grid.y as f32 * CELL_SIZE;
 
-        if let Some(land) = heights.sample(local_x, local_y) {
+        if let Some(land) = heights.sample(GameUnits::new(local_x), GameUnits::new(local_y)) {
             let water = self.cell_water_height_of(cell);
             let floor = water.map_or(land, |value| land.max(value));
 
@@ -225,7 +226,7 @@ impl World {
 }
 
 /// Returns whether a point lies inside the cell, with interiors accepting any.
-fn position_fits(grid: Option<CellGrid>, point: Vector3) -> bool {
+fn position_fits(grid: Option<CellGrid>, point: Position) -> bool {
     let Some(grid) = grid else {
         return true;
     };

@@ -1,5 +1,6 @@
 //! Swept capsule movement and wall sliding for the character controller.
 
+use openfnv_core::{PlanarDirection, Position, Seconds};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
@@ -55,14 +56,14 @@ fn update_vertical_velocity(character: &mut Character, jump: bool, dt: f32) {
 /// Builds the desired capsule translation for one fixed step.
 fn desired_translation(
     character: &Character,
-    direction: [f32; 2],
+    direction: PlanarDirection,
     speed_scale: f32,
     dt: f32,
 ) -> Vector {
     let speed = character.config.move_speed * speed_scale;
-    let length = (direction[0] * direction[0] + direction[1] * direction[1]).sqrt();
+    let length = (direction.x * direction.x + direction.y * direction.y).sqrt();
     let (wish_x, wish_y) = if length > f32::EPSILON {
-        (direction[0] / length * speed, direction[1] / length * speed)
+        (direction.x / length * speed, direction.y / length * speed)
     } else {
         (0.0, 0.0)
     };
@@ -352,11 +353,12 @@ impl PhysicsWorld {
     pub fn move_character(
         &mut self,
         character: &mut Character,
-        direction: [f32; 2],
+        direction: PlanarDirection,
         jump: bool,
         speed_scale: f32,
-        dt: f32,
+        dt: Seconds,
     ) -> CharacterState {
+        let dt = dt.value();
         let was_grounded = character.grounded;
 
         update_vertical_velocity(character, jump, dt);
@@ -364,7 +366,7 @@ impl PhysicsWorld {
         let desired = desired_translation(character, direction, speed_scale, dt);
         let Some(position) = self.bodies.get(character.body).map(RigidBody::translation) else {
             return CharacterState {
-                position: from_rapier_point(Vec3::ZERO),
+                position: Position::ZERO,
                 grounded: false,
                 vertical_velocity: character.vertical_velocity,
             };
@@ -382,8 +384,9 @@ impl PhysicsWorld {
             character.vertical_velocity = 0.0;
         }
 
+        let position = from_rapier_point(position);
         CharacterState {
-            position: from_rapier_point(position),
+            position: Position::new(position[0], position[1], position[2]),
             grounded: character.grounded,
             vertical_velocity: character.vertical_velocity,
         }

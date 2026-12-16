@@ -1,5 +1,6 @@
 //! Persistent weather state selection and transition tests.
 
+use openfnv_core::{GameTime, Position};
 use openfnv_data::{Climate, ClimateWeather, Named, RecordKind, Weather, Worldspace};
 
 use crate::{CellHandle, FormHandle, SkyMode, WeatherFrame, WeatherState, World};
@@ -12,10 +13,8 @@ fn state_world() -> (World, FormHandle, FormHandle, FormHandle) {
     let climate = add(&mut world, 0x820, RecordKind::Climate);
     let clear = add(&mut world, 0x821, RecordKind::Weather);
     let storm = add(&mut world, 0x822, RecordKind::Weather);
-    let mut clear_data = [0u8; 15];
-    let mut storm_data = [0u8; 15];
-    clear_data[3] = 255;
-    storm_data[3] = 128;
+    let clear_data = openfnv_data::WeatherData::default().with_transition_spread(255);
+    let storm_data = openfnv_data::WeatherData::default().with_transition_spread(128);
 
     for (form, name, weather_data) in [(clear, "Clear", clear_data), (storm, "Storm", storm_data)] {
         world
@@ -90,7 +89,7 @@ fn region_cell(world: &mut World, space: FormHandle, raw: u32, region: u32) -> C
 }
 
 fn tick(state: &mut WeatherState, world: &World, climate: FormHandle, hour: f32) {
-    state.update(world, climate, None, None, None, hour);
+    state.update(world, climate, None, None, None, GameTime::from_hours(hour));
 }
 
 fn tick_region(
@@ -101,7 +100,14 @@ fn tick_region(
     x: f32,
     hour: f32,
 ) {
-    state.update(world, climate, None, Some(space), Some([x, 5.0]), hour);
+    state.update(
+        world,
+        climate,
+        None,
+        Some(space),
+        Some(Position::new(x, 5.0, 0.0)),
+        GameTime::from_hours(hour),
+    );
 }
 
 fn begin_region_cell(
@@ -111,8 +117,8 @@ fn begin_region_cell(
     space: FormHandle,
     hour: f32,
 ) {
-    state.enter_cell(world, cell, Some(space), [5.0, 5.0, 0.0]);
-    state.update_mode(world, SkyMode::Exterior, hour);
+    state.enter_cell(world, cell, Some(space), Position::new(5.0, 5.0, 0.0));
+    state.update_mode(world, SkyMode::Exterior, GameTime::from_hours(hour));
 }
 
 fn current_weather_name<'a>(world: &'a World, state: &WeatherState) -> Option<&'a str> {
@@ -146,7 +152,7 @@ fn weather_state_keeps_previous_weather_until_transition_finishes() {
         }
     );
 
-    state.set_weather(&world, storm, false, 11.0);
+    state.set_weather(&world, storm, false, GameTime::from_hours(11.0));
     tick(&mut state, &world, climate, 11.0);
     assert_weather(&state, storm, Some(clear));
     assert_eq!(state.frame().percent, 0.0);
@@ -169,7 +175,7 @@ fn weather_state_prefers_region_and_forced_weather() {
     assert_eq!(current_weather_name(&world, &state), Some("Region"));
 
     let forced = world.form(id(0x801)).expect("forced form");
-    state.force_weather(&world, forced, true, 10.5);
+    state.force_weather(&world, forced, true, GameTime::from_hours(10.5));
     tick_region(&mut state, &world, climate, space, 5.0, 10.5);
 
     assert_eq!(current_weather_name(&world, &state), Some("Climate"));
@@ -200,8 +206,8 @@ fn weather_state_uses_the_cells_region_list() {
         climate,
         Some(cell),
         Some(space),
-        Some([20.0, 5.0]),
-        10.1,
+        Some(Position::new(20.0, 5.0, 0.0)),
+        GameTime::from_hours(10.1),
     );
     assert_eq!(current_weather_name(&world, &state), Some("Region"));
     assert_eq!(state.region(), Some(listed));
@@ -217,12 +223,12 @@ fn forcing_clears_the_region_until_the_next_cell_entry() {
     begin_region_cell(&mut state, &world, cell, space, 10.0);
     assert_eq!(current_weather_name(&world, &state), Some("Region"));
 
-    state.force_weather(&world, clear, true, 10.5);
+    state.force_weather(&world, clear, true, GameTime::from_hours(10.5));
     assert_eq!(current_weather_name(&world, &state), Some("Climate"));
     assert_eq!(state.region(), None);
     assert!(state.release_override());
     assert!(!state.release_override());
-    state.update_mode(&world, SkyMode::Exterior, 10.6);
+    state.update_mode(&world, SkyMode::Exterior, GameTime::from_hours(10.6));
     assert_eq!(current_weather_name(&world, &state), Some("Climate"));
 
     begin_region_cell(&mut state, &world, cell, space, 10.7);
@@ -237,12 +243,17 @@ fn setting_weather_mid_fade_accelerates_the_transition() {
     let duration = 0.01 + 128.0 / 255.0 * 0.24;
 
     tick(&mut state, &world, climate, 10.0);
-    state.set_weather(&world, storm, false, 10.0);
+    state.set_weather(&world, storm, false, GameTime::from_hours(10.0));
     tick(&mut state, &world, climate, 10.0);
     tick(&mut state, &world, climate, 10.0 + duration * 0.5);
     assert!((state.frame().percent - 0.5).abs() < 1e-4);
 
-    state.set_weather(&world, clear, false, 10.0 + duration * 0.5);
+    state.set_weather(
+        &world,
+        clear,
+        false,
+        GameTime::from_hours(10.0 + duration * 0.5),
+    );
     tick(&mut state, &world, climate, 10.0 + duration * 0.55);
     assert_weather(&state, storm, Some(clear));
     assert!((state.frame().percent - 0.75).abs() < 1e-4);
@@ -270,17 +281,17 @@ fn entering_a_new_climate_resets_weather_and_override() {
     let cell_b = region_cell(&mut world, space_b, 0x901, 0);
     let mut state = WeatherState::with_seed(1);
 
-    state.enter_cell(&world, cell_a, Some(space_a), [0.0; 3]);
-    state.update_mode(&world, SkyMode::Exterior, 10.0);
+    state.enter_cell(&world, cell_a, Some(space_a), Position::ZERO);
+    state.update_mode(&world, SkyMode::Exterior, GameTime::from_hours(10.0));
     assert_eq!(current_weather_name(&world, &state), Some("Clear"));
-    state.force_weather(&world, storm, true, 10.5);
+    state.force_weather(&world, storm, true, GameTime::from_hours(10.5));
     assert_eq!(state.override_weather(), Some(storm));
 
-    state.enter_cell(&world, cell_b, Some(space_b), [0.0; 3]);
+    state.enter_cell(&world, cell_b, Some(space_b), Position::ZERO);
     assert_eq!(state.climate(), Some(climate_b));
     assert_eq!(state.frame().current, None);
     assert_eq!(state.override_weather(), None);
-    state.update_mode(&world, SkyMode::Exterior, 10.6);
+    state.update_mode(&world, SkyMode::Exterior, GameTime::from_hours(10.6));
     assert_weather(&state, storm, None);
     assert_eq!(state.frame().percent, 1.0);
 }
@@ -310,10 +321,10 @@ fn interior_sky_uses_xccm_and_ignores_region_weather() {
     begin_region_cell(&mut state, &world, cell, space, 10.0);
     assert_eq!(state.region(), Some(region));
 
-    state.enter_cell(&world, cell, None, [5.0, 5.0, 0.0]);
+    state.enter_cell(&world, cell, None, Position::new(5.0, 5.0, 0.0));
     assert_eq!(state.climate(), Some(interior_climate));
     assert_eq!(state.region(), Some(region));
-    state.update_mode(&world, SkyMode::InteriorSky, 10.0);
+    state.update_mode(&world, SkyMode::InteriorSky, GameTime::from_hours(10.0));
     assert_eq!(current_weather_name(&world, &state), Some("Interior"));
 }
 
@@ -321,10 +332,9 @@ fn interior_sky_uses_xccm_and_ignores_region_weather() {
 fn precipitation_checks_current_and_previous_thresholds() {
     let (mut world, space, climate) = region_weather_world();
     let rainy = named_weather(&mut world, 0x840, "Rainy");
-    let mut data = [0u8; 15];
-    data[11] = 0x04;
-    data[6] = 128;
-    data[7] = 128;
+    let data = openfnv_data::WeatherData::default()
+        .with_flags(0x04)
+        .with_precipitation_thresholds(128, 128);
     world
         .set_weather(
             rainy,
@@ -338,11 +348,11 @@ fn precipitation_checks_current_and_previous_thresholds() {
     let dry = world.form(id(0x801)).expect("climate weather form");
     let mut state = WeatherState::with_seed(1);
     tick_region(&mut state, &world, climate, space, 20.0, 10.0);
-    state.force_weather(&world, rainy, false, 10.0);
+    state.force_weather(&world, rainy, false, GameTime::from_hours(10.0));
     assert!(state.precipitation(&world, 0x04));
     assert!(!state.precipitation(&world, 0x08));
 
-    state.set_weather(&world, dry, false, 10.0);
+    state.set_weather(&world, dry, false, GameTime::from_hours(10.0));
     tick_region(&mut state, &world, climate, space, 20.0, 10.0);
     assert!(state.precipitation(&world, 0x04));
 

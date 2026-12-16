@@ -15,7 +15,7 @@ use openfnv_game::Session;
 use openfnv_world::World;
 
 use crate::DataDirectory;
-use crate::debug::{DebugUi, format_clock, readout};
+use crate::debug::{DebugUi, readout};
 use crate::screenshot::screenshot_path;
 use crate::ui::toast::{ToastLifetime, Toasts};
 use crate::{InGameSettings, OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
@@ -343,10 +343,22 @@ fn toasts_spawn_and_expire() {
 
 #[test]
 fn formats_the_overlay_clock_as_hours_and_minutes() {
-    assert_eq!(format_clock(10.0), "10:00");
-    assert_eq!(format_clock(18.5), "18:30");
-    assert_eq!(format_clock(24.0), "00:00");
-    assert_eq!(format_clock(23.999), "23:59");
+    assert_eq!(
+        openfnv_core::GameTime::from_hours(10.0).to_string(),
+        "10:00"
+    );
+    assert_eq!(
+        openfnv_core::GameTime::from_hours(18.5).to_string(),
+        "18:30"
+    );
+    assert_eq!(
+        openfnv_core::GameTime::from_hours(24.0).to_string(),
+        "00:00"
+    );
+    assert_eq!(
+        openfnv_core::GameTime::from_hours(23.999).to_string(),
+        "23:59"
+    );
 }
 
 #[test]

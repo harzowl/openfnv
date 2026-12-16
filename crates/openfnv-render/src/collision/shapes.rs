@@ -1,9 +1,8 @@
 //! Local collision shapes and their model cache.
 
 use openfnv_assets::AssetSource;
+use openfnv_core::{Extents, Offset, Position, TransformMatrix, TransformRow, Triangle};
 use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
-
-use crate::transform::multiply;
 
 /// Game units per Havok unit for collision dimensions and local offsets.
 const HAVOK_SCALE: f32 = 7.0;
@@ -13,22 +12,22 @@ pub(crate) enum LocalShape {
     /// A hull that Rapier builds as a convex shape.
     Hull {
         /// Points of the hull in NIF space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
     },
 
     /// A mesh that Rapier builds as a triangle mesh.
     Mesh {
         /// Points of the mesh in NIF space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
 
         /// Triangle indices into `vertices`.
-        indices: Vec<[u32; 3]>,
+        indices: Vec<Triangle>,
     },
 
     /// An analytic sphere in NIF space.
     Sphere {
         /// Sphere centre in NIF space.
-        center: [f32; 3],
+        center: Position,
 
         /// Sphere radius in game units after Havok scaling.
         radius: f32,
@@ -37,10 +36,10 @@ pub(crate) enum LocalShape {
     /// An analytic capsule segment in NIF space.
     Capsule {
         /// First segment endpoint in NIF space.
-        first: [f32; 3],
+        first: Position,
 
         /// Second segment endpoint in NIF space.
-        second: [f32; 3],
+        second: Position,
 
         /// Capsule radius in game units after Havok scaling.
         radius: f32,
@@ -48,13 +47,13 @@ pub(crate) enum LocalShape {
 }
 
 /// Local body transform and shape, cached per model.
-pub(crate) type LocalColliders = Vec<([[f32; 4]; 4], LocalShape)>;
+pub(crate) type LocalColliders = Vec<(TransformMatrix, LocalShape)>;
 
 /// Applies a matrix to every vertex, returning a new list.
-pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) -> Vec<[f32; 3]> {
+pub(crate) fn transform_vertices(vertices: &[Position], matrix: &TransformMatrix) -> Vec<Position> {
     vertices
         .iter()
-        .map(|vertex| apply(matrix, *vertex))
+        .map(|vertex| matrix.transform_point(*vertex))
         .collect()
 }
 
@@ -85,7 +84,7 @@ pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalC
                         vertices: scale(box_hull(half_extents)),
                     },
                     CollisionShape::Sphere { radius } => LocalShape::Sphere {
-                        center: [0.0; 3],
+                        center: Position::ZERO,
                         radius: radius * HAVOK_SCALE,
                     },
                     CollisionShape::Capsule {
@@ -100,7 +99,7 @@ pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalC
                 };
 
                 let transform = match body.offset {
-                    Some(offset) => multiply(&body.transform, &body_offset_matrix(offset)),
+                    Some(offset) => body.transform.multiply(&body_offset_matrix(offset)),
                     None => body.transform,
                 };
 
@@ -111,22 +110,21 @@ pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalC
 }
 
 /// Scales one Havok-space point to game units.
-fn scale_vertex(vertex: [f32; 3]) -> [f32; 3] {
-    [
-        vertex[0] * HAVOK_SCALE,
-        vertex[1] * HAVOK_SCALE,
-        vertex[2] * HAVOK_SCALE,
-    ]
+fn scale_vertex(vertex: Position) -> Position {
+    vertex.scaled(HAVOK_SCALE)
 }
 
 /// Scales Havok vertices to game units.
-fn scale(vertices: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
+fn scale(vertices: Vec<Position>) -> Vec<Position> {
     vertices.into_iter().map(scale_vertex).collect()
 }
 
 /// Builds a body-local matrix from a quaternion and a translation in Havok units.
-fn body_offset_matrix(offset: BodyOffset) -> [[f32; 4]; 4] {
-    let [x, y, z, w] = offset.rotation;
+fn body_offset_matrix(offset: BodyOffset) -> TransformMatrix {
+    let x = offset.rotation.x;
+    let y = offset.rotation.y;
+    let z = offset.rotation.z;
+    let w = offset.rotation.w;
     let xx = x * x;
     let yy = y * y;
     let zz = z * z;
@@ -136,53 +134,48 @@ fn body_offset_matrix(offset: BodyOffset) -> [[f32; 4]; 4] {
     let wx = w * x;
     let wy = w * y;
     let wz = w * z;
+    let translation: Offset = offset.translation.scaled(HAVOK_SCALE);
 
-    [
-        [
+    TransformMatrix::new(
+        TransformRow::new(
             1.0 - 2.0 * (yy + zz),
             2.0 * (xy - wz),
             2.0 * (xz + wy),
-            offset.translation[0] * HAVOK_SCALE,
-        ],
-        [
+            translation.x,
+        ),
+        TransformRow::new(
             2.0 * (xy + wz),
             1.0 - 2.0 * (xx + zz),
             2.0 * (yz - wx),
-            offset.translation[1] * HAVOK_SCALE,
-        ],
-        [
+            translation.y,
+        ),
+        TransformRow::new(
             2.0 * (xz - wy),
             2.0 * (yz + wx),
             1.0 - 2.0 * (xx + yy),
-            offset.translation[2] * HAVOK_SCALE,
-        ],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+            translation.z,
+        ),
+        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    )
 }
 
 /// Builds the eight corners of a box.
-fn box_hull(half_extents: [f32; 3]) -> Vec<[f32; 3]> {
-    let [x, y, z] = half_extents;
+fn box_hull(half_extents: Extents) -> Vec<Position> {
     let mut vertices = Vec::with_capacity(8);
 
     for sx in [-1.0, 1.0] {
         for sy in [-1.0, 1.0] {
             for sz in [-1.0, 1.0] {
-                vertices.push([x * sx, y * sy, z * sz]);
+                vertices.push(Position::new(
+                    half_extents.x * sx,
+                    half_extents.y * sy,
+                    half_extents.z * sz,
+                ));
             }
         }
     }
 
     vertices
-}
-
-/// Applies a column-vector matrix to a point.
-pub(crate) fn apply(matrix: &[[f32; 4]; 4], point: [f32; 3]) -> [f32; 3] {
-    [
-        matrix[0][0] * point[0] + matrix[0][1] * point[1] + matrix[0][2] * point[2] + matrix[0][3],
-        matrix[1][0] * point[0] + matrix[1][1] * point[1] + matrix[1][2] * point[2] + matrix[1][3],
-        matrix[2][0] * point[0] + matrix[2][1] * point[1] + matrix[2][2] * point[2] + matrix[2][3],
-    ]
 }
 
 #[cfg(test)]

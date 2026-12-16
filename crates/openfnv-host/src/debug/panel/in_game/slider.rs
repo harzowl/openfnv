@@ -284,7 +284,7 @@ pub(crate) fn fraction_from_value(value: f32, min: f32, max: f32) -> f32 {
 /// Formats a slider value as a number or `hh:mm` clock time.
 fn format_value(value: f32, step: f32, format: UiFormat) -> String {
     if format == UiFormat::Clock {
-        return crate::debug::format_clock(value);
+        return openfnv_core::GameTime::from_hours(value).to_string();
     }
 
     let decimals = if step >= 1.0 {

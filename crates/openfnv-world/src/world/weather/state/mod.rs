@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use openfnv_core::{GameTime, Seconds};
 use openfnv_data::Climate;
 
 use crate::cell::CellHandle;
@@ -178,8 +179,10 @@ impl WeatherState {
         world: &World,
         weather: FormHandle,
         override_mode: bool,
-        hour: f32,
+        hour: GameTime,
     ) {
+        let hour = hour.hours();
+
         if world.weather_data(weather).is_none() {
             return;
         }
@@ -202,7 +205,13 @@ impl WeatherState {
     }
 
     /// Forces one weather immediately; alias for [`Self::force_weather`].
-    pub fn force(&mut self, world: &World, weather: FormHandle, override_mode: bool, hour: f32) {
+    pub fn force(
+        &mut self,
+        world: &World,
+        weather: FormHandle,
+        override_mode: bool,
+        hour: GameTime,
+    ) {
         self.force_weather(world, weather, override_mode, hour);
     }
 
@@ -216,7 +225,7 @@ impl WeatherState {
         world: &World,
         target: FormHandle,
         override_others: bool,
-        hour: f32,
+        hour: GameTime,
     ) {
         if world.weather_data(target).is_none() {
             return;
@@ -241,7 +250,7 @@ impl WeatherState {
     }
 
     /// Sets the next target weather; alias for [`Self::set_weather`].
-    pub fn set(&mut self, world: &World, weather: FormHandle, override_mode: bool, hour: f32) {
+    pub fn set(&mut self, world: &World, weather: FormHandle, override_mode: bool, hour: GameTime) {
         self.set_weather(world, weather, override_mode, hour);
     }
 
@@ -261,7 +270,10 @@ impl WeatherState {
     }
 
     /// Fades the lightning flash over `duration` real seconds.
-    pub fn decay_flash(&mut self, seconds: f32, duration: f32) {
+    pub fn decay_flash(&mut self, seconds: Seconds, duration: Seconds) {
+        let seconds = seconds.value();
+        let duration = duration.value();
+
         if self.flash <= 0.0 {
             return;
         }
@@ -274,7 +286,8 @@ impl WeatherState {
     }
 
     /// Advances weather selection for the displayed sky mode and hour.
-    pub fn update_mode(&mut self, world: &World, mode: SkyMode, hour: f32) {
+    pub fn update_mode(&mut self, world: &World, mode: SkyMode, hour: GameTime) {
+        let hour = hour.hours();
         let climate_form = self
             .climate
             .or_else(|| world.form(openfnv_core::FormId::from_raw(DEFAULT_CLIMATE_ID)));

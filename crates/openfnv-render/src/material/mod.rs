@@ -2,6 +2,7 @@
 
 pub(crate) mod world;
 
+use openfnv_core::ByteRgba;
 use openfnv_formats_nif::Material;
 
 use crate::state::{
@@ -30,7 +31,7 @@ pub struct RenderMaterial {
     /// `0x80` is set. Untextured non-lighting materials use the renderer's
     /// default white texture.
     // TODO(#134): confirm the built-in fallback maps against the oracle.
-    pub missing_texture_color: [u8; 4],
+    pub missing_texture_color: ByteRgba,
 }
 
 impl RenderMaterial {
@@ -72,18 +73,19 @@ impl RenderMaterial {
             Some(stencil) if stencil.draw_mode() == 3 => CullMode::None,
             _ => CullMode::Back,
         };
-        let shader_flags2 = material
+        let second_shader_flags = material
             .no_lighting
             .as_ref()
-            .map(|property| property.shader_flags2)
+            .map(|property| property.second_shader_flags)
             .or_else(|| {
                 material
                     .shader
                     .as_ref()
-                    .map(|property| property.shader_flags2)
+                    .map(|property| property.second_shader_flags)
             })
             .unwrap_or(0);
-        let no_transparency_multisampling = shader_flags2 & NO_TRANSPARENCY_MULTISAMPLING != 0;
+        let no_transparency_multisampling =
+            second_shader_flags & NO_TRANSPARENCY_MULTISAMPLING != 0;
         let textures = material
             .textures
             .as_ref()
@@ -91,9 +93,11 @@ impl RenderMaterial {
             .unwrap_or_default();
 
         let missing_texture_color = match &material.shader {
-            Some(shader) if shader.shader_flags & 0x80 != 0 => [0x80, 0x80, 0xff, 0x40],
-            Some(_) => [0x80, 0x80, 0xff, 0xff],
-            None => [0xff, 0xff, 0xff, 0xff],
+            Some(shader) if shader.shader_flags & 0x80 != 0 => {
+                ByteRgba::new(0x80, 0x80, 0xff, 0x40)
+            }
+            Some(_) => ByteRgba::new(0x80, 0x80, 0xff, 0xff),
+            None => ByteRgba::new(0xff, 0xff, 0xff, 0xff),
         };
 
         Self {

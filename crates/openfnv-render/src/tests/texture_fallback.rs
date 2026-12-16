@@ -15,7 +15,10 @@ fn missing_texture_fallback_uses_the_engine_default_maps() {
         ..Material::default()
     });
 
-    assert_eq!(lit.missing_texture_color, [0x80, 0x80, 0xff, 0xff]);
+    assert_eq!(
+        lit.missing_texture_color,
+        openfnv_core::ByteRgba::new(0x80, 0x80, 0xff, 0xff)
+    );
     assert!(lit.has_texture_path());
 
     let mut gloss_shader = lit_shader;
@@ -29,11 +32,17 @@ fn missing_texture_fallback_uses_the_engine_default_maps() {
         ..Material::default()
     });
 
-    assert_eq!(gloss.missing_texture_color, [0x80, 0x80, 0xff, 0x40]);
+    assert_eq!(
+        gloss.missing_texture_color,
+        openfnv_core::ByteRgba::new(0x80, 0x80, 0xff, 0x40)
+    );
 
     let untextured = RenderMaterial::from_nif(&Material::default());
 
-    assert_eq!(untextured.missing_texture_color, [0xff, 0xff, 0xff, 0xff]);
+    assert_eq!(
+        untextured.missing_texture_color,
+        openfnv_core::ByteRgba::new(0xff, 0xff, 0xff, 0xff)
+    );
     assert!(!untextured.has_texture_path());
 
     let scene = crate::SceneMesh {

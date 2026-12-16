@@ -1,5 +1,6 @@
 //! Session bridge that drives compiled quest scripts and lists active activators.
 
+use openfnv_core::{Position, Seconds};
 use openfnv_obscript::{ScriptView, WeatherAction};
 
 use crate::ActiveActivator;
@@ -9,15 +10,15 @@ use super::access::player_rotation;
 
 impl Session {
     /// Runs the due quest scripts for one host frame.
-    pub(super) fn update_scripts(&mut self, delta: f32) {
+    pub(super) fn update_scripts(&mut self, delta: Seconds) {
         let Some(position) = self.physics.character_position(&self.character) else {
             return;
         };
-        let feet = [
-            position[0],
-            position[1],
-            position[2] - self.character.center_height(),
-        ];
+        let feet = Position::new(
+            position.x,
+            position.y,
+            position.z - self.character.center_height(),
+        );
         let rotation = player_rotation(self.rotation);
         let interior = self.worldspace.is_none();
         let raining = self.weather.is_raining(&self.world);
@@ -65,7 +66,7 @@ impl Session {
     }
 
     /// Updates the default quest script delay from settings.
-    pub fn set_quest_script_delay(&mut self, seconds: f32) {
+    pub fn set_quest_script_delay(&mut self, seconds: Seconds) {
         self.script.set_default_delay(seconds);
     }
 

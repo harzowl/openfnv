@@ -3,6 +3,7 @@
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec2;
+use openfnv_core::Radians;
 use openfnv_data::Rotation;
 use openfnv_game::{Input, MOUSE_SENSITIVITY};
 
@@ -33,9 +34,9 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
 #[must_use]
 pub fn look_rotation(delta: Vec2) -> Rotation {
     Rotation::new(
-        -delta.y * MOUSE_SENSITIVITY,
-        0.0,
-        -delta.x * MOUSE_SENSITIVITY,
+        Radians::new(-delta.y * MOUSE_SENSITIVITY),
+        Radians::new(0.0),
+        Radians::new(-delta.x * MOUSE_SENSITIVITY),
     )
 }
 

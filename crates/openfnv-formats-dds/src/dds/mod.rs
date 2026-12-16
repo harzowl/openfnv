@@ -20,21 +20,6 @@ const MAGIC: [u8; 4] = *b"DDS ";
 /// Pixel-format block size word; DDS mandates 32 bytes.
 const PIXEL_FORMAT_SIZE: u32 = 32;
 
-/// BC1 code; eight bytes per 4x4 block.
-const FOURCC_DXT1: u32 = u32::from_le_bytes(*b"DXT1");
-
-/// BC2 code; sixteen bytes per 4x4 block.
-const FOURCC_DXT3: u32 = u32::from_le_bytes(*b"DXT3");
-
-/// BC3 code; sixteen bytes per 4x4 block.
-const FOURCC_DXT5: u32 = u32::from_le_bytes(*b"DXT5");
-
-/// BC4 code; single-channel, eight bytes per 4x4 block.
-const FOURCC_ATI1: u32 = u32::from_le_bytes(*b"ATI1");
-
-/// BC5 code; two-channel, sixteen bytes per 4x4 block.
-const FOURCC_ATI2: u32 = u32::from_le_bytes(*b"ATI2");
-
 /// One mip level's byte range inside the payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MipLevel {
@@ -223,13 +208,14 @@ impl Header {
         }
 
         let four_cc = u32_at(bytes, 84);
-        let format = match four_cc {
-            FOURCC_DXT1 => PixelFormat::Dxt1,
-            FOURCC_DXT3 => PixelFormat::Dxt3,
-            FOURCC_DXT5 => PixelFormat::Dxt5,
-            FOURCC_ATI1 => PixelFormat::Ati1,
-            FOURCC_ATI2 => PixelFormat::Ati2,
-            0 => {
+        let four_cc_bytes = four_cc.to_le_bytes();
+        let format = match &four_cc_bytes {
+            b"DXT1" => PixelFormat::Dxt1,
+            b"DXT3" => PixelFormat::Dxt3,
+            b"DXT5" => PixelFormat::Dxt5,
+            b"ATI1" => PixelFormat::Ati1,
+            b"ATI2" => PixelFormat::Ati2,
+            b"\0\0\0\0" => {
                 let bits = u32_at(bytes, 88);
 
                 if bits == 0 || !bits.is_multiple_of(8) || bits > 64 {

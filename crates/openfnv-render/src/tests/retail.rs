@@ -1,8 +1,5 @@
 //! Retail scene extraction.
 
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-
 use openfnv_assets::AssetSource;
 use openfnv_formats_esm::PluginSet;
 use openfnv_loader::Loader;
@@ -11,12 +8,12 @@ use openfnv_world::World;
 use crate::WorldScene;
 
 /// Exterior cell radius from the default schema setting.
-fn default_radius() -> i32 {
+pub(super) fn default_radius() -> i32 {
     openfnv_settings::Settings::default().graphics.cell_radius()
 }
 
 /// The Goodsprings cell FormID.
-const GOODSPRINGS: u32 = 0x000d_aebb;
+pub(super) const GOODSPRINGS: u32 = 0x000d_aebb;
 
 /// Finds one placed reference by FormID.
 fn reference_for(world: &World, raw: u32) -> Option<&openfnv_world::Reference> {
@@ -31,7 +28,7 @@ fn reference_colliders(
     world: &World,
     assets: &AssetSource,
     raw: u32,
-) -> Option<(openfnv_data::Vector3, Vec<crate::StaticCollider>)> {
+) -> Option<(openfnv_data::Position, Vec<crate::StaticCollider>)> {
     let reference = reference_for(world, raw)?;
     let mut cache = crate::ColliderCache::default();
     let colliders = crate::collision::colliders_for_reference(world, reference, assets, &mut cache);
@@ -40,7 +37,11 @@ fn reference_colliders(
 }
 
 /// Returns the placed world-space meshes of one static or door reference.
-fn reference_meshes(world: &World, assets: &AssetSource, raw: u32) -> Option<Vec<Vec<[f32; 3]>>> {
+fn reference_meshes(
+    world: &World,
+    assets: &AssetSource,
+    raw: u32,
+) -> Option<Vec<Vec<openfnv_core::Position>>> {
     let reference = reference_for(world, raw)?;
     let model = world.static_data(reference.base())?.model.as_deref()?;
     let scene = crate::scene::world::load_scene(assets, model)?;
@@ -60,14 +61,14 @@ fn reference_meshes(world: &World, assets: &AssetSource, raw: u32) -> Option<Vec
 }
 
 /// Returns whether a vertex is within collider-test tolerance of another.
-fn nearby(left: [f32; 3], right: [f32; 3]) -> bool {
-    (left[0] - right[0]).abs() < 0.01
-        && (left[1] - right[1]).abs() < 0.01
-        && (left[2] - right[2]).abs() < 0.01
+fn nearby(left: openfnv_core::Position, right: openfnv_core::Position) -> bool {
+    (left.x - right.x).abs() < 0.01
+        && (left.y - right.y).abs() < 0.01
+        && (left.z - right.z).abs() < 0.01
 }
 
 /// Returns whether the scene contains every placed mesh of a reference.
-fn scene_contains(scene: &WorldScene, meshes: &[Vec<[f32; 3]>]) -> bool {
+fn scene_contains(scene: &WorldScene, meshes: &[Vec<openfnv_core::Position>]) -> bool {
     !meshes.is_empty()
         && meshes.iter().all(|vertices| {
             scene.meshes.iter().any(|mesh| {
@@ -82,7 +83,7 @@ fn scene_contains(scene: &WorldScene, meshes: &[Vec<[f32; 3]>]) -> bool {
 }
 
 /// Returns a collider's world-space vertices.
-fn collider_vertices(collider: &crate::StaticCollider) -> &[[f32; 3]] {
+fn collider_vertices(collider: &crate::StaticCollider) -> &[openfnv_core::Position] {
     match &collider.shape {
         crate::ColliderShape::Hull { vertices }
         | crate::ColliderShape::Trimesh { vertices, .. } => vertices,
@@ -168,18 +169,42 @@ fn resolves_prospector_saloon_interior_lighting() {
     let fog = look.fog.expect("interior fog");
     let light = look.sun_look.light;
 
-    assert_eq!(lighting.ambient.to_array(), [30, 41, 77, 0]);
-    assert_eq!(lighting.directional.to_array(), [26, 32, 49, 0]);
-    assert_eq!(lighting.fog.to_array(), [55, 55, 94, 0]);
+    assert_eq!(
+        (
+            lighting.ambient.red,
+            lighting.ambient.green,
+            lighting.ambient.blue,
+            lighting.ambient.alpha
+        ),
+        (30, 41, 77, 0)
+    );
+    assert_eq!(
+        (
+            lighting.directional.red,
+            lighting.directional.green,
+            lighting.directional.blue,
+            lighting.directional.alpha
+        ),
+        (26, 32, 49, 0)
+    );
+    assert_eq!(
+        (
+            lighting.fog.red,
+            lighting.fog.green,
+            lighting.fog.blue,
+            lighting.fog.alpha
+        ),
+        (55, 55, 94, 0)
+    );
     assert!(look.interior);
-    assert!(look.sky.ambient[2] > look.sky.ambient[1]);
+    assert!(look.sky.ambient.blue > look.sky.ambient.green);
     assert_eq!(fog.near, 64.0);
     assert_eq!(fog.far, 3750.0);
     assert_eq!(fog.power, 1.25);
-    assert!(fog.color[2] > fog.color[1]);
-    assert!((light[0] - 0.342).abs() < 0.01, "{light:?}");
-    assert!(light[1].abs() < 1e-5, "{light:?}");
-    assert!((light[2] - 0.939_692_6).abs() < 0.01, "{light:?}");
+    assert!(fog.color.blue > fog.color.green);
+    assert!((light.x - 0.342).abs() < 0.01, "{light:?}");
+    assert!(light.y.abs() < 1e-5, "{light:?}");
+    assert!((light.z - 0.939_692_6).abs() < 0.01, "{light:?}");
 }
 
 fn goodsprings_sun_look(hour: f32) -> Option<(crate::sky::SkyLook, AssetSource)> {
@@ -196,9 +221,9 @@ fn resolves_the_goodsprings_sun_direction() {
     };
     let sun = look.sun_look.light;
 
-    assert!((sun[0] - 0.850_390_4).abs() < 1e-4, "{sun:?}");
-    assert!((sun[1] - 0.372_045_8).abs() < 1e-4, "{sun:?}");
-    assert!((sun[2] - 0.372_045_8).abs() < 1e-4, "{sun:?}");
+    assert!((sun.x - 0.850_390_4).abs() < 1e-4, "{sun:?}");
+    assert!((sun.y - 0.372_045_8).abs() < 1e-4, "{sun:?}");
+    assert!((sun.z - 0.372_045_8).abs() < 1e-4, "{sun:?}");
 }
 
 #[test]
@@ -228,7 +253,7 @@ fn resolves_goodsprings_sun_billboards_and_textures() {
         "{}",
         sun.glare_alpha
     );
-    assert!(sun.billboard[2] > 0.0, "{:?}", sun.billboard);
+    assert!(sun.billboard.z > 0.0, "{:?}", sun.billboard);
 
     for path in [
         sun.base_texture.as_deref().expect("base path"),
@@ -319,9 +344,9 @@ fn builds_colliders_for_the_saloon_door() {
 
     let near = colliders.iter().any(|collider| {
         collider_vertices(collider).iter().any(|vertex| {
-            (vertex[0] - origin.x).powi(2)
-                + (vertex[1] - origin.y).powi(2)
-                + (vertex[2] - origin.z).powi(2)
+            (vertex.x - origin.x).powi(2)
+                + (vertex.y - origin.y).powi(2)
+                + (vertex.z - origin.z).powi(2)
                 < 200.0f32.powi(2)
         })
     });
@@ -425,33 +450,4 @@ fn builds_static_colliders_for_goodsprings() {
 
     assert!(around.len() > colliders.len(), "{}", around.len());
     assert!(around.len() > 400, "{}", around.len());
-}
-
-#[test]
-fn prepares_a_scene_off_thread() {
-    let Some((world, assets, _cell)) = goodsprings_world() else {
-        return;
-    };
-    let mut service = crate::scene::worker::SceneService::new(Arc::new(world), Arc::new(assets));
-    let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
-    service.request(cell, default_radius());
-
-    let deadline = Instant::now() + Duration::from_secs(30);
-
-    loop {
-        if let Some(response) = service.poll() {
-            let (response_cell, generation, scene) = response.into_parts();
-
-            assert_eq!(response_cell, cell);
-            assert_eq!(generation, service.generation());
-
-            let scene = scene.expect("prepared scene");
-            assert!(!scene.meshes.is_empty(), "no prepared meshes");
-
-            return;
-        }
-
-        assert!(Instant::now() < deadline, "scene worker timed out");
-        std::thread::sleep(Duration::from_millis(20));
-    }
 }

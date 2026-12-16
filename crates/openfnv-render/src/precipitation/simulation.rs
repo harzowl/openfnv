@@ -8,6 +8,7 @@
 use std::collections::VecDeque;
 
 use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
+use openfnv_core::{Acceleration, Direction, Extents, Position, Seconds, Velocity};
 use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationSystem, PrecipitationTransform, PrecipitationVolume,
 };
@@ -73,10 +74,10 @@ impl FrameHistory {
 #[derive(Clone, Copy)]
 struct Particle {
     /// Position in system space.
-    position: [f32; 3],
+    position: Position,
 
     /// Linear velocity in system space.
-    velocity: [f32; 3],
+    velocity: Velocity,
 
     /// Current age in seconds.
     age: f32,
@@ -100,13 +101,13 @@ pub(crate) struct StandardSimulation {
     volume_transform: PrecipitationTransform,
 
     /// Box width, height and depth.
-    box_size: [f32; 3],
+    box_size: Extents,
 
     /// Whether the emitter volume is a box.
     box_emitter: bool,
 
     /// Constant acceleration in system space.
-    gravity: [f32; 3],
+    gravity: Acceleration,
 
     /// Template local triangle indices for one particle.
     template_indices: Vec<u32>,
@@ -135,13 +136,14 @@ impl StandardSimulation {
         let template_len = geometry.indices.len() / count;
         let template_indices = geometry.indices.get(..template_len)?.to_vec();
         let (box_emitter, volume_transform, box_size) = box_volume(&system.emitter.volume);
+        let gravity = system.gravity;
         let mut simulation = Self {
             particles: Vec::with_capacity(count),
             emitter: system.emitter.clone(),
             volume_transform,
             box_size,
             box_emitter,
-            gravity: system.gravity,
+            gravity,
             template_indices,
             vertices_per_particle,
             random,
@@ -213,13 +215,17 @@ impl StandardSimulation {
     }
 
     /// Advances all particles, writes seeds and phases, and sorts indices.
-    pub(crate) fn update(&mut self, frame_seconds: f32, view_direction: [f32; 3], mesh: &mut Mesh) {
+    pub(crate) fn update(
+        &mut self,
+        frame_seconds: f32,
+        view_direction: Direction,
+        mesh: &mut Mesh,
+    ) {
         let delta = clamped_frame_seconds(frame_seconds);
 
         for index in 0..self.particles.len() {
             let mut particle = self.particles[index];
-            particle.velocity = add(particle.velocity, scale(self.gravity, delta));
-            particle.position = add(particle.position, scale(particle.velocity, delta));
+            integrate(&mut particle, self.gravity, delta);
             particle.age += delta;
 
             while particle.age >= particle.life {
@@ -247,12 +253,12 @@ impl StandardSimulation {
             emitter.planar_angle + emitter.planar_angle_variation * self.random.symmetric();
         let (sin_planar, cos_planar) = table_sin_cos(planar);
         let (sin_declination, cos_declination) = table_sin_cos(declination);
-        let direction = [
+        let direction = Velocity::new(
             sin_declination * cos_planar * speed,
             sin_declination * sin_planar * speed,
             cos_declination * speed,
-        ];
-        let velocity = self.volume_transform.apply_rotation(direction);
+        );
+        let velocity = self.volume_transform.apply_velocity(direction);
         let position = self.spawn_position();
         let radius =
             emitter.initial_radius + emitter.initial_radius_variation * self.random.symmetric();
@@ -273,21 +279,21 @@ impl StandardSimulation {
     }
 
     /// Samples one emitter spawn point after the direction draws.
-    fn spawn_position(&mut self) -> [f32; 3] {
+    fn spawn_position(&mut self) -> Position {
         if self.box_emitter {
             let x = self.random.unit();
             let y = self.random.unit();
             let z = self.random.unit();
-            let point = [
-                (z - 0.5) * self.box_size[0],
-                (y - 0.5) * self.box_size[1],
-                (x - 0.5) * self.box_size[2],
-            ];
+            let point = Position::new(
+                (z - 0.5) * self.box_size.x,
+                (y - 0.5) * self.box_size.y,
+                (x - 0.5) * self.box_size.z,
+            );
 
             return self.volume_transform.apply_point(point);
         }
 
-        self.volume_transform.apply_point([0.0; 3])
+        self.volume_transform.apply_point(Position::ZERO)
     }
 
     /// Rewrites mesh seed and particle attributes from the live states.
@@ -302,7 +308,11 @@ impl StandardSimulation {
                 let start = index * verts;
 
                 for value in values.iter_mut().skip(start).take(verts) {
-                    *value = particle.position;
+                    *value = [
+                        particle.position.x,
+                        particle.position.y,
+                        particle.position.z,
+                    ];
                 }
             }
         }
@@ -326,7 +336,7 @@ impl StandardSimulation {
     }
 
     /// Rewrites triangle indices in descending view depth order.
-    fn sort_mesh(&self, view_direction: [f32; 3], mesh: &mut Mesh) {
+    fn sort_mesh(&self, view_direction: Direction, mesh: &mut Mesh) {
         let mut order: Vec<usize> = (0..self.particles.len()).collect();
         order.sort_by(|left, right| {
             let left_depth = dot(self.particles[*left].position, view_direction);
@@ -355,45 +365,38 @@ impl StandardSimulation {
 }
 
 /// Returns box transform and dimensions for a box emitter volume.
-fn box_volume(volume: &PrecipitationVolume) -> (bool, PrecipitationTransform, [f32; 3]) {
+fn box_volume(volume: &PrecipitationVolume) -> (bool, PrecipitationTransform, Extents) {
     match volume {
         PrecipitationVolume::Box {
             transform,
             width,
             height,
             depth,
-        } => (true, *transform, [*width, *height, *depth]),
+        } => (true, *transform, Extents::new(*width, *height, *depth)),
         PrecipitationVolume::Sphere { transform, .. }
         | PrecipitationVolume::Cylinder { transform, .. }
-        | PrecipitationVolume::Mesh { transform, .. } => (false, *transform, [0.0; 3]),
+        | PrecipitationVolume::Mesh { transform, .. } => {
+            (false, *transform, Extents::new(0.0, 0.0, 0.0))
+        }
     }
 }
 
-/// Adds two vectors.
-fn add(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
-}
-
-/// Scales a vector.
-fn scale(vector: [f32; 3], scalar: f32) -> [f32; 3] {
-    [vector[0] * scalar, vector[1] * scalar, vector[2] * scalar]
-}
-
-/// Returns a dot product.
-fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
-    let mut total = 0.0;
-
-    for (a, b) in left.iter().zip(right) {
-        total += a * b;
-    }
-
-    total
+/// Returns a dot product between a particle position and a view direction.
+fn dot(point: Position, direction: Direction) -> f32 {
+    point.x * direction.x + point.y * direction.y + point.z * direction.z
 }
 
 /// Applies one semi-implicit integration step to a particle.
-fn integrate(particle: &mut Particle, gravity: [f32; 3], step: f32) {
-    particle.velocity = add(particle.velocity, scale(gravity, step));
-    particle.position = add(particle.position, scale(particle.velocity, step));
+fn integrate(particle: &mut Particle, gravity: Acceleration, step: f32) {
+    let change = gravity.velocity_change(Seconds::new(step));
+    particle.velocity = Velocity::new(
+        particle.velocity.x + change.x,
+        particle.velocity.y + change.y,
+        particle.velocity.z + change.z,
+    );
+
+    let step_offset = particle.velocity.displacement_over(Seconds::new(step));
+    particle.position = particle.position.offset_by(step_offset);
 }
 
 #[cfg(test)]

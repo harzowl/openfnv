@@ -1,5 +1,7 @@
 //! Precipitation model parser tests.
 
+use openfnv_core::{Direction, Extents, Offset};
+
 use crate::{
     Nif, PrecipitationBillboard, PrecipitationGrowFade, PrecipitationModel, PrecipitationTemplate,
     PrecipitationVolume,
@@ -16,8 +18,35 @@ fn approx(actual: f32, expected: f32) {
     openfnv_test_support::assert_close(actual, expected, 1e-3);
 }
 
-fn approx_vec(actual: [f32; 3], expected: [f32; 3]) {
-    openfnv_test_support::assert_close_vec(actual, expected, 1e-3);
+trait Components {
+    fn components(&self) -> [f32; 3];
+}
+
+impl Components for openfnv_core::Position {
+    fn components(&self) -> [f32; 3] {
+        [self.x, self.y, self.z]
+    }
+}
+
+impl Components for openfnv_core::Offset {
+    fn components(&self) -> [f32; 3] {
+        [self.x, self.y, self.z]
+    }
+}
+
+impl Components for openfnv_core::Acceleration {
+    fn components(&self) -> [f32; 3] {
+        [self.x, self.y, self.z]
+    }
+}
+
+fn approx_vec(actual: impl Components, expected: [f32; 3]) {
+    let values = actual.components();
+    openfnv_test_support::assert_close_vec(
+        openfnv_core::Position::new(values[0], values[1], values[2]),
+        openfnv_core::Position::new(expected[0], expected[1], expected[2]),
+        1e-3,
+    );
 }
 
 fn parse(bytes: Vec<u8>) -> PrecipitationModel {
@@ -29,8 +58,8 @@ fn parse(bytes: Vec<u8>) -> PrecipitationModel {
 fn base_box() -> BoxOptions<'static> {
     BoxOptions {
         texture: "textures\\precip\\rain.dds",
-        emitter_translation: [0.0, 0.0, 100.0],
-        dimensions: [8.0, 6.0, 4.0],
+        emitter_translation: Offset::new(0.0, 0.0, 100.0),
+        dimensions: Extents::new(8.0, 6.0, 4.0),
         life_span: 2.0,
         birth_rate: RateSpec::Constant { value: 20.0 },
         world_space: false,
@@ -60,7 +89,7 @@ fn parses_box_model_controller_texture_and_billboard() {
     assert!(!system.world_space);
     assert!(!system.rotation_speed.is_nan());
     approx(system.rotation_speed, 1.5);
-    assert_eq!(system.gravity, [0.0; 3]);
+    assert_eq!(system.gravity, openfnv_core::Acceleration::ZERO);
     assert!(system.grow_fade.is_none());
     approx_vec(system.placement.translation, [0.0; 3]);
     assert_eq!(system.template, PrecipitationTemplate::Quad);
@@ -100,14 +129,14 @@ fn parses_keyed_birth_rate_at_time_zero() {
 #[test]
 fn parses_wrapped_billboard_facing_and_world_space_reset() {
     let mut options = base_box();
-    options.emitter_translation = [0.0, 0.0, 5.0];
-    options.dimensions = [2.0, 4.0, 6.0];
+    options.emitter_translation = Offset::new(0.0, 0.0, 5.0);
+    options.dimensions = Extents::new(2.0, 4.0, 6.0);
     options.life_span = 1.0;
     options.birth_rate = RateSpec::Constant { value: 10.0 };
     options.world_space = true;
     options.billboard = Some(BillboardWrap {
         mode: 0,
-        translation: [10.0, 20.0, 30.0],
+        translation: Offset::new(10.0, 20.0, 30.0),
         rotation: ROTATION_Z,
     });
 
@@ -123,16 +152,16 @@ fn parses_wrapped_billboard_facing_and_world_space_reset() {
     };
 
     approx_vec(transform.translation, [10.0, 20.0, 35.0]);
-    approx(transform.rotation[0][0], 0.0);
-    approx(transform.rotation[0][1], 1.0);
-    approx(transform.rotation[1][0], -1.0);
+    approx(transform.rotation.first_row.x, 0.0);
+    approx(transform.rotation.first_row.y, 1.0);
+    approx(transform.rotation.second_row.x, -1.0);
 }
 
 #[test]
 fn parses_gravity_grow_fade_and_placement() {
     let mut options = base_box();
     options.gravity = Some(GravitySpec {
-        axis: [0.0, 0.0, -2.0],
+        axis: Direction::new(0.0, 0.0, -2.0),
         strength: 5400.0,
     });
     options.grow_fade = Some(GrowFadeSpec {
@@ -161,7 +190,7 @@ fn non_zero_billboard_mode_keeps_camera_up_billboard() {
     let mut options = base_box();
     options.billboard = Some(BillboardWrap {
         mode: 1,
-        translation: [0.0; 3],
+        translation: Offset::ZERO,
         rotation: IDENTITY_ROTATION,
     });
 
@@ -191,14 +220,24 @@ fn parses_mesh_emitter_and_mesh_particle_template() {
     };
     assert_eq!(*emission_type, 3);
     assert_eq!(mesh.positions.len(), 3);
-    assert_eq!(mesh.bound_center, [0.5, 0.5, 0.0]);
+    assert_eq!(
+        mesh.bound_center,
+        openfnv_core::Position::new(0.5, 0.5, 0.0)
+    );
     approx(mesh.bound_radius, 2.0);
 
     let PrecipitationTemplate::Mesh { geometry } = &system.template else {
         panic!("mesh template");
     };
     assert_eq!(geometry.positions.len(), 3);
-    assert_eq!(geometry.uvs, [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0]]);
+    assert_eq!(
+        geometry.uvs,
+        [
+            openfnv_core::TextureCoordinate::new(0.0, 1.0),
+            openfnv_core::TextureCoordinate::new(1.0, 1.0),
+            openfnv_core::TextureCoordinate::new(1.0, 0.0),
+        ]
+    );
     assert_eq!(geometry.indices, [0, 1, 2]);
 }
 
@@ -253,10 +292,10 @@ fn birth_rates(model: &PrecipitationModel) -> Vec<u16> {
         .collect()
 }
 
-fn check_gravity(gravity: [f32; 3]) {
-    assert!(gravity[0].abs() < 0.01, "{gravity:?}");
-    assert!(gravity[1].abs() < 0.01, "{gravity:?}");
-    assert!((gravity[2] + 8640.0).abs() < 0.01, "{gravity:?}");
+fn check_gravity(gravity: openfnv_core::Acceleration) {
+    assert!(gravity.x.abs() < 0.01, "{gravity:?}");
+    assert!(gravity.y.abs() < 0.01, "{gravity:?}");
+    assert!((gravity.z + 8640.0).abs() < 0.01, "{gravity:?}");
 }
 
 fn check_one_rain(nif: &Nif, count: u16, texture: &str, grow_fade: Option<PrecipitationGrowFade>) {
@@ -303,7 +342,7 @@ fn check_multi_rain(nif: &Nif, grow_fade: Option<PrecipitationGrowFade>) {
         panic!("box");
     };
     approx_vec(transform.translation, [1536.0, 128.0, 1024.0]);
-    approx(transform.rotation[0][1], 1.0);
+    approx(transform.rotation.first_row.y, 1.0);
     check_gravity(parsed.systems[0].gravity);
     approx_vec(parsed.systems[0].placement.translation, [0.0; 3]);
     assert_eq!(

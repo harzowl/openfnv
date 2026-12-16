@@ -13,14 +13,30 @@ const QUADRATIC_TANGENTS_BYTES: usize = 8;
 /// Bytes in one TBC key's parameter block.
 const TBC_PARAMETERS_BYTES: usize = 12;
 
-/// Key type that holds the previous key's value.
-const HOLD_KEY: u32 = 5;
+/// Interpolation kind stored on a float key list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyType {
+    /// Quadratic tangents follow each key.
+    Quadratic = 2,
 
-/// Key type with quadratic tangents.
-const QUADRATIC_KEY: u32 = 2;
+    /// TBC parameters follow each key.
+    Tbc = 3,
 
-/// Key type with TBC parameters.
-const TBC_KEY: u32 = 3;
+    /// Hold the previous key's value.
+    Hold = 5,
+}
+
+impl KeyType {
+    /// Decodes a stored key type, treating unknown and empty values as linear.
+    const fn from_stored(kind: u32) -> Option<Self> {
+        Some(match kind {
+            2 => Self::Quadratic,
+            3 => Self::Tbc,
+            5 => Self::Hold,
+            _ => return None,
+        })
+    }
+}
 
 /// The first emitter controller's fields.
 pub(super) struct EmitterController {
@@ -45,8 +61,8 @@ struct FloatInterpolator {
     /// Fallback value when the key list is empty.
     value: f32,
 
-    /// Key type word; zero for an empty list.
-    kind: u32,
+    /// Key interpolation kind, or `None` for linear and empty lists.
+    kind: Option<KeyType>,
 
     /// Keys in file order.
     keys: Vec<FloatKey>,
@@ -73,7 +89,7 @@ impl FloatInterpolator {
         let pair = self.keys.windows(2).find(|pair| time <= pair[1].time);
 
         match pair {
-            Some([left, right]) if self.kind == HOLD_KEY => left.value,
+            Some([left, right]) if self.kind == Some(KeyType::Hold) => left.value,
             Some([left, right]) => interpolate(left, right, time),
             _ => last.value,
         }
@@ -150,7 +166,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     if nif.block_type(block) != Some("NiFloatInterpolator") {
         return Ok(FloatInterpolator {
             value: 0.0,
-            kind: 0,
+            kind: None,
             keys: Vec::new(),
         });
     }
@@ -161,7 +177,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     let Some(data_index) = data_index else {
         return Ok(FloatInterpolator {
             value,
-            kind: 0,
+            kind: None,
             keys: Vec::new(),
         });
     };
@@ -170,7 +186,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     if nif.block_type(data_block) != Some("NiFloatData") {
         return Ok(FloatInterpolator {
             value,
-            kind: 0,
+            kind: None,
             keys: Vec::new(),
         });
     }
@@ -181,12 +197,12 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     if key_count == 0 {
         return Ok(FloatInterpolator {
             value,
-            kind: 0,
+            kind: None,
             keys: Vec::new(),
         });
     }
 
-    let kind = data.u32()?;
+    let kind = KeyType::from_stored(data.u32()?);
     let mut keys = Vec::with_capacity(key_count);
 
     for _ in 0..key_count {
@@ -200,10 +216,10 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
 }
 
 /// Skips the tangent or TBC data stored after one key.
-fn skip_key_extras(cursor: &mut Cursor<'_>, kind: u32) -> Result<()> {
+fn skip_key_extras(cursor: &mut Cursor<'_>, kind: Option<KeyType>) -> Result<()> {
     let bytes = match kind {
-        QUADRATIC_KEY => QUADRATIC_TANGENTS_BYTES,
-        TBC_KEY => TBC_PARAMETERS_BYTES,
+        Some(KeyType::Quadratic) => QUADRATIC_TANGENTS_BYTES,
+        Some(KeyType::Tbc) => TBC_PARAMETERS_BYTES,
         _ => 0,
     };
 

@@ -11,10 +11,7 @@ use openfnv_test_support::script::{condition, line};
 
 use crate::error::ScriptError;
 use crate::vm;
-use crate::vm::bytecode::{
-    FIRST_FUNCTION, FLOW_BEGIN, FLOW_ELSE, FLOW_END, FLOW_END_IF, FLOW_IF, FLOW_SCRIPT_NAME,
-    FLOW_SET, script_supported, tokenize_expression,
-};
+use crate::vm::bytecode::{FIRST_FUNCTION, FlowOpcode, script_supported, tokenize_expression};
 use crate::vm::expression;
 use crate::vm::locals::Locals;
 
@@ -70,19 +67,19 @@ pub(super) fn set_local(kind: u8, id: u16, expression: &[u8]) -> Vec<u8> {
     data.extend_from_slice(&id.to_le_bytes());
     data.extend_from_slice(&(expression.len() as u16).to_le_bytes());
     data.extend_from_slice(expression);
-    line(None, FLOW_SET, &data)
+    line(None, FlowOpcode::Set.index(), &data)
 }
 
 pub(super) fn script_with_body(body: Vec<u8>, references: Vec<ScriptReference>) -> Script {
     let mut block = body.clone();
-    block.extend_from_slice(&line(None, FLOW_END, &[]));
+    block.extend_from_slice(&line(None, FlowOpcode::End.index(), &[]));
 
     let mut begin = Vec::new();
     begin.extend_from_slice(&0i16.to_le_bytes());
     begin.extend_from_slice(&(block.len() as u32).to_le_bytes());
 
-    let mut bytecode = line(None, FLOW_SCRIPT_NAME, &[]);
-    bytecode.extend_from_slice(&line(None, FLOW_BEGIN, &begin));
+    let mut bytecode = line(None, FlowOpcode::ScriptName.index(), &[]);
+    bytecode.extend_from_slice(&line(None, FlowOpcode::Begin.index(), &begin));
     bytecode.extend_from_slice(&block);
 
     Script {
@@ -234,11 +231,11 @@ fn remote_script_variables_are_tokenized_supported_and_evaluated() {
 #[test]
 fn runs_if_else_with_line_skip_counts() {
     let if_expr = expression_bytes(&[local(b's', 2), text("0"), text("==")]);
-    let mut body = line(None, FLOW_IF, &condition(1, &if_expr));
+    let mut body = line(None, FlowOpcode::If.index(), &condition(1, &if_expr));
     body.extend_from_slice(&set_local(b's', 2, &expression_bytes(&[text("1")])));
-    body.extend_from_slice(&line(None, FLOW_ELSE, &1i16.to_le_bytes()));
+    body.extend_from_slice(&line(None, FlowOpcode::Else.index(), &1i16.to_le_bytes()));
     body.extend_from_slice(&set_local(b's', 2, &expression_bytes(&[text("2")])));
-    body.extend_from_slice(&line(None, FLOW_END_IF, &[]));
+    body.extend_from_slice(&line(None, FlowOpcode::EndIf.index(), &[]));
 
     let (script, mut locals, mut host) = prepare_script(body, Vec::new());
     run_prepared(&script, &mut locals, &mut host);
@@ -282,7 +279,7 @@ fn executes_reference_commands_and_move_offsets() {
     let (form, target_form, offset) = host.moved.expect("move");
     assert_eq!(form, moved);
     assert_eq!(target_form, target);
-    assert_eq!(offset, [0.15, 0.15, 0.25]);
+    assert_eq!(offset, openfnv_core::Offset::new(0.15, 0.15, 0.25));
 }
 
 #[test]
@@ -290,10 +287,10 @@ fn support_screen_accepts_known_commands_and_rejects_others() {
     let mut body = set_local(b'f', 1, &expression_bytes(&[local(b'f', 1)]));
     body.extend_from_slice(&line(
         None,
-        FLOW_IF,
+        FlowOpcode::If.index(),
         &condition(0, &expression_bytes(&[text("1")])),
     ));
-    body.extend_from_slice(&line(None, FLOW_END_IF, &[]));
+    body.extend_from_slice(&line(None, FlowOpcode::EndIf.index(), &[]));
 
     let supported = script_with_body(body, Vec::new());
     assert!(script_supported(&supported));
@@ -321,7 +318,7 @@ fn executes_transform_scale_and_self_commands() {
         &mut host,
     )
     .expect("set pos");
-    assert_eq!(host.position[2], 7.5);
+    assert_eq!(host.position.z, 7.5);
 
     let scale = [1u16.to_le_bytes().to_vec(), z_number(2.0)].concat();
     call_command(

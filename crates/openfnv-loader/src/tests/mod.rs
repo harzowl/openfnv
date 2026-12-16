@@ -204,12 +204,7 @@ fn resolves_the_goodsprings_region() {
     let cell = world.cell_by_id(id(0x000d_aebb)).expect("Goodsprings");
     let spawn = world.entry_spawn(cell).expect("Goodsprings spawn");
     let region = world
-        .cell_region_at(
-            cell,
-            space,
-            spawn.transform.position.x,
-            spawn.transform.position.y,
-        )
+        .cell_region_at(cell, space, spawn.transform.position)
         .expect("region");
 
     assert_eq!(region.editor_id.as_deref(), Some("GSWeatherRegion"));
@@ -217,6 +212,66 @@ fn resolves_the_goodsprings_region() {
     assert_eq!(
         weather_name(&world, &region.weathers[0]),
         Some("NVWastelandGS")
+    );
+}
+
+/// Asserts the decoded clear-weather colours for WastelandNV.
+fn assert_wasteland_weather(world: &openfnv_world::World, climate_form: openfnv_world::FormHandle) {
+    let clear = world.active_weather(climate_form).expect("active weather");
+    assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
+    assert_eq!(
+        (
+            clear.sky_upper.day.red,
+            clear.sky_upper.day.green,
+            clear.sky_upper.day.blue,
+            clear.sky_upper.day.alpha
+        ),
+        (50, 71, 135, 0)
+    );
+    assert_eq!(
+        (
+            clear.ambient.day.red,
+            clear.ambient.day.green,
+            clear.ambient.day.blue,
+            clear.ambient.day.alpha
+        ),
+        (87, 105, 138, 0)
+    );
+    assert_eq!(
+        (
+            clear.sunlight.day.red,
+            clear.sunlight.day.green,
+            clear.sunlight.day.blue,
+            clear.sunlight.day.alpha
+        ),
+        (255, 227, 170, 0)
+    );
+    assert_eq!(
+        (
+            clear.sky_lower.day.red,
+            clear.sky_lower.day.green,
+            clear.sky_lower.day.blue,
+            clear.sky_lower.day.alpha
+        ),
+        (92, 115, 148, 0)
+    );
+    assert_eq!(
+        (
+            clear.horizon.day.red,
+            clear.horizon.day.green,
+            clear.horizon.day.blue,
+            clear.horizon.day.alpha
+        ),
+        (221, 233, 236, 0)
+    );
+    assert_eq!(
+        (
+            clear.fog.day.red,
+            clear.fog.day.green,
+            clear.fog.day.blue,
+            clear.fog.day.alpha
+        ),
+        (150, 168, 190, 0)
     );
 }
 
@@ -259,14 +314,7 @@ fn resolves_the_wasteland_weather() {
         .expect("global");
     assert_eq!(night_global.value, 0.0);
 
-    let clear = world.active_weather(climate_form).expect("active weather");
-    assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
-    assert_eq!(clear.sky_upper.day().to_array(), [50, 71, 135, 0]);
-    assert_eq!(clear.ambient.day().to_array(), [87, 105, 138, 0]);
-    assert_eq!(clear.sunlight.day().to_array(), [255, 227, 170, 0]);
-    assert_eq!(clear.sky_lower.day().to_array(), [92, 115, 148, 0]);
-    assert_eq!(clear.horizon.day().to_array(), [221, 233, 236, 0]);
-    assert_eq!(clear.fog.day().to_array(), [150, 168, 190, 0]);
+    assert_wasteland_weather(&world, climate_form);
 }
 
 #[test]
@@ -287,17 +335,25 @@ fn resolves_goodsprings_weather_image_space_modifiers() {
         .expect("NVWastelandGS");
     let weather = world.weather_data(weather_form).expect("weather");
     assert!(weather.precipitation_model.is_none());
-    assert_eq!(weather.image_space_parameters[0].first[0], 1.0);
+    assert_eq!(
+        weather.image_space_parameters.first.first.eye_adapt_speed,
+        1.0
+    );
 
-    let names: Vec<_> = weather
-        .image_space_modifiers
-        .iter()
-        .map(|slot| {
-            slot.and_then(|id| world.form(id))
-                .and_then(|form| world.image_space_modifier_data(form))
-                .and_then(|modifier| modifier.editor_id.as_deref())
-        })
-        .collect();
+    let name_for = |slot: Option<openfnv_core::FormId>| {
+        slot.and_then(|id| world.form(id))
+            .and_then(|form| world.image_space_modifier_data(form))
+            .and_then(|modifier| modifier.editor_id.as_deref())
+    };
+    let modifiers = weather.image_space_modifiers;
+    let names = [
+        name_for(modifiers.sunrise),
+        name_for(modifiers.day),
+        name_for(modifiers.sunset),
+        name_for(modifiers.night),
+        name_for(modifiers.high_noon),
+        name_for(modifiers.midnight),
+    ];
 
     assert_eq!(
         names,
@@ -322,8 +378,8 @@ fn resolves_goodsprings_base_image_space() {
 
     assert_eq!(image_space.editor_id.as_deref(), Some("NVDefaultExterior"));
     assert_eq!(image_space.parameters.shader_constants, 15);
-    assert!((image_space.parameters.color_and_alpha[3] - 1.0).abs() < 1e-6);
-    assert!((image_space.parameters.color_and_alpha[1] - 0.2).abs() < 1e-6);
+    assert!((image_space.parameters.color_and_alpha.brightness - 1.0).abs() < 1e-6);
+    assert!((image_space.parameters.color_and_alpha.contrast_pivot - 0.2).abs() < 1e-6);
 }
 
 #[test]

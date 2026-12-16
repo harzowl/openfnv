@@ -1,3 +1,4 @@
+use openfnv_core::{Acceleration, Direction, Offset, RotationMatrix, RotationRow};
 use openfnv_formats_nif::{
     PrecipitationBillboard, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
     PrecipitationVolume,
@@ -33,7 +34,7 @@ fn system(billboard: PrecipitationBillboard) -> PrecipitationSystem {
             },
         },
         rotation_speed: 0.75,
-        gravity: [0.0; 3],
+        gravity: Acceleration::ZERO,
         grow_fade: None,
         placement: PrecipitationTransform::IDENTITY,
         world_space: false,
@@ -47,8 +48,8 @@ fn geometry(billboard: PrecipitationBillboard) -> PrecipitationGeometry {
 
 fn assert_camera_basis(
     material: &mut PrecipitationMaterial,
-    right: [f32; 3],
-    up: [f32; 3],
+    right: Direction,
+    up: Direction,
     expected_right: Vec4,
     expected_up: Vec4,
 ) {
@@ -96,8 +97,8 @@ fn sets_geometry_uniforms_and_animation_controls() {
     assert_eq!(material.uniform().params.w, 0.166);
     assert_camera_basis(
         &mut material,
-        [1.0, 0.0, 0.0],
-        [0.0, 0.5, 0.5],
+        Direction::new(1.0, 0.0, 0.0),
+        Direction::new(0.0, 0.5, 0.5),
         Vec4::new(1.0, 0.0, 0.0, 0.0),
         Vec4::new(0.0, 0.5, 0.5, 0.0),
     );
@@ -106,19 +107,19 @@ fn sets_geometry_uniforms_and_animation_controls() {
 #[test]
 fn maps_gravity_and_placement_into_system_space() {
     let mut system = system(PrecipitationBillboard::CameraUp);
-    system.gravity = [0.0, 0.0, -8640.0];
+    system.gravity = Acceleration::new(0.0, 0.0, -8640.0);
     system.grow_fade = Some(openfnv_formats_nif::PrecipitationGrowFade {
         grow_time: 0.25,
         fade_time: 0.5,
         base_scale: 0.0,
     });
     system.placement = PrecipitationTransform {
-        translation: [0.0, 0.0, 1024.0],
+        translation: Offset::new(0.0, 0.0, 1024.0),
         ..PrecipitationTransform::IDENTITY
     };
 
     if let PrecipitationVolume::Box { transform, .. } = &mut system.emitter.volume {
-        transform.translation = [5.0, 0.0, 0.0];
+        transform.translation = Offset::new(5.0, 0.0, 0.0);
     }
 
     let geometry = build_geometry(&system, 7).expect("geometry");
@@ -146,8 +147,8 @@ fn maps_gravity_and_placement_into_system_space() {
     );
     assert_camera_basis(
         &mut material,
-        [1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
+        Direction::new(1.0, 0.0, 0.0),
+        Direction::new(0.0, 0.0, 1.0),
         Vec4::new(1.0, 0.0, 0.0, 0.0),
         Vec4::new(0.0, 0.0, 1.0, 0.0),
     );
@@ -157,7 +158,11 @@ fn maps_gravity_and_placement_into_system_space() {
 fn rotates_camera_basis_by_placement() {
     let mut system = system(PrecipitationBillboard::CameraUp);
     system.placement = PrecipitationTransform {
-        rotation: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+        rotation: RotationMatrix::new(
+            RotationRow::new(0.0, 1.0, 0.0),
+            RotationRow::new(-1.0, 0.0, 0.0),
+            RotationRow::new(0.0, 0.0, 1.0),
+        ),
         ..PrecipitationTransform::IDENTITY
     };
 
@@ -166,8 +171,8 @@ fn rotates_camera_basis_by_placement() {
 
     assert_camera_basis(
         &mut material,
-        [1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
+        Direction::new(1.0, 0.0, 0.0),
+        Direction::new(0.0, 0.0, 1.0),
         Vec4::new(0.0, 1.0, 0.0, 0.0),
         Vec4::new(0.0, 0.0, 1.0, 0.0),
     );

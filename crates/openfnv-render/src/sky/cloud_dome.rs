@@ -74,7 +74,7 @@ pub(crate) fn spawn_clouds(
     for (index, source) in scene.meshes.iter().take(CLOUD_LAYERS).enumerate() {
         let vertices = sky_vertices(source, scale);
         let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
-            [1.0, 1.0, 1.0, color[3]]
+            openfnv_core::Rgba::new(1.0, 1.0, 1.0, color.alpha)
         }) else {
             continue;
         };
@@ -118,7 +118,7 @@ pub(crate) fn scroll_clouds(
     delta: f32,
     materials: &mut Assets<SkyCloudMaterial>,
 ) {
-    for (cloud, layer) in clouds.iter_mut().zip(&look.clouds) {
+    for (cloud, layer) in clouds.iter_mut().zip(cloud_layers(look)) {
         cloud.scroll = (cloud.scroll + layer.speed * delta).rem_euclid(1.0);
 
         update_cloud_material(materials, &cloud.material, |material| {
@@ -137,7 +137,7 @@ pub(crate) fn apply_cloud_materials(
     textures: &mut HashMap<String, Handle<Image>>,
     look: &SkyLook,
 ) {
-    for (cloud, layer) in clouds.iter_mut().zip(&look.clouds) {
+    for (cloud, layer) in clouds.iter_mut().zip(cloud_layers(look)) {
         let mut loader = |path: &str| sky_texture(source, images, textures, path);
         let resolved = resolve_cloud_textures(&mut loader, cloud, layer);
         let visible = cloud_layer_visible(look.interior, resolved.base.is_some());
@@ -158,6 +158,16 @@ pub(crate) fn apply_cloud_materials(
             };
         }
     }
+}
+
+/// Borrows the four cloud layers in model order.
+fn cloud_layers(look: &SkyLook) -> [&CloudLayer; 4] {
+    [
+        &look.clouds.first_layer,
+        &look.clouds.second_layer,
+        &look.clouds.third_layer,
+        &look.clouds.fourth_layer,
+    ]
 }
 
 /// Returns whether a cloud layer should draw for the current sky look.

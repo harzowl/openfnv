@@ -1,5 +1,7 @@
 //! The original fixed-step accumulator.
 
+use openfnv_core::Seconds;
+
 /// The largest elapsed time kept in the accumulator, 166.67 ms.
 const MAX_ACCUMULATED_SECONDS: f32 = 0.166_67;
 
@@ -19,7 +21,7 @@ pub struct StepPlan {
     pub steps: u32,
 
     /// Length of each step in seconds.
-    pub quantum: f32,
+    pub quantum: Seconds,
 }
 
 /// The original accumulator and step policy.
@@ -62,8 +64,8 @@ impl PhysicsClock {
     }
 
     /// Sets the nominal step before the time scale.
-    pub fn set_step_base(&mut self, step_base: f32) {
-        self.step_base = step_base;
+    pub fn set_step_base(&mut self, step_base: Seconds) {
+        self.step_base = step_base.value();
     }
 
     /// Enables or disables quick-sim, which caps a frame at one step.
@@ -73,8 +75,8 @@ impl PhysicsClock {
 
     /// Returns the unconsumed elapsed time.
     #[must_use]
-    pub const fn accumulator(&self) -> f32 {
-        self.accumulator
+    pub const fn accumulator(&self) -> Seconds {
+        Seconds::new(self.accumulator)
     }
 
     /// Adds elapsed time and returns the steps to run.
@@ -83,15 +85,18 @@ impl PhysicsClock {
     /// clamped to 166.67 ms.
     ///
     /// ```
+    /// # use openfnv_core::Seconds;
     /// # use openfnv_physics::PhysicsClock;
     /// let mut clock = PhysicsClock::new();
-    /// let plan = clock.advance(1.0 / 30.0);
+    /// let plan = clock.advance(Seconds::new(1.0 / 30.0));
     ///
     /// for _ in 0..plan.steps {
     ///     // Step the world by `plan.quantum` seconds.
     /// }
     /// ```
-    pub fn advance(&mut self, delta: f32) -> StepPlan {
+    pub fn advance(&mut self, delta: Seconds) -> StepPlan {
+        let delta = delta.value();
+
         if delta.is_finite() && delta > 0.0 {
             self.accumulator = (self.accumulator + delta).min(MAX_ACCUMULATED_SECONDS);
         }
@@ -101,7 +106,7 @@ impl PhysicsClock {
         if !quantum.is_finite() || quantum <= 0.0 {
             return StepPlan {
                 steps: 0,
-                quantum: 0.0,
+                quantum: Seconds::ZERO,
             };
         }
 
@@ -117,6 +122,9 @@ impl PhysicsClock {
             self.accumulator = (self.accumulator - steps as f32 * quantum).max(0.0);
         }
 
-        StepPlan { steps, quantum }
+        StepPlan {
+            steps,
+            quantum: Seconds::new(quantum),
+        }
     }
 }

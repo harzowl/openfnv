@@ -1,10 +1,11 @@
 //! Directional sunlight and the camera-facing sun billboards.
 
 use bevy::prelude::*;
+use openfnv_core::{Direction, Position, Rgb};
 use openfnv_data::{CellLighting, Climate, Weather};
 use openfnv_world::World;
 
-use crate::scene::assets::to_bevy;
+use crate::scene::assets::to_bevy_direction;
 
 /// Engine default for `fSunAlphaTransTime`, absent from the base plugins.
 const DEFAULT_SUN_ALPHA_TRANS_TIME: f32 = 2.0;
@@ -68,13 +69,13 @@ pub(crate) struct WeatherMix<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SunLook {
     /// Unit direction from the world toward the sun, in game coordinates.
-    pub(crate) light: [f32; 3],
+    pub(crate) light: Direction,
 
     /// Raw sun billboard translation from the retail sky path, in game coordinates.
-    pub(crate) billboard: [f32; 3],
+    pub(crate) billboard: Position,
 
     /// Blended weather sun colour as normalized retail channel values.
-    pub(crate) color: [f32; 3],
+    pub(crate) color: Rgb,
 
     /// Base disc opacity from the sunrise and sunset transition window.
     pub(crate) disc_alpha: f32,
@@ -106,9 +107,9 @@ impl SunLook {
     #[must_use]
     pub(crate) fn neutral() -> Self {
         Self {
-            light: [0.0, 0.0, 1.0],
-            billboard: [0.0, 0.0, 1.0],
-            color: [0.75; 3],
+            light: Direction::new(0.0, 0.0, 1.0),
+            billboard: Position::new(0.0, 0.0, 1.0),
+            color: Rgb::new(0.75, 0.75, 0.75),
             disc_alpha: 0.0,
             glare_alpha: 0.0,
             base_texture: None,
@@ -137,15 +138,18 @@ impl SunLook {
         weather: WeatherMix<'_>,
         timing: Timing,
         hour: f32,
-        color: [f32; 3],
+        color: Rgb,
     ) -> Self {
         let settings = SunSettings::from_world(world);
         let path = sun_path(hour, timing, &settings);
         let current_glare = weather
             .current
-            .scaled_data(4, path.disc_alpha * weather.percent, 0.0);
+            .weather_data
+            .scaled_sun_glare(path.disc_alpha * weather.percent, 0.0);
         let previous_glare = weather.previous.map_or(0.0, |previous| {
-            previous.scaled_data(4, path.disc_alpha * (1.0 - weather.percent), 0.0)
+            previous
+                .weather_data
+                .scaled_sun_glare(path.disc_alpha * (1.0 - weather.percent), 0.0)
         });
         let glare_alpha = current_glare + previous_glare;
 
@@ -155,7 +159,7 @@ impl SunLook {
             color,
             disc_alpha: path.disc_alpha,
             glare_alpha,
-            base_texture: climate.sun_textures[0].clone(),
+            base_texture: climate.sun_textures.disc.clone(),
             glare_texture: glare_texture(climate),
             base_size: settings.base_size,
             glare_size: settings.glare_size,
@@ -214,10 +218,10 @@ impl SunSettings {
 /// Sun outputs at one game hour.
 struct SunPath {
     /// Unit direction toward the sun for the directional light.
-    light: [f32; 3],
+    light: Direction,
 
     /// Raw billboard translation at the sky root.
-    billboard: [f32; 3],
+    billboard: Position,
 
     /// Base disc opacity at this hour.
     disc_alpha: f32,
@@ -306,17 +310,17 @@ impl SunWindow {
 fn sun_path(hour: f32, timing: Timing, settings: &SunSettings) -> SunPath {
     let Some(window) = SunWindow::new(timing, settings.alpha_transition) else {
         return SunPath {
-            light: [0.0, 0.0, 1.0],
-            billboard: [0.0, settings.y_extreme, settings.x_extreme.abs()],
+            light: Direction::new(0.0, 0.0, 1.0),
+            billboard: Position::new(0.0, settings.y_extreme, settings.x_extreme.abs()),
             disc_alpha: 0.0,
         };
     };
     let aim = window.aim(hour, settings.x_extreme);
-    let billboard = [
+    let billboard = Position::new(
         aim,
         settings.y_extreme,
         settings.x_extreme.abs() - aim.abs(),
-    ];
+    );
     let light = toward_sun(aim, settings.y_extreme, settings.z_extreme);
 
     SunPath {
@@ -327,20 +331,20 @@ fn sun_path(hour: f32, timing: Timing, settings: &SunSettings) -> SunPath {
 }
 
 /// Builds the unit direction toward the sun from the light vector components.
-fn toward_sun(aim: f32, y_extreme: f32, z_extreme: f32) -> [f32; 3] {
-    let to_sun = [aim, -y_extreme, -z_extreme];
-    let length = (to_sun[0] * to_sun[0] + to_sun[1] * to_sun[1] + to_sun[2] * to_sun[2]).sqrt();
+fn toward_sun(aim: f32, y_extreme: f32, z_extreme: f32) -> Direction {
+    let to_sun = Direction::new(aim, -y_extreme, -z_extreme);
+    let length = (to_sun.x * to_sun.x + to_sun.y * to_sun.y + to_sun.z * to_sun.z).sqrt();
 
     if length <= f32::EPSILON {
-        [0.0, 0.0, 1.0]
+        Direction::new(0.0, 0.0, 1.0)
     } else {
-        [to_sun[0] / length, to_sun[1] / length, to_sun[2] / length]
+        to_sun.scaled(1.0 / length)
     }
 }
 
 /// Returns the climate's glare texture path before renderer-mode substitution.
 fn glare_texture(climate: &Climate) -> Option<String> {
-    climate.sun_textures[1].clone()
+    climate.sun_textures.glare.clone()
 }
 
 /// Replaces the default glare map with its non-HDR variant when HDR is off.
@@ -353,25 +357,25 @@ pub(crate) fn resolve_glare_texture(path: &str, hdr: bool) -> String {
 }
 
 /// Computes the interior sun direction from the cell's directional angles.
-pub(crate) fn interior_sun(lighting: Option<CellLighting>) -> [f32; 3] {
+pub(crate) fn interior_sun(lighting: Option<CellLighting>) -> Direction {
     let (xy, z) = lighting.map_or((0, 0), |lighting| {
         (lighting.directional_xy, lighting.directional_z)
     });
     let (sin_z, cos_z) = (z as f32).to_radians().sin_cos();
     let (sin_xy, cos_xy) = (xy as f32).to_radians().sin_cos();
-    let light = [cos_xy * cos_z, -sin_xy * cos_z, sin_z];
-    let length = (light[0] * light[0] + light[1] * light[1] + light[2] * light[2]).sqrt();
+    let light = Direction::new(cos_xy * cos_z, -sin_xy * cos_z, sin_z);
+    let length = (light.x * light.x + light.y * light.y + light.z * light.z).sqrt();
 
     if length <= f32::EPSILON {
-        [0.0, 0.0, 1.0]
+        Direction::new(0.0, 0.0, 1.0)
     } else {
-        [-light[0] / length, -light[1] / length, -light[2] / length]
+        light.scaled(-1.0 / length)
     }
 }
 
 /// Builds the light transform for a game-space direction toward the sun.
-pub(crate) fn sun_transform(to_sun: [f32; 3]) -> Transform {
-    let toward_sun = Vec3::from_array(to_bevy(to_sun));
+pub(crate) fn sun_transform(to_sun: Direction) -> Transform {
+    let toward_sun = Vec3::from_array(to_bevy_direction(to_sun));
     let travel = (-toward_sun).normalize_or_zero();
     let direction = if travel.length_squared() > 0.5 {
         travel

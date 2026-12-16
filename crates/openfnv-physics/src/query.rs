@@ -1,11 +1,11 @@
 //! Rays and sphere sweeps for aim and visibility checks.
 
-use openfnv_core::FormId;
+use openfnv_core::{Direction, FormId, GameUnits, Position};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
 use crate::character::Character;
-use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
+use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_position};
 
 /// Upper bound on colliders returned by one sphere sweep.
 const MAX_SWEEP_HITS: usize = 128;
@@ -30,7 +30,7 @@ pub struct SweepHit {
     pub owner: Option<FormId>,
 
     /// Contact point on the hit collider, in game coordinates.
-    pub point: [f32; 3],
+    pub point: Position,
 
     /// Distance the swept sphere's centre travelled before contact.
     pub distance: f32,
@@ -43,18 +43,19 @@ impl PhysicsWorld {
     #[must_use]
     pub fn ray_hit(
         &self,
-        origin: [f32; 3],
-        direction: [f32; 3],
-        max_distance: f32,
+        origin: Position,
+        direction: Direction,
+        max_distance: GameUnits,
         character: &Character,
     ) -> Option<RayHit> {
-        let direction = to_rapier_point(direction);
+        let direction = to_rapier_direction(direction)?;
+        let max_distance = max_distance.value();
 
-        if direction.length_squared() <= f32::EPSILON || max_distance <= 0.0 {
+        if max_distance <= 0.0 {
             return None;
         }
 
-        let ray = Ray::new(to_rapier_point(origin), direction.normalize());
+        let ray = Ray::new(to_rapier_position(origin), direction);
         let pipeline = self.character_query_pipeline(character);
         let (handle, distance) = pipeline.cast_ray(&ray, max_distance, true)?;
 
@@ -72,20 +73,23 @@ impl PhysicsWorld {
     #[must_use]
     pub fn sphere_sweep(
         &self,
-        origin: [f32; 3],
-        direction: [f32; 3],
-        radius: f32,
-        max_distance: f32,
+        origin: Position,
+        direction: Direction,
+        radius: GameUnits,
+        max_distance: GameUnits,
         character: &Character,
     ) -> Vec<SweepHit> {
-        let direction = to_rapier_point(direction);
+        let Some(direction) = to_rapier_direction(direction) else {
+            return Vec::new();
+        };
+        let radius = radius.value();
+        let max_distance = max_distance.value();
 
-        if direction.length_squared() <= f32::EPSILON || max_distance <= 0.0 {
+        if max_distance <= 0.0 {
             return Vec::new();
         }
 
-        let direction = direction.normalize();
-        let start = Pose::from_translation(to_rapier_point(origin));
+        let start = Pose::from_translation(to_rapier_position(origin));
         let shape = Ball::new(radius.max(MIN_CAST_RADIUS));
         let mut excluded = Vec::new();
         let mut hits = Vec::new();
@@ -104,9 +108,11 @@ impl PhysicsWorld {
             };
 
             excluded.push(handle);
+
+            let point = from_rapier_point(hit.witness1);
             hits.push(SweepHit {
                 owner: self.collider_owner(handle),
-                point: from_rapier_point(hit.witness1),
+                point: Position::new(point[0], point[1], point[2]),
                 distance: hit.time_of_impact,
             });
         }

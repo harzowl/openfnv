@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use openfnv_core::FormId;
-use openfnv_data::{Rotation, Transform, Vector3};
+use openfnv_core::{FormId, Radians};
+use openfnv_data::{Position, Rotation, Transform};
 
 use crate::{LEN, SaveError, State, read_state, write_state};
 
@@ -11,8 +11,8 @@ fn state() -> State {
     State {
         cell: FormId::from_raw(0x000d_aebb),
         transform: Transform::new(
-            Vector3::new(-71_680.0, 2048.0, 8368.0),
-            Rotation::new(0.0, 0.0, 1.25),
+            Position::new(-71_680.0, 2048.0, 8368.0),
+            Rotation::new(Radians::new(0.0), Radians::new(0.0), Radians::new(1.25)),
         ),
     }
 }

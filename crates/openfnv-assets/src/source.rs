@@ -31,7 +31,7 @@ pub struct AssetSource {
     textures: Archive,
 
     /// Fallback for textures that the primary archive lacks.
-    textures2: Archive,
+    secondary_textures: Archive,
 
     /// Add-on main archives searched after the base archives.
     addons: Vec<Archive>,
@@ -46,7 +46,7 @@ struct BaseArchives {
     textures: Archive,
 
     /// Fallback for textures that the primary archive lacks.
-    textures2: Archive,
+    secondary_textures: Archive,
 }
 
 impl BaseArchives {
@@ -55,7 +55,7 @@ impl BaseArchives {
         Ok(Self {
             meshes: open_archive(data_dir, MESHES)?,
             textures: open_archive(data_dir, TEXTURES)?,
-            textures2: open_archive(data_dir, TEXTURES2)?,
+            secondary_textures: open_archive(data_dir, TEXTURES2)?,
         })
     }
 }
@@ -98,7 +98,7 @@ impl AssetSource {
         let BaseArchives {
             meshes,
             textures,
-            textures2,
+            secondary_textures,
         } = base;
         let mut addons = Vec::new();
 
@@ -115,7 +115,7 @@ impl AssetSource {
         Ok(Self {
             meshes,
             textures,
-            textures2,
+            secondary_textures,
             addons,
             data_dir,
         })
@@ -163,7 +163,7 @@ impl AssetSource {
         self.textures
             .read(path)
             .ok()
-            .or_else(|| self.textures2.read(path).ok())
+            .or_else(|| self.secondary_textures.read(path).ok())
             .or_else(|| self.read_addon(path))
     }
 

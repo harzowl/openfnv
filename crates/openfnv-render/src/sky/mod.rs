@@ -15,13 +15,15 @@ pub(crate) mod occlusion;
 pub(crate) mod stars;
 pub(crate) mod sun;
 
+use crate::sky::color::CloudLayerSet;
+use openfnv_core::{GameTime, Position, Rgb};
 use openfnv_world::{CellHandle, WeatherFrame, World};
 
 pub use crate::sky::color::Sky;
 pub(crate) use crate::sky::color::color;
 use crate::sky::color::{
-    CloudLayer, DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair,
-    cloud_layer, finish_color,
+    DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, cloud_layer,
+    finish_color,
 };
 
 use crate::sky::exterior_fog::{ExteriorFog, FogValues};
@@ -35,7 +37,7 @@ pub(crate) struct SkyLook {
     pub sky: Sky,
 
     /// Cloud layers in NIF order.
-    pub clouds: [CloudLayer; 4],
+    pub clouds: CloudLayerSet,
 
     /// Whether the cell is interior and should hide the sky dome.
     pub interior: bool,
@@ -65,14 +67,18 @@ pub(crate) struct SkyLook {
 impl SkyLook {
     /// Returns the outdoor directional sunlight after the image-space dimmer.
     #[must_use]
-    pub(crate) fn sunlight(&self) -> [f32; 3] {
+    pub(crate) fn sunlight(&self) -> Rgb {
         let dimmer = if self.interior {
             1.0
         } else {
             self.image_space.sunlight_dimmer
         };
 
-        self.sky.sunlight.map(|channel| channel * dimmer)
+        Rgb::new(
+            self.sky.sunlight.red * dimmer,
+            self.sky.sunlight.green * dimmer,
+            self.sky.sunlight.blue * dimmer,
+        )
     }
 
     /// Returns the neutral look when no weather resolves.
@@ -80,7 +86,7 @@ impl SkyLook {
     pub(crate) fn neutral() -> Self {
         Self {
             sky: Sky::neutral(),
-            clouds: std::array::from_fn(|_| CloudLayer::default()),
+            clouds: CloudLayerSet::default(),
             interior: false,
             precipitation_visible: false,
             fog: None,
@@ -98,7 +104,7 @@ impl SkyLook {
     pub(crate) fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
         let position = world
             .entry_spawn(cell)
-            .map(|spawn| [spawn.transform.position.x, spawn.transform.position.y]);
+            .map(|spawn| spawn.transform.position);
 
         Self::for_cell_at(world, cell, position, hour)
     }
@@ -112,7 +118,7 @@ impl SkyLook {
     pub(crate) fn for_cell_at(
         world: &World,
         cell: CellHandle,
-        position: Option<[f32; 2]>,
+        position: Option<Position>,
         hour: f32,
     ) -> Option<Self> {
         let cell_data = world.cell(cell)?;
@@ -120,7 +126,7 @@ impl SkyLook {
             let climate_id = world.worldspace_data(worldspace)?.climate?;
             let climate_form = world.form(climate_id)?;
             let current = match position {
-                Some([x, y]) => world.weather_form_at_cell(cell, climate_form, worldspace, x, y),
+                Some(point) => world.weather_form_at_cell(cell, climate_form, worldspace, point),
                 None => {
                     let climate = world.climate_data(climate_form)?;
                     world.weighted_weather(&climate.weathers, 0)
@@ -166,7 +172,7 @@ impl SkyLook {
 
             return Some(Self {
                 sky: Sky::interior(lighting),
-                clouds: std::array::from_fn(|_| CloudLayer::default()),
+                clouds: CloudLayerSet::default(),
                 interior: true,
                 precipitation_visible: cell_data.data().named.flags & 0x80 != 0,
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
@@ -207,14 +213,15 @@ impl SkyLook {
         } else {
             (0.0, 0.0)
         };
-        let limits = [
-            weather.scaled_data(12, 1.0, 0.0),
-            weather.scaled_data(13, 1.0, 0.0),
-            weather.scaled_data(14, 1.0, 0.0),
-        ];
-        let mut clouds = std::array::from_fn(|index| {
-            cloud_layer(weather, previous, percent, index, first, second, weight)
-        });
+        let limits = weather.weather_data.lightning_color();
+        let cloud_layer_at =
+            |index: usize| cloud_layer(weather, previous, percent, index, first, second, weight);
+        let mut clouds = CloudLayerSet {
+            first_layer: cloud_layer_at(0),
+            second_layer: cloud_layer_at(1),
+            third_layer: cloud_layer_at(2),
+            fourth_layer: cloud_layer_at(3),
+        };
         let sun_color = finish_color(
             blend_pair(
                 weather.sun,
@@ -227,7 +234,7 @@ impl SkyLook {
             0.0,
             limits,
         );
-        clouds[0].color = finish_color(clouds[0].color, flash, limits);
+        clouds.first_layer.color = finish_color(clouds.first_layer.color, flash, limits);
 
         let sun_look = SunLook::resolve(
             world,
@@ -381,7 +388,7 @@ impl Sky {
     /// `None` when the worldspace data, climate form, active weather or climate
     /// record is missing.
     #[must_use]
-    pub fn for_cell(world: &World, cell: CellHandle, hour: f32) -> Option<Self> {
-        SkyLook::for_cell(world, cell, hour).map(|look| look.sky)
+    pub fn for_cell(world: &World, cell: CellHandle, hour: GameTime) -> Option<Self> {
+        SkyLook::for_cell(world, cell, hour.hours()).map(|look| look.sky)
     }
 }

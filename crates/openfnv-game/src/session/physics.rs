@@ -1,6 +1,6 @@
 //! Prepared static physics swaps.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameUnitsPerSecond};
 use openfnv_physics::PhysicsWorld;
 
 use super::Session;
@@ -19,7 +19,7 @@ impl Session {
     }
 
     /// Changes the character's ground speed in game units per second.
-    pub fn set_move_speed(&mut self, move_speed: f32) {
+    pub fn set_move_speed(&mut self, move_speed: GameUnitsPerSecond) {
         self.character.set_move_speed(move_speed);
     }
 

@@ -1,6 +1,6 @@
 //! Session-facing script host trait, view and reference/global state.
 
-use openfnv_core::FormId;
+use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
 use openfnv_data::{Rotation, Transform};
 
 use super::error::ScriptError;
@@ -28,11 +28,24 @@ pub struct ActiveActivator {
     pub scale: f32,
 }
 
+/// Reference rotation angles in degrees with named axes.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ScriptAngles {
+    /// Rotation around X in degrees.
+    pub x: f64,
+
+    /// Rotation around Y in degrees.
+    pub y: f64,
+
+    /// Rotation around Z in degrees.
+    pub z: f64,
+}
+
 /// Read-only session inputs the script host exposes to commands.
 #[derive(Clone, Copy)]
 pub struct ScriptView {
     /// Player reference origin at the actor's feet.
-    pub feet: [f32; 3],
+    pub feet: Position,
 
     /// Player reference rotation in record angle order.
     pub rotation: Rotation,
@@ -80,10 +93,10 @@ pub trait ScriptHost {
     fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError>;
 
     /// Reads a reference's world position.
-    fn reference_position(&self, form: FormId) -> Result<[f32; 3], ScriptError>;
+    fn reference_position(&self, form: FormId) -> Result<Position, ScriptError>;
 
     /// Reads a reference's rotation as X, Y and Z degrees.
-    fn reference_angles(&self, form: FormId) -> Result<[f64; 3], ScriptError>;
+    fn reference_angles(&self, form: FormId) -> Result<ScriptAngles, ScriptError>;
 
     /// Reads a reference's uniform scale.
     fn reference_scale(&self, form: FormId) -> Result<f32, ScriptError>;
@@ -93,7 +106,7 @@ pub trait ScriptHost {
         &mut self,
         form: FormId,
         axis: u8,
-        value: f32,
+        value: GameUnits,
     ) -> Result<(), ScriptError>;
 
     /// Sets one rotation angle in degrees.
@@ -101,7 +114,7 @@ pub trait ScriptHost {
         &mut self,
         form: FormId,
         axis: u8,
-        value: f32,
+        value: Degrees,
     ) -> Result<(), ScriptError>;
 
     /// Sets a reference's uniform scale.
@@ -123,14 +136,14 @@ pub trait ScriptHost {
         &mut self,
         form: FormId,
         target: FormId,
-        offset: [f32; 3],
+        offset: Offset,
     ) -> Result<(), ScriptError>;
 
     /// Returns whether moves go through the task queue.
     fn task_queue_active(&self) -> bool;
 
     /// Sets a quest's script processing delay.
-    fn set_quest_delay(&mut self, form: FormId, delay: f32) -> Result<(), ScriptError>;
+    fn set_quest_delay(&mut self, form: FormId, delay: Seconds) -> Result<(), ScriptError>;
 
     /// Requests one non-forcing weather change.
     fn set_weather(&mut self, weather: FormId, override_others: bool) -> Result<(), ScriptError>;

@@ -20,7 +20,7 @@ pub struct Mesh {
     pub name: Option<String>,
 
     /// World transform, row-major.
-    pub world: [[f32; 4]; 4],
+    pub world: TransformMatrix,
 
     /// Geometry parsed from the scene graph.
     pub geometry: GeometryData,
@@ -86,7 +86,7 @@ impl Nif {
     ///
     /// Collision bodies use the target object's matrix, so this shares the
     /// render scene's transform rules, including the root fade-node exception.
-    pub fn object_world_matrices(&self) -> Result<HashMap<u32, [[f32; 4]; 4]>> {
+    pub fn object_world_matrices(&self) -> Result<HashMap<u32, TransformMatrix>> {
         let mut matrices = HashMap::new();
         let mut scene = Scene::default();
         self.visit_roots(&mut scene, Some(&mut matrices))?;
@@ -98,12 +98,12 @@ impl Nif {
     fn visit_roots(
         &self,
         scene: &mut Scene,
-        mut matrices: Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
+        mut matrices: Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<()> {
         for root in self.roots() {
             self.visit(
                 *root as u32,
-                identity(),
+                TransformMatrix::IDENTITY,
                 &Material::default(),
                 scene,
                 0,
@@ -118,10 +118,10 @@ impl Nif {
     fn record_object(
         &self,
         index: u32,
-        world: [[f32; 4]; 4],
+        world: TransformMatrix,
         object: &Object,
         inherited: &Material,
-        matrices: &mut Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
+        matrices: &mut Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<Material> {
         if let Some(map) = matrices.as_deref_mut() {
             map.insert(index, world);
@@ -137,11 +137,11 @@ impl Nif {
     fn visit(
         &self,
         index: u32,
-        parent: [[f32; 4]; 4],
+        parent: TransformMatrix,
         inherited: &Material,
         scene: &mut Scene,
         depth: usize,
-        mut matrices: Option<&mut HashMap<u32, [[f32; 4]; 4]>>,
+        mut matrices: Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<()> {
         if depth > MAX_DEPTH {
             return Err(NifError::SceneTooDeep { depth });
@@ -159,7 +159,7 @@ impl Nif {
             let Some(node) = self.parse_node(block)? else {
                 return Ok(());
             };
-            let world = multiply(parent, node_matrix(type_name, depth, &node.object));
+            let world = parent.multiply(&node_matrix(type_name, depth, &node.object));
             let material =
                 self.record_object(index, world, &node.object, inherited, &mut matrices)?;
 
@@ -182,7 +182,7 @@ impl Nif {
                 return Ok(());
             }
 
-            let world = multiply(parent, object_matrix(&shape.object));
+            let world = parent.multiply(&object_matrix(&shape.object));
             let material =
                 self.record_object(index, world, &shape.object, inherited, &mut matrices)?;
 
@@ -297,60 +297,40 @@ fn apply_property(material: &mut Material, property: Property) {
     }
 }
 
-/// Identity used when a scene node has no transform.
-const fn identity() -> [[f32; 4]; 4] {
-    [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-}
-
 /// Builds the object's translation-rotation-scale matrix in column form.
 ///
 /// The file stores the rotation as three matrix rows that multiply a column
 /// vector. Keeping each row in place matches the engine; transposing turns
 /// ceiling-fan blades vertical and rotates room tiles.
-fn object_matrix(object: &Object) -> [[f32; 4]; 4] {
+fn object_matrix(object: &Object) -> TransformMatrix {
     let scale = object.scale;
-    let rotation = object.rotation;
-    let translation = object.translation;
+    let row = |values: RotationRow, translation: f32| {
+        TransformRow::new(
+            values.x * scale,
+            values.y * scale,
+            values.z * scale,
+            translation,
+        )
+    };
 
-    [
-        [
-            rotation[0][0] * scale,
-            rotation[0][1] * scale,
-            rotation[0][2] * scale,
-            translation[0],
-        ],
-        [
-            rotation[1][0] * scale,
-            rotation[1][1] * scale,
-            rotation[1][2] * scale,
-            translation[1],
-        ],
-        [
-            rotation[2][0] * scale,
-            rotation[2][1] * scale,
-            rotation[2][2] * scale,
-            translation[2],
-        ],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+    TransformMatrix::new(
+        row(object.rotation.first_row, object.translation.x),
+        row(object.rotation.second_row, object.translation.y),
+        row(object.rotation.third_row, object.translation.z),
+        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    )
 }
 
 /// Builds the object's translation and scale matrix without rotation.
-fn object_translation_scale(object: &Object) -> [[f32; 4]; 4] {
+fn object_translation_scale(object: &Object) -> TransformMatrix {
     let scale = object.scale;
-    let translation = object.translation;
 
-    [
-        [scale, 0.0, 0.0, translation[0]],
-        [0.0, scale, 0.0, translation[1]],
-        [0.0, 0.0, scale, translation[2]],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+    TransformMatrix::new(
+        TransformRow::new(scale, 0.0, 0.0, object.translation.x),
+        TransformRow::new(0.0, scale, 0.0, object.translation.y),
+        TransformRow::new(0.0, 0.0, scale, object.translation.z),
+        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    )
 }
 
 /// Returns whether a shape is an editor-only marker.
@@ -370,27 +350,12 @@ fn is_editor_marker(name: Option<&str>) -> bool {
 /// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
 /// render transform. Applying it turns whole room tiles; keep its translation
 /// and scale instead.
-fn node_matrix(type_name: &str, depth: usize, object: &Object) -> [[f32; 4]; 4] {
+fn node_matrix(type_name: &str, depth: usize, object: &Object) -> TransformMatrix {
     if depth == 0 && type_name == "BSFadeNode" {
         object_translation_scale(object)
     } else {
         object_matrix(object)
     }
-}
-
-/// Multiplies two row-major matrices.
-fn multiply(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
-    let mut out = [[0.0f32; 4]; 4];
-
-    for (row, values) in out.iter_mut().enumerate() {
-        for (column, value) in values.iter_mut().enumerate() {
-            for index in 0..4 {
-                *value += left[row][index] * right[index][column];
-            }
-        }
-    }
-
-    out
 }
 
 #[cfg(test)]

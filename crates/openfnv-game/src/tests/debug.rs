@@ -1,5 +1,7 @@
 //! Temporary debug control tests.
 
+use openfnv_core::{GameUnitsPerSecond, Seconds};
+
 use crate::Input;
 
 use super::{settled_session, walk};
@@ -7,7 +9,7 @@ use super::{settled_session, walk};
 #[test]
 fn debug_speed_changes_movement_distance() {
     let mut fast = settled_session();
-    fast.set_move_speed(616.0);
+    fast.set_move_speed(GameUnitsPerSecond::new(616.0));
     assert_eq!(fast.move_speed(), 616.0);
 
     let start = fast.pose().expect("pose").transform.position;
@@ -34,7 +36,7 @@ fn debug_flying_can_be_set_directly() {
             vertical: 1.0,
             ..Input::default()
         },
-        1.0,
+        Seconds::new(1.0),
     );
 
     assert!(session.pose().expect("pose").transform.position.z > start + 500.0);

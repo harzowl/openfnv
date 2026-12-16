@@ -9,7 +9,7 @@ use bevy::render::render_resource::{
 use bevy::render::renderer::{RenderContext, ViewQuery};
 use bevy::render::view::ViewTarget;
 
-use crate::image_space::bloom::{BLOOM_LEVELS, ImageSpaceAverages, ImageSpaceTargets};
+use crate::image_space::bloom::{ImageSpaceAverages, ImageSpaceTargets};
 use crate::image_space::post::{ImageSpacePipeline, ImageSpacePipelines, ImageSpaceUniform};
 
 /// Bindings and dynamic uniform offset shared by every post-process pass.
@@ -128,31 +128,12 @@ fn draw_bloom_chain(
     current_average: &TextureView,
     previous_average: &TextureView,
 ) {
-    draw_pass(
-        ctx,
-        bindings,
-        pipelines.downsample_scene,
-        scene,
-        current_average,
-        &targets.levels[0].default_view,
-    );
-
-    for level in 1..BLOOM_LEVELS {
-        draw_pass(
-            ctx,
-            bindings,
-            pipelines.downsample,
-            &targets.levels[level - 1].default_view,
-            current_average,
-            &targets.levels[level].default_view,
-        );
-    }
-
+    draw_downsample_chain(ctx, bindings, pipelines, targets, scene, current_average);
     draw_pass(
         ctx,
         bindings,
         pipelines.average,
-        &targets.levels[BLOOM_LEVELS - 1].default_view,
+        &targets.fourth_level.default_view,
         previous_average,
         current_average,
     );
@@ -160,7 +141,7 @@ fn draw_bloom_chain(
         ctx,
         bindings,
         pipelines.bright_blur,
-        &targets.levels[0].default_view,
+        &targets.first_level.default_view,
         current_average,
         &targets.vertical.default_view,
     );
@@ -171,6 +152,49 @@ fn draw_bloom_chain(
         &targets.vertical.default_view,
         current_average,
         &targets.horizontal.default_view,
+    );
+}
+
+/// Downsamples the scene through the four bloom levels.
+fn draw_downsample_chain(
+    ctx: &mut RenderContext,
+    bindings: &PassBindings<'_>,
+    pipelines: &ResolvedPipelines<'_>,
+    targets: &ImageSpaceTargets,
+    source: &TextureView,
+    current_average: &TextureView,
+) {
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.downsample_scene,
+        source,
+        current_average,
+        &targets.first_level.default_view,
+    );
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.downsample,
+        &targets.first_level.default_view,
+        current_average,
+        &targets.second_level.default_view,
+    );
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.downsample,
+        &targets.second_level.default_view,
+        current_average,
+        &targets.third_level.default_view,
+    );
+    draw_pass(
+        ctx,
+        bindings,
+        pipelines.downsample,
+        &targets.third_level.default_view,
+        current_average,
+        &targets.fourth_level.default_view,
     );
 }
 

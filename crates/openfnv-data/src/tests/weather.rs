@@ -1,10 +1,61 @@
 //! Weather, climate and game-global decoding tests.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Rgb, Rgba};
+
+use crate::{ByteRgba, WeatherSlot};
+use openfnv_core::Seconds;
 
 use super::fields;
 use super::list::weather_list;
-use crate::{Cell, Climate, ClimateWeather, GameSetting, Global, Weather};
+use crate::{Cell, Climate, ClimateWeather, CloudLayerSpeeds, GameSetting, Global, Weather};
+
+fn channels(color: ByteRgba) -> [u8; 4] {
+    [color.red, color.green, color.blue, color.alpha]
+}
+
+fn assert_decoded_weather(weather: &Weather) {
+    assert_eq!(channels(weather.sky_upper.day), [10, 20, 30, 0]);
+    assert_eq!(channels(weather.ambient.day), [7, 8, 9, 0]);
+    assert_eq!(channels(weather.sunlight.day), [11, 12, 13, 0]);
+    assert_eq!(channels(weather.sky_lower.day), [4, 5, 6, 0]);
+    assert_eq!(channels(weather.horizon.day), [1, 2, 3, 0]);
+    assert_eq!(channels(weather.clouds_lower.day), [5, 6, 7, 0]);
+    assert_eq!(channels(weather.clouds_upper.day), [41, 42, 43, 0]);
+    assert_eq!(weather.cloud_layer_count, 4);
+    assert_eq!(
+        weather.cloud_layer_speeds,
+        CloudLayerSpeeds {
+            first_layer: 52,
+            second_layer: 0,
+            third_layer: 0,
+            fourth_layer: 65,
+        }
+    );
+    assert_eq!(
+        weather.cloud_textures.first_layer.as_deref(),
+        Some("Sky\\alpha.dds")
+    );
+    assert_eq!(
+        weather.cloud_textures.fourth_layer.as_deref(),
+        Some("Sky\\NVCloudlight.dds")
+    );
+    assert_eq!(
+        channels(weather.cloud_colors.first_layer.day),
+        [21, 22, 23, 0]
+    );
+    assert_eq!(
+        channels(weather.cloud_colors.fourth_layer.high_noon),
+        [31, 32, 33, 0]
+    );
+    assert_eq!(weather.weather_data.wind_speed(), 50);
+    assert_eq!(weather.weather_data.transition_spread(), 255);
+    assert_eq!(weather.weather_data.sun_glare(), 54);
+    assert_eq!(weather.weather_data.flags(), 1);
+    assert_eq!(
+        weather.weather_data.lightning_color(),
+        Rgb::new(0.0, 0.0, 0.0)
+    );
+}
 
 #[test]
 fn decodes_weather_colours_and_cloud_layers() {
@@ -38,29 +89,7 @@ fn decodes_weather_colours_and_cloud_layers() {
     ]))
     .expect("weather");
 
-    assert_eq!(weather.sky_upper.day().to_array(), [10, 20, 30, 0]);
-    assert_eq!(weather.ambient.day().to_array(), [7, 8, 9, 0]);
-    assert_eq!(weather.sunlight.day().to_array(), [11, 12, 13, 0]);
-    assert_eq!(weather.sky_lower.day().to_array(), [4, 5, 6, 0]);
-    assert_eq!(weather.horizon.day().to_array(), [1, 2, 3, 0]);
-    assert_eq!(weather.clouds_lower.day().to_array(), [5, 6, 7, 0]);
-    assert_eq!(weather.clouds_upper.day().to_array(), [41, 42, 43, 0]);
-    assert_eq!(weather.cloud_layer_count, 4);
-    assert_eq!(weather.cloud_layer_speeds, [52, 0, 0, 65]);
-    assert_eq!(weather.cloud_textures[0].as_deref(), Some("Sky\\alpha.dds"));
-    assert_eq!(
-        weather.cloud_textures[3].as_deref(),
-        Some("Sky\\NVCloudlight.dds")
-    );
-    assert_eq!(weather.cloud_colors[0].day().to_array(), [21, 22, 23, 0]);
-    assert_eq!(
-        weather.cloud_colors[3].values[4].to_array(),
-        [31, 32, 33, 0]
-    );
-    assert_eq!(
-        weather.weather_data,
-        [50, 45, 45, 255, 54, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0]
-    );
+    assert_decoded_weather(&weather);
     assert_eq!(weather.fog_data, crate::WeatherFog::default());
 }
 
@@ -110,8 +139,8 @@ fn widens_the_older_four_slot_weather_colours() {
 
     let old = Weather::decode(fields([(b"NAM0", &old)])).expect("old weather");
 
-    assert_eq!(old.sky_upper.day().to_array(), [40, 50, 60, 0]);
-    assert_eq!(old.sky_upper.values[4], Default::default());
+    assert_eq!(channels(old.sky_upper.day), [40, 50, 60, 0]);
+    assert_eq!(old.sky_upper.high_noon, ByteRgba::default());
 }
 
 #[test]
@@ -140,9 +169,9 @@ fn decodes_climate_weathers_timing_and_textures() {
         }]
     );
     assert_eq!(climate.timing.expect("timing").sunset_end, 120);
-    assert_eq!(climate.sun_textures[0].as_deref(), Some("Sky\\Sun.dds"));
+    assert_eq!(climate.sun_textures.disc.as_deref(), Some("Sky\\Sun.dds"));
     assert_eq!(
-        climate.sun_textures[1].as_deref(),
+        climate.sun_textures.glare.as_deref(),
         Some("Sky\\NV_sunglare.dds")
     );
     assert_eq!(climate.stars_model.as_deref(), Some("Sky\\Stars.nif"));
@@ -196,27 +225,28 @@ fn decodes_weather_image_space_slots() {
     ]))
     .expect("weather");
 
+    let modifiers = weather.image_space_modifiers;
     assert_eq!(
-        weather.image_space_modifiers[0].map(|id| id.raw()),
+        modifiers.get(WeatherSlot::Sunrise).map(FormId::raw),
         Some(0x800)
     );
     assert_eq!(
-        weather.image_space_modifiers[1].map(|id| id.raw()),
+        modifiers.get(WeatherSlot::Day).map(FormId::raw),
         Some(0x805)
     );
     assert_eq!(
-        weather.image_space_modifiers[2].map(|id| id.raw()),
+        modifiers.get(WeatherSlot::Sunset).map(FormId::raw),
         Some(0x802)
     );
     assert_eq!(
-        weather.image_space_modifiers[3].map(|id| id.raw()),
+        modifiers.get(WeatherSlot::Night).map(FormId::raw),
         Some(0x803)
     );
     assert_eq!(
-        weather.image_space_modifiers[4].map(|id| id.raw()),
+        modifiers.get(WeatherSlot::HighNoon).map(FormId::raw),
         Some(0x804)
     );
-    assert_eq!(weather.image_space_modifiers[5], None);
+    assert_eq!(modifiers.get(WeatherSlot::Midnight), None);
 }
 
 #[test]
@@ -245,12 +275,18 @@ fn decodes_image_space_modifier_colour_keys() {
     assert_eq!(modifier.editor_id.as_deref(), Some("WeatherIS"));
     assert_eq!(modifier.duration, 2.0);
     assert!(!modifier.override_time);
-    assert_eq!(modifier.tint_at(0.0), [1.0, 0.5, 0.25, 0.5]);
+    assert_eq!(
+        modifier.tint_at(Seconds::new(0.0)),
+        Rgba::new(1.0, 0.5, 0.25, 0.5)
+    );
 
-    let middle = modifier.tint_at(0.5);
-    assert!((middle[1] - 0.75).abs() < 1e-6);
-    assert!((middle[3] - 0.25).abs() < 1e-6);
-    assert_eq!(modifier.fade_at(2.0), [1.0, 1.0, 1.0, 0.0]);
+    let middle = modifier.tint_at(Seconds::new(0.5));
+    assert!((middle.green - 0.75).abs() < 1e-6);
+    assert!((middle.alpha - 0.25).abs() < 1e-6);
+    assert_eq!(
+        modifier.fade_at(Seconds::new(2.0)),
+        Rgba::new(1.0, 1.0, 1.0, 0.0)
+    );
 }
 
 #[test]
@@ -273,16 +309,28 @@ fn decodes_weather_legacy_data_model_inam_and_sounds() {
     ]))
     .expect("weather");
 
+    assert_eq!(weather.weather_data.wind_speed(), 1);
+    assert_eq!(weather.weather_data.transition_spread(), 4);
+    assert_eq!(weather.weather_data.sun_glare(), 5);
+    assert_eq!(weather.weather_data.precipitation_begin(), 7);
+    assert_eq!(weather.weather_data.precipitation_end(), 8);
+    assert_eq!(weather.weather_data.flags(), 12);
     assert_eq!(
-        weather.weather_data,
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 255, 255, 255]
+        weather.weather_data.lightning_color(),
+        Rgb::new(1.0, 1.0, 1.0)
     );
     assert_eq!(
         weather.precipitation_model.as_deref(),
         Some("Meshes\\Precip.nif")
     );
-    assert_eq!(weather.image_space_parameters[0].first[0], 1.25);
-    assert_eq!(weather.image_space_parameters[1].first[0], 2.5);
+    assert_eq!(
+        weather.image_space_parameters.first.first.eye_adapt_speed,
+        1.25
+    );
+    assert_eq!(
+        weather.image_space_parameters.second.first.eye_adapt_speed,
+        2.5
+    );
     assert_eq!(weather.sounds.len(), 1);
     assert_eq!(weather.sounds[0].sound.raw(), 0x800);
     assert_eq!(weather.sounds[0].kind, 3);

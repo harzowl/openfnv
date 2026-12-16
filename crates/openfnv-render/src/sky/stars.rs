@@ -8,13 +8,14 @@ use bevy::mesh::Mesh;
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
+use openfnv_core::{Direction, Rgb};
 use openfnv_data::Climate;
 use openfnv_world::World;
 
 use crate::SessionHost;
 use crate::color::retail_color_scaled_alpha;
 use crate::render::{GameAssets, active_look};
-use crate::scene::assets::{mesh_from_vertices, to_bevy};
+use crate::scene::assets::{mesh_from_vertices, to_bevy_direction};
 use crate::scene::world::load_scene;
 use crate::sky::SkyLook;
 use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_material, sky_texture};
@@ -36,13 +37,13 @@ pub(crate) struct StarsLook {
     pub model: Option<String>,
 
     /// Weather star tint in normalized RGB.
-    pub tint: [f32; 3],
+    pub tint: Rgb,
 
     /// Fade alpha, zero during the daytime colour window.
     pub alpha: f32,
 
     /// Normalized game-space rotation axis.
-    pub axis: [f32; 3],
+    pub axis: Direction,
 
     /// Rotation angle around `axis` in radians.
     pub angle: f32,
@@ -54,7 +55,7 @@ impl StarsLook {
     pub(crate) fn resolve(
         world: &World,
         climate: &Climate,
-        tint: [f32; 3],
+        tint: Rgb,
         hour: f32,
         days_passed: u32,
         timing: Timing,
@@ -98,18 +99,18 @@ pub(crate) fn fade_alpha(hour: f32, timing: Timing, extension: f32) -> f32 {
 
 /// Reads the configured star rotation axis and returns its normalized form and angle.
 #[must_use]
-pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> ([f32; 3], f32) {
+pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> (Direction, f32) {
     let setting = |name: &str, fallback: f32| world.game_setting_float(name).unwrap_or(fallback);
-    let axis = [
+    let axis = Direction::new(
         setting("fStarsRotateXAxis", 0.0),
         setting("fStarsRotateYAxis", 0.0),
         setting("fStarsRotateZAxis", 1.0),
-    ];
-    let length = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
+    );
+    let length = (axis.x * axis.x + axis.y * axis.y + axis.z * axis.z).sqrt();
     let axis = if length > f32::EPSILON {
-        [axis[0] / length, axis[1] / length, axis[2] / length]
+        axis.scaled(1.0 / length)
     } else {
-        [0.0, 0.0, 1.0]
+        Direction::new(0.0, 0.0, 1.0)
     };
     let period = setting("fStarsRotateDays", DEFAULT_ROTATE_DAYS);
     let angle = if period > f32::EPSILON {
@@ -227,7 +228,7 @@ fn update_stars_look(
         Visibility::Hidden
     };
     transform.rotation = Quat::from_axis_angle(
-        Vec3::from_array(to_bevy(look.axis)).normalize_or_zero(),
+        Vec3::from_array(to_bevy_direction(look.axis)).normalize_or_zero(),
         look.angle,
     );
 
@@ -325,8 +326,8 @@ fn spawn_star_meshes(
         let mut vertices = crate::Vertex::from_mesh(source_mesh);
 
         for vertex in &mut vertices {
-            vertex.position = vertex.position.map(|channel| channel * scale);
-            vertex.color = [1.0, 1.0, 1.0, 1.0];
+            vertex.position = vertex.position.scaled(scale);
+            vertex.color = openfnv_core::Rgba::new(1.0, 1.0, 1.0, 1.0);
         }
 
         let Some(bevy_mesh) =

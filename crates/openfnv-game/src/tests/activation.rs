@@ -1,9 +1,9 @@
 //! Activation pick and load-door tests.
 
-use openfnv_core::FormId;
+use openfnv_core::{Acceleration, Extents, FormId, Radians, Seconds};
 use openfnv_data::{
-    Cell as CellData, RecordKind, Reference as ReferenceData, Rotation, Static, Teleport,
-    Transform, Vector3,
+    Cell as CellData, Position, RecordKind, Reference as ReferenceData, Rotation, Static, Teleport,
+    Transform,
 };
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, FormHandle, ReferenceHandle, World};
@@ -14,7 +14,7 @@ use crate::Session;
 
 fn teleport_reference(
     base: FormId,
-    position: Vector3,
+    position: Position,
     teleport: Option<Teleport>,
 ) -> ReferenceData {
     ReferenceData {
@@ -40,14 +40,17 @@ fn place_door(world: &mut World, base: FormHandle, cell: CellHandle, destination
             cell,
             teleport_reference(
                 FormId::from_raw(0x802),
-                Vector3 {
+                Position {
                     x: -71_680.0,
                     y: 2048.0,
                     z: 0.0,
                 },
                 Some(Teleport {
                     door: destination,
-                    transform: Transform::new(Vector3::new(10.0, 20.0, 30.0), Rotation::yaw(0.5)),
+                    transform: Transform::new(
+                        Position::new(10.0, 20.0, 30.0),
+                        Rotation::yaw(Radians::new(0.5)),
+                    ),
                 }),
             ),
         )
@@ -78,7 +81,7 @@ fn door_world() -> (World, FormId, FormId) {
             inside,
             teleport_reference(
                 FormId::from_raw(0x802),
-                Vector3 {
+                Position {
                     x: 0.0,
                     y: 0.0,
                     z: 0.0,
@@ -101,10 +104,10 @@ fn form_of(session: &Session, reference: ReferenceHandle) -> FormId {
     world.form_data(form).expect("form").id()
 }
 
-type Hull = (Option<FormId>, [f32; 3], [f32; 3]);
+type Hull = (Option<FormId>, Position, Extents);
 
 fn replace_with_hulls(session: &mut Session, hulls: &[Hull]) {
-    let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let mut physics = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
 
     for &(owner, center, half) in hulls {
         let hull = openfnv_test_support::box_hull(center, half);
@@ -124,8 +127,8 @@ fn replace_with_hulls(session: &mut Session, hulls: &[Hull]) {
 fn replace_with_hull(
     session: &mut Session,
     owner: Option<FormId>,
-    center: [f32; 3],
-    half: [f32; 3],
+    center: Position,
+    half: Extents,
 ) {
     replace_with_hulls(session, &[(owner, center, half)]);
 }
@@ -134,8 +137,8 @@ fn door_collision(session: &mut Session) {
     replace_with_hull(
         session,
         Some(FormId::from_raw(0x804)),
-        [-71_680.0, 2098.0, 120.0],
-        [25.0, 5.0, 30.0],
+        Position::new(-71_680.0, 2098.0, 120.0),
+        Extents::new(25.0, 5.0, 30.0),
     );
 }
 
@@ -169,8 +172,8 @@ fn door_at(session: &mut Session, front: f32) {
     replace_with_hull(
         session,
         Some(FormId::from_raw(0x804)),
-        [-71_680.0, 2048.0 + front + 5.0, 120.0],
-        [25.0, 5.0, 30.0],
+        Position::new(-71_680.0, 2048.0 + front + 5.0, 120.0),
+        Extents::new(25.0, 5.0, 30.0),
     );
 }
 
@@ -195,7 +198,7 @@ fn fuzzy_session(radius: Option<f32>) -> Session {
             cell,
             teleport_reference(
                 FormId::from_raw(0x802),
-                Vector3::new(2048.0, 2080.0, 0.0),
+                Position::new(2048.0, 2080.0, 0.0),
                 Some(Teleport {
                     door: FormId::from_raw(0x803),
                     transform: Transform::default(),
@@ -208,8 +211,8 @@ fn fuzzy_session(radius: Option<f32>) -> Session {
     replace_with_hull(
         &mut session,
         Some(FormId::from_raw(0x804)),
-        [2068.0, 2128.0, 120.0],
-        [10.0, 10.0, 10.0],
+        Position::new(2068.0, 2128.0, 120.0),
+        Extents::new(10.0, 10.0, 10.0),
     );
 
     session
@@ -251,11 +254,15 @@ fn a_wall_blocks_the_crosshair_target() {
     replace_with_hulls(
         &mut session,
         &[
-            (None, [-71_680.0, 2070.0, 120.0], [25.0, 5.0, 30.0]),
+            (
+                None,
+                Position::new(-71_680.0, 2070.0, 120.0),
+                Extents::new(25.0, 5.0, 30.0),
+            ),
             (
                 Some(FormId::from_raw(0x804)),
-                [-71_680.0, 2150.0, 120.0],
-                [25.0, 5.0, 30.0],
+                Position::new(-71_680.0, 2150.0, 120.0),
+                Extents::new(25.0, 5.0, 30.0),
             ),
         ],
     );
@@ -270,8 +277,8 @@ fn a_door_out_of_reach_is_not_targeted() {
     replace_with_hull(
         &mut session,
         Some(FormId::from_raw(0x804)),
-        [-71_680.0, 2248.0, 120.0],
-        [25.0, 5.0, 30.0],
+        Position::new(-71_680.0, 2248.0, 120.0),
+        Extents::new(25.0, 5.0, 30.0),
     );
 
     assert!(session.activation_target().is_none());
@@ -282,10 +289,14 @@ fn looking_away_clears_the_target() {
     let mut session = door_session();
     session.step(
         Input {
-            look: Rotation::new(0.0, 0.0, std::f32::consts::PI),
+            look: Rotation::new(
+                Radians::new(0.0),
+                Radians::new(0.0),
+                Radians::new(std::f32::consts::PI),
+            ),
             ..Input::default()
         },
-        0.0,
+        Seconds::new(0.0),
     );
 
     assert!(session.activation_target().is_none());

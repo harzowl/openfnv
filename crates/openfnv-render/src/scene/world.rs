@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
-use openfnv_core::FormId;
+use openfnv_core::{FormId, TransformMatrix};
 use openfnv_data::RecordKind;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::{Material, Nif, Scene};
@@ -391,7 +391,7 @@ fn add_collection(
 fn add_model(
     context: &StaticContext<'_>,
     model: &str,
-    transform: &[[f32; 4]; 4],
+    transform: &TransformMatrix,
     scenes: &mut SceneCache,
     result: &mut Statics,
 ) {

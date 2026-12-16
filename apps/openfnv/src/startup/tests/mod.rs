@@ -1,3 +1,5 @@
+use openfnv::core::Seconds;
+
 use std::io;
 use std::path::PathBuf;
 
@@ -147,7 +149,7 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
         .expect("HonestHearts.esm in installed load order");
     assert_eq!(rain.plugin_id().raw(), expected_plugin as u8);
     assert!(session.force_weather(rain, true));
-    session.step(Input::default(), 0.016);
+    session.step(Input::default(), Seconds::new(0.016));
 
     let mut models: Vec<_> = session
         .active_weather_activators()

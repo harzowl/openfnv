@@ -215,7 +215,7 @@ fn linked_debug_settings_drive_the_session() {
     let session = host.session.as_ref().expect("session");
     assert!((session.move_speed() - 500.0).abs() < f32::EPSILON);
     assert!(session.is_flying());
-    assert!((session.game_hour() - 18.0).abs() < 1.0e-3);
+    assert!((session.game_hour().hours() - 18.0).abs() < 1.0e-3);
 }
 
 #[test]

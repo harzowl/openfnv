@@ -1,5 +1,7 @@
 //! Temporary fly-mode test.
 
+use openfnv_core::Seconds;
+
 use crate::Input;
 
 use super::settled_session;
@@ -15,7 +17,7 @@ fn flies_without_gravity() {
             vertical: 1.0,
             ..Input::default()
         },
-        1.0,
+        Seconds::new(1.0),
     );
 
     assert!(session.is_flying());

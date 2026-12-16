@@ -1,5 +1,6 @@
 //! Climate weather selection.
 
+use openfnv_core::Position;
 use openfnv_data::{Climate, ClimateWeather, GameSetting, Global, RecordKind, Weather};
 
 use crate::{FormHandle, World};
@@ -138,11 +139,13 @@ pub(super) fn region_weather_world() -> (World, FormHandle, FormHandle) {
 #[test]
 fn region_weather_overrides_the_climate() {
     let (world, space, climate) = region_weather_world();
-    let inside = world.weather_at(climate, space, 5.0, 5.0).expect("inside");
+    let inside = world
+        .weather_at(climate, space, Position::new(5.0, 5.0, 0.0))
+        .expect("inside");
     assert_eq!(inside.editor_id.as_deref(), Some("Region"));
 
     let outside = world
-        .weather_at(climate, space, 20.0, 5.0)
+        .weather_at(climate, space, Position::new(20.0, 5.0, 0.0))
         .expect("outside");
     assert_eq!(outside.editor_id.as_deref(), Some("Climate"));
 }

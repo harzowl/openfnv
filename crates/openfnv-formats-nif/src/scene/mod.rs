@@ -13,10 +13,10 @@ use crate::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bound {
     /// Box centre in skeleton space.
-    pub center: [f32; 3],
+    pub center: Position,
 
     /// Half extents of the box.
-    pub half_extents: [f32; 3],
+    pub half_extents: Extents,
 }
 
 /// A parsed scene-graph node.
@@ -49,8 +49,10 @@ impl Nif {
 
             let mut cursor = Cursor::new(self.block_body(extra), 0);
             let _name = cursor.u32().ok()?;
-            let center = [cursor.f32().ok()?, cursor.f32().ok()?, cursor.f32().ok()?];
-            let half_extents = [cursor.f32().ok()?, cursor.f32().ok()?, cursor.f32().ok()?];
+            let (x, y, z) = read_components(&mut cursor).ok()?;
+            let center = Position::new(x, y, z);
+            let (x, y, z) = read_components(&mut cursor).ok()?;
+            let half_extents = Extents::new(x, y, z);
 
             return Some(Bound {
                 center,

@@ -1,12 +1,9 @@
 use super::*;
 
 fn weather(data6: u8, data7: u8) -> Weather {
-    let mut data = [0u8; 15];
-    data[6] = data6;
-    data[7] = data7;
-
     Weather {
-        weather_data: data,
+        weather_data: openfnv_data::WeatherData::default()
+            .with_precipitation_thresholds(data6, data7),
         ..Weather::default()
     }
 }

@@ -3874,6 +3874,7 @@ dependencies = [
 name = "openfnv-formats-nif"
 version = "0.1.0"
 dependencies = [
+ "openfnv-core",
  "openfnv-formats-bsa",
  "openfnv-test-support",
  "thiserror 2.0.21",
@@ -3999,6 +4000,7 @@ name = "openfnv-test-support"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "openfnv-core",
  "tempfile",
 ]
 

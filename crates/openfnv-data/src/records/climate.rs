@@ -42,6 +42,16 @@ pub struct ClimateTiming {
     pub moons_and_phase: u8,
 }
 
+/// Sun-disc and sun-glare texture paths from `FNAM` and `GNAM`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SunTextures {
+    /// Sun-disc texture path from `FNAM`.
+    pub disc: Option<String>,
+
+    /// Sun-glare texture path from `GNAM`.
+    pub glare: Option<String>,
+}
+
 /// Fields decoded from a `CLMT` record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Climate {
@@ -54,8 +64,8 @@ pub struct Climate {
     /// Day boundaries from `TNAM`.
     pub timing: Option<ClimateTiming>,
 
-    /// Sun-disc texture paths from `FNAM` and `GNAM`.
-    pub sun_textures: [Option<String>; 2],
+    /// Sun-disc and sun-glare texture paths from `FNAM` and `GNAM`.
+    pub sun_textures: SunTextures,
 
     /// Night-sky model path from `MODL`.
     pub stars_model: Option<String>,
@@ -69,8 +79,8 @@ impl Climate {
         for (signature, data) in fields {
             match signature {
                 EDID => climate.editor_id = Some(text(signature, data)?),
-                FNAM => climate.sun_textures[0] = Some(text(signature, data)?),
-                GNAM => climate.sun_textures[1] = Some(text(signature, data)?),
+                FNAM => climate.sun_textures.disc = Some(text(signature, data)?),
+                GNAM => climate.sun_textures.glare = Some(text(signature, data)?),
                 MODL => climate.stars_model = Some(text(signature, data)?),
                 TNAM => {
                     let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {

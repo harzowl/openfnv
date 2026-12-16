@@ -209,7 +209,7 @@ pub(crate) fn readout(host: Option<&SessionHost>, fps: f32) -> String {
         rotation.pitch,
         rotation.roll,
         rotation.yaw,
-        format_clock(session.game_hour()),
+        session.game_hour(),
         if flying { "on" } else { "off" },
         speed,
         if host.input.sprint { "on" } else { "off" },
@@ -270,7 +270,7 @@ fn place_labels<'a>(session: &'a Session, x: f32, y: f32) -> PlaceLabels<'a> {
         .and_then(|weather| weather.editor_id.as_deref())
         .unwrap_or("--");
     let region = worldspace_form
-        .and_then(|form| world.region_at(form, x, y))
+        .and_then(|form| world.region_at(form, openfnv_core::Position::new(x, y, 0.0)))
         .and_then(|region| region.editor_id.as_deref())
         .unwrap_or("--");
 
@@ -281,13 +281,4 @@ fn place_labels<'a>(session: &'a Session, x: f32, y: f32) -> PlaceLabels<'a> {
         weather,
         climate,
     }
-}
-
-/// Formats a game hour as a 24-hour `hh:mm` clock.
-pub(crate) fn format_clock(hour: f32) -> String {
-    let minutes = ((hour.rem_euclid(24.0) * 60.0).floor() as u32).min(1439);
-    let hours = minutes / 60;
-    let minutes = minutes % 60;
-
-    format!("{hours:02}:{minutes:02}")
 }

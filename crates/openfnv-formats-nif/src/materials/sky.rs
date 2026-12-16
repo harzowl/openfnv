@@ -20,7 +20,7 @@ pub struct SkyShader {
     pub shader_flags: u32,
 
     /// Second shader flag word.
-    pub shader_flags2: u32,
+    pub second_shader_flags: u32,
 
     /// Environment-map scale inherited from `BSShaderProperty`.
     pub environment_scale: f32,
@@ -52,7 +52,7 @@ impl Nif {
             property_flags: header.property_flags,
             shader_type: header.shader_type,
             shader_flags: header.shader_flags,
-            shader_flags2: header.shader_flags2,
+            second_shader_flags: header.second_shader_flags,
             environment_scale: header.environment_scale,
             sky_type,
             texture,

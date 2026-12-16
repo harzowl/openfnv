@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Offset};
 use openfnv_data::Transform;
 
 use crate::vm::locals::Locals;
@@ -60,7 +60,7 @@ pub(crate) struct QueuedMove {
     pub(crate) target: FormId,
 
     /// X, Y and Z offsets from the target origin.
-    pub(crate) offset: [f32; 3],
+    pub(crate) offset: Offset,
 }
 
 /// One weather side effect requested by a script command.

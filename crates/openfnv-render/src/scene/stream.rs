@@ -238,8 +238,9 @@ fn spawn_prepared_meshes(
 
         if texture.is_some() {
             material.base_mut().base_color = Color::WHITE;
-        } else if let Some([red, green, blue, alpha]) = prepared.fallback_color {
-            material.base_mut().base_color = Color::srgba_u8(red, green, blue, alpha);
+        } else if let Some(color) = prepared.fallback_color {
+            material.base_mut().base_color =
+                Color::srgba_u8(color.red, color.green, color.blue, color.alpha);
         }
 
         material.set_coverage_enabled(transparency_coverage);

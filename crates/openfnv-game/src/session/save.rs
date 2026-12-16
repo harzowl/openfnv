@@ -34,7 +34,7 @@ impl Session {
         }
 
         self.physics
-            .teleport_character(&mut self.character, state.transform.position.to_array());
+            .teleport_character(&mut self.character, state.transform.position);
         self.rotation = state.transform.rotation;
 
         Ok(())

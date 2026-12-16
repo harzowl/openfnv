@@ -18,11 +18,11 @@ pub struct Object {
     pub flags: u32,
 
     /// Object-space translation.
-    pub translation: [f32; 3],
+    pub translation: Offset,
 
     /// Object-space rotation rows in file order; scene building multiplies
     /// column vectors by these rows directly.
-    pub rotation: [[f32; 3]; 3],
+    pub rotation: RotationMatrix,
 
     /// Uniform scale applied to all three axes.
     pub scale: f32,
@@ -66,14 +66,13 @@ pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> 
 
     let controller = optional_ref(cursor, nif)?;
     let flags = cursor.u32()?;
-    let translation = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
-    let mut rotation = [[0.0f32; 3]; 3];
-
-    for row in &mut rotation {
-        for value in row {
-            *value = cursor.f32()?;
-        }
-    }
+    let (x, y, z) = read_components(cursor)?;
+    let translation = Offset::new(x, y, z);
+    let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
+        let (x, y, z) = read_components(cursor)?;
+        Ok(RotationRow::new(x, y, z))
+    };
+    let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
 
     let scale = cursor.f32()?;
     let property_count = cursor.u32()?;

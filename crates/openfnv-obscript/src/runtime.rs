@@ -3,7 +3,7 @@
 #[cfg(test)]
 use std::collections::BTreeMap;
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Seconds};
 use openfnv_data::{RecordKind, Script, ScriptReference};
 use openfnv_world::World;
 
@@ -159,7 +159,8 @@ impl ScriptRuntime {
     ///
     /// Before an instance first runs, its initial stagger delay follows the
     /// new default; after that only reloads use it.
-    pub fn set_default_delay(&mut self, seconds: f32) {
+    pub fn set_default_delay(&mut self, seconds: Seconds) {
+        let seconds = seconds.value();
         let delay = if seconds.is_finite() && seconds >= 0.0 {
             seconds
         } else {
@@ -190,8 +191,8 @@ impl ScriptRuntime {
     }
 
     /// Runs due quest scripts for one frame in quest-list order.
-    pub fn update(&mut self, world: &World, delta: f32, view: &ScriptView) {
-        let elapsed = delta.max(0.0);
+    pub fn update(&mut self, world: &World, delta: Seconds, view: &ScriptView) {
+        let elapsed = delta.value().max(0.0);
         let Self {
             quests,
             shared,

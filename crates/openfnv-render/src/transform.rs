@@ -1,35 +1,22 @@
 //! Reference transforms for placed models.
 
-use openfnv_data::{CollectionPlacement, Reference, Rotation, Vector3};
+use openfnv_core::{Position, RotationMatrix, RotationRow, TransformMatrix, TransformRow};
+use openfnv_data::{CollectionPlacement, Reference, Rotation};
 use openfnv_formats_nif::{Mesh, Scene};
 
 /// Multiplies two column-vector 4x4 matrices stored row-major.
 #[must_use]
-pub fn multiply(left: &[[f32; 4]; 4], right: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
-    let mut result = [[0.0; 4]; 4];
-
-    for row in 0..4 {
-        for column in 0..4 {
-            let mut sum = 0.0;
-
-            for step in 0..4 {
-                sum += left[row][step] * right[step][column];
-            }
-
-            result[row][column] = sum;
-        }
-    }
-
-    result
+pub fn multiply(left: &TransformMatrix, right: &TransformMatrix) -> TransformMatrix {
+    left.multiply(right)
 }
 
 /// Builds the column-vector transform of a placed reference.
 ///
-/// Angles are radians. The original `NiMatrix3::FromEulerAnglesXYZ` builds
+/// Angles are radians. The original `NiRotationMatrix::FromEulerAnglesXYZ` builds
 /// clockwise axis matrices from the positive angles and composes them in
 /// X * Y * Z order. Scale is uniform and is applied before translation.
 #[must_use]
-pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
+pub fn reference_transform(reference: &Reference) -> TransformMatrix {
     pose_transform(
         reference.transform.position,
         reference.transform.rotation,
@@ -39,7 +26,7 @@ pub fn reference_transform(reference: &Reference) -> [[f32; 4]; 4] {
 
 /// Builds a collection part's local transform, relative to its collection reference.
 #[must_use]
-pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
+pub fn placement_transform(placement: &CollectionPlacement) -> TransformMatrix {
     pose_transform(
         placement.transform.position,
         placement.transform.rotation,
@@ -50,41 +37,45 @@ pub fn placement_transform(placement: &CollectionPlacement) -> [[f32; 4]; 4] {
 /// Builds the 3 by 3 column-vector rotation of an Euler pose.
 ///
 /// It follows the same clockwise X, Y, Z composition as [`reference_transform`].
-pub(crate) fn pose_rotation(rotation: Rotation) -> [[f32; 3]; 3] {
+pub(crate) fn pose_rotation(rotation: Rotation) -> RotationMatrix {
     let (sx, cx) = rotation.pitch.sin_cos();
     let (sy, cy) = rotation.roll.sin_cos();
     let (sz, cz) = rotation.yaw.sin_cos();
 
-    [
-        [cy * cz, cy * sz, -sy],
-        [cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy],
-        [sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy],
-    ]
+    RotationMatrix::new(
+        RotationRow::new(cy * cz, cy * sz, -sy),
+        RotationRow::new(cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy),
+        RotationRow::new(sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy),
+    )
 }
 
 /// Builds the column-vector transform of a position, Euler rotation and uniform scale.
-fn pose_transform(position: Vector3, rotation: Rotation, scale: f32) -> [[f32; 4]; 4] {
+fn pose_transform(position: Position, rotation: Rotation, scale: f32) -> TransformMatrix {
     let rotation = pose_rotation(rotation);
-    let mut transform = [[0.0; 4]; 4];
 
-    for row in 0..3 {
-        for column in 0..3 {
-            transform[row][column] = rotation[row][column] * scale;
-        }
-    }
+    TransformMatrix::new(
+        scaled_row(rotation.first_row, scale, position.x),
+        scaled_row(rotation.second_row, scale, position.y),
+        scaled_row(rotation.third_row, scale, position.z),
+        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    )
+}
 
-    transform[0][3] = position.x;
-    transform[1][3] = position.y;
-    transform[2][3] = position.z;
-    transform[3][3] = 1.0;
-    transform
+/// Scales one rotation row and appends its translation component.
+fn scaled_row(values: RotationRow, scale: f32, translation: f32) -> TransformRow {
+    TransformRow::new(
+        values.x * scale,
+        values.y * scale,
+        values.z * scale,
+        translation,
+    )
 }
 
 /// Multiplies the mesh's world matrix by `transform`, leaving geometry unchanged.
 #[must_use]
-pub fn place_mesh(mesh: &Mesh, transform: &[[f32; 4]; 4]) -> Mesh {
+pub fn place_mesh(mesh: &Mesh, transform: &TransformMatrix) -> Mesh {
     Mesh {
-        world: multiply(transform, &mesh.world),
+        world: transform.multiply(&mesh.world),
         ..mesh.clone()
     }
 }
@@ -97,7 +88,7 @@ pub fn place_scene(scene: &Scene, reference: &Reference) -> Vec<Mesh> {
 
 /// Places every mesh of a NIF scene with one already-composed world transform.
 #[must_use]
-pub fn place_scene_with_transform(scene: &Scene, transform: &[[f32; 4]; 4]) -> Vec<Mesh> {
+pub fn place_scene_with_transform(scene: &Scene, transform: &TransformMatrix) -> Vec<Mesh> {
     scene
         .meshes
         .iter()

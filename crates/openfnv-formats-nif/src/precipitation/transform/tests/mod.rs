@@ -1,33 +1,43 @@
 use super::*;
 
-const ROTATION_Z: [[f32; 3]; 3] = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+const ROTATION_Z: RotationMatrix = RotationMatrix {
+    first_row: RotationRow::new(0.0, 1.0, 0.0),
+    second_row: RotationRow::new(-1.0, 0.0, 0.0),
+    third_row: RotationRow::new(0.0, 0.0, 1.0),
+};
 
 #[test]
 fn applies_scale_rotation_and_translation_in_order() {
     let transform = PrecipitationTransform {
         rotation: ROTATION_Z,
-        translation: [10.0, 20.0, 30.0],
+        translation: Offset::new(10.0, 20.0, 30.0),
         scale: 2.0,
     };
 
-    assert_eq!(transform.apply_point([1.0, 0.0, 0.0]), [10.0, 18.0, 30.0]);
-    assert_eq!(transform.apply_rotation([1.0, 0.0, 0.0]), [0.0, -1.0, 0.0]);
+    assert_eq!(
+        transform.apply_point(Position::new(1.0, 0.0, 0.0)),
+        Position::new(10.0, 18.0, 30.0)
+    );
+    assert_eq!(
+        transform.apply_direction(Direction::new(1.0, 0.0, 0.0)),
+        Direction::new(0.0, -1.0, 0.0)
+    );
 }
 
 #[test]
 fn composing_and_inverting_round_trip() {
     let parent = PrecipitationTransform {
         rotation: ROTATION_Z,
-        translation: [10.0, 0.0, 0.0],
+        translation: Offset::new(10.0, 0.0, 0.0),
         scale: 2.0,
     };
     let child = PrecipitationTransform {
         scale: 0.5,
-        translation: [0.0, 0.0, 4.0],
+        translation: Offset::new(0.0, 0.0, 4.0),
         ..PrecipitationTransform::IDENTITY
     };
     let world = parent.then_child(&child);
-    let point = [3.0, -4.0, 5.0];
+    let point = Position::new(3.0, -4.0, 5.0);
 
     assert_eq!(
         world.apply_point(point),

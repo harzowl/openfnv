@@ -1,96 +1,108 @@
 //! Implemented gameplay function opcodes and support screening.
 
-/// Returns whether a gameplay function index is in this runtime slice.
-pub(crate) const fn function_supported(index: u16) -> bool {
-    matches!(
-        index,
-        FUNCTION_GET_DISTANCE
-            | FUNCTION_GET_POS
-            | FUNCTION_SET_POS
-            | FUNCTION_GET_ANGLE
-            | FUNCTION_SET_ANGLE
-            | FUNCTION_GET_SECONDS_PASSED
-            | FUNCTION_GET_SCALE
-            | FUNCTION_ENABLE
-            | FUNCTION_DISABLE
-            | FUNCTION_GET_DISABLED
-            | FUNCTION_IS_RAINING
-            | FUNCTION_IS_SNOWING
-            | FUNCTION_GET_CURRENT_WEATHER_PERCENT
-            | FUNCTION_GET_IS_CURRENT_WEATHER
-            | FUNCTION_MOVE_TO
-            | FUNCTION_GET_SELF
-            | FUNCTION_SET_WEATHER
-            | FUNCTION_FORCE_WEATHER
-            | FUNCTION_RELEASE_WEATHER_OVERRIDE
-            | FUNCTION_IS_IN_INTERIOR
-            | FUNCTION_SET_SCALE
-            | FUNCTION_SET_QUEST_DELAY
-    )
+/// Implemented gameplay function opcodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u16)]
+pub(crate) enum FunctionCode {
+    /// `GetDistance` function.
+    GetDistance = 0x001,
+
+    /// `GetPos` function.
+    GetPos = 0x006,
+
+    /// `SetPos` function.
+    SetPos = 0x007,
+
+    /// `GetAngle` function.
+    GetAngle = 0x008,
+
+    /// `SetAngle` function.
+    SetAngle = 0x009,
+
+    /// `GetSecondsPassed` function.
+    GetSecondsPassed = 0x00c,
+
+    /// `GetScale` function.
+    GetScale = 0x018,
+
+    /// `Enable` function.
+    Enable = 0x021,
+
+    /// `Disable` function.
+    Disable = 0x022,
+
+    /// `GetDisabled` function.
+    GetDisabled = 0x023,
+
+    /// `IsRaining` function.
+    IsRaining = 0x03e,
+
+    /// `IsSnowing` function.
+    IsSnowing = 0x04b,
+
+    /// `GetCurrentWeatherPercent` function.
+    GetCurrentWeatherPercent = 0x094,
+
+    /// `GetIsCurrentWeather` function.
+    GetIsCurrentWeather = 0x095,
+
+    /// `MoveTo` function (canonical name `MoveToMarker`).
+    MoveTo = 0x09e,
+
+    /// `GetSelf` function.
+    GetSelf = 0x0ce,
+
+    /// `SetWeather` function.
+    SetWeather = 0x104,
+
+    /// `ForceWeather` function.
+    ForceWeather = 0x12d,
+
+    /// `SetScale` function.
+    SetScale = 0x13c,
+
+    /// `IsInInterior` function.
+    IsInInterior = 0x12c,
+
+    /// `ReleaseWeatherOverride` function.
+    ReleaseWeatherOverride = 0x158,
+
+    /// `SetQuestDelay` function.
+    SetQuestDelay = 0x1dc,
 }
 
-/// `GetDistance` function index.
-pub(crate) const FUNCTION_GET_DISTANCE: u16 = 0x001;
+impl FunctionCode {
+    /// Decodes a gameplay function index.
+    pub(crate) const fn from_index(index: u16) -> Option<Self> {
+        Some(match index {
+            0x001 => Self::GetDistance,
+            0x006 => Self::GetPos,
+            0x007 => Self::SetPos,
+            0x008 => Self::GetAngle,
+            0x009 => Self::SetAngle,
+            0x00c => Self::GetSecondsPassed,
+            0x018 => Self::GetScale,
+            0x021 => Self::Enable,
+            0x022 => Self::Disable,
+            0x023 => Self::GetDisabled,
+            0x03e => Self::IsRaining,
+            0x04b => Self::IsSnowing,
+            0x094 => Self::GetCurrentWeatherPercent,
+            0x095 => Self::GetIsCurrentWeather,
+            0x09e => Self::MoveTo,
+            0x0ce => Self::GetSelf,
+            0x104 => Self::SetWeather,
+            0x12d => Self::ForceWeather,
+            0x13c => Self::SetScale,
+            0x12c => Self::IsInInterior,
+            0x158 => Self::ReleaseWeatherOverride,
+            0x1dc => Self::SetQuestDelay,
+            _ => return None,
+        })
+    }
+}
 
-/// `GetPos` function index.
-pub(crate) const FUNCTION_GET_POS: u16 = 0x006;
-
-/// `SetPos` function index.
-pub(crate) const FUNCTION_SET_POS: u16 = 0x007;
-
-/// `GetAngle` function index.
-pub(crate) const FUNCTION_GET_ANGLE: u16 = 0x008;
-
-/// `SetAngle` function index.
-pub(crate) const FUNCTION_SET_ANGLE: u16 = 0x009;
-
-/// `GetSecondsPassed` function index.
-pub(crate) const FUNCTION_GET_SECONDS_PASSED: u16 = 0x00c;
-
-/// `GetScale` function index.
-pub(crate) const FUNCTION_GET_SCALE: u16 = 0x018;
-
-/// `Enable` function index.
-pub(crate) const FUNCTION_ENABLE: u16 = 0x021;
-
-/// `Disable` function index.
-pub(crate) const FUNCTION_DISABLE: u16 = 0x022;
-
-/// `GetDisabled` function index.
-pub(crate) const FUNCTION_GET_DISABLED: u16 = 0x023;
-
-/// `IsRaining` function index.
-pub(crate) const FUNCTION_IS_RAINING: u16 = 0x03e;
-
-/// `IsSnowing` function index.
-pub(crate) const FUNCTION_IS_SNOWING: u16 = 0x04b;
-
-/// `GetCurrentWeatherPercent` function index.
-pub(crate) const FUNCTION_GET_CURRENT_WEATHER_PERCENT: u16 = 0x094;
-
-/// `GetIsCurrentWeather` function index.
-pub(crate) const FUNCTION_GET_IS_CURRENT_WEATHER: u16 = 0x095;
-
-/// `MoveTo` function index (canonical name `MoveToMarker`).
-pub(crate) const FUNCTION_MOVE_TO: u16 = 0x09e;
-
-/// `GetSelf` function index.
-pub(crate) const FUNCTION_GET_SELF: u16 = 0x0ce;
-
-/// `SetWeather` function index.
-pub(crate) const FUNCTION_SET_WEATHER: u16 = 0x104;
-
-/// `ForceWeather` function index.
-pub(crate) const FUNCTION_FORCE_WEATHER: u16 = 0x12d;
-
-/// `SetScale` function index.
-pub(crate) const FUNCTION_SET_SCALE: u16 = 0x13c;
-
-/// `IsInInterior` function index.
-pub(crate) const FUNCTION_IS_IN_INTERIOR: u16 = 0x12c;
-
-/// `ReleaseWeatherOverride` function index.
-pub(crate) const FUNCTION_RELEASE_WEATHER_OVERRIDE: u16 = 0x158;
-
-/// `SetQuestDelay` function index.
-pub(crate) const FUNCTION_SET_QUEST_DELAY: u16 = 0x1dc;
+/// Returns whether a gameplay function index is in this runtime slice.
+pub(crate) const fn function_supported(index: u16) -> bool {
+    FunctionCode::from_index(index).is_some()
+}

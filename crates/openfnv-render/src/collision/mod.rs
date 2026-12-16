@@ -5,13 +5,11 @@ pub(crate) mod shapes;
 use std::collections::{HashMap, HashSet};
 
 use openfnv_assets::AssetSource;
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Position, TransformMatrix, Triangle};
 use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_world::{CellHandle, World};
 
-use crate::collision::shapes::{
-    LocalColliders, LocalShape, apply, load_colliders, transform_vertices,
-};
+use crate::collision::shapes::{LocalColliders, LocalShape, load_colliders, transform_vertices};
 use crate::{multiply, placement_transform, reference_transform};
 
 /// World-space collision geometry for one placed reference.
@@ -30,22 +28,22 @@ pub enum ColliderShape {
     /// Convex hull built from the collider vertices.
     Hull {
         /// Hull vertices in game space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
     },
 
     /// A triangle mesh.
     Trimesh {
         /// Mesh vertices in game space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
 
         /// Triangle indices into `vertices`.
-        indices: Vec<[u32; 3]>,
+        indices: Vec<Triangle>,
     },
 
     /// An analytic sphere.
     Sphere {
         /// Sphere centre in game space.
-        center: [f32; 3],
+        center: Position,
 
         /// Sphere radius in game units.
         radius: f32,
@@ -54,10 +52,10 @@ pub enum ColliderShape {
     /// An analytic capsule segment.
     Capsule {
         /// First segment endpoint in game space.
-        first: [f32; 3],
+        first: Position,
 
         /// Second segment endpoint in game space.
-        second: [f32; 3],
+        second: Position,
 
         /// Capsule radius in game units.
         radius: f32,
@@ -268,7 +266,7 @@ fn collection_colliders(
 fn part_colliders(
     owner: FormId,
     part: &StaticCollectionPart,
-    base: &[[f32; 4]; 4],
+    base: &TransformMatrix,
     world: &World,
     assets: &AssetSource,
     cache: &mut ColliderCache,
@@ -328,7 +326,7 @@ fn model_colliders<'a>(
 pub(crate) fn place_shape(
     owner: FormId,
     shape: &LocalShape,
-    world_matrix: &[[f32; 4]; 4],
+    world_matrix: &TransformMatrix,
 ) -> StaticCollider {
     let shape = match shape {
         LocalShape::Hull { vertices } => ColliderShape::Hull {
@@ -339,7 +337,7 @@ pub(crate) fn place_shape(
             indices: indices.clone(),
         },
         LocalShape::Sphere { center, radius } => ColliderShape::Sphere {
-            center: apply(world_matrix, *center),
+            center: world_matrix.transform_point(*center),
             radius: radius * matrix_scale(world_matrix),
         },
         LocalShape::Capsule {
@@ -347,8 +345,8 @@ pub(crate) fn place_shape(
             second,
             radius,
         } => ColliderShape::Capsule {
-            first: apply(world_matrix, *first),
-            second: apply(world_matrix, *second),
+            first: world_matrix.transform_point(*first),
+            second: world_matrix.transform_point(*second),
             radius: radius * matrix_scale(world_matrix),
         },
     };
@@ -357,14 +355,11 @@ pub(crate) fn place_shape(
 }
 
 /// Returns the uniform scale component of a world matrix.
-fn matrix_scale(matrix: &[[f32; 4]; 4]) -> f32 {
-    let column = |index: usize| {
-        (matrix[0][index] * matrix[0][index]
-            + matrix[1][index] * matrix[1][index]
-            + matrix[2][index] * matrix[2][index])
-            .sqrt()
-    };
-    let (x, y, z) = (column(0), column(1), column(2));
+fn matrix_scale(matrix: &TransformMatrix) -> f32 {
+    let column = |x: f32, y: f32, z: f32| (x * x + y * y + z * z).sqrt();
+    let x = column(matrix.first_row.x, matrix.second_row.x, matrix.third_row.x);
+    let y = column(matrix.first_row.y, matrix.second_row.y, matrix.third_row.y);
+    let z = column(matrix.first_row.z, matrix.second_row.z, matrix.third_row.z);
 
     (x * y * z).cbrt()
 }

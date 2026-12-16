@@ -1,16 +1,31 @@
 //! Session script scheduling and scripted activator integration tests.
 
+use openfnv_core::{Radians, Seconds};
+
 use openfnv_core::FormId;
 use openfnv_data::{
-    CellGrid, Climate, ClimateWeather, Global, Quest, RecordKind, Reference as ReferenceData,
-    Rotation, Script, ScriptHeader, ScriptReference, Static, Transform, Vector3, Weather,
-    Worldspace,
+    CellGrid, Climate, ClimateWeather, Global, Position, Quest, RecordKind,
+    Reference as ReferenceData, Rotation, Script, ScriptHeader, ScriptReference, Static, Transform,
+    Weather, Worldspace,
 };
 use openfnv_test_support::script::{condition, line, ref_arg, z_number as number};
 use openfnv_world::{CellHandle, World};
 
 use super::add_landscape_cell;
 use crate::{Input, Session};
+
+fn stepped_session(world: World, cell_id: FormId) -> Session {
+    let mut session = Session::new(world, cell_id, 0).expect("session");
+    session.step(Input::default(), Seconds::new(0.016));
+    session
+}
+
+fn look_input(pitch: f32) -> Input {
+    Input {
+        look: Rotation::new(Radians::new(pitch), Radians::ZERO, Radians::ZERO),
+        ..Input::default()
+    }
+}
 
 fn move_to_line() -> Vec<u8> {
     let mut data = Vec::new();
@@ -82,14 +97,11 @@ fn weather_script() -> Script {
 }
 
 fn weather(name: &str) -> Weather {
-    let mut data = [0u8; 15];
-    data[6] = 128;
-    data[7] = 128;
-    data[11] = 0x04;
-
     Weather {
         editor_id: Some(name.to_string()),
-        weather_data: data,
+        weather_data: openfnv_data::WeatherData::default()
+            .with_precipitation_thresholds(128, 128)
+            .with_flags(0x04),
         ..Weather::default()
     }
 }
@@ -112,7 +124,7 @@ fn add_weather_forms(world: &mut World) {
     world.set_weather(wet, weather("Wet")).expect("wet");
 
     let mut clear = weather("Dry");
-    clear.weather_data[11] = 0;
+    clear.weather_data = clear.weather_data.with_flags(0);
     world.set_weather(dry, clear).expect("dry");
 
     let climate_data = Climate {
@@ -175,7 +187,7 @@ fn add_rain_reference(world: &mut World, cell: CellHandle) {
             ReferenceData {
                 editor_id: Some("TestRainRef".to_string()),
                 base: FormId::from_raw(0x0809),
-                transform: Transform::new(Vector3::new(100.0, 200.0, 300.0), Rotation::ZERO),
+                transform: Transform::new(Position::new(100.0, 200.0, 300.0), Rotation::ZERO),
                 scale: 1.0,
                 initially_disabled: true,
                 enable_parent: None,
@@ -240,9 +252,7 @@ fn session_runs_quest_script_and_exposes_enabled_activator() {
     let (world, cell_id) = script_world();
     let cell = world.cell_by_id(cell_id).expect("cell");
     let spawn_z = world.entry_spawn(cell).expect("spawn").transform.position.z;
-    let mut session = Session::new(world, cell_id, 0).expect("session");
-
-    session.step(Input::default(), 0.016);
+    let mut session = stepped_session(world, cell_id);
 
     let active = session.active_weather_activators();
     assert_eq!(active.len(), 1);
@@ -258,7 +268,7 @@ fn session_runs_quest_script_and_exposes_enabled_activator() {
     assert!(session.force_weather(dry, true));
 
     for _ in 0..8 {
-        session.step(Input::default(), 0.05);
+        session.step(Input::default(), Seconds::new(0.05));
     }
 
     assert!(session.active_weather_activators().is_empty());
@@ -281,7 +291,7 @@ fn session_runs_honest_hearts_rain_script_when_available() {
     let mut session = Session::new(world, cell, 0).expect("session");
     let rain = FormId::from_raw(0x0101_0c78);
     assert!(session.force_weather(rain, true));
-    session.step(Input::default(), 0.016);
+    session.step(Input::default(), Seconds::new(0.016));
 
     let names = active_model_names(&session);
     assert!(
@@ -293,16 +303,10 @@ fn session_runs_honest_hearts_rain_script_when_available() {
         "{names:?}"
     );
 
-    session.step(
-        Input {
-            look: Rotation::new(60f32.to_radians(), 0.0, 0.0),
-            ..Input::default()
-        },
-        0.05,
-    );
+    session.step(look_input(60f32.to_radians()), Seconds::new(0.05));
 
     for _ in 0..3 {
-        session.step(Input::default(), 0.05);
+        session.step(Input::default(), Seconds::new(0.05));
     }
 
     let names = active_model_names(&session);
@@ -348,18 +352,10 @@ fn player_get_angle_x_reports_the_stored_pitch_degrees() {
     let (mut world, cell_id) = script_world();
     install_test_script(&mut world, player_angle_script());
 
-    let mut session = Session::new(world, cell_id, 0).expect("session");
-
-    session.step(Input::default(), 0.016);
+    let mut session = stepped_session(world, cell_id);
     assert!(session.active_weather_activators().is_empty());
 
-    session.step(
-        Input {
-            look: Rotation::new(60f32.to_radians(), 0.0, 0.0),
-            ..Input::default()
-        },
-        0.2,
-    );
+    session.step(look_input(60f32.to_radians()), Seconds::new(0.2));
 
     let pose = session.pose().expect("pose");
     assert!((pose.transform.rotation.pitch - 60f32.to_radians()).abs() < 1e-4);
@@ -379,8 +375,7 @@ fn session_applies_weather_requested_by_a_quest_script() {
     let script = compiled_quest_script("TestWeatherScript", body, vec![form_ref(0x0803)]);
     install_test_script(&mut world, script);
 
-    let mut session = Session::new(world, cell_id, 0).expect("session");
-    session.step(Input::default(), 0.016);
+    let session = stepped_session(world, cell_id);
 
     let current = session
         .weather_frame()

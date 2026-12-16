@@ -10,14 +10,12 @@ fn test_weather(world: &mut World, raw: u32, name: &str, data_flags: u8) -> Form
     let form = world
         .add_form(id, RecordKind::Weather, 0)
         .expect("weather form");
-    let mut weather_data = [0u8; 15];
-    weather_data[11] = data_flags;
     world
         .set_weather(
             form,
             openfnv_data::Weather {
                 editor_id: Some(name.to_string()),
-                weather_data,
+                weather_data: openfnv_data::WeatherData::default().with_flags(data_flags),
                 ..Default::default()
             },
         )

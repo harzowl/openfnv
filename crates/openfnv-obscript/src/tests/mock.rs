@@ -1,21 +1,21 @@
 //! Test script host recording command side effects.
 
-use openfnv_core::FormId;
+use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
 
-use crate::ScriptHost;
 use crate::error::ScriptError;
+use crate::{ScriptAngles, ScriptHost};
 
 pub(super) struct MockHost {
     pub(super) raining: bool,
     pub(super) seconds: f64,
     pub(super) global: f64,
     pub(super) remote: f64,
-    pub(super) position: [f32; 3],
-    pub(super) angles: [f64; 3],
+    pub(super) position: Position,
+    pub(super) angles: ScriptAngles,
     pub(super) scale: f32,
     pub(super) disabled: bool,
     pub(super) enabled: Option<(bool, bool)>,
-    pub(super) moved: Option<(FormId, FormId, [f32; 3])>,
+    pub(super) moved: Option<(FormId, FormId, Offset)>,
     pub(super) queued: bool,
     pub(super) quest_delay: Option<(FormId, f32)>,
     pub(super) weather: Option<FormId>,
@@ -31,8 +31,12 @@ impl Default for MockHost {
             seconds: 0.5,
             global: 0.25,
             remote: 2.5,
-            position: [1.0, 2.0, 3.0],
-            angles: [-40.0, 0.0, 90.0],
+            position: Position::new(1.0, 2.0, 3.0),
+            angles: ScriptAngles {
+                x: -40.0,
+                y: 0.0,
+                z: 90.0,
+            },
             scale: 1.0,
             disabled: false,
             enabled: None,
@@ -86,11 +90,11 @@ impl ScriptHost for MockHost {
         Ok(self.remote)
     }
 
-    fn reference_position(&self, _form: FormId) -> Result<[f32; 3], ScriptError> {
+    fn reference_position(&self, _form: FormId) -> Result<Position, ScriptError> {
         Ok(self.position)
     }
 
-    fn reference_angles(&self, _form: FormId) -> Result<[f64; 3], ScriptError> {
+    fn reference_angles(&self, _form: FormId) -> Result<ScriptAngles, ScriptError> {
         Ok(self.angles)
     }
 
@@ -102,9 +106,9 @@ impl ScriptHost for MockHost {
         &mut self,
         _form: FormId,
         axis: u8,
-        value: f32,
+        value: GameUnits,
     ) -> Result<(), ScriptError> {
-        self.write_axis(axis, value, false);
+        self.write_axis(axis, value.value(), false);
 
         Ok(())
     }
@@ -113,9 +117,9 @@ impl ScriptHost for MockHost {
         &mut self,
         _form: FormId,
         axis: u8,
-        value: f32,
+        value: Degrees,
     ) -> Result<(), ScriptError> {
-        self.write_axis(axis, value, true);
+        self.write_axis(axis, value.value(), true);
 
         Ok(())
     }
@@ -134,7 +138,7 @@ impl ScriptHost for MockHost {
         &mut self,
         form: FormId,
         target: FormId,
-        offset: [f32; 3],
+        offset: Offset,
     ) -> Result<(), ScriptError> {
         if self.queued {
             return Ok(());
@@ -149,8 +153,8 @@ impl ScriptHost for MockHost {
         self.queued
     }
 
-    fn set_quest_delay(&mut self, form: FormId, delay: f32) -> Result<(), ScriptError> {
-        self.quest_delay = Some((form, delay));
+    fn set_quest_delay(&mut self, form: FormId, delay: Seconds) -> Result<(), ScriptError> {
+        self.quest_delay = Some((form, delay.value()));
 
         Ok(())
     }
@@ -188,24 +192,20 @@ impl ScriptHost for MockHost {
 impl MockHost {
     /// Writes one position or angle component by script axis byte.
     fn write_axis(&mut self, axis: u8, value: f32, angle: bool) {
-        let Some(index) = axis_index(axis) else {
-            return;
-        };
-
         if angle {
-            self.angles[index] = f64::from(value);
+            match axis {
+                b'X' => self.angles.x = f64::from(value),
+                b'Y' => self.angles.y = f64::from(value),
+                b'Z' => self.angles.z = f64::from(value),
+                _ => {}
+            }
         } else {
-            self.position[index] = value;
+            match axis {
+                b'X' => self.position.x = value,
+                b'Y' => self.position.y = value,
+                b'Z' => self.position.z = value,
+                _ => {}
+            }
         }
-    }
-}
-
-/// Maps a script axis byte to an array index.
-fn axis_index(axis: u8) -> Option<usize> {
-    match axis {
-        b'X' => Some(0),
-        b'Y' => Some(1),
-        b'Z' => Some(2),
-        _ => None,
     }
 }

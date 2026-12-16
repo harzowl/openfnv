@@ -1,11 +1,12 @@
 //! Quest scheduler, delay and remote-variable tests.
 
-use openfnv_core::FormId;
+use openfnv_core::Seconds;
+use openfnv_core::{FormId, Position};
 use openfnv_data::{Global, Quest, RecordKind, Script, ScriptReference};
 use openfnv_test_support::script::{line, ref_arg, z_number};
 
 use super::{expression_bytes, script_with_body, set_local, text};
-use crate::vm::bytecode::FLOW_SET;
+use crate::vm::bytecode::FlowOpcode;
 use crate::{ScriptRuntime, ScriptView};
 
 fn add_quest_script(world: &mut openfnv_world::World, script: Script) {
@@ -97,7 +98,7 @@ fn quest_delays_follow_the_retail_startup_stagger_and_default_setting() {
     assert_eq!(runtime.default_delay(), 5.0);
     assert_eq!(runtime.quest_delays(), vec![5.0, 2.5, 1.25, 0.0]);
 
-    runtime.set_default_delay(4.0);
+    runtime.set_default_delay(Seconds::new(4.0));
     assert_eq!(runtime.default_delay(), 4.0);
     assert_eq!(runtime.quest_delays(), vec![4.0, 2.0, 1.0, 0.0]);
 }
@@ -137,7 +138,7 @@ fn quest_scripts_can_read_another_quests_locals() {
     body.extend_from_slice(&remote_expr);
 
     let script_b = script_with_body(
-        line(None, FLOW_SET, &body),
+        line(None, FlowOpcode::Set.index(), &body),
         vec![
             ScriptReference::Form { form: quest_a },
             ScriptReference::Form { form: global },
@@ -147,8 +148,8 @@ fn quest_scripts_can_read_another_quests_locals() {
 
     let mut runtime = ScriptRuntime::new(&world);
     let view = view();
-    runtime.update(&world, 0.1, &view);
-    runtime.update(&world, 0.1, &view);
+    runtime.update(&world, Seconds::new(0.1), &view);
+    runtime.update(&world, Seconds::new(0.1), &view);
 
     assert_eq!(runtime.global_override(global), Some(3.0));
 }
@@ -156,10 +157,10 @@ fn quest_scripts_can_read_another_quests_locals() {
 fn add_reference(
     world: &mut openfnv_world::World,
     raw: u32,
-    position: [f32; 3],
+    position: Position,
     disabled: bool,
 ) -> FormId {
-    use openfnv_data::{Reference as ReferenceData, Transform, Vector3};
+    use openfnv_data::{Reference as ReferenceData, Transform};
 
     let cell_id = FormId::from_raw(0x0900);
 
@@ -192,10 +193,7 @@ fn add_reference(
             ReferenceData {
                 editor_id: None,
                 base: base_id,
-                transform: Transform::new(
-                    Vector3::from_array(position),
-                    openfnv_data::Rotation::ZERO,
-                ),
+                transform: Transform::new(position, openfnv_data::Rotation::ZERO),
                 scale: 1.0,
                 initially_disabled: disabled,
                 enable_parent: None,
@@ -231,7 +229,7 @@ fn move_line(owner: u16, target: u16) -> Vec<u8> {
 
 fn view() -> ScriptView {
     ScriptView {
-        feet: [0.0; 3],
+        feet: Position::ZERO,
         rotation: openfnv_data::Rotation::ZERO,
         interior: false,
         raining: false,
@@ -251,7 +249,7 @@ fn run_script_once(
 
     let mut runtime = ScriptRuntime::new(world);
     runtime.set_processor_count(processor_count);
-    runtime.update(world, 0.1, &view());
+    runtime.update(world, Seconds::new(0.1), &view());
 
     runtime
 }
@@ -259,8 +257,8 @@ fn run_script_once(
 #[test]
 fn enable_and_disable_apply_after_the_script_run_in_lifo_order() {
     let mut world = openfnv_world::World::default();
-    let first = add_reference(&mut world, 0x0a00, [0.0; 3], true);
-    let second = add_reference(&mut world, 0x0a01, [0.0; 3], true);
+    let first = add_reference(&mut world, 0x0a00, Position::ZERO, true);
+    let second = add_reference(&mut world, 0x0a01, Position::ZERO, true);
     let references = vec![
         ScriptReference::Form { form: first },
         ScriptReference::Form { form: second },
@@ -275,7 +273,7 @@ fn enable_and_disable_apply_after_the_script_run_in_lifo_order() {
 #[test]
 fn enable_cancels_a_pending_fade_disable() {
     let mut world = openfnv_world::World::default();
-    let reference = add_reference(&mut world, 0x0a00, [0.0; 3], false);
+    let reference = add_reference(&mut world, 0x0a00, Position::ZERO, false);
     let body = [disable_line(1, true), enable_line(1, false)].concat();
     let references = vec![ScriptReference::Form { form: reference }];
     let runtime = run_script_once(&mut world, body, references, 1);
@@ -286,9 +284,9 @@ fn enable_cancels_a_pending_fade_disable() {
 #[test]
 fn queued_moves_drain_in_fifo_order_after_the_delay_lists() {
     let mut world = openfnv_world::World::default();
-    let first = add_reference(&mut world, 0x0a00, [0.0; 3], false);
-    let second = add_reference(&mut world, 0x0a01, [10.0, 0.0, 0.0], false);
-    let third = add_reference(&mut world, 0x0a02, [20.0, 0.0, 0.0], false);
+    let first = add_reference(&mut world, 0x0a00, Position::ZERO, false);
+    let second = add_reference(&mut world, 0x0a01, Position::new(10.0, 0.0, 0.0), false);
+    let third = add_reference(&mut world, 0x0a02, Position::new(20.0, 0.0, 0.0), false);
     let references = vec![
         ScriptReference::Form { form: first },
         ScriptReference::Form { form: second },
@@ -335,7 +333,7 @@ fn set_quest_delay_stores_a_processing_delay_override() {
     add_quest_script_with(&mut world, 0x0100_0100, script, 0.1);
 
     let mut runtime = ScriptRuntime::new(&world);
-    runtime.update(&world, 0.1, &view());
+    runtime.update(&world, Seconds::new(0.1), &view());
 
     assert!(
         (runtime

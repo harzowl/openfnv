@@ -1,5 +1,6 @@
 //! Region lookup by world position.
 
+use openfnv_core::Position;
 use openfnv_data::{RecordKind, Region, RegionPoint};
 
 use crate::cell::CellHandle;
@@ -27,8 +28,8 @@ impl World {
     /// Ties keep the first loaded region. Callers that have a cell should
     /// use [`Self::cell_region_at`] to follow the cell's `XCLR` list.
     #[must_use]
-    pub fn region_at(&self, worldspace: FormHandle, x: f32, y: f32) -> Option<&Region> {
-        self.region_at_handle(worldspace, x, y)
+    pub fn region_at(&self, worldspace: FormHandle, point: Position) -> Option<&Region> {
+        self.region_at_handle(worldspace, point)
             .map(|(_, region)| region)
     }
 
@@ -37,10 +38,9 @@ impl World {
     pub fn region_at_handle(
         &self,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        position: Position,
     ) -> Option<(FormHandle, &Region)> {
-        let (worldspace_id, point) = self.region_query(worldspace, x, y)?;
+        let (worldspace_id, point) = self.region_query(worldspace, position)?;
 
         self.highest_weight_region(worldspace_id, point, self.regions())
     }
@@ -49,10 +49,15 @@ impl World {
     fn region_query(
         &self,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        position: Position,
     ) -> Option<(openfnv_core::FormId, RegionPoint)> {
-        Some((self.form_data(worldspace)?.id(), RegionPoint { x, y }))
+        Some((
+            self.form_data(worldspace)?.id(),
+            RegionPoint {
+                x: position.x,
+                y: position.y,
+            },
+        ))
     }
 
     /// Returns the highest-weight matching region from an ordered candidate list.
@@ -91,10 +96,9 @@ impl World {
         &self,
         cell: CellHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        point: Position,
     ) -> Option<&Region> {
-        self.cell_region_at_handle(cell, worldspace, x, y)
+        self.cell_region_at_handle(cell, worldspace, point)
             .map(|(_, region)| region)
     }
 
@@ -104,11 +108,10 @@ impl World {
         &self,
         cell: CellHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        position: Position,
     ) -> Option<(FormHandle, &Region)> {
         let cell = self.cells.get(cell)?;
-        let (worldspace_id, point) = self.region_query(worldspace, x, y)?;
+        let (worldspace_id, point) = self.region_query(worldspace, position)?;
         let mut kept: Option<(FormHandle, &Region)> = None;
 
         for region_id in cell.regions().iter().rev() {

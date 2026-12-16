@@ -17,14 +17,23 @@ mod transform;
 mod tests;
 
 pub use error::{DataError, Result};
-pub use records::climate::{Climate, ClimateTiming, ClimateWeather};
+pub use openfnv_core::{
+    Acceleration, ByteRgba, Degrees, Direction, Extents, GameTime, GameUnits, GameUnitsPerSecond,
+    Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
+};
+pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
 pub use records::image_space::{
-    ImageSpace, ImageSpaceColorKey, ImageSpaceFloatKey, ImageSpaceModifier, ImageSpaceParameterData,
+    ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceModifier,
+    ImageSpaceTrackRow,
 };
 pub use records::landscape::{
     AlphaLayer, BaseLayer, CELL_SIZE, ColorGrid, GRID_SIDE, HeightGrid, Landscape, LandscapeFlags,
     NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,
     VertexWeight,
+};
+pub use records::parameter_data::{
+    ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceParameters,
+    ImageSpaceQuad, ImageSpaceTriple,
 };
 pub use records::quest::Quest;
 pub use records::reference::{EnableParent, Reference, Teleport};
@@ -32,11 +41,15 @@ pub use records::region::{Region, RegionPoint, RegionShape};
 pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 pub use records::settings::{GameSetting, Global};
 pub use records::textures::{LandTexture, TextureSet};
-pub use records::weather::{Weather, WeatherColor, WeatherColors, WeatherFog, WeatherSound};
+pub use records::weather::{Weather, WeatherSound};
+pub use records::weather_types::{
+    CloudLayerColors, CloudLayerSpeeds, CloudTextures, ImageSpaceModifiers, WeatherColors,
+    WeatherData, WeatherFog, WeatherSlot,
+};
 pub use records::{
     Cell, CellGrid, CellLighting, CollectionPlacement, Named, Static, StaticCollection,
     StaticCollectionPart, Worldspace,
 };
 pub use rotation::Rotation;
 pub use signature::RecordKind;
-pub use transform::{Transform, Vector3};
+pub use transform::Transform;

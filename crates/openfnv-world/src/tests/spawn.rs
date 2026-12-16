@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::Spawn;
-use openfnv_data::{Named, Rotation, Static, Teleport, Transform, Vector3};
+use openfnv_core::Radians;
+use openfnv_data::{Named, Position, Rotation, Static, Teleport, Transform};
 
 fn base(world: &mut World, raw: u32, kind: RecordKind, editor_id: Option<&str>) -> FormHandle {
     let form = add(world, raw, kind);
@@ -27,7 +28,7 @@ fn place_at(
     cell: CellHandle,
     base: FormHandle,
     raw: u32,
-    position: Vector3,
+    position: Position,
     yaw: f32,
     teleport: Option<Teleport>,
 ) -> ReferenceHandle {
@@ -36,7 +37,7 @@ fn place_at(
     let data = ReferenceData {
         editor_id: None,
         base: base_id,
-        transform: Transform::new(position, Rotation::yaw(yaw)),
+        transform: Transform::new(position, Rotation::yaw(Radians::new(yaw))),
         scale: 1.0,
         initially_disabled: false,
         enable_parent: None,
@@ -53,16 +54,16 @@ fn place(
     cell: CellHandle,
     base: FormHandle,
     raw: u32,
-    position: Vector3,
+    position: Position,
 ) -> ReferenceHandle {
     place_at(world, cell, base, raw, position, 0.0, None)
 }
 
-fn point(x: f32, y: f32, z: f32) -> Vector3 {
-    Vector3::new(x, y, z)
+fn point(x: f32, y: f32, z: f32) -> Position {
+    Position::new(x, y, z)
 }
 
-fn place_all(world: &mut World, cell: CellHandle, entries: &[(FormHandle, u32, Vector3)]) {
+fn place_all(world: &mut World, cell: CellHandle, entries: &[(FormHandle, u32, Position)]) {
     for &(base, raw, position) in entries {
         place(world, cell, base, raw, position);
     }
@@ -71,7 +72,7 @@ fn place_all(world: &mut World, cell: CellHandle, entries: &[(FormHandle, u32, V
 fn spawn_after(
     world: &mut World,
     cell: CellHandle,
-    entries: &[(FormHandle, u32, Vector3)],
+    entries: &[(FormHandle, u32, Position)],
 ) -> Spawn {
     place_all(world, cell, entries);
 
@@ -90,7 +91,7 @@ fn static_and_other(world: &mut World) -> (FormHandle, FormHandle) {
     (static_base(world), other_base(world))
 }
 
-fn marker_spawn(markers: &[(&str, u32, Vector3, f32)]) -> Spawn {
+fn marker_spawn(markers: &[(&str, u32, Position, f32)]) -> Spawn {
     let (mut world, _, _, cell) = world_with_cell();
 
     for (index, &(name, raw, position, yaw)) in markers.iter().enumerate() {

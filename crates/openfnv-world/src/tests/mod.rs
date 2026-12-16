@@ -1,9 +1,9 @@
 //! World state tests with synthetic forms.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Radians};
 use openfnv_data::{
-    Cell as CellData, CellGrid, LandTexture, Landscape, Named, RecordKind,
-    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform, Vector3,
+    Cell as CellData, CellGrid, LandTexture, Landscape, Named, Position, RecordKind,
+    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform,
     Worldspace,
 };
 use openfnv_formats_esm::Signature;
@@ -49,12 +49,12 @@ fn reference_value(base: FormId) -> ReferenceData {
         editor_id: Some("RockRef".to_string()),
         base,
         transform: Transform::new(
-            Vector3 {
+            Position {
                 x: 1.0,
                 y: 2.0,
                 z: 3.0,
             },
-            Rotation::new(0.0, 90.0, 0.0),
+            Rotation::new(Radians::new(0.0), Radians::new(90.0), Radians::new(0.0)),
         ),
         scale: 1.0,
         initially_disabled: false,

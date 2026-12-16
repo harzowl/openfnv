@@ -12,17 +12,28 @@ const SOURCE_TEXTURE_FORMAT_PREFS_BYTES: usize = 12;
 /// Number of floats in a 2x2 texture matrix.
 const MATRIX22_FLOATS: usize = 4;
 
-/// Slot index where the bump map becomes present.
-const BUMP_SLOT: u32 = 5;
+/// Legacy texturing map slot indices.
+#[repr(u32)]
+enum TextureSlot {
+    /// Slot where the bump map becomes present.
+    Bump = 5,
 
-/// Slot index where the normal map becomes present.
-const NORMAL_SLOT: u32 = 6;
+    /// Slot where the normal map becomes present.
+    Normal = 6,
 
-/// Slot index where the parallax map becomes present.
-const PARALLAX_SLOT: u32 = 7;
+    /// Slot where the parallax map becomes present.
+    Parallax = 7,
 
-/// First decal slot in the map list.
-const DECAL_FIRST_SLOT: u32 = 8;
+    /// First of the four decal slots.
+    DecalFirst = 8,
+}
+
+impl TextureSlot {
+    /// Returns the slot index in the legacy map list.
+    const fn index(self) -> u32 {
+        self as u32
+    }
+}
 
 /// Number of decal slots.
 const DECAL_COUNT: u32 = 4;
@@ -40,7 +51,7 @@ pub struct NoLightingProperty {
     pub shader_flags: u32,
 
     /// Second shader flag word.
-    pub shader_flags2: u32,
+    pub second_shader_flags: u32,
 
     /// Environment-map scale inherited from the shader property.
     pub environment_scale: f32,
@@ -109,7 +120,7 @@ impl Nif {
             property_flags: header.property_flags,
             shader_type: header.shader_type,
             shader_flags: header.shader_flags,
-            shader_flags2: header.shader_flags2,
+            second_shader_flags: header.second_shader_flags,
             environment_scale: header.environment_scale,
             clamp_mode,
             texture,
@@ -175,7 +186,7 @@ impl Nif {
         let _gloss = self.read_texture_map(cursor)?;
         let glow = self.read_texture_map(cursor)?;
         let height = self.read_bump_map(cursor, texture_count)?;
-        let normal = if texture_count > NORMAL_SLOT {
+        let normal = if texture_count > TextureSlot::Normal.index() {
             self.read_texture_map(cursor)?
         } else {
             None
@@ -216,7 +227,7 @@ impl Nif {
 
     /// Reads the bump map record and its luma and matrix extras.
     fn read_bump_map(&self, cursor: &mut Cursor<'_>, texture_count: u32) -> Result<Option<u32>> {
-        if texture_count <= BUMP_SLOT || cursor.u8()? == 0 {
+        if texture_count <= TextureSlot::Bump.index() || cursor.u8()? == 0 {
             return Ok(None);
         }
 
@@ -233,7 +244,7 @@ impl Nif {
 
     /// Skips the optional parallax map.
     fn read_parallax(&self, cursor: &mut Cursor<'_>, texture_count: u32) -> Result<()> {
-        if texture_count > PARALLAX_SLOT && cursor.u8()? != 0 {
+        if texture_count > TextureSlot::Parallax.index() && cursor.u8()? != 0 {
             let _source = self.read_texture_description(cursor)?;
             let _offset = cursor.f32()?;
         }
@@ -243,7 +254,9 @@ impl Nif {
 
     /// Skips the four decal map slots.
     fn read_decals(&self, cursor: &mut Cursor<'_>, texture_count: u32) -> Result<()> {
-        for slot in DECAL_FIRST_SLOT..DECAL_FIRST_SLOT + DECAL_COUNT {
+        let first = TextureSlot::DecalFirst.index();
+
+        for slot in first..first + DECAL_COUNT {
             if texture_count > slot {
                 let _source = self.read_texture_map(cursor)?;
             }
