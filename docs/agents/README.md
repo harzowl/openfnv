@@ -113,6 +113,8 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item, the `unsafe` rule and no shadow tables.
 - A setting is one field. Never hand-wire it into app startup, a runtime resource constructor, an in-game binding table or metadata; the schema derive generates defaults, runtime accessors and in-game controls. See [No manual setting wiring](../../STYLE.md#no-manual-setting-wiring).
+- Group related source files into a subdirectory/module when they form a family or subsystem. For example, put all `precipitation*.rs` files and their shader under a `precipitation/` module instead of beside unrelated modules. Audit the whole crate when organizing so related families are grouped consistently, not just one prefix.
+- Modules that exist only for tests must live under a `tests/` subdirectory: use `src/tests/mod.rs`, never `src/tests.rs` or a sibling `tests.rs`, and extract inline `#[cfg(test)] mod tests` blocks into a `tests/` module file. Test support helpers follow the same rule.
 
 ## Ledger
 
