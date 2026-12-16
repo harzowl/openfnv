@@ -349,6 +349,7 @@ mod image_space;
 mod landscape;
 pub(crate) mod list;
 mod rotation;
+mod script;
 mod textures;
 mod water;
 mod weather;

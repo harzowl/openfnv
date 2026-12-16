@@ -8,15 +8,26 @@ use crate::error::{DataError, Result};
 ///
 /// A missing terminator is accepted; the whole payload is decoded.
 pub(crate) fn text(signature: Signature, data: &[u8]) -> Result<String> {
+    std::str::from_utf8(until_nul(data))
+        .map(str::to_owned)
+        .map_err(|_| DataError::InvalidText { signature })
+}
+
+/// Returns the bytes before the first NUL terminator.
+fn until_nul(data: &[u8]) -> &[u8] {
     let end = data
         .iter()
         .position(|byte| *byte == 0)
         .unwrap_or(data.len());
-    let bytes = data.get(..end).unwrap_or(data);
 
-    std::str::from_utf8(bytes)
-        .map(str::to_owned)
-        .map_err(|_| DataError::InvalidText { signature })
+    data.get(..end).unwrap_or(data)
+}
+
+/// Reads NUL-terminated text with invalid UTF-8 replaced for diagnostics.
+///
+/// Source text can carry legacy-encoded comment bytes and is never executed.
+pub(crate) fn text_lossy(data: &[u8]) -> String {
+    String::from_utf8_lossy(until_nul(data)).into_owned()
 }
 
 /// Reads the low byte of a flag word, accepting the one- and four-byte forms.

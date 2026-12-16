@@ -41,6 +41,10 @@ pub enum DataError {
     #[error("reference has no DATA subrecord")]
     MissingTransform,
 
+    /// A script record has no `SCHR` subrecord.
+    #[error("script has no SCHR subrecord")]
+    MissingScriptHeader,
+
     /// A landscape layer names a quadrant outside `0..3`.
     #[error("landscape quadrant {quadrant} is outside 0..3")]
     InvalidQuadrant {
