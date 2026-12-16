@@ -25,6 +25,7 @@ mod precipitation_blend;
 mod precipitation_geometry;
 mod precipitation_material;
 mod precipitation_root;
+mod precipitation_test;
 mod render;
 mod scene_assets;
 mod scene_stream;
@@ -54,6 +55,7 @@ pub use collision::{
     static_colliders_around_cached,
 };
 pub use material::RenderMaterial;
+pub use precipitation_test::PrecipitationTest;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use session::SessionHost;
 pub use settings::RenderSettings;
