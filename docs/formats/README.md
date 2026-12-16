@@ -11,7 +11,7 @@ Each page describes what a file format contains and the rules a parser must foll
 | KF          | Animations                           | Not documented yet                                                                           |
 | LAND        | Terrain                              | Not documented yet                                                                           |
 | NAVM        | Navmesh                              | Not documented yet                                                                           |
-| SCPT / SCDA | ObScript source and bytecode         | Not documented yet                                                                           |
+| SCPT / SCDA | ObScript source and bytecode         | [Documented in ESM](esm.md#activators-scripts-and-quests); runtime subset implemented        |
 | Menu XML    | XML tile menus and HUD               | Not documented yet                                                                           |
 | SAV         | Saves                                | Not documented yet                                                                           |
 | Audio       | Sound, music, voice, lip sync        | Not documented yet                                                                           |

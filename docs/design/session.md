@@ -4,11 +4,11 @@
 
 ## Ownership
 
-The session owns the capsule, the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock` and the game hour. The session pose carries the capsule centre, rotation and the current eye height; the host adds the eye height for the first-person camera.
+The session owns the capsule, the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock`, the game hour and the ObScript `ScriptRuntime`. The session pose carries the capsule centre, rotation and the current eye height; the host adds the eye height for the first-person camera.
 
 It builds terrain colliders from the `LAND` heights of the current cell and its exterior window sized by `graphics.grids_to_load`, places the capsule above the entry pose, and starts the physics clock at one and the game hour at 10:00, the retail sky's initial hour.
 
-Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail).
+Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail). Flying or a pending physics swap skips the fixed steps but still updates the cell, weather and scripts.
 
 ## Step order
 
@@ -17,9 +17,15 @@ Crossing a grid border updates the cell; `reset_static_collision` drops the old 
 3. Advance the fixed-step clock by the host delta. The clock clamps and returns zero to three fixed steps.
 4. For each step, map the input axes through the player yaw and move the capsule with the step quantum.
 5. Step physics with the same quantum.
-6. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
+6. On a use request, activate the load door under the view.
+7. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
+8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state and the weather state's rain condition; `active_weather_activators` exposes enabled script activators for the renderer.
 
-The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position.
+The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position, and scripts run against the updated cell and weather.
+
+## Script runtime
+
+The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global and reference overrides across frames. See [ObScript](obscript.md).
 
 ## Input
 

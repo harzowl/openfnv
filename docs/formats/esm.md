@@ -133,6 +133,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `SCOL` | `EDID`, `MODL` model path, `ONAM`/`DATA` part placements                                                                                                  |
 | `MSTT` | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                                                                   |
 | `DOOR` | `EDID`, `MODL` model path                                                                                                                                 |
+| `ACTI` | `EDID`, `MODL` model path; shares the static component with doors and statics                                                                             |
 | `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate, `INAM` image space, `WNAM` parent, `PNAM` parent flags, `NAMD` default land and water heights               |
 | `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM`          |
 | `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                                |
@@ -144,6 +145,8 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers                                                        |
 | `LTEX` | `EDID`, `TNAM` texture set                                                                                                                                |
 | `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                                                                           |
+| `SCPT` | `EDID`, `SCHR` header, `SCTX` source, `SCDA` compiled bytecode, `SLSD`/`SCVR` locals, `SCRO`/`SCRV` references                                            |
+| `QUST` | `EDID`, `FULL`, `SCRI` script, `DATA` flags, priority and script delay                                                                                    |
 
 ### Landscape
 
@@ -166,6 +169,14 @@ An `IMAD` record holds a 244-byte `DNAM` header with the override flag at byte 0
 A `CLMT` record's `WLST` is a run of 12-byte entries: weather FormID, static chance weight and an optional global FormID. Entries are prepended, then stably sorted by descending static chance weight, so equal weights keep reverse file order. A non-empty `WLST` replaces an earlier list while an empty one leaves it untouched. The same rules apply to a region's `RDWT`. When the global is present its value replaces the static weight; a zero weight skips the entry.
 
 `TNAM` stores six bytes: sunrise begin and end, sunset begin and end in 10-minute units, weather volatility and moon settings. `FNAM` and `GNAM` are the sun-disc and sun-glare texture paths and `MODL` is the night-sky model, `Sky\Stars.nif` in `NVDefaultClimate`. `NVDefaultClimate` stores 36, 48, 108 and 120, or 6:00, 8:00, 18:00 and 20:00.
+
+### Activators, scripts and quests
+
+An `ACTI` record uses the same `EDID` and `MODL` fields as a static; the typed layer exposes it with `RecordKind::Activator` so the renderer can treat script-enabled activators as weather precipitation roots.
+
+An `SCPT` record carries a 20-byte `SCHR` header, optional `SCTX` source text, `SCDA` compiled bytecode, local variable templates from `SLSD`/`SCVR` and referenced-object entries from `SCRO`/`SCRV`. `SCHR` stores the variable count, referenced-object count, compiled size and last local variable ID as four little-endian words, followed by quest, magic-effect and compiled flag bytes. Each `SLSD` is 24 bytes: local variable ID, padding, an `f64` initial value at offset 8 and a string flag at byte 16; a following `SCVR` names that local. `SCRO` holds a 32-bit form ID and `SCRV` holds a 32-bit local variable ID. Source text is decoded lossily for diagnostics; a missing `SCHR` is an error.
+
+A `QUST` record carries `EDID`, `FULL`, an `SCRI` script form and a `DATA` block whose first byte holds flags (bit `0x01` starts the quest enabled), second byte holds priority and bytes 4 through 7 hold the script delay as an `f32`. The loader resolves the script link and stores the quest for the script scheduler.
 
 A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
 
