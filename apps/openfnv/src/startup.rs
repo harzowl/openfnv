@@ -58,6 +58,9 @@ impl fmt::Display for StartupError {
                 AssetError::Archive { name, source } => {
                     write!(formatter, "cannot open {name}: {}", archive_reason(source))
                 }
+                AssetError::Directory { source } => {
+                    write!(formatter, "cannot read the game data directory: {source}")
+                }
             },
         }
     }

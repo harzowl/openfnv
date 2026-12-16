@@ -15,12 +15,15 @@ const TEXTURES: &str = "Fallout - Textures.bsa";
 /// The second archive that holds textures.
 const TEXTURES2: &str = "Fallout - Textures2.bsa";
 
-/// Open retail data directory with its three archives held for the life of the source.
+/// Suffix shared by the official add-on main archives.
+const ADDON_SUFFIX: &str = " - main.bsa";
+
+/// Open retail data directory with its base and add-on archives held for the life of the source.
 pub struct AssetSource {
     /// Root the archives and caller-facing paths resolve against.
     data_dir: PathBuf,
 
-    /// Archive that [`Self::read_model`] searches.
+    /// Archive that [`Self::read_model`] searches first.
     meshes: Archive,
 
     /// Tried before the secondary archive for texture reads.
@@ -28,6 +31,9 @@ pub struct AssetSource {
 
     /// Fallback for textures that the primary archive lacks.
     textures2: Archive,
+
+    /// Add-on main archives searched after the base archives.
+    addons: Vec<Archive>,
 }
 
 impl AssetSource {
@@ -36,11 +42,26 @@ impl AssetSource {
     /// A missing or malformed archive fails the whole open.
     pub fn open(data_dir: impl Into<PathBuf>) -> Result<Self> {
         let data_dir = data_dir.into();
+        let meshes = open_archive(&data_dir, MESHES)?;
+        let textures = open_archive(&data_dir, TEXTURES)?;
+        let textures2 = open_archive(&data_dir, TEXTURES2)?;
+        let mut addons = Vec::new();
+
+        for path in addon_archive_paths(&data_dir)? {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let archive =
+                Archive::open(&path).map_err(|source| AssetError::Archive { name, source })?;
+            addons.push(archive);
+        }
 
         Ok(Self {
-            meshes: open_archive(&data_dir, MESHES)?,
-            textures: open_archive(&data_dir, TEXTURES)?,
-            textures2: open_archive(&data_dir, TEXTURES2)?,
+            meshes,
+            textures,
+            textures2,
+            addons,
             data_dir,
         })
     }
@@ -52,14 +73,21 @@ impl AssetSource {
     }
 
     /// Reads a model path relative to `Data\Meshes`.
+    ///
+    /// Base meshes are searched first, then the add-on main archives.
     #[must_use]
     pub fn read_model(&self, model: &str) -> Option<Vec<u8>> {
         let normalized = ArchivePath::model(model).ok()?;
 
-        self.meshes.read(&normalized).ok()
+        self.meshes
+            .read(&normalized)
+            .ok()
+            .or_else(|| self.read_addon(&normalized))
     }
 
     /// Reads a texture path relative to `Data\Textures`.
+    ///
+    /// Base textures are searched first, then the add-on main archives.
     #[must_use]
     pub fn read_texture(&self, texture: &str) -> Option<Vec<u8>> {
         let path = ArchivePath::texture(texture).ok()?;
@@ -68,8 +96,6 @@ impl AssetSource {
     }
 
     /// Reads a path that already includes its archive folder.
-    ///
-    /// Only the two texture archives are searched.
     #[must_use]
     pub fn read_archive_path(&self, path: &str) -> Option<Vec<u8>> {
         let path = ArchivePath::parse(path).ok()?;
@@ -77,13 +103,50 @@ impl AssetSource {
         self.read_archive(&path)
     }
 
-    /// Reads a texture from either texture archive.
+    /// Reads a texture from either base texture archive, then add-ons.
     fn read_archive(&self, path: &ArchivePath) -> Option<Vec<u8>> {
         self.textures
             .read(path)
             .ok()
             .or_else(|| self.textures2.read(path).ok())
+            .or_else(|| self.read_addon(path))
     }
+
+    /// Reads a path from the add-on main archives in name order.
+    fn read_addon(&self, path: &ArchivePath) -> Option<Vec<u8>> {
+        self.addons
+            .iter()
+            .find_map(|archive| archive.read(path).ok())
+    }
+}
+
+/// Lists the add-on main archives in deterministic name order.
+pub(crate) fn addon_archive_paths(directory: &Path) -> Result<Vec<PathBuf>> {
+    let entries =
+        std::fs::read_dir(directory).map_err(|source| AssetError::Directory { source })?;
+    let mut paths = Vec::new();
+
+    for entry in entries {
+        let entry = entry.map_err(|source| AssetError::Directory { source })?;
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+
+        if !name.to_ascii_lowercase().ends_with(ADDON_SUFFIX) || !path.is_file() {
+            continue;
+        }
+
+        paths.push(path);
+    }
+
+    paths.sort_by_key(|path| {
+        path.file_name()
+            .map(|name| name.to_string_lossy().to_ascii_lowercase())
+            .unwrap_or_default()
+    });
+
+    Ok(paths)
 }
 
 /// Opens one archive or reports its name.

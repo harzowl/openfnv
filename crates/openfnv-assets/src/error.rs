@@ -13,6 +13,14 @@ pub enum AssetError {
         #[source]
         source: openfnv_formats_bsa::BsaError,
     },
+
+    /// The game data directory could not be listed for add-on archives.
+    #[error("cannot read the game data directory: {source}")]
+    Directory {
+        /// Underlying directory listing failure.
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 /// Result type for archive opening; reads return `Option` instead.
