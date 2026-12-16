@@ -6,6 +6,19 @@ pub(crate) mod shape;
 
 use crate::prelude::*;
 
+/// A skeleton root's `BSBound` box in game units.
+///
+/// The game's character controller sizes a humanoid from this bound when the
+/// skeleton carries one, scaling it by the actor's scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bound {
+    /// Box centre in skeleton space.
+    pub center: [f32; 3],
+
+    /// Half extents of the box.
+    pub half_extents: [f32; 3],
+}
+
 /// A parsed scene-graph node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
@@ -20,6 +33,34 @@ pub struct Node {
 }
 
 impl Nif {
+    /// Returns the first root node's `BSBound` box, when it has one.
+    #[must_use]
+    pub fn bound(&self) -> Option<Bound> {
+        let root = *self.roots().first()?;
+        let block = *self.blocks().get(root)?;
+        let node = self.parse_node(block).ok()??;
+
+        for index in &node.object.extra_data {
+            let extra = *self.blocks().get(*index as usize)?;
+
+            if self.block_type(extra) != Some("BSBound") {
+                continue;
+            }
+
+            let mut cursor = Cursor::new(self.block_body(extra), 0);
+            let _name = cursor.u32().ok()?;
+            let center = [cursor.f32().ok()?, cursor.f32().ok()?, cursor.f32().ok()?];
+            let half_extents = [cursor.f32().ok()?, cursor.f32().ok()?, cursor.f32().ok()?];
+
+            return Some(Bound {
+                center,
+                half_extents,
+            });
+        }
+
+        None
+    }
+
     /// Parses a block as a scene node.
     ///
     /// Returns `None` when the block is not a node type. Block and string

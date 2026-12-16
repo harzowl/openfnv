@@ -294,3 +294,18 @@ fn keeps_ceiling_fan_blades_horizontal() {
 
     assert!(z < x * 0.5 && z < y * 0.5, "blade spans x {x} y {y} z {z}");
 }
+
+#[test]
+fn reads_the_player_skeleton_bound() {
+    let Some(nif) = retail_nif(r"meshes\characters\_male\skeleton.nif") else {
+        return;
+    };
+    let bound = nif.bound().expect("skeleton BSBound");
+
+    assert!((bound.center[0]).abs() < 0.01);
+    assert!((bound.center[1]).abs() < 0.01);
+    assert!((bound.center[2] - 66.22).abs() < 0.05);
+    assert!((bound.half_extents[0] - 23.10).abs() < 0.05);
+    assert!((bound.half_extents[1] - 17.64).abs() < 0.05);
+    assert!((bound.half_extents[2] - 66.22).abs() < 0.05);
+}

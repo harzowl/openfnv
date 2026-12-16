@@ -28,3 +28,54 @@ fn parses_a_scene_node() {
     assert_eq!(node.children, [0]);
     assert!(node.effects.is_empty());
 }
+
+fn bound_node_body() -> Vec<u8> {
+    let mut node = Vec::new();
+
+    push_u32(&mut node, 0);
+    push_u32(&mut node, 1);
+    push_u32(&mut node, 1);
+    push_u32(&mut node, u32::MAX);
+    push_u32(&mut node, 0);
+
+    for value in [0.0f32; 3] {
+        push_f32(&mut node, value);
+    }
+
+    for value in [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] {
+        push_f32(&mut node, value);
+    }
+
+    push_f32(&mut node, 1.0);
+    push_u32(&mut node, 0);
+    push_u32(&mut node, u32::MAX);
+    push_u32(&mut node, 0);
+    push_u32(&mut node, 0);
+
+    node
+}
+
+fn bound_extra_body() -> Vec<u8> {
+    let mut bound = Vec::new();
+
+    push_u32(&mut bound, 1);
+
+    for value in [0.0f32, 0.0, 66.0, 23.0, 17.5, 66.0] {
+        push_f32(&mut bound, value);
+    }
+
+    bound
+}
+
+#[test]
+fn reads_a_root_nodes_bound_extra_data() {
+    let node = bound_node_body();
+    let bound = bound_extra_body();
+    let bytes = multi_nif(&[b"NiNode\0", b"BSBound\0"], &[0, 1], &[&node, &bound], 0);
+    let nif = Nif::from_bytes(bytes).expect("nif");
+    let bound = nif.bound().expect("bound");
+
+    assert_eq!(bound.center, [0.0, 0.0, 66.0]);
+    assert_eq!(bound.half_extents, [23.0, 17.5, 66.0]);
+    assert_eq!(nif.bound().map(|value| value.center), Some(bound.center));
+}
