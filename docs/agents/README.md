@@ -19,6 +19,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - On Nix or NixOS, run a missing command through Nix (`nix develop --command ...` or `nix shell <package> --command ...`) instead of installing it or skipping the check.
 - Never use slower search commands when a fast replacement is available: use `rg` instead of `grep` and `fd` instead of `find`.
 - Write instructions for the general case first, with Nix and NixOS as one supported setup. See [Documentation](../../STYLE.md#documentation).
+- Never write wall-of-text Markdown lines. Keep a prose line under 500 characters, split separate ideas into paragraphs and use lists for enumerations.
 
 ## Working the map
 
