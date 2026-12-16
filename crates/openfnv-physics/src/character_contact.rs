@@ -12,12 +12,19 @@ use crate::world::PhysicsWorld;
 ///
 /// The skin avoids exact-surface contact so shape casts remain stable while
 /// sliding along walls and triangle edges.
+/// Assumption to compare with retail: this solver skin is not a measured
+/// retail contact gap.
+// TODO(#134): confirm contact skin and softening against the oracle.
 pub(crate) const CONTACT_SKIN: f32 = 0.1;
 
 /// Maximum climbable slope as the surface normal's up component.
+/// Assumption to compare with retail: 45 degrees is a provisional threshold.
+// TODO(#134): confirm the slope limit against the oracle.
 pub(crate) const SLOPE_COSINE: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
 /// Extra reach used when gathering nearby resting contacts, in game units.
+/// Assumption to compare with retail: this contact reach is provisional.
+// TODO(#134): confirm the contact reach against the oracle.
 const CONTACT_MARGIN: f32 = 0.15;
 
 /// Maximum distinct contact planes kept for one move.
