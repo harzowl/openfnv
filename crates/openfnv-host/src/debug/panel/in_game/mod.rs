@@ -4,14 +4,14 @@
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::debug::{DebugTab, DebugUi};
 use crate::debug::panel::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, control_color};
+use crate::debug::{DebugTab, DebugUi};
 use crate::in_game::{InGameControl, InGameControlKind, InGamePage, InGameSetting};
 use openfnv_render::RenderSettings;
 pub(crate) mod cycle;
 pub(crate) mod slider;
 
-pub(crate) use cycle::{interact_precipitation_test, interact_weather_cycle};
+pub(crate) use cycle::interact_weather_cycle;
 
 /// Filter that keeps toggle-track styling disjoint from knobs, options and fills.
 type ToggleTrackFilter = (
@@ -84,7 +84,6 @@ pub(crate) fn spawn_page(parent: &mut ChildSpawnerCommands<'_>, index: usize, pa
 
             if page.title == "Debug" {
                 cycle::spawn_weather_cycle(page_node);
-                cycle::spawn_precipitation_test(page_node);
             }
         });
 }

@@ -57,16 +57,12 @@ fn graphics_page_spawns_linked_in_game_controls() {
             "Game Hour",
             "Flying",
             "Cycle Weather",
-            "Cycle Test Precipitation",
         ],
     );
     assert_component_count::<crate::debug::panel::in_game::InGameToggleTrack>(&mut app, 5);
     assert_component_count::<crate::debug::panel::in_game::slider::InGameSliderTrack>(&mut app, 2);
     assert_component_count::<crate::debug::panel::in_game::slider::InGameResetButton>(&mut app, 2);
     assert_component_count::<crate::debug::panel::in_game::cycle::WeatherCycleButton>(&mut app, 1);
-    assert_component_count::<crate::debug::panel::in_game::cycle::PrecipitationTestButton>(
-        &mut app, 1,
-    );
 }
 
 #[derive(Resource, Default)]

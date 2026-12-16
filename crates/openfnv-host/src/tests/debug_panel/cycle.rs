@@ -1,7 +1,7 @@
 //! Debug panel weather and precipitation cycle button tests.
 
 use super::super::*;
-use super::{linked_app, linked_session_app};
+use super::linked_session_app;
 use bevy::input::mouse::MouseButton;
 use bevy::ui::RelativeCursorPosition;
 
@@ -148,29 +148,6 @@ fn click_button<M: Component>(app: &mut App) {
     mouse.press(MouseButton::Left);
 
     advance(app, 1.0 / 60.0);
-}
-
-#[test]
-fn precipitation_button_cycles_the_test_override() {
-    let mut app = linked_app();
-    app.insert_resource(openfnv_render::PrecipitationTest::default());
-    app.update();
-
-    for expected in [
-        Some([
-            "meshes\\nvdlc02\\sky\\nvdlc02rain.nif",
-            "meshes\\nvdlc02\\sky\\nvdlc02rain2.nif",
-        ]),
-        None,
-    ] {
-        click_button::<crate::debug::panel::in_game::cycle::PrecipitationTestButton>(&mut app);
-
-        let actual = app
-            .world()
-            .resource::<openfnv_render::PrecipitationTest>()
-            .paths_for_pitch(0.0);
-        assert_eq!(actual, expected);
-    }
 }
 
 #[test]
