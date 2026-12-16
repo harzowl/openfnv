@@ -9,7 +9,9 @@ use openfnv_core::FormId;
 use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_world::{CellHandle, World};
 
-use crate::collision::shapes::{LocalColliders, LocalShape, load_colliders, transform_vertices};
+use crate::collision::shapes::{
+    LocalColliders, LocalShape, apply, load_colliders, transform_vertices,
+};
 use crate::{multiply, placement_transform, reference_transform};
 
 /// World-space collision geometry for one placed reference.
@@ -38,6 +40,27 @@ pub enum ColliderShape {
 
         /// Triangle indices into `vertices`.
         indices: Vec<[u32; 3]>,
+    },
+
+    /// An analytic sphere.
+    Sphere {
+        /// Sphere centre in game space.
+        center: [f32; 3],
+
+        /// Sphere radius in game units.
+        radius: f32,
+    },
+
+    /// An analytic capsule segment.
+    Capsule {
+        /// First segment endpoint in game space.
+        first: [f32; 3],
+
+        /// Second segment endpoint in game space.
+        second: [f32; 3],
+
+        /// Capsule radius in game units.
+        radius: f32,
     },
 }
 
@@ -302,7 +325,11 @@ fn model_colliders<'a>(
 }
 
 /// Transforms one local shape into world space under its owning reference.
-fn place_shape(owner: FormId, shape: &LocalShape, world_matrix: &[[f32; 4]; 4]) -> StaticCollider {
+pub(crate) fn place_shape(
+    owner: FormId,
+    shape: &LocalShape,
+    world_matrix: &[[f32; 4]; 4],
+) -> StaticCollider {
     let shape = match shape {
         LocalShape::Hull { vertices } => ColliderShape::Hull {
             vertices: transform_vertices(vertices, world_matrix),
@@ -311,7 +338,33 @@ fn place_shape(owner: FormId, shape: &LocalShape, world_matrix: &[[f32; 4]; 4]) 
             vertices: transform_vertices(vertices, world_matrix),
             indices: indices.clone(),
         },
+        LocalShape::Sphere { center, radius } => ColliderShape::Sphere {
+            center: apply(world_matrix, *center),
+            radius: radius * matrix_scale(world_matrix),
+        },
+        LocalShape::Capsule {
+            first,
+            second,
+            radius,
+        } => ColliderShape::Capsule {
+            first: apply(world_matrix, *first),
+            second: apply(world_matrix, *second),
+            radius: radius * matrix_scale(world_matrix),
+        },
     };
 
     StaticCollider { owner, shape }
+}
+
+/// Returns the uniform scale component of a world matrix.
+fn matrix_scale(matrix: &[[f32; 4]; 4]) -> f32 {
+    let column = |index: usize| {
+        (matrix[0][index] * matrix[0][index]
+            + matrix[1][index] * matrix[1][index]
+            + matrix[2][index] * matrix[2][index])
+            .sqrt()
+    };
+    let (x, y, z) = (column(0), column(1), column(2));
+
+    (x * y * z).cbrt()
 }

@@ -80,3 +80,34 @@ fn sphere_sweep_lists_every_touched_reference_nearest_first() {
     assert!((hits[0].point[1] - 130.0).abs() < 0.01, "{:?}", hits[0]);
     assert!((hits[1].distance - 214.0).abs() < 0.01, "{:?}", hits[1]);
 }
+
+#[test]
+fn analytic_sphere_and_capsule_react_to_rays() {
+    let mut world = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let owner = FormId::from_raw(0x803);
+    assert!(
+        world
+            .add_owned_static_sphere(owner, [0.0, 100.0, 100.0], 25.0)
+            .is_some()
+    );
+    assert!(
+        world
+            .add_owned_static_capsule(owner, [80.0, 100.0, 80.0], [80.0, 100.0, 120.0], 10.0,)
+            .is_some()
+    );
+
+    let character = world.add_character([0.0, 0.0, 300.0], CharacterConfig::default());
+    world.refresh_queries();
+
+    let sphere = world
+        .ray_hit([0.0, 0.0, 100.0], [0.0, 1.0, 0.0], 300.0, &character)
+        .expect("sphere hit");
+    assert_eq!(sphere.owner, Some(owner));
+    assert!((sphere.distance - 75.0).abs() < 0.01, "{sphere:?}");
+
+    let capsule = world
+        .ray_hit([80.0, 0.0, 100.0], [0.0, 1.0, 0.0], 300.0, &character)
+        .expect("capsule hit");
+    assert_eq!(capsule.owner, Some(owner));
+    assert!((capsule.distance - 90.0).abs() < 0.01, "{capsule:?}");
+}

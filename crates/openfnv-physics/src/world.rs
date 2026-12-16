@@ -167,6 +167,54 @@ impl PhysicsWorld {
         Some(self.add_fixed_shape_at(center, shape, owner))
     }
 
+    /// Adds a fixed sphere owned by a placed reference.
+    ///
+    /// Returns `None` when the radius is not finite and positive.
+    pub fn add_owned_static_sphere(
+        &mut self,
+        owner: FormId,
+        center: [f32; 3],
+        radius: f32,
+    ) -> Option<BodyHandle> {
+        if !radius.is_finite() || radius <= 0.0 {
+            return None;
+        }
+
+        Some(self.add_fixed_shape_at(center, ColliderBuilder::ball(radius), Some(owner)))
+    }
+
+    /// Adds a fixed capsule owned by a placed reference.
+    ///
+    /// The endpoints and radius use game coordinates and units. Returns `None`
+    /// when the radius is not finite and positive.
+    pub fn add_owned_static_capsule(
+        &mut self,
+        owner: FormId,
+        first: [f32; 3],
+        second: [f32; 3],
+        radius: f32,
+    ) -> Option<BodyHandle> {
+        if !radius.is_finite() || radius <= 0.0 {
+            return None;
+        }
+
+        let center = [
+            (first[0] + second[0]) * 0.5,
+            (first[1] + second[1]) * 0.5,
+            (first[2] + second[2]) * 0.5,
+        ];
+        let local = |point: [f32; 3]| {
+            to_rapier_point([
+                point[0] - center[0],
+                point[1] - center[1],
+                point[2] - center[2],
+            ])
+        };
+        let shape = ColliderBuilder::capsule_from_endpoints(local(first), local(second), radius);
+
+        Some(self.add_fixed_shape_at(center, shape, Some(owner)))
+    }
+
     /// Adds a fixed triangle mesh from world-space game vertices.
     ///
     /// The vertices are stored relative to the mesh's bounds centre so scene
