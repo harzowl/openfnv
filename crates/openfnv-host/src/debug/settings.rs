@@ -18,6 +18,8 @@ pub(crate) fn apply(settings: Option<Res<RenderSettings>>, host: Option<ResMut<S
     let Some(session) = host.session.as_mut() else {
         return;
     };
+    session.set_quest_script_delay(settings.settings().gameplay.quest_script_delay);
+
     let debug = &settings.settings().debug;
 
     if (session.move_speed() - debug.move_speed).abs() > f32::EPSILON {
