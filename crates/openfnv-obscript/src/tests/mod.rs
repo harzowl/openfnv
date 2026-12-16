@@ -1,9 +1,12 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
+mod scheduler;
+
 use openfnv_core::FormId;
-use openfnv_data::{Quest, RecordKind, Script, ScriptHeader, ScriptReference, ScriptVariable};
+use openfnv_data::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 use openfnv_test_support::script::{condition, line};
 
+use crate::ScriptHost;
 use crate::error::ScriptError;
 use crate::vm;
 use crate::vm::bytecode::{
@@ -12,12 +15,12 @@ use crate::vm::bytecode::{
 };
 use crate::vm::expression;
 use crate::vm::locals::Locals;
-use crate::{ScriptHost, ScriptRuntime};
 
 struct MockHost {
     raining: bool,
     seconds: f64,
     global: f64,
+    remote: f64,
     position: [f32; 3],
     angles: [f64; 3],
     disabled: bool,
@@ -31,6 +34,7 @@ impl Default for MockHost {
             raining: false,
             seconds: 0.5,
             global: 0.25,
+            remote: 2.5,
             position: [1.0, 2.0, 3.0],
             angles: [-40.0, 0.0, 90.0],
             disabled: false,
@@ -61,6 +65,10 @@ impl ScriptHost for MockHost {
         self.global = f64::from(value);
 
         Ok(())
+    }
+
+    fn remote_variable(&self, _form: FormId, _kind: u8, _id: u16) -> Result<f64, ScriptError> {
+        Ok(self.remote)
     }
 
     fn reference_position(&self, _form: FormId) -> Result<[f32; 3], ScriptError> {
@@ -246,7 +254,7 @@ fn tokenizer_classifies_owner_reference_global_and_local_tokens() {
 }
 
 #[test]
-fn remote_script_variables_are_tokenized_and_screened_out() {
+fn remote_script_variables_are_tokenized_supported_and_evaluated() {
     let mut bytes = vec![b' ', b'r'];
     bytes.extend_from_slice(&1u16.to_le_bytes());
     bytes.push(b's');
@@ -262,7 +270,29 @@ fn remote_script_variables_are_tokenized_and_screened_out() {
             id: 15,
         }
     ));
-    assert!(!expression::supported(&bytes));
+    assert!(expression::supported(&bytes));
+
+    let script = script_with_body(
+        Vec::new(),
+        vec![ScriptReference::Form {
+            form: FormId::from_raw(0x0100_0200),
+        }],
+    );
+    let locals = Locals::from_script(&script);
+    let mut host = MockHost::default();
+    let compare = expression_bytes(&[
+        vec![b' ', b'r'],
+        1u16.to_le_bytes().to_vec(),
+        vec![b's'],
+        15u16.to_le_bytes().to_vec(),
+        text("2.5"),
+        text("=="),
+    ]);
+    assert!(
+        expression::evaluate(&script, &locals, &mut host, &compare)
+            .expect("compare")
+            .truthy()
+    );
 }
 
 #[test]
@@ -337,57 +367,4 @@ fn support_screen_accepts_known_commands_and_rejects_others() {
         Vec::new(),
     );
     assert!(!script_supported(&unsupported));
-}
-
-fn add_quest_script(world: &mut openfnv_world::World, script: Script) {
-    let script_id = FormId::from_raw(0x0100_0100);
-    let script_form = world
-        .add_form(script_id, RecordKind::Script, 0)
-        .expect("script form");
-    world.set_script(script_form, script).expect("script");
-
-    let quest_form = world
-        .add_form(FormId::from_raw(0x0100_0101), RecordKind::Quest, 0)
-        .expect("quest form");
-    world
-        .set_quest(
-            quest_form,
-            Quest {
-                script: Some(script_id),
-                flags: 1,
-                script_delay: 0.1,
-                ..Quest::default()
-            },
-        )
-        .expect("quest");
-}
-
-#[test]
-fn rejected_quest_commands_are_left_out_of_runtime_instances() {
-    let mut world = openfnv_world::World::default();
-    let bad = script_with_body(
-        line(None, FIRST_FUNCTION + 0x20, &0u16.to_le_bytes()),
-        Vec::new(),
-    );
-
-    add_quest_script(&mut world, bad);
-
-    let runtime = ScriptRuntime::new(&world);
-    assert_eq!(runtime.quest_count(), 0);
-}
-
-#[test]
-fn quest_scripts_with_unsupported_reference_kinds_are_screened_out() {
-    let mut world = openfnv_world::World::default();
-    let other = FormId::from_raw(0x0100_0010);
-    world
-        .add_form(other, RecordKind::Other, 0)
-        .expect("other form");
-
-    let script = script_with_body(Vec::new(), vec![ScriptReference::Form { form: other }]);
-
-    add_quest_script(&mut world, script);
-
-    let runtime = ScriptRuntime::new(&world);
-    assert_eq!(runtime.quest_count(), 0);
 }

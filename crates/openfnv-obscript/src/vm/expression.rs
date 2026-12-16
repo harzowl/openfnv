@@ -4,12 +4,14 @@ use std::cmp::Ordering;
 
 use openfnv_data::Script;
 
-use super::bytecode::{FIRST_FUNCTION, Token, function_supported, tokenize_expression};
-use super::command::call_function;
-use super::locals::Locals;
-use super::reference;
-use crate::ScriptHost;
-use crate::error::ScriptError;
+use super::{
+    bytecode::{FIRST_FUNCTION, Token, function_supported, tokenize_expression},
+    command::call_function,
+    double_to_int,
+    locals::Locals,
+    reference,
+};
+use crate::{ScriptHost, error::ScriptError};
 
 /// Maximum operands held by one expression stack.
 const OPERAND_STACK_LIMIT: usize = 32;
@@ -183,14 +185,13 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             *index += 1;
             true
         }
-        Token::RemoteVariable {
-            index: reference,
-            kind,
-            id,
-        } => {
-            let _ = (reference, kind, id);
+        Token::RemoteVariable { kind, .. } => {
+            if !matches!(kind, b'f' | b'l' | b's') || !push_operand(depth) {
+                return false;
+            }
 
-            false
+            *index += 1;
+            true
         }
         Token::Text { text } => {
             if !text_supported(text, depth) {
@@ -299,7 +300,12 @@ fn evaluate_token(
                 },
             )
         }
-        Token::RemoteVariable { .. } => Err(ScriptError::BadExpression),
+        Token::RemoteVariable { index, kind, id } => {
+            let form = reference::resolve(script, locals, index)?;
+            let value = host.remote_variable(form, kind, id)?;
+
+            push(stack, Value::Float { value })
+        }
         Token::Owner { index } => {
             *owner = Some(index);
 
@@ -441,5 +447,5 @@ fn arithmetic(operator: BinaryOp, left: Value, right: Value) -> Result<Value, Sc
 
 /// Applies integer remainder to mixed float operands as the original does.
 fn float_modulus(left: f64, right: f64) -> f64 {
-    f64::from((left as i32).wrapping_rem(right as i32))
+    f64::from(double_to_int(left).wrapping_rem(double_to_int(right)))
 }
