@@ -32,9 +32,6 @@ pub struct Cell {
 
     /// Decoded terrain, when the cell has a `LAND` record.
     landscape: Option<Landscape>,
-
-    /// The preferred entry pose, when a marker supplied one.
-    spawn: Option<Spawn>,
 }
 
 impl Cell {
@@ -50,7 +47,6 @@ impl Cell {
             data,
             references: Vec::new(),
             landscape: None,
-            spawn: None,
         }
     }
 
@@ -96,7 +92,7 @@ impl Cell {
         &self.references
     }
 
-    /// Does not touch references, landscape or spawn.
+    /// Does not touch references or landscape.
     pub(crate) fn set_data(&mut self, data: CellData) {
         self.data = data;
     }
@@ -104,17 +100,6 @@ impl Cell {
     /// The caller is responsible for the worldspace's record kind.
     pub(crate) fn set_worldspace(&mut self, worldspace: Option<FormHandle>) {
         self.worldspace = worldspace;
-    }
-
-    /// `None` when no marker supplied a pose.
-    #[must_use]
-    pub const fn spawn(&self) -> Option<Spawn> {
-        self.spawn
-    }
-
-    /// Replaces any earlier pose.
-    pub(crate) fn set_spawn(&mut self, spawn: Spawn) {
-        self.spawn = Some(spawn);
     }
 
     /// `None` when the cell has no `LAND` record.

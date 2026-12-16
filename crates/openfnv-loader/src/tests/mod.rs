@@ -24,15 +24,6 @@ fn group(kind: GroupKind, form_id: FormId, parent: Option<usize>) -> Group {
 }
 
 #[test]
-fn recognises_the_spawn_marker() {
-    assert!(crate::loader::Loader::is_spawn_marker(Some(
-        "XMarkerHeading"
-    )));
-    assert!(!crate::loader::Loader::is_spawn_marker(Some("XMarker")));
-    assert!(!crate::loader::Loader::is_spawn_marker(None));
-}
-
-#[test]
 fn finds_the_nearest_cell_label() {
     let groups = [
         group(GroupKind::TopLevel, id(0x800), None),
@@ -134,13 +125,12 @@ fn loads_the_base_plugin() {
     );
     assert!(stats.landscapes > 0);
     assert_eq!(stats.skipped_landscapes, 1);
-    assert!(world.spawn(cell).is_none(), "Goodsprings has no marker");
 
-    let spawn = world.entry_spawn(cell).expect("fallback spawn");
-
-    assert_eq!(spawn.transform.position.x, -71680.0);
-    assert_eq!(spawn.transform.position.y, 2048.0);
-    assert!((spawn.transform.position.z - 8368.0).abs() < 0.5);
+    let spawn = world.entry_spawn(cell).expect("entry spawn");
+    assert!((spawn.transform.position.x + 73_338.766).abs() < 0.1);
+    assert!((spawn.transform.position.y - 1329.062).abs() < 0.1);
+    assert!((spawn.transform.position.z - 8742.699).abs() < 0.1);
+    assert_eq!(spawn.transform.rotation, openfnv_data::Rotation::default());
     assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
     assert_eq!(world.game_setting_float("fSunYExtreme"), Some(-100.0));
     assert_eq!(world.game_setting_float("fSunZExtreme"), Some(-100.0));

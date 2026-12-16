@@ -4,6 +4,7 @@ pub(crate) mod image_space;
 pub(crate) mod query;
 pub(crate) mod region;
 pub(crate) mod scripting;
+pub(crate) mod spawn;
 pub(crate) mod water;
 pub(crate) mod weather;
 
@@ -11,12 +12,12 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    CELL_SIZE, Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier,
-    LandTexture, Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Rotation,
-    Script, Static, StaticCollection, TextureSet, Transform, Vector3, Weather, Worldspace,
+    Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
+    Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
+    StaticCollection, TextureSet, Weather, Worldspace,
 };
 
-use crate::cell::{Cell, CellHandle, Spawn};
+use crate::cell::{Cell, CellHandle};
 use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
@@ -281,49 +282,6 @@ impl World {
     #[must_use]
     pub fn landscape(&self, cell: CellHandle) -> Option<&Landscape> {
         self.cells.get(cell)?.landscape()
-    }
-
-    /// Fails on a stale cell handle.
-    pub fn set_spawn(&mut self, cell: CellHandle, spawn: Spawn) -> Result<()> {
-        let target = self.cells.get_mut(cell).ok_or(WorldError::StaleCell)?;
-        target.set_spawn(spawn);
-
-        Ok(())
-    }
-
-    /// `None` when the handle is stale or no marker set a pose.
-    #[must_use]
-    pub fn spawn(&self, cell: CellHandle) -> Option<Spawn> {
-        self.cells.get(cell)?.spawn()
-    }
-
-    /// Returns the marker pose, or the cell centre at the terrain height.
-    ///
-    /// Cells without a marker or a landscape have no entry pose. The centre
-    /// fallback is temporary; see #134.
-    #[must_use]
-    pub fn entry_spawn(&self, cell: CellHandle) -> Option<Spawn> {
-        let cell = self.cells.get(cell)?;
-
-        if let Some(spawn) = cell.spawn() {
-            return Some(spawn);
-        }
-
-        let grid = cell.grid()?;
-        let heights = cell.landscape()?.heights.as_ref()?;
-        let half = CELL_SIZE / 2.0;
-        let height = heights.sample(half, half)?;
-
-        Some(Spawn {
-            transform: Transform::new(
-                Vector3::new(
-                    grid.x as f32 * CELL_SIZE + half,
-                    grid.y as f32 * CELL_SIZE + half,
-                    height,
-                ),
-                Rotation::default(),
-            ),
-        })
     }
 
     /// Iterates cells in insertion order.
