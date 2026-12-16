@@ -64,10 +64,11 @@ impl LoadOrder {
     /// Maps a file-local FormID into the load order.
     ///
     /// The high byte of the FormID selects a master by its position in the
-    /// plugin's `MAST` list, or the plugin itself when it equals the master
-    /// count. Object IDs from 1 through `0x7ff` are reserved: the engine
+    /// plugin's `MAST` list. A high byte equal to or above the master count
+    /// resolves to the plugin itself, matching the original header reader's
+    /// fallback. Object IDs from 1 through `0x7ff` are reserved: the engine
     /// clears their high byte, so they always belong to the base plugin. A
-    /// missing master is a hard error.
+    /// declared master missing from the load order is a hard error.
     pub fn resolve(
         &self,
         plugin: &str,
@@ -92,13 +93,8 @@ impl LoadOrder {
                 .ok_or_else(|| EsmError::MissingMaster {
                     name: master.name().to_string(),
                 })?
-        } else if owner == masters.len() {
-            current
         } else {
-            return Err(EsmError::UnresolvableFormId {
-                form_id,
-                plugin: plugin.to_string(),
-            });
+            current
         };
 
         let plugin_index =

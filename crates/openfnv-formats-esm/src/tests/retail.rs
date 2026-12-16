@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::installed_plugin_paths;
 use crate::plugin::set::PluginSet;
 
 use super::*;
@@ -112,5 +113,47 @@ fn real_plugin_when_available() {
 
     if let Some(info) = compressed {
         assert!(!plugin.record_data(info).expect("decompress").is_empty());
+    }
+}
+
+#[test]
+fn installed_official_addons_follow_retail_file_order() {
+    let Some(data_dir) = std::env::var_os("OPENFNV_GAME_DATA_DIR") else {
+        return;
+    };
+    let data_dir = PathBuf::from(data_dir);
+
+    if !data_dir.join("FalloutNV.esm").is_file() {
+        return;
+    }
+
+    let installed = installed_plugin_paths(&data_dir).expect("discover installed plugins");
+    let names: Vec<String> = installed
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .collect();
+    let canonical = [
+        "FalloutNV.esm",
+        "DeadMoney.esm",
+        "HonestHearts.esm",
+        "OldWorldBlues.esm",
+        "LonesomeRoad.esm",
+        "GunRunnersArsenal.esm",
+        "CaravanPack.esm",
+        "ClassicPack.esm",
+        "MercenaryPack.esm",
+        "TribalPack.esm",
+    ];
+    let expected: Vec<String> = canonical
+        .iter()
+        .filter(|name| data_dir.join(name).is_file())
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+
+    assert_eq!(names, expected);
+
+    if let Some(index) = names.iter().position(|name| name == "honesthearts.esm") {
+        assert_eq!(index, 2, "{names:?}");
     }
 }

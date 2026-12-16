@@ -138,16 +138,46 @@ fn resolves_masters_and_self() {
 }
 
 #[test]
-fn rejects_missing_masters_and_out_of_range_ids() {
-    let order = LoadOrder::new(vec!["DeadMoney.esm".to_string()]).expect("load order");
-    let value = HeaderSpec {
+fn rejects_missing_masters_and_maps_high_bytes_above_the_master_count_to_self() {
+    let order = LoadOrder::new(vec![
+        "FalloutNV.esm".to_string(),
+        "DeadMoney.esm".to_string(),
+        "GunRunnersArsenal.esm".to_string(),
+    ])
+    .expect("load order");
+    let header_spec = |masters| HeaderSpec {
         next_object_id: 16,
-        masters: vec![("Missing.esm".to_string(), 0)],
+        masters,
         ..spec(0)
     };
-    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
+    let plugin = Plugin::from_bytes(
+        "GunRunnersArsenal.esm",
+        header(header_spec(vec![("FalloutNV.esm".to_string(), 0)])),
+    )
+    .expect("plugin");
 
-    assert!(plugin.resolve(&order, form(0x0200_0800)).is_err());
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0200_0801))
+            .expect("above master count")
+            .plugin_id()
+            .raw(),
+        2
+    );
+    assert_eq!(
+        plugin
+            .resolve(&order, form(0x0000_0800))
+            .expect("reserved")
+            .plugin_id()
+            .raw(),
+        0
+    );
+
+    let plugin = Plugin::from_bytes(
+        "DeadMoney.esm",
+        header(header_spec(vec![("Missing.esm".to_string(), 0)])),
+    )
+    .expect("plugin");
     assert!(plugin.resolve(&order, form(0x0000_0800)).is_err());
 }
 

@@ -19,6 +19,14 @@ pub enum EsmError {
         source: io::Error,
     },
 
+    /// Listing the game data directory failed.
+    #[error("cannot read the game data directory: {source}")]
+    Directory {
+        /// Underlying directory I/O error.
+        #[source]
+        source: io::Error,
+    },
+
     /// A field runs past the end of its buffer.
     #[error("unexpected end of data at offset {offset}")]
     UnexpectedEof {

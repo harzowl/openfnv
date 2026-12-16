@@ -1,10 +1,12 @@
 //! The open plugin: indexed records and groups, and record data access.
 
+pub(crate) mod discovery;
 pub(crate) mod load_order;
 pub(crate) mod set;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 
 use crate::error::{EsmError, Result};
@@ -102,6 +104,48 @@ impl Plugin {
         let bytes = read_file(path)?;
 
         Self::from_bytes(name, bytes)
+    }
+
+    /// Reads only the `TES4` header record from a plugin file.
+    ///
+    /// Discovery needs the master flag and master list without keeping the
+    /// whole plugin bytes in memory.
+    pub fn open_header(path: impl AsRef<Path>) -> Result<PluginHeader> {
+        let path = path.as_ref();
+        let mut file = std::fs::File::open(path).map_err(|source| EsmError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let mut prefix = [0u8; HEADER_SIZE];
+        file.read_exact(&mut prefix)
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+
+        let data_size = u32_le(&prefix, 4)?;
+        let total = HEADER_SIZE
+            .checked_add(
+                usize::try_from(data_size).map_err(|_| EsmError::RecordOverrun {
+                    offset: 0,
+                    size: data_size,
+                })?,
+            )
+            .ok_or(EsmError::RecordOverrun {
+                offset: 0,
+                size: data_size,
+            })?;
+        let mut header_bytes = vec![0u8; total];
+        header_bytes[..HEADER_SIZE].copy_from_slice(&prefix);
+        file.read_exact(&mut header_bytes[HEADER_SIZE..])
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+
+        let (header, _) = parse_header(&header_bytes)?;
+
+        Ok(header)
     }
 
     /// Opens a plugin from a filename and its bytes.
