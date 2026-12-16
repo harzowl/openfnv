@@ -57,6 +57,8 @@ A node body is:
 
 A null reference is `0xFFFFFFFF`. String and block indices are validated. The retail `10mmammo.nif` root is a `BSFadeNode` named `44MagnumAmmoBox`, with one child and a collision-object reference.
 
+`Nif::bound` reads the first root node's `BSBound` extra data: a name string index, the box centre and its half extents. The player skeleton carries a centre at `(0, 0, 66.22)` with half extents `(23.10, 17.64, 66.22)`, which sizes the character controller at startup.
+
 ## Geometry data
 
 `Nif::parse_geometry_data` reads `NiTriShapeData` and `NiTriStripsData`:

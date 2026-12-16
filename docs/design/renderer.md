@@ -40,6 +40,8 @@ Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadran
 
 The parsed scene cache spans cell rebuilds, so repeated references and models reused by the next window are not parsed again. Every DDS source is kept once and referenced by index.
 
+Missing texture paths are counted in `WorldScene::missing_textures` and logged once per path. Untextured materials keep the white default; a lit material whose named base texture cannot be loaded uses the engine's built-in normal-map fallback colour (`#8080ff`, or `#8080ff40` when shader flag `0x80` selects the normal-gloss variant).
+
 The Bevy host builds `Mesh`, `Image` and `WorldMaterial` assets from the scene, spawns one entity per mesh and drops the previous cell's entities and assets when the session enters a new cell. An interior cell has no landscape, so the scene has no terrain. Its static lighting comes from the cell's `XCLL` ambient and directional colours and directional rotation, and its background from the fog colour.
 
 The `XCLL` fog near and far distances and falloff exponent drive distance fog in `WorldMaterial`. The retail validity rules replace an out-of-range far distance with 163840 and a missing far/near pair with 17 percent of far. A cell without `XCLL` keeps the neutral ambient, directional and black-fog fallback. The exterior sky dome is hidden inside interior cells, leaving the cell fog as the clear colour.
@@ -54,7 +56,7 @@ A `SCOL` reference expands into its `STAT` parts; each part placement is compose
 
 ## Camera
 
-The Bevy `Camera3d` reads the horizontal world FOV from `fDefaultWorldFOV` (default 75 degrees) and converts it with the retail 4:3 tangent ratio: vertical FOV is `2 * atan(tan(horizontal / 2) * 0.75)`. Its near plane comes from `fNearDistance` (default 5). The session supplies the retail scene far distance: the interior cell clip distance with the 163840 validity limit, or the exterior `fNoLODFarDistanceMin`/`Max`/`Pct` mapping. The projection uses at least twice the sky radius so the camera-relative sky dome stays beyond the world instead of being pulled into the loaded cell window. There is no tonemapping. The host aims the camera from the session transform: yaw turns the level forward vector and pitch raises the target, then the eye and look point convert to Bevy's Y-up frame. The 89-degree pitch clamp stops short of the singularity, so neither end rolls.
+The Bevy `Camera3d` reads the horizontal world FOV from `fDefaultWorldFOV` (default 75 degrees) and converts it with the retail 4:3 tangent ratio: vertical FOV is `2 * atan(tan(horizontal / 2) * 0.75)`. Its near plane comes from `fNearDistance` (default 5). The session supplies the retail scene far distance: the interior cell clip distance with the 163840 validity limit, or the exterior `fNoLODFarDistanceMin`/`Max`/`Pct` mapping. The projection uses at least twice the sky radius so the camera-relative sky dome stays beyond the world instead of being pulled into the loaded cell window. Bevy's built-in tonemapping and debanding are disabled because the renderer's own image-space pass converts the linear scene to stored display values, applies the retail grade, clamps, dithers and returns linear light for presentation. The host aims the camera from the session transform: yaw turns the level forward vector and pitch raises the target, then the eye and look point convert to Bevy's Y-up frame. The 89-degree pitch clamp stops short of the singularity, so neither end rolls.
 
 ## Lighting and sky
 

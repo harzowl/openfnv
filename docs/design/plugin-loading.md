@@ -31,7 +31,7 @@ Labels are file-local FormIDs and are resolved through the same load order as re
 
 ## Spawn
 
-The first `XMarkerHeading` reference in a cell sets its entry pose. The loader checks the base static's editor ID and stores the reference position and rotation on the cell. A cell without a marker keeps no pose; the world supplies the centre fallback when asked for an entry point.
+The loader no longer chooses a spawn point. It resolves each `REFR`'s `XTEL` door FormID through the load order and stores the reference in its cell; `World::entry_spawn` performs the engine's centre-on-cell search over the cell's references when the session needs an entry pose.
 
 ## Landscape textures
 
