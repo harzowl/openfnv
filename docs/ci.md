@@ -18,7 +18,9 @@ Agents do not add `ci:run` unless the maintainer asks. A pull request from anyon
 
 ## Docs-only changes
 
-Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the lint and test jobs are skipped, but their check runs still exist, so a branch ruleset can require them. Format always runs for an outside pull request. The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
+Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the lint and test jobs are skipped, but their check runs still exist, so a branch ruleset can require them. Format always runs for an outside pull request.
+
+The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
 
 ## Local check
 

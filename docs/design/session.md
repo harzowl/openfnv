@@ -4,7 +4,11 @@
 
 ## Ownership
 
-The session pose carries the capsule centre, rotation and the current eye height. The host adds the eye height for the first-person camera., the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock` and the game hour. It builds terrain colliders from the `LAND` heights of the current cell and its exterior window sized by `graphics.grids_to_load`, places the capsule above the entry pose and starts the clock at one. Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour starts at 10:00, the retail sky's initial hour, and advances by the `TimeScale` global (30 game minutes per real minute in retail).
+The session owns the capsule, the `PhysicsWorld`, the player `Character`, the current cell handle, the `PhysicsClock` and the game hour. The session pose carries the capsule centre, rotation and the current eye height; the host adds the eye height for the first-person camera.
+
+It builds terrain colliders from the `LAND` heights of the current cell and its exterior window sized by `graphics.grids_to_load`, places the capsule above the entry pose, and starts the physics clock at one and the game hour at 10:00, the retail sky's initial hour.
+
+Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail).
 
 ## Step order
 
@@ -21,9 +25,15 @@ The order matters: the character move reads the colliders from the previous step
 
 `Input` carries forward, right, jump, use and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
 
-The use request activates the load door under the crosshair. The view pick starts at the eye along the view: a ray finds the exact reference and a sphere sweep of radius 16 finds fuzzy candidates, which replace static geometry only when a line-of-sight ray reaches the touching point. Static and static-collection references stay off the fuzzy layer, matching the original layer filter. The pick reads `iActivatePickLength` and `fActivatePickSphereRadius` from the game settings, falling back to the retail built-in reach of 150 units and the `Fallout_default.ini` radius of 16. The pick uses collision triangles and reference kinds because the engine does not yet load collision layers, actors or water, and it does not write the HUD target state. An activation target must be an enabled reference with an `XTEL` link.
+The use request activates the load door under the crosshair. The view pick starts at the eye along the view: a ray finds the exact reference and a sphere sweep of radius 16 finds fuzzy candidates, which replace static geometry only when a line-of-sight ray reaches the touching point. Static and static-collection references stay off the fuzzy layer, matching the original layer filter.
 
-The session resolves `XTEL` to the linked reference, switches to the destination cell, teleports the capsule and converts the reference rotation into the player look basis: yaw and pitch are mirrored and roll is zero. Gamebryo reference yaw turns clockwise from +Y and its pitch points down, while the player look basis turns counter-clockwise and its pitch points up. The session holds the character at the destination until the prepared collision world swaps in, so the player cannot fall through an unloaded interior floor. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain. The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
+The pick reads `iActivatePickLength` and `fActivatePickSphereRadius` from the game settings, falling back to the retail built-in reach of 150 units and the `Fallout_default.ini` radius of 16. The pick uses collision triangles and reference kinds because the engine does not yet load collision layers, actors or water, and it does not write the HUD target state. An activation target must be an enabled reference with an `XTEL` link.
+
+The session resolves `XTEL` to the linked reference, switches to the destination cell, teleports the capsule and converts the reference rotation into the player look basis: yaw and pitch are mirrored and roll is zero. Gamebryo reference yaw turns clockwise from +Y and its pitch points down, while the player look basis turns counter-clockwise and its pitch points up.
+
+The session holds the character at the destination until the prepared collision world swaps in, so the player cannot fall through an unloaded interior floor. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain.
+
+The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
 
 ## Save and load
 

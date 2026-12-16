@@ -89,9 +89,15 @@ Enable the tracked hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
-The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the workspace documentation with rustdoc warnings denied and the `xtask` repository rules. The pre-push hook then runs `tools/check.sh`, which matches the three workflows: format, `xtask`, the parity ledger, the Python tests, clippy, docs, `cargo deny` and nextest. The `Format` workflow installs the same tools directly; it does not use Nix. Never bypass a hook — `--no-verify`, a skip variable, `[skip ci]`, a changed `core.hooksPath`, deleting a hook or editing it into a no-op. A commit or push is valid only if the hooks actually ran; fix the failure. See [CI](docs/ci.md) for the workflows and their filters.
+The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the workspace documentation with rustdoc warnings denied and the `xtask` repository rules.
 
-A pull request authored by an owner, member or collaborator does not run CI by default, because the pre-push hook already ran the full local check. Add the `ci:run` label to request the hosted check; adding the label starts it, and later pushes keep running it while the label stays on. Outside pull requests always run the check. The hooks re-enter the flake when Nix is available and the dev shell is not already active, so the pinned toolchain is used. The pre-push hook also rejects pushes to `main` and branch names that do not match the pattern.
+The pre-push hook then runs `tools/check.sh`, which matches the three workflows: format, `xtask`, the parity ledger, the Python tests, clippy, docs, `cargo deny` and nextest. The `Format` workflow installs the same tools directly; it does not use Nix.
+
+Never bypass a hook — `--no-verify`, a skip variable, `[skip ci]`, a changed `core.hooksPath`, deleting a hook or editing it into a no-op. A commit or push is valid only if the hooks actually ran; fix the failure. See [CI](docs/ci.md) for the workflows and their filters.
+
+A pull request authored by an owner, member or collaborator does not run CI by default, because the pre-push hook already ran the full local check. Add the `ci:run` label to request the hosted check; adding the label starts it, and later pushes keep running it while the label stays on. Outside pull requests always run the check.
+
+The hooks re-enter the flake when Nix is available and the dev shell is not already active, so the pinned toolchain is used. The pre-push hook also rejects pushes to `main` and branch names that do not match the pattern.
 
 ## Parity ledger
 
