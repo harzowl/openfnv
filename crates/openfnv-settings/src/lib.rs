@@ -143,15 +143,6 @@ pub struct Debug {
     /// Whether debug flight is enabled for the player.
     #[config(default = false, ui = "toggle")]
     pub flying: bool,
-
-    /// Whether to run the explicit Honest Hearts rain precipitation test.
-    ///
-    /// Loads `HonestHearts.esm` alongside the base plugin and forces its rain
-    /// weather in Goodsprings so scripted precipitation activators can be
-    /// checked visually.
-    #[config(cli, env, in_game = false, default = false)]
-    // TODO(#372): remove when official add-on mounting covers normal play.
-    pub precipitation_test: bool,
 }
 
 /// Monitor and window presentation options.

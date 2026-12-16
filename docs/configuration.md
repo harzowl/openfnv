@@ -136,20 +136,6 @@ so the slider follows time of day.
 
 Whether debug flight is enabled for the player.
 
-### `--precipitation-test <PRECIPITATION_TEST>`
-
-- Environment: `OPENFNV_PRECIPITATION_TEST`
-- TOML: `debug.precipitation_test`
-- Override: `--set debug.precipitation_test=<VALUE>`
-- Default: false
-- In-game: hidden
-
-Whether to run the explicit Honest Hearts rain precipitation test.
-
-Loads `HonestHearts.esm` alongside the base plugin and forces its rain
-weather in Goodsprings so scripted precipitation activators can be
-checked visually.
-
 ## Display
 
 Monitor and window presentation options.
