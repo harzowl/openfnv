@@ -193,11 +193,10 @@ impl PrecipitationMaterial {
 
     /// Sets the current frame step used by gravity integration in seconds.
     ///
-    /// The 0.25 second clamp is a local safeguard against a long frame spike;
-    /// retail's own frame-step bound has not been checked against the oracle.
-    // TODO(#372): check the retail frame-step bound.
+    /// The original game timer clamps a frame delta above 166 milliseconds;
+    /// this matches that upper bound.
     pub(crate) fn set_frame_seconds(&mut self, seconds: f32) {
-        self.uniform.params.w = seconds.clamp(0.0, 0.25);
+        self.uniform.params.w = seconds.clamp(0.0, 0.166);
     }
 
     /// Sets the number of active particles drawn for this system.
