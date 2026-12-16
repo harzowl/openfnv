@@ -7,7 +7,8 @@ use crate::bytes::{f32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{DATA, EDID, NAME, XESP, XSCL, XTEL};
-use crate::transform::{Transform, Vector3};
+use crate::transform::Transform;
+use openfnv_core::{Position, Radians};
 
 /// A `REFR` record: base form, world pose, enable state and optional teleport link.
 #[derive(Debug, Clone, PartialEq)]
@@ -82,8 +83,12 @@ impl Reference {
                 DATA => {
                     let values = transform(signature, data)?;
                     pose = Some(Transform::new(
-                        Vector3::new(values[0], values[1], values[2]),
-                        Rotation::from_array([values[3], values[4], values[5]]),
+                        Position::new(values[0], values[1], values[2]),
+                        Rotation::new(
+                            Radians::new(values[3]),
+                            Radians::new(values[4]),
+                            Radians::new(values[5]),
+                        ),
                     ));
                 }
                 XSCL => scale = f32_value(signature, data)?,
@@ -113,16 +118,16 @@ impl Reference {
                     teleport = Some(Teleport {
                         door: FormId::from_raw(u32_value(signature, &data[..4])?),
                         transform: Transform::new(
-                            Vector3::new(
+                            Position::new(
                                 f32_value(signature, &data[4..8])?,
                                 f32_value(signature, &data[8..12])?,
                                 f32_value(signature, &data[12..16])?,
                             ),
-                            Rotation::from_array([
-                                f32_value(signature, &data[16..20])?,
-                                f32_value(signature, &data[20..24])?,
-                                f32_value(signature, &data[24..28])?,
-                            ]),
+                            Rotation::new(
+                                Radians::new(f32_value(signature, &data[16..20])?),
+                                Radians::new(f32_value(signature, &data[20..24])?),
+                                Radians::new(f32_value(signature, &data[24..28])?),
+                            ),
                         ),
                     });
                 }

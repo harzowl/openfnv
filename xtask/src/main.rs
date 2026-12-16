@@ -13,7 +13,9 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
+mod api;
 mod config_doc;
+mod consts;
 mod docs;
 mod shadows;
 mod spacing;
@@ -187,6 +189,14 @@ impl Check {
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
 
+        for violation in api::failures(&parsed, is_test_support(path)) {
+            self.fail(path, violation.line, violation.message);
+        }
+
+        for violation in consts::failures(&parsed) {
+            self.fail(path, violation.line, violation.message);
+        }
+
         if !is_test_support(path) {
             self.shadows.file(path, &parsed);
         }
@@ -224,8 +234,6 @@ impl Check {
                         self.items(path, items);
                     }
                 }
-                syn::Item::Struct(item) => self.struct_fields(path, item),
-                syn::Item::Enum(item) => self.enum_fields(path, item),
                 _ => {}
             }
         }
@@ -253,30 +261,6 @@ impl Check {
                 line,
                 format!("function {} nests {nesting} braces", function.sig.ident),
             );
-        }
-    }
-
-    /// Rejects unnamed struct fields.
-    fn struct_fields(&mut self, path: &Path, item: &syn::ItemStruct) {
-        if matches!(&item.fields, syn::Fields::Unnamed(_)) {
-            self.fail(
-                path,
-                item.span().start().line,
-                format!("{} has unnamed fields", item.ident),
-            );
-        }
-    }
-
-    /// Rejects unnamed enum variant fields.
-    fn enum_fields(&mut self, path: &Path, item: &syn::ItemEnum) {
-        for variant in &item.variants {
-            if matches!(&variant.fields, syn::Fields::Unnamed(_)) {
-                self.fail(
-                    path,
-                    variant.span().start().line,
-                    format!("{} has unnamed fields", variant.ident),
-                );
-            }
         }
     }
 

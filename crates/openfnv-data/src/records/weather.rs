@@ -1,91 +1,19 @@
 //! Weather, climate and game-global records.
 
-use openfnv_core::FormId;
+use openfnv_core::{ByteRgba, FormId};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::{self, f32_value, text, u32_value};
 use crate::error::{DataError, Result};
-use crate::records::image_space::{ImageSpaceParameterData, fixed_parameter_data};
+use crate::records::image_space::fixed_parameter_data;
+use crate::records::parameter_data::ImageSpaceParameters;
+use crate::records::weather_types::{
+    CloudLayerColors, CloudLayerSpeeds, CloudTextures, ImageSpaceModifiers, WeatherColors,
+    WeatherData, WeatherFog, WeatherSlot,
+};
 use crate::signature::{
     ANAM, BNAM, CNAM, DATA, DNAM, EDID, FNAM, HNAM, INAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM, SNAM,
 };
-
-/// One RGBA weather colour.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct WeatherColor {
-    /// Red byte of the packed weather colour.
-    pub red: u8,
-
-    /// Green byte of the packed weather colour.
-    pub green: u8,
-
-    /// Blue byte of the packed weather colour.
-    pub blue: u8,
-
-    /// Alpha byte of the packed weather colour.
-    pub alpha: u8,
-}
-
-impl WeatherColor {
-    /// Channels in file order: red, green, blue, alpha.
-    #[must_use]
-    pub const fn to_array(self) -> [u8; 4] {
-        [self.red, self.green, self.blue, self.alpha]
-    }
-}
-
-/// Six time-of-day colours.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct WeatherColors {
-    /// Colours from sunrise to midnight.
-    pub values: [WeatherColor; 6],
-}
-
-impl WeatherColors {
-    /// Slot 1, the file's second time-of-day entry.
-    #[must_use]
-    pub const fn day(self) -> WeatherColor {
-        self.values[1]
-    }
-}
-
-/// Exterior fog distances and falloff powers from `FNAM`.
-///
-/// The first two pairs are near/far day and night distances; the last two
-/// values are the day and night falloff powers.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WeatherFog {
-    /// Near distance during the day.
-    pub day_near: f32,
-
-    /// Far distance during the day.
-    pub day_far: f32,
-
-    /// Near distance at night.
-    pub night_near: f32,
-
-    /// Far distance at night.
-    pub night_far: f32,
-
-    /// Falloff power during the day.
-    pub day_power: f32,
-
-    /// Falloff power at night.
-    pub night_power: f32,
-}
-
-impl Default for WeatherFog {
-    fn default() -> Self {
-        Self {
-            day_near: 0.0,
-            day_far: 0.0,
-            night_near: 0.0,
-            night_far: 0.0,
-            day_power: 1.0,
-            night_power: 1.0,
-        }
-    }
-}
 
 /// Fields decoded from a `WTHR` record.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -127,37 +55,34 @@ pub struct Weather {
     pub precipitation_model: Option<String>,
 
     /// Cloud-layer texture paths from `DNAM`, `CNAM`, `ANAM` and `BNAM`.
-    pub cloud_textures: [Option<String>; 4],
+    pub cloud_textures: CloudTextures,
 
-    /// Raw cloud-layer scroll speeds from `ONAM`.
-    pub cloud_layer_speeds: [u8; 4],
+    /// Cloud-layer scroll speeds from `ONAM`.
+    pub cloud_layer_speeds: CloudLayerSpeeds,
 
     /// Cloud-layer colours from `PNAM`, four layers by six time slots.
-    pub cloud_colors: [WeatherColors; 4],
+    pub cloud_colors: CloudLayerColors,
 
     /// Number of active cloud layers from `LNAM`; 3 when the field is absent.
     pub cloud_layer_count: u32,
 
-    /// Raw `DATA` bytes in file order, padded with zero when absent.
-    ///
-    /// The first byte is wind speed, byte 4 is sun glare, byte 3 is the
-    /// weather transition spread, and bytes 11 to 13 are lightning colour.
-    pub weather_data: [u8; 15],
+    /// Packed `DATA` bytes in file order, padded with zero when absent.
+    pub weather_data: WeatherData,
 
     /// Exterior fog distances and falloff powers from `FNAM`.
     pub fog_data: WeatherFog,
 
     /// Fourteen HDR parameters from `HNAM`, in file order.
-    pub hdr_data: [f32; 14],
+    pub hdr_data: Vec<f32>,
 
     /// Two fixed legacy image-space parameter blocks from `INAM`.
-    pub image_space_parameters: [ImageSpaceParameterData; 2],
+    pub image_space_parameters: ImageSpaceParameters,
 
     /// Weather sound entries from `SNAM`.
     pub sounds: Vec<WeatherSound>,
 
     /// Per-time-slot image-space modifier forms.
-    pub image_space_modifiers: [Option<FormId>; 6],
+    pub image_space_modifiers: ImageSpaceModifiers,
 }
 
 /// One weather sound entry from `SNAM`.
@@ -180,20 +105,6 @@ impl Default for WeatherSound {
 }
 
 impl Weather {
-    /// Returns one raw `DATA` byte, or zero past the end.
-    #[must_use]
-    pub fn data_byte(&self, index: usize) -> u8 {
-        self.weather_data.get(index).copied().unwrap_or(0)
-    }
-
-    /// Scales one `DATA` byte into the inclusive range `minimum..=maximum`.
-    ///
-    /// The engine reads the byte as an unsigned fraction of 255.
-    #[must_use]
-    pub fn scaled_data(&self, index: usize, maximum: f32, minimum: f32) -> f32 {
-        f32::from(self.data_byte(index)) / 255.0 * (maximum - minimum) + minimum
-    }
-
     /// Decodes a `WTHR` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut weather = Self {
@@ -207,37 +118,41 @@ impl Weather {
                 EDID => weather.editor_id = Some(text(signature, data)?),
                 NAM0 => colors = Some(data),
                 MODL => weather.precipitation_model = Some(text(signature, data)?),
-                DNAM => weather.cloud_textures[0] = Some(text(signature, data)?),
-                CNAM => weather.cloud_textures[1] = Some(text(signature, data)?),
-                ANAM => weather.cloud_textures[2] = Some(text(signature, data)?),
-                BNAM => weather.cloud_textures[3] = Some(text(signature, data)?),
+                DNAM => weather.cloud_textures.first_layer = Some(text(signature, data)?),
+                CNAM => weather.cloud_textures.second_layer = Some(text(signature, data)?),
+                ANAM => weather.cloud_textures.third_layer = Some(text(signature, data)?),
+                BNAM => weather.cloud_textures.fourth_layer = Some(text(signature, data)?),
                 ONAM => {
-                    if let Ok(bytes) = <[u8; 4]>::try_from(data) {
-                        weather.cloud_layer_speeds = bytes;
+                    if data.len() == 4 {
+                        weather.cloud_layer_speeds = CloudLayerSpeeds {
+                            first_layer: data[0],
+                            second_layer: data[1],
+                            third_layer: data[2],
+                            fourth_layer: data[3],
+                        };
                     }
                 }
                 PNAM => weather.cloud_colors = cloud_colors(data)?,
                 LNAM => weather.cloud_layer_count = u32_value(signature, data)?,
                 DATA => {
-                    if data.len() == 15 {
-                        weather.weather_data.copy_from_slice(data);
-                    } else if data.len() == 12 {
-                        weather.weather_data[..12].copy_from_slice(data);
-                        weather.weather_data[12..].fill(255);
+                    if let Some(payload) = WeatherData::from_payload(data) {
+                        weather.weather_data = payload;
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
-                HNAM => weather.hdr_data = bytes::f32_array(signature, data)?,
+                HNAM => weather.hdr_data = bytes::f32_array::<14>(signature, data)?.to_vec(),
                 INAM => weather.image_space_parameters = image_space_parameters(signature, data)?,
                 SNAM => weather.sounds.extend(weather_sounds(signature, data)?),
                 MNAM => {
-                    weather.image_space_modifiers[1] =
+                    weather.image_space_modifiers.day =
                         Some(FormId::from_raw(bytes::u32_value(signature, data)?));
                 }
                 _ => {
-                    if let Some(index) = image_space_slot(signature) {
-                        weather.image_space_modifiers[index] =
-                            Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                    if let Some(slot) = image_space_slot(signature) {
+                        weather.image_space_modifiers.set(
+                            slot,
+                            Some(FormId::from_raw(bytes::u32_value(signature, data)?)),
+                        );
                     }
                 }
             }
@@ -260,29 +175,40 @@ impl Weather {
     }
 }
 
-/// Maps an on-disk `\0IAD` through `\5IAD` signature to its slot index.
-fn image_space_slot(signature: Signature) -> Option<usize> {
+/// Maps an on-disk `\0IAD` through `\5IAD` signature to its time slot.
+fn image_space_slot(signature: Signature) -> Option<WeatherSlot> {
     let bytes = signature.as_bytes();
 
     if bytes.get(1..) != Some(b"IAD") {
         return None;
     }
 
-    let index = usize::from(bytes[0]);
-
-    (index <= 5).then_some(index)
+    match bytes[0] {
+        0 => Some(WeatherSlot::Sunrise),
+        1 => Some(WeatherSlot::Day),
+        2 => Some(WeatherSlot::Sunset),
+        3 => Some(WeatherSlot::Night),
+        4 => Some(WeatherSlot::HighNoon),
+        5 => Some(WeatherSlot::Midnight),
+        _ => None,
+    }
 }
 
 /// Reads the two fixed image-space parameter blocks from `INAM`.
-fn image_space_parameters(
-    signature: Signature,
-    data: &[u8],
-) -> Result<[ImageSpaceParameterData; 2]> {
-    let first = fixed_parameter_data(data.get(..152).unwrap_or_default());
-    let second = fixed_parameter_data(data.get(152..).unwrap_or_default());
+fn image_space_parameters(signature: Signature, data: &[u8]) -> Result<ImageSpaceParameters> {
+    if data.len() != 304 {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 304,
+        });
+    }
+
+    let first = fixed_parameter_data(&data[..152]);
+    let second = fixed_parameter_data(&data[152..]);
 
     match (first, second) {
-        (Some(first), Some(second)) if data.len() == 304 => Ok([first, second]),
+        (Some(first), Some(second)) => Ok(ImageSpaceParameters { first, second }),
         _ => Err(DataError::WrongSize {
             signature,
             size: data.len(),
@@ -338,7 +264,7 @@ fn fog_data(signature: Signature, data: &[u8]) -> Result<WeatherFog> {
 }
 
 /// Reads the four cloud-layer colour groups from a `PNAM` payload.
-fn cloud_colors(data: &[u8]) -> Result<[WeatherColors; 4]> {
+fn cloud_colors(data: &[u8]) -> Result<CloudLayerColors> {
     let slots = match data.len() {
         96 => 6,
         64 => 4,
@@ -350,15 +276,14 @@ fn cloud_colors(data: &[u8]) -> Result<[WeatherColors; 4]> {
             });
         }
     };
-    let mut layers = [WeatherColors::default(); 4];
+    let layer = |index: usize| slots_into_colors(data, index * slots * 4, slots);
 
-    for (layer, colors) in layers.iter_mut().enumerate() {
-        for (slot, value) in colors.values.iter_mut().enumerate().take(slots) {
-            *value = color_at(data, (layer * slots + slot) * 4);
-        }
-    }
-
-    Ok(layers)
+    Ok(CloudLayerColors {
+        first_layer: layer(0),
+        second_layer: layer(1),
+        third_layer: layer(2),
+        fourth_layer: layer(3),
+    })
 }
 
 /// Reads one colour group from a `NAM0` payload.
@@ -378,21 +303,33 @@ fn weather_colors(data: &[u8], group: usize) -> Result<WeatherColors> {
             });
         }
     };
-    let base = group * slots * 4;
-    let mut values = [WeatherColor::default(); 6];
+    Ok(slots_into_colors(data, group * slots * 4, slots))
+}
 
-    for (index, value) in values.iter_mut().take(slots).enumerate() {
-        *value = color_at(data, base + index * 4);
+/// Reads up to six weather colour slots starting at a byte offset.
+fn slots_into_colors(data: &[u8], base: usize, slots: usize) -> WeatherColors {
+    let names = [
+        WeatherSlot::Sunrise,
+        WeatherSlot::Day,
+        WeatherSlot::Sunset,
+        WeatherSlot::Night,
+        WeatherSlot::HighNoon,
+        WeatherSlot::Midnight,
+    ];
+    let mut colors = WeatherColors::default();
+
+    for (slot, name) in names.iter().enumerate().take(slots) {
+        colors.set(*name, color_at(data, base + slot * 4));
     }
 
-    Ok(WeatherColors { values })
+    colors
 }
 
 /// Reads one RGBA colour at a validated byte offset.
-fn color_at(data: &[u8], offset: usize) -> WeatherColor {
+fn color_at(data: &[u8], offset: usize) -> ByteRgba {
     let bytes = &data[offset..offset + 4];
 
-    WeatherColor {
+    ByteRgba {
         red: bytes[0],
         green: bytes[1],
         blue: bytes[2],

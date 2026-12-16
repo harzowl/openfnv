@@ -4,7 +4,7 @@ use super::*;
 fn carries_tint_transition_and_scroll() {
     let mut material = SkyCloudMaterial::new(-1_000_000.0);
 
-    material.set_tint([0.25, 0.5, 0.75]);
+    material.set_tint(openfnv_core::Rgb::new(0.25, 0.5, 0.75));
     material.set_transition(0.4);
     material.set_scroll(0.125);
     material.set_sky_brightness(0.88);

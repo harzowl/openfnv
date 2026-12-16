@@ -165,7 +165,7 @@ pub(crate) fn open(
 mod tests;
 
 /// Returns the player skeleton's `BSBound` half extents when the model loads.
-fn player_bound(assets: &AssetSource) -> Option<[f32; 3]> {
+fn player_bound(assets: &AssetSource) -> Option<openfnv::core::Extents> {
     let bytes = assets.read_model(PLAYER_SKELETON)?;
     let nif = match Nif::from_bytes(bytes) {
         Ok(nif) => nif,

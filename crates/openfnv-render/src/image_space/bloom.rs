@@ -43,8 +43,17 @@ pub(crate) const BLOOM_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// Per-view intermediate textures for the bloom chain.
 #[derive(Component)]
 pub(crate) struct ImageSpaceTargets {
-    /// Four 4x downsample levels, largest first.
-    pub(crate) levels: [CachedTexture; BLOOM_LEVELS],
+    /// First 4x downsample level, the largest.
+    pub(crate) first_level: CachedTexture,
+
+    /// Second 4x downsample level.
+    pub(crate) second_level: CachedTexture,
+
+    /// Third 4x downsample level.
+    pub(crate) third_level: CachedTexture,
+
+    /// Fourth and smallest 4x downsample level.
+    pub(crate) fourth_level: CachedTexture,
 
     /// Bright-pass vertical blur at the first downsample size.
     pub(crate) vertical: CachedTexture,
@@ -278,14 +287,18 @@ fn create_targets(
     height: u32,
 ) -> ImageSpaceTargets {
     let sizes = bloom_level_sizes(width, height);
-    let levels = std::array::from_fn(|index| {
+    let mut create_level = |index: usize| {
         let (level_width, level_height) = sizes[index];
 
         cache.get(
             device,
             bloom_descriptor(level_width, level_height, "weather image-space downsample"),
         )
-    });
+    };
+    let first_level = create_level(0);
+    let second_level = create_level(1);
+    let third_level = create_level(2);
+    let fourth_level = create_level(3);
     let (blur_width, blur_height) = sizes[0];
     let vertical = cache.get(
         device,
@@ -305,7 +318,10 @@ fn create_targets(
     );
 
     ImageSpaceTargets {
-        levels,
+        first_level,
+        second_level,
+        third_level,
+        fourth_level,
         vertical,
         horizontal,
     }

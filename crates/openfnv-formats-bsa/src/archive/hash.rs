@@ -27,22 +27,58 @@ const EXTENSION_LAST_MASK: u8 = 0xFE;
 const EXTENSION_LAST_SHIFT: u32 = 6;
 
 /// Shift applied to the second-to-last prefix byte for the extension index.
-const EXTENSION_LAST2_SHIFT: u32 = 7;
+const EXTENSION_PENULTIMATE_SHIFT: u32 = 7;
 
-/// Index written into the path hash for `.nif` files.
-const EXTENSION_NIF: u8 = 1;
+/// Known file extensions with their path-hash index.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+#[repr(u8)]
+enum Extension {
+    /// `.nif` files.
+    Nif = 1,
 
-/// Index written into the path hash for `.kf` files.
-const EXTENSION_KF: u8 = 2;
+    /// `.kf` files.
+    Kf = 2,
 
-/// Index written into the path hash for `.dds` files.
-const EXTENSION_DDS: u8 = 3;
+    /// `.dds` files.
+    Dds = 3,
 
-/// Index written into the path hash for `.wav` files.
-const EXTENSION_WAV: u8 = 4;
+    /// `.wav` files.
+    Wav = 4,
 
-/// Index written into the path hash for `.adp` files.
-const EXTENSION_ADP: u8 = 5;
+    /// `.adp` files.
+    Adp = 5,
+}
+
+impl Extension {
+    /// Returns the numeric index written into the path hash.
+    const fn index(self) -> u8 {
+        self as u8
+    }
+
+    /// Decodes a path-hash index.
+    const fn from_index(index: u8) -> Option<Self> {
+        Some(match index {
+            1 => Self::Nif,
+            2 => Self::Kf,
+            3 => Self::Dds,
+            4 => Self::Wav,
+            5 => Self::Adp,
+            _ => return None,
+        })
+    }
+
+    /// Returns the extension for a lower-case dotted suffix.
+    fn from_suffix(suffix: &str) -> Option<Self> {
+        Some(match suffix {
+            ".nif" => Self::Nif,
+            ".kf" => Self::Kf,
+            ".dds" => Self::Dds,
+            ".wav" => Self::Wav,
+            ".adp" => Self::Adp,
+            _ => return None,
+        })
+    }
+}
 
 /// A BSA folder or file name hash in its on-disk byte order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -51,7 +87,7 @@ struct ArchiveHash {
     last: u8,
 
     /// Second-to-last character of the hashed string.
-    last2: u8,
+    penultimate: u8,
 
     /// Length of the hashed string before the extension.
     length: u8,
@@ -67,7 +103,7 @@ impl ArchiveHash {
     /// An all-zero hash, used for empty and unusable names.
     const ZERO: Self = Self {
         last: 0,
-        last2: 0,
+        penultimate: 0,
         length: 0,
         first: 0,
         crc: 0,
@@ -76,7 +112,7 @@ impl ArchiveHash {
     /// Packs the hash into the on-disk 64-bit representation.
     const fn to_u64(self) -> u64 {
         (self.last as u64)
-            | ((self.last2 as u64) << 8)
+            | ((self.penultimate as u64) << 8)
             | ((self.length as u64) << 16)
             | ((self.first as u64) << 24)
             | ((self.crc as u64) << 32)
@@ -113,7 +149,7 @@ fn hash_directory(name: &str) -> ArchiveHash {
     hash.last = bytes[bytes.len() - 1];
 
     if bytes.len() >= PREFIX_LENGTH {
-        hash.last2 = bytes[bytes.len() - 2];
+        hash.penultimate = bytes[bytes.len() - 2];
     }
 
     if bytes.len() > PREFIX_LENGTH {
@@ -148,14 +184,11 @@ fn split_extension(file_name: &str) -> (&str, &str) {
 
 /// Adjusts the prefix bytes for a known file extension.
 fn apply_extension_index(hash: &mut ArchiveHash, extension: &str) {
-    let index = match extension {
-        ".nif" => EXTENSION_NIF,
-        ".kf" => EXTENSION_KF,
-        ".dds" => EXTENSION_DDS,
-        ".wav" => EXTENSION_WAV,
-        ".adp" => EXTENSION_ADP,
-        _ => return,
+    let Some(extension) = Extension::from_suffix(extension) else {
+        return;
     };
+    let index = extension.index();
+    debug_assert_eq!(Extension::from_index(index), Some(extension));
 
     hash.first = hash
         .first
@@ -163,7 +196,9 @@ fn apply_extension_index(hash: &mut ArchiveHash, extension: &str) {
     hash.last = hash
         .last
         .wrapping_add((index & EXTENSION_LAST_MASK) << EXTENSION_LAST_SHIFT);
-    hash.last2 = hash.last2.wrapping_add(index << EXTENSION_LAST2_SHIFT);
+    hash.penultimate = hash
+        .penultimate
+        .wrapping_add(index << EXTENSION_PENULTIMATE_SHIFT);
 }
 
 /// Computes the rolling hash for the middle of a name.

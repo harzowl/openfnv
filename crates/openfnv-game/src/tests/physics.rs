@@ -1,6 +1,6 @@
 //! Physics replacement tests.
 
-use openfnv_core::FormId;
+use openfnv_core::{Acceleration, FormId, Seconds};
 use openfnv_data::CellGrid;
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::World;
@@ -18,11 +18,11 @@ fn keeps_a_jump_rising_across_a_physics_replacement() {
             jump: true,
             ..Input::default()
         },
-        1.0 / 60.0,
+        Seconds::new(1.0 / 60.0),
     );
 
     let before = session.pose().expect("pose").transform.position.z;
-    let mut physics = openfnv_physics::PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let mut physics = openfnv_physics::PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     crate::add_window_terrain(&mut physics, session.world(), session.cell(), 2);
 
     let cell = session.pose().expect("pose").cell;
@@ -32,7 +32,7 @@ fn keeps_a_jump_rising_across_a_physics_replacement() {
     let mut peak = before;
 
     for _ in 0..8 {
-        session.step(Input::default(), 1.0 / 60.0);
+        session.step(Input::default(), Seconds::new(1.0 / 60.0));
 
         let height = session.pose().expect("pose").transform.position.z;
         peak = peak.max(height);
@@ -52,11 +52,11 @@ fn terrain_window_follows_the_cell_radius() {
     let center = world
         .cell_by_id(FormId::from_raw(0x900))
         .expect("center cell");
-    let mut narrow = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let mut narrow = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     crate::add_window_terrain(&mut narrow, &world, center, 1);
     assert_eq!(narrow.body_count(), 2);
 
-    let mut wide = PhysicsWorld::new([0.0, 0.0, -800.0]);
+    let mut wide = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     crate::add_window_terrain(&mut wide, &world, center, 2);
     assert_eq!(wide.body_count(), 3);
 }

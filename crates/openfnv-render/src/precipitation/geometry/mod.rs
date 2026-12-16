@@ -10,6 +10,7 @@ mod template;
 
 pub(crate) use sample::{Random, table_sin_cos};
 
+use openfnv_core::{Acceleration, Direction, Offset, Position, TextureCoordinate, Velocity};
 use openfnv_formats_nif::{
     PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationSystem,
     PrecipitationTransform, PrecipitationVolume,
@@ -22,13 +23,13 @@ use template::{build_template, repeat_indices};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PrecipitationVertex {
     /// Template corner position or source mesh vertex in game units.
-    pub(crate) position: [f32; 3],
+    pub(crate) position: Position,
 
     /// Per-particle wrapped starting position in system space.
-    pub(crate) seed: [f32; 3],
+    pub(crate) seed: Position,
 
     /// Texture coordinate from the template.
-    pub(crate) uv: [f32; 2],
+    pub(crate) uv: TextureCoordinate,
 
     /// Particle index used to apply the active particle count.
     pub(crate) particle: u16,
@@ -47,25 +48,25 @@ pub(crate) struct PrecipitationGeometry {
     pub(crate) rotation_speed: f32,
 
     /// Velocity in system space used by wrapping and snow rotation.
-    pub(crate) velocity: [f32; 3],
+    pub(crate) velocity: Velocity,
 
     /// Constant gravity acceleration in system space, or zero.
-    pub(crate) gravity: [f32; 3],
+    pub(crate) gravity: Acceleration,
 
     /// Whether the emitter is a box whose particles are resampled each cycle.
     pub(crate) spawn_box: bool,
 
     /// Box emitter centre in system space.
-    pub(crate) spawn_origin: [f32; 3],
+    pub(crate) spawn_origin: Position,
 
     /// Full box width vector in system space.
-    pub(crate) spawn_x: [f32; 3],
+    pub(crate) spawn_x: Offset,
 
     /// Full box height vector in system space.
-    pub(crate) spawn_y: [f32; 3],
+    pub(crate) spawn_y: Offset,
 
     /// Full box-depth offset vector in system space, or zero.
-    pub(crate) spawn_extent: [f32; 3],
+    pub(crate) spawn_extent: Offset,
 
     /// Particle lifetime in seconds for gravity-driven motion.
     pub(crate) life_span: f32,
@@ -77,10 +78,10 @@ pub(crate) struct PrecipitationGeometry {
     pub(crate) placement: PrecipitationTransform,
 
     /// Minimum wrap bounds in system space.
-    pub(crate) min_position: [f32; 3],
+    pub(crate) min_position: Position,
 
     /// Maximum wrap bounds in system space.
-    pub(crate) max_position: [f32; 3],
+    pub(crate) max_position: Position,
 
     /// Capped particle count generated for the template.
     pub(crate) particle_count: u16,
@@ -119,9 +120,9 @@ pub(crate) fn build_geometry_with_random(
     let (velocity, transform) = volume_velocity(&system.emitter.volume, emitter_velocity);
     let mut bounds = volume_bounds(&system.emitter.volume, &transform);
     bounds.extend_z(
-        velocity[2],
+        velocity.z,
         system.emitter.life_span,
-        transform.translation[2],
+        transform.translation.z,
     );
 
     let vertices = sampled_particles(
@@ -162,16 +163,16 @@ struct BoxSpawn {
     is_box: bool,
 
     /// Box centre in system space.
-    origin: [f32; 3],
+    origin: Position,
 
     /// Full width vector in system space.
-    x: [f32; 3],
+    x: Offset,
 
     /// Full height vector in system space.
-    y: [f32; 3],
+    y: Offset,
 
     /// Full depth vector in system space.
-    z: [f32; 3],
+    z: Offset,
 }
 
 /// Returns the box spawn basis in system space, or zero for other volumes.
@@ -185,34 +186,38 @@ fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
     else {
         return BoxSpawn {
             is_box: false,
-            origin: [0.0; 3],
-            x: [0.0; 3],
-            y: [0.0; 3],
-            z: [0.0; 3],
+            origin: Position::ZERO,
+            x: Offset::ZERO,
+            y: Offset::ZERO,
+            z: Offset::ZERO,
         };
     };
     let scale = transform.scale;
 
+    let x = transform.apply_direction(Direction::new(width * scale, 0.0, 0.0));
+    let y = transform.apply_direction(Direction::new(0.0, height * scale, 0.0));
+    let z = transform.apply_direction(Direction::new(0.0, 0.0, depth * scale));
+
     BoxSpawn {
         is_box: true,
-        origin: transform.apply_point([0.0; 3]),
-        x: transform.apply_rotation([width * scale, 0.0, 0.0]),
-        y: transform.apply_rotation([0.0, height * scale, 0.0]),
-        z: transform.apply_rotation([0.0, 0.0, depth * scale]),
+        origin: transform.apply_point(Position::ZERO),
+        x: Offset::new(x.x, x.y, x.z),
+        y: Offset::new(y.x, y.y, y.z),
+        z: Offset::new(z.x, z.y, z.z),
     }
 }
 
 /// Samples the initial particle velocity from the emitter's angle parameters.
-fn initial_velocity(emitter: &PrecipitationEmitter, random: &mut Random) -> [f32; 3] {
+fn initial_velocity(emitter: &PrecipitationEmitter, random: &mut Random) -> Velocity {
     let speed = emitter.speed + emitter.speed_variation * (random.unit() - 0.5);
     let declination = emitter.declination + emitter.declination_variation * random.symmetric();
     let planar = emitter.planar_angle + emitter.planar_angle_variation * random.symmetric();
     let (sin_planar, cos_planar) = sample::table_sin_cos(planar);
     let (sin_declination, cos_declination) = sample::table_sin_cos(declination);
 
-    [
+    Velocity::new(
         sin_declination * cos_planar * speed,
         sin_declination * sin_planar * speed,
         cos_declination * speed,
-    ]
+    )
 }

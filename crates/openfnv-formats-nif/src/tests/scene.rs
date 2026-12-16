@@ -1,6 +1,7 @@
 //! Scene-building tests.
 
 use super::*;
+use openfnv_core::TransformMatrix;
 
 fn scene(types: &[&[u8]], indices: &[u16], bodies: &[&[u8]]) -> crate::Scene {
     let bytes = multi_nif(types, indices, bodies, 0);
@@ -27,7 +28,7 @@ fn builds_a_scene_from_a_shape_and_geometry() {
 
     assert_eq!(mesh.geometry.positions.len(), 3);
     assert_eq!(mesh.geometry.indices, [0, 1, 2]);
-    assert_eq!(mesh.world, crate_identity());
+    assert_eq!(mesh.world, TransformMatrix::IDENTITY);
 }
 
 #[test]
@@ -40,10 +41,10 @@ fn composes_a_child_transform() {
 
     let mesh = only_mesh(&scene);
 
-    assert!((mesh.world[0][3] - 1.0).abs() < 1e-6);
-    assert!((mesh.world[1][3] - 2.0).abs() < 1e-6);
-    assert!((mesh.world[2][3] - 3.0).abs() < 1e-6);
-    assert!((mesh.world[0][0] - 2.0).abs() < 1e-6);
+    assert!((mesh.world.first_row.w - 1.0).abs() < 1e-6);
+    assert!((mesh.world.second_row.w - 2.0).abs() < 1e-6);
+    assert!((mesh.world.third_row.w - 3.0).abs() < 1e-6);
+    assert!((mesh.world.first_row.x - 2.0).abs() < 1e-6);
 }
 
 #[test]
@@ -58,16 +59,11 @@ fn keeps_a_rotated_shape_in_file_row_order() {
     );
     let world = only_mesh(&scene).world;
 
-    assert_eq!(world[0][..3], [0.0, 1.0, 0.0]);
-    assert_eq!(world[1][..3], [-1.0, 0.0, 0.0]);
-    assert_eq!(world[2][..3], [0.0, 0.0, 1.0]);
-}
-
-fn crate_identity() -> [[f32; 4]; 4] {
-    [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+    assert_eq!(world.first_row.x, 0.0);
+    assert_eq!(world.first_row.y, 1.0);
+    assert_eq!(world.first_row.z, 0.0);
+    assert_eq!(world.second_row.x, -1.0);
+    assert_eq!(world.second_row.y, 0.0);
+    assert_eq!(world.second_row.z, 0.0);
+    assert_eq!(world.third_row.z, 1.0);
 }

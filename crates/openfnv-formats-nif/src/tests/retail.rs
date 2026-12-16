@@ -74,7 +74,7 @@ fn parses_a_retail_mesh() {
         6
     );
     assert!(mesh.material.material.is_some());
-    assert!((mesh.world[2][3] - 6.528).abs() < 0.01);
+    assert!((mesh.world.third_row.w - 6.528).abs() < 0.01);
 }
 
 #[test]
@@ -136,11 +136,11 @@ fn parses_the_ammo_collision_hull() {
     };
 
     assert_eq!(vertices.len(), 8);
-    assert!(
-        vertices
+    assert!(vertices.iter().all(|vertex| {
+        [vertex.x, vertex.y, vertex.z]
             .iter()
-            .all(|vertex| vertex.iter().all(|value| value.abs() < 100.0))
-    );
+            .all(|value| value.abs() < 100.0)
+    }));
 }
 
 fn fence_mesh() -> Option<Nif> {
@@ -243,27 +243,31 @@ fn ignores_the_root_fade_rotation_on_a_room_tile() {
     let scene = nif.build_scene().expect("scene");
 
     assert!(
-        root.object.rotation[0][1].abs() > 0.9,
+        root.object.rotation.first_row.y.abs() > 0.9,
         "tile root is rotated"
     );
     assert!(!scene.meshes.is_empty());
 
     for mesh in &scene.meshes {
-        assert!(mesh.world[0][0] > 0.999, "tile mesh is rotated");
-        assert!(mesh.world[0][1].abs() < 1e-5, "tile mesh is rotated");
-        assert!(mesh.world[1][1] > 0.999, "tile mesh is rotated");
-        assert!(mesh.world[2][2] > 0.999, "tile mesh is rotated");
+        assert!(mesh.world.first_row.x > 0.999, "tile mesh is rotated");
+        assert!(mesh.world.first_row.y.abs() < 1e-5, "tile mesh is rotated");
+        assert!(mesh.world.second_row.y > 0.999, "tile mesh is rotated");
+        assert!(mesh.world.third_row.z > 0.999, "tile mesh is rotated");
     }
 }
 
 fn axis_span(mesh: &crate::Mesh, axis: usize) -> f32 {
     let world = mesh.world;
+    let row = match axis {
+        0 => world.first_row,
+        1 => world.second_row,
+        _ => world.third_row,
+    };
     let mut min = f32::INFINITY;
     let mut max = f32::NEG_INFINITY;
 
     for p in &mesh.geometry.positions {
-        let value =
-            world[axis][0] * p[0] + world[axis][1] * p[1] + world[axis][2] * p[2] + world[axis][3];
+        let value = row.x * p.x + row.y * p.y + row.z * p.z + row.w;
         min = min.min(value);
         max = max.max(value);
     }
@@ -302,10 +306,10 @@ fn reads_the_player_skeleton_bound() {
     };
     let bound = nif.bound().expect("skeleton BSBound");
 
-    assert!((bound.center[0]).abs() < 0.01);
-    assert!((bound.center[1]).abs() < 0.01);
-    assert!((bound.center[2] - 66.22).abs() < 0.05);
-    assert!((bound.half_extents[0] - 23.10).abs() < 0.05);
-    assert!((bound.half_extents[1] - 17.64).abs() < 0.05);
-    assert!((bound.half_extents[2] - 66.22).abs() < 0.05);
+    assert!((bound.center.x).abs() < 0.01);
+    assert!((bound.center.y).abs() < 0.01);
+    assert!((bound.center.z - 66.22).abs() < 0.05);
+    assert!((bound.half_extents.x - 23.10).abs() < 0.05);
+    assert!((bound.half_extents.y - 17.64).abs() < 0.05);
+    assert!((bound.half_extents.z - 66.22).abs() < 0.05);
 }

@@ -1,6 +1,8 @@
+use openfnv_core::{Radians, Seconds};
+
 use bevy::prelude::*;
 use openfnv_core::FormId;
-use openfnv_data::{Reference as ReferenceData, Rotation, Static, Teleport, Transform, Vector3};
+use openfnv_data::{Position, Reference as ReferenceData, Rotation, Static, Teleport, Transform};
 use openfnv_game::Session;
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::World;
@@ -31,7 +33,7 @@ fn add_door(world: &mut World, cell_id: FormId) -> FormId {
             ReferenceData {
                 editor_id: None,
                 base: FormId::from_raw(0x802),
-                transform: Transform::new(Vector3::new(14_336.0, 18_432.0, 0.0), Rotation::ZERO),
+                transform: Transform::new(Position::new(14_336.0, 18_432.0, 0.0), Rotation::ZERO),
                 scale: 1.0,
                 initially_disabled: false,
                 enable_parent: None,
@@ -50,8 +52,11 @@ fn door_host() -> Session {
     let (mut world, cell_id) = flat_cell();
     let door = add_door(&mut world, cell_id);
     let mut session = Session::new(world, cell_id, 2).expect("session");
-    let mut physics = PhysicsWorld::new([0.0, 0.0, -800.0]);
-    let hull = openfnv_test_support::box_hull([14_336.0, 18_512.0, 110.0], [25.0, 5.0, 50.0]);
+    let mut physics = PhysicsWorld::new(openfnv_core::Acceleration::new(0.0, 0.0, -800.0));
+    let hull = openfnv_test_support::box_hull(
+        Position::new(14_336.0, 18_512.0, 110.0),
+        openfnv_core::Extents::new(25.0, 5.0, 50.0),
+    );
     assert!(physics.add_owned_static_convex_hull(door, &hull).is_some());
     assert!(session.replace_physics(physics, cell_id));
 
@@ -99,10 +104,10 @@ fn crosshair_clears_when_not_aiming_at_the_door() {
     let session = host.session.as_mut().expect("session");
     session.step(
         openfnv_game::Input {
-            look: Rotation::new(0.0, 0.0, std::f32::consts::PI),
+            look: Rotation::yaw(Radians::new(std::f32::consts::PI)),
             ..openfnv_game::Input::default()
         },
-        0.0,
+        Seconds::new(0.0),
     );
     advance(&mut app, 1.0 / 60.0);
 

@@ -1,6 +1,8 @@
 //! The walking session.
 
-use openfnv_core::FormId;
+use openfnv_core::{
+    Acceleration, Extents, FormId, GameTime, GameUnits, GameUnitsPerSecond, Position, Seconds,
+};
 use openfnv_data::{CELL_SIZE, Rotation, Transform};
 use openfnv_physics::{
     Character, CharacterConfig, DEFAULT_HALF_EXTENTS, GRAVITY, PhysicsClock, PhysicsWorld,
@@ -38,7 +40,7 @@ pub const DEFAULT_GAME_HOUR: f32 = 10.0;
 pub const DEFAULT_TIME_SCALE: f32 = 30.0;
 
 /// Downward acceleration in world units per second squared.
-const WORLD_GRAVITY: [f32; 3] = [0.0, 0.0, -GRAVITY];
+const WORLD_GRAVITY: Acceleration = Acceleration::new(0.0, 0.0, -GRAVITY);
 
 /// Fallback ground speed before loaded GMST values override it.
 ///
@@ -179,7 +181,7 @@ impl Session {
         world: World,
         cell_id: FormId,
         cell_radius: i32,
-        half_extents: Option<[f32; 3]>,
+        half_extents: Option<Extents>,
     ) -> Result<Self> {
         let cell = world
             .cell_by_id(cell_id)
@@ -205,15 +207,11 @@ impl Session {
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
         let mut weather = WeatherState::new();
-        weather.enter_cell(
-            &world,
-            cell,
-            worldspace,
-            spawn.transform.position.to_array(),
-        );
+        let spawn_position = spawn.transform.position;
+        weather.enter_cell(&world, cell, worldspace, spawn_position);
 
         if let Some(mode) = weather::sky_mode(&world, cell, worldspace) {
-            weather.update_mode(&world, mode, DEFAULT_GAME_HOUR);
+            weather.update_mode(&world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
         }
 
         let mut physics = PhysicsWorld::new(WORLD_GRAVITY);
@@ -221,11 +219,11 @@ impl Session {
         terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
 
         let config = character_config(&world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
-        let center = [
+        let center = Position::new(
             spawn.transform.position.x,
             spawn.transform.position.y,
             spawn.transform.position.z + config.center_height(),
-        ];
+        );
         let character = physics.add_character(center, config);
 
         physics.refresh_queries();
@@ -257,10 +255,11 @@ impl Session {
     ///
     /// Look and the game clock advance every frame; movement and jumping run
     /// only on the clock's fixed steps. Fly mode skips the clock entirely.
-    pub fn step(&mut self, input: Input, delta: f32) {
+    pub fn step(&mut self, input: Input, delta: Seconds) {
         self.apply_look(input.look);
 
-        let advanced = self.game_hour + delta * self.hours_per_second;
+        let elapsed = delta.value();
+        let advanced = self.game_hour + elapsed * self.hours_per_second;
         let days = (advanced / 24.0).floor();
 
         if days >= 1.0 {
@@ -276,7 +275,7 @@ impl Session {
                 &mut self.character,
                 self.rotation,
                 input,
-                delta,
+                elapsed,
             );
             self.jump_requested = false;
             self.update_cell();
@@ -348,11 +347,11 @@ impl Session {
         else {
             return false;
         };
-        let position = [
+        let position = Position::new(
             teleport.transform.position.x,
             teleport.transform.position.y,
             teleport.transform.position.z + self.character.center_height(),
-        ];
+        );
 
         self.physics
             .teleport_character(&mut self.character, position);
@@ -361,12 +360,10 @@ impl Session {
         self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
         self.rotation = player_rotation(teleport.transform.rotation);
         self.physics_pending = true;
-        self.weather.enter_cell(
-            &self.world,
-            cell,
-            self.worldspace,
-            teleport.transform.position.to_array(),
-        );
+
+        let target = teleport.transform.position;
+        self.weather
+            .enter_cell(&self.world, cell, self.worldspace, target);
         self.update_weather();
 
         true
@@ -396,8 +393,8 @@ impl Session {
         let Some(position) = self.physics.character_position(&self.character) else {
             return;
         };
-        let x = (position[0] / CELL_SIZE).floor() as i32;
-        let y = (position[1] / CELL_SIZE).floor() as i32;
+        let x = (position.x / CELL_SIZE).floor() as i32;
+        let y = (position.y / CELL_SIZE).floor() as i32;
         let Some(cell) = self.world.cell_in_grid(worldspace, x, y) else {
             return;
         };
@@ -424,7 +421,7 @@ impl Session {
 /// Builds the player's character tuning from loaded settings and skeleton bounds.
 pub(crate) fn character_config(
     world: &World,
-    half_extents: [f32; 3],
+    half_extents: Extents,
     actor_scale: f32,
 ) -> CharacterConfig {
     let setting = |name: &str, fallback: f32| {
@@ -442,8 +439,8 @@ pub(crate) fn character_config(
     CharacterConfig::from_half_extents(
         half_extents,
         actor_scale,
-        move_speed,
-        jump_height,
+        GameUnitsPerSecond::new(move_speed),
+        GameUnits::new(jump_height),
         swimming_multiplier,
     )
 }
@@ -462,7 +459,7 @@ impl Session {
             return;
         };
         let config = *self.character.config();
-        let feet = position[2] - config.center_height();
+        let feet = position.z - config.center_height();
         let actor_height = config.actor_height().max(f32::EPSILON);
         let depth = (water - feet) / actor_height;
         self.character

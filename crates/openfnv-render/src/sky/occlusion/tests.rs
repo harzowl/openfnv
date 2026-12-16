@@ -57,7 +57,7 @@ fn zero_pixels_counts_as_full_occlusion() {
 #[test]
 fn query_matrix_scales_the_camera_facing_billboard_by_one_twenty_fifth() {
     let mut look = SkyLook::neutral();
-    look.sun_look.billboard = [300.0, -100.0, 400.0];
+    look.sun_look.billboard = openfnv_core::Position::new(300.0, -100.0, 400.0);
     look.sun_look.base_size = 750.0;
     look.interior = false;
 

@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use openfnv_core::{Direction, Position};
 use openfnv_data::Weather;
 use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::{ActiveActivator, Pose, Session};
@@ -86,16 +87,16 @@ struct FrameInputs<'a> {
     activators: Vec<ActiveActivator>,
 
     /// Camera eye in game axes for relative root placement.
-    eye: [f32; 3],
+    eye: Position,
 
     /// Camera right direction in game axes.
-    camera_right: [f32; 3],
+    camera_right: Direction,
 
     /// Camera up direction in game axes.
-    camera_up: [f32; 3],
+    camera_up: Direction,
 
     /// Camera forward direction in game axes.
-    camera_forward: [f32; 3],
+    camera_forward: Direction,
 
     /// Elapsed frame seconds.
     delta: f32,
@@ -314,9 +315,13 @@ fn model_path(weather: &Weather) -> Option<&str> {
 /// Returns the camera right, up and forward directions in game axes.
 fn camera_basis(
     camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
-) -> ([f32; 3], [f32; 3], [f32; 3]) {
+) -> (Direction, Direction, Direction) {
     camera.single().ok().map_or(
-        ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+        (
+            Direction::new(1.0, 0.0, 0.0),
+            Direction::new(0.0, 0.0, 1.0),
+            Direction::new(0.0, 1.0, 0.0),
+        ),
         |transform| camera_axes(transform.rotation),
     )
 }
@@ -328,8 +333,8 @@ pub(crate) fn apply_materials(
     factor: f32,
     seconds: f32,
     frame_seconds: f32,
-    camera_right: [f32; 3],
-    camera_up: [f32; 3],
+    camera_right: Direction,
+    camera_up: Direction,
 ) {
     for visual in &root.systems {
         let active = active_particles(visual.particle_count, factor);

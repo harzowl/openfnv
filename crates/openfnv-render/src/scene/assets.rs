@@ -1,5 +1,7 @@
 //! Bevy asset conversion from extracted scene data.
 
+use openfnv_core::{Direction, Offset, Position, Rgba};
+
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
@@ -28,7 +30,7 @@ pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
 pub(crate) fn mesh_from_vertices(
     vertices: &[Vertex],
     indices: &[u32],
-    color: impl Fn([f32; 4]) -> [f32; 4],
+    color: impl Fn(Rgba) -> Rgba,
 ) -> Option<Mesh> {
     if vertices.is_empty() || indices.is_empty() {
         return None;
@@ -42,8 +44,15 @@ pub(crate) fn mesh_from_vertices(
         .iter()
         .map(|vertex| to_bevy_direction(vertex.normal))
         .collect();
-    let uvs: Vec<[f32; 2]> = vertices.iter().map(|vertex| vertex.uv).collect();
-    let colors: Vec<[f32; 4]> = vertices.iter().map(|vertex| color(vertex.color)).collect();
+    let uvs: Vec<[f32; 2]> = vertices
+        .iter()
+        .map(|vertex| [vertex.uv.x, vertex.uv.y])
+        .collect();
+    let colors: Vec<[f32; 4]> = vertices
+        .iter()
+        .map(|vertex| color(vertex.color))
+        .map(|value| [value.red, value.green, value.blue, value.alpha])
+        .collect();
 
     Some(triangle_mesh(positions, normals, uvs, colors, indices))
 }
@@ -80,9 +89,9 @@ pub(crate) fn material_from_scene(
 ) -> WorldMaterial {
     let state = &scene.material.state;
     let base_color = if scene.texture.is_none() && scene.material.has_texture_path() {
-        let [red, green, blue, alpha] = scene.material.missing_texture_color;
+        let color = scene.material.missing_texture_color;
 
-        Color::srgba_u8(red, green, blue, alpha)
+        Color::srgba_u8(color.red, color.green, color.blue, color.alpha)
     } else {
         Color::WHITE
     };
@@ -234,19 +243,36 @@ fn texture_format(format: PixelFormat) -> Option<TextureFormat> {
     }
 }
 
+/// Swaps game Z-up axes into Bevy's Y-up frame.
+fn game_to_bevy(x: f32, y: f32, z: f32) -> [f32; 3] {
+    [x, z, -y]
+}
+
+/// Swaps Bevy Y-up axes into the game's Z-up frame.
+fn bevy_to_game(values: [f32; 3]) -> (f32, f32, f32) {
+    (values[0], -values[2], values[1])
+}
+
 /// Converts a game-space point to Bevy's Y-up frame.
 ///
 /// The axis swap matches the one the physics world applies to Rapier.
-pub(crate) fn to_bevy(point: [f32; 3]) -> [f32; 3] {
-    [point[0], point[2], -point[1]]
+pub(crate) fn to_bevy(point: Position) -> [f32; 3] {
+    game_to_bevy(point.x, point.y, point.z)
 }
 
-/// Converts a Bevy Y-up point or direction back to game-space axes.
-pub(crate) fn from_bevy(point: [f32; 3]) -> [f32; 3] {
-    [point[0], -point[2], point[1]]
+/// Converts a game-space offset to Bevy's Y-up frame.
+pub(crate) fn to_bevy_offset(offset: Offset) -> [f32; 3] {
+    game_to_bevy(offset.x, offset.y, offset.z)
 }
 
 /// Converts a game-space direction to Bevy's Y-up frame.
-fn to_bevy_direction(direction: [f32; 3]) -> [f32; 3] {
-    [direction[0], direction[2], -direction[1]]
+pub(crate) fn to_bevy_direction(direction: Direction) -> [f32; 3] {
+    game_to_bevy(direction.x, direction.y, direction.z)
+}
+
+/// Converts a Bevy Y-up direction back to game-space axes.
+pub(crate) fn from_bevy_direction(direction: [f32; 3]) -> Direction {
+    let (x, y, z) = bevy_to_game(direction);
+
+    Direction::new(x, y, z)
 }

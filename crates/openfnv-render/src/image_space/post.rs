@@ -84,8 +84,18 @@ impl ImageSpaceUniform {
         let hdr_enable = f32::from(u8::from(graphics.auto_exposure));
 
         Self {
-            tint: Vec4::from_array(look.tint),
-            fade: Vec4::from_array(look.fade),
+            tint: Vec4::new(
+                look.tint.red,
+                look.tint.green,
+                look.tint.blue,
+                look.tint.alpha,
+            ),
+            fade: Vec4::new(
+                look.fade.red,
+                look.fade.green,
+                look.fade.blue,
+                look.fade.alpha,
+            ),
             cinematic: Vec4::new(
                 look.saturation,
                 look.contrast_pivot,

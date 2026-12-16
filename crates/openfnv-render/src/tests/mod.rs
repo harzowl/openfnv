@@ -2,16 +2,23 @@
 
 mod image_space;
 mod image_space_hdr;
+mod image_space_persistence;
 mod moons;
 mod precipitation;
+mod precipitation_retail;
 mod precipitation_visibility;
 mod retail;
+mod retail_worker;
 mod sky;
 mod sky_units;
 mod systems;
+mod terrain;
 mod texture_fallback;
 mod transform;
 
+use openfnv_core::{
+    Direction, Position, Rgb, Rgba, TextureCoordinate, TransformMatrix, TransformRow,
+};
 use openfnv_formats_nif::{
     Alpha, GeometryData, Material, Mesh, NoLightingProperty, Shader, Stencil, TextureSet, ZBuffer,
 };
@@ -27,7 +34,7 @@ fn geometry() -> GeometryData {
         uvs: Vec::new(),
         colors: Vec::new(),
         indices: Vec::new(),
-        bound_center: [0.0; 3],
+        bound_center: Position::ZERO,
         bound_radius: 0.0,
     }
 }
@@ -35,12 +42,12 @@ fn geometry() -> GeometryData {
 fn mesh(material: Material, x: f32, name: &str) -> Mesh {
     Mesh {
         name: Some(name.to_string()),
-        world: [
-            [1.0, 0.0, 0.0, x],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ],
+        world: TransformMatrix::new(
+            TransformRow::new(1.0, 0.0, 0.0, x),
+            TransformRow::new(0.0, 1.0, 0.0, 0.0),
+            TransformRow::new(0.0, 0.0, 1.0, 0.0),
+            TransformRow::new(0.0, 0.0, 0.0, 1.0),
+        ),
         geometry: geometry(),
         material,
     }
@@ -51,7 +58,7 @@ fn shader(shader_type: u32) -> Shader {
         property_flags: 0,
         shader_type,
         shader_flags: 0,
-        shader_flags2: 0,
+        second_shader_flags: 0,
         environment_scale: 0.0,
         clamp_mode: 0,
         texture_set: None,
@@ -62,12 +69,12 @@ fn shader(shader_type: u32) -> Shader {
     }
 }
 
-fn no_lighting(shader_flags2: u32) -> NoLightingProperty {
+fn no_lighting(second_shader_flags: u32) -> NoLightingProperty {
     NoLightingProperty {
         property_flags: 0,
         shader_type: 33,
         shader_flags: 0,
-        shader_flags2,
+        second_shader_flags,
         environment_scale: 0.0,
         clamp_mode: 0,
         texture: None,
@@ -272,9 +279,17 @@ fn triangle_mesh(material: Material, x: f32) -> Mesh {
     let mut mesh = mesh(material, x, "triangle");
 
     mesh.geometry = GeometryData {
-        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        normals: vec![[0.0, 0.0, 1.0]; 3],
-        uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        positions: vec![
+            Position::new(0.0, 0.0, 0.0),
+            Position::new(1.0, 0.0, 0.0),
+            Position::new(0.0, 1.0, 0.0),
+        ],
+        normals: vec![Direction::new(0.0, 0.0, 1.0); 3],
+        uvs: vec![
+            TextureCoordinate::new(0.0, 0.0),
+            TextureCoordinate::new(1.0, 0.0),
+            TextureCoordinate::new(0.0, 1.0),
+        ],
         indices: vec![0, 1, 2],
         ..geometry()
     };
@@ -287,101 +302,15 @@ fn applies_the_world_transform_to_vertices() {
     let vertices = Vertex::from_mesh(&mesh);
 
     assert_eq!(vertices.len(), 3);
-    assert_eq!(vertices[0].position, [4.0, 0.0, 0.0]);
-    assert_eq!(vertices[1].position, [5.0, 0.0, 0.0]);
-    assert_eq!(vertices[2].normal, [0.0, 0.0, 1.0]);
-    assert_eq!(vertices[0].color, [1.0; 4]);
-}
-
-fn terrain_landscape() -> openfnv_data::Landscape {
-    let mut heights = Vec::new();
-    heights.extend_from_slice(&100.0f32.to_le_bytes());
-    heights.extend_from_slice(&[0u8; 1089]);
-    heights.extend_from_slice(&[0, 0, 0]);
-
-    let base = [0x21u8, 0x43, 0, 0, 2, 9, 0xff, 0xff];
-
-    openfnv_data::Landscape::decode([
-        (
-            openfnv_formats_esm::Signature::new(*b"VHGT"),
-            heights.as_slice(),
-        ),
-        (
-            openfnv_formats_esm::Signature::new(*b"VCLR"),
-            vec![0u8; 3267].as_slice(),
-        ),
-        (
-            openfnv_formats_esm::Signature::new(*b"BTXT"),
-            base.as_slice(),
-        ),
-    ])
-    .expect("landscape")
-}
-
-#[test]
-fn builds_four_terrain_quadrants() {
-    let landscape = terrain_landscape();
-    let meshes = crate::terrain_meshes(&landscape, 2, 3);
-
-    assert_eq!(meshes.len(), 4);
-    assert_eq!(meshes[0].quadrant, openfnv_data::Quadrant::BottomLeft);
-    assert_eq!(meshes[3].quadrant, openfnv_data::Quadrant::TopRight);
-
-    for mesh in &meshes {
-        assert_eq!(mesh.vertices.len(), 289);
-        assert_eq!(mesh.indices.len(), 1536);
-    }
-
-    assert_eq!(
-        meshes[0].vertices[0].position,
-        [2.0 * 4096.0, 3.0 * 4096.0, 800.0]
-    );
-    assert_eq!(
-        meshes[0].vertices[288].position,
-        [2.0 * 4096.0 + 2048.0, 3.0 * 4096.0 + 2048.0, 800.0]
-    );
-    assert_eq!(
-        meshes[3].vertices[0].position,
-        [2.0 * 4096.0 + 2048.0, 3.0 * 4096.0 + 2048.0, 800.0]
-    );
-    assert_eq!(meshes[2].base_texture.map(|id| id.raw()), Some(0x4321));
-    assert_eq!(meshes[0].vertices[0].uv, [0.0, 0.0]);
-    assert_eq!(meshes[0].vertices[16].uv, [8.0, 0.0]);
-    assert_eq!(meshes[3].vertices[0].uv, [8.0, 8.0]);
-    assert_eq!(meshes[0].vertices[0].color, [0.0, 0.0, 0.0, 1.0]);
-    assert_eq!(&meshes[0].indices[..6], &[0, 1, 17, 1, 18, 17]);
-}
-
-#[test]
-fn terrain_triangles_face_up() {
-    let landscape = terrain_landscape();
-    let mesh = &crate::terrain_meshes(&landscape, 0, 0)[0];
-    let first = mesh.vertices[0].position;
-    let second = mesh.vertices[1].position;
-    let third = mesh.vertices[17].position;
-    let edge_a = [
-        second[0] - first[0],
-        second[1] - first[1],
-        second[2] - first[2],
-    ];
-    let edge_b = [
-        third[0] - first[0],
-        third[1] - first[1],
-        third[2] - first[2],
-    ];
-    let normal_z = edge_a[0] * edge_b[1] - edge_a[1] * edge_b[0];
-
-    assert!(normal_z > 0.0);
-}
-
-#[test]
-fn a_landscape_without_heights_has_no_meshes() {
-    assert!(crate::terrain_meshes(&openfnv_data::Landscape::default(), 0, 0).is_empty());
+    assert_eq!(vertices[0].position, Position::new(4.0, 0.0, 0.0));
+    assert_eq!(vertices[1].position, Position::new(5.0, 0.0, 0.0));
+    assert_eq!(vertices[2].normal, Direction::new(0.0, 0.0, 1.0));
+    assert_eq!(vertices[0].color, Rgba::new(1.0, 1.0, 1.0, 1.0));
 }
 
 #[test]
 fn lighting_colours_stay_normalized_weather_multipliers() {
-    let light = crate::render::linear_color([0.5, 1.0, 0.25]);
+    let light = crate::render::linear_color(Rgb::new(0.5, 1.0, 0.25));
     let linear = light.to_linear();
     let display = bevy::color::Color::srgb(0.5, 1.0, 0.25).to_linear();
 

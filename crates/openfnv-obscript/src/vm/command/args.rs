@@ -1,6 +1,6 @@
 //! Argument decoding for the implemented ObScript command subset.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Offset};
 use openfnv_data::Script;
 
 use super::super::bytecode::Cursor;
@@ -16,7 +16,7 @@ pub(super) struct MoveArgs {
     pub(super) target: FormId,
 
     /// X, Y and Z offsets from the destination origin.
-    pub(super) offset: [f32; 3],
+    pub(super) offset: Offset,
 }
 
 /// Reference transform field written by `SetPos` or `SetAngle`.
@@ -147,15 +147,18 @@ pub(super) fn parse_move_args(
     }
 
     let target = parse_reference_operand(&mut cursor, script, locals)?;
-    let mut offset = [0.0f32; 3];
+    let mut values = [0.0f32; 3];
 
-    for slot in offset.iter_mut().take(usize::from(count).saturating_sub(1)) {
+    for slot in values.iter_mut().take(usize::from(count).saturating_sub(1)) {
         *slot = parse_number_operand(&mut cursor, script, locals, host)? as f32;
     }
 
     ensure_empty(&cursor)?;
 
-    Ok(MoveArgs { target, offset })
+    Ok(MoveArgs {
+        target,
+        offset: Offset::new(values[0], values[1], values[2]),
+    })
 }
 
 /// Parses one numeric operand accepted by a command parameter.

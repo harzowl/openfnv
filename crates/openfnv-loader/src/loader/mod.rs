@@ -160,7 +160,7 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
 
-                for modifier in &mut data.image_space_modifiers {
+                for modifier in data.image_space_modifiers.iter_mut() {
                     if let Some(id) = *modifier {
                         *modifier = Some(Self::resolve(plugin, load_order, id)?);
                     }

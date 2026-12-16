@@ -2,35 +2,64 @@
 
 use crate::error::ScriptError;
 
-/// Flow opcode for `Begin`.
-pub(crate) const FLOW_BEGIN: u16 = 0x10;
+/// Flow opcodes in compiled script bytecode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u16)]
+pub(crate) enum FlowOpcode {
+    /// `Begin` block opener.
+    Begin = 0x10,
 
-/// Flow opcode for `End`.
-pub(crate) const FLOW_END: u16 = 0x11;
+    /// `End` block closer.
+    End = 0x11,
 
-/// Flow opcode for `Set`.
-pub(crate) const FLOW_SET: u16 = 0x15;
+    /// `Set` variable assignment.
+    Set = 0x15,
 
-/// Flow opcode for `If`.
-pub(crate) const FLOW_IF: u16 = 0x16;
+    /// `If` conditional opener.
+    If = 0x16,
 
-/// Flow opcode for `Else`.
-pub(crate) const FLOW_ELSE: u16 = 0x17;
+    /// `Else` branch.
+    Else = 0x17,
 
-/// Flow opcode for `ElseIf`.
-pub(crate) const FLOW_ELSE_IF: u16 = 0x18;
+    /// `ElseIf` branch.
+    ElseIf = 0x18,
 
-/// Flow opcode for `EndIf`.
-pub(crate) const FLOW_END_IF: u16 = 0x19;
+    /// `EndIf` conditional closer.
+    EndIf = 0x19,
 
-/// Flow prefix carrying a reference-table index before a real opcode.
-pub(crate) const FLOW_REFERENCE_PREFIX: u16 = 0x1c;
+    /// Prefix carrying a reference-table index before a real opcode.
+    ReferencePrefix = 0x1c,
 
-/// Flow opcode for `ScriptName`.
-pub(crate) const FLOW_SCRIPT_NAME: u16 = 0x1d;
+    /// `ScriptName` header line.
+    ScriptName = 0x1d,
 
-/// Flow opcode for `Return`.
-pub(crate) const FLOW_RETURN: u16 = 0x1e;
+    /// `Return` line.
+    Return = 0x1e,
+}
+
+impl FlowOpcode {
+    /// Returns the numeric opcode written in bytecode.
+    pub(crate) const fn index(self) -> u16 {
+        self as u16
+    }
+
+    /// Decodes one flow opcode.
+    pub(crate) const fn from_index(code: u16) -> Option<Self> {
+        Some(match code {
+            0x10 => Self::Begin,
+            0x11 => Self::End,
+            0x15 => Self::Set,
+            0x16 => Self::If,
+            0x17 => Self::Else,
+            0x18 => Self::ElseIf,
+            0x19 => Self::EndIf,
+            0x1c => Self::ReferencePrefix,
+            0x1d => Self::ScriptName,
+            0x1e => Self::Return,
+            _ => return None,
+        })
+    }
+}
 
 /// First command opcode in the gameplay function section.
 pub(crate) const FIRST_FUNCTION: u16 = 0x1000;
@@ -194,7 +223,7 @@ pub(crate) fn line_at(bytes: &[u8], offset: usize) -> Result<Line<'_>, ScriptErr
     let mut code = cursor.u16()?;
     let mut owner = None;
 
-    if code == FLOW_REFERENCE_PREFIX {
+    if code == FlowOpcode::ReferencePrefix.index() {
         owner = Some(cursor.u16()?);
         code = cursor.u16()?;
     }
@@ -368,13 +397,15 @@ pub(crate) fn script_supported(script: &openfnv_data::Script) -> bool {
 
 /// Returns whether one decoded line only uses implemented opcodes and commands.
 fn line_supported(line: Line<'_>) -> bool {
-    match line.code {
-        FLOW_BEGIN => line.data.len() >= 6,
-        FLOW_END | FLOW_END_IF | FLOW_SCRIPT_NAME | FLOW_RETURN => true,
-        FLOW_ELSE => line.data.len() >= 2,
-        FLOW_IF | FLOW_ELSE_IF => condition_supported(line.data),
-        FLOW_SET => set_supported(line.data),
-        code if code >= FIRST_FUNCTION => function_supported(code - FIRST_FUNCTION),
+    match FlowOpcode::from_index(line.code) {
+        Some(FlowOpcode::Begin) => line.data.len() >= 6,
+        Some(FlowOpcode::End | FlowOpcode::EndIf | FlowOpcode::ScriptName | FlowOpcode::Return) => {
+            true
+        }
+        Some(FlowOpcode::Else) => line.data.len() >= 2,
+        Some(FlowOpcode::If | FlowOpcode::ElseIf) => condition_supported(line.data),
+        Some(FlowOpcode::Set) => set_supported(line.data),
+        _ if line.code >= FIRST_FUNCTION => function_supported(line.code - FIRST_FUNCTION),
         _ => false,
     }
 }

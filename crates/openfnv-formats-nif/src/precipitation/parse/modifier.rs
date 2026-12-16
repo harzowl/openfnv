@@ -58,7 +58,7 @@ pub(super) struct RawGravity {
     pub(super) object: Option<u32>,
 
     /// Unnormalized gravity axis in the gravity object's frame.
-    pub(super) axis: [f32; 3],
+    pub(super) axis: Direction,
 
     /// Distance decay; only zero decays are currently consumed.
     pub(super) decay: f32,
@@ -229,7 +229,7 @@ fn parse_kind(nif: &Nif, type_name: &str, cursor: &mut Cursor<'_>) -> Result<Par
 /// Parses a gravity modifier after its shared prefix.
 fn gravity_modifier(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawGravity> {
     let object = optional_ref(cursor, nif)?;
-    let axis = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+    let axis = Direction::new(cursor.f32()?, cursor.f32()?, cursor.f32()?);
     let decay = cursor.f32()?;
     let strength = cursor.f32()?;
     let force_type = cursor.u32()?;

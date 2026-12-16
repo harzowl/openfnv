@@ -1,6 +1,7 @@
 //! Synchronizes schema-linked debug settings with the live session.
 
 use bevy::prelude::*;
+use openfnv_core::{GameTime, GameUnitsPerSecond, Seconds};
 use openfnv_render::RenderSettings;
 
 use crate::SessionHost;
@@ -18,20 +19,22 @@ pub(crate) fn apply(settings: Option<Res<RenderSettings>>, host: Option<ResMut<S
     let Some(session) = host.session.as_mut() else {
         return;
     };
-    session.set_quest_script_delay(settings.settings().gameplay.quest_script_delay);
+    session.set_quest_script_delay(Seconds::new(
+        settings.settings().gameplay.quest_script_delay,
+    ));
 
     let debug = &settings.settings().debug;
 
     if (session.move_speed() - debug.move_speed).abs() > f32::EPSILON {
-        session.set_move_speed(debug.move_speed);
+        session.set_move_speed(GameUnitsPerSecond::new(debug.move_speed));
     }
 
     if session.is_flying() != debug.flying {
         session.set_flying(debug.flying);
     }
 
-    if (session.game_hour() - debug.game_hour).abs() > 1.0e-4 {
-        session.set_game_hour(debug.game_hour);
+    if (session.game_hour().hours() - debug.game_hour).abs() > 1.0e-4 {
+        session.set_game_hour(GameTime::from_hours(debug.game_hour));
     }
 
     if session.cell_radius() != settings.cell_radius() {
@@ -50,7 +53,7 @@ pub(crate) fn store_clock(
     let Some(session) = host.session.as_ref() else {
         return;
     };
-    let hour = session.game_hour();
+    let hour = session.game_hour().hours();
     settings
         .bypass_change_detection()
         .settings_mut()

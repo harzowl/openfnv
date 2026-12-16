@@ -4,6 +4,7 @@ use openfnv_formats_esm::{ObjectId, Plugin};
 
 use super::{field, sig};
 use crate::{DataError, HeightGrid, Landscape, Quadrant};
+use openfnv_core::{ByteRgba, Direction, GameUnits};
 
 fn height_payload(base: f32, deltas: &[i8; 1089]) -> Vec<u8> {
     let mut data = Vec::with_capacity(1096);
@@ -62,9 +63,9 @@ fn decodes_normals_and_colours() {
     let normals = landscape.normals.expect("normals");
     let colors = landscape.colors.expect("colours");
 
-    assert_eq!(normals.normal(0, 0), Some([1.0, 0.0, 0.0]));
-    assert_eq!(normals.normal(1, 0), Some([0.0, 0.0, 1.0]));
-    assert_eq!(colors.color(0, 0), Some([1, 2, 3, 0xff]));
+    assert_eq!(normals.normal(0, 0), Some(Direction::new(1.0, 0.0, 0.0)));
+    assert_eq!(normals.normal(1, 0), Some(Direction::new(0.0, 0.0, 1.0)));
+    assert_eq!(colors.color(0, 0), Some(ByteRgba::new(1, 2, 3, 0xff)));
 }
 
 #[test]
@@ -199,7 +200,7 @@ fn decodes_goodsprings_landscape_when_available() {
     assert_eq!(heights.height(0, 0), Some(8344.0));
     assert!((minimum - 8112.0).abs() < 0.5, "{minimum}");
     assert!((maximum - 8776.0).abs() < 0.5, "{maximum}");
-    assert_eq!(colors.color(0, 0), Some([198, 184, 175, 0xff]));
+    assert_eq!(colors.color(0, 0), Some(ByteRgba::new(198, 184, 175, 0xff)));
 }
 
 #[test]
@@ -210,11 +211,26 @@ fn samples_heights_bilinearly() {
     let payload = height_payload(0.0, &deltas);
     let heights = HeightGrid::decode(&payload).expect("heights");
 
-    assert_eq!(heights.sample(0.0, 0.0), Some(0.0));
-    assert_eq!(heights.sample(64.0, 0.0), Some(4.0));
-    assert_eq!(heights.sample(128.0, 0.0), Some(8.0));
-    assert_eq!(heights.sample(64.0, 64.0), Some(2.0));
-    assert_eq!(heights.sample(4096.0, 4096.0), Some(0.0));
+    assert_eq!(
+        heights.sample(GameUnits::new(0.0), GameUnits::new(0.0)),
+        Some(0.0)
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(64.0), GameUnits::new(0.0)),
+        Some(4.0)
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(128.0), GameUnits::new(0.0)),
+        Some(8.0)
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(64.0), GameUnits::new(64.0)),
+        Some(2.0)
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(4096.0), GameUnits::new(4096.0)),
+        Some(0.0)
+    );
 }
 
 #[test]
@@ -222,7 +238,16 @@ fn rejects_samples_outside_the_cell() {
     let payload = height_payload(0.0, &[0i8; 1089]);
     let heights = HeightGrid::decode(&payload).expect("heights");
 
-    assert_eq!(heights.sample(-1.0, 0.0), None);
-    assert_eq!(heights.sample(0.0, 4097.0), None);
-    assert_eq!(heights.sample(f32::NAN, 0.0), None);
+    assert_eq!(
+        heights.sample(GameUnits::new(-1.0), GameUnits::new(0.0)),
+        None
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(0.0), GameUnits::new(4097.0)),
+        None
+    );
+    assert_eq!(
+        heights.sample(GameUnits::new(f32::NAN), GameUnits::new(0.0)),
+        None
+    );
 }

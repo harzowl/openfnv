@@ -60,7 +60,7 @@ pub struct PrecipitationSystem {
     ///
     /// The value includes the engine's gravity strength scale and uses game
     /// units per second squared.
-    pub gravity: [f32; 3],
+    pub gravity: Acceleration,
 
     /// First grow/fade modifier when the system has one.
     pub grow_fade: Option<PrecipitationGrowFade>,
@@ -208,16 +208,16 @@ pub enum PrecipitationTemplate {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PrecipitationMesh {
     /// Vertex positions in mesh space.
-    pub positions: Vec<[f32; 3]>,
+    pub positions: Vec<Position>,
 
     /// Texture coordinates corresponding to the vertex positions.
-    pub uvs: Vec<[f32; 2]>,
+    pub uvs: Vec<TextureCoordinate>,
 
     /// Flat triangle indices into `positions`.
     pub indices: Vec<u32>,
 
     /// Bound-sphere center stored in the geometry data.
-    pub bound_center: [f32; 3],
+    pub bound_center: Position,
 
     /// Bound-sphere radius stored in the geometry data.
     pub bound_radius: f32,

@@ -1,3 +1,4 @@
+use openfnv_core::{Acceleration, Direction, Position, Velocity};
 use openfnv_formats_nif::{
     PrecipitationBillboard, PrecipitationEmitter, PrecipitationSystem, PrecipitationTemplate,
     PrecipitationTransform, PrecipitationVolume,
@@ -31,7 +32,7 @@ fn system(life_span: f32) -> PrecipitationSystem {
             },
         },
         rotation_speed: 0.0,
-        gravity: [0.0, 0.0, -10.0],
+        gravity: Acceleration::new(0.0, 0.0, -10.0),
         grow_fade: None,
         placement: PrecipitationTransform::IDENTITY,
         world_space: false,
@@ -57,22 +58,22 @@ fn spawns_box_particles_in_the_retail_draw_order() {
 
     assert!((particle.life - 1.0).abs() < 1e-5);
     assert!(
-        (particle.velocity[2] - 10.425_764).abs() < 1e-4,
+        (particle.velocity.z - 10.425_764).abs() < 1e-4,
         "{:?}",
         particle.velocity
     );
     assert!(
-        (particle.position[0] + 1.243_995_5).abs() < 1e-4,
+        (particle.position.x + 1.243_995_5).abs() < 1e-4,
         "{:?}",
         particle.position
     );
     assert!(
-        (particle.position[1] + 0.263_008_5).abs() < 1e-4,
+        (particle.position.y + 0.263_008_5).abs() < 1e-4,
         "{:?}",
         particle.position
     );
     assert!(
-        (particle.position[2] - 0.431_073_94).abs() < 1e-4,
+        (particle.position.z - 0.431_073_94).abs() < 1e-4,
         "{:?}",
         particle.position
     );
@@ -80,22 +81,22 @@ fn spawns_box_particles_in_the_retail_draw_order() {
 
     let second = &simulation.particles[1];
     assert!(
-        (second.velocity[2] - 10.447_188).abs() < 1e-4,
+        (second.velocity.z - 10.447_188).abs() < 1e-4,
         "{:?}",
         second.velocity
     );
     assert!(
-        (second.position[0] - 0.388_622_7).abs() < 1e-4,
+        (second.position.x - 0.388_622_7).abs() < 1e-4,
         "{:?}",
         second.position
     );
     assert!(
-        (second.position[1] + 1.592_638_9).abs() < 1e-4,
+        (second.position.y + 1.592_638_9).abs() < 1e-4,
         "{:?}",
         second.position
     );
     assert!(
-        (second.position[2] - 0.184_545_43).abs() < 1e-4,
+        (second.position.z - 0.184_545_43).abs() < 1e-4,
         "{:?}",
         second.position
     );
@@ -112,8 +113,8 @@ fn base_simulation(count: usize) -> (StandardSimulation, Mesh) {
 
 fn particle(position: [f32; 3], velocity: [f32; 3]) -> Particle {
     Particle {
-        position,
-        velocity,
+        position: Position::new(position[0], position[1], position[2]),
+        velocity: Velocity::new(velocity[0], velocity[1], velocity[2]),
         age: 0.0,
         life: 10.0,
         radius_scale: 1.0,
@@ -123,7 +124,7 @@ fn particle(position: [f32; 3], velocity: [f32; 3]) -> Particle {
 fn single_particle(position: [f32; 3], velocity: [f32; 3]) -> (StandardSimulation, Mesh) {
     let (mut simulation, mesh) = base_simulation(1);
     simulation.particles[0] = particle(position, velocity);
-    simulation.gravity = [0.0, 0.0, -10.0];
+    simulation.gravity = Acceleration::new(0.0, 0.0, -10.0);
 
     (simulation, mesh)
 }
@@ -148,16 +149,16 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
 
     for (particle, (position, velocity, age)) in simulation.particles.iter().zip(raw) {
         assert!((particle.age - age).abs() < 1e-6);
-        assert!((particle.velocity[2] - (velocity[2] - 10.0 * age)).abs() < 1e-4);
-        assert!((particle.position[0] - position[0]).abs() < 1e-4);
-        assert!((particle.position[1] - position[1]).abs() < 1e-4);
+        assert!((particle.velocity.z - (velocity.z - 10.0 * age)).abs() < 1e-4);
+        assert!((particle.position.x - position.x).abs() < 1e-4);
+        assert!((particle.position.y - position.y).abs() < 1e-4);
 
         if age > 0.0 {
             assert!(
-                (particle.position[2] - position[2]).abs() > 1e-3,
+                (particle.position.z - position.z).abs() > 1e-3,
                 "{age} {} {}",
-                position[2],
-                particle.position[2]
+                position.z,
+                particle.position.z
             );
         }
     }
@@ -167,36 +168,36 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
 fn integrates_gravity_with_variable_frame_history() {
     let (mut simulation, mut mesh) = single_particle([0.0, 0.0, 100.0], [1.0, 0.0, 0.0]);
 
-    simulation.update(0.1, [0.0, 1.0, 0.0], &mut mesh);
-    simulation.update(0.05, [0.0, 1.0, 0.0], &mut mesh);
+    simulation.update(0.1, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    simulation.update(0.05, Direction::new(0.0, 1.0, 0.0), &mut mesh);
 
     let particle = &simulation.particles[0];
-    assert!((particle.position[0] - 0.15).abs() < 1e-5);
+    assert!((particle.position.x - 0.15).abs() < 1e-5);
 
     // Step 1: vz = -1, z += -0.1. Step 2: vz = -1.5, z += -0.075.
     assert!(
-        (particle.position[2] - 99.825).abs() < 1e-4,
+        (particle.position.z - 99.825).abs() < 1e-4,
         "{}",
-        particle.position[2]
+        particle.position.z
     );
 
     let closed_form = 100.0 - 10.0 * 0.15 * (0.15 + 0.05) * 0.5;
-    assert!((particle.position[2] - closed_form).abs() > 1e-5);
+    assert!((particle.position.z - closed_form).abs() > 1e-5);
 }
 
 #[test]
 fn clamps_large_frame_steps_before_integration() {
     let (mut simulation, mut mesh) = single_particle([0.0; 3], [0.0; 3]);
 
-    simulation.update(1.0, [0.0, 1.0, 0.0], &mut mesh);
+    simulation.update(1.0, Direction::new(0.0, 1.0, 0.0), &mut mesh);
 
     let clamped = simulation.particles[0].position;
 
-    simulation.particles[0].position = [0.0; 3];
-    simulation.particles[0].velocity = [0.0; 3];
+    simulation.particles[0].position = Position::ZERO;
+    simulation.particles[0].velocity = Velocity::ZERO;
     simulation.particles[0].age = 0.0;
-    simulation.update(0.166, [0.0, 1.0, 0.0], &mut mesh);
-    assert!((simulation.particles[0].position[2] - clamped[2]).abs() < 1e-5);
+    simulation.update(0.166, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    assert!((simulation.particles[0].position.z - clamped.z).abs() < 1e-5);
 }
 
 #[test]
@@ -204,8 +205,8 @@ fn sorts_particle_indices_far_to_near_along_view_direction() {
     let (mut simulation, mut mesh) = base_simulation(2);
     simulation.particles[0] = particle([0.0, 0.0, 0.0], [0.0; 3]);
     simulation.particles[1] = particle([0.0, 10.0, 0.0], [0.0; 3]);
-    simulation.gravity = [0.0; 3];
-    simulation.update(0.0, [0.0, 1.0, 0.0], &mut mesh);
+    simulation.gravity = Acceleration::ZERO;
+    simulation.update(0.0, Direction::new(0.0, 1.0, 0.0), &mut mesh);
 
     let Some(Indices::U32(indices)) = mesh.indices() else {
         panic!("indices");
@@ -227,11 +228,11 @@ fn prewarm_uses_recorded_variable_step_history() {
     simulation.prewarm(&history);
 
     let particle = &simulation.particles[0];
-    assert!((particle.velocity[2] + 1.5).abs() < 1e-5);
+    assert!((particle.velocity.z + 1.5).abs() < 1e-5);
     assert!(
-        (particle.position[2] + 0.175).abs() < 1e-5,
+        (particle.position.z + 0.175).abs() < 1e-5,
         "{}",
-        particle.position[2]
+        particle.position.z
     );
 }
 

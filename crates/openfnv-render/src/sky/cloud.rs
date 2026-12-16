@@ -60,8 +60,8 @@ impl SkyCloudMaterial {
     }
 
     /// Sets the stored-color cloud tint.
-    pub(crate) fn set_tint(&mut self, color: [f32; 3]) {
-        self.uniform.tint = Vec4::new(color[0], color[1], color[2], 1.0);
+    pub(crate) fn set_tint(&mut self, color: openfnv_core::Rgb) {
+        self.uniform.tint = Vec4::new(color.red, color.green, color.blue, 1.0);
     }
 
     /// Sets the transition share from zero through one.

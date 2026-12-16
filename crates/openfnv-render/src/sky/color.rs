@@ -1,6 +1,10 @@
 //! Blended weather sky colours and palette helpers.
 
-use openfnv_data::{Climate, Weather, WeatherColor, WeatherColors};
+use openfnv_core::{Rgb, Rgba};
+use openfnv_data::{
+    ByteRgba, Climate, CloudLayerColors, CloudLayerSpeeds, CloudTextures, Weather, WeatherColors,
+    WeatherSlot,
+};
 
 use crate::sky::sun::Timing;
 
@@ -8,25 +12,25 @@ use crate::sky::sun::Timing;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sky {
     /// Colour at the zenith.
-    pub upper: [f32; 3],
+    pub upper: Rgb,
 
     /// Colour at the horizon.
-    pub horizon: [f32; 3],
+    pub horizon: Rgb,
 
     /// Colour below the horizon.
-    pub lower: [f32; 3],
+    pub lower: Rgb,
 
     /// Fog colour used for the clear fallback.
-    pub fog: [f32; 3],
+    pub fog: Rgb,
 
     /// Colour applied to the global ambient light.
-    pub ambient: [f32; 3],
+    pub ambient: Rgb,
 
     /// Colour applied to the sun's directional light.
-    pub sunlight: [f32; 3],
+    pub sunlight: Rgb,
 
     /// Colour applied to the climate star layer.
-    pub stars: [f32; 3],
+    pub stars: Rgb,
 }
 
 impl Default for Sky {
@@ -40,13 +44,13 @@ impl Sky {
     #[must_use]
     pub fn neutral() -> Self {
         Self {
-            upper: [0.55, 0.68, 0.82],
-            horizon: [0.72, 0.80, 0.88],
-            lower: [0.35, 0.38, 0.42],
-            fog: [0.55, 0.68, 0.82],
-            ambient: [0.25; 3],
-            sunlight: [0.75; 3],
-            stars: [0.75; 3],
+            upper: Rgb::new(0.55, 0.68, 0.82),
+            horizon: Rgb::new(0.72, 0.80, 0.88),
+            lower: Rgb::new(0.35, 0.38, 0.42),
+            fog: Rgb::new(0.55, 0.68, 0.82),
+            ambient: Rgb::new(0.25, 0.25, 0.25),
+            sunlight: Rgb::new(0.75, 0.75, 0.75),
+            stars: Rgb::new(0.75, 0.75, 0.75),
         }
     }
 
@@ -57,46 +61,53 @@ impl Sky {
     /// The channel order follows the retail atmosphere mesh and shader colour
     /// assignment.
     #[must_use]
-    pub(crate) fn dome_color(self, mask: [f32; 4]) -> [f32; 4] {
-        let [horizon, lower, upper, alpha] = mask;
-        let mix = |channel: usize| {
-            self.horizon[channel] * horizon
-                + self.lower[channel] * lower
-                + self.upper[channel] * upper
-        };
-
-        [mix(0), mix(1), mix(2), alpha]
+    pub(crate) fn dome_color(self, mask: Rgba) -> Rgba {
+        Rgba::new(
+            self.horizon.red * mask.red + self.lower.red * mask.green + self.upper.red * mask.blue,
+            self.horizon.green * mask.red
+                + self.lower.green * mask.green
+                + self.upper.green * mask.blue,
+            self.horizon.blue * mask.red
+                + self.lower.blue * mask.green
+                + self.upper.blue * mask.blue,
+            mask.alpha,
+        )
     }
 }
 
 /// Blends two palette slots in the retail color space.
-pub(crate) fn blend(colors: WeatherColors, first: usize, second: usize, weight: f32) -> [f32; 3] {
-    let first = color(colors.values[first]);
-    let second = color(colors.values[second]);
+pub(crate) fn blend(
+    colors: WeatherColors,
+    first: WeatherSlot,
+    second: WeatherSlot,
+    weight: f32,
+) -> Rgb {
+    let first = color(colors.get(first));
+    let second = color(colors.get(second));
 
     mix_rgb(first, second, weight)
 }
 
 /// Mixes two normalized RGB colours by `weight`.
-fn mix_rgb(first: [f32; 3], second: [f32; 3], weight: f32) -> [f32; 3] {
+fn mix_rgb(first: Rgb, second: Rgb, weight: f32) -> Rgb {
     let inverse = 1.0 - weight;
 
-    [
-        first[0] * weight + second[0] * inverse,
-        first[1] * weight + second[1] * inverse,
-        first[2] * weight + second[2] * inverse,
-    ]
+    Rgb::new(
+        first.red * weight + second.red * inverse,
+        first.green * weight + second.green * inverse,
+        first.blue * weight + second.blue * inverse,
+    )
 }
 
 /// Blends the time-of-day slots and mixes the previous weather by `percent`.
 pub(crate) fn blend_pair(
     current: WeatherColors,
     previous: Option<WeatherColors>,
-    first: usize,
-    second: usize,
+    first: WeatherSlot,
+    second: WeatherSlot,
     weight: f32,
     percent: f32,
-) -> [f32; 3] {
+) -> Rgb {
     let current = blend(current, first, second, weight);
     let Some(previous) = previous else {
         return current;
@@ -107,14 +118,12 @@ pub(crate) fn blend_pair(
 }
 
 /// Normalizes a weather colour byte triple without a gamma conversion.
-pub(crate) fn color(value: WeatherColor) -> [f32; 3] {
-    let [red, green, blue, _] = value.to_array();
-
-    [
-        f32::from(red) / 255.0,
-        f32::from(green) / 255.0,
-        f32::from(blue) / 255.0,
-    ]
+pub(crate) fn color(value: ByteRgba) -> Rgb {
+    Rgb::new(
+        f32::from(value.red) / 255.0,
+        f32::from(value.green) / 255.0,
+        f32::from(value.blue) / 255.0,
+    )
 }
 
 /// Weather-driven cloud layer inputs for the cloud dome.
@@ -127,10 +136,26 @@ pub(crate) struct CloudLayer {
     pub texture_blend: Option<f32>,
 
     /// Blended cloud colour as normalized retail channel values.
-    pub color: [f32; 3],
+    pub color: Rgb,
 
     /// UV scroll speed derived from the weather cloud-speed byte.
     pub speed: f32,
+}
+
+/// Four resolved cloud layers in model order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct CloudLayerSet {
+    /// First cloud layer.
+    pub first_layer: CloudLayer,
+
+    /// Second cloud layer.
+    pub second_layer: CloudLayer,
+
+    /// Third cloud layer.
+    pub third_layer: CloudLayer,
+
+    /// Fourth cloud layer.
+    pub fourth_layer: CloudLayer,
 }
 
 /// Extra colour-extension time before sunrise and after sunset, in hours.
@@ -141,21 +166,6 @@ pub(crate) const NOON: f32 = 12.0;
 
 /// Latest hour the sunset blend may reach.
 pub(crate) const LAST_HOUR: f32 = 23.99;
-
-/// Sunrise palette slot.
-pub(crate) const SUNRISE: usize = 0;
-
-/// Day palette slot.
-pub(crate) const DAY: usize = 1;
-
-/// Sunset palette slot.
-pub(crate) const SUNSET: usize = 2;
-
-/// Night palette slot.
-pub(crate) const NIGHT: usize = 3;
-
-/// High-noon palette slot.
-pub(crate) const HIGH_NOON: usize = 4;
 
 /// Engine default for `fWeatherFlashAmbient` when the setting is absent.
 pub(crate) const DEFAULT_FLASH_AMBIENT: f32 = 0.3;
@@ -184,12 +194,16 @@ impl Timing {
 
     /// Returns the two adjacent slots with the default daytime extension.
     #[cfg(test)]
-    pub(crate) fn blend(self, hour: f32) -> (usize, usize, f32) {
+    pub(crate) fn blend(self, hour: f32) -> (WeatherSlot, WeatherSlot, f32) {
         self.blend_with_extension(hour, DAYTIME_EXTENSION)
     }
 
     /// Returns the two adjacent slots and the first slot's weight.
-    pub(crate) fn blend_with_extension(self, hour: f32, extension: f32) -> (usize, usize, f32) {
+    pub(crate) fn blend_with_extension(
+        self,
+        hour: f32,
+        extension: f32,
+    ) -> (WeatherSlot, WeatherSlot, f32) {
         let sunrise_begin = (self.sunrise_begin - extension).max(0.0);
         let sunset_end = (self.sunset_end + extension).min(LAST_HOUR);
 
@@ -198,22 +212,38 @@ impl Timing {
             let middle = sunrise_begin + half;
 
             if hour < middle {
-                return (SUNRISE, NIGHT, 1.0 - (middle - hour) / half);
+                return (
+                    WeatherSlot::Sunrise,
+                    WeatherSlot::Night,
+                    1.0 - (middle - hour) / half,
+                );
             }
 
-            return (SUNRISE, DAY, 1.0 - (hour - middle) / half);
+            return (
+                WeatherSlot::Sunrise,
+                WeatherSlot::Day,
+                1.0 - (hour - middle) / half,
+            );
         }
 
         if hour >= self.sunrise_end && hour <= NOON {
             let span = NOON - self.sunrise_end;
 
-            return (HIGH_NOON, DAY, 1.0 - (NOON - hour) / span);
+            return (
+                WeatherSlot::HighNoon,
+                WeatherSlot::Day,
+                1.0 - (NOON - hour) / span,
+            );
         }
 
         if hour > NOON && hour <= self.sunset_begin {
             let span = self.sunset_begin - NOON;
 
-            return (DAY, HIGH_NOON, 1.0 - (self.sunset_begin - hour) / span);
+            return (
+                WeatherSlot::Day,
+                WeatherSlot::HighNoon,
+                1.0 - (self.sunset_begin - hour) / span,
+            );
         }
 
         if hour > self.sunset_begin && hour < sunset_end {
@@ -221,30 +251,38 @@ impl Timing {
             let middle = self.sunset_begin + half;
 
             if hour < middle {
-                return (SUNSET, DAY, 1.0 - (middle - hour) / half);
+                return (
+                    WeatherSlot::Sunset,
+                    WeatherSlot::Day,
+                    1.0 - (middle - hour) / half,
+                );
             }
 
-            return (SUNSET, NIGHT, 1.0 - (hour - middle) / half);
+            return (
+                WeatherSlot::Sunset,
+                WeatherSlot::Night,
+                1.0 - (hour - middle) / half,
+            );
         }
 
-        (NIGHT, NIGHT, 1.0)
+        (WeatherSlot::Night, WeatherSlot::Night, 1.0)
     }
 }
 
 /// Adds the lightning flash and clamps to the active weather byte limits.
-pub(crate) fn finish_color(color: [f32; 3], flash: f32, limits: [f32; 3]) -> [f32; 3] {
+pub(crate) fn finish_color(color: Rgb, flash: f32, limits: Rgb) -> Rgb {
     if flash > 0.0 {
-        [
-            (color[0] + flash).clamp(0.0, limits[0]),
-            (color[1] + flash).clamp(0.0, limits[1]),
-            (color[2] + flash).clamp(0.0, limits[2]),
-        ]
+        Rgb::new(
+            (color.red + flash).clamp(0.0, limits.red),
+            (color.green + flash).clamp(0.0, limits.green),
+            (color.blue + flash).clamp(0.0, limits.blue),
+        )
     } else {
-        [
-            color[0].clamp(0.0, 1.0),
-            color[1].clamp(0.0, 1.0),
-            color[2].clamp(0.0, 1.0),
-        ]
+        Rgb::new(
+            color.red.clamp(0.0, 1.0),
+            color.green.clamp(0.0, 1.0),
+            color.blue.clamp(0.0, 1.0),
+        )
     }
 }
 
@@ -267,23 +305,23 @@ pub(crate) fn cloud_layer(
     previous: Option<&Weather>,
     percent: f32,
     index: usize,
-    first: usize,
-    second: usize,
+    first: WeatherSlot,
+    second: WeatherSlot,
     weight: f32,
 ) -> CloudLayer {
-    let wind = f32::from(weather.weather_data[0]) / 255.0;
+    let wind = f32::from(weather.weather_data.wind_speed()) / 255.0;
     let source = cloud_source(weather, index);
     let previous_source = previous.map(|previous| cloud_source(previous, index));
-    let previous_speed = previous
-        .zip(previous_source)
-        .map(|(previous, source)| f32::from(previous.cloud_layer_speeds[source]) / 255.0);
-    let current_speed = f32::from(weather.cloud_layer_speeds[source]) / 255.0;
+    let previous_speed = previous.zip(previous_source).map(|(previous, source)| {
+        f32::from(layer_speed(previous.cloud_layer_speeds, source)) / 255.0
+    });
+    let current_speed = f32::from(layer_speed(weather.cloud_layer_speeds, source)) / 255.0;
     let speed = previous_speed.map_or(current_speed, |previous| {
         current_speed * percent + previous * (1.0 - percent)
     });
 
     CloudLayer {
-        texture: weather.cloud_textures[index]
+        texture: layer_texture(&weather.cloud_textures, index)
             .clone()
             .filter(|path| !path.is_empty()),
         texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
@@ -299,10 +337,10 @@ fn cloud_color(
     previous: Option<&Weather>,
     percent: f32,
     index: usize,
-    first: usize,
-    second: usize,
+    first: WeatherSlot,
+    second: WeatherSlot,
     weight: f32,
-) -> [f32; 3] {
+) -> Rgb {
     let mut current_first = cloud_color_at(weather, index, first);
     let mut current_second = cloud_color_at(weather, index, second);
     let Some(previous) = previous else {
@@ -334,36 +372,36 @@ fn cloud_color(
 }
 
 /// Blends the two adjacent time-slot colours for one weather.
-fn blend_cloud_slots(first: WeatherColor, second: WeatherColor, weight: f32) -> [f32; 3] {
+fn blend_cloud_slots(first: ByteRgba, second: ByteRgba, weight: f32) -> Rgb {
     mix_rgb(color(first), color(second), weight)
 }
 
 /// Returns one cloud layer's stored colour for a time slot, or the built-in
 /// default colour when the weather has zero cloud layers.
-pub(crate) fn cloud_color_at(weather: &Weather, index: usize, slot: usize) -> WeatherColor {
+pub(crate) fn cloud_color_at(weather: &Weather, index: usize, slot: WeatherSlot) -> ByteRgba {
     let layers = weather.cloud_layer_count as usize;
 
     if layers == 0 {
         return match slot {
-            0 => WeatherColor {
+            WeatherSlot::Sunrise => ByteRgba {
                 red: 0x46,
                 green: 0x4b,
                 blue: 0x5b,
                 alpha: 0,
             },
-            1 => WeatherColor {
+            WeatherSlot::Day => ByteRgba {
                 red: 0x9b,
                 green: 0x9b,
                 blue: 0x9b,
                 alpha: 0,
             },
-            3 => WeatherColor {
+            WeatherSlot::Night => ByteRgba {
                 red: 0x0f,
                 green: 0x14,
                 blue: 0x1c,
                 alpha: 0,
             },
-            _ => WeatherColor {
+            _ => ByteRgba {
                 red: 0x53,
                 green: 0x59,
                 blue: 0x6c,
@@ -374,12 +412,42 @@ pub(crate) fn cloud_color_at(weather: &Weather, index: usize, slot: usize) -> We
 
     let layer = if index >= layers { 0 } else { index };
 
-    weather.cloud_colors[layer].values[slot]
+    layer_colors(weather.cloud_colors, layer).get(slot)
+}
+
+/// Returns one named cloud layer's scroll speed.
+fn layer_speed(layers: CloudLayerSpeeds, index: usize) -> u8 {
+    match index {
+        0 => layers.first_layer,
+        1 => layers.second_layer,
+        2 => layers.third_layer,
+        _ => layers.fourth_layer,
+    }
+}
+
+/// Returns one named cloud layer's colour group.
+fn layer_colors(layers: CloudLayerColors, index: usize) -> WeatherColors {
+    match index {
+        0 => layers.first_layer,
+        1 => layers.second_layer,
+        2 => layers.third_layer,
+        _ => layers.fourth_layer,
+    }
+}
+
+/// Borrows one named cloud layer's texture path.
+fn layer_texture(layers: &CloudTextures, index: usize) -> &Option<String> {
+    match index {
+        0 => &layers.first_layer,
+        1 => &layers.second_layer,
+        2 => &layers.third_layer,
+        _ => &layers.fourth_layer,
+    }
 }
 
 /// Returns whether a packed weather colour is exactly black.
-fn is_black(color: WeatherColor) -> bool {
-    color == WeatherColor::default()
+fn is_black(color: ByteRgba) -> bool {
+    color == ByteRgba::default()
 }
 
 /// Returns the cloud layer source index, wrapping past the layer count to layer zero.

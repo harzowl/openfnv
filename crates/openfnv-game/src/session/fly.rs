@@ -1,6 +1,7 @@
 //! Temporary free flight.
 // TODO(#239): remove with the retail console.
 
+use openfnv_core::{Direction, Offset};
 use openfnv_data::Rotation;
 use openfnv_physics::{Character, PhysicsWorld};
 
@@ -25,18 +26,18 @@ pub(crate) fn fly(
     };
     let (yaw_sine, yaw_cosine) = rotation.yaw.sin_cos();
     let (pitch_sine, pitch_cosine) = rotation.pitch.sin_cos();
-    let forward = [
+    let forward = Direction::new(
         -yaw_sine * pitch_cosine,
         yaw_cosine * pitch_cosine,
         pitch_sine,
-    ];
-    let right = [yaw_cosine, yaw_sine, 0.0];
-    let mut wish = [
-        forward[0] * input.forward + right[0] * input.right,
-        forward[1] * input.forward + right[1] * input.right,
-        forward[2] * input.forward + input.vertical,
-    ];
-    let length = (wish[0] * wish[0] + wish[1] * wish[1] + wish[2] * wish[2]).sqrt();
+    );
+    let right = Direction::new(yaw_cosine, yaw_sine, 0.0);
+    let mut wish = Offset::new(
+        forward.x * input.forward + right.x * input.right,
+        forward.y * input.forward + right.y * input.right,
+        forward.z * input.forward + input.vertical,
+    );
+    let length = (wish.x * wish.x + wish.y * wish.y + wish.z * wish.z).sqrt();
     let speed = if input.sprint {
         FLY_SPEED * FLY_SPRINT_MULTIPLIER
     } else {
@@ -44,15 +45,10 @@ pub(crate) fn fly(
     };
 
     if length > f32::EPSILON {
-        wish = wish.map(|value| value / length * speed * delta);
+        wish = wish.scaled(speed * delta / length);
     } else {
-        wish = [0.0; 3];
+        wish = Offset::ZERO;
     }
 
-    let target = [
-        position[0] + wish[0],
-        position[1] + wish[1],
-        position[2] + wish[2],
-    ];
-    physics.teleport_character(character, target);
+    physics.teleport_character(character, position.offset_by(wish));
 }

@@ -4,10 +4,11 @@ pub(crate) mod contact;
 pub(crate) mod motion;
 pub(crate) mod triangle;
 
+use openfnv_core::{Direction, Extents, GameUnits, GameUnitsPerSecond, Position};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
+use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_position};
 
 /// Game units per Havok unit in the retail executable.
 pub const HAVOK_UNIT: f32 = 6.999_125_7;
@@ -23,7 +24,7 @@ pub const MAX_SLOPE_COSINE: f32 = 0.681_998_4;
 /// Fallback humanoid half extents when the player skeleton has no `BSBound`.
 ///
 /// These are the engine's built-in stand-in extents before actor scale.
-pub const DEFAULT_HALF_EXTENTS: [f32; 3] = [23.0, 17.5, 64.0];
+pub const DEFAULT_HALF_EXTENTS: Extents = Extents::new(23.0, 17.5, 64.0);
 
 /// Retail eye level above the feet before actor scale.
 pub const EYE_LEVEL: f32 = 120.0;
@@ -82,20 +83,22 @@ impl CharacterConfig {
     /// shape.
     #[must_use]
     pub fn from_half_extents(
-        half_extents: [f32; 3],
+        half_extents: Extents,
         scale: f32,
-        move_speed: f32,
-        jump_height: f32,
+        move_speed: GameUnitsPerSecond,
+        jump_height: GameUnits,
         jump_swimming_multiplier: f32,
     ) -> Self {
+        let move_speed = move_speed.value();
+        let jump_height = jump_height.value();
         let scale = if scale.is_finite() && scale > 0.0 {
             scale
         } else {
             1.0
         };
-        let extent_x = half_extents[0].abs() * scale;
-        let extent_y = half_extents[1].abs() * scale;
-        let extent_z = half_extents[2].abs() * scale;
+        let extent_x = half_extents.x.abs() * scale;
+        let extent_y = half_extents.y.abs() * scale;
+        let extent_z = half_extents.z.abs() * scale;
         let radius = (extent_x + extent_y) * 0.5;
         let center_height = extent_z.max(radius);
 
@@ -144,7 +147,13 @@ impl Default for CharacterConfig {
     fn default() -> Self {
         // FalloutNV.esm GMST values with the engine's built-in skeleton
         // fallback bound, before any loaded world settings or skeleton data.
-        Self::from_half_extents(DEFAULT_HALF_EXTENTS, 1.0, 308.0, 64.0, 2.0)
+        Self::from_half_extents(
+            DEFAULT_HALF_EXTENTS,
+            1.0,
+            GameUnitsPerSecond::new(308.0),
+            GameUnits::new(64.0),
+            2.0,
+        )
     }
 }
 
@@ -179,7 +188,7 @@ pub struct Character {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CharacterState {
     /// Capsule centre in game coordinates.
-    pub position: [f32; 3],
+    pub position: Position,
 
     /// Whether the character touched the ground.
     pub grounded: bool,
@@ -216,8 +225,8 @@ impl Character {
     }
 
     /// Changes the ground speed in game units per second.
-    pub fn set_move_speed(&mut self, move_speed: f32) {
-        self.config.move_speed = move_speed;
+    pub fn set_move_speed(&mut self, move_speed: GameUnitsPerSecond) {
+        self.config.move_speed = move_speed.value();
     }
 
     /// Returns the tuning currently in use.
@@ -251,10 +260,10 @@ impl Character {
 impl PhysicsWorld {
     /// Adds a kinematic capsule centred at a game-space position.
     #[must_use]
-    pub fn add_character(&mut self, position: [f32; 3], config: CharacterConfig) -> Character {
+    pub fn add_character(&mut self, position: Position, config: CharacterConfig) -> Character {
         let body = self.bodies.insert(
             RigidBodyBuilder::kinematic_position_based()
-                .translation(to_rapier_point(position))
+                .translation(to_rapier_position(position))
                 .build(),
         );
         let collider = self.colliders.insert_with_parent(
@@ -309,8 +318,8 @@ impl PhysicsWorld {
     }
 
     /// Teleports a character and clears its velocity and support.
-    pub fn teleport_character(&mut self, character: &mut Character, position: [f32; 3]) {
-        let target = to_rapier_point(position);
+    pub fn teleport_character(&mut self, character: &mut Character, position: Position) {
+        let target = to_rapier_position(position);
 
         if let Some(body) = self.bodies.get_mut(character.body) {
             body.set_translation(target, true);
@@ -327,10 +336,11 @@ impl PhysicsWorld {
 
     /// Returns a character's centre in game coordinates.
     #[must_use]
-    pub fn character_position(&self, character: &Character) -> Option<[f32; 3]> {
+    pub fn character_position(&self, character: &Character) -> Option<Position> {
         let body = self.bodies.get(character.body)?;
+        let position = from_rapier_point(body.translation());
 
-        Some(from_rapier_point(body.translation()))
+        Some(Position::new(position[0], position[1], position[2]))
     }
 
     /// Returns whether a ray from a game-space point along a direction hits static collision.
@@ -339,17 +349,14 @@ impl PhysicsWorld {
     #[must_use]
     pub fn ray_intersects(
         &self,
-        origin: [f32; 3],
-        direction: [f32; 3],
+        origin: Position,
+        direction: Direction,
         character: &Character,
     ) -> bool {
-        let direction = to_rapier_point(direction);
-
-        if direction.length_squared() <= f32::EPSILON {
+        let Some(direction) = to_rapier_direction(direction) else {
             return false;
-        }
-
-        let ray = Ray::new(to_rapier_point(origin), direction.normalize());
+        };
+        let ray = Ray::new(to_rapier_position(origin), direction);
         let pipeline = self.character_query_pipeline(character);
 
         pipeline.cast_ray(&ray, f32::INFINITY, true).is_some()

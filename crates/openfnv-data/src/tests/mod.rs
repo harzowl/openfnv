@@ -1,5 +1,7 @@
 //! Synthetic and retail tests for the typed record decoders.
 
+use openfnv_core::Radians;
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::{Plugin, RecordFlags, RecordInfo, Signature};
 
@@ -160,7 +162,7 @@ fn decodes_a_reference() {
     assert_eq!(reference.base.raw(), 0x0000_0800);
     assert_eq!(
         reference.transform.position,
-        crate::Vector3 {
+        crate::Position {
             x: 1.0,
             y: 2.0,
             z: 3.0
@@ -168,7 +170,7 @@ fn decodes_a_reference() {
     );
     assert_eq!(
         reference.transform.rotation,
-        crate::Rotation::new(10.0, 20.0, 30.0)
+        crate::Rotation::new(Radians::new(10.0), Radians::new(20.0), Radians::new(30.0),)
     );
     assert_eq!(reference.scale, 2.0);
 }
@@ -345,6 +347,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
     assert!(reference.scale > 0.0);
 }
 
+mod details;
 mod image_space;
 mod landscape;
 pub(crate) mod list;
@@ -391,64 +394,6 @@ fn decodes_a_static_collection_with_every_placement() {
     assert_eq!(collection.parts[1].placements.len(), 1);
     assert_eq!(collection.parts[1].placements[0].transform.position.z, 9.0);
     assert_eq!(collection.parts[1].placements[0].scale, 1.0);
-}
-
-#[test]
-fn decodes_a_reference_teleport() {
-    let base = 0x900u32.to_le_bytes();
-    let transform = [0.0f32; 6].map(f32::to_le_bytes).concat();
-    let mut xtel = Vec::new();
-    xtel.extend_from_slice(&0x801u32.to_le_bytes());
-
-    for value in [1.0f32, 2.0, 3.0, 0.1, 0.2, 0.3] {
-        xtel.extend_from_slice(&value.to_le_bytes());
-    }
-
-    xtel.extend_from_slice(&[0, 0, 0, 0]);
-
-    let reference = Reference::decode(
-        RecordFlags::from_raw(0),
-        fields([(b"NAME", &base), (b"DATA", &transform), (b"XTEL", &xtel)]),
-    )
-    .expect("reference");
-    let teleport = reference.teleport.expect("teleport");
-
-    assert_eq!(teleport.door, FormId::from_raw(0x801));
-    assert_eq!(teleport.transform.position.z, 3.0);
-    assert_eq!(teleport.transform.rotation.yaw, 0.3);
-}
-
-#[test]
-fn decodes_interior_lighting() {
-    let mut lighting = vec![10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0];
-
-    for value in [100.0f32, 200.0] {
-        lighting.extend_from_slice(&value.to_le_bytes());
-    }
-
-    lighting.extend_from_slice(&0x1234u32.to_le_bytes());
-    lighting.extend_from_slice(&0x5678u32.to_le_bytes());
-
-    for value in [0.5f32, 300.0, 1.2] {
-        lighting.extend_from_slice(&value.to_le_bytes());
-    }
-
-    lighting.extend_from_slice(&0u32.to_le_bytes());
-
-    let cell = Cell::decode(fields([(b"XCLL", &lighting)])).expect("cell");
-    let lighting = cell.lighting.expect("lighting");
-
-    assert_eq!(lighting.ambient.to_array(), [10, 20, 30, 0]);
-    assert_eq!(lighting.fog_far, 200.0);
-    assert_eq!(lighting.directional_z, 0x5678);
-}
-
-#[test]
-fn classifies_doors_separately() {
-    assert_eq!(
-        RecordKind::from_signature(sig(b"DOOR")),
-        Some(RecordKind::Door)
-    );
 }
 
 #[test]

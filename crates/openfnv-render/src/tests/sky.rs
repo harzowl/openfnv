@@ -1,5 +1,6 @@
 //! Exterior sky colour, fog, image-space and star tests against retail data.
 
+use openfnv_core::Rgba;
 use openfnv_data::Weather;
 use openfnv_world::{CellHandle, World};
 
@@ -16,13 +17,7 @@ fn goodsprings_weather(world: &World, cell: CellHandle) -> &Weather {
     let spawn = world.entry_spawn(cell).expect("spawn");
 
     world
-        .weather_at_cell(
-            cell,
-            climate,
-            space,
-            spawn.transform.position.x,
-            spawn.transform.position.y,
-        )
+        .weather_at_cell(cell, climate, space, spawn.transform.position)
         .expect("weather")
 }
 
@@ -46,15 +41,15 @@ fn resolves_goodsprings_weather_fog_and_tint() {
     assert!(fog.far > fog.near && fog.near > 0.0);
 
     let is = look.image_space;
-    assert!((is.tint[3] - 0.392).abs() < 0.01);
+    assert!((is.tint.alpha - 0.392).abs() < 0.01);
     assert!((is.saturation - 1.1).abs() < 1e-4, "{is:?}");
     assert!((is.contrast_pivot - 0.2).abs() < 1e-4, "{is:?}");
     assert!((is.contrast - 1.1).abs() < 1e-4, "{is:?}");
     assert!((is.brightness - 1.3).abs() < 1e-4, "{is:?}");
     assert_eq!(is.shader_constants, 15, "{is:?}");
-    assert!((is.tint[0] - 0.992_83).abs() < 1e-3, "{is:?}");
-    assert!((is.tint[1] - 0.660_2).abs() < 1e-3, "{is:?}");
-    assert!((is.tint[2] - 0.027_68).abs() < 1e-3, "{is:?}");
+    assert!((is.tint.red - 0.992_83).abs() < 1e-3, "{is:?}");
+    assert!((is.tint.green - 0.660_2).abs() < 1e-3, "{is:?}");
+    assert!((is.tint.blue - 0.027_68).abs() < 1e-3, "{is:?}");
 }
 
 #[test]
@@ -66,10 +61,10 @@ fn resolves_goodsprings_night_image_space() {
 
     assert!((is.brightness - 1.0).abs() < 1e-4, "{is:?}");
     assert!((is.contrast_pivot - 0.24).abs() < 1e-4, "{is:?}");
-    assert!((is.tint[3] - 0.62745).abs() < 1e-4, "{is:?}");
-    assert!((is.tint[0] - 0.4806).abs() < 2e-3, "{is:?}");
-    assert!((is.tint[1] - 0.5017).abs() < 2e-3, "{is:?}");
-    assert!((is.tint[2] - 0.6066).abs() < 2e-3, "{is:?}");
+    assert!((is.tint.alpha - 0.62745).abs() < 1e-4, "{is:?}");
+    assert!((is.tint.red - 0.4806).abs() < 2e-3, "{is:?}");
+    assert!((is.tint.green - 0.5017).abs() < 2e-3, "{is:?}");
+    assert!((is.tint.blue - 0.6066).abs() < 2e-3, "{is:?}");
 }
 
 #[test]
@@ -78,12 +73,16 @@ fn resolves_goodsprings_night_stars() {
         return;
     };
     let stars = &look.stars_look;
-    let night = weather.stars.values[3].to_array();
+    let night = weather.stars.night;
 
     assert_eq!(stars.model.as_deref(), Some("Sky\\Stars.nif"));
     assert_eq!(stars.alpha, 1.0);
 
-    for (value, byte) in stars.tint.iter().zip(night) {
+    for (value, byte) in [
+        (stars.tint.red, night.red),
+        (stars.tint.green, night.green),
+        (stars.tint.blue, night.blue),
+    ] {
         assert!((value - f32::from(byte) / 255.0).abs() < 1e-6);
     }
 }
@@ -129,19 +128,17 @@ fn goodsprings_day_scales_sky_and_sunlight_by_image_space() {
     assert!((brightness - 0.88).abs() < 1e-4, "{brightness}");
     assert!((dimmer - 1.21).abs() < 1e-4, "{dimmer}");
 
-    for (scaled, raw) in look.sunlight().iter().zip(look.sky.sunlight) {
-        assert!(
-            (scaled - raw * dimmer).abs() < 1e-5,
-            "{scaled} != {raw} * {dimmer}"
-        );
-    }
+    let sunlight = look.sunlight();
+    let raw = look.sky.sunlight;
+    assert!((sunlight.red - raw.red * dimmer).abs() < 1e-5);
+    assert!((sunlight.green - raw.green * dimmer).abs() < 1e-5);
+    assert!((sunlight.blue - raw.blue * dimmer).abs() < 1e-5);
 
-    let dome = look.sky.dome_color([0.0, 0.0, 1.0, 1.0]);
+    let dome = look.sky.dome_color(Rgba::new(0.0, 0.0, 1.0, 1.0));
     let scaled = crate::color::scale_color(dome, brightness);
 
-    for channel in 0..3 {
-        assert!((scaled[channel] - dome[channel] * brightness).abs() < 1e-6);
-    }
-
-    assert!((scaled[3] - 1.0).abs() < 1e-6);
+    assert!((scaled.red - dome.red * brightness).abs() < 1e-6);
+    assert!((scaled.green - dome.green * brightness).abs() < 1e-6);
+    assert!((scaled.blue - dome.blue * brightness).abs() < 1e-6);
+    assert!((scaled.alpha - 1.0).abs() < 1e-6);
 }

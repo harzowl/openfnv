@@ -4,6 +4,7 @@ use super::{
     CELL_SIZE, GRID_SIDE, HEIGHT_SCALE, NORMAL_SCALE, Result, SAMPLE_COUNT, SAMPLE_SPACING, VCLR,
     VCLR_LENGTH, VHGT, VHGT_BASE, VHGT_LENGTH, VNML, VNML_LENGTH, check_size,
 };
+use openfnv_core::{ByteRgba, Direction, GameUnits};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::f32_value;
@@ -33,7 +34,10 @@ impl HeightGrid {
     /// `x` and `y` are world units from the cell's south-west corner, in
     /// `0..=CELL_SIZE`. Returns `None` outside the cell.
     #[must_use]
-    pub fn sample(&self, x: f32, y: f32) -> Option<f32> {
+    pub fn sample(&self, x: GameUnits, y: GameUnits) -> Option<f32> {
+        let x = x.value();
+        let y = y.value();
+
         if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
             return None;
         }
@@ -88,19 +92,19 @@ impl HeightGrid {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NormalGrid {
     /// Row-major samples, south row first.
-    samples: Vec<[f32; 3]>,
+    samples: Vec<Direction>,
 }
 
 impl NormalGrid {
     /// Returns the normal at a column and row, or `None` when out of range.
     #[must_use]
-    pub fn normal(&self, column: usize, row: usize) -> Option<[f32; 3]> {
+    pub fn normal(&self, column: usize, row: usize) -> Option<Direction> {
         sample(&self.samples, column, row)
     }
 
-    /// Row-major samples; every triple is unit length.
+    /// Row-major samples; every direction is unit length.
     #[must_use]
-    pub fn samples(&self) -> &[[f32; 3]] {
+    pub fn samples(&self) -> &[Direction] {
         &self.samples
     }
 
@@ -115,39 +119,39 @@ impl NormalGrid {
 }
 
 /// Decodes one signed-byte normal and normalises it.
-fn unit_normal(components: &[u8; 3]) -> [f32; 3] {
+fn unit_normal(components: &[u8; 3]) -> Direction {
     let axis = |byte: u8| f32::from(i8::from_ne_bytes([byte])) / NORMAL_SCALE;
-    let normal = [
+    let normal = Direction::new(
         axis(components[0]),
         axis(components[1]),
         axis(components[2]),
-    ];
-    let length = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+    );
+    let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
 
     if length <= f32::EPSILON {
-        return [0.0, 0.0, 1.0];
+        return Direction::new(0.0, 0.0, 1.0);
     }
 
-    [normal[0] / length, normal[1] / length, normal[2] / length]
+    Direction::new(normal.x / length, normal.y / length, normal.z / length)
 }
 
 /// The decoded vertex colours of one cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ColorGrid {
     /// Row-major opaque colours, south row first.
-    samples: Vec<[u8; 4]>,
+    samples: Vec<ByteRgba>,
 }
 
 impl ColorGrid {
     /// Returns the colour at a column and row, or `None` when out of range.
     #[must_use]
-    pub fn color(&self, column: usize, row: usize) -> Option<[u8; 4]> {
+    pub fn color(&self, column: usize, row: usize) -> Option<ByteRgba> {
         sample(&self.samples, column, row)
     }
 
     /// Row-major opaque RGBA samples.
     #[must_use]
-    pub fn samples(&self) -> &[[u8; 4]] {
+    pub fn samples(&self) -> &[ByteRgba] {
         &self.samples
     }
 
@@ -157,7 +161,7 @@ impl ColorGrid {
 
         Ok(Self {
             samples: triples(VCLR, data, VCLR_LENGTH, |channels| {
-                [channels[0], channels[1], channels[2], 0xff]
+                ByteRgba::new(channels[0], channels[1], channels[2], 0xff)
             })?,
         })
     }

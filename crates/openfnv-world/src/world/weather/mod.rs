@@ -2,6 +2,7 @@
 
 pub(crate) mod state;
 
+use openfnv_core::Position;
 use openfnv_data::{
     Climate, ClimateWeather, GameSetting, Global, ImageSpace, ImageSpaceModifier, RecordKind,
     Region, Weather,
@@ -161,11 +162,10 @@ impl World {
         &self,
         climate: FormHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        point: Position,
     ) -> Option<FormHandle> {
         let region = self
-            .region_at_handle(worldspace, x, y)
+            .region_at_handle(worldspace, point)
             .map(|(handle, _)| handle);
 
         self.weather_form_for_region(region, climate)
@@ -179,11 +179,10 @@ impl World {
         cell: crate::CellHandle,
         climate: FormHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        point: Position,
     ) -> Option<FormHandle> {
         let region = self
-            .cell_region_at_handle(cell, worldspace, x, y)
+            .cell_region_at_handle(cell, worldspace, point)
             .map(|(handle, _)| handle);
 
         self.weather_form_for_region(region, climate)
@@ -216,10 +215,9 @@ impl World {
         &self,
         climate: FormHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        point: Position,
     ) -> Option<&Weather> {
-        let handle = self.weather_form_at(climate, worldspace, x, y)?;
+        let handle = self.weather_form_at(climate, worldspace, point)?;
 
         self.weather_data(handle)
     }
@@ -232,10 +230,9 @@ impl World {
         cell: crate::CellHandle,
         climate: FormHandle,
         worldspace: FormHandle,
-        x: f32,
-        y: f32,
+        point: Position,
     ) -> Option<&Weather> {
-        let handle = self.weather_form_at_cell(cell, climate, worldspace, x, y)?;
+        let handle = self.weather_form_at_cell(cell, climate, worldspace, point)?;
 
         self.weather_data(handle)
     }

@@ -10,6 +10,7 @@ use bevy::{
     prelude::*,
 };
 use openfnv_assets::AssetSource;
+use openfnv_core::Rgba;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Scene;
 
@@ -100,7 +101,7 @@ struct AtmosphereDome {
     mesh: Handle<Mesh>,
 
     /// Source horizon, lower, upper and fade masks in vertex order.
-    masks: Vec<[f32; 4]>,
+    masks: Vec<Rgba>,
 }
 
 /// Spawns the retail atmosphere, clouds and sun under one camera-relative root.
@@ -189,7 +190,7 @@ fn spawn_atmosphere(
 
     for source in &scene.meshes {
         let vertices = sky_vertices(source, scale);
-        let masks: Vec<[f32; 4]> = vertices.iter().map(|vertex| vertex.color).collect();
+        let masks: Vec<Rgba> = vertices.iter().map(|vertex| vertex.color).collect();
         let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
             srgb_rgba(neutral.dome_color(color))
         }) else {
@@ -301,6 +302,7 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
             .masks
             .iter()
             .map(|mask| srgb_rgba(scale_color(look.sky.dome_color(*mask), brightness)))
+            .map(|color| [color.red, color.green, color.blue, color.alpha])
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     }
@@ -334,7 +336,7 @@ pub(crate) fn scene_radius(scene: &Scene) -> f32 {
         .meshes
         .iter()
         .flat_map(Vertex::from_mesh)
-        .map(|vertex| vertex.position[0].hypot(vertex.position[1]))
+        .map(|vertex| vertex.position.x.hypot(vertex.position.y))
         .fold(0.0, f32::max)
 }
 
@@ -343,7 +345,7 @@ pub(crate) fn sky_vertices(mesh: &openfnv_formats_nif::Mesh, scale: f32) -> Vec<
     Vertex::from_mesh(mesh)
         .into_iter()
         .map(|mut vertex| {
-            vertex.position = vertex.position.map(|channel| channel * scale);
+            vertex.position = vertex.position.scaled(scale);
 
             vertex
         })

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_core::FormId;
+use openfnv_core::{ByteRgba, FormId};
 use openfnv_world::World;
 
 use crate::material::world::WorldMaterial;
@@ -29,7 +29,7 @@ pub(crate) struct PreparedMesh {
     pub texture: Option<usize>,
 
     /// Solid fallback colour when a named texture does not resolve.
-    pub fallback_color: Option<[u8; 4]>,
+    pub fallback_color: Option<ByteRgba>,
 }
 
 /// One scene prepared off the main thread.

@@ -205,21 +205,21 @@ fn resolve_gravity(
     graph: &Graph,
     system_world: PrecipitationTransform,
     gravity: Option<RawGravity>,
-) -> [f32; 3] {
+) -> Acceleration {
     let Some(raw) = gravity else {
-        return [0.0; 3];
+        return Acceleration::ZERO;
     };
 
     if raw.force_type != 0 || raw.decay != 0.0 || raw.turbulence != 0.0 {
-        return [0.0; 3];
+        return Acceleration::ZERO;
     }
 
     let Some(object) = raw.object else {
-        return [0.0; 3];
+        return Acceleration::ZERO;
     };
 
     let Some(object_world) = graph.worlds.get(&object).copied() else {
-        return [0.0; 3];
+        return Acceleration::ZERO;
     };
 
     let rotation = if raw.world_aligned {
@@ -231,21 +231,21 @@ fn resolve_gravity(
         rotation,
         ..PrecipitationTransform::IDENTITY
     };
-    let direction = transform.apply_rotation(raw.axis);
+    let direction = transform.apply_direction(raw.axis);
     let length =
-        (direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2])
-            .sqrt();
+        (direction.x * direction.x + direction.y * direction.y + direction.z * direction.z).sqrt();
 
     if length == 0.0 || !length.is_finite() {
-        return [0.0; 3];
+        return Acceleration::ZERO;
     }
 
     let scale = raw.strength * GRAVITY_STRENGTH_SCALE / length;
-    [
-        direction[0] * scale,
-        direction[1] * scale,
-        direction[2] * scale,
-    ]
+
+    Acceleration::new(
+        direction.x * scale,
+        direction.y * scale,
+        direction.z * scale,
+    )
 }
 
 /// Keeps grow/fade times only for the particle generation this path emits.

@@ -2,7 +2,8 @@
 
 use std::f32::consts::{PI, TAU};
 
-use openfnv_data::{Rotation, Transform, Vector3};
+use openfnv_core::{GameTime, PlanarDirection, Position, Radians, Triangle};
+use openfnv_data::{Rotation, Transform};
 use openfnv_world::{CellHandle, World};
 
 use super::{Input, LOOK_LIMIT, Pose, Session};
@@ -26,14 +27,14 @@ impl Session {
     /// Adds one world-space convex hull as static collision.
     ///
     /// Returns whether Rapier accepted the hull.
-    pub fn add_static_hull(&mut self, vertices: &[[f32; 3]]) -> bool {
+    pub fn add_static_hull(&mut self, vertices: &[Position]) -> bool {
         self.physics.add_static_convex_hull(vertices).is_some()
     }
 
     /// Adds one world-space triangle mesh as static collision.
     ///
     /// Returns whether Rapier accepted the mesh.
-    pub fn add_static_trimesh(&mut self, vertices: &[[f32; 3]], triangles: &[[u32; 3]]) -> bool {
+    pub fn add_static_trimesh(&mut self, vertices: &[Position], triangles: &[Triangle]) -> bool {
         self.physics
             .add_static_trimesh(vertices, triangles)
             .is_some()
@@ -107,7 +108,7 @@ impl Session {
 
         Some(Pose {
             cell: self.cell_id,
-            transform: Transform::new(Vector3::from_array(position), self.rotation),
+            transform: Transform::new(position, self.rotation),
             eye_height: self.character.eye_height(),
             center_height: self.character.center_height(),
         })
@@ -121,13 +122,13 @@ impl Session {
 
     /// Hour used by the sky and weather; advanced by the session clock.
     #[must_use]
-    pub const fn game_hour(&self) -> f32 {
-        self.game_hour
+    pub const fn game_hour(&self) -> GameTime {
+        GameTime::from_hours(self.game_hour)
     }
 
     /// Sets the hour of day, wrapping values outside `0..24`.
-    pub fn set_game_hour(&mut self, hour: f32) {
-        self.game_hour = hour.rem_euclid(24.0);
+    pub fn set_game_hour(&mut self, hour: GameTime) {
+        self.game_hour = hour.wrapped().hours();
         self.update_weather();
     }
 
@@ -177,15 +178,13 @@ impl Session {
     }
 
     /// Maps the axes to a world-space horizontal direction.
-    pub(super) fn direction(&self, input: Input) -> [f32; 2] {
+    pub(super) fn direction(&self, input: Input) -> PlanarDirection {
         let (sine, cosine) = self.rotation.yaw.sin_cos();
-        let forward = [-sine, cosine];
-        let right = [cosine, sine];
 
-        [
-            forward[0] * input.forward + right[0] * input.right,
-            forward[1] * input.forward + right[1] * input.right,
-        ]
+        PlanarDirection::new(
+            -sine * input.forward + cosine * input.right,
+            cosine * input.forward + sine * input.right,
+        )
     }
 }
 
@@ -195,7 +194,11 @@ impl Session {
 /// turns counter-clockwise. The reference pitch points down; the player look
 /// pitch points up. Roll has no first-person look component.
 pub(super) fn player_rotation(rotation: Rotation) -> Rotation {
-    Rotation::new(-rotation.pitch, 0.0, -rotation.yaw)
+    Rotation::new(
+        Radians::new(-rotation.pitch),
+        Radians::new(0.0),
+        Radians::new(-rotation.yaw),
+    )
 }
 
 /// Wraps an angle to `[-pi, pi)`.

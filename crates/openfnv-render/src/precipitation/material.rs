@@ -3,6 +3,7 @@
 use core::marker::PhantomData;
 
 use bevy::render::render_resource::{ColorWrites, CompareFunction};
+use openfnv_core::Direction;
 use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationTransform};
 
 use super::geometry::PrecipitationGeometry;
@@ -129,8 +130,11 @@ impl PrecipitationMaterial {
         texture: Option<Handle<Image>>,
         snow: bool,
     ) -> Self {
-        let vec3 = |value: [f32; 3]| Vec4::new(value[0], value[1], value[2], 0.0);
-        let eye = geometry.placement.inverse().apply_point([0.0, 0.0, 0.0]);
+        let vec3 = |x: f32, y: f32, z: f32| Vec4::new(x, y, z, 0.0);
+        let eye = geometry
+            .placement
+            .inverse()
+            .apply_point(openfnv_core::Position::ZERO);
         let grow_fade = geometry
             .grow_fade
             .unwrap_or(openfnv_formats_nif::PrecipitationGrowFade {
@@ -138,8 +142,9 @@ impl PrecipitationMaterial {
                 fade_time: 0.0,
                 base_scale: 1.0,
             });
+        let gravity = geometry.gravity;
         let gravity_driven =
-            geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0;
+            (gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && geometry.life_span > 0.0;
         let ambient = if gravity_driven {
             STANDARD_PARTICLE_AMBIENT
         } else {
@@ -148,25 +153,41 @@ impl PrecipitationMaterial {
 
         Self {
             uniform: PrecipitationUniform {
-                velocity: vec3(geometry.velocity),
-                bounds_min: vec3(geometry.min_position),
-                bounds_max: vec3(geometry.max_position),
-                eye: Vec4::new(eye[0], eye[1], eye[2], 1.0),
+                velocity: vec3(
+                    geometry.velocity.x,
+                    geometry.velocity.y,
+                    geometry.velocity.z,
+                ),
+                bounds_min: vec3(
+                    geometry.min_position.x,
+                    geometry.min_position.y,
+                    geometry.min_position.z,
+                ),
+                bounds_max: vec3(
+                    geometry.max_position.x,
+                    geometry.max_position.y,
+                    geometry.max_position.z,
+                ),
+                eye: Vec4::new(eye.x, eye.y, eye.z, 1.0),
                 params: Vec4::new(0.0, geometry.life_span, geometry.rotation_speed, 0.0),
                 cam_up: Vec4::new(0.0, 0.0, 1.0, 0.0),
                 cam_right: Vec4::new(1.0, 0.0, 0.0, 0.0),
                 ambient: Vec4::from_array(ambient),
                 counts: Vec4::new(f32::from(geometry.particle_count), 0.0, 0.0, 0.0),
-                gravity: vec3(geometry.gravity),
+                gravity: vec3(geometry.gravity.x, geometry.gravity.y, geometry.gravity.z),
                 spawn_origin: Vec4::new(
-                    geometry.spawn_origin[0],
-                    geometry.spawn_origin[1],
-                    geometry.spawn_origin[2],
+                    geometry.spawn_origin.x,
+                    geometry.spawn_origin.y,
+                    geometry.spawn_origin.z,
                     if geometry.spawn_box { 1.0 } else { 0.0 },
                 ),
-                spawn_x: vec3(geometry.spawn_x),
-                spawn_y: vec3(geometry.spawn_y),
-                spawn_extent: vec3(geometry.spawn_extent),
+                spawn_x: vec3(geometry.spawn_x.x, geometry.spawn_x.y, geometry.spawn_x.z),
+                spawn_y: vec3(geometry.spawn_y.x, geometry.spawn_y.y, geometry.spawn_y.z),
+                spawn_extent: vec3(
+                    geometry.spawn_extent.x,
+                    geometry.spawn_extent.y,
+                    geometry.spawn_extent.z,
+                ),
                 grow_fade: Vec4::new(
                     grow_fade.grow_time,
                     grow_fade.fade_time,
@@ -184,9 +205,11 @@ impl PrecipitationMaterial {
 
     /// Updates the system placement and the local eye uniform after a root move.
     pub(crate) fn set_placement(&mut self, placement: PrecipitationTransform) {
-        let eye = placement.inverse().apply_point([0.0, 0.0, 0.0]);
+        let eye = placement
+            .inverse()
+            .apply_point(openfnv_core::Position::ZERO);
         self.placement = placement;
-        self.uniform.eye = Vec4::new(eye[0], eye[1], eye[2], 1.0);
+        self.uniform.eye = Vec4::new(eye.x, eye.y, eye.z, 1.0);
     }
 
     /// Sets the accumulated animation time in seconds.
@@ -208,12 +231,12 @@ impl PrecipitationMaterial {
     }
 
     /// Sets the camera right and up vectors from game axes into system space.
-    pub(crate) fn set_camera_basis(&mut self, right: [f32; 3], up: [f32; 3]) {
+    pub(crate) fn set_camera_basis(&mut self, right: Direction, up: Direction) {
         let inverse = self.placement.inverse();
-        let right = inverse.apply_rotation(right);
-        let up = inverse.apply_rotation(up);
-        self.uniform.cam_right = Vec4::new(right[0], right[1], right[2], 0.0);
-        self.uniform.cam_up = Vec4::new(up[0], up[1], up[2], 0.0);
+        let right = inverse.apply_direction(right);
+        let up = inverse.apply_direction(up);
+        self.uniform.cam_right = Vec4::new(right.x, right.y, right.z, 0.0);
+        self.uniform.cam_up = Vec4::new(up.x, up.y, up.z, 0.0);
     }
 
     /// Returns the uniform block for material tests.

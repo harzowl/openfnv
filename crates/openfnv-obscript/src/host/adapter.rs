@@ -1,12 +1,12 @@
 //! World-backed script host adapter and reference operations.
 
-use openfnv_core::FormId;
-use openfnv_data::{Rotation, Transform, Vector3};
+use openfnv_core::{Degrees, FormId, GameUnits, Offset, Radians, Seconds};
+use openfnv_data::{Position, Rotation, Transform};
 use openfnv_world::World;
 
 use super::super::error::ScriptError;
 use super::super::state::{QueuedMove, SharedState, WeatherAction};
-use super::{PLAYER_REFERENCE, ScriptHost, ScriptView};
+use super::{PLAYER_REFERENCE, ScriptAngles, ScriptHost, ScriptView};
 
 /// Degrees per radian used by `GetAngle` and `SetAngle`.
 const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
@@ -51,10 +51,7 @@ impl HostAdapter<'_> {
     /// Returns the effective transform of a reference, including overrides.
     fn effective_transform(&self, form: FormId) -> Option<Transform> {
         if form == PLAYER_REFERENCE {
-            return Some(Transform::new(
-                Vector3::from_array(self.view.feet),
-                self.view.rotation,
-            ));
+            return Some(Transform::new(self.view.feet, self.view.rotation));
         }
 
         let (reference, _) = self.reference_of(form)?;
@@ -97,18 +94,18 @@ pub(crate) fn perform_move(
     shared: &mut SharedState,
     form: FormId,
     target: FormId,
-    offset: [f32; 3],
+    offset: Offset,
 ) -> Result<(), ScriptError> {
     let target_transform =
         effective_transform(world, view, shared, target).ok_or(ScriptError::MissingReference)?;
     let current =
         effective_transform(world, view, shared, form).ok_or(ScriptError::MissingReference)?;
-    let position = Vector3::new(
-        target_transform.position.x + offset[0],
-        target_transform.position.y + offset[1],
-        target_transform.position.z + offset[2],
+    let position = target_transform.position.offset_by(offset);
+    let rotation = Rotation::new(
+        Radians::new(0.0),
+        Radians::new(current.rotation.roll),
+        Radians::new(target_transform.rotation.yaw),
     );
-    let rotation = Rotation::new(0.0, current.rotation.roll, target_transform.rotation.yaw);
     shared.references.entry(form).or_default().transform = Some(Transform::new(position, rotation));
 
     Ok(())
@@ -122,10 +119,7 @@ pub(crate) fn effective_transform(
     form: FormId,
 ) -> Option<Transform> {
     if form == PLAYER_REFERENCE {
-        return Some(Transform::new(
-            Vector3::from_array(view.feet),
-            view.rotation,
-        ));
+        return Some(Transform::new(view.feet, view.rotation));
     }
 
     if let Some(transform) = shared
@@ -250,23 +244,23 @@ impl ScriptHost for HostAdapter<'_> {
         Ok(())
     }
 
-    fn reference_position(&self, form: FormId) -> Result<[f32; 3], ScriptError> {
+    fn reference_position(&self, form: FormId) -> Result<Position, ScriptError> {
         self.effective_transform(form)
-            .map(|transform| transform.position.to_array())
+            .map(|transform| transform.position)
             .ok_or(ScriptError::MissingReference)
     }
 
-    fn reference_angles(&self, form: FormId) -> Result<[f64; 3], ScriptError> {
+    fn reference_angles(&self, form: FormId) -> Result<ScriptAngles, ScriptError> {
         let transform = self
             .effective_transform(form)
             .ok_or(ScriptError::MissingReference)?;
         let rotation = transform.rotation;
 
-        Ok([
-            f64::from(rotation.pitch) * DEGREES_PER_RADIAN,
-            f64::from(rotation.roll) * DEGREES_PER_RADIAN,
-            f64::from(rotation.yaw) * DEGREES_PER_RADIAN,
-        ])
+        Ok(ScriptAngles {
+            x: f64::from(rotation.pitch) * DEGREES_PER_RADIAN,
+            y: f64::from(rotation.roll) * DEGREES_PER_RADIAN,
+            z: f64::from(rotation.yaw) * DEGREES_PER_RADIAN,
+        })
     }
 
     fn reference_scale(&self, form: FormId) -> Result<f32, ScriptError> {
@@ -277,8 +271,10 @@ impl ScriptHost for HostAdapter<'_> {
         &mut self,
         form: FormId,
         axis: u8,
-        value: f32,
+        value: GameUnits,
     ) -> Result<(), ScriptError> {
+        let value = value.value();
+
         update_transform(self, form, |transform| match axis {
             b'X' => transform.position.x = value,
             b'Y' => transform.position.y = value,
@@ -291,9 +287,9 @@ impl ScriptHost for HostAdapter<'_> {
         &mut self,
         form: FormId,
         axis: u8,
-        value: f32,
+        value: Degrees,
     ) -> Result<(), ScriptError> {
-        let radians = (f64::from(value) / DEGREES_PER_RADIAN) as f32;
+        let radians = (f64::from(value.value()) / DEGREES_PER_RADIAN) as f32;
 
         update_transform(self, form, |transform| match axis {
             b'X' => transform.rotation.pitch = radians,
@@ -369,7 +365,7 @@ impl ScriptHost for HostAdapter<'_> {
         &mut self,
         form: FormId,
         target: FormId,
-        offset: [f32; 3],
+        offset: Offset,
     ) -> Result<(), ScriptError> {
         if form == PLAYER_REFERENCE {
             return Ok(());
@@ -394,7 +390,8 @@ impl ScriptHost for HostAdapter<'_> {
         self.processor_count > 1
     }
 
-    fn set_quest_delay(&mut self, form: FormId, delay: f32) -> Result<(), ScriptError> {
+    fn set_quest_delay(&mut self, form: FormId, delay: Seconds) -> Result<(), ScriptError> {
+        let delay = delay.value();
         let exists = self
             .world
             .form(form)

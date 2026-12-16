@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
+use openfnv_core::{Direction, Offset, Position};
 use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::ActiveActivator;
 
@@ -28,7 +29,7 @@ pub(crate) struct ScriptedFrame<'a> {
     pub(crate) activators: &'a [ActiveActivator],
 
     /// Camera eye in game axes.
-    pub(crate) eye: [f32; 3],
+    pub(crate) eye: Position,
 
     /// Shared process random stream.
     pub(crate) random: &'a Random,
@@ -136,9 +137,9 @@ impl ScriptedPrecipitation {
         assets: &mut PrecipitationAssets<'_, '_>,
         seconds: f32,
         frame_seconds: f32,
-        camera_right: [f32; 3],
-        camera_up: [f32; 3],
-        camera_forward: [f32; 3],
+        camera_right: Direction,
+        camera_up: Direction,
+        camera_forward: Direction,
     ) {
         for entry in &mut self.entries {
             update_root_simulations(
@@ -184,16 +185,12 @@ impl ScriptedPrecipitation {
 }
 
 /// Builds the model-root placement from an activator world pose and camera eye.
-fn activator_placement(activator: &ActiveActivator, eye: [f32; 3]) -> PrecipitationTransform {
+fn activator_placement(activator: &ActiveActivator, eye: Position) -> PrecipitationTransform {
     let position = activator.transform.position;
 
     PrecipitationTransform {
         rotation: crate::transform::pose_rotation(activator.transform.rotation),
-        translation: [
-            position.x - eye[0],
-            position.y - eye[1],
-            position.z - eye[2],
-        ],
+        translation: Offset::new(position.x - eye.x, position.y - eye.y, position.z - eye.z),
         scale: activator.scale,
     }
 }

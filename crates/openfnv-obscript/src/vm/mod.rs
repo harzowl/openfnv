@@ -9,10 +9,7 @@ pub(crate) mod reference;
 
 use openfnv_data::Script;
 
-use self::bytecode::{
-    Cursor, FIRST_FUNCTION, FLOW_BEGIN, FLOW_ELSE, FLOW_ELSE_IF, FLOW_END, FLOW_END_IF, FLOW_IF,
-    FLOW_RETURN, FLOW_SCRIPT_NAME, FLOW_SET, Line, line_at,
-};
+use self::bytecode::{Cursor, FIRST_FUNCTION, FlowOpcode, Line, line_at};
 use self::locals::Locals;
 use crate::ScriptHost;
 use crate::error::ScriptError;
@@ -57,11 +54,11 @@ pub(crate) fn run_script(
             continue;
         }
 
-        if line.code == FLOW_RETURN {
+        if line.code == FlowOpcode::Return.index() {
             break;
         }
 
-        if line.code == FLOW_BEGIN {
+        if line.code == FlowOpcode::Begin.index() {
             offset = begin_offset(line, offset, script.bytecode.len())?;
             continue;
         }
@@ -100,15 +97,17 @@ fn execute_line(
     host: &mut dyn ScriptHost,
     state: &mut RunnerState,
 ) -> Result<(), ScriptError> {
-    match line.code {
-        FLOW_END | FLOW_SCRIPT_NAME => Ok(()),
-        FLOW_SET => execute_set(line.data, script, locals, host),
-        FLOW_IF => execute_conditional(true, line.data, script, locals, host, state),
-        FLOW_ELSE_IF => execute_conditional(false, line.data, script, locals, host, state),
-        FLOW_ELSE => execute_else(line.data, state),
-        FLOW_END_IF => execute_end_if(state),
-        code if code >= FIRST_FUNCTION => execute_call(line, script, locals, host),
-        code => Err(ScriptError::UnsupportedCommand { code }),
+    match FlowOpcode::from_index(line.code) {
+        Some(FlowOpcode::End | FlowOpcode::ScriptName) => Ok(()),
+        Some(FlowOpcode::Set) => execute_set(line.data, script, locals, host),
+        Some(FlowOpcode::If) => execute_conditional(true, line.data, script, locals, host, state),
+        Some(FlowOpcode::ElseIf) => {
+            execute_conditional(false, line.data, script, locals, host, state)
+        }
+        Some(FlowOpcode::Else) => execute_else(line.data, state),
+        Some(FlowOpcode::EndIf) => execute_end_if(state),
+        _ if line.code >= FIRST_FUNCTION => execute_call(line, script, locals, host),
+        _ => Err(ScriptError::UnsupportedCommand { code: line.code }),
     }
 }
 

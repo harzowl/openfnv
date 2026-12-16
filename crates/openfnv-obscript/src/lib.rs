@@ -14,7 +14,7 @@ mod state;
 mod vm;
 
 pub use error::ScriptError;
-pub use host::{ActiveActivator, ScriptHost, ScriptView};
+pub use host::{ActiveActivator, ScriptAngles, ScriptHost, ScriptView};
 pub use runtime::ScriptRuntime;
 pub use state::WeatherAction;
 

@@ -4,24 +4,21 @@ use openfnv_core::FormId;
 use openfnv_data::{Cell as CellData, CellGrid, Named, RecordKind, Worldspace};
 use openfnv_world::World;
 
-use super::flat_landscape;
-use crate::{Input, Session};
+use super::{flat_landscape, settle};
+use crate::Session;
 
 pub(super) fn water_world(flags: u8, height: Option<f32>, default: Option<f32>) -> (World, FormId) {
     let id = FormId::from_raw(0x900);
-    let mut world = World::new();
+    let mut world = World::default();
+    let worldspace_form = FormId::from_raw(0x800);
     let space = world
-        .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
+        .add_form(worldspace_form, RecordKind::Worldspace, 0)
         .expect("worldspace form");
-    world
-        .set_worldspace(
-            space,
-            Worldspace {
-                default_water_height: default.unwrap_or(0.0),
-                ..Worldspace::default()
-            },
-        )
-        .expect("worldspace");
+    let worldspace = Worldspace {
+        default_water_height: default.unwrap_or(0.0),
+        ..Worldspace::default()
+    };
+    world.set_worldspace(space, worldspace).expect("worldspace");
 
     let form = world.add_form(id, RecordKind::Cell, 0).expect("cell form");
     let cell = world
@@ -44,12 +41,6 @@ pub(super) fn water_world(flags: u8, height: Option<f32>, default: Option<f32>) 
         .expect("landscape");
 
     (world, id)
-}
-
-fn settle(session: &mut Session) {
-    for _ in 0..180 {
-        session.step(Input::default(), 1.0 / 60.0);
-    }
 }
 
 #[test]

@@ -12,10 +12,10 @@ mod weather;
 
 use std::f32::consts::{PI, TAU};
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameTime, Radians, Seconds};
 use openfnv_data::{
-    Cell as CellData, CellGrid, CellLighting, GameSetting, Landscape, RecordKind, Rotation,
-    Transform, Vector3, WeatherColor, Worldspace,
+    ByteRgba, Cell as CellData, CellGrid, CellLighting, GameSetting, Landscape, Position,
+    RecordKind, Rotation, Transform, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
@@ -98,8 +98,15 @@ fn streaming_world() -> (World, FormId, FormId) {
 
 fn settle(session: &mut Session) {
     for _ in 0..180 {
-        session.step(Input::default(), 1.0 / 60.0);
+        session.step(Input::default(), Seconds::new(1.0 / 60.0));
     }
+}
+
+fn session_at_hour(hour: f32) -> Session {
+    let (world, id) = world();
+    let mut session = Session::new(world, id, 2).expect("session");
+    session.set_game_hour(GameTime::from_hours(hour));
+    session
 }
 
 fn session_with_directory() -> (Session, tempfile::TempDir) {
@@ -124,13 +131,13 @@ fn jump_step(session: &mut Session, dt: f32) {
             jump: true,
             ..Input::default()
         },
-        dt,
+        Seconds::new(dt),
     );
 }
 
 fn peak_over(session: &mut Session, mut peak: f32, frames: usize) -> f32 {
     for _ in 0..frames {
-        session.step(Input::default(), 1.0 / 60.0);
+        session.step(Input::default(), Seconds::new(1.0 / 60.0));
         peak = peak.max(session.pose().expect("pose").transform.position.z);
     }
 
@@ -144,7 +151,7 @@ fn walk(session: &mut Session, frames: usize) {
                 forward: 1.0,
                 ..Input::default()
             },
-            1.0 / 60.0,
+            Seconds::new(1.0 / 60.0),
         );
     }
 }
@@ -158,10 +165,10 @@ fn wrap_angle(angle: f32) -> f32 {
 fn look(session: &mut Session, pitch: f32, yaw: f32) {
     session.step(
         Input {
-            look: Rotation::new(pitch, 0.0, yaw),
+            look: Rotation::new(Radians::new(pitch), Radians::new(0.0), Radians::new(yaw)),
             ..Input::default()
         },
-        0.0,
+        Seconds::new(0.0),
     );
 }
 
@@ -178,37 +185,31 @@ fn starts_at_ten_and_advances_time() {
     let (world, id) = world();
     let mut session = Session::new(world, id, 2).expect("session");
 
-    assert!((session.game_hour() - DEFAULT_GAME_HOUR).abs() < 1e-6);
+    assert!((session.game_hour().hours() - DEFAULT_GAME_HOUR).abs() < 1e-6);
 
-    session.step(Input::default(), 1.0);
+    session.step(Input::default(), Seconds::new(1.0));
 
-    assert!((session.game_hour() - (DEFAULT_GAME_HOUR + 30.0 / 3600.0)).abs() < 1e-4);
+    assert!((session.game_hour().hours() - (DEFAULT_GAME_HOUR + 30.0 / 3600.0)).abs() < 1e-4);
 }
 
 #[test]
 fn sets_the_game_hour_with_day_wrap() {
-    let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = session_at_hour(18.5);
 
-    session.set_game_hour(18.5);
+    assert!((session.game_hour().hours() - 18.5).abs() < 1e-6);
 
-    assert!((session.game_hour() - 18.5).abs() < 1e-6);
+    session.set_game_hour(GameTime::from_hours(26.0));
 
-    session.set_game_hour(26.0);
-
-    assert!((session.game_hour() - 2.0).abs() < 1e-6);
+    assert!((session.game_hour().hours() - 2.0).abs() < 1e-6);
 }
 
 #[test]
 fn advances_days_when_the_clock_wraps() {
-    let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
-
-    session.set_game_hour(23.99);
-    session.step(Input::default(), 2.0);
+    let mut session = session_at_hour(23.99);
+    session.step(Input::default(), Seconds::new(2.0));
 
     assert_eq!(session.days_passed(), 1);
-    assert!(session.game_hour() < 0.5);
+    assert!(session.game_hour().hours() < 0.5);
 }
 
 #[test]
@@ -237,7 +238,7 @@ fn buffers_a_jump_until_a_fixed_step() {
 
     // A frame without a fixed step latches the press for the next step.
     jump_step(&mut session, 0.0);
-    session.step(Input::default(), 1.0 / 60.0);
+    session.step(Input::default(), Seconds::new(1.0 / 60.0));
 
     let peak = peak_over(&mut session, ground, 10);
 
@@ -294,16 +295,17 @@ fn look_wraps_yaw() {
 fn static_hulls_block_the_character() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");
-    let [x, y, z] = start.transform.position.to_array();
+    let position = start.transform.position;
+    let (x, y, z) = (position.x, position.y, position.z);
     let hull = [
-        [x - 200.0, y + 80.0, z - 50.0],
-        [x + 200.0, y + 80.0, z - 50.0],
-        [x + 200.0, y + 80.0, z + 100.0],
-        [x - 200.0, y + 80.0, z + 100.0],
-        [x - 200.0, y + 120.0, z - 50.0],
-        [x + 200.0, y + 120.0, z - 50.0],
-        [x + 200.0, y + 120.0, z + 100.0],
-        [x - 200.0, y + 120.0, z + 100.0],
+        openfnv_core::Position::new(x - 200.0, y + 80.0, z - 50.0),
+        openfnv_core::Position::new(x + 200.0, y + 80.0, z - 50.0),
+        openfnv_core::Position::new(x + 200.0, y + 80.0, z + 100.0),
+        openfnv_core::Position::new(x - 200.0, y + 80.0, z + 100.0),
+        openfnv_core::Position::new(x - 200.0, y + 120.0, z - 50.0),
+        openfnv_core::Position::new(x + 200.0, y + 120.0, z - 50.0),
+        openfnv_core::Position::new(x + 200.0, y + 120.0, z + 100.0),
+        openfnv_core::Position::new(x - 200.0, y + 120.0, z + 100.0),
     ];
 
     assert!(session.add_static_hull(&hull));
@@ -410,12 +412,12 @@ fn follows_the_cell_under_the_player() {
         &path,
         openfnv_save::State {
             cell: start,
-            transform: Transform::new(Vector3::new(-69_000.0, 0.0, 64.0), Rotation::ZERO),
+            transform: Transform::new(Position::new(-69_000.0, 0.0, 64.0), Rotation::ZERO),
         },
     )
     .expect("write state");
     session.load(&path).expect("load");
-    session.step(Input::default(), 0.0);
+    session.step(Input::default(), Seconds::new(0.0));
 
     assert_eq!(session.pose().expect("pose").cell, next);
 }
@@ -448,7 +450,7 @@ fn camera_projection_follows_the_retail_settings_and_scene_far_distance() {
     assert_eq!(interior.camera_fov_degrees(), 75.0);
 
     let mut world = World::new();
-    let color = WeatherColor {
+    let color = ByteRgba {
         red: 0,
         green: 0,
         blue: 0,

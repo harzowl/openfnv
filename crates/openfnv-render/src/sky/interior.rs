@@ -1,5 +1,6 @@
 //! Interior cell lighting and distance fog from `XCLL`.
 
+use openfnv_core::Rgb;
 use openfnv_data::CellLighting;
 
 use crate::sky::{Sky, color};
@@ -14,7 +15,7 @@ const NEAR_FOG_FACTOR: f32 = 0.17;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct InteriorFog {
     /// Fog colour as normalized retail channel values.
-    pub(crate) color: [f32; 3],
+    pub(crate) color: Rgb,
 
     /// Distance where fog begins, in world units.
     pub(crate) near: f32,
@@ -68,7 +69,7 @@ impl InteriorFog {
         let far = DEFAULT_FOG_DISTANCE;
 
         Self {
-            color: [0.0; 3],
+            color: Rgb::new(0.0, 0.0, 0.0),
             near: far * NEAR_FOG_FACTOR,
             far,
             power: 1.0,
@@ -85,14 +86,16 @@ impl Sky {
     pub fn interior(lighting: Option<CellLighting>) -> Self {
         let fog = InteriorFog::from_lighting(lighting);
         let Some(lighting) = lighting else {
+            let black = Rgb::new(0.0, 0.0, 0.0);
+
             return Self {
-                upper: [0.0; 3],
-                horizon: [0.0; 3],
-                lower: [0.0; 3],
+                upper: black,
+                horizon: black,
+                lower: black,
                 fog: fog.color,
-                ambient: [0.25; 3],
-                sunlight: [0.75; 3],
-                stars: [0.0; 3],
+                ambient: Rgb::new(0.25, 0.25, 0.25),
+                sunlight: Rgb::new(0.75, 0.75, 0.75),
+                stars: black,
             };
         };
 
@@ -103,7 +106,7 @@ impl Sky {
             fog: fog.color,
             ambient: color(lighting.ambient),
             sunlight: color(lighting.directional),
-            stars: [0.0; 3],
+            stars: Rgb::new(0.0, 0.0, 0.0),
         }
     }
 }
@@ -111,22 +114,22 @@ impl Sky {
 /// Returns the Prospector Saloon's `XCLL` values for renderer tests.
 #[cfg(test)]
 pub(crate) fn saloon_lighting() -> CellLighting {
-    use openfnv_data::WeatherColor;
+    use openfnv_data::ByteRgba;
 
     CellLighting {
-        ambient: WeatherColor {
+        ambient: ByteRgba {
             red: 30,
             green: 41,
             blue: 77,
             alpha: 0,
         },
-        directional: WeatherColor {
+        directional: ByteRgba {
             red: 26,
             green: 32,
             blue: 49,
             alpha: 0,
         },
-        fog: WeatherColor {
+        fog: ByteRgba {
             red: 55,
             green: 55,
             blue: 94,

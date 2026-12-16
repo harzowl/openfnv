@@ -4,13 +4,13 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
 use openfnv_assets::AssetSource;
-use openfnv_core::FormId;
+use openfnv_core::{Acceleration, FormId, GameUnits};
 use openfnv_physics::PhysicsWorld;
 use openfnv_render::{ColliderCache, ColliderShape, static_colliders_around_cached};
 use openfnv_world::World;
 
 /// Downward acceleration in game units per second squared.
-const GRAVITY: [f32; 3] = [0.0, 0.0, -800.0];
+const GRAVITY: Acceleration = Acceleration::new(0.0, 0.0, -800.0);
 
 /// One prepared physics world.
 pub(crate) struct PreparedCollision {
@@ -196,14 +196,20 @@ fn build_physics(
                 let _ = physics.add_owned_static_trimesh(collider.owner, &vertices, &indices);
             }
             ColliderShape::Sphere { center, radius } => {
-                let _ = physics.add_owned_static_sphere(collider.owner, center, radius);
+                let _ =
+                    physics.add_owned_static_sphere(collider.owner, center, GameUnits::new(radius));
             }
             ColliderShape::Capsule {
                 first,
                 second,
                 radius,
             } => {
-                let _ = physics.add_owned_static_capsule(collider.owner, first, second, radius);
+                let _ = physics.add_owned_static_capsule(
+                    collider.owner,
+                    first,
+                    second,
+                    GameUnits::new(radius),
+                );
             }
         }
     }

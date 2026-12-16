@@ -1,5 +1,6 @@
 //! Region lookup by world position.
 
+use openfnv_core::Position;
 use openfnv_data::{ClimateWeather, RecordKind, Region, RegionPoint, RegionShape};
 
 use crate::{CellHandle, FormHandle, World};
@@ -52,7 +53,7 @@ fn selected_cell_region(world: &mut World, space: FormHandle, regions: Vec<u32>)
     let cell = cell_with_regions(world, space, regions);
 
     world
-        .cell_region_at(cell, space, 5.0, 5.0)
+        .cell_region_at(cell, space, Position::new(5.0, 5.0, 0.0))
         .and_then(|region| region.editor_id.clone())
 }
 
@@ -73,10 +74,16 @@ fn finds_the_highest_weight_region_containing_a_point() {
         )
         .expect("region");
 
-    let region = world.region_at(space, 5.0, 5.0).expect("inside region");
+    let region = world
+        .region_at(space, Position::new(5.0, 5.0, 0.0))
+        .expect("inside region");
 
     assert_eq!(region.editor_id.as_deref(), Some("TestRegion"));
-    assert!(world.region_at(space, 20.0, 5.0).is_none());
+    assert!(
+        world
+            .region_at(space, Position::new(20.0, 5.0, 0.0))
+            .is_none()
+    );
 }
 
 #[test]
@@ -138,10 +145,10 @@ fn region_selection_does_not_use_regions_outside_the_cell_list() {
 
     let cell = cell_with_regions(&mut world, space, vec![0x810]);
     let in_cell = world
-        .cell_region_at(cell, space, 5.0, 5.0)
+        .cell_region_at(cell, space, Position::new(5.0, 5.0, 0.0))
         .and_then(|region| region.editor_id.as_deref());
     let geometric = world
-        .region_at(space, 5.0, 5.0)
+        .region_at(space, Position::new(5.0, 5.0, 0.0))
         .and_then(|region| region.editor_id.as_deref());
 
     assert_eq!(in_cell, Some("Region820"));

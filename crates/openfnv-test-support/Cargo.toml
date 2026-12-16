@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 flate2.workspace = true
 tempfile.workspace = true
 

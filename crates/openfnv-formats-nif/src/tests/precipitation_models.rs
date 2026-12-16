@@ -1,5 +1,7 @@
 //! High-level synthetic precipitation models for parser tests.
 
+use openfnv_core::{Direction, Extents, Offset, RotationMatrix};
+
 use super::precipitation_fixture::{
     IDENTITY_ROTATION, RateSpec, TestModel, add_box_emitter, add_controller, add_cylinder_emitter,
     add_mesh_emitter, add_mesh_update, add_node, add_rotation, add_shape, add_sphere_emitter,
@@ -14,10 +16,10 @@ pub(super) struct BillboardWrap {
     pub(super) mode: u16,
 
     /// Billboard node translation.
-    pub(super) translation: [f32; 3],
+    pub(super) translation: Offset,
 
     /// Billboard node rotation.
-    pub(super) rotation: [[f32; 3]; 3],
+    pub(super) rotation: RotationMatrix,
 }
 
 /// Options for a synthetic box precipitation model.
@@ -26,10 +28,10 @@ pub(super) struct BoxOptions<'a> {
     pub(super) texture: &'a str,
 
     /// Emitter node translation.
-    pub(super) emitter_translation: [f32; 3],
+    pub(super) emitter_translation: Offset,
 
     /// Box width, height and depth.
-    pub(super) dimensions: [f32; 3],
+    pub(super) dimensions: Extents,
 
     /// Particle lifetime.
     pub(super) life_span: f32,
@@ -57,7 +59,7 @@ pub(super) struct BoxOptions<'a> {
 #[derive(Clone, Copy)]
 pub(super) struct GravitySpec {
     /// Gravity axis in the gravity object's frame.
-    pub(super) axis: [f32; 3],
+    pub(super) axis: Direction,
 
     /// Raw strength before the engine's scale.
     pub(super) strength: f32,
@@ -126,7 +128,7 @@ fn add_box_effects(
     let mut gravity_node = None;
 
     if let Some(gravity) = options.gravity {
-        let node = add_box_node(model, [0.0; 3]);
+        let node = add_box_node(model, Offset::ZERO);
         gravity_node = Some(node);
 
         let gravity_name = model.string("NiPSysGravityModifier:0");
@@ -160,14 +162,14 @@ fn add_gravity(
     model: &mut TestModel,
     name: u32,
     object: u32,
-    axis: [f32; 3],
+    axis: Direction,
     strength: f32,
 ) -> u32 {
     let mut body = Vec::new();
     modifier_prefix(&mut body, name);
     push_u32(&mut body, object);
 
-    for value in [axis[0], axis[1], axis[2], 0.0, strength] {
+    for value in [axis.x, axis.y, axis.z, 0.0, strength] {
         push_f32(&mut body, value);
     }
 
@@ -197,7 +199,7 @@ fn add_grow_fade(
 }
 
 /// Adds a leaf emitter node used by box fixtures.
-fn add_box_node(model: &mut TestModel, translation: [f32; 3]) -> u32 {
+fn add_box_node(model: &mut TestModel, translation: Offset) -> u32 {
     let prefix = av_prefix(u32::MAX, &[], translation, IDENTITY_ROTATION, 1.0);
 
     add_node(model, "NiNode", prefix, &[], None)
@@ -248,7 +250,7 @@ pub(super) fn radial_model(shape: RadialShape) -> Vec<u8> {
     let mut model = TestModel::new();
     let name = model.string("NiPSysSphereEmitter:0");
     let texture = add_texture(&mut model, "textures\\precip\\rain.dds");
-    let prefix = av_prefix(u32::MAX, &[], [0.0; 3], IDENTITY_ROTATION, 1.0);
+    let prefix = av_prefix(u32::MAX, &[], Offset::ZERO, IDENTITY_ROTATION, 1.0);
     let object = add_node(&mut model, "NiNode", prefix, &[], None);
     let rate = RateSpec::Constant { value: 10.0 };
     let controller = add_controller(&mut model, name, rate);

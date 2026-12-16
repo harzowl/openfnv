@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
+use openfnv_core::{Extents, Position};
 use tempfile::{TempDir, tempdir};
 
 pub mod script;
@@ -28,13 +29,13 @@ pub fn zlib_compress(data: &[u8]) -> Vec<u8> {
 
 /// Builds the eight corners of an axis-aligned box in game coordinates.
 #[must_use]
-pub fn box_hull(center: [f32; 3], half: [f32; 3]) -> Vec<[f32; 3]> {
+pub fn box_hull(center: Position, half: Extents) -> Vec<Position> {
     let mut vertices = Vec::with_capacity(8);
 
-    for x in [-half[0], half[0]] {
-        for y in [-half[1], half[1]] {
-            for z in [-half[2], half[2]] {
-                vertices.push([center[0] + x, center[1] + y, center[2] + z]);
+    for x in [-half.x, half.x] {
+        for y in [-half.y, half.y] {
+            for z in [-half.z, half.z] {
+                vertices.push(Position::new(center.x + x, center.y + y, center.z + z));
             }
         }
     }
@@ -63,10 +64,10 @@ pub fn assert_close(actual: f32, expected: f32, tolerance: f32) {
 
 /// Asserts corresponding components of two vectors are equal within
 /// `tolerance`.
-pub fn assert_close_vec(actual: [f32; 3], expected: [f32; 3], tolerance: f32) {
-    for (actual, expected) in actual.into_iter().zip(expected) {
-        assert_close(actual, expected, tolerance);
-    }
+pub fn assert_close_vec(actual: Position, expected: Position, tolerance: f32) {
+    assert_close(actual.x, expected.x, tolerance);
+    assert_close(actual.y, expected.y, tolerance);
+    assert_close(actual.z, expected.z, tolerance);
 }
 
 /// Writes `bytes` to a fresh temporary directory and returns both.

@@ -1,9 +1,7 @@
 //! Affine transforms stored with precipitation model nodes.
 
 use crate::object::Object;
-
-/// Identity 3 by 3 rotation in NIF row order.
-const IDENTITY_ROTATION: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+use crate::prelude::*;
 
 /// A uniform-scale rigid transform in a NIF model's coordinate space.
 ///
@@ -12,10 +10,10 @@ const IDENTITY_ROTATION: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PrecipitationTransform {
     /// Rotation rows multiplying a column vector.
-    pub rotation: [[f32; 3]; 3],
+    pub rotation: RotationMatrix,
 
     /// Translation added after rotation.
-    pub translation: [f32; 3],
+    pub translation: Offset,
 
     /// Uniform scale applied before rotation.
     pub scale: f32,
@@ -30,8 +28,8 @@ impl Default for PrecipitationTransform {
 impl PrecipitationTransform {
     /// Identity transform used for unplaced objects and missing emitters.
     pub const IDENTITY: Self = Self {
-        rotation: IDENTITY_ROTATION,
-        translation: [0.0; 3],
+        rotation: RotationMatrix::IDENTITY,
+        translation: Offset::ZERO,
         scale: 1.0,
     };
 
@@ -47,8 +45,8 @@ impl PrecipitationTransform {
     /// Builds a transform with only a uniform scale; used by world-space systems.
     pub(crate) fn scaled(scale: f32) -> Self {
         Self {
-            rotation: IDENTITY_ROTATION,
-            translation: [0.0; 3],
+            rotation: RotationMatrix::IDENTITY,
+            translation: Offset::ZERO,
             scale,
         }
     }
@@ -57,8 +55,8 @@ impl PrecipitationTransform {
     #[must_use]
     pub fn then_child(&self, child: &Self) -> Self {
         Self {
-            rotation: matrix_product(&self.rotation, &child.rotation),
-            translation: self.apply_point(child.translation),
+            rotation: self.rotation.multiply(&child.rotation),
+            translation: self.apply_offset(child.translation),
             scale: self.scale * child.scale,
         }
     }
@@ -73,75 +71,50 @@ impl PrecipitationTransform {
             return Self::IDENTITY;
         }
 
-        let rotation = transpose(&self.rotation);
-        let rotated = matrix_vector(&rotation, self.translation);
+        let rotation = self.rotation.transpose();
+        let rotated = rotation.apply_offset(self.translation);
         let scale = self.scale.recip();
 
         Self {
             rotation,
-            translation: [
-                -rotated[0] * scale,
-                -rotated[1] * scale,
-                -rotated[2] * scale,
-            ],
+            translation: Offset::new(-rotated.x * scale, -rotated.y * scale, -rotated.z * scale),
             scale,
         }
     }
 
     /// Applies scale, rotation and translation to a point.
     #[must_use]
-    pub fn apply_point(&self, point: [f32; 3]) -> [f32; 3] {
-        let scaled = [
-            point[0] * self.scale,
-            point[1] * self.scale,
-            point[2] * self.scale,
-        ];
-        let rotated = matrix_vector(&self.rotation, scaled);
-        [
-            rotated[0] + self.translation[0],
-            rotated[1] + self.translation[1],
-            rotated[2] + self.translation[2],
-        ]
+    pub fn apply_point(&self, point: Position) -> Position {
+        let scaled = point.scaled(self.scale);
+        let rotated = self.rotation.apply_position(scaled);
+
+        rotated.offset_by(self.translation)
+    }
+
+    /// Applies scale, rotation and translation to a displacement.
+    #[must_use]
+    pub fn apply_offset(&self, offset: Offset) -> Offset {
+        let scaled = offset.scaled(self.scale);
+        let rotated = self.rotation.apply_offset(scaled);
+
+        rotated.offset_by(self.translation)
     }
 
     /// Applies only the rotation to a direction vector.
     #[must_use]
-    pub fn apply_rotation(&self, vector: [f32; 3]) -> [f32; 3] {
-        matrix_vector(&self.rotation, vector)
-    }
-}
-
-/// Multiplies two row-major 3 by 3 matrices.
-fn matrix_product(left: &[[f32; 3]; 3], right: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
-    let mut result = [[0.0f32; 3]; 3];
-
-    for (row, values) in result.iter_mut().enumerate() {
-        for (column, value) in values.iter_mut().enumerate() {
-            *value = left[row][0] * right[0][column]
-                + left[row][1] * right[1][column]
-                + left[row][2] * right[2][column];
-        }
+    pub fn apply_direction(&self, direction: Direction) -> Direction {
+        self.rotation.apply_direction(direction)
     }
 
-    result
-}
+    /// Applies only the rotation to a velocity vector.
+    #[must_use]
+    pub fn apply_velocity(&self, velocity: Velocity) -> Velocity {
+        let direction = self
+            .rotation
+            .apply_direction(Direction::new(velocity.x, velocity.y, velocity.z));
 
-/// Multiplies a row-major matrix by a column vector.
-fn matrix_vector(matrix: &[[f32; 3]; 3], vector: [f32; 3]) -> [f32; 3] {
-    [
-        matrix[0][0] * vector[0] + matrix[0][1] * vector[1] + matrix[0][2] * vector[2],
-        matrix[1][0] * vector[0] + matrix[1][1] * vector[1] + matrix[1][2] * vector[2],
-        matrix[2][0] * vector[0] + matrix[2][1] * vector[1] + matrix[2][2] * vector[2],
-    ]
-}
-
-/// Transposes a 3 by 3 matrix.
-fn transpose(matrix: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
-    [
-        [matrix[0][0], matrix[1][0], matrix[2][0]],
-        [matrix[0][1], matrix[1][1], matrix[2][1]],
-        [matrix[0][2], matrix[1][2], matrix[2][2]],
-    ]
+        Velocity::new(direction.x, direction.y, direction.z)
+    }
 }
 
 #[cfg(test)]

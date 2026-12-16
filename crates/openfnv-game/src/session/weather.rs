@@ -1,6 +1,6 @@
 //! Weather state updates for the session.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameTime, Seconds};
 use openfnv_world::{CellHandle, FormHandle, SkyMode, WeatherFrame, World};
 
 use crate::Session;
@@ -31,7 +31,8 @@ impl Session {
             return;
         };
 
-        self.weather.update_mode(&self.world, mode, self.game_hour);
+        self.weather
+            .update_mode(&self.world, mode, GameTime::from_hours(self.game_hour));
     }
 
     /// Returns the persistent current/previous weather transition.
@@ -56,8 +57,12 @@ impl Session {
             return false;
         };
 
-        self.weather
-            .force_weather(&self.world, form, override_mode, self.game_hour);
+        self.weather.force_weather(
+            &self.world,
+            form,
+            override_mode,
+            GameTime::from_hours(self.game_hour),
+        );
 
         true
     }
@@ -70,8 +75,12 @@ impl Session {
             return false;
         };
 
-        self.weather
-            .set_weather(&self.world, form, override_others, self.game_hour);
+        self.weather.set_weather(
+            &self.world,
+            form,
+            override_others,
+            GameTime::from_hours(self.game_hour),
+        );
 
         true
     }
@@ -92,12 +101,12 @@ impl Session {
     }
 
     /// Fades a lightning flash by the elapsed real seconds.
-    pub(crate) fn decay_weather_flash(&mut self, seconds: f32) {
+    pub(crate) fn decay_weather_flash(&mut self, seconds: Seconds) {
         let duration = self
             .world
             .game_setting_float("fWeatherFlashDuration")
             .unwrap_or(DEFAULT_FLASH_DURATION);
 
-        self.weather.decay_flash(seconds, duration);
+        self.weather.decay_flash(seconds, Seconds::new(duration));
     }
 }

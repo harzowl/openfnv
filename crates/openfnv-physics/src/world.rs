@@ -2,8 +2,43 @@
 
 use std::collections::HashMap;
 
-use openfnv_core::FormId;
+use openfnv_core::{
+    Acceleration, Direction, Extents, FormId, GameUnits, Position, Seconds, Triangle,
+};
 use rapier3d::prelude::*;
+
+/// Converts a named point into component storage for the Rapier helpers.
+fn position_components(point: Position) -> [f32; 3] {
+    [point.x, point.y, point.z]
+}
+
+/// Converts named extents into component storage for the Rapier helpers.
+fn extent_components(extents: Extents) -> [f32; 3] {
+    [extents.x, extents.y, extents.z]
+}
+
+/// Converts a named direction into component storage for the Rapier helpers.
+fn direction_components(direction: Direction) -> [f32; 3] {
+    [direction.x, direction.y, direction.z]
+}
+
+/// Converts component storage into a named point.
+fn point(values: [f32; 3]) -> Position {
+    Position::new(values[0], values[1], values[2])
+}
+
+/// Converts named positions into component storage for Rapier.
+fn game_points(vertices: &[Position]) -> Vec<[f32; 3]> {
+    vertices.iter().copied().map(position_components).collect()
+}
+
+/// Converts named triangles into component storage for Rapier.
+fn game_triangles(triangles: &[Triangle]) -> Vec<[u32; 3]> {
+    triangles
+        .iter()
+        .map(|triangle| [triangle.first, triangle.second, triangle.third])
+        .collect()
+}
 
 /// A handle to one body in the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -71,9 +106,9 @@ pub struct PhysicsWorld {
 impl PhysicsWorld {
     /// Creates an empty world with the given gravity.
     #[must_use]
-    pub fn new(gravity: [f32; 3]) -> Self {
+    pub fn new(gravity: Acceleration) -> Self {
         Self {
-            gravity: to_rapier_point(gravity),
+            gravity: to_rapier_point([gravity.x, gravity.y, gravity.z]),
             integration: IntegrationParameters::default(),
             pipeline: PhysicsPipeline::new(),
             islands: IslandManager::new(),
@@ -91,8 +126,12 @@ impl PhysicsWorld {
     }
 
     /// Adds a fixed box that the solver never moves.
-    pub fn add_static_box(&mut self, position: [f32; 3], half_extents: [f32; 3]) -> BodyHandle {
-        self.add_box(position, half_extents, None)
+    pub fn add_static_box(&mut self, position: Position, half_extents: Extents) -> BodyHandle {
+        self.add_box(
+            position_components(position),
+            extent_components(half_extents),
+            None,
+        )
     }
 
     /// Adds a dynamic box that the solver moves.
@@ -100,11 +139,15 @@ impl PhysicsWorld {
     /// `density` only selects a dynamic body; it is not yet applied to the collider.
     pub fn add_dynamic_box(
         &mut self,
-        position: [f32; 3],
-        half_extents: [f32; 3],
+        position: Position,
+        half_extents: Extents,
         density: f32,
     ) -> BodyHandle {
-        self.add_box(position, half_extents, Some(density))
+        self.add_box(
+            position_components(position),
+            extent_components(half_extents),
+            Some(density),
+        )
     }
 
     /// Builds a fixed or dynamic body from the density option and records its handle.
@@ -139,8 +182,8 @@ impl PhysicsWorld {
     /// queries keep small local coordinates far from the world origin.
     ///
     /// Returns `None` when Rapier cannot form a hull from the points.
-    pub fn add_static_convex_hull(&mut self, vertices: &[[f32; 3]]) -> Option<BodyHandle> {
-        self.add_static_convex_hull_for(None, vertices)
+    pub fn add_static_convex_hull(&mut self, vertices: &[Position]) -> Option<BodyHandle> {
+        self.add_static_convex_hull_for(None, &game_points(vertices))
     }
 
     /// Adds a fixed convex hull owned by a placed reference.
@@ -149,9 +192,9 @@ impl PhysicsWorld {
     pub fn add_owned_static_convex_hull(
         &mut self,
         owner: FormId,
-        vertices: &[[f32; 3]],
+        vertices: &[Position],
     ) -> Option<BodyHandle> {
-        self.add_static_convex_hull_for(Some(owner), vertices)
+        self.add_static_convex_hull_for(Some(owner), &game_points(vertices))
     }
 
     /// Builds a static hull with an optional placed-reference owner.
@@ -173,14 +216,16 @@ impl PhysicsWorld {
     pub fn add_owned_static_sphere(
         &mut self,
         owner: FormId,
-        center: [f32; 3],
-        radius: f32,
+        center: Position,
+        radius: GameUnits,
     ) -> Option<BodyHandle> {
-        if !radius.is_finite() || radius <= 0.0 {
-            return None;
-        }
+        let radius = positive_radius(radius)?;
 
-        Some(self.add_fixed_shape_at(center, ColliderBuilder::ball(radius), Some(owner)))
+        Some(self.add_fixed_shape_at(
+            position_components(center),
+            ColliderBuilder::ball(radius),
+            Some(owner),
+        ))
     }
 
     /// Adds a fixed capsule owned by a placed reference.
@@ -190,14 +235,13 @@ impl PhysicsWorld {
     pub fn add_owned_static_capsule(
         &mut self,
         owner: FormId,
-        first: [f32; 3],
-        second: [f32; 3],
-        radius: f32,
+        first: Position,
+        second: Position,
+        radius: GameUnits,
     ) -> Option<BodyHandle> {
-        if !radius.is_finite() || radius <= 0.0 {
-            return None;
-        }
-
+        let radius = positive_radius(radius)?;
+        let first = position_components(first);
+        let second = position_components(second);
         let center = [
             (first[0] + second[0]) * 0.5,
             (first[1] + second[1]) * 0.5,
@@ -223,8 +267,8 @@ impl PhysicsWorld {
     /// Returns `None` when Rapier rejects the mesh.
     pub fn add_static_trimesh(
         &mut self,
-        vertices: &[[f32; 3]],
-        triangles: &[[u32; 3]],
+        vertices: &[Position],
+        triangles: &[Triangle],
     ) -> Option<BodyHandle> {
         self.add_static_trimesh_for(None, vertices, triangles)
     }
@@ -235,8 +279,8 @@ impl PhysicsWorld {
     pub fn add_owned_static_trimesh(
         &mut self,
         owner: FormId,
-        vertices: &[[f32; 3]],
-        triangles: &[[u32; 3]],
+        vertices: &[Position],
+        triangles: &[Triangle],
     ) -> Option<BodyHandle> {
         self.add_static_trimesh_for(Some(owner), vertices, triangles)
     }
@@ -245,23 +289,25 @@ impl PhysicsWorld {
     fn add_static_trimesh_for(
         &mut self,
         owner: Option<FormId>,
-        vertices: &[[f32; 3]],
-        triangles: &[[u32; 3]],
+        vertices: &[Position],
+        triangles: &[Triangle],
     ) -> Option<BodyHandle> {
-        let center = bounds_center(vertices)?;
-        let points = rapier_points(vertices, center);
-        let shape = ColliderBuilder::trimesh(points, triangles.to_vec()).ok()?;
+        let values = game_points(vertices);
+        let indices = game_triangles(triangles);
+        let center = bounds_center(&values)?;
+        let points = rapier_points(&values, center);
+        let shape = ColliderBuilder::trimesh(points, indices).ok()?;
 
         Some(self.add_fixed_shape_at(center, shape, owner))
     }
 
     /// Returns one body's translation in game coordinates, or `None` for a stale handle.
     #[must_use]
-    pub fn body_position(&self, handle: BodyHandle) -> Option<[f32; 3]> {
+    pub fn body_position(&self, handle: BodyHandle) -> Option<Position> {
         let body = self.handles.get(handle.index)?;
         let position = self.bodies.get(*body)?.translation();
 
-        Some(from_rapier_point(position))
+        Some(point(from_rapier_point(position)))
     }
 
     /// Adds a fixed body at a game-space position with one prepared collider.
@@ -305,12 +351,12 @@ impl PhysicsWorld {
 
     /// Updates broad-phase state for scene queries without advancing time.
     pub fn refresh_queries(&mut self) {
-        self.step(0.0);
+        self.step(Seconds::ZERO);
     }
 
     /// Advances the world by one fixed step of `quantum` seconds.
-    pub fn step(&mut self, quantum: f32) {
-        self.integration.dt = quantum;
+    pub fn step(&mut self, quantum: Seconds) {
+        self.integration.dt = quantum.value();
         self.pipeline.step(
             self.gravity,
             &self.integration,
@@ -366,6 +412,25 @@ fn rapier_points(vertices: &[[f32; 3]], center: [f32; 3]) -> Vec<Vec3> {
 /// Maps a game Z-up point to Rapier's Y-up frame.
 pub(crate) fn to_rapier_point(point: [f32; 3]) -> Vec3 {
     Vec3::new(point[0], point[2], -point[1])
+}
+
+/// Maps a named game-space position into Rapier's Y-up frame.
+pub(crate) fn to_rapier_position(position: Position) -> Vec3 {
+    to_rapier_point(position_components(position))
+}
+
+/// Returns a unit Rapier direction when the game-space direction is non-zero.
+pub(crate) fn to_rapier_direction(direction: Direction) -> Option<Vec3> {
+    let value = to_rapier_point(direction_components(direction));
+
+    (value.length_squared() > f32::EPSILON).then(|| value.normalize())
+}
+
+/// Returns a positive finite radius value, or `None` otherwise.
+fn positive_radius(radius: GameUnits) -> Option<f32> {
+    let value = radius.value();
+
+    (value.is_finite() && value > 0.0).then_some(value)
 }
 
 /// Maps a Rapier Y-up point back to the game frame.

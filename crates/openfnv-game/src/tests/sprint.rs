@@ -1,5 +1,7 @@
 //! Temporary sprint test.
 
+use openfnv_core::Seconds;
+
 use crate::Input;
 
 use super::{settled_session, walk};
@@ -24,7 +26,7 @@ fn sprint_moves_faster() {
                 sprint: true,
                 ..Input::default()
             },
-            1.0 / 60.0,
+            Seconds::new(1.0 / 60.0),
         );
     }
 

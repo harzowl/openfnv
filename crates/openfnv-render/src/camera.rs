@@ -114,25 +114,28 @@ pub(crate) fn update_camera(
 
     let eye = eye_position(&pose);
     let look = look_target(eye, pose.transform.rotation);
-    let eye = to_bevy(eye);
-    let look = to_bevy(look);
+    let bevy_eye = to_bevy(eye);
+    let bevy_look = to_bevy(look);
 
-    camera.translation = eye.into();
-    camera.look_at(look.into(), Vec3::Y);
+    camera.translation = bevy_eye.into();
+    camera.look_at(bevy_look.into(), Vec3::Y);
 
     if let Ok(mut dome) = dome.single_mut() {
-        dome.translation = eye.into();
+        dome.translation = bevy_eye.into();
     }
 }
 
 /// Returns the point 1000 units along the pose rotation.
-pub(crate) fn look_target(eye: [f32; 3], rotation: Rotation) -> [f32; 3] {
+pub(crate) fn look_target(
+    eye: openfnv_core::Position,
+    rotation: Rotation,
+) -> openfnv_core::Position {
     let (yaw_sine, yaw_cosine) = rotation.yaw.sin_cos();
     let (pitch_sine, pitch_cosine) = rotation.pitch.sin_cos();
 
-    [
-        eye[0] - yaw_sine * pitch_cosine * 1000.0,
-        eye[1] + yaw_cosine * pitch_cosine * 1000.0,
-        eye[2] + pitch_sine * 1000.0,
-    ]
+    openfnv_core::Position::new(
+        eye.x - yaw_sine * pitch_cosine * 1000.0,
+        eye.y + yaw_cosine * pitch_cosine * 1000.0,
+        eye.z + pitch_sine * 1000.0,
+    )
 }

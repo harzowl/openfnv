@@ -1,0 +1,355 @@
+//! Named weather components, packed data and cloud layers.
+
+use openfnv_core::{ByteRgba, FormId, GameTime, Rgb};
+
+/// One of the six weather time-of-day slots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WeatherSlot {
+    /// Sunrise.
+    Sunrise,
+
+    /// Day.
+    Day,
+
+    /// Sunset.
+    Sunset,
+
+    /// Night.
+    Night,
+
+    /// High noon.
+    HighNoon,
+
+    /// Midnight.
+    Midnight,
+}
+
+/// Six time-of-day colours with named slots.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WeatherColors {
+    /// Sunrise colour.
+    pub sunrise: ByteRgba,
+
+    /// Day colour.
+    pub day: ByteRgba,
+
+    /// Sunset colour.
+    pub sunset: ByteRgba,
+
+    /// Night colour.
+    pub night: ByteRgba,
+
+    /// High-noon colour.
+    pub high_noon: ByteRgba,
+
+    /// Midnight colour.
+    pub midnight: ByteRgba,
+}
+
+impl WeatherColors {
+    /// Returns the colour assigned to `slot`.
+    #[must_use]
+    pub const fn get(self, slot: WeatherSlot) -> ByteRgba {
+        match slot {
+            WeatherSlot::Sunrise => self.sunrise,
+            WeatherSlot::Day => self.day,
+            WeatherSlot::Sunset => self.sunset,
+            WeatherSlot::Night => self.night,
+            WeatherSlot::HighNoon => self.high_noon,
+            WeatherSlot::Midnight => self.midnight,
+        }
+    }
+
+    /// Stores one colour in `slot`.
+    pub fn set(&mut self, slot: WeatherSlot, color: ByteRgba) {
+        match slot {
+            WeatherSlot::Sunrise => self.sunrise = color,
+            WeatherSlot::Day => self.day = color,
+            WeatherSlot::Sunset => self.sunset = color,
+            WeatherSlot::Night => self.night = color,
+            WeatherSlot::HighNoon => self.high_noon = color,
+            WeatherSlot::Midnight => self.midnight = color,
+        }
+    }
+}
+
+/// Four cloud-layer texture paths.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CloudTextures {
+    /// First cloud layer texture.
+    pub first_layer: Option<String>,
+
+    /// Second cloud layer texture.
+    pub second_layer: Option<String>,
+
+    /// Third cloud layer texture.
+    pub third_layer: Option<String>,
+
+    /// Fourth cloud layer texture.
+    pub fourth_layer: Option<String>,
+}
+
+/// Four cloud-layer scroll speeds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CloudLayerSpeeds {
+    /// First cloud layer scroll speed.
+    pub first_layer: u8,
+
+    /// Second cloud layer scroll speed.
+    pub second_layer: u8,
+
+    /// Third cloud layer scroll speed.
+    pub third_layer: u8,
+
+    /// Fourth cloud layer scroll speed.
+    pub fourth_layer: u8,
+}
+
+/// Four cloud-layer colour groups.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CloudLayerColors {
+    /// First cloud layer colours.
+    pub first_layer: WeatherColors,
+
+    /// Second cloud layer colours.
+    pub second_layer: WeatherColors,
+
+    /// Third cloud layer colours.
+    pub third_layer: WeatherColors,
+
+    /// Fourth cloud layer colours.
+    pub fourth_layer: WeatherColors,
+}
+
+/// Six weather time slots mapped to optional image-space modifier forms.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ImageSpaceModifiers {
+    /// Sunrise modifier.
+    pub sunrise: Option<FormId>,
+
+    /// Day modifier.
+    pub day: Option<FormId>,
+
+    /// Sunset modifier.
+    pub sunset: Option<FormId>,
+
+    /// Night modifier.
+    pub night: Option<FormId>,
+
+    /// High-noon modifier.
+    pub high_noon: Option<FormId>,
+
+    /// Midnight modifier.
+    pub midnight: Option<FormId>,
+}
+
+impl ImageSpaceModifiers {
+    /// Returns the form assigned to `slot`.
+    #[must_use]
+    pub const fn get(self, slot: WeatherSlot) -> Option<FormId> {
+        match slot {
+            WeatherSlot::Midnight => self.midnight,
+            WeatherSlot::HighNoon => self.high_noon,
+            WeatherSlot::Night => self.night,
+            WeatherSlot::Sunset => self.sunset,
+            WeatherSlot::Day => self.day,
+            WeatherSlot::Sunrise => self.sunrise,
+        }
+    }
+
+    /// Stores one form in `slot`.
+    pub fn set(&mut self, slot: WeatherSlot, value: Option<FormId>) {
+        match slot {
+            WeatherSlot::Sunrise => self.sunrise = value,
+            WeatherSlot::Day => self.day = value,
+            WeatherSlot::Sunset => self.sunset = value,
+            WeatherSlot::Night => self.night = value,
+            WeatherSlot::HighNoon => self.high_noon = value,
+            WeatherSlot::Midnight => self.midnight = value,
+        }
+    }
+
+    /// Iterates over all six slots mutably.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Option<FormId>> {
+        [
+            &mut self.sunrise,
+            &mut self.day,
+            &mut self.sunset,
+            &mut self.night,
+            &mut self.high_noon,
+            &mut self.midnight,
+        ]
+        .into_iter()
+    }
+}
+
+/// Packed `WTHR` `DATA` bytes with named accessors.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WeatherData {
+    /// Raw bytes in file order.
+    raw: [u8; 15],
+}
+
+impl WeatherData {
+    /// Wind speed byte, used to scale cloud scrolling.
+    #[must_use]
+    pub const fn wind_speed(self) -> u8 {
+        self.raw[0]
+    }
+
+    /// Weather transition spread byte.
+    #[must_use]
+    pub const fn transition_spread(self) -> u8 {
+        self.raw[3]
+    }
+
+    /// Sun glare byte.
+    #[must_use]
+    pub const fn sun_glare(self) -> u8 {
+        self.raw[4]
+    }
+
+    /// Current weather precipitation fade-in threshold byte.
+    #[must_use]
+    pub const fn precipitation_begin(self) -> u8 {
+        self.raw[6]
+    }
+
+    /// Previous weather precipitation fade-out threshold byte.
+    #[must_use]
+    pub const fn precipitation_end(self) -> u8 {
+        self.raw[7]
+    }
+
+    /// Rain and snow flag byte.
+    #[must_use]
+    pub const fn flags(self) -> u8 {
+        self.raw[11]
+    }
+
+    /// Lightning colour limits as normalized channels.
+    #[must_use]
+    pub fn lightning_color(self) -> Rgb {
+        Rgb::new(
+            f32::from(self.raw[12]) / 255.0,
+            f32::from(self.raw[13]) / 255.0,
+            f32::from(self.raw[14]) / 255.0,
+        )
+    }
+
+    /// Scales the transition spread into `minimum..=maximum`.
+    #[must_use]
+    pub fn scaled_transition_spread(self, maximum: GameTime, minimum: GameTime) -> GameTime {
+        GameTime::from_hours(scaled_byte(self.raw[3], maximum.hours(), minimum.hours()))
+    }
+
+    /// Scales the sun glare byte into `minimum..=maximum`.
+    #[must_use]
+    pub fn scaled_sun_glare(self, maximum: f32, minimum: f32) -> f32 {
+        scaled_byte(self.raw[4], maximum, minimum)
+    }
+
+    /// Returns a copy with the transition spread byte replaced.
+    #[must_use]
+    pub const fn with_transition_spread(mut self, value: u8) -> Self {
+        self.raw[3] = value;
+        self
+    }
+
+    /// Returns a copy with the sun glare byte replaced.
+    #[must_use]
+    pub const fn with_sun_glare(mut self, value: u8) -> Self {
+        self.raw[4] = value;
+        self
+    }
+
+    /// Returns a copy with the rain/snow flag byte replaced.
+    #[must_use]
+    pub const fn with_flags(mut self, value: u8) -> Self {
+        self.raw[11] = value;
+        self
+    }
+
+    /// Returns a copy with the wind speed byte replaced.
+    #[must_use]
+    pub const fn with_wind_speed(mut self, value: u8) -> Self {
+        self.raw[0] = value;
+        self
+    }
+
+    /// Returns a copy with the precipitation threshold bytes replaced.
+    #[must_use]
+    pub const fn with_precipitation_thresholds(mut self, begin: u8, end: u8) -> Self {
+        self.raw[6] = begin;
+        self.raw[7] = end;
+        self
+    }
+
+    /// Returns a copy with the lightning colour bytes replaced.
+    #[must_use]
+    pub const fn with_lightning(mut self, red: u8, green: u8, blue: u8) -> Self {
+        self.raw[12] = red;
+        self.raw[13] = green;
+        self.raw[14] = blue;
+        self
+    }
+
+    /// Decodes a 15-byte or legacy 12-byte `DATA` payload.
+    pub(crate) fn from_payload(data: &[u8]) -> Option<Self> {
+        let mut raw = [0u8; 15];
+
+        if data.len() == 15 {
+            raw.copy_from_slice(data);
+        } else if data.len() == 12 {
+            raw[..12].copy_from_slice(data);
+            raw[12..].fill(255);
+        } else {
+            return None;
+        }
+
+        Some(Self { raw })
+    }
+}
+
+/// Scales one byte as an unsigned fraction of 255 into `minimum..=maximum`.
+fn scaled_byte(value: u8, maximum: f32, minimum: f32) -> f32 {
+    f32::from(value) / 255.0 * (maximum - minimum) + minimum
+}
+
+/// Exterior fog distances and falloff powers from `FNAM`.
+///
+/// The first two pairs are near/far day and night distances; the last two
+/// values are the day and night falloff powers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WeatherFog {
+    /// Near distance during the day.
+    pub day_near: f32,
+
+    /// Far distance during the day.
+    pub day_far: f32,
+
+    /// Near distance at night.
+    pub night_near: f32,
+
+    /// Far distance at night.
+    pub night_far: f32,
+
+    /// Falloff power during the day.
+    pub day_power: f32,
+
+    /// Falloff power at night.
+    pub night_power: f32,
+}
+
+impl Default for WeatherFog {
+    fn default() -> Self {
+        Self {
+            day_near: 0.0,
+            day_far: 0.0,
+            night_near: 0.0,
+            night_far: 0.0,
+            day_power: 1.0,
+            night_power: 1.0,
+        }
+    }
+}

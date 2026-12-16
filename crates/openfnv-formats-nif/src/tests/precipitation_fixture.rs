@@ -1,5 +1,7 @@
 //! Low-level synthetic NIF writer for precipitation parser tests.
 
+use openfnv_core::{Extents, Offset, RotationMatrix};
+
 use super::{push_f32, push_u8_string, push_u16, push_u32, push_u32_string};
 
 /// NIF version used by every synthetic fixture.
@@ -9,11 +11,14 @@ const VERSION: u32 = 0x1402_0007;
 const BS_VERSION: u32 = 34;
 
 /// Identity rotation shared by fixture objects.
-pub(super) const IDENTITY_ROTATION: [[f32; 3]; 3] =
-    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+pub(super) const IDENTITY_ROTATION: RotationMatrix = RotationMatrix::IDENTITY;
 
 /// Rotation of 90 degrees about Z.
-pub(super) const ROTATION_Z: [[f32; 3]; 3] = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+pub(super) const ROTATION_Z: RotationMatrix = RotationMatrix::new(
+    openfnv_core::RotationRow::new(0.0, 1.0, 0.0),
+    openfnv_core::RotationRow::new(-1.0, 0.0, 0.0),
+    openfnv_core::RotationRow::new(0.0, 0.0, 1.0),
+);
 
 /// Birth-rate curve choice for a fixture controller.
 #[derive(Clone, Copy)]
@@ -146,16 +151,20 @@ fn object_net(body: &mut Vec<u8>, controller: u32) {
 pub(super) fn av_prefix(
     controller: u32,
     properties: &[u32],
-    translation: [f32; 3],
-    rotation: [[f32; 3]; 3],
+    translation: Offset,
+    rotation: RotationMatrix,
     scale: f32,
 ) -> Vec<u8> {
     let mut body = Vec::new();
     object_net(&mut body, controller);
     push_u32(&mut body, 0);
 
-    for part in [translation, rotation[0], rotation[1], rotation[2]] {
-        for value in part {
+    for value in [translation.x, translation.y, translation.z] {
+        push_f32(&mut body, value);
+    }
+
+    for row in [rotation.first_row, rotation.second_row, rotation.third_row] {
+        for value in [row.x, row.y, row.z] {
             push_f32(&mut body, value);
         }
     }
@@ -197,7 +206,7 @@ pub(super) fn add_node(
 
 /// Adds a shape block with one geometry-data reference.
 pub(super) fn add_shape(model: &mut TestModel, type_name: &'static str, data: u32) -> u32 {
-    let mut body = av_prefix(u32::MAX, &[], [0.0; 3], IDENTITY_ROTATION, 1.0);
+    let mut body = av_prefix(u32::MAX, &[], Offset::ZERO, IDENTITY_ROTATION, 1.0);
     push_words(&mut body, &[data, u32::MAX, 0, 0]);
     body.push(0);
     model.add(type_name, body)
@@ -212,7 +221,7 @@ pub(super) fn add_system(
     world_space: bool,
     modifiers: &[u32],
 ) -> u32 {
-    let mut body = av_prefix(controller, &[texture], [0.0; 3], IDENTITY_ROTATION, 1.0);
+    let mut body = av_prefix(controller, &[texture], Offset::ZERO, IDENTITY_ROTATION, 1.0);
     push_words(&mut body, &[u32::MAX, u32::MAX, 0, 0]);
     body.push(0);
     body.push(u8::from(world_space));
@@ -338,7 +347,7 @@ pub(super) fn add_box_emitter(
     model: &mut TestModel,
     name: u32,
     object: u32,
-    dimensions: [f32; 3],
+    dimensions: Extents,
     life_span: f32,
 ) -> u32 {
     let mut body = Vec::new();
@@ -346,7 +355,7 @@ pub(super) fn add_box_emitter(
     emitter_fields(&mut body, 3.0, 0.0, life_span);
     push_u32(&mut body, object);
 
-    for value in dimensions {
+    for value in [dimensions.x, dimensions.y, dimensions.z] {
         push_f32(&mut body, value);
     }
 
@@ -457,7 +466,7 @@ pub(super) fn add_mesh_emitter(model: &mut TestModel, name: u32, mesh: u32) -> u
 
 /// Adds a root `BSFadeNode` and serializes the model.
 pub(super) fn finish_with_root(model: &mut TestModel, children: &[u32]) -> Vec<u8> {
-    let prefix = av_prefix(u32::MAX, &[], [0.0; 3], IDENTITY_ROTATION, 1.0);
+    let prefix = av_prefix(u32::MAX, &[], Offset::ZERO, IDENTITY_ROTATION, 1.0);
     let root = add_node(model, "BSFadeNode", prefix, children, None);
 
     model.finish(root)

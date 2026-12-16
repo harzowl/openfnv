@@ -6,17 +6,11 @@ use args::{
     AxisTarget, counted, ensure_empty, parse_axis, parse_move_args, parse_number_arg,
     parse_number_operand, parse_optional_int, parse_reference_arg, parse_reference_operand,
 };
-use openfnv_core::FormId;
+use openfnv_core::{Degrees, FormId, GameUnits, Seconds};
 use openfnv_data::Script;
 
-use super::bytecode::{
-    FIRST_FUNCTION, FUNCTION_DISABLE, FUNCTION_ENABLE, FUNCTION_FORCE_WEATHER, FUNCTION_GET_ANGLE,
-    FUNCTION_GET_CURRENT_WEATHER_PERCENT, FUNCTION_GET_DISABLED, FUNCTION_GET_DISTANCE,
-    FUNCTION_GET_IS_CURRENT_WEATHER, FUNCTION_GET_POS, FUNCTION_GET_SCALE,
-    FUNCTION_GET_SECONDS_PASSED, FUNCTION_GET_SELF, FUNCTION_IS_IN_INTERIOR, FUNCTION_IS_RAINING,
-    FUNCTION_IS_SNOWING, FUNCTION_MOVE_TO, FUNCTION_RELEASE_WEATHER_OVERRIDE, FUNCTION_SET_ANGLE,
-    FUNCTION_SET_POS, FUNCTION_SET_QUEST_DELAY, FUNCTION_SET_SCALE, FUNCTION_SET_WEATHER,
-};
+use super::bytecode::FIRST_FUNCTION;
+use super::functions::FunctionCode;
 use super::locals::Locals;
 use super::reference;
 use crate::ScriptHost;
@@ -39,20 +33,20 @@ pub(crate) fn call_function(
         return result;
     }
 
-    match index {
-        FUNCTION_GET_SECONDS_PASSED => Ok(host.seconds_passed()),
-        FUNCTION_IS_RAINING => Ok(flag(host.is_raining())),
-        FUNCTION_IS_SNOWING => Ok(flag(host.is_snowing())),
-        FUNCTION_GET_CURRENT_WEATHER_PERCENT => Ok(f64::from(host.weather_percent())),
-        FUNCTION_GET_IS_CURRENT_WEATHER => {
+    match FunctionCode::from_index(index) {
+        Some(FunctionCode::GetSecondsPassed) => Ok(host.seconds_passed()),
+        Some(FunctionCode::IsRaining) => Ok(flag(host.is_raining())),
+        Some(FunctionCode::IsSnowing) => Ok(flag(host.is_snowing())),
+        Some(FunctionCode::GetCurrentWeatherPercent) => Ok(f64::from(host.weather_percent())),
+        Some(FunctionCode::GetIsCurrentWeather) => {
             let weather = parse_reference_arg(params, script, locals)?;
 
             Ok(flag(host.current_weather() == Some(weather)))
         }
-        FUNCTION_SET_QUEST_DELAY => set_quest_delay(params, script, locals, host),
-        FUNCTION_SET_WEATHER => set_weather(params, script, locals, host),
-        FUNCTION_FORCE_WEATHER => force_weather(params, script, locals, host),
-        FUNCTION_RELEASE_WEATHER_OVERRIDE => host.release_weather_override().map(|()| 0.0),
+        Some(FunctionCode::SetQuestDelay) => set_quest_delay(params, script, locals, host),
+        Some(FunctionCode::SetWeather) => set_weather(params, script, locals, host),
+        Some(FunctionCode::ForceWeather) => force_weather(params, script, locals, host),
+        Some(FunctionCode::ReleaseWeatherOverride) => host.release_weather_override().map(|()| 0.0),
         _ => Err(ScriptError::UnsupportedCommand { code }),
     }
 }
@@ -60,20 +54,22 @@ pub(crate) fn call_function(
 /// Returns whether a game function index takes an owning reference.
 fn is_reference_command(index: u16) -> bool {
     matches!(
-        index,
-        FUNCTION_GET_DISTANCE
-            | FUNCTION_GET_SELF
-            | FUNCTION_GET_POS
-            | FUNCTION_SET_POS
-            | FUNCTION_GET_ANGLE
-            | FUNCTION_SET_ANGLE
-            | FUNCTION_GET_SCALE
-            | FUNCTION_SET_SCALE
-            | FUNCTION_ENABLE
-            | FUNCTION_DISABLE
-            | FUNCTION_GET_DISABLED
-            | FUNCTION_MOVE_TO
-            | FUNCTION_IS_IN_INTERIOR
+        FunctionCode::from_index(index),
+        Some(
+            FunctionCode::GetDistance
+                | FunctionCode::GetSelf
+                | FunctionCode::GetPos
+                | FunctionCode::SetPos
+                | FunctionCode::GetAngle
+                | FunctionCode::SetAngle
+                | FunctionCode::GetScale
+                | FunctionCode::SetScale
+                | FunctionCode::Enable
+                | FunctionCode::Disable
+                | FunctionCode::GetDisabled
+                | FunctionCode::MoveTo
+                | FunctionCode::IsInInterior
+        )
     )
 }
 
@@ -109,32 +105,42 @@ fn dispatch_reference_command(
     locals: &Locals,
     host: &mut dyn ScriptHost,
 ) -> Result<f64, ScriptError> {
-    match index {
-        FUNCTION_GET_DISTANCE => get_distance(owner, params, script, locals, host),
-        FUNCTION_GET_SELF => Ok(reference::encode_form(owner)),
-        FUNCTION_GET_POS => axis_command(owner, params, |form| {
+    match FunctionCode::from_index(index) {
+        Some(FunctionCode::GetDistance) => get_distance(owner, params, script, locals, host),
+        Some(FunctionCode::GetSelf) => Ok(reference::encode_form(owner)),
+        Some(FunctionCode::GetPos) => axis_command(owner, params, |form| {
             let position = host.reference_position(form)?;
 
-            Ok([
-                f64::from(position[0]),
-                f64::from(position[1]),
-                f64::from(position[2]),
-            ])
+            Ok(crate::ScriptAngles {
+                x: f64::from(position.x),
+                y: f64::from(position.y),
+                z: f64::from(position.z),
+            })
         }),
-        FUNCTION_SET_POS => set_axis(owner, params, script, locals, host, AxisTarget::Position),
-        FUNCTION_GET_ANGLE => axis_command(owner, params, |form| host.reference_angles(form)),
-        FUNCTION_SET_ANGLE => set_axis(owner, params, script, locals, host, AxisTarget::Angle),
-        FUNCTION_GET_SCALE => host.reference_scale(owner).map(f64::from),
-        FUNCTION_SET_SCALE => parse_number_arg(params, script, locals, host).and_then(|value| {
-            host.set_reference_scale(owner, value as f32)?;
+        Some(FunctionCode::SetPos) => {
+            set_axis(owner, params, script, locals, host, AxisTarget::Position)
+        }
+        Some(FunctionCode::GetAngle) => {
+            axis_command(owner, params, |form| host.reference_angles(form))
+        }
+        Some(FunctionCode::SetAngle) => {
+            set_axis(owner, params, script, locals, host, AxisTarget::Angle)
+        }
+        Some(FunctionCode::GetScale) => host.reference_scale(owner).map(f64::from),
+        Some(FunctionCode::SetScale) => {
+            parse_number_arg(params, script, locals, host).and_then(|value| {
+                host.set_reference_scale(owner, value as f32)?;
 
-            Ok(0.0)
-        }),
-        FUNCTION_ENABLE => set_enabled(Some(owner), true, params, script, locals, host),
-        FUNCTION_DISABLE => set_enabled(Some(owner), false, params, script, locals, host),
-        FUNCTION_GET_DISABLED => get_disabled(owner, host),
-        FUNCTION_MOVE_TO => move_to(host, owner, params, script, locals),
-        FUNCTION_IS_IN_INTERIOR => host.is_in_interior(owner).map(flag),
+                Ok(0.0)
+            })
+        }
+        Some(FunctionCode::Enable) => set_enabled(Some(owner), true, params, script, locals, host),
+        Some(FunctionCode::Disable) => {
+            set_enabled(Some(owner), false, params, script, locals, host)
+        }
+        Some(FunctionCode::GetDisabled) => get_disabled(owner, host),
+        Some(FunctionCode::MoveTo) => move_to(host, owner, params, script, locals),
+        Some(FunctionCode::IsInInterior) => host.is_in_interior(owner).map(flag),
         _ => Err(ScriptError::UnsupportedCommand {
             code: FIRST_FUNCTION + index,
         }),
@@ -155,7 +161,7 @@ fn flag(value: bool) -> f64 {
 fn axis_command(
     owner: FormId,
     params: &[u8],
-    read: impl FnOnce(FormId) -> Result<[f64; 3], ScriptError>,
+    read: impl FnOnce(FormId) -> Result<crate::ScriptAngles, ScriptError>,
 ) -> Result<f64, ScriptError> {
     let axis = parse_axis(params)?;
     let values = read(owner)?;
@@ -164,11 +170,11 @@ fn axis_command(
 }
 
 /// Picks one axis component, leaving unknown axes at zero.
-fn axis_value(axis: u8, values: [f64; 3]) -> f64 {
+fn axis_value(axis: u8, values: crate::ScriptAngles) -> f64 {
     match axis {
-        b'X' => values[0],
-        b'Y' => values[1],
-        b'Z' => values[2],
+        b'X' => values.x,
+        b'Y' => values.y,
+        b'Z' => values.z,
         _ => 0.0,
     }
 }
@@ -184,13 +190,11 @@ fn get_distance(
     let target = parse_reference_arg(params, script, locals)?;
     let left = host.reference_position(owner)?;
     let right = host.reference_position(target)?;
-    let delta = [
-        f64::from(left[0] - right[0]),
-        f64::from(left[1] - right[1]),
-        f64::from(left[2] - right[2]),
-    ];
+    let dx = f64::from(left.x - right.x);
+    let dy = f64::from(left.y - right.y);
+    let dz = f64::from(left.z - right.z);
 
-    Ok((delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt())
+    Ok((dx * dx + dy * dy + dz * dz).sqrt())
 }
 
 /// Executes `SetPos` or `SetAngle` for one axis.
@@ -209,8 +213,8 @@ fn set_axis(
     ensure_empty(&cursor)?;
 
     match target {
-        AxisTarget::Position => host.set_reference_position(owner, axis, value)?,
-        AxisTarget::Angle => host.set_reference_angle(owner, axis, value)?,
+        AxisTarget::Position => host.set_reference_position(owner, axis, GameUnits::new(value))?,
+        AxisTarget::Angle => host.set_reference_angle(owner, axis, Degrees::new(value))?,
     }
 
     Ok(0.0)
@@ -278,7 +282,7 @@ fn set_quest_delay(
 ) -> Result<f64, ScriptError> {
     let (quest, delay) = reference_and_number(params, script, locals, host)?;
 
-    host.set_quest_delay(quest, delay as f32)?;
+    host.set_quest_delay(quest, Seconds::new(delay as f32))?;
 
     Ok(0.0)
 }

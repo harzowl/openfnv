@@ -1,4 +1,5 @@
 use super::*;
+use openfnv_core::Rgb;
 
 #[test]
 fn interior_uses_cell_colours_without_scaling() {
@@ -8,7 +9,7 @@ fn interior_uses_cell_colours_without_scaling() {
     assert_eq!(sky.ambient, color(lighting.ambient));
     assert_eq!(sky.sunlight, color(lighting.directional));
     assert_eq!(sky.fog, color(lighting.fog));
-    assert!(sky.ambient[2] > sky.ambient[0]);
+    assert!(sky.ambient.blue > sky.ambient.red);
 }
 
 #[test]
@@ -16,7 +17,7 @@ fn interior_fog_reads_cell_distances_and_power() {
     let fog = InteriorFog::from_lighting(Some(saloon_lighting()));
 
     assert_eq!((fog.near, fog.far, fog.power), (64.0, 3750.0, 1.25));
-    assert!(fog.color[2] > fog.color[0]);
+    assert!(fog.color.blue > fog.color.red);
 }
 
 #[test]
@@ -46,10 +47,10 @@ fn interior_without_lighting_keeps_neutral_fallback() {
     let sky = Sky::interior(None);
     let fog = InteriorFog::from_lighting(None);
 
-    assert_eq!(sky.ambient, [0.25; 3]);
-    assert_eq!(sky.sunlight, [0.75; 3]);
-    assert_eq!(sky.fog, [0.0; 3]);
-    assert_eq!(fog.color, [0.0; 3]);
+    assert_eq!(sky.ambient, Rgb::new(0.25, 0.25, 0.25));
+    assert_eq!(sky.sunlight, Rgb::new(0.75, 0.75, 0.75));
+    assert_eq!(sky.fog, Rgb::new(0.0, 0.0, 0.0));
+    assert_eq!(fog.color, Rgb::new(0.0, 0.0, 0.0));
     assert_eq!(fog.far, 163_840.0);
     assert_eq!(fog.power, 1.0);
 }

@@ -1,6 +1,7 @@
 //! Scene node tests.
 
 use super::*;
+use openfnv_core::{Extents, Offset, Position, RotationRow};
 
 #[test]
 fn parses_a_scene_node() {
@@ -18,10 +19,19 @@ fn parses_a_scene_node() {
     assert!(node.object.extra_data.is_empty());
     assert_eq!(node.object.controller, None);
     assert_eq!(node.object.flags, 0x0008_000e);
-    assert_eq!(node.object.translation, [1.0, 2.0, 3.0]);
-    assert_eq!(node.object.rotation[0], [1.0, 0.0, 0.0]);
-    assert_eq!(node.object.rotation[1], [0.0, 1.0, 0.0]);
-    assert_eq!(node.object.rotation[2], [0.0, 0.0, 1.0]);
+    assert_eq!(node.object.translation, Offset::new(1.0, 2.0, 3.0));
+    assert_eq!(
+        node.object.rotation.first_row,
+        RotationRow::new(1.0, 0.0, 0.0)
+    );
+    assert_eq!(
+        node.object.rotation.second_row,
+        RotationRow::new(0.0, 1.0, 0.0)
+    );
+    assert_eq!(
+        node.object.rotation.third_row,
+        RotationRow::new(0.0, 0.0, 1.0)
+    );
     assert_eq!(node.object.scale, 2.0);
     assert!(node.object.properties.is_empty());
     assert_eq!(node.object.collision, None);
@@ -75,7 +85,7 @@ fn reads_a_root_nodes_bound_extra_data() {
     let nif = Nif::from_bytes(bytes).expect("nif");
     let bound = nif.bound().expect("bound");
 
-    assert_eq!(bound.center, [0.0, 0.0, 66.0]);
-    assert_eq!(bound.half_extents, [23.0, 17.5, 66.0]);
+    assert_eq!(bound.center, Position::new(0.0, 0.0, 66.0));
+    assert_eq!(bound.half_extents, Extents::new(23.0, 17.5, 66.0));
     assert_eq!(nif.bound().map(|value| value.center), Some(bound.center));
 }

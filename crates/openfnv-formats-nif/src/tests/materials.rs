@@ -1,6 +1,7 @@
 //! Shader and material tests.
 
 use super::*;
+use openfnv_core::Rgb;
 
 #[test]
 fn parses_a_shader() {
@@ -13,7 +14,7 @@ fn parses_a_shader() {
     assert_eq!(shader.property_flags, 1);
     assert_eq!(shader.shader_type, 1);
     assert_eq!(shader.shader_flags, 0x100);
-    assert_eq!(shader.shader_flags2, 0x0001_8200);
+    assert_eq!(shader.second_shader_flags, 0x0001_8200);
     assert_eq!(shader.environment_scale, 1.0);
     assert_eq!(shader.clamp_mode, 3);
     assert_eq!(shader.texture_set, None);
@@ -42,7 +43,7 @@ fn parses_a_sky_shader_property() {
     assert_eq!(sky.property_flags, 1);
     assert_eq!(sky.shader_type, 1);
     assert_eq!(sky.shader_flags, 0x100);
-    assert_eq!(sky.shader_flags2, 0x0001_8200);
+    assert_eq!(sky.second_shader_flags, 0x0001_8200);
     assert_eq!(sky.environment_scale, 1.5);
     assert_eq!(sky.sky_type, 3);
     assert_eq!(sky.texture, "textures\\sky\\clouds.dds");
@@ -57,8 +58,8 @@ fn parses_a_material_property() {
         .expect("parse")
         .expect("material");
 
-    assert_eq!(material.specular, [0.1, 0.2, 0.3]);
-    assert_eq!(material.emissive, [0.4, 0.5, 0.6]);
+    assert_eq!(material.specular, Rgb::new(0.1, 0.2, 0.3));
+    assert_eq!(material.emissive, Rgb::new(0.4, 0.5, 0.6));
     assert_eq!(material.glossiness, 60.0);
     assert_eq!(material.alpha, 0.5);
     assert_eq!(material.emissive_multiplier, 2.0);

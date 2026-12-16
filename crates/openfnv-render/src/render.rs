@@ -9,6 +9,7 @@ use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
+use openfnv_core::{Direction, Position, Rgb};
 
 use crate::SessionHost;
 use crate::camera::{spawn_camera, update_camera};
@@ -19,7 +20,7 @@ use crate::precipitation::PrecipitationMaterialPlugin;
 use crate::precipitation::{
     PrecipitationState, WeatherRoot, spawn_weather_root, update_precipitation,
 };
-use crate::scene::assets::{from_bevy, to_bevy};
+use crate::scene::assets::{from_bevy_direction, to_bevy};
 use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::exterior_fog::FogValues;
@@ -109,7 +110,7 @@ fn spawn_light(mut commands: Commands) {
             shadow_maps_enabled: false,
             ..DirectionalLight::default()
         },
-        crate::sky::sun::sun_transform([0.0, 0.0, 1.0]),
+        crate::sky::sun::sun_transform(Direction::new(0.0, 0.0, 1.0)),
     ));
 }
 
@@ -132,24 +133,24 @@ fn update_weather_root(
 }
 
 /// Returns the game-space camera eye for a session pose.
-pub(crate) fn eye_position(pose: &openfnv_game::Pose) -> [f32; 3] {
-    [
+pub(crate) fn eye_position(pose: &openfnv_game::Pose) -> Position {
+    Position::new(
         pose.transform.position.x,
         pose.transform.position.y,
         pose.transform.position.z + pose.eye_height,
-    ]
+    )
 }
 
 /// Returns camera right, up and forward directions in game axes.
-pub(crate) fn camera_axes(rotation: Quat) -> ([f32; 3], [f32; 3], [f32; 3]) {
+pub(crate) fn camera_axes(rotation: Quat) -> (Direction, Direction, Direction) {
     let right = rotation * Vec3::X;
     let up = rotation * Vec3::Y;
     let forward = rotation * Vec3::NEG_Z;
 
     (
-        from_bevy([right.x, right.y, right.z]),
-        from_bevy([up.x, up.y, up.z]),
-        from_bevy([forward.x, forward.y, forward.z]),
+        from_bevy_direction([right.x, right.y, right.z]),
+        from_bevy_direction([up.x, up.y, up.z]),
+        from_bevy_direction([forward.x, forward.y, forward.z]),
     )
 }
 
@@ -198,7 +199,7 @@ fn update_weather(
         .map_or_else(|| Sky::neutral().sunlight, SkyLook::sunlight);
     let sun_direction = look
         .as_ref()
-        .map_or([0.0, 0.0, 1.0], |look| look.sun_look.light);
+        .map_or(Direction::new(0.0, 0.0, 1.0), |look| look.sun_look.light);
 
     let exposure = Exposure::default().exposure();
 
@@ -249,8 +250,8 @@ fn apply_image_space_uniform(
 ///
 /// Ambient and sunlight are light multipliers rather than display samples, so
 /// they stay un-decoded like the original stored-value lighting path.
-pub(crate) fn linear_color(channels: [f32; 3]) -> Color {
-    Color::linear_rgb(channels[0], channels[1], channels[2])
+pub(crate) fn linear_color(channels: Rgb) -> Color {
+    Color::linear_rgb(channels.red, channels.green, channels.blue)
 }
 
 /// Returns the disabled distance fog used by exterior views.
@@ -279,7 +280,7 @@ pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<FogValu
         return;
     };
 
-    fog.color = Color::srgba(value.color[0], value.color[1], value.color[2], 0.0);
+    fog.color = Color::srgba(value.color.red, value.color.green, value.color.blue, 0.0);
     fog.falloff = FogFalloff::Linear {
         start: value.near,
         end: value.far,
@@ -379,7 +380,7 @@ pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
     SkyLook::for_cell_frame_at(
         session.world(),
         session.cell(),
-        session.game_hour(),
+        session.game_hour().hours(),
         session.days_passed(),
         session.weather_frame(),
     )

@@ -34,10 +34,10 @@ pub struct CollisionObject {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BodyOffset {
     /// Translation in Havok units.
-    pub translation: [f32; 3],
+    pub translation: Offset,
 
     /// Rotation quaternion in x, y, z, w order.
-    pub rotation: [f32; 4],
+    pub rotation: Quaternion,
 }
 
 /// A `bhkRigidBody` or `bhkRigidBodyT` block.
@@ -56,13 +56,13 @@ pub enum CollisionShape {
     /// A convex hull built from stored vertices.
     ConvexHull {
         /// Hull vertices in shape space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
     },
 
     /// An axis-aligned box described by half extents.
     Cuboid {
         /// Half extents along each local axis.
-        half_extents: [f32; 3],
+        half_extents: Extents,
     },
 
     /// A sphere centred on the body origin.
@@ -74,10 +74,10 @@ pub enum CollisionShape {
     /// A capsule around a line segment.
     Capsule {
         /// First endpoint in shape space.
-        first: [f32; 3],
+        first: Position,
 
         /// Second endpoint in shape space.
-        second: [f32; 3],
+        second: Position,
 
         /// Smaller of the two stored endpoint radii.
         radius: f32,
@@ -86,10 +86,10 @@ pub enum CollisionShape {
     /// A triangle mesh in shape space.
     Trimesh {
         /// Mesh vertices in shape space.
-        vertices: Vec<[f32; 3]>,
+        vertices: Vec<Position>,
 
         /// Triangle indices.
-        triangles: Vec<[u32; 3]>,
+        triangles: Vec<Triangle>,
     },
 }
 
@@ -109,20 +109,15 @@ pub struct CollisionBody {
     pub shape: CollisionShape,
 
     /// NIF-space transform of the collision object's target node.
-    pub transform: [[f32; 4]; 4],
+    pub transform: TransformMatrix,
 
     /// Local body offset, only present on `bhkRigidBodyT`.
     pub offset: Option<BodyOffset>,
 }
 
 /// Identity used when a block has no transform.
-const fn identity() -> [[f32; 4]; 4] {
-    [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+const fn identity() -> TransformMatrix {
+    TransformMatrix::IDENTITY
 }
 
 impl Nif {
@@ -160,9 +155,10 @@ impl Nif {
         let offset = if transformed {
             cursor.take(48)?;
 
-            let translation = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+            let translation = Offset::new(cursor.f32()?, cursor.f32()?, cursor.f32()?);
             let _translation_w = cursor.f32()?;
-            let rotation = [cursor.f32()?, cursor.f32()?, cursor.f32()?, cursor.f32()?];
+            let rotation =
+                Quaternion::new(cursor.f32()?, cursor.f32()?, cursor.f32()?, cursor.f32()?);
 
             Some(BodyOffset {
                 translation,
@@ -284,7 +280,7 @@ impl Nif {
         cursor.take(4)?;
 
         Ok(CollisionShape::Cuboid {
-            half_extents: [x, y, z],
+            half_extents: Extents::new(x, y, z),
         })
     }
 
@@ -300,9 +296,9 @@ impl Nif {
     /// Reads a capsule's endpoints and radius.
     fn capsule_shape(&self, block: Block) -> Result<CollisionShape> {
         let mut cursor = self.shape_cursor(block, 8)?;
-        let first = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+        let first = Position::new(cursor.f32()?, cursor.f32()?, cursor.f32()?);
         let first_radius = cursor.f32()?;
-        let second = [cursor.f32()?, cursor.f32()?, cursor.f32()?];
+        let second = Position::new(cursor.f32()?, cursor.f32()?, cursor.f32()?);
         let second_radius = cursor.f32()?;
 
         Ok(CollisionShape::Capsule {
@@ -352,7 +348,7 @@ impl Nif {
             let c = u32::from(cursor.u16()?);
             cursor.take(PACKED_TRIANGLE_BYTES - PACKED_INDEX_BYTES)?;
 
-            triangles.push([a, b, c]);
+            triangles.push(Triangle::new(a, b, c));
         }
 
         let vertex_count = cursor.u32()? as usize;
@@ -361,16 +357,16 @@ impl Nif {
 
         for _ in 0..vertex_count {
             let vertex = if compressed {
-                [
+                Position::new(
                     read_half(&mut cursor)?,
                     read_half(&mut cursor)?,
                     read_half(&mut cursor)?,
-                ]
+                )
             } else {
-                [cursor.f32()?, cursor.f32()?, cursor.f32()?]
+                Position::new(cursor.f32()?, cursor.f32()?, cursor.f32()?)
             };
 
-            vertices.push([vertex[0] * scale, vertex[1] * scale, vertex[2] * scale]);
+            vertices.push(vertex.scaled(scale));
         }
 
         let sub_shape_count = usize::from(cursor.u16()?);
@@ -395,7 +391,7 @@ impl Nif {
             let z = cursor.f32()?;
             let _w = cursor.f32()?;
 
-            vertices.push([x, y, z]);
+            vertices.push(Position::new(x, y, z));
         }
 
         let normal_count = cursor.u32()? as usize;

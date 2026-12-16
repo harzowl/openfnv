@@ -1,5 +1,6 @@
 //! Exterior weather distance fog from the weather `FNAM` table.
 
+use openfnv_core::Rgb;
 use openfnv_data::Weather;
 
 use crate::sky::interior::InteriorFog;
@@ -9,7 +10,7 @@ use crate::sky::sun::Timing;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct FogValues {
     /// Fog colour in normalized RGB.
-    pub color: [f32; 3],
+    pub color: Rgb,
 
     /// Distance where fog begins, in world units.
     pub near: f32,
@@ -36,7 +37,7 @@ impl From<InteriorFog> for FogValues {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ExteriorFog {
     /// Blended fog colour in normalized RGB.
-    pub color: [f32; 3],
+    pub color: Rgb,
 
     /// Near distance blended between day and night and weather pair.
     pub near: f32,
@@ -69,7 +70,7 @@ impl ExteriorFog {
         hour: f32,
         timing: Timing,
         extension: f32,
-        color: [f32; 3],
+        color: Rgb,
     ) -> Self {
         let day = day_factor(hour, timing, extension);
         let current = sample(weather, day);
@@ -120,7 +121,7 @@ pub(crate) fn day_factor(hour: f32, timing: Timing, extension: f32) -> f32 {
         let span = sunset_end - timing.sunset_begin;
 
         if span > f32::EPSILON {
-            return (sunset_end - hour) / span;
+            return 1.0 - (hour - timing.sunset_begin) / span;
         }
     }
 

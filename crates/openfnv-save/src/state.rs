@@ -1,7 +1,7 @@
 //! Cell and player pose encoding.
 
 use openfnv_core::FormId;
-use openfnv_data::{Rotation, Transform, Vector3};
+use openfnv_data::{Position, Rotation, Transform};
 
 use crate::error::{Result, SaveError};
 
@@ -36,13 +36,17 @@ impl State {
         bytes.extend_from_slice(&VERSION.to_le_bytes());
         bytes.extend_from_slice(&self.cell.raw().to_le_bytes());
 
-        for value in self
-            .transform
-            .position
-            .to_array()
-            .into_iter()
-            .chain(self.transform.rotation.to_array())
-        {
+        let position = self.transform.position;
+        let rotation = self.transform.rotation;
+
+        for value in [
+            position.x,
+            position.y,
+            position.z,
+            rotation.pitch,
+            rotation.roll,
+            rotation.yaw,
+        ] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
 
@@ -79,10 +83,14 @@ impl State {
 
         Ok(Self {
             cell,
-            transform: Transform::new(
-                Vector3::from_array([values[0], values[1], values[2]]),
-                Rotation::from_array([values[3], values[4], values[5]]),
-            ),
+            transform: Transform {
+                position: Position::new(values[0], values[1], values[2]),
+                rotation: Rotation {
+                    pitch: values[3],
+                    roll: values[4],
+                    yaw: values[5],
+                },
+            },
         })
     }
 }

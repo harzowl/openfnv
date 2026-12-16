@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
+use openfnv_core::{Position, Seconds, Velocity};
 use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationMesh, PrecipitationTransform, PrecipitationVolume,
 };
@@ -36,18 +37,18 @@ const HALF_OFFSET: f32 = 0.5;
 /// Bounds used for wrapping and depth fade in the vertex shader.
 pub(super) struct Bounds {
     /// Minimum corner in system space.
-    pub(super) min: [f32; 3],
+    pub(super) min: Position,
 
     /// Maximum corner in system space.
-    pub(super) max: [f32; 3],
+    pub(super) max: Position,
 }
 
 impl Bounds {
     /// Extends the z range through the velocity sweep over one lifetime.
     pub(super) fn extend_z(&mut self, velocity_z: f32, life_span: f32, translation_z: f32) {
         let end = translation_z + velocity_z * life_span;
-        self.min[2] = translation_z.min(end);
-        self.max[2] = translation_z.max(end);
+        self.min.z = translation_z.min(end);
+        self.max.z = translation_z.max(end);
     }
 }
 
@@ -141,11 +142,11 @@ fn trig_entries() -> &'static [(f32, f32); TRIG_TABLE_SIZE] {
 /// Returns the velocity rotated into system space for an emitter volume.
 pub(super) fn volume_velocity(
     volume: &PrecipitationVolume,
-    velocity: [f32; 3],
-) -> ([f32; 3], PrecipitationTransform) {
+    velocity: Velocity,
+) -> (Velocity, PrecipitationTransform) {
     let transform = volume_transform(volume);
 
-    (transform.apply_rotation(velocity), transform)
+    (transform.apply_velocity(velocity), transform)
 }
 
 /// Returns the emitter-to-system transform for a volume.
@@ -163,25 +164,25 @@ pub(super) fn volume_bounds(
     volume: &PrecipitationVolume,
     transform: &PrecipitationTransform,
 ) -> Bounds {
-    let z = transform.translation[2];
+    let z = transform.translation.z;
 
     match volume {
         PrecipitationVolume::Box { width, height, .. } => Bounds {
-            min: [-width * HALF_OFFSET, -height * HALF_OFFSET, z],
-            max: [width * HALF_OFFSET, height * HALF_OFFSET, z],
+            min: Position::new(-width * HALF_OFFSET, -height * HALF_OFFSET, z),
+            max: Position::new(width * HALF_OFFSET, height * HALF_OFFSET, z),
         },
         PrecipitationVolume::Sphere { radius, .. }
         | PrecipitationVolume::Cylinder { radius, .. } => Bounds {
-            min: [-radius, -radius, z],
-            max: [*radius, *radius, z],
+            min: Position::new(-radius, -radius, z),
+            max: Position::new(*radius, *radius, z),
         },
         PrecipitationVolume::Mesh { mesh, .. } => {
             let center = mesh.bound_center;
             let radius = mesh.bound_radius;
 
             Bounds {
-                min: [center[0] - radius, center[1] - radius, z],
-                max: [center[0] + radius, center[1] + radius, z],
+                min: Position::new(center.x - radius, center.y - radius, z),
+                max: Position::new(center.x + radius, center.y + radius, z),
             }
         }
     }
@@ -193,17 +194,17 @@ pub(super) fn sampled_particles(
     template: &Template,
     emitter: &PrecipitationEmitter,
     transform: &PrecipitationTransform,
-    velocity: [f32; 3],
+    velocity: Velocity,
     count: u16,
 ) -> Option<Vec<PrecipitationVertex>> {
     let mut vertices = Vec::with_capacity(template.positions.len() * usize::from(count));
-    let sweep = scale(velocity, emitter.life_span);
+    let sweep = velocity.displacement_over(Seconds::new(emitter.life_span));
 
     for particle in 0..count {
         let local = sample_volume(random, &emitter.volume, transform)?;
         let phase = random.unit();
-        let offset = scale(sweep, phase);
-        let seed = add(local, offset);
+        let offset = sweep.scaled(phase);
+        let seed = local.offset_by(offset);
 
         for (index, position) in template.positions.iter().enumerate() {
             vertices.push(PrecipitationVertex {
@@ -224,13 +225,13 @@ fn sample_volume(
     random: &mut Random,
     volume: &PrecipitationVolume,
     transform: &PrecipitationTransform,
-) -> Option<[f32; 3]> {
+) -> Option<Position> {
     let point = match volume {
-        PrecipitationVolume::Box { width, height, .. } => [
+        PrecipitationVolume::Box { width, height, .. } => Position::new(
             width * (random.unit() - HALF_OFFSET),
             height * (random.unit() - HALF_OFFSET),
             0.0,
-        ],
+        ),
         PrecipitationVolume::Sphere { radius, .. } => {
             let distance = radius * random.unit();
             let first = random.unit() * std::f32::consts::TAU;
@@ -238,22 +239,22 @@ fn sample_volume(
             let (first_sin, first_cos) = first.sin_cos();
             let (second_sin, second_cos) = second.sin_cos();
 
-            [
+            Position::new(
                 distance * second_sin * first_cos,
                 distance * second_sin * first_sin,
                 distance * second_cos,
-            ]
+            )
         }
         PrecipitationVolume::Cylinder { radius, height, .. } => {
             let distance = radius * random.unit();
             let angle = random.unit() * std::f32::consts::TAU;
             let (sin, cos) = angle.sin_cos();
 
-            [
+            Position::new(
                 distance * cos,
                 distance * sin,
                 (random.unit() - HALF_OFFSET) * height,
-            ]
+            )
         }
         PrecipitationVolume::Mesh {
             mesh,
@@ -274,7 +275,7 @@ fn sample_mesh(
     random: &mut Random,
     mesh: &PrecipitationMesh,
     emission_type: u32,
-) -> Option<[f32; 3]> {
+) -> Option<Position> {
     if mesh.positions.is_empty() {
         return None;
     }
@@ -287,7 +288,7 @@ fn sample_mesh(
 }
 
 /// Picks a random vertex from the mesh.
-fn sample_vertex(random: &mut Random, mesh: &PrecipitationMesh) -> [f32; 3] {
+fn sample_vertex(random: &mut Random, mesh: &PrecipitationMesh) -> Position {
     let count = mesh.positions.len() as u32;
     let index = (random.draw() as u32 % count) as usize;
 
@@ -295,7 +296,7 @@ fn sample_vertex(random: &mut Random, mesh: &PrecipitationMesh) -> [f32; 3] {
 }
 
 /// Copies the vertices of one triangle.
-fn triangle(mesh: &PrecipitationMesh, index: usize) -> Option<[[f32; 3]; 3]> {
+fn triangle(mesh: &PrecipitationMesh, index: usize) -> Option<[Position; 3]> {
     let base = index * 3;
     let a = *mesh.indices.get(base)? as usize;
     let b = *mesh.indices.get(base + 1)? as usize;
@@ -340,13 +341,13 @@ fn sample_face(
     random: &mut Random,
     mesh: &PrecipitationMesh,
     on_surface: bool,
-) -> Option<[f32; 3]> {
+) -> Option<Position> {
     let corners = triangle(mesh, pick_triangle(random, mesh)?)?;
-    let center = [
-        (corners[0][0] + corners[1][0] + corners[2][0]) / 3.0,
-        (corners[0][1] + corners[1][1] + corners[2][1]) / 3.0,
-        (corners[0][2] + corners[1][2] + corners[2][2]) / 3.0,
-    ];
+    let center = Position::new(
+        (corners[0].x + corners[1].x + corners[2].x) / 3.0,
+        (corners[0].y + corners[1].y + corners[2].y) / 3.0,
+        (corners[0].z + corners[1].z + corners[2].z) / 3.0,
+    );
 
     if !on_surface {
         return Some(center);
@@ -354,11 +355,15 @@ fn sample_face(
 
     let factor = fast_sqrt(random.unit());
     let along = random.unit();
-    let edge_a = sub(corners[1], corners[0]);
-    let edge_b = sub(corners[2], corners[0]);
-    let offset = add(scale(sub(scale(edge_b, along), edge_a), factor), corners[0]);
+    let edge_a = corners[0].offset_to(corners[1]);
+    let edge_b = corners[0].offset_to(corners[2]);
+    let inside = edge_b
+        .scaled(along)
+        .offset_by(edge_a.scaled(-1.0))
+        .scaled(factor);
+    let offset = corners[0].offset_by(inside);
 
-    Some(add(edge_a, offset))
+    Some(offset.offset_by(edge_a))
 }
 
 /// Samples an edge midpoint or a random point along it.
@@ -366,7 +371,7 @@ fn sample_edge(
     random: &mut Random,
     mesh: &PrecipitationMesh,
     random_point: bool,
-) -> Option<[f32; 3]> {
+) -> Option<Position> {
     let corners = triangle(mesh, pick_triangle(random, mesh)?)?;
     let choice = random.draw() as u32 % 3;
     let (first, second) = match choice {
@@ -374,15 +379,20 @@ fn sample_edge(
         2 => (corners[0], corners[2]),
         _ => (corners[0], corners[1]),
     };
-    let midpoint = scale(add(first, second), HALF_OFFSET);
+    let midpoint = Position::new(
+        (first.x + second.x) * HALF_OFFSET,
+        (first.y + second.y) * HALF_OFFSET,
+        (first.z + second.z) * HALF_OFFSET,
+    );
 
     if !random_point {
         return Some(midpoint);
     }
 
     let share = random.unit();
+    let displacement = first.offset_to(second).scaled(share);
 
-    Some(add(first, scale(sub(second, first), share)))
+    Some(first.offset_by(displacement))
 }
 
 /// One Newton step of the game's square-root approximation.
@@ -390,30 +400,4 @@ fn fast_sqrt(value: f32) -> f32 {
     let guess = f32::from_bits(INVERSE_SQRT_GUESS.wrapping_sub(value.to_bits() >> 1));
     let step = 1.5 - (HALF_OFFSET * value) * guess * guess;
     value * (guess * step)
-}
-
-/// Applies a component-wise binary operation to two vectors.
-fn zip(left: [f32; 3], right: [f32; 3], operation: impl Fn(f32, f32) -> f32) -> [f32; 3] {
-    let mut result = [0.0; 3];
-
-    for index in 0..3 {
-        result[index] = operation(left[index], right[index]);
-    }
-
-    result
-}
-
-/// Adds two vectors.
-pub(super) fn add(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    zip(left, right, |a, b| a + b)
-}
-
-/// Subtracts two vectors.
-fn sub(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    zip(left, right, |a, b| a - b)
-}
-
-/// Scales a vector by a scalar.
-pub(super) fn scale(vector: [f32; 3], scalar: f32) -> [f32; 3] {
-    vector.map(|component| component * scalar)
 }

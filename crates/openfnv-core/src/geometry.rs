@@ -1,0 +1,310 @@
+//! Matrices, rows and index triples shared by engine layers.
+
+use crate::vector::{Direction, Offset, Position};
+
+/// One row of a 3 by 3 rotation matrix.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RotationRow {
+    /// First component.
+    pub x: f32,
+
+    /// Second component.
+    pub y: f32,
+
+    /// Third component.
+    pub z: f32,
+}
+
+impl RotationRow {
+    /// Builds a rotation row from its named components.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z }
+    }
+}
+
+/// One row of a 4 by 4 transform matrix.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TransformRow {
+    /// First component.
+    pub x: f32,
+
+    /// Second component.
+    pub y: f32,
+
+    /// Third component.
+    pub z: f32,
+
+    /// Fourth component.
+    pub w: f32,
+}
+
+impl TransformRow {
+    /// Builds a transform row from its named components.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
+        Self { x, y, z, w }
+    }
+}
+
+/// A quaternion orientation in X, Y, Z, W order.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Quaternion {
+    /// X component.
+    pub x: f32,
+
+    /// Y component.
+    pub y: f32,
+
+    /// Z component.
+    pub z: f32,
+
+    /// W component.
+    pub w: f32,
+}
+
+impl Quaternion {
+    /// Builds a quaternion from its named components.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
+        Self { w, x, y, z }
+    }
+}
+
+/// A triangle described by three vertex indices.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Triangle {
+    /// First vertex index.
+    pub first: u32,
+
+    /// Second vertex index.
+    pub second: u32,
+
+    /// Third vertex index.
+    pub third: u32,
+}
+
+impl Triangle {
+    /// Builds a triangle from three vertex indices.
+    #[must_use]
+    pub const fn new(first: u32, second: u32, third: u32) -> Self {
+        Self {
+            first,
+            second,
+            third,
+        }
+    }
+}
+
+/// A three by three row rotation matrix.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RotationMatrix {
+    /// First row.
+    pub first_row: RotationRow,
+
+    /// Second row.
+    pub second_row: RotationRow,
+
+    /// Third row.
+    pub third_row: RotationRow,
+}
+
+impl RotationMatrix {
+    /// The identity matrix.
+    pub const IDENTITY: Self = Self::new(
+        RotationRow::new(1.0, 0.0, 0.0),
+        RotationRow::new(0.0, 1.0, 0.0),
+        RotationRow::new(0.0, 0.0, 1.0),
+    );
+
+    /// Builds a matrix from its named rows.
+    #[must_use]
+    pub const fn new(
+        first_row: RotationRow,
+        second_row: RotationRow,
+        third_row: RotationRow,
+    ) -> Self {
+        Self {
+            first_row,
+            second_row,
+            third_row,
+        }
+    }
+
+    /// Rotates a position about the origin.
+    #[must_use]
+    pub fn apply_position(&self, value: Position) -> Position {
+        let row =
+            |values: RotationRow| values.x * value.x + values.y * value.y + values.z * value.z;
+
+        Position::new(
+            row(self.first_row),
+            row(self.second_row),
+            row(self.third_row),
+        )
+    }
+
+    /// Rotates a displacement.
+    #[must_use]
+    pub fn apply_offset(&self, value: Offset) -> Offset {
+        let row =
+            |values: RotationRow| values.x * value.x + values.y * value.y + values.z * value.z;
+
+        Offset::new(
+            row(self.first_row),
+            row(self.second_row),
+            row(self.third_row),
+        )
+    }
+
+    /// Rotates a direction.
+    #[must_use]
+    pub fn apply_direction(&self, value: Direction) -> Direction {
+        let row =
+            |values: RotationRow| values.x * value.x + values.y * value.y + values.z * value.z;
+
+        Direction::new(
+            row(self.first_row),
+            row(self.second_row),
+            row(self.third_row),
+        )
+    }
+
+    /// Multiplies two matrices as `self * right`.
+    #[must_use]
+    pub fn multiply(&self, right: &Self) -> Self {
+        Self::new(
+            self.row_times(right, self.first_row),
+            self.row_times(right, self.second_row),
+            self.row_times(right, self.third_row),
+        )
+    }
+
+    /// Returns the transpose of this matrix.
+    #[must_use]
+    pub fn transpose(&self) -> Self {
+        Self::new(
+            RotationRow::new(self.first_row.x, self.second_row.x, self.third_row.x),
+            RotationRow::new(self.first_row.y, self.second_row.y, self.third_row.y),
+            RotationRow::new(self.first_row.z, self.second_row.z, self.third_row.z),
+        )
+    }
+
+    /// Builds one product row from `right` and a left row.
+    fn row_times(&self, right: &Self, left: RotationRow) -> RotationRow {
+        RotationRow::new(
+            left.x * right.first_row.x + left.y * right.second_row.x + left.z * right.third_row.x,
+            left.x * right.first_row.y + left.y * right.second_row.y + left.z * right.third_row.y,
+            left.x * right.first_row.z + left.y * right.second_row.z + left.z * right.third_row.z,
+        )
+    }
+}
+
+/// A four by four row transform matrix.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransformMatrix {
+    /// First row.
+    pub first_row: TransformRow,
+
+    /// Second row.
+    pub second_row: TransformRow,
+
+    /// Third row.
+    pub third_row: TransformRow,
+
+    /// Fourth row.
+    pub fourth_row: TransformRow,
+}
+
+impl TransformMatrix {
+    /// The identity matrix.
+    pub const IDENTITY: Self = Self::new(
+        TransformRow::new(1.0, 0.0, 0.0, 0.0),
+        TransformRow::new(0.0, 1.0, 0.0, 0.0),
+        TransformRow::new(0.0, 0.0, 1.0, 0.0),
+        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    );
+
+    /// Builds a matrix from its named rows.
+    #[must_use]
+    pub const fn new(
+        first_row: TransformRow,
+        second_row: TransformRow,
+        third_row: TransformRow,
+        fourth_row: TransformRow,
+    ) -> Self {
+        Self {
+            fourth_row,
+            third_row,
+            second_row,
+            first_row,
+        }
+    }
+
+    /// Multiplies two matrices as `self * right`.
+    #[must_use]
+    pub fn multiply(&self, right: &Self) -> Self {
+        let first = self.row_times(right, self.first_row);
+        let second = self.row_times(right, self.second_row);
+        let third = self.row_times(right, self.third_row);
+        let fourth = self.row_times(right, self.fourth_row);
+
+        Self::new(first, second, third, fourth)
+    }
+
+    /// Applies this matrix to `point`, dividing by the homogeneous W.
+    #[must_use]
+    pub fn transform_point(&self, point: Position) -> Position {
+        let apply = |row: TransformRow| row.x * point.x + row.y * point.y + row.z * point.z + row.w;
+        let w = apply(self.fourth_row);
+
+        if w.abs() <= f32::EPSILON {
+            return Position::new(
+                apply(self.first_row),
+                apply(self.second_row),
+                apply(self.third_row),
+            );
+        }
+
+        Position::new(
+            apply(self.first_row) / w,
+            apply(self.second_row) / w,
+            apply(self.third_row) / w,
+        )
+    }
+
+    /// Applies the upper three rows to a direction without translation.
+    #[must_use]
+    pub fn transform_direction(&self, direction: Direction) -> Direction {
+        let apply =
+            |row: TransformRow| row.x * direction.x + row.y * direction.y + row.z * direction.z;
+
+        Direction::new(
+            apply(self.first_row),
+            apply(self.second_row),
+            apply(self.third_row),
+        )
+    }
+
+    /// Builds one product row from `right` and a left row.
+    fn row_times(&self, right: &Self, left: TransformRow) -> TransformRow {
+        TransformRow::new(
+            left.x * right.first_row.x
+                + left.y * right.second_row.x
+                + left.z * right.third_row.x
+                + left.w * right.fourth_row.x,
+            left.x * right.first_row.y
+                + left.y * right.second_row.y
+                + left.z * right.third_row.y
+                + left.w * right.fourth_row.y,
+            left.x * right.first_row.z
+                + left.y * right.second_row.z
+                + left.z * right.third_row.z
+                + left.w * right.fourth_row.z,
+            left.x * right.first_row.w
+                + left.y * right.second_row.w
+                + left.z * right.third_row.w
+                + left.w * right.fourth_row.w,
+        )
+    }
+}

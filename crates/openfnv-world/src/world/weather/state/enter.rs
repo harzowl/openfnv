@@ -1,6 +1,6 @@
 //! Cell entry region and climate selection.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameTime, Position};
 
 use crate::world::World;
 
@@ -18,7 +18,7 @@ impl WeatherState {
         world: &World,
         cell: CellHandle,
         worldspace: Option<FormHandle>,
-        position: [f32; 3],
+        position: Position,
     ) {
         let Some(cell_data) = world.cell(cell) else {
             return;
@@ -50,7 +50,7 @@ impl WeatherState {
         };
 
         self.region = world
-            .cell_region_at_handle(cell, space, position[0], position[1])
+            .cell_region_at_handle(cell, space, position)
             .map(|(handle, _)| handle);
         self.entered_cell = Some(cell);
         self.entered_worldspace = worldspace;
@@ -67,8 +67,8 @@ impl WeatherState {
         climate: FormHandle,
         cell: Option<CellHandle>,
         worldspace: Option<FormHandle>,
-        position: Option<[f32; 2]>,
-        hour: f32,
+        position: Option<Position>,
+        hour: GameTime,
     ) {
         if self.climate != Some(climate) {
             self.change_climate(climate);
@@ -104,7 +104,7 @@ impl WeatherState {
         world: &World,
         cell: Option<CellHandle>,
         worldspace: Option<FormHandle>,
-        position: Option<[f32; 2]>,
+        position: Option<Position>,
     ) {
         if let Some(cell) = cell {
             if self.entered_cell != Some(cell) || self.entered_worldspace != worldspace {
@@ -124,9 +124,9 @@ impl WeatherState {
         };
 
         if self.entered_worldspace != Some(space) || self.entered_cell.is_some() {
-            self.region = position.and_then(|[x, y]| {
+            self.region = position.and_then(|point| {
                 world
-                    .region_at_handle(space, x, y)
+                    .region_at_handle(space, point)
                     .map(|(handle, _)| handle)
             });
             self.entered_cell = None;
@@ -140,16 +140,16 @@ impl WeatherState {
         world: &World,
         cell: CellHandle,
         worldspace: Option<FormHandle>,
-        position: Option<[f32; 2]>,
+        position: Option<Position>,
     ) {
-        let (Some(space), Some([x, y])) = (worldspace, position) else {
+        let (Some(space), Some(point)) = (worldspace, position) else {
             self.region = None;
 
             return;
         };
 
         self.region = world
-            .cell_region_at_handle(cell, space, x, y)
+            .cell_region_at_handle(cell, space, point)
             .map(|(handle, _)| handle);
     }
 }

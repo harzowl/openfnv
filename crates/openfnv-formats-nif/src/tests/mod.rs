@@ -353,11 +353,6 @@ fn node_body(child: u32) -> Vec<u8> {
 }
 
 /// Returns an identity 4x4 matrix for test assertions.
-pub(crate) const fn identity_matrix() -> [[f32; 4]; 4] {
-    [
-        [1.0, 0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+pub(crate) const fn identity_matrix() -> openfnv_core::TransformMatrix {
+    openfnv_core::TransformMatrix::IDENTITY
 }

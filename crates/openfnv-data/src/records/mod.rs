@@ -3,6 +3,7 @@
 pub(crate) mod climate;
 pub(crate) mod image_space;
 pub(crate) mod landscape;
+pub(crate) mod parameter_data;
 pub(crate) mod quest;
 pub(crate) mod reference;
 pub(crate) mod region;
@@ -10,18 +11,19 @@ pub(crate) mod script;
 pub(crate) mod settings;
 pub(crate) mod textures;
 pub(crate) mod weather;
+pub(crate) mod weather_types;
 
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
-use crate::records::weather::WeatherColor;
 use crate::rotation::Rotation;
 use crate::signature::{
     CNAM, DATA, EDID, FULL, INAM, MODL, NAMD, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR, XCLW,
 };
-use crate::transform::{Transform, Vector3};
+use crate::transform::Transform;
+use openfnv_core::{ByteRgba, Position, Radians};
 
 /// A `STAT` model reference; doors and activators reuse the same fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -205,13 +207,13 @@ pub struct Cell {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CellLighting {
     /// Ambient light colour for the interior.
-    pub ambient: WeatherColor,
+    pub ambient: ByteRgba,
 
     /// Directional light colour for the interior.
-    pub directional: WeatherColor,
+    pub directional: ByteRgba,
 
     /// Fog colour used by the interior.
-    pub fog: WeatherColor,
+    pub fog: ByteRgba,
 
     /// Near fog plane; the retail unit is not established here.
     pub fog_near: f32,
@@ -329,7 +331,7 @@ fn cell_lighting(signature: Signature, data: &[u8]) -> Result<CellLighting> {
         });
     }
 
-    let color = |offset: usize| WeatherColor {
+    let color = |offset: usize| ByteRgba {
         red: data[offset],
         green: data[offset + 1],
         blue: data[offset + 2],
@@ -430,12 +432,16 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
 
             f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
         };
-        let position = Vector3 {
+        let position = Position {
             x: read(0),
             y: read(4),
             z: read(8),
         };
-        let rotation = Rotation::from_array([read(12), read(16), read(20)]);
+        let rotation = Rotation::new(
+            Radians::new(read(12)),
+            Radians::new(read(16)),
+            Radians::new(read(20)),
+        );
         let scale = if stride == 28 { read(24) } else { 1.0 };
 
         value.push(CollectionPlacement {

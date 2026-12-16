@@ -1,5 +1,6 @@
 //! Particle template geometry: generated billboard quads or a mesh copy.
 
+use openfnv_core::{Position, TextureCoordinate};
 use openfnv_formats_nif::{PrecipitationMesh, PrecipitationTemplate};
 
 /// Maximum quad count so four vertices per quad fit in sixteen-bit indices.
@@ -9,15 +10,20 @@ const QUAD_COUNT_CAP: u16 = 0x3fff;
 const MAX_VERTICES: u32 = 0xffff;
 
 /// Quad template corner signs.
-const QUAD_CORNERS: [[f32; 3]; 4] = [
-    [-1.0, 0.0, -1.0],
-    [1.0, 0.0, -1.0],
-    [1.0, 0.0, 1.0],
-    [-1.0, 0.0, 1.0],
+const QUAD_CORNERS: [Position; 4] = [
+    Position::new(-1.0, 0.0, -1.0),
+    Position::new(1.0, 0.0, -1.0),
+    Position::new(1.0, 0.0, 1.0),
+    Position::new(-1.0, 0.0, 1.0),
 ];
 
 /// Quad template texture coordinates.
-const QUAD_UVS: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+const QUAD_UVS: [TextureCoordinate; 4] = [
+    TextureCoordinate::new(0.0, 1.0),
+    TextureCoordinate::new(1.0, 1.0),
+    TextureCoordinate::new(1.0, 0.0),
+    TextureCoordinate::new(0.0, 0.0),
+];
 
 /// Quad template triangle indices.
 const QUAD_INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
@@ -25,10 +31,10 @@ const QUAD_INDICES: [u32; 6] = [0, 1, 2, 0, 2, 3];
 /// Template geometry repeated for every particle.
 pub(super) struct Template {
     /// Template vertex positions in local template space.
-    pub(super) positions: Vec<[f32; 3]>,
+    pub(super) positions: Vec<Position>,
 
     /// Template vertex texture coordinates.
-    pub(super) uvs: Vec<[f32; 2]>,
+    pub(super) uvs: Vec<TextureCoordinate>,
 
     /// Flat triangle indices repeated for each particle.
     pub(super) indices: Vec<u32>,
@@ -46,13 +52,7 @@ pub(super) fn build_template(
         PrecipitationTemplate::Quad => Some(Template {
             positions: QUAD_CORNERS
                 .iter()
-                .map(|corner| {
-                    [
-                        corner[0] * initial_radius,
-                        corner[1] * initial_radius,
-                        corner[2] * initial_radius,
-                    ]
-                })
+                .map(|corner| corner.scaled(initial_radius))
                 .collect(),
             uvs: QUAD_UVS.to_vec(),
             indices: QUAD_INDICES.to_vec(),
@@ -80,7 +80,13 @@ fn mesh_template(geometry: &PrecipitationMesh) -> Option<Template> {
         .positions
         .iter()
         .enumerate()
-        .map(|(index, _)| geometry.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
+        .map(|(index, _)| {
+            geometry
+                .uvs
+                .get(index)
+                .copied()
+                .unwrap_or_else(TextureCoordinate::default)
+        })
         .collect();
 
     Some(Template {

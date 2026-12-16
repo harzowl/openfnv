@@ -1,6 +1,6 @@
 //! Landscape quadrant meshes.
 
-use openfnv_core::FormId;
+use openfnv_core::{Direction, FormId, Position, Rgba, TextureCoordinate};
 use openfnv_data::{
     CELL_SIZE, ColorGrid, HeightGrid, Landscape, NormalGrid, Quadrant, SAMPLE_SPACING,
 };
@@ -44,7 +44,7 @@ pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Te
     let Some(heights) = landscape.heights.as_ref() else {
         return Vec::new();
     };
-    let origin = [grid_x as f32 * CELL_SIZE, grid_y as f32 * CELL_SIZE, 0.0];
+    let origin = Position::new(grid_x as f32 * CELL_SIZE, grid_y as f32 * CELL_SIZE, 0.0);
 
     Quadrant::ALL
         .into_iter()
@@ -72,7 +72,7 @@ fn build_quadrant(
     heights: &HeightGrid,
     normals: Option<&NormalGrid>,
     colors: Option<&ColorGrid>,
-    origin: [f32; 3],
+    origin: Position,
     quadrant: Quadrant,
     base_texture: Option<FormId>,
 ) -> TerrainMesh {
@@ -87,30 +87,20 @@ fn build_quadrant(
             let height = heights.height(cell_column, cell_row).unwrap_or(0.0);
             let normal = normals
                 .and_then(|grid| grid.normal(cell_column, cell_row))
-                .unwrap_or([0.0, 0.0, 1.0]);
-            let color = colors
-                .and_then(|grid| grid.color(cell_column, cell_row))
-                .map_or([1.0; 4], |value| {
-                    [
-                        f32::from(value[0]) / 255.0,
-                        f32::from(value[1]) / 255.0,
-                        f32::from(value[2]) / 255.0,
-                        f32::from(value[3]) / 255.0,
-                    ]
-                });
+                .unwrap_or_else(|| Direction::new(0.0, 0.0, 1.0));
 
             vertices.push(Vertex {
-                position: [
-                    origin[0] + cell_column as f32 * SAMPLE_SPACING,
-                    origin[1] + cell_row as f32 * SAMPLE_SPACING,
-                    origin[2] + height,
-                ],
+                position: Position::new(
+                    origin.x + cell_column as f32 * SAMPLE_SPACING,
+                    origin.y + cell_row as f32 * SAMPLE_SPACING,
+                    origin.z + height,
+                ),
                 normal,
-                uv: [
+                uv: TextureCoordinate::new(
                     cell_column as f32 * SAMPLE_SPACING * uv_scale,
                     cell_row as f32 * SAMPLE_SPACING * uv_scale,
-                ],
-                color,
+                ),
+                color: terrain_color(colors, cell_column, cell_row),
             });
         }
     }
@@ -121,6 +111,21 @@ fn build_quadrant(
         quadrant,
         base_texture,
     }
+}
+
+/// Returns one sample's vertex colour, defaulting to opaque white.
+fn terrain_color(colors: Option<&ColorGrid>, column: usize, row: usize) -> Rgba {
+    let Some(value) = colors.and_then(|grid| grid.color(column, row)) else {
+        return Rgba::new(1.0, 1.0, 1.0, 1.0);
+    };
+    let rgb = crate::sky::color::color(openfnv_data::ByteRgba {
+        red: value.red,
+        green: value.green,
+        blue: value.blue,
+        alpha: value.alpha,
+    });
+
+    Rgba::new(rgb.red, rgb.green, rgb.blue, f32::from(value.alpha) / 255.0)
 }
 
 /// Builds the counter-clockwise triangle list for a quadrant.
