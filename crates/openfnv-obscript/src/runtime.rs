@@ -83,7 +83,7 @@ impl ScriptRuntime {
                 continue;
             };
 
-            // TODO(#371): run quest scripts once the remaining actor,
+            // TODO(#26): run quest scripts once the remaining actor,
             // inventory, dialogue and quest-stage commands are implemented.
             let slot = init_counter;
             init_counter = init_counter.wrapping_add(1);

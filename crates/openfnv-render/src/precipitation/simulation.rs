@@ -68,7 +68,7 @@ pub(crate) struct StandardSimulation {
     /// The stream starts from the deterministic model seed rather than the
     /// retail process-wide CRT state.
     ///
-    /// TODO(#372): share the CRT random stream across systems once the other
+    /// TODO(#376): share the CRT random stream across systems once the other
     /// engine consumers of that stream are modelled.
     random: Random,
 }
@@ -123,7 +123,7 @@ impl StandardSimulation {
     /// Assumption: the hidden pre-spawn frame history is not recorded, so the
     /// warmup uses a fixed 1/60 s step.
     ///
-    /// TODO(#372): preserve the real variable-step history before first spawn.
+    /// TODO(#376): preserve the real variable-step history before first spawn.
     pub(crate) fn prewarm(&mut self) {
         const WARM_STEP: f32 = 1.0 / 60.0;
 
