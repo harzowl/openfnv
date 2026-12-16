@@ -53,7 +53,7 @@ Press F3 to toggle the temporary debug overlay on a semi-opaque backing. It show
 
 Press F4 to toggle the temporary centred debug panel. The panel has a fixed height of 80% of the window with a 600-pixel minimum, and its content scrolls with the mouse wheel. Its category tab bar is generated from config sections linked with `in_game`:
 
-- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and temporary Cycle Weather and Cycle Test Precipitation buttons. Cycle Weather forces the next weather referenced by the active climate or weather region. Cycle Test Precipitation cycles the forced precipitation model for visual testing.
+- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and temporary Cycle Weather and Cycle Test Precipitation buttons. Cycle Weather forces the next weather referenced by the active climate or weather region. Cycle Test Precipitation toggles the forced near and far precipitation pair for visual testing, applying the retail pitch-based `rain`/`rainup` swap.
 - **Display** changes vsync live.
 - **Graphics** changes anti-aliasing live.
 
