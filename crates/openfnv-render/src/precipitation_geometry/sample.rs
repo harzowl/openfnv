@@ -176,7 +176,8 @@ pub(super) fn sampled_particles(
 
     for particle in 0..count {
         let local = sample_volume(random, &emitter.volume, transform)?;
-        let offset = scale(sweep, random.unit());
+        let phase = random.unit();
+        let offset = scale(sweep, phase);
         let seed = add(local, offset);
 
         for (index, position) in template.positions.iter().enumerate() {
@@ -185,6 +186,7 @@ pub(super) fn sampled_particles(
                 seed,
                 uv: template.uvs[index],
                 particle,
+                phase,
             });
         }
     }

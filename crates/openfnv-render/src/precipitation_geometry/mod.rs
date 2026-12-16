@@ -8,7 +8,10 @@
 mod sample;
 mod template;
 
-use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationEmitter, PrecipitationSystem};
+use openfnv_formats_nif::{
+    PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationSystem,
+    PrecipitationTransform, PrecipitationVolume,
+};
 
 use sample::{Random, sampled_particles, volume_bounds, volume_velocity};
 use template::{build_template, repeat_indices};
@@ -30,6 +33,9 @@ pub(crate) struct PrecipitationVertex {
 
     /// Particle index used to apply the active particle count.
     pub(crate) particle: u16,
+
+    /// Lifetime phase in the range zero to one for gravity-driven motion.
+    pub(crate) phase: f32,
 }
 
 /// Generated particle geometry and shader constants for one system.
@@ -43,6 +49,21 @@ pub(crate) struct PrecipitationGeometry {
 
     /// Velocity in system space used by wrapping and snow rotation.
     pub(crate) velocity: [f32; 3],
+
+    /// Constant gravity acceleration in system space, or zero.
+    pub(crate) gravity: [f32; 3],
+
+    /// Full box-depth offset vector in system space, or zero.
+    pub(crate) spawn_extent: [f32; 3],
+
+    /// Particle lifetime in seconds for gravity-driven motion.
+    pub(crate) life_span: f32,
+
+    /// Optional size growth and fade over the particle lifetime.
+    pub(crate) grow_fade: Option<PrecipitationGrowFade>,
+
+    /// Model-space placement of the particle-system node.
+    pub(crate) placement: PrecipitationTransform,
 
     /// Minimum wrap bounds in system space.
     pub(crate) min_position: [f32; 3],
@@ -97,12 +118,29 @@ pub(crate) fn build_geometry(
         billboard: system.billboard,
         rotation_speed: system.rotation_speed,
         velocity,
+        gravity: system.gravity,
+        spawn_extent: box_spawn_extent(&system.emitter.volume),
+        life_span: system.emitter.life_span,
+        grow_fade: system.grow_fade,
+        placement: system.placement,
         min_position: bounds.min,
         max_position: bounds.max,
         particle_count: count,
         vertices,
         indices,
     })
+}
+
+/// Returns the box depth extent in system space, or zero for other volumes.
+fn box_spawn_extent(volume: &PrecipitationVolume) -> [f32; 3] {
+    let PrecipitationVolume::Box {
+        transform, depth, ..
+    } = volume
+    else {
+        return [0.0; 3];
+    };
+
+    transform.apply_rotation([0.0, 0.0, depth * transform.scale])
 }
 
 /// Builds geometry with the fixed model-load seed.

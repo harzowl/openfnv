@@ -6,12 +6,13 @@ use bevy::camera::visibility::{NoCpuCulling, NoFrustumCulling};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_formats_nif::{Nif, PrecipitationModel};
+use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform};
 
 use crate::precipitation_geometry::{
     PrecipitationGeometry, PrecipitationVertex, build_model_geometry,
 };
 use crate::precipitation_material::PrecipitationMaterial;
+use crate::scene_assets::{from_bevy, to_bevy};
 use crate::sky_dome::sky_texture;
 
 /// Marker for one current or previous weather precipitation root.
@@ -142,7 +143,7 @@ fn spawn_systems(
             .spawn((
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
-                Transform::IDENTITY,
+                system_transform(&geometry.placement),
                 Visibility::Inherited,
                 NoFrustumCulling,
                 NoCpuCulling,
@@ -196,9 +197,61 @@ pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
     crate::scene_assets::triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
 }
 
-/// Encodes one vertex's particle index in the colour attribute.
+/// Encodes one vertex's particle index, lifetime phase and depth phase in the
+/// colour attribute.
 fn particle_color(vertex: &PrecipitationVertex) -> [f32; 4] {
-    [f32::from(vertex.particle), 0.0, 0.0, 1.0]
+    [
+        f32::from(vertex.particle),
+        vertex.phase,
+        depth_phase(vertex.seed, vertex.particle),
+        1.0,
+    ]
+}
+
+/// Deterministic pseudo-random depth phase from a particle's seed and index.
+fn depth_phase(seed: [f32; 3], particle: u16) -> f32 {
+    let mut hash = u32::from(particle).wrapping_mul(0x9E37_79B9);
+
+    for value in seed {
+        hash ^= value.to_bits();
+        hash = hash.rotate_left(13).wrapping_mul(0x85EB_CA6B);
+    }
+
+    hash ^= hash >> 16;
+    hash = hash.wrapping_mul(0x7FEB_352D);
+    hash ^= hash >> 15;
+    (hash & 0x00FF_FFFF) as f32 / 16_777_216.0
+}
+
+/// Converts the particle system's game-space placement into Bevy's frame.
+pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform {
+    let column = |index: usize| {
+        let bevy_axis = match index {
+            0 => [1.0, 0.0, 0.0],
+            1 => [0.0, 1.0, 0.0],
+            _ => [0.0, 0.0, 1.0],
+        };
+        let game_axis = from_bevy(bevy_axis);
+        let rotated = [
+            placement.rotation[0][0] * game_axis[0]
+                + placement.rotation[0][1] * game_axis[1]
+                + placement.rotation[0][2] * game_axis[2],
+            placement.rotation[1][0] * game_axis[0]
+                + placement.rotation[1][1] * game_axis[1]
+                + placement.rotation[1][2] * game_axis[2],
+            placement.rotation[2][0] * game_axis[0]
+                + placement.rotation[2][1] * game_axis[1]
+                + placement.rotation[2][2] * game_axis[2],
+        ];
+        Vec3::from_array(to_bevy(rotated))
+    };
+    let rotation = Mat3::from_cols(column(0), column(1), column(2));
+
+    Transform {
+        translation: Vec3::from_array(to_bevy(placement.translation)),
+        rotation: Quat::from_mat3(&rotation),
+        scale: Vec3::splat(placement.scale),
+    }
 }
 
 /// Despawns a precipitation root and releases its mesh and material assets.
@@ -218,4 +271,37 @@ pub(crate) fn despawn_root(assets: &mut PrecipitationAssets<'_, '_>, root: Preci
     }
 
     assets.commands.entity(root.entity).despawn();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_close(actual: Vec3, expected: Vec3) {
+        assert!(
+            (actual - expected).length() < 1e-4,
+            "{actual} != {expected}"
+        );
+    }
+
+    #[test]
+    fn converts_identity_and_rotated_placement_into_bevy_space() {
+        let identity = PrecipitationTransform {
+            translation: [0.0, 0.0, 1024.0],
+            ..PrecipitationTransform::IDENTITY
+        };
+        let transform = system_transform(&identity);
+
+        assert_close(transform.translation, Vec3::new(0.0, 1024.0, 0.0));
+        assert_close(transform.rotation * Vec3::Y, Vec3::Y);
+        assert_close(transform.rotation * Vec3::X, Vec3::X);
+
+        let rotated = PrecipitationTransform {
+            rotation: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            ..PrecipitationTransform::IDENTITY
+        };
+        let transform = system_transform(&rotated);
+
+        assert_close(transform.rotation * Vec3::X, Vec3::Z);
+    }
 }

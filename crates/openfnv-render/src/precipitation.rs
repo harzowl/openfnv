@@ -6,7 +6,6 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_data::Weather;
 use openfnv_formats_nif::is_snow_model;
-use openfnv_game::Session;
 use openfnv_world::WeatherFrame;
 
 use crate::SessionHost;
@@ -102,19 +101,16 @@ pub(crate) fn update_precipitation(
 ) {
     if !inputs.settings.settings().graphics.precipitation {
         clear_roots(&mut assets, &mut state);
-
         return;
     }
 
     let Some(host) = inputs.host.as_deref() else {
         clear_roots(&mut assets, &mut state);
-
         return;
     };
 
     let Some(session) = host.session.as_ref() else {
         clear_roots(&mut assets, &mut state);
-
         return;
     };
 
@@ -135,7 +131,7 @@ pub(crate) fn update_precipitation(
         current_path: current_weather.and_then(model_path),
         camera_up,
         delta: inputs.time.delta_secs(),
-        visible: look.precipitation_visible && !camera_underwater(session),
+        visible: look.precipitation_visible && !session.is_underwater(),
     };
     let source = inputs
         .game_assets
@@ -309,13 +305,4 @@ fn set_root_visibility(
             Visibility::Hidden
         };
     }
-}
-
-/// Whether the camera sits below the relevant water surface.
-///
-/// The runtime cell state does not expose a water height yet; retail hides
-/// precipitation roots when the camera is below the player's relevant water
-/// height. This hook stays false until water-height state exists.
-fn camera_underwater(_session: &Session) -> bool {
-    false
 }

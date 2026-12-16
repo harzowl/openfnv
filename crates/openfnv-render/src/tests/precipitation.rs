@@ -41,6 +41,9 @@ fn system(template: PrecipitationTemplate, volume: PrecipitationVolume) -> Preci
         texture: None,
         emitter: emitter(volume),
         rotation_speed: 0.0,
+        gravity: [0.0; 3],
+        grow_fade: None,
+        placement: PrecipitationTransform::IDENTITY,
         world_space: false,
         template,
     }
@@ -124,6 +127,37 @@ fn builds_quad_templates_and_particle_seeds() {
             assert_eq!(vertex.seed, seed);
         }
     }
+}
+
+#[test]
+fn keeps_gravity_grow_fade_and_placement_for_falling_motion() {
+    let mut system = system(
+        PrecipitationTemplate::Quad,
+        box_volume([0.0, 0.0, 0.0], [8.0, 6.0, 4.0]),
+    );
+    system.gravity = [0.0, 0.0, -8640.0];
+    system.emitter.life_span = 0.5;
+    system.emitter.birth_rate = 4.0;
+    system.grow_fade = Some(openfnv_formats_nif::PrecipitationGrowFade {
+        grow_time: 0.125,
+        fade_time: 0.25,
+        base_scale: 0.5,
+    });
+    system.placement = PrecipitationTransform {
+        translation: [0.0, 0.0, 1024.0],
+        ..PrecipitationTransform::IDENTITY
+    };
+
+    let geometry = build_system(&system);
+
+    assert_eq!(geometry.gravity, [0.0, 0.0, -8640.0]);
+    assert_eq!(geometry.spawn_extent, [0.0, 0.0, 4.0]);
+    approx(geometry.life_span, 0.5);
+    assert_eq!(geometry.grow_fade, system.grow_fade);
+    assert_eq!(geometry.placement, system.placement);
+    assert_eq!(geometry.vertices.len(), 8);
+    assert!(geometry.vertices[0].phase >= 0.0 && geometry.vertices[0].phase <= 1.0);
+    assert_eq!(geometry.vertices[0].phase, geometry.vertices[3].phase);
 }
 
 #[test]
@@ -321,6 +355,10 @@ fn encodes_template_seed_uv_and_particle_index_in_the_mesh() {
     assert_eq!(uvs[2], geometry.vertices[2].uv);
     assert_eq!(particles[0][0], 0.0);
     assert_eq!(particles[4][0], 1.0);
+    assert!(particles[0][1] >= 0.0 && particles[0][1] <= 1.0);
+    assert_eq!(particles[0][1], geometry.vertices[0].phase);
+    assert!(particles[0][2] >= 0.0 && particles[0][2] <= 1.0);
+    assert_eq!(particles[0][2], particles[3][2]);
 }
 
 #[test]
