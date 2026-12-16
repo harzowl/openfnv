@@ -31,7 +31,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Formats    | `openfnv-formats-audio` | Audio file decoding                                        | Nothing                                                                                                                                   |
 | Domain     | `openfnv-data`          | Typed plugin records from ESM subrecords                   | `openfnv-core`, `openfnv-formats-esm`                                                                                                     |
 | Domain     | `openfnv-world`         | Worldspaces, cells, references and streaming               | `openfnv-core`, `openfnv-data`                                                                                                            |
-| Domain     | `openfnv-game`          | Rules, session loop and simulation                         | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-physics`, `openfnv-save`                                                        |
+| Domain     | `openfnv-game`          | Rules, session loop and simulation                         | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-obscript`, `openfnv-physics`, `openfnv-save`                                    |
 | Domain     | `openfnv-save`          | Game-state persistence                                     | `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game`                                                                           |
 | Loading    | `openfnv-loader`        | Builds the runtime world from plugin records               | `openfnv-core`, `openfnv-data`, `openfnv-formats-esm`, `openfnv-world`                                                                    |
 | Gameplay   | `openfnv-actors`        | Actors and actor values                                    | `openfnv-core`, `openfnv-world`, `openfnv-game`                                                                                           |
@@ -39,7 +39,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Gameplay   | `openfnv-combat`        | Damage, weapons and combat state                           | `openfnv-core`, `openfnv-world`, `openfnv-game`                                                                                           |
 | Gameplay   | `openfnv-quests`        | Quests and objectives                                      | `openfnv-core`, `openfnv-world`, `openfnv-game`                                                                                           |
 | Gameplay   | `openfnv-dialogue`      | Dialogue, topics and scenes                                | `openfnv-core`, `openfnv-world`, `openfnv-game`                                                                                           |
-| Gameplay   | `openfnv-script`        | ObScript runtime and compiler                              | `openfnv-core`, `openfnv-game`                                                                                                            |
+| Gameplay   | `openfnv-obscript`      | Compiled ObScript runtime, command host and scheduler      | `openfnv-core`, `openfnv-data`, `openfnv-world`                                                                                           |
 | Gameplay   | `openfnv-ui`            | XML tile menus and HUD                                     | `openfnv-core`                                                                                                                            |
 | Host       | `openfnv-render`        | Bevy renderer, scene extraction and sky                    | `openfnv-core`, `openfnv-world`, `openfnv-game`, `openfnv-assets`, `openfnv-formats-nif`, `openfnv-formats-dds`, `openfnv-settings`, Bevy |
 | Host       | `openfnv-physics`       | Rapier collision and character motion                      | `openfnv-core`, `openfnv-world`                                                                                                           |
@@ -51,7 +51,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Dev        | `openfnv-test-support`  | Shared test fixtures                                       | Dev only                                                                                                                                  |
 | Dev        | `xtask`                 | Repository checks                                          | Dev only                                                                                                                                  |
 
-The gameplay rows are target crates. They appear when their contract lands; until then `openfnv-game` holds the code. The editor, launcher and further app crates follow the same rule.
+The gameplay rows other than `openfnv-obscript` are target crates. They appear when their contract lands; until then `openfnv-game` holds the code. `openfnv-obscript` holds the first script runtime slice and is exposed as `openfnv::obscript`. The editor, launcher and further app crates follow the same rule.
 
 ## Dependency direction
 
@@ -59,7 +59,8 @@ The gameplay rows are target crates. They appear when their contract lands; unti
 formats ──> core
 data    ──> core + formats-esm
 world   ──> core + data
-game    ──> core + world
+obscript ──> core + data + world
+game    ──> core + data + world + obscript
 save    ──> core + data + world + game
 loader  ──> core + data + formats + world
 host    ──> core + world + formats

@@ -141,7 +141,7 @@ Weather precipitation follows the active weather's `MODL` path through the `NIF`
 
 Box, sphere, cylinder and mesh emitters sample the particle starting points with the deterministic retail random stream; boxes use width and height around the emitter centre, spheres and cylinders use their radius and height, and mesh emitters sample vertices, edges or faces according to the serialized emission mode.
 
-Each seed adds a random fraction of the velocity swept over the emitter lifetime, and the wrap bounds extend along Z over the same sweep. Each particle also keeps a lifetime phase. A world-space system resets its transform rotation and translation while preserving scale; the reset or composed system transform places its spawned mesh in model space. The camera-relative `WeatherRoot` follows the eye position; the temporary add-on rain override also applies the scripted activator's player-feet model-root offset.
+Each seed adds a random fraction of the velocity swept over the emitter lifetime, and the wrap bounds extend along Z over the same sweep. Each particle also keeps a lifetime phase. A world-space system resets its transform rotation and translation while preserving scale; the reset or composed system transform places its spawned mesh in model space. The camera-relative `WeatherRoot` follows the eye position. Each weather `MODL` root keeps its model-space placement; script-enabled activator roots use the activator world pose relative to the same eye root, so the rain script's `MoveTo` places its root at the player's feet while preserving the reference rotation and scale.
 
 Current and previous weather roots blend using `DATA[6]` and `DATA[7]` thresholds: the current root fades in after `DATA[6] / 255 * 0.999`, the previous root fades out before `DATA[7] / 255 * 0.999 + 0.001`, and each root's active particle count is `trunc_u16(count * factor)`.
 
@@ -157,13 +157,11 @@ The fragment stage returns saturated texel RGB multiplied by white vertex RGB pl
 
 Precipitation roots are hidden in ordinary interior sky modes and shown in exteriors and fake-exterior interiors with cell `DATA` flag `0x80`; `graphics.precipitation` gates the subsystem and records the original `bPrecipitation` key. The camera eye below the active cell's water surface hides precipitation; a cell has water from `DATA` flag `0x2`, using its `XCLW` height or the worldspace `NAMD` default water height.
 
-The asset source searches the base model and texture archives first and then official add-on main BSAs found in the data directory, so add-on precipitation models and textures load at runtime. Retail base and add-on `WTHR` records do not carry `MODL`; vanilla rain weathers use scripted activators, which remain outside this subsystem.
-
-While those activators are absent, the temporary Debug panel Cycle Test Precipitation button toggles the retail add-on rain pair on and off, tracked by #355. The override places the near and far models together at the player feet and follows the retail script's pitch swap between the `rain`/`rain2` and `rainup`/`rainup2` models below -40 degrees or above 50 degrees.
+The asset source searches the base model and texture archives first and then official add-on main BSAs found in the data directory, so add-on precipitation models and textures load at runtime. Retail base and add-on `WTHR` records do not carry `MODL`; vanilla rain weathers use scripted activators instead. The session's ObScript runtime runs the quest script and exposes enabled activator references with their resolved model, world transform and scale; the renderer keeps one precipitation root per active activator and syncs them as the script enables, disables or moves references.
 
 ## First frame
 
-One exterior cell with static architecture, props and a weather-derived sky that follows the session clock. Actors, scripted weather precipitation activators, LOD, depth of field, decals and UI are absent. The cell comes from the first walking skeleton (#18).
+One exterior cell with static architecture, props and a weather-derived sky that follows the session clock. Actors, LOD, depth of field, decals and UI are absent. The cell comes from the first walking skeleton (#18).
 
 ## Retail scene test
 

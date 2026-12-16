@@ -53,7 +53,7 @@ Press F3 to toggle the temporary debug overlay on a semi-opaque backing. It show
 
 Press F4 to toggle the temporary centred debug panel. The panel has a fixed height of 80% of the window with a 600-pixel minimum, and its content scrolls with the mouse wheel. Its category tab bar is generated from config sections linked with `in_game`:
 
-- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and temporary Cycle Weather and Cycle Test Precipitation buttons. Cycle Weather forces the next weather referenced by the active climate or weather region. Cycle Test Precipitation toggles the forced near and far precipitation pair for visual testing, applying the retail pitch-based `rain`/`rainup` swap.
+- **Debug** exposes the linked character speed and game-hour sliders with their reset buttons, the flying toggle, and the temporary Cycle Weather button. Cycle Weather forces the next weather referenced by the active climate or weather region.
 - **Display** changes vsync live.
 - **Graphics** changes anti-aliasing live.
 
@@ -63,4 +63,4 @@ Press F5 to save the debug state to the temporary directory and F9 to load it. P
 
 The camera follows the player capsule. The host watches the session cell and rebuilds terrain, static collision and the render scene when it changes. No retail HUD, actors or general interaction are present yet.
 
-The window clears to the active weather's fog colour and draws the retail atmosphere, cloud layers, sun disc and additive glare from the weather, climate and game hour. The session clock starts at 10:00 and advances with `TimeScale`, so the sky, sun and ambient/sunlight colours move through sunrise, day, sunset and night. Weather transitions blend the active and previous weather records, and weather precipitation follows the session weather state and `graphics.precipitation` setting.
+The window clears to the active weather's fog colour and draws the retail atmosphere, cloud layers, sun disc and additive glare from the weather, climate and game hour. The session clock starts at 10:00 and advances with `TimeScale`, so the sky, sun and ambient/sunlight colours move through sunrise, day, sunset and night. Weather transitions blend the active and previous weather records. Precipitation draws the weather `MODL` models plus the activator roots enabled by the session's ObScript runtime, gated by the `graphics.precipitation` setting.

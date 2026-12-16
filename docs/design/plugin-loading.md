@@ -7,10 +7,14 @@
 A load has three passes over the plugin's records:
 
 1. Add a form header for every record. Unsupported record types get `RecordKind::Other`; they still exist for references and saves.
-2. Decode the supported components: `STAT`, `WRLD`, `CELL` and `LAND`. Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
+2. Decode the supported components: statics, doors and activators (`STAT`, `MSTT`, `DOOR`, `ACTI`), static collections, worldspaces, weather, climates, regions, globals, game settings, image-space records, cells, landscapes, landscape textures and texture sets, scripts (`SCPT`) and quests (`QUST`). Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
 3. Decode and place `REFR` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and enable-state parent and checks that the base exists.
 
 The passes make file order irrelevant for references that point at forms later in the file, matching the data handler's separation of form loading from reference construction.
+
+## Scripts and quests
+
+The loader decodes `SCPT` records through `Script::decode` and resolves every direct `SCRO` form reference through the load order; a later `QUST` script link in `SCRI` is resolved the same way. The decoded script and quest components are stored on their world forms and the script runtime screens quest scripts before scheduling them.
 
 ## Group context
 
@@ -51,4 +55,4 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Tests
 
-Group lookup has unit tests, and the world stores and retrieves a cell landscape. The env-gated retail test loads `FalloutNV.esm` and checks that statics, cells and references exist, that a static has a model, that Goodsprings has its landscape with the expected corner height and four base layers, that the corrupt landscape is counted, and that a sampled reference has a live base and cell.
+Group lookup has unit tests, and the world stores and retrieves a cell landscape. The env-gated retail tests load `FalloutNV.esm` and check that statics, cells and references exist, that a static has a model, that Goodsprings has its landscape with the expected corner height and four base layers, that the corrupt landscape is counted, and that a sampled reference has a live base and cell. An add-on test loads `HonestHearts.esm` with the base plugin and checks that its rain script, quest and activator references are decoded and linked.
