@@ -3,7 +3,6 @@
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-use crate::character::contact::{CONTACT_SKIN, SLOPE_COSINE};
 use crate::character::{Character, CharacterState};
 use crate::world::{PhysicsWorld, from_rapier_point};
 
@@ -15,18 +14,6 @@ const MAX_SKIPPED_CONTACTS: usize = 16;
 
 /// Small threshold below which a remaining translation is treated as zero.
 const MOVE_EPSILON: f32 = 1.0e-2;
-
-/// Provisional ground-snap distance in game units.
-// TODO(#134): confirm the original snap distance from the oracle.
-const GROUND_SNAP_DISTANCE: f32 = 16.0;
-
-/// Provisional maximum step height in game units.
-// TODO(#134): read the step height from actor settings.
-const STEP_HEIGHT: f32 = 32.0;
-
-/// Horizontal clearance used to test whether a step can support the capsule.
-// TODO(#134): read the step clearance from actor settings.
-const STEP_MIN_WIDTH: f32 = 12.5;
 
 /// The first blocking hit along one sweep.
 struct BlockingHit {
@@ -56,7 +43,7 @@ fn update_vertical_velocity(character: &mut Character, jump: bool, dt: f32) {
     }
 
     if jump && character.grounded {
-        character.vertical_velocity = character.config.jump_speed;
+        character.vertical_velocity = character.config.jump_speed(character.swimming);
         character.grounded = false;
     }
 
@@ -90,16 +77,17 @@ fn advance_to_hit(
     direction: Vector,
     distance: f32,
     hit: &BlockingHit,
+    contact_skin: f32,
 ) -> (Vector, Vector) {
     let mut allowed = if hit.approach > MOVE_EPSILON {
-        let gap = (hit.toi * hit.approach).min(CONTACT_SKIN);
-        let correction = CONTACT_SKIN - gap;
+        let gap = (hit.toi * hit.approach).min(contact_skin);
+        let correction = contact_skin - gap;
 
         if correction > 0.0 {
             position += hit.normal * correction;
         }
 
-        (hit.toi - CONTACT_SKIN / hit.approach).clamp(0.0, distance)
+        (hit.toi - contact_skin / hit.approach).clamp(0.0, distance)
     } else {
         hit.toi.clamp(0.0, distance)
     };
@@ -112,6 +100,18 @@ fn advance_to_hit(
     remaining -= direction * allowed;
 
     (position, remaining)
+}
+
+/// Returns the horizontal distance the step probe looks ahead.
+fn step_probe_distance(character: &Character) -> f32 {
+    let cosine = character.config.slope_cosine;
+    let sine = (1.0 - cosine * cosine).max(0.0).sqrt();
+
+    if sine <= f32::EPSILON {
+        character.config.step_height
+    } else {
+        character.config.step_height * cosine / sine
+    }
 }
 
 impl PhysicsWorld {
@@ -180,31 +180,39 @@ impl PhysicsWorld {
     ) -> Option<f32> {
         let up = Vector::Y;
 
+        let step_height = character.config.step_height;
+        let clearance = step_probe_distance(character);
+
         if self
-            .cast_character(character, &[], position, up, STEP_HEIGHT)
+            .cast_character(character, &[], position, up, step_height)
             .is_some()
         {
             return None;
         }
 
-        let raised = position + up * STEP_HEIGHT;
+        let raised = position + up * step_height;
 
         if self
-            .cast_character(character, &[], raised, direction, STEP_MIN_WIDTH)
+            .cast_character(character, &[], raised, direction, clearance)
             .is_some()
         {
             return None;
         }
 
-        let probe = raised + direction * STEP_MIN_WIDTH;
-        let (_, down) =
-            self.cast_character(character, &[], probe, -up, STEP_HEIGHT + CONTACT_SKIN)?;
+        let probe = raised + direction * clearance;
+        let (_, down) = self.cast_character(
+            character,
+            &[],
+            probe,
+            -up,
+            step_height + character.config.contact_skin,
+        )?;
 
-        if down.normal1.y < SLOPE_COSINE {
+        if down.normal1.y < character.config.slope_cosine {
             return None;
         }
 
-        Some(probe.y - down.time_of_impact + CONTACT_SKIN)
+        Some(probe.y - down.time_of_impact + character.config.contact_skin)
     }
 
     /// Tries to lift the capsule onto a low obstacle blocking its path.
@@ -216,7 +224,7 @@ impl PhysicsWorld {
         normal: Vector,
         grounded: bool,
     ) -> Option<StepUp> {
-        if !grounded || normal.y >= SLOPE_COSINE || remaining.y > MOVE_EPSILON {
+        if !grounded || normal.y >= character.config.slope_cosine || remaining.y > MOVE_EPSILON {
             return None;
         }
 
@@ -228,11 +236,11 @@ impl PhysicsWorld {
         }
 
         let direction = horizontal / horizontal_length;
-        let advance = horizontal_length.min(STEP_MIN_WIDTH);
+        let advance = horizontal_length.min(step_probe_distance(character));
         let landing_y = self.step_landing_height(character, position, direction)?;
         let rise = landing_y - position.y;
 
-        if rise <= 0.0 || rise > STEP_HEIGHT + CONTACT_SKIN {
+        if rise <= 0.0 || rise > character.config.step_height + character.config.contact_skin {
             return None;
         }
 
@@ -283,12 +291,19 @@ impl PhysicsWorld {
                 continue;
             }
 
-            if hit.normal.y >= SLOPE_COSINE {
+            if hit.normal.y >= character.config.slope_cosine {
                 grounded = true;
             }
 
-            (position, remaining) = advance_to_hit(position, remaining, direction, distance, &hit);
-            planes.add_contact(hit.normal);
+            (position, remaining) = advance_to_hit(
+                position,
+                remaining,
+                direction,
+                distance,
+                &hit,
+                character.config.contact_skin,
+            );
+            planes.add_contact(hit.normal, character.config.slope_cosine);
             remaining = planes.project(remaining);
         }
 
@@ -314,16 +329,16 @@ impl PhysicsWorld {
             &[],
             position,
             -Vector::Y,
-            GROUND_SNAP_DISTANCE + CONTACT_SKIN,
+            character.config.ground_snap_distance + character.config.contact_skin,
         ) else {
             return (position, grounded);
         };
 
-        if hit.normal1.y < SLOPE_COSINE {
+        if hit.normal1.y < character.config.slope_cosine {
             return (position, grounded);
         }
 
-        let snap = (hit.time_of_impact - CONTACT_SKIN).max(0.0);
+        let snap = (hit.time_of_impact - character.config.contact_skin).max(0.0);
         position -= Vector::Y * snap;
 
         (position, true)

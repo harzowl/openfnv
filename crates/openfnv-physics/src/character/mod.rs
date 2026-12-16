@@ -9,61 +9,142 @@ use rapier3d::prelude::*;
 
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_point};
 
+/// Game units per Havok unit in the retail executable.
+pub const HAVOK_UNIT: f32 = 6.999_125_7;
+
+/// World gravity magnitude in game units per second squared.
+///
+/// The retail Havok world runs at 98.1 Havok units a second squared.
+pub const GRAVITY: f32 = 98.1 * HAVOK_UNIT;
+
+/// Cosine of the steepest walkable slope, 47 degrees.
+pub const MAX_SLOPE_COSINE: f32 = 0.681_998_4;
+
+/// Fallback humanoid half extents when the player skeleton has no `BSBound`.
+///
+/// These are the engine's built-in stand-in extents before actor scale.
+pub const DEFAULT_HALF_EXTENTS: [f32; 3] = [23.0, 17.5, 64.0];
+
+/// Retail eye level above the feet before actor scale.
+pub const EYE_LEVEL: f32 = 120.0;
+
+/// Retail step height before actor scale.
+pub const STEP_HEIGHT: f32 = 31.0;
+
 /// Character tuning in game units.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CharacterConfig {
     /// Capsule radius.
-    ///
-    /// The player skeleton's `BSBound` is 23.09 by 17.66 by 66.10 units.
-    /// A capsule must fit inside that box, so its radius is the smaller
-    /// horizontal half extent.
     pub radius: f32,
 
     /// Half height of the capsule's cylinder section.
-    ///
-    /// `BSBound` centre 66.10 minus the 17.66 radius.
     pub half_height: f32,
 
     /// Eye offset above the capsule centre.
-    ///
-    /// The retail eye level is 120 units above the feet.
     pub eye_height: f32,
 
-    /// Default ground speed.
-    ///
-    /// The retail player runs by default: `fMoveBaseSpeed` 77 times
-    /// `fMoveRunMult` 4 at `SpeedMult` 100.
+    /// Ground speed in game units per second.
     pub move_speed: f32,
 
-    /// Upward speed applied on a jump.
-    ///
-    /// `fJumpHeightMin` is 64 units; with -800 units/s² gravity the
-    /// required upward speed is `sqrt(2 * 800 * 64)`.
-    pub jump_speed: f32,
+    /// Jump height before the swimming multiplier, in game units.
+    pub jump_height: f32,
+
+    /// Multiplier applied to jump height while swimming.
+    pub jump_swimming_multiplier: f32,
 
     /// Downward acceleration in game units per second squared; expected negative.
     pub gravity: f32,
+
+    /// Maximum climbable step height in game units.
+    pub step_height: f32,
+
+    /// Cosine of the steepest walkable slope.
+    pub slope_cosine: f32,
+
+    /// Gap kept between the capsule surface and the world, in game units.
+    pub contact_skin: f32,
+
+    /// Extra reach for nearby resting contacts, in game units.
+    pub contact_margin: f32,
+
+    /// Maximum ground snap distance in game units.
+    // TODO(#134): refine the snap probe against the retail controller.
+    pub ground_snap_distance: f32,
 }
 
 impl CharacterConfig {
+    /// Builds humanoid tuning from a skeleton box's half extents and actor scale.
+    ///
+    /// The capsule radius is half the sum of the horizontal extents, the
+    /// total height is twice the vertical extent, and the eye sits at the
+    /// retail eye level scaled by the actor. The vertical extent is also the
+    /// capsule centre's height above the feet once the radius is part of the
+    /// shape.
+    #[must_use]
+    pub fn from_half_extents(
+        half_extents: [f32; 3],
+        scale: f32,
+        move_speed: f32,
+        jump_height: f32,
+        jump_swimming_multiplier: f32,
+    ) -> Self {
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
+        let extent_x = half_extents[0].abs() * scale;
+        let extent_y = half_extents[1].abs() * scale;
+        let extent_z = half_extents[2].abs() * scale;
+        let radius = (extent_x + extent_y) * 0.5;
+        let center_height = extent_z.max(radius);
+
+        Self {
+            radius,
+            half_height: (center_height - radius).max(0.0),
+            eye_height: EYE_LEVEL * scale - center_height,
+            move_speed,
+            jump_height: jump_height * scale,
+            jump_swimming_multiplier,
+            gravity: -GRAVITY,
+            step_height: STEP_HEIGHT * scale,
+            slope_cosine: MAX_SLOPE_COSINE,
+            contact_skin: 0.05 * HAVOK_UNIT,
+            contact_margin: 0.15 * HAVOK_UNIT,
+            ground_snap_distance: STEP_HEIGHT * scale * 0.5,
+        }
+    }
+
     /// Returns the capsule centre above the actor's feet.
     #[must_use]
     pub const fn center_height(&self) -> f32 {
         self.half_height + self.radius
     }
+
+    /// Returns the actor's full height in game units.
+    #[must_use]
+    pub const fn actor_height(&self) -> f32 {
+        self.center_height() * 2.0
+    }
+
+    /// Returns the upward speed for a jump, with the swimming multiplier.
+    #[must_use]
+    pub fn jump_speed(&self, swimming: bool) -> f32 {
+        let height = if swimming {
+            self.jump_height * self.jump_swimming_multiplier
+        } else {
+            self.jump_height
+        };
+
+        (2.0 * self.gravity.abs() * height.abs()).sqrt()
+    }
 }
 
 impl Default for CharacterConfig {
     fn default() -> Self {
-        // TODO(#134): read the actor bounds and settings from the loaded data.
-        Self {
-            radius: 17.66,
-            half_height: 48.44,
-            eye_height: 53.90,
-            move_speed: 308.0,
-            jump_speed: 320.0,
-            gravity: -800.0,
-        }
+        // FalloutNV.esm GMST values with the engine's built-in skeleton
+        // fallback bound, before any loaded world settings or skeleton data.
+        Self::from_half_extents(DEFAULT_HALF_EXTENTS, 1.0, 308.0, 64.0, 2.0)
     }
 }
 
@@ -89,6 +170,9 @@ pub struct Character {
 
     /// Whether the last move touched the ground.
     pub(crate) grounded: bool,
+
+    /// Whether the actor is in the controller's swimming state.
+    pub(crate) swimming: bool,
 }
 
 /// The result of one character move.
@@ -136,6 +220,23 @@ impl Character {
         self.config.move_speed = move_speed;
     }
 
+    /// Returns the tuning currently in use.
+    #[must_use]
+    pub const fn config(&self) -> &CharacterConfig {
+        &self.config
+    }
+
+    /// Returns whether the swimming state is active.
+    #[must_use]
+    pub const fn is_swimming(&self) -> bool {
+        self.swimming
+    }
+
+    /// Sets whether the swimming state is active.
+    pub fn set_swimming(&mut self, swimming: bool) {
+        self.swimming = swimming;
+    }
+
     /// Copies vertical motion and support state from another character.
     ///
     /// A replacement physics world creates a fresh capsule; copying these
@@ -143,6 +244,7 @@ impl Character {
     pub fn copy_vertical_motion_from(&mut self, other: &Self) {
         self.vertical_velocity = other.vertical_velocity;
         self.grounded = other.grounded;
+        self.swimming = other.swimming;
     }
 }
 
@@ -167,6 +269,7 @@ impl PhysicsWorld {
             config,
             vertical_velocity: 0.0,
             grounded: false,
+            swimming: false,
         }
     }
 
