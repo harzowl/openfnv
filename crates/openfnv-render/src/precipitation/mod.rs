@@ -6,7 +6,7 @@ mod material;
 pub(crate) mod root;
 mod scripted;
 
-pub(crate) use material::PrecipitationMaterialPlugin;
+pub(crate) use material::{PrecipitationMaterial, PrecipitationMaterialPlugin};
 
 use std::collections::HashMap;
 
@@ -21,7 +21,6 @@ use self::blend::{
     active_particles, current_factor, current_low_threshold, previous_factor, previous_high_for,
     transition_share,
 };
-use self::material::PrecipitationMaterial;
 use self::root::{
     PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, despawn_root, spawn_root,
 };
@@ -118,7 +117,7 @@ pub(crate) fn update_precipitation(
     mut assets: PrecipitationAssets,
     mut state: ResMut<PrecipitationState>,
     weather_roots: Query<Entity, With<WeatherRoot>>,
-    camera: Query<&Transform, With<PlayerCamera>>,
+    camera: Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
     mut visibility: Query<&mut Visibility, With<PrecipitationRootMarker>>,
     mut transforms: Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
@@ -167,7 +166,7 @@ fn frame_inputs<'a>(
     host: &'a SessionHost,
     session: &'a Session,
     inputs: &PrecipitationInputs,
-    camera: &Query<&Transform, With<PlayerCamera>>,
+    camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
     pose: &Pose,
 ) -> FrameInputs<'a> {
     let look = active_look(host).unwrap_or_else(SkyLook::neutral);
@@ -372,7 +371,9 @@ fn model_path(weather: &Weather) -> Option<&str> {
 }
 
 /// Returns the camera right and up directions in game axes.
-fn camera_basis(camera: &Query<&Transform, With<PlayerCamera>>) -> ([f32; 3], [f32; 3]) {
+fn camera_basis(
+    camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
+) -> ([f32; 3], [f32; 3]) {
     camera
         .single()
         .ok()
