@@ -1,6 +1,6 @@
 //! Cell water surface height resolution.
 
-use crate::cell::CellHandle;
+use crate::cell::{Cell, CellHandle};
 use crate::world::World;
 
 impl World {
@@ -11,8 +11,11 @@ impl World {
     /// worldspace. Cells without the water flag return `None`.
     #[must_use]
     pub fn cell_water_height(&self, cell: CellHandle) -> Option<f32> {
-        let cell = self.cell(cell)?;
+        self.cell_water_height_of(self.cell(cell)?)
+    }
 
+    /// Returns the water height of one cell value.
+    pub(crate) fn cell_water_height_of(&self, cell: &Cell) -> Option<f32> {
         if !cell.data().has_water() {
             return None;
         }

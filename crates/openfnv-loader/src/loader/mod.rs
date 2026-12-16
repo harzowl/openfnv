@@ -10,7 +10,7 @@ use openfnv_data::{
     Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
-use openfnv_world::{CellHandle, FormHandle, Spawn, World};
+use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::error::{LoadError, Result};
 
@@ -368,35 +368,16 @@ impl Loader {
         }
 
         let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
-        let is_spawn = Self::is_spawn_marker(
-            world
-                .static_data(base)
-                .and_then(|stat| stat.editor_id.as_deref()),
-        );
 
-        let placed = world.place_reference(form, base, cell, data)?;
-
-        if is_spawn {
-            let data = world
-                .reference(placed)
-                .ok_or(LoadError::MissingForm { form: id })?
-                .data();
-            world.set_spawn(
-                cell,
-                Spawn {
-                    transform: data.transform,
-                },
-            )?;
+        if let Some(teleport) = &mut data.teleport {
+            teleport.door = Self::resolve(plugin, load_order, teleport.door)?;
         }
+
+        world.place_reference(form, base, cell, data)?;
 
         stats.references += 1;
 
         Ok(())
-    }
-
-    /// Returns whether a static editor ID marks the cell's entry point.
-    pub(crate) fn is_spawn_marker(editor_id: Option<&str>) -> bool {
-        editor_id == Some("XMarkerHeading")
     }
 
     /// Returns the cell that owns a child record.
