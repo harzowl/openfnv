@@ -1,6 +1,6 @@
 //! Exterior cell window selection.
 
-use openfnv_data::{Cell as CellData, RecordKind};
+use openfnv_data::{Cell as CellData, Named, RecordKind, Worldspace};
 
 use crate::World;
 
@@ -50,4 +50,57 @@ fn finds_a_cell_by_grid_coordinate() {
 
     assert_eq!(world.cell_in_grid(space_form, -18, 0), Some(cell));
     assert_eq!(world.cell_in_grid(space_form, -17, 0), None);
+}
+
+#[test]
+fn resolves_cell_water_height_from_cell_or_worldspace() {
+    let mut world = World::new();
+    let space_form = add(&mut world, 0x900, RecordKind::Worldspace);
+    world
+        .set_worldspace(
+            space_form,
+            Worldspace {
+                default_water_height: -2300.0,
+                ..Worldspace::default()
+            },
+        )
+        .expect("worldspace");
+
+    let wet = CellData {
+        named: Named {
+            flags: 0x2,
+            ..Named::default()
+        },
+        ..CellData::default()
+    };
+    let cell_form = add(&mut world, 0x901, RecordKind::Cell);
+    let inherited = world
+        .add_cell(cell_form, wet.clone(), Some(space_form))
+        .expect("inherited cell");
+    let explicit_form = add(&mut world, 0x902, RecordKind::Cell);
+    let explicit = world
+        .add_cell(
+            explicit_form,
+            CellData {
+                water_height: Some(-4200.0),
+                ..wet
+            },
+            Some(space_form),
+        )
+        .expect("explicit cell");
+    let dry_form = add(&mut world, 0x903, RecordKind::Cell);
+    let dry = world
+        .add_cell(
+            dry_form,
+            CellData {
+                water_height: Some(100.0),
+                ..CellData::default()
+            },
+            Some(space_form),
+        )
+        .expect("dry cell");
+
+    assert_eq!(world.cell_water_height(inherited), Some(-2300.0));
+    assert_eq!(world.cell_water_height(explicit), Some(-4200.0));
+    assert_eq!(world.cell_water_height(dry), None);
 }
