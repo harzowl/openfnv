@@ -28,9 +28,11 @@ pub struct Shader {
     pub texture_set: Option<u32>,
 
     /// Strength passed to the refraction shader; units are not verified here.
+    // TODO(#366): verify the refraction strength units against retail.
     pub refraction_strength: f32,
 
     /// Frame period for refraction animation; units are not verified here.
+    // TODO(#366): verify the refraction animation period units against retail.
     pub refraction_fire_period: i32,
 
     /// Maximum parallax passes requested by the shader.

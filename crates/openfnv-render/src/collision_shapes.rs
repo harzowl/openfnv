@@ -45,6 +45,7 @@ pub(crate) fn transform_vertices(vertices: &[[f32; 3]], matrix: &[[f32; 4]; 4]) 
 /// Assumption to compare with retail: sampled hulls approximate analytic
 /// sphere and capsule primitives; check resting and sliding contact behavior
 /// against the retail physics path.
+// TODO(#366): compare sampled hull contact behavior against retail.
 pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
     let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
 

@@ -32,7 +32,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## Assumptions
 
-**IMPORTANT:** Never add behavior, values, placements or tuning that are assumed or have not been compared against retail without an inline comment marking the assumption and what needs to be checked against retail later. Tie temporary stand-ins to their tracking issue with `TODO(#issue):`, and remove the assumption marker when retail evidence replaces it.
+**IMPORTANT:** Never add behavior, values, placements or tuning that are assumed or have not been compared against retail without an inline comment marking the assumption and what needs to be checked against retail later. Tie every assumption and temporary stand-in to a tracking issue with `TODO(#issue):`, and remove the marker when retail evidence replaces it.
 
 ## Reference
 

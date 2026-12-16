@@ -31,6 +31,7 @@ use crate::world_material::WorldMaterial;
 /// Assumption to compare with retail: this uses 60 degrees vertical as the
 /// Bevy equivalent of the retail FOV setting; the aspect mapping has not been
 /// checked against the oracle.
+// TODO(#366): compare the retail FOV and aspect projection against the oracle.
 const CAMERA_FOV: f32 = 60.0;
 
 /// Camera near plane in world units, from the retail `fNearDistance` setting.
@@ -40,6 +41,7 @@ const CAMERA_NEAR: f32 = 5.0;
 ///
 /// Assumption to compare with retail: chosen to cover the sky radius; the
 /// retail scene-graph far-distance calculation is not used.
+// TODO(#366): verify the far plane and depth behavior against retail.
 const CAMERA_FAR: f32 = 200_000.0;
 
 /// Bevy's Lambert diffuse factor at perceptual roughness one.

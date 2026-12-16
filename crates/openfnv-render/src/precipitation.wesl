@@ -70,6 +70,7 @@ fn fall_position(seed: vec3<f32>, age: f32) -> vec3<f32> {
     // Approximation: the current frame step stands in for the per-frame
     // steps accumulated since spawn, which retail uses for semi-implicit
     // gravity-then-position integration. Check frame-time sensitivity.
+    // TODO(#355): verify the frame-step approximation against retail.
     let step = material.params.w;
     return seed
         + material.velocity.xyz * age
@@ -79,6 +80,7 @@ fn fall_position(seed: vec3<f32>, age: f32) -> vec3<f32> {
 // Fresh box samples use a deterministic shader hash instead of the retail
 // random stream. The distribution is equivalent, but exact positions per
 // spawn are not a retail RNG reproduction.
+// TODO(#355): match the retail random sequence if per-spawn parity matters.
 fn hash_u32(value: u32) -> u32 {
     var hash = value;
     hash = (hash ^ (hash >> 16u)) * 0x7feb352du;
