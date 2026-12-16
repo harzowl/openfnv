@@ -434,3 +434,26 @@ fn distance_fog_follows_interior_lighting() {
     assert_eq!(fog.color, bevy::color::Color::NONE);
     assert_eq!(fog.directional_light_color, bevy::color::Color::NONE);
 }
+
+#[test]
+fn vertical_fov_uses_the_retail_four_three_tangent_ratio() {
+    let vertical_degrees = crate::camera::vertical_fov_radians(75.0).to_degrees();
+    let expected = 2.0
+        * ((75.0f32.to_radians() * 0.5).tan() * 0.75)
+            .atan()
+            .to_degrees();
+
+    assert!(
+        (vertical_degrees - expected).abs() < 1e-4,
+        "{vertical_degrees}"
+    );
+    assert!((vertical_degrees - 59.85).abs() < 0.1, "{vertical_degrees}");
+}
+
+#[test]
+fn projection_far_stays_beyond_the_sky_dome() {
+    let sky_far = crate::sky::dome::SKY_RADIUS * 2.0;
+
+    assert_eq!(crate::camera::projection_far(10_240.0), sky_far);
+    assert_eq!(crate::camera::projection_far(300_000.0), 300_000.0);
+}
