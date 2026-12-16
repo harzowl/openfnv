@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use openfnv_data::Script;
 
-use super::bytecode::{Token, tokenize_expression};
+use super::bytecode::{FIRST_FUNCTION, Token, function_supported, tokenize_expression};
 use super::command::call_function;
 use super::locals::Locals;
 use super::reference;
@@ -135,6 +135,111 @@ impl BinaryOp {
     }
 }
 
+/// Returns whether an expression uses only supported operators and calls.
+pub(crate) fn supported(bytes: &[u8]) -> bool {
+    let Ok(tokens) = tokenize_expression(bytes) else {
+        return false;
+    };
+    let mut depth = 0usize;
+    let mut index = 0usize;
+
+    while index < tokens.len() {
+        if !apply_supported_token(&tokens, &mut index, &mut depth) {
+            return false;
+        }
+    }
+
+    depth == 1
+}
+
+/// Validates one token and advances to the next token or call pair.
+fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut usize) -> bool {
+    match tokens[*index] {
+        Token::Owner { .. } => {
+            let Some(Token::Call { code, .. }) = tokens.get(*index + 1) else {
+                return false;
+            };
+
+            if !call_supported(*code) || !push_operand(depth) {
+                return false;
+            }
+
+            *index += 2;
+            true
+        }
+        Token::Call { code, .. } => {
+            if !call_supported(code) || !push_operand(depth) {
+                return false;
+            }
+
+            *index += 1;
+            true
+        }
+        Token::Local { .. } | Token::Global { .. } | Token::Reference { .. } => {
+            if !push_operand(depth) {
+                return false;
+            }
+
+            *index += 1;
+            true
+        }
+        Token::RemoteVariable {
+            index: reference,
+            kind,
+            id,
+        } => {
+            let _ = (reference, kind, id);
+
+            false
+        }
+        Token::Text { text } => {
+            if !text_supported(text, depth) {
+                return false;
+            }
+
+            *index += 1;
+            true
+        }
+    }
+}
+
+/// Validates one literal or operator token.
+fn text_supported(text: &str, depth: &mut usize) -> bool {
+    if text.parse::<i32>().is_ok() || text.parse::<f64>().is_ok() {
+        return push_operand(depth);
+    }
+
+    if text == "~" || text == "!" {
+        return *depth >= 1;
+    }
+
+    if BinaryOp::from_text(text).is_some() {
+        if *depth < 2 {
+            return false;
+        }
+
+        *depth -= 1;
+        return true;
+    }
+
+    false
+}
+
+/// Pushes one operand while enforcing the stack limit.
+fn push_operand(depth: &mut usize) -> bool {
+    if *depth >= OPERAND_STACK_LIMIT {
+        return false;
+    }
+
+    *depth += 1;
+    true
+}
+
+/// Returns whether a command opcode is implemented by this runtime.
+fn call_supported(code: u16) -> bool {
+    code >= FIRST_FUNCTION && function_supported(code - FIRST_FUNCTION)
+}
+
 /// Evaluates one compiled postfix expression.
 pub(crate) fn evaluate(
     script: &Script,
@@ -194,6 +299,7 @@ fn evaluate_token(
                 },
             )
         }
+        Token::RemoteVariable { .. } => Err(ScriptError::BadExpression),
         Token::Owner { index } => {
             *owner = Some(index);
 

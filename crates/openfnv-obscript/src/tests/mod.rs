@@ -1,7 +1,7 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
 use openfnv_core::FormId;
-use openfnv_data::{Quest, Script, ScriptHeader, ScriptReference, ScriptVariable};
+use openfnv_data::{Quest, RecordKind, Script, ScriptHeader, ScriptReference, ScriptVariable};
 use openfnv_test_support::script::{condition, line};
 
 use crate::error::ScriptError;
@@ -246,6 +246,26 @@ fn tokenizer_classifies_owner_reference_global_and_local_tokens() {
 }
 
 #[test]
+fn remote_script_variables_are_tokenized_and_screened_out() {
+    let mut bytes = vec![b' ', b'r'];
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.push(b's');
+    bytes.extend_from_slice(&15u16.to_le_bytes());
+    bytes.extend_from_slice(b" 1 ==");
+
+    let tokens = tokenize_expression(&bytes).expect("tokens");
+    assert!(matches!(
+        tokens[0],
+        crate::vm::bytecode::Token::RemoteVariable {
+            index: 1,
+            kind: b's',
+            id: 15,
+        }
+    ));
+    assert!(!expression::supported(&bytes));
+}
+
+#[test]
 fn runs_if_else_with_line_skip_counts() {
     let if_expr = expression_bytes(&[local(b's', 2), text("0"), text("==")]);
     let mut body = line(None, FLOW_IF, &condition(1, &if_expr));
@@ -319,42 +339,54 @@ fn support_screen_accepts_known_commands_and_rejects_others() {
     assert!(!script_supported(&unsupported));
 }
 
-#[test]
-fn rejected_quest_commands_are_left_out_of_runtime_instances() {
-    let mut world = openfnv_world::World::default();
+fn add_quest_script(world: &mut openfnv_world::World, script: Script) {
+    let script_id = FormId::from_raw(0x0100_0100);
     let script_form = world
-        .add_form(
-            FormId::from_raw(0x0100_0100),
-            openfnv_data::RecordKind::Script,
-            0,
-        )
+        .add_form(script_id, RecordKind::Script, 0)
         .expect("script form");
-    let bad = script_with_body(
-        line(None, FIRST_FUNCTION + 0x20, &0u16.to_le_bytes()),
-        Vec::new(),
-    );
-
-    world.set_script(script_form, bad).expect("script");
+    world.set_script(script_form, script).expect("script");
 
     let quest_form = world
-        .add_form(
-            FormId::from_raw(0x0100_0101),
-            openfnv_data::RecordKind::Quest,
-            0,
-        )
+        .add_form(FormId::from_raw(0x0100_0101), RecordKind::Quest, 0)
         .expect("quest form");
-
     world
         .set_quest(
             quest_form,
             Quest {
-                script: Some(FormId::from_raw(0x0100_0100)),
+                script: Some(script_id),
                 flags: 1,
                 script_delay: 0.1,
                 ..Quest::default()
             },
         )
         .expect("quest");
+}
+
+#[test]
+fn rejected_quest_commands_are_left_out_of_runtime_instances() {
+    let mut world = openfnv_world::World::default();
+    let bad = script_with_body(
+        line(None, FIRST_FUNCTION + 0x20, &0u16.to_le_bytes()),
+        Vec::new(),
+    );
+
+    add_quest_script(&mut world, bad);
+
+    let runtime = ScriptRuntime::new(&world);
+    assert_eq!(runtime.quest_count(), 0);
+}
+
+#[test]
+fn quest_scripts_with_unsupported_reference_kinds_are_screened_out() {
+    let mut world = openfnv_world::World::default();
+    let other = FormId::from_raw(0x0100_0010);
+    world
+        .add_form(other, RecordKind::Other, 0)
+        .expect("other form");
+
+    let script = script_with_body(Vec::new(), vec![ScriptReference::Form { form: other }]);
+
+    add_quest_script(&mut world, script);
 
     let runtime = ScriptRuntime::new(&world);
     assert_eq!(runtime.quest_count(), 0);
