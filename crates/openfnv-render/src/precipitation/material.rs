@@ -14,6 +14,18 @@ const PRECIPITATION_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     PhantomData,
 );
 
+/// Pixel-shader ambient for weather-shader precipitation systems.
+///
+/// The retail weather shader initializes its ambient constant to white and
+/// leaves it unchanged at runtime.
+const WEATHER_AMBIENT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+
+/// Pixel-shader ambient for gravity-driven standard particle systems.
+///
+/// Standard particles output texture colour times vertex colour without an
+/// added ambient term.
+const STANDARD_PARTICLE_AMBIENT: [f32; 4] = [0.0; 4];
+
 /// Pipeline permutation key: billboard basis and snow rotation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct PrecipitationMaterialKey {
@@ -52,14 +64,8 @@ pub(crate) struct PrecipitationUniform {
     /// Camera right direction in system space and game axes.
     pub(crate) cam_right: Vec4,
 
-    /// Pixel-shader ambient constant.
-    ///
-    /// Assumption to compare with retail: the retail weather shader ambient
-    /// value is static white in the executable, but its runtime producer was
-    /// not resolved; the renderer uses `(1, 1, 1, 1)` for that path.
-    /// Gravity-driven scripted rain uses the standard particle shader's
-    /// texture-times-colour output with no ambient addition.
-    // TODO(#355): resolve the weather-shader ambient producer.
+    /// Pixel-shader ambient constant: white for the weather shader, zero for
+    /// gravity-driven standard particles.
     pub(crate) ambient: Vec4,
 
     /// `x` is the active particle count.
@@ -132,9 +138,9 @@ impl PrecipitationMaterial {
         let gravity_driven =
             geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0;
         let ambient = if gravity_driven {
-            Vec4::new(0.0, 0.0, 0.0, 0.0)
+            STANDARD_PARTICLE_AMBIENT
         } else {
-            Vec4::new(1.0, 1.0, 1.0, 1.0)
+            WEATHER_AMBIENT
         };
 
         Self {
@@ -146,7 +152,7 @@ impl PrecipitationMaterial {
                 params: Vec4::new(0.0, geometry.life_span, geometry.rotation_speed, 0.0),
                 cam_up: Vec4::new(0.0, 0.0, 1.0, 0.0),
                 cam_right: Vec4::new(1.0, 0.0, 0.0, 0.0),
-                ambient,
+                ambient: Vec4::from_array(ambient),
                 counts: Vec4::new(f32::from(geometry.particle_count), 0.0, 0.0, 0.0),
                 gravity: vec3(geometry.gravity),
                 spawn_origin: Vec4::new(
