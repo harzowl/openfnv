@@ -195,7 +195,7 @@ impl PrecipitationMaterial {
     ///
     /// The 0.25 second clamp is a local safeguard against a long frame spike;
     /// retail's own frame-step bound has not been checked against the oracle.
-    // TODO(#355): check the retail frame-step bound.
+    // TODO(#372): check the retail frame-step bound.
     pub(crate) fn set_frame_seconds(&mut self, seconds: f32) {
         self.uniform.params.w = seconds.clamp(0.0, 0.25);
     }

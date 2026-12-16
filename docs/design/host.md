@@ -49,7 +49,7 @@ cargo run --release -p openfnv-app -- --game-data-dir "/path/to/Fallout New Vega
 
 WASD runs, Shift is a temporary debug sprint, Space jumps, and E uses the load door under the crosshair. Shift also boosts flight while flying.
 
-For the temporary Honest Hearts rain check, add `--precipitation-test` (or `--set debug.precipitation_test=true`). It loads `HonestHearts.esm` alongside the base plugin, forces the add-on rain weather in Goodsprings and lets the scripted rain activators follow the player. The path is tracked by [#355](https://github.com/harzowl/openfnv/issues/355) until official add-on mounting covers normal play.
+For the temporary Honest Hearts rain check, add `--precipitation-test` (or `--set debug.precipitation_test=true`). It loads `HonestHearts.esm` alongside the base plugin, forces the add-on rain weather in Goodsprings and lets the scripted rain activators follow the player. The path is tracked by [#372](https://github.com/harzowl/openfnv/issues/372) until official add-on mounting covers normal play.
 
 Press F3 to toggle the temporary debug overlay on a semi-opaque backing. It shows FPS, cell, region, worldspace, weather, climate, position, rotation, time and movement state.
 

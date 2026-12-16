@@ -18,7 +18,7 @@ const BASE_PLUGIN: &str = "FalloutNV.esm";
 const HONEST_HEARTS_PLUGIN: &str = "HonestHearts.esm";
 
 /// Rain weather editor ID used by the test path.
-// TODO(#355): replace this fixed scenario when the explicit test path is removed.
+// TODO(#372): replace this fixed scenario when the explicit test path is removed.
 const HONEST_HEARTS_RAIN_WEATHER: &str = "NVDLC02ZVRainWeather";
 
 /// A startup data error that stops the app with one actionable message.

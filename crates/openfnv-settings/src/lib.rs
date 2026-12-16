@@ -150,7 +150,7 @@ pub struct Debug {
     /// weather in Goodsprings so scripted precipitation activators can be
     /// checked visually.
     #[config(cli, env, in_game = false, default = false)]
-    // TODO(#355): remove when official add-on mounting covers normal play.
+    // TODO(#372): remove when official add-on mounting covers normal play.
     pub precipitation_test: bool,
 }
 
