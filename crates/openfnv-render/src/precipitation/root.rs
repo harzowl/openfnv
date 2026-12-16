@@ -6,11 +6,13 @@ use bevy::camera::visibility::{NoCpuCulling, NoFrustumCulling};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform};
+use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform, is_snow_model};
 
-use super::geometry::{PrecipitationGeometry, PrecipitationVertex, build_model_geometry};
+use super::geometry::{
+    PrecipitationGeometry, PrecipitationVertex, Random, build_geometry_with_random,
+};
 use super::material::PrecipitationMaterial;
-use super::simulation::{StandardSimulation, model_seed};
+use super::simulation::{FrameHistory, StandardSimulation};
 use crate::scene::assets::{from_bevy, to_bevy};
 use crate::sky::dome::sky_texture;
 
@@ -70,18 +72,33 @@ pub(crate) struct PrecipitationSystemVisual {
     pub(crate) simulation: Option<StandardSimulation>,
 }
 
+/// Shared spawn inputs for precipitation geometry and simulations.
+#[derive(Clone, Copy)]
+pub(crate) struct RootSpawn<'a> {
+    /// Model paths to load in spawn order.
+    pub(crate) paths: &'a [&'a str],
+
+    /// Model-root placement relative to the weather root.
+    pub(crate) placement: PrecipitationTransform,
+
+    /// Shared process random stream.
+    pub(crate) random: &'a Random,
+
+    /// Recorded frame-step history before this root spawned.
+    pub(crate) history: &'a FrameHistory,
+}
+
 /// Loads weather precipitation models and spawns their systems under a new
 /// root.
 pub(crate) fn spawn_root(
     assets: &mut PrecipitationAssets<'_, '_>,
     source: &AssetSource,
     weather_root: Entity,
-    paths: &[&str],
-    snow: bool,
-    root_placement: PrecipitationTransform,
     textures: &mut HashMap<String, Handle<Image>>,
+    spawn: RootSpawn<'_>,
 ) -> Option<PrecipitationRoot> {
-    let models: Vec<PrecipitationModel> = paths
+    let models: Vec<PrecipitationModel> = spawn
+        .paths
         .iter()
         .filter_map(|path| load_model(source, path))
         .collect();
@@ -90,10 +107,11 @@ pub(crate) fn spawn_root(
         return None;
     }
 
+    let snow = is_snow_model(spawn.paths.first().copied().unwrap_or_default());
     let entity = assets
         .commands
         .spawn((
-            system_transform(&root_placement),
+            system_transform(&spawn.placement),
             Visibility::Hidden,
             ChildOf(weather_root),
             PrecipitationRootMarker,
@@ -103,21 +121,15 @@ pub(crate) fn spawn_root(
 
     for model in &models {
         systems.extend(spawn_systems(
-            assets,
-            source,
-            entity,
-            model,
-            snow,
-            root_placement,
-            textures,
+            assets, source, entity, model, snow, textures, spawn,
         ));
     }
 
     Some(PrecipitationRoot {
         entity,
         systems,
-        placement: root_placement,
-        models: paths.iter().map(|path| (*path).to_string()).collect(),
+        placement: spawn.placement,
+        models: spawn.paths.iter().map(|path| (*path).to_string()).collect(),
     })
 }
 
@@ -154,56 +166,67 @@ fn spawn_systems(
     root: Entity,
     model: &PrecipitationModel,
     snow: bool,
-    root_placement: PrecipitationTransform,
     textures: &mut HashMap<String, Handle<Image>>,
+    spawn: RootSpawn<'_>,
 ) -> Vec<PrecipitationSystemVisual> {
     let mut visuals = Vec::new();
 
-    for (index, system) in model.systems.iter().enumerate() {
-        let Some(mut geometry) = build_model_geometry(system, index) else {
-            continue;
-        };
-        let system_placement = geometry.placement;
-        geometry.placement = root_placement.then_child(&system_placement);
-
-        let Some(texture) = load_texture(
-            source,
-            &mut assets.images,
-            textures,
-            system.texture.as_deref(),
-        ) else {
-            continue;
-        };
-        let simulation = simulation_for(system, &geometry, index);
-        let mesh = assets.meshes.add(geometry_mesh(&geometry));
-        let material =
-            assets
-                .materials
-                .add(PrecipitationMaterial::new(&geometry, Some(texture), snow));
-        let entity = assets
-            .commands
-            .spawn((
-                Mesh3d(mesh.clone()),
-                MeshMaterial3d(material.clone()),
-                system_transform(&system_placement),
-                Visibility::Inherited,
-                NoFrustumCulling,
-                NoCpuCulling,
-                ChildOf(root),
-            ))
-            .id();
-
-        visuals.push(PrecipitationSystemVisual {
-            entity,
-            mesh,
-            material,
-            particle_count: geometry.particle_count,
-            system_placement,
-            simulation,
-        });
+    for system in &model.systems {
+        if let Some(visual) = spawn_system(assets, source, root, system, snow, textures, spawn) {
+            visuals.push(visual);
+        }
     }
 
     visuals
+}
+
+/// Builds and spawns one renderable system.
+fn spawn_system(
+    assets: &mut PrecipitationAssets<'_, '_>,
+    source: &AssetSource,
+    root: Entity,
+    system: &openfnv_formats_nif::PrecipitationSystem,
+    snow: bool,
+    textures: &mut HashMap<String, Handle<Image>>,
+    spawn: RootSpawn<'_>,
+) -> Option<PrecipitationSystemVisual> {
+    let mut stream = spawn.random.fork();
+    let mut geometry = build_geometry_with_random(system, &mut stream)?;
+    let system_placement = geometry.placement;
+    geometry.placement = spawn.placement.then_child(&system_placement);
+
+    let texture = load_texture(
+        source,
+        &mut assets.images,
+        textures,
+        system.texture.as_deref(),
+    )?;
+    let simulation = simulation_for(system, &geometry, spawn);
+    let mesh = assets.meshes.add(geometry_mesh(&geometry));
+    let material = assets
+        .materials
+        .add(PrecipitationMaterial::new(&geometry, Some(texture), snow));
+    let entity = assets
+        .commands
+        .spawn((
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            system_transform(&system_placement),
+            Visibility::Inherited,
+            NoFrustumCulling,
+            NoCpuCulling,
+            ChildOf(root),
+        ))
+        .id();
+
+    Some(PrecipitationSystemVisual {
+        entity,
+        mesh,
+        material,
+        particle_count: geometry.particle_count,
+        system_placement,
+        simulation,
+    })
 }
 
 /// Advances every simulated system under one root for the current frame.
@@ -231,13 +254,13 @@ pub(crate) fn update_root_simulations(
 fn simulation_for(
     system: &openfnv_formats_nif::PrecipitationSystem,
     geometry: &PrecipitationGeometry,
-    index: usize,
+    spawn: RootSpawn<'_>,
 ) -> Option<StandardSimulation> {
     (geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0)
-        .then(|| StandardSimulation::new(system, geometry, model_seed(index)))
+        .then(|| StandardSimulation::new(system, geometry, spawn.random.fork()))
         .flatten()
         .map(|mut simulation| {
-            simulation.prewarm();
+            simulation.prewarm(spawn.history);
             simulation
         })
 }

@@ -1,6 +1,6 @@
 //! Emitter sampling, random stream and wrap bounds for precipitation.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationMesh, PrecipitationTransform, PrecipitationVolume,
@@ -51,26 +51,51 @@ impl Bounds {
     }
 }
 
-/// Deterministic MSVC-style random stream used for particle setup.
+/// Microsoft C runtime default seed for the shared process random stream.
+pub(crate) const CRT_RANDOM_SEED: u32 = 1;
+
+/// Shared MSVC-style random stream used for particle setup.
+#[derive(Clone)]
 pub(crate) struct Random {
-    /// Generator state.
-    state: u32,
+    /// Generator state shared by every handle to the process stream.
+    state: Arc<Mutex<u32>>,
+}
+
+impl Default for Random {
+    fn default() -> Self {
+        Self::new(CRT_RANDOM_SEED)
+    }
 }
 
 impl Random {
-    /// Starts the stream with a seed.
-    pub(crate) const fn new(seed: u32) -> Self {
-        Self { state: seed }
+    /// Starts an independent stream with a seed.
+    pub(crate) fn new(seed: u32) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(seed)),
+        }
+    }
+
+    /// Returns another handle to the same shared stream.
+    pub(crate) fn fork(&self) -> Self {
+        Self::clone(self)
+    }
+
+    /// Advances the shared state and returns its new value.
+    fn next_state(&mut self) -> u32 {
+        let mut state = match self.state.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        *state = state
+            .wrapping_mul(RAND_MULTIPLIER)
+            .wrapping_add(RAND_INCREMENT);
+
+        *state
     }
 
     /// Draws one raw value in `0..=32767`.
     pub(crate) fn draw(&mut self) -> i32 {
-        self.state = self
-            .state
-            .wrapping_mul(RAND_MULTIPLIER)
-            .wrapping_add(RAND_INCREMENT);
-
-        ((self.state >> 16) & 0x7fff) as i32
+        ((self.next_state() >> 16) & 0x7fff) as i32
     }
 
     /// Draws `rand() / 32767` stored as a float.

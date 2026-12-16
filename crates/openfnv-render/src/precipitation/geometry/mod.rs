@@ -18,9 +18,6 @@ use openfnv_formats_nif::{
 use sample::{sampled_particles, volume_bounds, volume_velocity};
 use template::{build_template, repeat_indices};
 
-/// Fixed random-stream seed for deterministic model geometry.
-const GEOMETRY_SEED: u32 = 0x1234_5678;
-
 /// One vertex passed to the precipitation shader.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PrecipitationVertex {
@@ -96,10 +93,20 @@ pub(crate) struct PrecipitationGeometry {
 }
 
 /// Builds generated geometry for one parsed precipitation system with a
-/// caller-chosen random seed.
+/// caller-chosen independent random seed.
+#[cfg(test)]
 pub(crate) fn build_geometry(
     system: &PrecipitationSystem,
     seed: u32,
+) -> Option<PrecipitationGeometry> {
+    let mut random = Random::new(seed);
+    build_geometry_with_random(system, &mut random)
+}
+
+/// Builds generated geometry consuming draws from the shared random stream.
+pub(crate) fn build_geometry_with_random(
+    system: &PrecipitationSystem,
+    random: &mut Random,
 ) -> Option<PrecipitationGeometry> {
     let template = build_template(&system.template, system.emitter.initial_radius)?;
     let count = system.emitter.particle_count().min(template.count_cap);
@@ -108,8 +115,7 @@ pub(crate) fn build_geometry(
         return None;
     }
 
-    let mut random = Random::new(seed);
-    let emitter_velocity = initial_velocity(&system.emitter, &mut random);
+    let emitter_velocity = initial_velocity(&system.emitter, random);
     let (velocity, transform) = volume_velocity(&system.emitter.volume, emitter_velocity);
     let mut bounds = volume_bounds(&system.emitter.volume, &transform);
     bounds.extend_z(
@@ -119,7 +125,7 @@ pub(crate) fn build_geometry(
     );
 
     let vertices = sampled_particles(
-        &mut random,
+        random,
         &template,
         &system.emitter,
         &transform,
@@ -194,19 +200,6 @@ fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
         y: transform.apply_rotation([0.0, height * scale, 0.0]),
         z: transform.apply_rotation([0.0, 0.0, depth * scale]),
     }
-}
-
-/// Returns the fixed model-load random seed for one model system.
-pub(crate) fn model_seed(index: usize) -> u32 {
-    GEOMETRY_SEED.wrapping_add(index as u32)
-}
-
-/// Builds geometry with the fixed model-load seed.
-pub(crate) fn build_model_geometry(
-    system: &PrecipitationSystem,
-    index: usize,
-) -> Option<PrecipitationGeometry> {
-    build_geometry(system, model_seed(index))
 }
 
 /// Samples the initial particle velocity from the emitter's angle parameters.
