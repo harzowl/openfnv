@@ -350,6 +350,7 @@ mod landscape;
 pub(crate) mod list;
 mod rotation;
 mod textures;
+mod water;
 mod weather;
 
 #[test]
@@ -418,17 +419,19 @@ fn decodes_a_reference_teleport() {
 
 #[test]
 fn decodes_interior_lighting() {
-    let mut lighting = Vec::new();
-    lighting.extend_from_slice(&[10, 20, 30, 0]);
-    lighting.extend_from_slice(&[40, 50, 60, 0]);
-    lighting.extend_from_slice(&[70, 80, 90, 0]);
-    lighting.extend_from_slice(&100.0f32.to_le_bytes());
-    lighting.extend_from_slice(&200.0f32.to_le_bytes());
+    let mut lighting = vec![10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0];
+
+    for value in [100.0f32, 200.0] {
+        lighting.extend_from_slice(&value.to_le_bytes());
+    }
+
     lighting.extend_from_slice(&0x1234u32.to_le_bytes());
     lighting.extend_from_slice(&0x5678u32.to_le_bytes());
-    lighting.extend_from_slice(&0.5f32.to_le_bytes());
-    lighting.extend_from_slice(&300.0f32.to_le_bytes());
-    lighting.extend_from_slice(&1.2f32.to_le_bytes());
+
+    for value in [0.5f32, 300.0, 1.2] {
+        lighting.extend_from_slice(&value.to_le_bytes());
+    }
+
     lighting.extend_from_slice(&0u32.to_le_bytes());
 
     let cell = Cell::decode(fields([(b"XCLL", &lighting)])).expect("cell");

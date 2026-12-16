@@ -200,6 +200,9 @@ pub(crate) const XCCM: Signature = Signature::new(*b"XCCM");
 /// The cell image-space form link.
 pub(crate) const XCIM: Signature = Signature::new(*b"XCIM");
 
+/// The cell water-height subrecord.
+pub(crate) const XCLW: Signature = Signature::new(*b"XCLW");
+
 /// The worldspace image-space form link.
 pub(crate) const INAM: Signature = Signature::new(*b"INAM");
 
@@ -218,6 +221,9 @@ pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 
 /// The weather colour group subrecord.
 pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
+
+/// The worldspace default land and water height pair.
+pub(crate) const NAMD: Signature = Signature::new(*b"NAMD");
 
 /// A weather sound entry.
 pub(crate) const SNAM: Signature = Signature::new(*b"SNAM");

@@ -7,7 +7,7 @@ use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{
-    CNAM, DATA, EDID, FULL, INAM, MODL, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR,
+    CNAM, DATA, EDID, FULL, INAM, MODL, NAMD, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR, XCLW,
 };
 use crate::transform::{Transform, Vector3};
 use crate::weather::WeatherColor;
@@ -88,7 +88,7 @@ fn link(signature: Signature, data: &[u8]) -> Result<FormId> {
 }
 
 /// A `WRLD` record: shared naming fields and its links.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Worldspace {
     /// Shared editor ID, name and flags.
     pub named: Named,
@@ -105,6 +105,9 @@ pub struct Worldspace {
     /// Parent inheritance flags from `PNAM`, defaulting to all bits when a
     /// parent is named.
     pub parent_use_flags: u16,
+
+    /// Default water height from the second float of `NAMD`; zero when absent.
+    pub default_water_height: f32,
 }
 
 impl Worldspace {
@@ -122,6 +125,10 @@ impl Worldspace {
                 CNAM => worldspace.climate = Some(link(signature, data)?),
                 INAM => worldspace.image_space = Some(link(signature, data)?),
                 WNAM => worldspace.parent = Some(link(signature, data)?),
+                NAMD => {
+                    let heights = crate::bytes::f32_array::<2>(signature, data)?;
+                    worldspace.default_water_height = heights[1];
+                }
                 PNAM if data.len() >= 2 => {
                     parent_flags = Some(u16::from_le_bytes([data[0], data[1]]));
                 }
@@ -149,6 +156,12 @@ pub struct CellGrid {
     pub y: i32,
 }
 
+/// Cell `DATA` flag selecting whether the cell has a water surface.
+const CELL_HAS_WATER_FLAG: u8 = 0x2;
+
+/// `XCLW` value that tells the engine to use the worldspace default height.
+const INHERIT_WATER_HEIGHT: f32 = f32::MAX;
+
 /// A `CELL` record: naming fields, exterior grid and interior lighting.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cell {
@@ -169,6 +182,12 @@ pub struct Cell {
 
     /// Cell image space from `XCIM`.
     pub image_space: Option<FormId>,
+
+    /// Explicit water height from `XCLW`.
+    ///
+    /// `None` when the cell has no water flag or inherits the worldspace
+    /// default with the `FLT_MAX` sentinel.
+    pub water_height: Option<f32>,
 }
 
 /// Interior cell lighting from `XCLL`.
@@ -213,6 +232,7 @@ impl Cell {
         let mut regions = Vec::new();
         let mut climate = None;
         let mut image_space = None;
+        let mut water_height = None;
         let named = decode_named(fields, |signature, data| {
             if signature == XCLL {
                 lighting = Some(cell_lighting(signature, data)?);
@@ -237,8 +257,14 @@ impl Cell {
                 image_space = Some(FormId::from_raw(crate::bytes::u32_value(signature, data)?));
             }
 
+            if signature == XCLW {
+                water_height = Some(crate::bytes::f32_value(signature, data)?);
+            }
+
             Ok(())
         })?;
+
+        let has_water = named.flags & CELL_HAS_WATER_FLAG != 0;
 
         Ok(Self {
             named,
@@ -247,7 +273,17 @@ impl Cell {
             regions,
             climate,
             image_space,
+            water_height: water_height
+                .filter(|height| has_water && *height != INHERIT_WATER_HEIGHT),
         })
+    }
+
+    /// Returns whether the cell's `DATA` flags include a water surface.
+    ///
+    /// Exterior cells always set it; interiors opt in.
+    #[must_use]
+    pub const fn has_water(&self) -> bool {
+        self.named.flags & CELL_HAS_WATER_FLAG != 0
     }
 }
 
