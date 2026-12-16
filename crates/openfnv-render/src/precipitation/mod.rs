@@ -10,7 +10,7 @@ mod simulation;
 
 pub(crate) use material::{PrecipitationMaterial, PrecipitationMaterialPlugin};
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
@@ -20,12 +20,14 @@ use openfnv_game::{ActiveActivator, Pose, Session};
 use openfnv_world::WeatherFrame;
 
 use self::blend::{active_particles, transition_share};
+use self::geometry::Random;
 use self::lifecycle::{
     apply_root_materials, clear_roots, paths_changed, retire_previous, set_roots_visibility,
     sync_model,
 };
-use self::root::{PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker};
+use self::root::{PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn};
 use self::scripted::{ScriptedFrame, ScriptedPrecipitation};
+use self::simulation::FrameHistory;
 use crate::SessionHost;
 use crate::render::{GameAssets, PlayerCamera, active_look, camera_axes, eye_position};
 use crate::settings::RenderSettings;
@@ -51,10 +53,16 @@ pub(crate) struct PrecipitationState {
     previous: Option<PrecipitationRoot>,
 
     /// Hidden weather roots kept for model paths seen earlier.
-    cached: HashMap<Vec<String>, PrecipitationRoot>,
+    cached: BTreeMap<Vec<String>, PrecipitationRoot>,
 
     /// Precipitation model paths currently applied.
     active_paths: Vec<String>,
+
+    /// Shared process random stream for geometry and particle spawns.
+    random: Random,
+
+    /// Recorded frame steps before new roots spawn.
+    frame_history: FrameHistory,
 
     /// Roots for activator references enabled by quest scripts.
     scripted: ScriptedPrecipitation,
@@ -224,6 +232,7 @@ fn update_roots(
         inputs.camera_forward,
     );
     set_roots_visibility(visibility, state, inputs.visible);
+    state.frame_history.record(inputs.delta);
 }
 
 /// Switches the weather model root when the weather paths change.
@@ -238,14 +247,15 @@ fn sync_weather_roots(
         return;
     }
 
-    sync_model(
-        assets,
-        source,
-        weather_root,
-        &inputs.current_paths,
-        PrecipitationTransform::IDENTITY,
-        state,
-    );
+    let random = state.random.fork();
+    let history = state.frame_history.clone();
+    let spawn = RootSpawn {
+        paths: &inputs.current_paths,
+        placement: PrecipitationTransform::IDENTITY,
+        random: &random,
+        history: &history,
+    };
+    sync_model(assets, source, weather_root, spawn, state);
 }
 
 /// Synchronizes scripted activator roots and their placements.
@@ -258,7 +268,11 @@ fn sync_scripted(
     transforms: &mut Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
     let PrecipitationState {
-        scripted, textures, ..
+        scripted,
+        textures,
+        random,
+        frame_history,
+        ..
     } = state;
 
     scripted.sync(
@@ -268,6 +282,8 @@ fn sync_scripted(
             weather_root,
             activators: &inputs.activators,
             eye: inputs.eye,
+            random,
+            history: frame_history,
         },
         textures,
         transforms,

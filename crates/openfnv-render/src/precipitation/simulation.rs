@@ -5,6 +5,8 @@
 //! The simulation also spawns each particle through the retail emitter draw
 //! order and rewrites mesh order far-to-near along the camera view direction.
 
+use std::collections::VecDeque;
+
 use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
 use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationSystem, PrecipitationTransform, PrecipitationVolume,
@@ -17,6 +19,55 @@ const MAX_FRAME_SECONDS: f32 = 0.166;
 
 /// Smallest lifetime accepted for a spawned particle.
 const MIN_LIFETIME: f32 = 0.0001;
+
+/// Maximum frame-step history retained for new-root prewarming, in seconds.
+const MAX_HISTORY_SECONDS: f32 = 60.0;
+
+/// Returns a frame step clamped to the retail time-step range.
+pub(crate) fn clamped_frame_seconds(frame_seconds: f32) -> f32 {
+    if frame_seconds.is_finite() {
+        frame_seconds.clamp(0.0, MAX_FRAME_SECONDS)
+    } else {
+        0.0
+    }
+}
+
+/// Recorded frame-step history used to prewarm newly spawned particle systems.
+#[derive(Clone, Default)]
+pub(crate) struct FrameHistory {
+    /// Frame steps in chronological order.
+    steps: VecDeque<f32>,
+
+    /// Sum of the retained steps in seconds.
+    total: f32,
+}
+
+impl FrameHistory {
+    /// Records one frame step, dropping the oldest history past the bound.
+    pub(crate) fn record(&mut self, frame_seconds: f32) {
+        let step = clamped_frame_seconds(frame_seconds);
+
+        if step <= 0.0 {
+            return;
+        }
+
+        self.steps.push_back(step);
+        self.total += step;
+
+        while self.total > MAX_HISTORY_SECONDS {
+            let Some(oldest) = self.steps.pop_front() else {
+                self.total = 0.0;
+                break;
+            };
+            self.total -= oldest;
+        }
+    }
+
+    /// Returns the retained steps in chronological order.
+    fn steps(&self) -> &VecDeque<f32> {
+        &self.steps
+    }
+}
 
 /// One simulated standard particle.
 #[derive(Clone, Copy)]
@@ -63,13 +114,7 @@ pub(crate) struct StandardSimulation {
     /// Vertex count of one template copy.
     vertices_per_particle: usize,
 
-    /// Per-spawn random stream.
-    ///
-    /// The stream starts from the deterministic model seed rather than the
-    /// retail process-wide CRT state.
-    ///
-    /// TODO(#376): share the CRT random stream across systems once the other
-    /// engine consumers of that stream are modelled.
+    /// Shared process random stream used for per-spawn draws.
     random: Random,
 }
 
@@ -78,7 +123,7 @@ impl StandardSimulation {
     pub(crate) fn new(
         system: &PrecipitationSystem,
         geometry: &PrecipitationGeometry,
-        seed: u32,
+        random: Random,
     ) -> Option<Self> {
         let count = usize::from(geometry.particle_count);
 
@@ -99,7 +144,7 @@ impl StandardSimulation {
             gravity: system.gravity,
             template_indices,
             vertices_per_particle,
-            random: Random::new(seed),
+            random,
         };
 
         for particle in 0..count {
@@ -117,35 +162,59 @@ impl StandardSimulation {
     /// Retail particle systems keep existing while disabled or unused, so a
     /// model that becomes visible mid-session already has particles spread over
     /// their flight path instead of all starting at the emitter on the first
-    /// frame. Integrate each initial spawn from birth to its phase age with
-    /// small semi-implicit steps.
-    ///
-    /// Assumption: the hidden pre-spawn frame history is not recorded, so the
-    /// warmup uses a fixed 1/60 s step.
-    ///
-    /// TODO(#376): preserve the real variable-step history before first spawn.
-    pub(crate) fn prewarm(&mut self) {
-        const WARM_STEP: f32 = 1.0 / 60.0;
+    /// frame. Integrate each initial spawn from birth to its phase age using
+    /// the recorded frame-step history before this root spawned.
+    pub(crate) fn prewarm(&mut self, history: &FrameHistory) {
+        let steps = history.steps();
 
         for particle in &mut self.particles {
             let mut remaining = particle.age;
+            let mut start = steps.len();
+            let mut first_step = 0.0f32;
 
-            while remaining > 0.0 {
-                let step = remaining.min(WARM_STEP);
-                particle.velocity = add(particle.velocity, scale(self.gravity, step));
-                particle.position = add(particle.position, scale(particle.velocity, step));
-                remaining -= step;
+            while start > 0 && remaining > 0.0 {
+                start -= 1;
+
+                let step = steps[start];
+
+                if step <= remaining {
+                    remaining -= step;
+                    first_step = step;
+                } else {
+                    first_step = remaining;
+                    remaining = 0.0;
+                }
+            }
+
+            let oldest = steps
+                .get(start)
+                .or_else(|| steps.front())
+                .copied()
+                .unwrap_or(0.0);
+
+            if remaining > 0.0 && oldest > 0.0 {
+                let mut missing = remaining;
+
+                while missing > 0.0 {
+                    let step = missing.min(oldest);
+                    integrate(particle, self.gravity, step);
+                    missing -= step;
+                }
+            }
+
+            if start < steps.len() {
+                integrate(particle, self.gravity, first_step);
+
+                for &step in steps.iter().skip(start + 1) {
+                    integrate(particle, self.gravity, step);
+                }
             }
         }
     }
 
     /// Advances all particles, writes seeds and phases, and sorts indices.
     pub(crate) fn update(&mut self, frame_seconds: f32, view_direction: [f32; 3], mesh: &mut Mesh) {
-        let delta = if frame_seconds.is_finite() {
-            frame_seconds.clamp(0.0, MAX_FRAME_SECONDS)
-        } else {
-            0.0
-        };
+        let delta = clamped_frame_seconds(frame_seconds);
 
         for index in 0..self.particles.len() {
             let mut particle = self.particles[index];
@@ -321,9 +390,10 @@ fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
     total
 }
 
-/// Returns the model-load seed used for one system.
-pub(crate) fn model_seed(index: usize) -> u32 {
-    super::geometry::model_seed(index)
+/// Applies one semi-implicit integration step to a particle.
+fn integrate(particle: &mut Particle, gravity: [f32; 3], step: f32) {
+    particle.velocity = add(particle.velocity, scale(gravity, step));
+    particle.position = add(particle.position, scale(particle.velocity, step));
 }
 
 #[cfg(test)]

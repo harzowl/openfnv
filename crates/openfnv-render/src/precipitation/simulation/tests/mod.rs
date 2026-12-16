@@ -4,7 +4,7 @@ use openfnv_formats_nif::{
 };
 
 use super::*;
-use crate::precipitation::geometry::{build_geometry, model_seed};
+use crate::precipitation::geometry::{Random, build_geometry};
 use crate::precipitation::root::geometry_mesh;
 
 fn system(life_span: f32) -> PrecipitationSystem {
@@ -39,9 +39,12 @@ fn system(life_span: f32) -> PrecipitationSystem {
     }
 }
 
+const TEST_SEED: u32 = 0x1234_5678;
+
 fn simulation_with(system: &PrecipitationSystem) -> (StandardSimulation, PrecipitationGeometry) {
-    let geometry = build_geometry(system, model_seed(0)).expect("geometry");
-    let simulation = StandardSimulation::new(system, &geometry, model_seed(0)).expect("simulation");
+    let geometry = build_geometry(system, TEST_SEED).expect("geometry");
+    let simulation =
+        StandardSimulation::new(system, &geometry, Random::new(TEST_SEED)).expect("simulation");
 
     (simulation, geometry)
 }
@@ -135,7 +138,13 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
         .map(|particle| (particle.position, particle.velocity, particle.age))
         .collect();
 
-    simulation.prewarm();
+    let mut history = FrameHistory::default();
+
+    for _ in 0..120 {
+        history.record(1.0 / 60.0);
+    }
+
+    simulation.prewarm(&history);
 
     for (particle, (position, velocity, age)) in simulation.particles.iter().zip(raw) {
         assert!((particle.age - age).abs() < 1e-6);
@@ -204,4 +213,54 @@ fn sorts_particle_indices_far_to_near_along_view_direction() {
     let verts = simulation.vertices_per_particle as u32;
     assert_eq!(indices[0], verts);
     assert_eq!(indices[6], 0);
+}
+
+#[test]
+fn prewarm_uses_recorded_variable_step_history() {
+    let (mut simulation, _mesh) = single_particle([0.0, 0.0, 0.0], [0.0; 3]);
+    simulation.particles[0].age = 0.15;
+
+    let mut history = FrameHistory::default();
+    history.record(0.1);
+    history.record(0.05);
+
+    simulation.prewarm(&history);
+
+    let particle = &simulation.particles[0];
+    assert!((particle.velocity[2] + 1.5).abs() < 1e-5);
+    assert!(
+        (particle.position[2] + 0.175).abs() < 1e-5,
+        "{}",
+        particle.position[2]
+    );
+}
+
+#[test]
+fn shared_random_stream_interleaves_systems_in_draw_order() {
+    let shared = Random::new(1234);
+    let mut first = shared.fork();
+    let mut second = shared.fork();
+    let mut expected = Random::new(1234);
+
+    let drawn_first = first.draw();
+    let drawn_second = second.draw();
+    let drawn_again = first.draw();
+
+    assert_eq!(drawn_first, expected.draw());
+    assert_eq!(drawn_second, expected.draw());
+    assert_eq!(drawn_again, expected.draw());
+}
+
+#[test]
+fn frame_history_clamps_and_retains_recent_steps() {
+    let mut history = FrameHistory::default();
+    history.record(f32::NAN);
+    history.record(-1.0);
+    history.record(0.05);
+    history.record(1.0);
+
+    let steps: Vec<f32> = history.steps().iter().copied().collect();
+    assert_eq!(steps.len(), 2);
+    assert!((steps[0] - 0.05).abs() < 1e-6);
+    assert!((steps[1] - MAX_FRAME_SECONDS).abs() < 1e-6);
 }

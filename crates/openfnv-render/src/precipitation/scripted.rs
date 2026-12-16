@@ -5,14 +5,16 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
-use openfnv_formats_nif::{PrecipitationTransform, is_snow_model};
+use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::ActiveActivator;
 
+use super::geometry::Random;
 use super::root::{
-    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, despawn_root, spawn_root,
-    system_transform, update_root_simulations,
+    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, despawn_root,
+    spawn_root, system_transform, update_root_simulations,
 };
 use super::set_root_visibility;
+use super::simulation::FrameHistory;
 
 /// Per-frame inputs used to sync scripted activator roots.
 pub(crate) struct ScriptedFrame<'a> {
@@ -27,6 +29,12 @@ pub(crate) struct ScriptedFrame<'a> {
 
     /// Camera eye in game axes.
     pub(crate) eye: [f32; 3],
+
+    /// Shared process random stream.
+    pub(crate) random: &'a Random,
+
+    /// Recorded frame steps before new roots spawn.
+    pub(crate) history: &'a FrameHistory,
 }
 
 /// Stable reference identity and model that select one root.
@@ -105,15 +113,14 @@ impl ScriptedPrecipitation {
 
             let paths = [activator.model.as_str()];
 
-            if let Some(root) = spawn_root(
-                assets,
-                source,
-                frame.weather_root,
-                &paths,
-                is_snow_model(&activator.model),
+            let spawn = RootSpawn {
+                paths: &paths,
                 placement,
-                textures,
-            ) {
+                random: frame.random,
+                history: frame.history,
+            };
+
+            if let Some(root) = spawn_root(assets, source, frame.weather_root, textures, spawn) {
                 self.entries.push(ScriptedRoot {
                     key,
                     root,

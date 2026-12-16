@@ -1,12 +1,11 @@
 //! Retained weather precipitation roots across model switches.
 
 use bevy::prelude::*;
-use openfnv_formats_nif::{PrecipitationTransform, is_snow_model};
 
 use super::blend::{current_factor, current_low_threshold, previous_factor, previous_high_for};
 use super::root::{
-    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, despawn_root, spawn_root,
-    update_root_simulations,
+    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, despawn_root,
+    spawn_root, update_root_simulations,
 };
 use super::{FrameInputs, PrecipitationState, apply_materials, set_root_visibility};
 
@@ -134,8 +133,7 @@ pub(super) fn sync_model(
     assets: &mut PrecipitationAssets,
     source: Option<&openfnv_assets::AssetSource>,
     weather_root: Entity,
-    paths: &[&str],
-    root_placement: PrecipitationTransform,
+    spawn: RootSpawn<'_>,
     state: &mut PrecipitationState,
 ) {
     if let Some(old_current) = state.current.take() {
@@ -146,30 +144,23 @@ pub(super) fn sync_model(
         state.previous = Some(old_current);
     }
 
-    state.active_paths = paths.iter().map(|path| (*path).to_string()).collect();
+    state.active_paths = spawn.paths.iter().map(|path| (*path).to_string()).collect();
 
     let Some(source) = source else {
         return;
     };
 
-    if paths.is_empty() {
+    if spawn.paths.is_empty() {
         state.current = None;
         return;
     }
 
-    let key: Vec<String> = paths.iter().map(|path| (*path).to_string()).collect();
+    let key: Vec<String> = spawn.paths.iter().map(|path| (*path).to_string()).collect();
 
-    state.current = state.cached.remove(&key).or_else(|| {
-        spawn_root(
-            assets,
-            source,
-            weather_root,
-            paths,
-            is_snow_model(paths.first().copied().unwrap_or_default()),
-            root_placement,
-            &mut state.textures,
-        )
-    });
+    state.current = state
+        .cached
+        .remove(&key)
+        .or_else(|| spawn_root(assets, source, weather_root, &mut state.textures, spawn));
 }
 
 /// Despawns all precipitation roots and clears the active model paths.
@@ -182,7 +173,7 @@ pub(super) fn clear_roots(assets: &mut PrecipitationAssets, state: &mut Precipit
         despawn_root(assets, root);
     }
 
-    for (_, root) in state.cached.drain() {
+    for (_, root) in std::mem::take(&mut state.cached) {
         despawn_root(assets, root);
     }
 
