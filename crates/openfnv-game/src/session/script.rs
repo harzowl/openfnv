@@ -31,6 +31,11 @@ impl Session {
         self.script.update(&self.world, delta, &view);
     }
 
+    /// Updates the default quest script delay from settings.
+    pub fn set_quest_script_delay(&mut self, seconds: f32) {
+        self.script.set_default_delay(seconds);
+    }
+
     /// Returns activator references enabled by scripts for precipitation rendering.
     #[must_use]
     pub fn active_weather_activators(&self) -> Vec<ActiveActivator> {

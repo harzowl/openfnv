@@ -35,18 +35,17 @@ fn move_to_line() -> Vec<u8> {
     line(Some(1), 0x109e, &data)
 }
 
-fn weather_script() -> Script {
-    let mut expr = vec![b' ', b'X', 0x3e, 0x10, 0, 0];
-    expr.extend_from_slice(b" 1 ==");
+fn form_ref(raw: u32) -> ScriptReference {
+    ScriptReference::Form {
+        form: FormId::from_raw(raw),
+    }
+}
 
-    let mut body = line(None, 0x16, &condition(2, &expr));
-    body.extend_from_slice(&move_to_line());
-    body.extend_from_slice(&line(Some(1), 0x1021, &0u16.to_le_bytes()));
-    body.extend_from_slice(&line(None, 0x17, &1i16.to_le_bytes()));
-    body.extend_from_slice(&line(Some(1), 0x1022, &0u16.to_le_bytes()));
-    body.extend_from_slice(&line(None, 0x19, &[]));
-    body.extend_from_slice(&line(None, 0x11, &[]));
-
+fn compiled_quest_script(
+    editor_id: &str,
+    body: Vec<u8>,
+    references: Vec<ScriptReference>,
+) -> Script {
     let mut begin = Vec::new();
     begin.extend_from_slice(&0i16.to_le_bytes());
     begin.extend_from_slice(&(body.len() as u32).to_le_bytes());
@@ -56,30 +55,42 @@ fn weather_script() -> Script {
     bytecode.extend_from_slice(&body);
 
     let header = ScriptHeader {
-        is_quest: true,
         is_compiled: true,
         data_size: bytecode.len() as u32,
+        is_quest: true,
         ..ScriptHeader::default()
     };
 
     Script {
-        editor_id: Some("TestRainScript".to_string()),
+        editor_id: Some(editor_id.to_string()),
         header,
         source: None,
         bytecode,
         variables: Vec::new(),
-        references: vec![
-            ScriptReference::Form {
-                form: FormId::from_raw(0x0804),
-            },
-            ScriptReference::Form {
-                form: FormId::from_raw(0x0014),
-            },
-            ScriptReference::Form {
-                form: FormId::from_raw(0x0805),
-            },
-        ],
+        references,
     }
+}
+
+fn weather_script() -> Script {
+    let mut expr = vec![b' ', b'X', 0x3e, 0x10, 0, 0];
+    expr.extend_from_slice(b" 1 ==");
+
+    let body = [
+        line(None, 0x16, &condition(2, &expr)),
+        move_to_line(),
+        line(Some(1), 0x1021, &0u16.to_le_bytes()),
+        line(None, 0x17, &1i16.to_le_bytes()),
+        line(Some(1), 0x1022, &0u16.to_le_bytes()),
+        line(None, 0x19, &[]),
+        line(None, 0x11, &[]),
+    ]
+    .concat();
+
+    compiled_quest_script(
+        "TestRainScript",
+        body,
+        vec![form_ref(0x0804), form_ref(0x0014), form_ref(0x0805)],
+    )
 }
 
 fn weather(name: &str) -> Weather {
@@ -312,4 +323,55 @@ fn session_runs_honest_hearts_rain_script_when_available() {
             .any(|name| name.ends_with("nvdlc02rainup2.nif")),
         "{names:?}"
     );
+}
+
+fn player_angle_script() -> Script {
+    let mut angle = vec![b' ', b'r'];
+    angle.extend_from_slice(&1u16.to_le_bytes());
+    angle.push(b'X');
+    angle.extend_from_slice(&0x1008u16.to_le_bytes());
+    angle.extend_from_slice(&3u16.to_le_bytes());
+    angle.extend_from_slice(&1u16.to_le_bytes());
+    angle.push(b'X');
+    angle.extend_from_slice(b" -30 <");
+
+    let body = [
+        line(None, 0x16, &condition(1, &angle)),
+        line(Some(2), 0x1021, &0u16.to_le_bytes()),
+        line(None, 0x19, &[]),
+        line(None, 0x11, &[]),
+    ]
+    .concat();
+
+    compiled_quest_script(
+        "TestAngleScript",
+        body,
+        vec![form_ref(0x0014), form_ref(0x0804)],
+    )
+}
+
+#[test]
+fn player_get_angle_x_reports_the_stored_pitch_degrees() {
+    let (mut world, cell_id) = script_world();
+    let script_form = world.form(FormId::from_raw(0x0806)).expect("script form");
+    world
+        .set_script(script_form, player_angle_script())
+        .expect("script");
+
+    let mut session = Session::new(world, cell_id, 0).expect("session");
+
+    session.step(Input::default(), 0.016);
+    assert!(session.active_weather_activators().is_empty());
+
+    session.step(
+        Input {
+            look: Rotation::new(60f32.to_radians(), 0.0, 0.0),
+            ..Input::default()
+        },
+        0.2,
+    );
+
+    let pose = session.pose().expect("pose");
+    assert!((pose.transform.rotation.pitch - 60f32.to_radians()).abs() < 1e-4);
+    assert_eq!(session.active_weather_activators().len(), 1);
 }
