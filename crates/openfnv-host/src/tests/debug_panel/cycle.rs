@@ -157,10 +157,10 @@ fn precipitation_button_cycles_the_test_override() {
     app.update();
 
     for expected in [
-        Some("meshes\\nvdlc02\\sky\\nvdlc02rain.nif"),
-        Some("meshes\\nvdlc02\\sky\\nvdlc02rain2.nif"),
-        Some("meshes\\nvdlc02\\sky\\nvdlc02rainup.nif"),
-        Some("meshes\\nvdlc02\\sky\\nvdlc02rainup2.nif"),
+        Some([
+            "meshes\\nvdlc02\\sky\\nvdlc02rain.nif",
+            "meshes\\nvdlc02\\sky\\nvdlc02rain2.nif",
+        ]),
         None,
     ] {
         click_button::<crate::debug_panel::in_game::cycle::PrecipitationTestButton>(&mut app);
@@ -168,7 +168,7 @@ fn precipitation_button_cycles_the_test_override() {
         let actual = app
             .world()
             .resource::<openfnv_render::PrecipitationTest>()
-            .path();
+            .paths_for_pitch(0.0);
         assert_eq!(actual, expected);
     }
 }

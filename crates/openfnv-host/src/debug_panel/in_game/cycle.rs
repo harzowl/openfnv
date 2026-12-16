@@ -106,7 +106,10 @@ pub(crate) fn interact_precipitation_test(
 
     if buttons.iter().any(|(cursor, _)| cursor.cursor_over) {
         test.cycle();
-        tracing::info!(model = ?test.path(), "precipitation test override");
+        tracing::info!(
+            models = ?test.paths_for_pitch(0.0),
+            "precipitation test override"
+        );
     }
 }
 

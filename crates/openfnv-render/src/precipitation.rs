@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_data::Weather;
-use openfnv_formats_nif::is_snow_model;
+use openfnv_formats_nif::{PrecipitationTransform, is_snow_model};
+use openfnv_game::{Pose, Session};
 use openfnv_world::WeatherFrame;
 
 use crate::SessionHost;
@@ -42,8 +43,8 @@ pub(crate) struct PrecipitationState {
     /// Root fading out from the previous weather model.
     previous: Option<PrecipitationRoot>,
 
-    /// Weather model path currently applied, including `None` for no model.
-    active_path: Option<String>,
+    /// Precipitation model paths currently applied.
+    active_paths: Vec<String>,
 }
 
 /// Inputs for one frame's root blending and visibility update.
@@ -57,11 +58,17 @@ struct FrameInputs<'a> {
     /// Previous weather record, when present.
     previous_weather: Option<&'a Weather>,
 
-    /// Current weather precipitation model path, when present.
-    current_path: Option<&'a str>,
+    /// Current precipitation model paths, in spawn order.
+    current_paths: Vec<&'a str>,
+
+    /// Camera right direction in game axes.
+    camera_right: [f32; 3],
 
     /// Camera up direction in game axes.
     camera_up: [f32; 3],
+
+    /// Model-root placement relative to the camera-relative weather root.
+    root_placement: PrecipitationTransform,
 
     /// Elapsed frame seconds.
     delta: f32,
@@ -121,23 +128,12 @@ pub(crate) fn update_precipitation(
     let Ok(weather_root) = weather_roots.single() else {
         return;
     };
-
-    let look = active_look(host).unwrap_or_else(SkyLook::neutral);
-    let camera_up = camera_up(&camera);
-    let frame = session.weather_frame();
-    let world = session.world();
-    let current_weather = frame.current.and_then(|form| world.weather_data(form));
-    let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
-    let test_path = inputs.test.as_ref().and_then(|test| test.path());
-    let frame_inputs = FrameInputs {
-        frame,
-        current_weather,
-        previous_weather,
-        current_path: test_path.or_else(|| current_weather.and_then(model_path)),
-        camera_up,
-        delta: inputs.time.delta_secs(),
-        visible: look.precipitation_visible && !session.is_underwater(),
+    let Some(pose) = host.pose() else {
+        clear_roots(&mut assets, &mut state);
+        return;
     };
+
+    let frame_inputs = frame_inputs(host, session, &inputs, &camera, &pose);
     let source = inputs
         .game_assets
         .as_ref()
@@ -153,6 +149,60 @@ pub(crate) fn update_precipitation(
     );
 }
 
+/// Resolves one frame's precipitation model, camera basis and placement.
+fn frame_inputs<'a>(
+    host: &'a SessionHost,
+    session: &'a Session,
+    inputs: &PrecipitationInputs,
+    camera: &Query<&Transform, With<PlayerCamera>>,
+    pose: &Pose,
+) -> FrameInputs<'a> {
+    let look = active_look(host).unwrap_or_else(SkyLook::neutral);
+    let (camera_right, camera_up) = camera_basis(camera);
+    let frame = session.weather_frame();
+    let world = session.world();
+    let current_weather = frame.current.and_then(|form| world.weather_data(form));
+    let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
+    let (test_paths, root_placement) = test_selection(inputs.test.as_deref(), pose);
+    let current_paths = match test_paths {
+        Some([near, far]) => vec![near, far],
+        None => current_weather.and_then(model_path).into_iter().collect(),
+    };
+
+    FrameInputs {
+        frame,
+        current_weather,
+        previous_weather,
+        current_paths,
+        camera_right,
+        camera_up,
+        root_placement,
+        delta: inputs.time.delta_secs(),
+        visible: look.precipitation_visible && !session.is_underwater(),
+    }
+}
+
+/// Returns the pitch-swapped test pair and scripted feet placement.
+fn test_selection(
+    test: Option<&PrecipitationTest>,
+    pose: &Pose,
+) -> (Option<[&'static str; 2]>, PrecipitationTransform) {
+    let pitch_degrees = pose.transform.rotation.pitch.to_degrees();
+    let Some(paths) = test.and_then(|test| test.paths_for_pitch(pitch_degrees)) else {
+        return (None, PrecipitationTransform::IDENTITY);
+    };
+
+    // The script moves the activator to the player reference origin with a z
+    // offset from its global; that global is zero in the add-on data, but the
+    // script and global are not read at runtime yet (#355).
+    let placement = PrecipitationTransform {
+        translation: [0.0, 0.0, -(pose.eye_height + pose.center_height)],
+        ..PrecipitationTransform::IDENTITY
+    };
+
+    (Some(paths), placement)
+}
+
 /// Applies model switches, transition blending and visibility to both roots.
 fn update_roots(
     assets: &mut PrecipitationAssets,
@@ -162,64 +212,99 @@ fn update_roots(
     inputs: FrameInputs<'_>,
     visibility: &mut Query<&mut Visibility, With<PrecipitationRootMarker>>,
 ) {
-    if state.active_path.as_deref() != inputs.current_path {
-        sync_model(assets, source, weather_root, inputs.current_path, state);
+    if paths_changed(&state.active_paths, &inputs.current_paths) {
+        sync_model(
+            assets,
+            source,
+            weather_root,
+            &inputs.current_paths,
+            inputs.root_placement,
+            state,
+        );
     }
 
     let share = transition_share(inputs.frame.percent, inputs.previous_weather.is_some());
-
-    if share >= 1.0
-        && let Some(old) = state.previous.take()
-    {
-        despawn_root(assets, old);
-    }
+    retire_previous(assets, state, share);
 
     if state.current.is_some() || state.previous.is_some() {
         state.time += inputs.delta;
     }
 
+    apply_root_materials(assets, state, &inputs, share);
+    set_roots_visibility(visibility, state, inputs.visible);
+}
+
+/// Despawns the fading previous root once the transition finishes.
+fn retire_previous(assets: &mut PrecipitationAssets, state: &mut PrecipitationState, share: f32) {
+    if share >= 1.0
+        && let Some(old) = state.previous.take()
+    {
+        despawn_root(assets, old);
+    }
+}
+
+/// Applies blend factors, time and camera basis to both root materials.
+fn apply_root_materials(
+    assets: &mut PrecipitationAssets,
+    state: &PrecipitationState,
+    inputs: &FrameInputs<'_>,
+    share: f32,
+) {
     let low = inputs.current_weather.map_or(0.0, current_low_threshold);
     let high = previous_high_for(inputs.previous_weather);
-    let current_factor = current_factor(share, low);
-    let previous_factor = previous_factor(share, high);
-    let materials = &mut assets.materials;
+    let current = current_factor(share, low);
+    let previous = previous_factor(share, high);
 
-    if let Some(root) = state.current.as_ref() {
-        apply_materials(
-            materials,
-            root,
-            current_factor,
-            state.time,
-            inputs.camera_up,
-        );
+    for (root, factor) in [
+        (state.current.as_ref(), current),
+        (state.previous.as_ref(), previous),
+    ] {
+        if let Some(root) = root {
+            apply_materials(
+                &mut assets.materials,
+                root,
+                factor,
+                state.time,
+                inputs.delta,
+                inputs.camera_right,
+                inputs.camera_up,
+            );
+        }
     }
+}
 
-    if let Some(root) = state.previous.as_ref() {
-        apply_materials(
-            materials,
-            root,
-            previous_factor,
-            state.time,
-            inputs.camera_up,
-        );
-    }
-
+/// Applies one visibility value to both precipitation roots.
+fn set_roots_visibility(
+    visibility: &mut Query<&mut Visibility, With<PrecipitationRootMarker>>,
+    state: &PrecipitationState,
+    visible: bool,
+) {
     for root in state
         .current
         .as_ref()
         .into_iter()
         .chain(state.previous.as_ref())
     {
-        set_root_visibility(visibility, root.entity, inputs.visible);
+        set_root_visibility(visibility, root.entity, visible);
     }
 }
 
-/// Replaces the current model root when the weather model path changes.
+/// Returns whether the active model paths differ from the current paths.
+fn paths_changed(active: &[String], current: &[&str]) -> bool {
+    active.len() != current.len()
+        || active
+            .iter()
+            .zip(current)
+            .any(|(active, current)| active != current)
+}
+
+/// Replaces the current model root when the weather model paths change.
 fn sync_model(
     assets: &mut PrecipitationAssets,
     source: Option<&openfnv_assets::AssetSource>,
     weather_root: Entity,
-    path: Option<&str>,
+    paths: &[&str],
+    root_placement: PrecipitationTransform,
     state: &mut PrecipitationState,
 ) {
     if let Some(old_current) = state.current.take() {
@@ -230,9 +315,9 @@ fn sync_model(
         state.previous = Some(old_current);
     }
 
-    state.active_path = path.map(str::to_string);
+    state.active_paths = paths.iter().map(|path| (*path).to_string()).collect();
 
-    let (Some(path), Some(source)) = (path, source) else {
+    let Some(source) = source else {
         return;
     };
 
@@ -240,13 +325,14 @@ fn sync_model(
         assets,
         source,
         weather_root,
-        path,
-        is_snow_model(path),
+        paths,
+        is_snow_model(paths.first().copied().unwrap_or_default()),
+        root_placement,
         &mut state.textures,
     );
 }
 
-/// Despawns both precipitation roots and clears the active model path.
+/// Despawns both precipitation roots and clears the active model paths.
 fn clear_roots(assets: &mut PrecipitationAssets, state: &mut PrecipitationState) {
     if let Some(root) = state.current.take() {
         despawn_root(assets, root);
@@ -256,7 +342,7 @@ fn clear_roots(assets: &mut PrecipitationAssets, state: &mut PrecipitationState)
         despawn_root(assets, root);
     }
 
-    state.active_path = None;
+    state.active_paths.clear();
 }
 
 /// Returns a weather record's precipitation model path when it is non-empty.
@@ -269,21 +355,30 @@ fn model_path(weather: &Weather) -> Option<&str> {
     (!path.is_empty()).then_some(path)
 }
 
-/// Returns the camera up direction in game axes.
-fn camera_up(camera: &Query<&Transform, With<PlayerCamera>>) -> [f32; 3] {
-    camera.single().ok().map_or([0.0, 0.0, 1.0], |transform| {
-        let up = transform.rotation * Vec3::Y;
+/// Returns the camera right and up directions in game axes.
+fn camera_basis(camera: &Query<&Transform, With<PlayerCamera>>) -> ([f32; 3], [f32; 3]) {
+    camera
+        .single()
+        .ok()
+        .map_or(([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]), |transform| {
+            let right = transform.rotation * Vec3::X;
+            let up = transform.rotation * Vec3::Y;
 
-        from_bevy([up.x, up.y, up.z])
-    })
+            (
+                from_bevy([right.x, right.y, right.z]),
+                from_bevy([up.x, up.y, up.z]),
+            )
+        })
 }
 
-/// Writes time, camera up and active particle count to one root's materials.
+/// Writes time, camera basis and active particle count to one root's materials.
 fn apply_materials(
     materials: &mut Assets<PrecipitationMaterial>,
     root: &PrecipitationRoot,
     factor: f32,
     seconds: f32,
+    frame_seconds: f32,
+    camera_right: [f32; 3],
     camera_up: [f32; 3],
 ) {
     for visual in &root.systems {
@@ -291,7 +386,8 @@ fn apply_materials(
 
         if let Some(mut material) = materials.get_mut(&visual.material) {
             material.set_time(seconds);
-            material.set_camera_up(camera_up);
+            material.set_frame_seconds(frame_seconds);
+            material.set_camera_basis(camera_right, camera_up);
             material.set_active_particles(active);
         }
     }

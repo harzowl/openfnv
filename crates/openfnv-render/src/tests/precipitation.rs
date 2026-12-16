@@ -151,6 +151,9 @@ fn keeps_gravity_grow_fade_and_placement_for_falling_motion() {
     let geometry = build_system(&system);
 
     assert_eq!(geometry.gravity, [0.0, 0.0, -8640.0]);
+    assert!(geometry.spawn_box);
+    assert_eq!(geometry.spawn_x, [8.0, 0.0, 0.0]);
+    assert_eq!(geometry.spawn_y, [0.0, 6.0, 0.0]);
     assert_eq!(geometry.spawn_extent, [0.0, 0.0, 4.0]);
     approx(geometry.life_span, 0.5);
     assert_eq!(geometry.grow_fade, system.grow_fade);
@@ -178,6 +181,10 @@ fn rotates_velocity_and_applies_emitter_translation() {
     approx_vec(geometry.velocity, [0.0, 0.0, 2.0]);
     approx_vec(geometry.min_position, [-1.0, -1.0, 7.0]);
     approx_vec(geometry.max_position, [1.0, 1.0, 9.0]);
+    approx_vec(geometry.spawn_origin, [5.0, 6.0, 7.0]);
+    approx_vec(geometry.spawn_x, [0.0, -2.0, 0.0]);
+    approx_vec(geometry.spawn_y, [2.0, 0.0, 0.0]);
+    approx_vec(geometry.spawn_extent, [0.0, 0.0, 2.0]);
 
     for particle in 0..2 {
         let seed = geometry.vertices[particle * 4].seed;
@@ -201,6 +208,8 @@ fn samples_sphere_and_cylinder_volumes() {
 
     let geometry = build_system(&sphere_system);
 
+    assert!(!geometry.spawn_box);
+    assert_eq!(geometry.spawn_x, [0.0; 3]);
     approx_vec(geometry.min_position, [-5.0, -5.0, 0.0]);
     approx_vec(geometry.max_position, [5.0, 5.0, 0.0]);
 
@@ -357,8 +366,7 @@ fn encodes_template_seed_uv_and_particle_index_in_the_mesh() {
     assert_eq!(particles[4][0], 1.0);
     assert!(particles[0][1] >= 0.0 && particles[0][1] <= 1.0);
     assert_eq!(particles[0][1], geometry.vertices[0].phase);
-    assert!(particles[0][2] >= 0.0 && particles[0][2] <= 1.0);
-    assert_eq!(particles[0][2], particles[3][2]);
+    assert_eq!(particles[0][2], 0.0);
 }
 
 #[test]
