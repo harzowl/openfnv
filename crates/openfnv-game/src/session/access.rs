@@ -7,6 +7,21 @@ use openfnv_world::{CellHandle, World};
 
 use super::{Input, LOOK_LIMIT, Pose, Session};
 
+/// Original default for `fDefaultWorldFOV`, in degrees.
+const DEFAULT_WORLD_FOV: f32 = 75.0;
+
+/// Original default for `fNearDistance`.
+const DEFAULT_NEAR_DISTANCE: f32 = 5.0;
+
+/// Original fallback and clamp limit for the scene far distance.
+const MAX_SCENE_FAR_DISTANCE: f32 = 163_840.0;
+
+/// Original default for `fNoLODFarDistanceMin`.
+const DEFAULT_NO_LOD_FAR_MIN: f32 = 1_700.0;
+
+/// Original default for `fNoLODFarDistanceMax`.
+const DEFAULT_NO_LOD_FAR_MAX: f32 = 10_240.0;
+
 impl Session {
     /// Adds one world-space convex hull as static collision.
     ///
@@ -22,6 +37,67 @@ impl Session {
         self.physics
             .add_static_trimesh(vertices, triangles)
             .is_some()
+    }
+
+    /// Returns the horizontal world FOV in degrees from the game settings.
+    ///
+    /// The original defaults `fDefaultWorldFOV` to 75 degrees and lets the
+    /// setting override it.
+    #[must_use]
+    pub fn camera_fov_degrees(&self) -> f32 {
+        self.world
+            .game_setting_float("fDefaultWorldFOV")
+            .filter(|value| value.is_finite() && *value > 0.0 && *value < 180.0)
+            .unwrap_or(DEFAULT_WORLD_FOV)
+    }
+
+    /// Returns the camera near plane in world units from `fNearDistance`.
+    #[must_use]
+    pub fn camera_near(&self) -> f32 {
+        self.world
+            .game_setting_float("fNearDistance")
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(DEFAULT_NEAR_DISTANCE)
+    }
+
+    /// Returns the scene-graph far distance for the active cell.
+    ///
+    /// Interiors use the cell's lighting clip distance with the original
+    /// validity limit. Exteriors map `fNoLODFarDistancePct` between the
+    /// `fNoLODFarDistanceMin` and `fNoLODFarDistanceMax` settings.
+    #[must_use]
+    pub fn camera_far(&self) -> f32 {
+        let limit = MAX_SCENE_FAR_DISTANCE;
+        let cell = self.world.cell(self.cell);
+
+        if self.worldspace.is_none() {
+            let clip = cell
+                .and_then(|cell| cell.lighting())
+                .map(|lighting| lighting.fog_clip)
+                .unwrap_or(limit);
+
+            if !clip.is_finite() || clip <= 0.0 || clip > limit {
+                limit
+            } else {
+                clip
+            }
+        } else {
+            let setting = |name: &str, fallback: f32| {
+                self.world
+                    .game_setting_float(name)
+                    .filter(|value| value.is_finite())
+                    .unwrap_or(fallback)
+            };
+            let min = setting("fNoLODFarDistanceMin", DEFAULT_NO_LOD_FAR_MIN);
+            let max = setting("fNoLODFarDistanceMax", DEFAULT_NO_LOD_FAR_MAX);
+            let percent = setting("fNoLODFarDistancePct", 1.0);
+
+            if max <= 0.0 {
+                limit
+            } else {
+                min + percent * (max - min)
+            }
+        }
     }
 
     /// Returns the current cell and pose, including the eye and centre offsets.
