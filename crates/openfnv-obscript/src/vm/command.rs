@@ -96,7 +96,7 @@ fn axis_value(axis: u8, values: [f64; 3]) -> f64 {
 
 /// Executes `Enable` or `Disable` and discards the fade argument.
 ///
-/// TODO(#355): fade delays are ignored and enable/disable apply immediately
+/// TODO(#371): fade delays are ignored and enable/disable apply immediately
 /// rather than through the retail post-frame deferred reference-action list;
 /// verify ordering with scripts that read the state before the frame ends.
 fn set_enabled(
@@ -121,7 +121,7 @@ fn get_disabled(owner: FormId, host: &mut dyn ScriptHost) -> Result<f64, ScriptE
 
 /// Executes `MoveTo` with an optional X, Y, Z offset.
 ///
-/// TODO(#355): MoveTo applies immediately; retail queues it through its task
+/// TODO(#371): MoveTo applies immediately; retail queues it through its task
 /// queue when the debug move setting is above one. Verify deferred ordering.
 fn move_to(
     owner: FormId,
