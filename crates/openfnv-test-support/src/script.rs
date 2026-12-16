@@ -1,0 +1,27 @@
+//! Builders for synthetic compiled ObScript lines in tests.
+
+/// Encodes one compiled script line with an optional reference-owner prefix.
+#[must_use]
+pub fn line(on: Option<u16>, code: u16, data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+
+    if let Some(index) = on {
+        out.extend_from_slice(&0x1cu16.to_le_bytes());
+        out.extend_from_slice(&index.to_le_bytes());
+    }
+
+    out.extend_from_slice(&code.to_le_bytes());
+    out.extend_from_slice(&(data.len() as u16).to_le_bytes());
+    out.extend_from_slice(data);
+    out
+}
+
+/// Encodes an `If` or `ElseIf` payload with its line skip and expression.
+#[must_use]
+pub fn condition(skip: i16, expression: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&skip.to_le_bytes());
+    out.extend_from_slice(&(expression.len() as u16).to_le_bytes());
+    out.extend_from_slice(expression);
+    out
+}
