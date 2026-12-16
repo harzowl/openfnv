@@ -10,6 +10,8 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use tempfile::{TempDir, tempdir};
 
+pub mod script;
+
 /// Compresses `data` into the four-byte size prefix plus zlib stream used by
 /// both BSA and ESM synthetic records.
 #[must_use]
