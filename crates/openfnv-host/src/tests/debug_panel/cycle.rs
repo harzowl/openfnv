@@ -5,16 +5,19 @@ use super::linked_session_app;
 use bevy::input::mouse::MouseButton;
 use bevy::ui::RelativeCursorPosition;
 
-fn test_weather(world: &mut World, raw: u32, name: &str) -> FormId {
+fn test_weather(world: &mut World, raw: u32, name: &str, data_flags: u8) -> FormId {
     let id = FormId::from_raw(raw);
     let form = world
         .add_form(id, RecordKind::Weather, 0)
         .expect("weather form");
+    let mut weather_data = [0u8; 15];
+    weather_data[11] = data_flags;
     world
         .set_weather(
             form,
             openfnv_data::Weather {
                 editor_id: Some(name.to_string()),
+                weather_data,
                 ..Default::default()
             },
         )
@@ -116,10 +119,11 @@ fn weather_app() -> App {
         .cell(cell)
         .and_then(|cell| cell.worldspace())
         .expect("worldspace");
-    let clear = test_weather(&mut world, 0x820, "Clear");
-    let storm = test_weather(&mut world, 0x821, "Storm");
-    let _legacy = test_weather(&mut world, 0x822, "Legacy");
-    let region_weather = test_weather(&mut world, 0x823, "RegionWeather");
+    let clear = test_weather(&mut world, 0x820, "Clear", 0);
+    let storm = test_weather(&mut world, 0x821, "Storm", 0);
+    let _legacy = test_weather(&mut world, 0x822, "Legacy", 0);
+    let region_weather = test_weather(&mut world, 0x823, "RegionWeather", 0);
+    let _distant_rain = test_weather(&mut world, 0x824, "DistantRain", 0x04);
 
     add_climate(&mut world, space, clear, storm);
     add_weather_region(&mut world, cell, space, region_weather);
@@ -167,7 +171,13 @@ fn weather_button_cycles_active_climate_and_region_weathers() {
 
     assert_eq!(weather_name(&app).as_deref(), Some("RegionWeather"));
 
-    for expected in ["Clear", "Storm", "RegionWeather"] {
+    for expected in [
+        "DistantRain",
+        "Clear",
+        "Storm",
+        "RegionWeather",
+        "DistantRain",
+    ] {
         click_button::<crate::debug::panel::in_game::cycle::WeatherCycleButton>(&mut app);
         assert_eq!(weather_name(&app).as_deref(), Some(expected));
     }
