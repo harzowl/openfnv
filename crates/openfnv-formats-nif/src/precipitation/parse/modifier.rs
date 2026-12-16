@@ -117,8 +117,14 @@ pub(super) struct RawEmitter {
     /// Initial particle radius, used as the billboard quad scale.
     pub(super) initial_radius: f32,
 
+    /// Symmetric radius variation.
+    pub(super) initial_radius_variation: f32,
+
     /// Particle lifetime in seconds.
     pub(super) life_span: f32,
+
+    /// Symmetric lifetime variation.
+    pub(super) life_span_variation: f32,
 
     /// Emitter volume description.
     pub(super) shape: RawShape,
@@ -264,7 +270,7 @@ fn grow_fade_modifier(cursor: &mut Cursor<'_>) -> Result<RawGrowFade> {
 }
 
 /// Reads the shared `NiPSysEmitter` fields and returns the remaining cursor.
-fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<([f32; 6], f32, f32)> {
+fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<([f32; 6], f32, f32, f32, f32)> {
     let fields = [
         cursor.f32()?,
         cursor.f32()?,
@@ -275,16 +281,23 @@ fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<([f32; 6], f32, f32)> {
     ];
     let _color = cursor.take(16)?;
     let initial_radius = cursor.f32()?;
-    let _radius_variation = cursor.f32()?;
+    let initial_radius_variation = cursor.f32()?;
     let life_span = cursor.f32()?;
-    let _life_span_variation = cursor.f32()?;
+    let life_span_variation = cursor.f32()?;
 
-    Ok((fields, initial_radius, life_span))
+    Ok((
+        fields,
+        initial_radius,
+        initial_radius_variation,
+        life_span,
+        life_span_variation,
+    ))
 }
 
 /// Reads an emitter base into the common raw structure.
 fn emitter_base(cursor: &mut Cursor<'_>, shape: RawShape) -> Result<RawEmitter> {
-    let (fields, initial_radius, life_span) = emitter_fields(cursor)?;
+    let (fields, initial_radius, initial_radius_variation, life_span, life_span_variation) =
+        emitter_fields(cursor)?;
 
     Ok(RawEmitter {
         speed: fields[0],
@@ -294,7 +307,9 @@ fn emitter_base(cursor: &mut Cursor<'_>, shape: RawShape) -> Result<RawEmitter> 
         planar_angle: fields[4],
         planar_angle_variation: fields[5],
         initial_radius,
+        initial_radius_variation,
         life_span,
+        life_span_variation,
         shape,
     })
 }

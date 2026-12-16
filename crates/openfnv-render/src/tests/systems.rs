@@ -13,6 +13,7 @@ fn sun_billboard_system_initializes_without_query_conflicts() {
 
     let mut app = system_app();
     app.init_resource::<crate::sky::dome::SkyDomeState>();
+    app.init_resource::<crate::sky::occlusion::SunOcclusionState>();
     app.add_systems(Update, crate::sky::celestial::update_sun_billboards);
     app.update();
 }

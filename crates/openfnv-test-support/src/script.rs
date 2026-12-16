@@ -25,3 +25,19 @@ pub fn condition(skip: i16, expression: &[u8]) -> Vec<u8> {
     out.extend_from_slice(expression);
     out
 }
+
+/// Encodes one floating-point command operand.
+#[must_use]
+pub fn z_number(value: f64) -> Vec<u8> {
+    let mut out = vec![b'z'];
+    out.extend_from_slice(&value.to_le_bytes());
+    out
+}
+
+/// Encodes one referenced-object command operand.
+#[must_use]
+pub fn ref_arg(index: u16) -> Vec<u8> {
+    let mut out = vec![b'r'];
+    out.extend_from_slice(&index.to_le_bytes());
+    out
+}

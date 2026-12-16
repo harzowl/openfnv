@@ -1,0 +1,398 @@
+//! Render-world sun occlusion query pass and GPU readback.
+
+use std::sync::{Arc, Mutex};
+
+use bevy::prelude::*;
+use bevy::render::MainWorld;
+use bevy::render::camera::ExtractedCamera;
+use bevy::render::render_resource::{
+    BindGroup, BindGroupEntries, BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType,
+    BufferDescriptor, BufferUsages, CommandEncoder, CompareFunction, DepthBiasState,
+    DepthStencilState, FrontFace, MapMode, MultisampleState, PipelineLayoutDescriptor, PolygonMode,
+    PrimitiveState, PrimitiveTopology, RawFragmentState, RawRenderPipelineDescriptor,
+    RawVertexState, RenderPassDescriptor, RenderPipeline, ShaderModuleDescriptor, ShaderSource,
+    ShaderStages, StencilState, StoreOp, TextureFormat,
+};
+use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
+use bevy::render::view::{ExtractedView, Msaa, ViewDepthStencilTexture};
+use wgpu::{QuerySet, QuerySetDescriptor, QueryType};
+
+use super::{
+    COUNTER_SIZE, FAILED_QUERY_PIXEL_COUNT, SunOcclusionResultSlot, SunOcclusionState, UNIFORM_SIZE,
+};
+
+/// GPU resources used by the sun occlusion query pass.
+#[derive(Resource)]
+pub(super) struct SunOcclusionGpu {
+    /// Camera transform uniform bytes for the current query.
+    uniform: Buffer,
+
+    /// Hardware occlusion query set for the sun depth pass.
+    query_set: QuerySet,
+
+    /// Resolved query result destination before the readback copy.
+    resolve: Buffer,
+
+    /// Mapped readback copy of the query result.
+    readback: Buffer,
+
+    /// Binding for the camera transform uniform.
+    bind_group: BindGroup,
+
+    /// Pipelines indexed by sample count: 1, 2, 4 and 8 samples.
+    pipelines: [RenderPipeline; 4],
+
+    /// World transform extracted for the pending query.
+    pending_request: Option<Mat4>,
+
+    /// Whether a submitted query result is ready to map.
+    readback_ready: bool,
+
+    /// Shared slot receiving the mapped pixel count.
+    completed: Arc<Mutex<Option<u32>>>,
+}
+
+impl SunOcclusionGpu {
+    /// Returns the pipeline matching a view's multisample count.
+    fn pipeline(&self, samples: u32) -> Option<&RenderPipeline> {
+        let index = match samples {
+            1 => 0,
+            2 => 1,
+            4 => 2,
+            8 => 3,
+            _ => return None,
+        };
+
+        self.pipelines.get(index)
+    }
+}
+
+/// Creates the query shader, buffers, bind group and multisample pipelines.
+pub(super) fn init_sun_occlusion_gpu(
+    mut commands: Commands,
+    device: Res<RenderDevice>,
+    result: Res<SunOcclusionResultSlot>,
+) {
+    let shader = device
+        .wgpu_device()
+        .create_shader_module(ShaderModuleDescriptor {
+            label: Some("sun occlusion query shader"),
+            source: ShaderSource::Wgsl(include_str!("../sun_occlusion.wgsl").into()),
+        });
+    let query_set = device.wgpu_device().create_query_set(&QuerySetDescriptor {
+        label: Some("sun occlusion query set"),
+        ty: QueryType::Occlusion,
+        count: 1,
+    });
+    let (uniform, resolve, readback) = create_buffers(&device);
+    let layout = create_layout(&device);
+    let bind_group = device.create_bind_group(
+        "sun occlusion query bind group",
+        &layout,
+        &BindGroupEntries::sequential((uniform.as_entire_binding(),)),
+    );
+    let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("sun occlusion query pipeline layout"),
+        bind_group_layouts: &[Some(layout.value())],
+        immediate_size: 0,
+    });
+    let pipelines = create_pipelines(&device, &shader, &pipeline_layout);
+
+    commands.insert_resource(SunOcclusionGpu {
+        uniform,
+        query_set,
+        resolve,
+        readback,
+        bind_group,
+        pipelines,
+        pending_request: None,
+        readback_ready: false,
+        completed: Arc::clone(&result.slot),
+    });
+}
+
+/// Creates the uniform, query-resolve and readback buffers.
+fn create_buffers(device: &RenderDevice) -> (Buffer, Buffer, Buffer) {
+    let uniform = device.create_buffer(&BufferDescriptor {
+        label: Some("sun occlusion query uniform"),
+        size: UNIFORM_SIZE,
+        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let resolve = device.create_buffer(&BufferDescriptor {
+        label: Some("sun occlusion query resolve"),
+        size: COUNTER_SIZE,
+        usage: BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let readback = device.create_buffer(&BufferDescriptor {
+        label: Some("sun occlusion query readback"),
+        size: COUNTER_SIZE,
+        usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    (uniform, resolve, readback)
+}
+
+/// Creates the camera uniform bind group layout.
+fn create_layout(device: &RenderDevice) -> bevy::render::render_resource::BindGroupLayout {
+    let entries = [BindGroupLayoutEntry {
+        binding: 0,
+        visibility: ShaderStages::VERTEX,
+        ty: BindingType::Buffer {
+            ty: BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }];
+
+    device.create_bind_group_layout("sun occlusion query layout", &entries)
+}
+
+/// Specializes the query pipeline for each supported sample count.
+fn create_pipelines(
+    device: &RenderDevice,
+    shader: &bevy::render::render_resource::ShaderModule,
+    layout: &bevy::render::render_resource::PipelineLayout,
+) -> [RenderPipeline; 4] {
+    [
+        create_pipeline(device, shader, layout, 1),
+        create_pipeline(device, shader, layout, 2),
+        create_pipeline(device, shader, layout, 4),
+        create_pipeline(device, shader, layout, 8),
+    ]
+}
+
+/// Creates one depth-only sun query pipeline for a sample count.
+fn create_pipeline(
+    device: &RenderDevice,
+    shader: &bevy::render::render_resource::ShaderModule,
+    layout: &bevy::render::render_resource::PipelineLayout,
+    sample_count: u32,
+) -> RenderPipeline {
+    device.create_render_pipeline(&RawRenderPipelineDescriptor {
+        label: Some("sun occlusion query"),
+        layout: Some(layout),
+        vertex: RawVertexState {
+            module: shader,
+            entry_point: Some("vertex"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: FrontFace::Ccw,
+            cull_mode: None,
+            unclipped_depth: false,
+            polygon_mode: PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(DepthStencilState {
+            format: TextureFormat::Depth32Float,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(CompareFunction::GreaterEqual),
+            stencil: StencilState::default(),
+            bias: DepthBiasState::default(),
+        }),
+        multisample: MultisampleState {
+            count: sample_count,
+            mask: u64::MAX,
+            alpha_to_coverage_enabled: false,
+        },
+        fragment: Some(RawFragmentState {
+            module: shader,
+            entry_point: Some("fragment"),
+            compilation_options: Default::default(),
+            targets: &[],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Extracts the pending sun query request into the render world.
+pub(super) fn extract_sun_occlusion(
+    mut main_world: ResMut<MainWorld>,
+    mut gpu: ResMut<SunOcclusionGpu>,
+) {
+    let Some(mut state) = main_world.get_resource_mut::<SunOcclusionState>() else {
+        return;
+    };
+
+    if let Some(request) = state.take_request() {
+        gpu.pending_request = Some(request);
+    }
+}
+
+/// Repacks a matrix into little-endian column-major shader uniform bytes.
+fn matrix_bytes(matrix: Mat4) -> [u8; UNIFORM_SIZE as usize] {
+    let mut bytes = [0u8; UNIFORM_SIZE as usize];
+
+    for (index, value) in matrix.to_cols_array().into_iter().enumerate() {
+        let offset = index * 4;
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    bytes
+}
+
+/// Renders the scaled sun quad against the view depth buffer and reads its count.
+pub(super) fn render_sun_occlusion_query(
+    view: ViewQuery<(
+        &ExtractedView,
+        &ExtractedCamera,
+        &Msaa,
+        &ViewDepthStencilTexture,
+    )>,
+    mut gpu: ResMut<SunOcclusionGpu>,
+    queue: Res<RenderQueue>,
+    mut ctx: RenderContext,
+) {
+    let Some(model) = gpu.pending_request.take() else {
+        return;
+    };
+
+    let (extracted_view, camera, msaa, depth_texture) = view.into_inner();
+    let Some(pipeline) = gpu.pipeline(msaa.samples()) else {
+        fail_query(&gpu);
+        return;
+    };
+
+    let clip_from_world = view_clip_from_world(
+        extracted_view.clip_from_view,
+        extracted_view.clip_from_world,
+        extracted_view.world_from_view.to_matrix(),
+    );
+    let bytes = matrix_bytes(clip_from_world * model);
+    queue.write_buffer(&gpu.uniform, 0, &bytes);
+
+    draw_query(&mut ctx, &gpu, pipeline, camera, depth_texture);
+    gpu.readback_ready = true;
+}
+
+/// Returns the view's clip-from-world matrix for the query pass.
+///
+/// The projection maps view space to clip space, so the camera's
+/// world-from-view transform must be inverted before multiplying.
+pub(super) fn view_clip_from_world(
+    clip_from_view: Mat4,
+    clip_from_world: Option<Mat4>,
+    world_from_view: Mat4,
+) -> Mat4 {
+    clip_from_world.unwrap_or_else(|| clip_from_view * world_from_view.inverse())
+}
+
+/// Maps the readback buffer after the render graph submits its commands.
+pub(super) fn map_sun_occlusion_readback(mut gpu: ResMut<SunOcclusionGpu>) {
+    if !gpu.readback_ready {
+        return;
+    }
+
+    gpu.readback_ready = false;
+    map_readback(&gpu);
+}
+
+/// Records the query render pass, resolves the query and copies its result.
+fn draw_query(
+    ctx: &mut RenderContext,
+    gpu: &SunOcclusionGpu,
+    pipeline: &RenderPipeline,
+    camera: &ExtractedCamera,
+    depth_texture: &ViewDepthStencilTexture,
+) {
+    let encoder = ctx.command_encoder();
+    record_query_pass(encoder, gpu, pipeline, camera, depth_texture);
+    encoder.resolve_query_set(&gpu.query_set, 0..1, &gpu.resolve, 0);
+    encoder.copy_buffer_to_buffer(&gpu.resolve, 0, &gpu.readback, 0, COUNTER_SIZE);
+}
+
+/// Begins one depth-only render pass and draws the six sun quad vertices.
+fn record_query_pass(
+    encoder: &mut CommandEncoder,
+    gpu: &SunOcclusionGpu,
+    pipeline: &RenderPipeline,
+    camera: &ExtractedCamera,
+    depth_texture: &ViewDepthStencilTexture,
+) {
+    let depth_attachment = depth_texture.attachment.get_attachment(StoreOp::Store);
+    let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+        label: Some("sun occlusion query"),
+        color_attachments: &[],
+        depth_stencil_attachment: Some(depth_attachment),
+        timestamp_writes: None,
+        occlusion_query_set: Some(&gpu.query_set),
+        multiview_mask: None,
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, Some(&*gpu.bind_group), &[]);
+
+    if let Some(viewport) = &camera.viewport {
+        pass.set_viewport(
+            viewport.physical_position.x as f32,
+            viewport.physical_position.y as f32,
+            viewport.physical_size.x as f32,
+            viewport.physical_size.y as f32,
+            viewport.depth.start,
+            viewport.depth.end,
+        );
+        pass.set_scissor_rect(
+            viewport.physical_position.x,
+            viewport.physical_position.y,
+            viewport.physical_size.x,
+            viewport.physical_size.y,
+        );
+    }
+
+    pass.begin_occlusion_query(0);
+    pass.draw(0..6, 0..1);
+    pass.end_occlusion_query();
+}
+
+/// Marks the outstanding query failed so the tracker can settle.
+fn fail_query(gpu: &SunOcclusionGpu) {
+    if let Ok(mut slot) = gpu.completed.lock() {
+        *slot = Some(FAILED_QUERY_PIXEL_COUNT);
+    }
+}
+
+/// Schedules a non-blocking map of the readback buffer.
+fn map_readback(gpu: &SunOcclusionGpu) {
+    let completed = Arc::clone(&gpu.completed);
+    let readback = gpu.readback.clone();
+    let mapping = readback.clone();
+    let slice = mapping.slice(..);
+    slice.map_async(MapMode::Read, move |result| {
+        let count = if result.is_ok() {
+            let count = readback_count(&readback);
+            readback.unmap();
+            count
+        } else {
+            FAILED_QUERY_PIXEL_COUNT
+        };
+
+        if let Ok(mut slot) = completed.lock() {
+            *slot = Some(count);
+        }
+    });
+}
+
+/// Reads the mapped eight-byte occlusion query result.
+fn readback_count(readback: &Buffer) -> u32 {
+    let mapped = readback.slice(..);
+    let Ok(bytes) = mapped.get_mapped_range() else {
+        return FAILED_QUERY_PIXEL_COUNT;
+    };
+
+    let Some(value) = bytes
+        .get(..8)
+        .and_then(|bytes| <[u8; 8]>::try_from(bytes).ok())
+        .map(u64::from_le_bytes)
+    else {
+        return FAILED_QUERY_PIXEL_COUNT;
+    };
+
+    u32::try_from(value).unwrap_or(u32::MAX)
+}

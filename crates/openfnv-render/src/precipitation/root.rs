@@ -10,6 +10,7 @@ use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform};
 
 use super::geometry::{PrecipitationGeometry, PrecipitationVertex, build_model_geometry};
 use super::material::PrecipitationMaterial;
+use super::simulation::{StandardSimulation, model_seed};
 use crate::scene::assets::{from_bevy, to_bevy};
 use crate::sky::dome::sky_texture;
 
@@ -43,6 +44,9 @@ pub(crate) struct PrecipitationRoot {
 
     /// Model-root placement relative to the camera-relative weather root.
     pub(crate) placement: PrecipitationTransform,
+
+    /// Model paths that produced this root.
+    pub(crate) models: Vec<String>,
 }
 
 /// One spawned particle system entity and its assets.
@@ -61,6 +65,9 @@ pub(crate) struct PrecipitationSystemVisual {
 
     /// System node placement relative to the model root.
     pub(crate) system_placement: PrecipitationTransform,
+
+    /// CPU simulator for gravity-driven standard particles.
+    pub(crate) simulation: Option<StandardSimulation>,
 }
 
 /// Loads weather precipitation models and spawns their systems under a new
@@ -110,6 +117,7 @@ pub(crate) fn spawn_root(
         entity,
         systems,
         placement: root_placement,
+        models: paths.iter().map(|path| (*path).to_string()).collect(),
     })
 }
 
@@ -166,6 +174,7 @@ fn spawn_systems(
         ) else {
             continue;
         };
+        let simulation = simulation_for(system, &geometry, index);
         let mesh = assets.meshes.add(geometry_mesh(&geometry));
         let material =
             assets
@@ -190,10 +199,47 @@ fn spawn_systems(
             material,
             particle_count: geometry.particle_count,
             system_placement,
+            simulation,
         });
     }
 
     visuals
+}
+
+/// Advances every simulated system under one root for the current frame.
+pub(crate) fn update_root_simulations(
+    meshes: &mut Assets<Mesh>,
+    root: &mut PrecipitationRoot,
+    frame_seconds: f32,
+    camera_forward: [f32; 3],
+) {
+    let root_placement = root.placement;
+
+    for visual in &mut root.systems {
+        let composed = root_placement.then_child(&visual.system_placement);
+        let view_direction = composed.inverse().apply_rotation(camera_forward);
+
+        if let Some(simulation) = visual.simulation.as_mut()
+            && let Some(mut mesh) = meshes.get_mut(&visual.mesh)
+        {
+            simulation.update(frame_seconds, view_direction, &mut mesh);
+        }
+    }
+}
+
+/// Builds the CPU simulation for a gravity-driven system.
+fn simulation_for(
+    system: &openfnv_formats_nif::PrecipitationSystem,
+    geometry: &PrecipitationGeometry,
+    index: usize,
+) -> Option<StandardSimulation> {
+    (geometry.gravity.iter().any(|value| *value != 0.0) && geometry.life_span > 0.0)
+        .then(|| StandardSimulation::new(system, geometry, model_seed(index)))
+        .flatten()
+        .map(|mut simulation| {
+            simulation.prewarm();
+            simulation
+        })
 }
 
 /// Loads a system texture and warns when the path is absent or unreadable.

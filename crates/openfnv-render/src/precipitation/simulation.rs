@@ -1,0 +1,330 @@
+//! CPU simulation for gravity-driven standard particle systems.
+//!
+//! Standard particle systems update per frame with semi-implicit gravity and
+//! integrate position from the updated velocity with the elapsed frame step.
+//! The simulation also spawns each particle through the retail emitter draw
+//! order and rewrites mesh order far-to-near along the camera view direction.
+
+use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
+use openfnv_formats_nif::{
+    PrecipitationEmitter, PrecipitationSystem, PrecipitationTransform, PrecipitationVolume,
+};
+
+use super::geometry::{PrecipitationGeometry, Random, table_sin_cos};
+
+/// Retail frame-step upper bound in seconds.
+const MAX_FRAME_SECONDS: f32 = 0.166;
+
+/// Smallest lifetime accepted for a spawned particle.
+const MIN_LIFETIME: f32 = 0.0001;
+
+/// One simulated standard particle.
+#[derive(Clone, Copy)]
+struct Particle {
+    /// Position in system space.
+    position: [f32; 3],
+
+    /// Linear velocity in system space.
+    velocity: [f32; 3],
+
+    /// Current age in seconds.
+    age: f32,
+
+    /// Lifetime in seconds.
+    life: f32,
+
+    /// Radius divided by the template's initial radius.
+    radius_scale: f32,
+}
+
+/// Mutable particle state for one spawned standard-particle system.
+pub(crate) struct StandardSimulation {
+    /// Live particle states in particle-index order.
+    particles: Vec<Particle>,
+
+    /// Emitter parameters copied from the parsed system.
+    emitter: PrecipitationEmitter,
+
+    /// Emitter-to-system transform for spawn positions and velocities.
+    volume_transform: PrecipitationTransform,
+
+    /// Box width, height and depth.
+    box_size: [f32; 3],
+
+    /// Whether the emitter volume is a box.
+    box_emitter: bool,
+
+    /// Constant acceleration in system space.
+    gravity: [f32; 3],
+
+    /// Template local triangle indices for one particle.
+    template_indices: Vec<u32>,
+
+    /// Vertex count of one template copy.
+    vertices_per_particle: usize,
+
+    /// Per-spawn random stream.
+    ///
+    /// The stream starts from the deterministic model seed rather than the
+    /// retail process-wide CRT state.
+    ///
+    /// TODO(#372): share the CRT random stream across systems once the other
+    /// engine consumers of that stream are modelled.
+    random: Random,
+}
+
+impl StandardSimulation {
+    /// Builds initial particle states for one generated gravity system.
+    pub(crate) fn new(
+        system: &PrecipitationSystem,
+        geometry: &PrecipitationGeometry,
+        seed: u32,
+    ) -> Option<Self> {
+        let count = usize::from(geometry.particle_count);
+
+        if count == 0 || !geometry.vertices.len().is_multiple_of(count) {
+            return None;
+        }
+
+        let vertices_per_particle = geometry.vertices.len() / count;
+        let template_len = geometry.indices.len() / count;
+        let template_indices = geometry.indices.get(..template_len)?.to_vec();
+        let (box_emitter, volume_transform, box_size) = box_volume(&system.emitter.volume);
+        let mut simulation = Self {
+            particles: Vec::with_capacity(count),
+            emitter: system.emitter.clone(),
+            volume_transform,
+            box_size,
+            box_emitter,
+            gravity: system.gravity,
+            template_indices,
+            vertices_per_particle,
+            random: Random::new(seed),
+        };
+
+        for particle in 0..count {
+            let mut state = simulation.spawn_particle();
+            let phase = geometry.vertices[particle * vertices_per_particle].phase;
+            state.age = phase * state.life;
+            simulation.particles.push(state);
+        }
+
+        Some(simulation)
+    }
+
+    /// Advances the initial particles to the lifetime phase assigned by the model.
+    ///
+    /// Retail particle systems keep existing while disabled or unused, so a
+    /// model that becomes visible mid-session already has particles spread over
+    /// their flight path instead of all starting at the emitter on the first
+    /// frame. Integrate each initial spawn from birth to its phase age with
+    /// small semi-implicit steps.
+    ///
+    /// Assumption: the hidden pre-spawn frame history is not recorded, so the
+    /// warmup uses a fixed 1/60 s step.
+    ///
+    /// TODO(#372): preserve the real variable-step history before first spawn.
+    pub(crate) fn prewarm(&mut self) {
+        const WARM_STEP: f32 = 1.0 / 60.0;
+
+        for particle in &mut self.particles {
+            let mut remaining = particle.age;
+
+            while remaining > 0.0 {
+                let step = remaining.min(WARM_STEP);
+                particle.velocity = add(particle.velocity, scale(self.gravity, step));
+                particle.position = add(particle.position, scale(particle.velocity, step));
+                remaining -= step;
+            }
+        }
+    }
+
+    /// Advances all particles, writes seeds and phases, and sorts indices.
+    pub(crate) fn update(&mut self, frame_seconds: f32, view_direction: [f32; 3], mesh: &mut Mesh) {
+        let delta = if frame_seconds.is_finite() {
+            frame_seconds.clamp(0.0, MAX_FRAME_SECONDS)
+        } else {
+            0.0
+        };
+
+        for index in 0..self.particles.len() {
+            let mut particle = self.particles[index];
+            particle.velocity = add(particle.velocity, scale(self.gravity, delta));
+            particle.position = add(particle.position, scale(particle.velocity, delta));
+            particle.age += delta;
+
+            while particle.age >= particle.life {
+                let overflow = particle.age - particle.life;
+                particle = self.spawn_particle();
+                particle.age = overflow;
+            }
+
+            self.particles[index] = particle;
+        }
+
+        self.write_mesh(mesh);
+        self.sort_mesh(view_direction, mesh);
+    }
+
+    /// Draws one particle through the retail emitter random order.
+    fn spawn_particle(&mut self) -> Particle {
+        let emitter = self.emitter.clone();
+        let life = emitter.life_span + (self.random.unit() - 0.5) * emitter.life_span_variation;
+        let life = life.max(MIN_LIFETIME);
+        let speed = emitter.speed + (self.random.unit() - 0.5) * emitter.speed_variation;
+        let declination =
+            emitter.declination + emitter.declination_variation * self.random.symmetric();
+        let planar =
+            emitter.planar_angle + emitter.planar_angle_variation * self.random.symmetric();
+        let (sin_planar, cos_planar) = table_sin_cos(planar);
+        let (sin_declination, cos_declination) = table_sin_cos(declination);
+        let direction = [
+            sin_declination * cos_planar * speed,
+            sin_declination * sin_planar * speed,
+            cos_declination * speed,
+        ];
+        let velocity = self.volume_transform.apply_rotation(direction);
+        let position = self.spawn_position();
+        let radius =
+            emitter.initial_radius + emitter.initial_radius_variation * self.random.symmetric();
+        let _texture = self.random.draw();
+        let base = if emitter.initial_radius.abs() > f32::EPSILON {
+            emitter.initial_radius
+        } else {
+            1.0
+        };
+
+        Particle {
+            position,
+            velocity,
+            age: 0.0,
+            life,
+            radius_scale: (radius / base).max(0.0),
+        }
+    }
+
+    /// Samples one emitter spawn point after the direction draws.
+    fn spawn_position(&mut self) -> [f32; 3] {
+        if self.box_emitter {
+            let x = self.random.unit();
+            let y = self.random.unit();
+            let z = self.random.unit();
+            let point = [
+                (z - 0.5) * self.box_size[0],
+                (y - 0.5) * self.box_size[1],
+                (x - 0.5) * self.box_size[2],
+            ];
+
+            return self.volume_transform.apply_point(point);
+        }
+
+        self.volume_transform.apply_point([0.0; 3])
+    }
+
+    /// Rewrites mesh seed and particle attributes from the live states.
+    fn write_mesh(&self, mesh: &mut Mesh) {
+        let verts = self.vertices_per_particle;
+        let particle_count = self.particles.len();
+
+        if let Some(VertexAttributeValues::Float32x3(values)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+        {
+            for (index, particle) in self.particles.iter().enumerate() {
+                let start = index * verts;
+
+                for value in values.iter_mut().skip(start).take(verts) {
+                    *value = particle.position;
+                }
+            }
+        }
+
+        if let Some(VertexAttributeValues::Float32x4(values)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+        {
+            let total = particle_count * verts;
+
+            if values.len() >= total {
+                for (index, particle) in self.particles.iter().enumerate() {
+                    let phase = (particle.age / particle.life).clamp(0.0, 1.0);
+                    let start = index * verts;
+
+                    for value in values.iter_mut().skip(start).take(verts) {
+                        *value = [index as f32, phase, particle.radius_scale, 1.0];
+                    }
+                }
+            }
+        }
+    }
+
+    /// Rewrites triangle indices in descending view depth order.
+    fn sort_mesh(&self, view_direction: [f32; 3], mesh: &mut Mesh) {
+        let mut order: Vec<usize> = (0..self.particles.len()).collect();
+        order.sort_by(|left, right| {
+            let left_depth = dot(self.particles[*left].position, view_direction);
+            let right_depth = dot(self.particles[*right].position, view_direction);
+            right_depth
+                .total_cmp(&left_depth)
+                .then_with(|| left.cmp(right))
+        });
+
+        let verts = self.vertices_per_particle as u32;
+        let mut indices = Vec::with_capacity(order.len() * self.template_indices.len());
+
+        for particle in order {
+            let base = particle as u32 * verts;
+
+            for local in &self.template_indices {
+                indices.push(base + local);
+            }
+        }
+
+        if let Some(Indices::U32(buffer)) = mesh.indices_mut() {
+            buffer.clear();
+            buffer.extend_from_slice(&indices);
+        }
+    }
+}
+
+/// Returns box transform and dimensions for a box emitter volume.
+fn box_volume(volume: &PrecipitationVolume) -> (bool, PrecipitationTransform, [f32; 3]) {
+    match volume {
+        PrecipitationVolume::Box {
+            transform,
+            width,
+            height,
+            depth,
+        } => (true, *transform, [*width, *height, *depth]),
+        PrecipitationVolume::Sphere { transform, .. }
+        | PrecipitationVolume::Cylinder { transform, .. }
+        | PrecipitationVolume::Mesh { transform, .. } => (false, *transform, [0.0; 3]),
+    }
+}
+
+/// Adds two vectors.
+fn add(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
+    [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
+}
+
+/// Scales a vector.
+fn scale(vector: [f32; 3], scalar: f32) -> [f32; 3] {
+    [vector[0] * scalar, vector[1] * scalar, vector[2] * scalar]
+}
+
+/// Returns a dot product.
+fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
+    let mut total = 0.0;
+
+    for (a, b) in left.iter().zip(right) {
+        total += a * b;
+    }
+
+    total
+}
+
+/// Returns the model-load seed used for one system.
+pub(crate) fn model_seed(index: usize) -> u32 {
+    super::geometry::model_seed(index)
+}
+
+#[cfg(test)]
+mod tests;

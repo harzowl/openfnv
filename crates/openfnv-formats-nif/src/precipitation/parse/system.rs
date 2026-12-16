@@ -88,7 +88,9 @@ fn build_emitter(
         planar_angle,
         planar_angle_variation,
         initial_radius,
+        initial_radius_variation,
         life_span,
+        life_span_variation,
         shape,
     } = raw;
     let Some(volume) = resolve_volume(nif, graph, world, shape)? else {
@@ -103,7 +105,9 @@ fn build_emitter(
         planar_angle,
         planar_angle_variation,
         initial_radius,
+        initial_radius_variation,
         life_span,
+        life_span_variation,
         birth_rate,
         volume,
     }))

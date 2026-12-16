@@ -423,45 +423,4 @@ fn set_supported(data: &[u8]) -> bool {
     super::expression::supported(expression)
 }
 
-/// Returns whether a gameplay function index is in this runtime slice.
-pub(crate) const fn function_supported(index: u16) -> bool {
-    matches!(
-        index,
-        FUNCTION_GET_POS
-            | FUNCTION_GET_ANGLE
-            | FUNCTION_GET_SECONDS_PASSED
-            | FUNCTION_ENABLE
-            | FUNCTION_DISABLE
-            | FUNCTION_GET_DISABLED
-            | FUNCTION_IS_RAINING
-            | FUNCTION_MOVE_TO
-            | FUNCTION_IS_IN_INTERIOR
-    )
-}
-
-/// `GetPos` function index.
-pub(crate) const FUNCTION_GET_POS: u16 = 0x006;
-
-/// `GetAngle` function index.
-pub(crate) const FUNCTION_GET_ANGLE: u16 = 0x008;
-
-/// `GetSecondsPassed` function index.
-pub(crate) const FUNCTION_GET_SECONDS_PASSED: u16 = 0x00c;
-
-/// `Enable` function index.
-pub(crate) const FUNCTION_ENABLE: u16 = 0x021;
-
-/// `Disable` function index.
-pub(crate) const FUNCTION_DISABLE: u16 = 0x022;
-
-/// `GetDisabled` function index.
-pub(crate) const FUNCTION_GET_DISABLED: u16 = 0x023;
-
-/// `IsRaining` function index.
-pub(crate) const FUNCTION_IS_RAINING: u16 = 0x03e;
-
-/// `MoveTo` function index (canonical name `MoveToMarker`).
-pub(crate) const FUNCTION_MOVE_TO: u16 = 0x09e;
-
-/// `IsInInterior` function index.
-pub(crate) const FUNCTION_IS_IN_INTERIOR: u16 = 0x12c;
+pub(crate) use super::functions::*;

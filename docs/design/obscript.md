@@ -6,35 +6,37 @@
 
 - `openfnv-data` decodes `SCPT` headers, bytecode, source text, locals and reference tables, and decodes `QUST` flags, delay and script links.
 - `openfnv-world` stores script and quest components. The loader resolves script reference FormIDs and quest script links through the plugin load order.
-- `openfnv-game` owns one `ScriptRuntime` in the session and supplies the current player pose, interior state and rain condition through `ScriptView`.
+- `openfnv-game` owns one `ScriptRuntime` in the session and supplies the current player pose, interior state, rain and snow conditions, current weather and transition percentage through `ScriptView`.
 - The renderer reads enabled activator references from `Session::active_weather_activators()`; it does not execute scripts.
 
 ## Runtime
 
-`ScriptRuntime::new` builds one instance for each start-game-enabled quest with a script that passes the command support screen. Each instance keeps its local variable store, delay timer, seconds buffer and failure state. `ScriptRuntime::update` runs due quest scripts in form insertion order and shares dynamic global, reference and quest-local state across scripts.
+`ScriptRuntime::new` builds one instance for each start-game-enabled quest with a script that passes the command support screen. Each instance keeps its local variable store, delay timer, seconds buffer and failure state. `ScriptRuntime::update` runs due quest scripts in form insertion order and shares dynamic global, reference, quest-local and weather-request state across scripts. After the scripts run, the runtime drains deferred reference actions in the retail order: pending enables newest-first, pending disables newest-first, then pending fade-disables that have no visible fade node, followed by the queued script task list in call order when the processor count is above one. Script weather requests are applied by the session after the script update.
 
 The public `ScriptHost` trait is the command side of the VM. The crate's host adapter implements it over the world and the session view:
 
 - `GetSecondsPassed` returns the accumulated delay buffer or frame delta for the run.
-- `GetPos` and `GetAngle` read a reference's world pose; `GetAngle` converts the stored reference angles from radians to degrees, and the player uses the same pitch-down, yaw-clockwise convention.
-- `Enable` and `Disable` write a reference's enabled override, and `GetDisabled` reads the pending state in the same run. Fade timing is not modelled yet.
-- `MoveTo` writes a reference's transform override immediately, matching the original's default debug move setting of one.
-- `IsRaining` and `IsInInterior` read the session view and the reference's cell.
-- Global reads and writes update the shared global override table.
+- `GetPos`, `GetAngle`, `GetScale` and `GetDistance` read reference pose, scale and distance; `GetAngle` converts stored angles from radians to degrees, and the player uses the same pitch-down, yaw-clockwise convention.
+- `SetPos`, `SetAngle` and `SetScale` write reference transform and scale overrides. `SetScale` feeds the activator scale exposed to the renderer.
+- `Enable` and `Disable` queue post-frame reference actions and remove opposite pending actions. `GetDisabled` reads the pending enabled and disabled lists in the same run, while faded disables become disabled when the post-frame pass finds no visible fade node. The session has no fade nodes yet, so every pending fade-disable completes on its first post-frame pass.
+- `MoveTo` moves a reference immediately when the logical processor count is one; otherwise it queues the move for the script task queue, which drains after delayed reference actions in call order.
+- `IsRaining`, `IsSnowing`, `GetCurrentWeatherPercent`, `GetIsCurrentWeather` and `IsInInterior` read the session view and the reference's cell. `SetWeather`, `ForceWeather` and `ReleaseWeatherOverride` queue weather changes for the session after the script run.
+- `SetQuestDelay` writes a quest processing delay override that applies to that quest on the next schedule update and after its next clean run.
+- `GetSelf` returns the owning reference form. Global reads and writes update the shared global override table.
 - Remote script variable reads resolve another quest's locals through the shared quest-local snapshot.
 
-`ActiveActivator` carries a script-enabled `ACTI` model path, its world transform and scale. A scripted rain script enables and moves its near and far activator references; the session exposes them to the renderer, which places their model roots relative to the player eye.
+`ActiveActivator` carries a script-enabled `ACTI` reference form, model path, world transform and scale. A scripted rain script enables and moves its near and far activator references; the session exposes them to the renderer, which binds roots by reference form and model, caches hidden roots across disables and model swaps, and updates placement relative to the player eye without restarting particle simulations.
 
 ## Implemented subset
 
-The VM decodes compiled lines with the `Begin` GameMode flow, `End`, `Set`, `If`/`ElseIf`/`Else`/`EndIf`, `ScriptName` and `Return` opcodes. It evaluates typed postfix expressions with locals, globals, references, remote quest variables, comparisons and arithmetic. Integer conversion uses the original x86 truncation rule, where NaN and out-of-range doubles produce the indefinite integer value. The command table currently covers `GetPos`, `GetAngle`, `GetSecondsPassed`, `Enable`, `Disable`, `GetDisabled`, `IsRaining`, `MoveTo` and `IsInInterior`.
+The VM decodes compiled lines with the `Begin` GameMode flow, `End`, `Set`, `If`/`ElseIf`/`Else`/`EndIf`, `ScriptName` and `Return` opcodes. It evaluates typed postfix expressions with locals, globals, references, remote quest variables, comparisons and arithmetic. Integer conversion uses the original x86 truncation rule, where NaN and out-of-range doubles produce the indefinite integer value. The command table covers `GetDistance`, `GetPos`, `SetPos`, `GetAngle`, `SetAngle`, `GetSecondsPassed`, `GetScale`, `SetScale`, `GetSelf`, `Enable`, `Disable`, `GetDisabled`, `MoveTo`, `IsRaining`, `IsSnowing`, `GetCurrentWeatherPercent`, `GetIsCurrentWeather`, `SetWeather`, `ForceWeather`, `ReleaseWeatherOverride`, `SetQuestDelay` and `IsInInterior`.
 
-A quest script whose commands, expressions or direct form references are outside the supported runtime surface is skipped rather than partially executed. General script coverage, reference scripts, result scripts, magic effects, events, save persistence and the full command table remain open under [#371](https://github.com/harzowl/openfnv/issues/371) and [#26](https://github.com/harzowl/openfnv/issues/26).
+A quest script whose commands or expressions are outside the supported runtime surface is skipped rather than partially executed. Direct form references are accepted for every form loaded by the world; a missing direct form still screens the script out. Commands that drive actor, inventory, combat, dialogue, package and quest-stage systems remain outside the runtime slice and are tracked with general script coverage under [#26](https://github.com/harzowl/openfnv/issues/26).
 
 ## Scheduling and assumptions
 
-A quest delay comes from `QUST DATA` when non-zero; otherwise the runtime uses the `gameplay.quest_script_delay` setting (original `fQuestScriptDelayTime`, default five seconds). Quests with their own delay start immediately. Quests using the default start on the retail stagger: slot 0 uses the full setting, and other slots sum `setting / 2^(bit+1)` over the set bits of the low byte. After a clean run the delay reloads only when the default setting is positive, preferring the quest's own delay when non-zero. Errors stop the script and leave it disabled for later frames. Fade-dependent enable/disable timing, queued moves when the debug move setting is above one and the full script command surface remain tracked in [#371](https://github.com/harzowl/openfnv/issues/371).
+A quest delay comes from `QUST DATA` when non-zero; otherwise the runtime uses the `gameplay.quest_script_delay` setting (original `fQuestScriptDelayTime`, default five seconds); `SetQuestDelay` can override a quest's delay at runtime. Quests with their own delay start immediately. Quests using the default start on the retail stagger: slot 0 uses the full setting, and other slots sum `setting / 2^(bit+1)` over the set bits of the low byte. After a clean run the delay reloads only when the default setting is positive, preferring the quest's own delay when non-zero. Errors stop the script and leave it disabled for later frames. Deferred reference actions and the queued move path follow the retail post-frame order; a future fade-node integration can supply the visibility test that currently completes immediately because the session renders no fade node.
 
 ## Tests
 
-Unit tests cover bytecode tokenization, expression arithmetic and error cases, `If`/`Else` skips, reference commands, command support screening and quest scheduler instances. Session tests cover a synthetic rain quest and, when `OPENFNV_GAME_DATA_DIR` is set, the add-on rain script's normal and upward-pitched activator models.
+Unit tests cover bytecode tokenization, expression arithmetic and error cases, `If`/`Else` skips, reference commands, command support screening, deferred enable/disable lists, queued move ordering, quest delay overrides and quest scheduler instances. Session tests cover a synthetic rain quest, weather actions and, when `OPENFNV_GAME_DATA_DIR` is set, the add-on rain script's normal and upward-pitched activator models.

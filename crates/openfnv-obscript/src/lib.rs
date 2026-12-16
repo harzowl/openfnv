@@ -10,11 +10,13 @@
 mod error;
 mod host;
 mod runtime;
+mod state;
 mod vm;
 
 pub use error::ScriptError;
 pub use host::{ActiveActivator, ScriptHost, ScriptView};
 pub use runtime::ScriptRuntime;
+pub use state::WeatherAction;
 
 #[cfg(test)]
 mod tests;

@@ -140,7 +140,7 @@ pub(crate) fn apply_cloud_materials(
     for (cloud, layer) in clouds.iter_mut().zip(&look.clouds) {
         let mut loader = |path: &str| sky_texture(source, images, textures, path);
         let resolved = resolve_cloud_textures(&mut loader, cloud, layer);
-        let visible = resolved.base.is_some();
+        let visible = cloud_layer_visible(look.interior, resolved.base.is_some());
 
         update_cloud_material(materials, &cloud.material, |material| {
             material.set_tint(layer.color);
@@ -158,6 +158,11 @@ pub(crate) fn apply_cloud_materials(
             };
         }
     }
+}
+
+/// Returns whether a cloud layer should draw for the current sky look.
+fn cloud_layer_visible(interior: bool, has_texture: bool) -> bool {
+    !interior && has_texture
 }
 
 /// Loaded textures for one cloud layer after fallback selection.

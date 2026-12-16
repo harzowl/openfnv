@@ -10,6 +10,9 @@ use super::{
 /// Weather `DATA` byte 11 flag for rain.
 const RAIN_FLAG: u8 = 0x04;
 
+/// Weather `DATA` byte 11 flag for snow.
+const SNOW_FLAG: u8 = 0x08;
+
 impl WeatherState {
     /// Returns whether the sky's rain condition holds for the active weather pair.
     ///
@@ -19,6 +22,12 @@ impl WeatherState {
     #[must_use]
     pub fn is_raining(&self, world: &World) -> bool {
         self.precipitation(world, RAIN_FLAG)
+    }
+
+    /// Returns whether the sky's snow condition holds for the active weather pair.
+    #[must_use]
+    pub fn is_snowing(&self, world: &World) -> bool {
+        self.precipitation(world, SNOW_FLAG)
     }
 
     /// Returns whether the active weather has rain or snow flag `flag`.

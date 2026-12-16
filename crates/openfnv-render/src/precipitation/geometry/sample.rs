@@ -52,19 +52,19 @@ impl Bounds {
 }
 
 /// Deterministic MSVC-style random stream used for particle setup.
-pub(super) struct Random {
+pub(crate) struct Random {
     /// Generator state.
     state: u32,
 }
 
 impl Random {
     /// Starts the stream with a seed.
-    pub(super) const fn new(seed: u32) -> Self {
+    pub(crate) const fn new(seed: u32) -> Self {
         Self { state: seed }
     }
 
     /// Draws one raw value in `0..=32767`.
-    fn draw(&mut self) -> i32 {
+    pub(crate) fn draw(&mut self) -> i32 {
         self.state = self
             .state
             .wrapping_mul(RAND_MULTIPLIER)
@@ -74,12 +74,12 @@ impl Random {
     }
 
     /// Draws `rand() / 32767` stored as a float.
-    pub(super) fn unit(&mut self) -> f32 {
+    pub(crate) fn unit(&mut self) -> f32 {
         (f64::from(self.draw()) / RAND_MAX) as f32
     }
 
     /// Draws `2 * rand() / 32767 - 1` stored as a float.
-    pub(super) fn symmetric(&mut self) -> f32 {
+    pub(crate) fn symmetric(&mut self) -> f32 {
         let value = f64::from(self.draw());
 
         ((value + value) / RAND_MAX - 1.0) as f32
@@ -87,7 +87,7 @@ impl Random {
 }
 
 /// Returns the quantized sine and cosine table entry for an angle.
-pub(super) fn table_sin_cos(angle: f32) -> (f32, f32) {
+pub(crate) fn table_sin_cos(angle: f32) -> (f32, f32) {
     let scale = f64::from(TRIG_TABLE_SIZE as f32) / f64::from(std::f32::consts::TAU);
     let scaled = f64::from(angle) * scale;
     let index = (scaled as i32 as u32 & TRIG_TABLE_MASK) as usize;

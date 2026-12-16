@@ -4,6 +4,7 @@ mod image_space;
 mod image_space_hdr;
 mod moons;
 mod precipitation;
+mod precipitation_visibility;
 mod retail;
 mod sky;
 mod sky_units;

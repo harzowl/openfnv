@@ -23,24 +23,6 @@ impl Session {
         self.character.set_move_speed(move_speed);
     }
 
-    /// Returns whether world geometry blocks the line from the eye toward the sun.
-    ///
-    /// The retail renderer tests sun visibility with three pixel occlusion
-    /// query slots; this approximation uses one ray from the eye against static
-    /// collision until the renderer can sample the same occlusion queries.
-    ///
-    /// TODO(#366): replace the single ray with retail-style occlusion queries.
-    #[must_use]
-    pub fn sun_occluded(&self, direction: [f32; 3]) -> bool {
-        let Some(pose) = self.pose() else {
-            return false;
-        };
-        let position = pose.transform.position;
-        let eye = [position.x, position.y, position.z + pose.eye_height];
-
-        self.physics.ray_intersects(eye, direction, &self.character)
-    }
-
     /// Replaces the physics world with one prepared for `cell_id`.
     ///
     /// The character keeps its centre and vertical motion. The host builds

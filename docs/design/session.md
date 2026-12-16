@@ -19,7 +19,7 @@ Crossing a grid border updates the cell; `reset_static_collision` drops the old 
 5. Step physics with the same quantum.
 6. On a use request, activate the load door under the view.
 7. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
-8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state and the weather state's rain condition; `active_weather_activators` exposes enabled script activators for the renderer.
+8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather and transition percentage; weather commands requested by scripts are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
 
 The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position, and scripts run against the updated cell and weather.
 

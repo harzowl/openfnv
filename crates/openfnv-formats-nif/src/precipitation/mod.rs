@@ -112,8 +112,14 @@ pub struct PrecipitationEmitter {
     /// Particle radius serialized on the emitter, also the billboard quad scale.
     pub initial_radius: f32,
 
+    /// Symmetric variation added to the emitted particle radius.
+    pub initial_radius_variation: f32,
+
     /// Particle lifetime in seconds.
     pub life_span: f32,
+
+    /// Symmetric variation added to the emitted particle lifetime.
+    pub life_span_variation: f32,
 
     /// Birth rate at time zero, in particles per second.
     pub birth_rate: f32,

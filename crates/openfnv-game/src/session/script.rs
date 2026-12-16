@@ -1,6 +1,6 @@
 //! Session bridge that drives compiled quest scripts and lists active activators.
 
-use openfnv_obscript::ScriptView;
+use openfnv_obscript::{ScriptView, WeatherAction};
 
 use crate::ActiveActivator;
 
@@ -21,14 +21,47 @@ impl Session {
         let rotation = player_rotation(self.rotation);
         let interior = self.worldspace.is_none();
         let raining = self.weather.is_raining(&self.world);
+        let snowing = self.weather.is_snowing(&self.world);
+        let frame = self.weather.frame();
+        let current_weather = frame
+            .current
+            .and_then(|handle| self.world.form_data(handle))
+            .map(|form| form.id());
         let view = ScriptView {
             feet,
             rotation,
             interior,
             raining,
+            snowing,
+            current_weather,
+            weather_percent: frame.percent,
         };
 
         self.script.update(&self.world, delta, &view);
+        self.apply_script_weather_actions();
+    }
+
+    /// Applies weather changes requested by script commands after the run.
+    fn apply_script_weather_actions(&mut self) {
+        for action in self.script.take_weather_actions() {
+            match action {
+                WeatherAction::SetWeather {
+                    weather,
+                    override_others,
+                } => {
+                    self.set_weather(weather, override_others);
+                }
+                WeatherAction::ForceWeather {
+                    weather,
+                    override_mode,
+                } => {
+                    self.force_weather(weather, override_mode);
+                }
+                WeatherAction::ReleaseWeatherOverride => {
+                    self.release_weather_override();
+                }
+            }
+        }
     }
 
     /// Updates the default quest script delay from settings.
