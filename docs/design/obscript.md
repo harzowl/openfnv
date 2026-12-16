@@ -28,7 +28,7 @@ The public `ScriptHost` trait is the command side of the VM. The crate's host ad
 
 The VM decodes compiled lines with the `Begin` GameMode flow, `End`, `Set`, `If`/`ElseIf`/`Else`/`EndIf`, `ScriptName` and `Return` opcodes. It evaluates typed postfix expressions with locals, globals, references, comparisons and arithmetic. The command table currently covers `GetPos`, `GetAngle`, `GetSecondsPassed`, `Enable`, `Disable`, `GetDisabled`, `IsRaining`, `MoveTo` and `IsInInterior`.
 
-A quest script whose commands are outside the table is skipped rather than partially executed. General script coverage, reference scripts, result scripts, magic effects, events, save persistence and the full command table remain open under [#355](https://github.com/harzowl/openfnv/issues/355) and [#26](https://github.com/harzowl/openfnv/issues/26).
+A quest script whose commands, expressions or direct form references are outside the supported runtime surface is skipped rather than partially executed. General script coverage, reference scripts, result scripts, magic effects, events, save persistence and the full command table remain open under [#355](https://github.com/harzowl/openfnv/issues/355) and [#26](https://github.com/harzowl/openfnv/issues/26).
 
 ## Scheduling and assumptions
 

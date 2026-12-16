@@ -51,7 +51,7 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Scope
 
-`load_set` walks the plugins in load order and applies overrides. DLC package discovery and mount order are still a later slice; the caller supplies the plugin set.
+`load_set` walks the plugins in load order and applies overrides. DLC package discovery and mount order are still a later slice; the caller supplies the plugin set. The app's temporary `--precipitation-test` path supplies `HonestHearts.esm` explicitly for the rain check.
 
 ## Tests
 
