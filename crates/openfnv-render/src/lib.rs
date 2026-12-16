@@ -5,6 +5,7 @@
 //! The crate turns runtime records and NIF meshes into Bevy assets, spawns the
 //! cell scene, and owns the camera, lights and sky.
 
+mod camera;
 mod collision;
 mod color;
 mod image_space;

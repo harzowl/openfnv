@@ -2,17 +2,16 @@
 
 use std::sync::Arc;
 
-use bevy::camera::{Camera3d, Exposure, Hdr, PerspectiveProjection, Projection};
-use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
+use bevy::camera::Exposure;
 use bevy::ecs::system::SystemParam;
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
-use openfnv_data::Rotation;
 
 use crate::SessionHost;
+use crate::camera::{spawn_camera, update_camera};
 use crate::color::retail_color;
 use crate::image_space::post::{ImageSpacePostPlugin, ImageSpaceUniform};
 use crate::material::world::WorldMaterial;
@@ -22,27 +21,11 @@ use crate::precipitation::{
 };
 use crate::scene::assets::to_bevy;
 use crate::sky::celestial::update_sun_billboards;
-use crate::sky::dome::{SkyDome, SkyDomeState, spawn_sky_dome, update_sky_dome};
+use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::exterior_fog::FogValues;
 use crate::sky::{Sky, SkyLook};
 
-/// Camera vertical field of view in degrees.
-///
-/// Assumption to compare with retail: this uses 60 degrees vertical as the
-/// Bevy equivalent of the retail FOV setting; the aspect mapping has not been
-/// checked against the oracle.
-// TODO(#366): compare the retail FOV and aspect projection against the oracle.
-const CAMERA_FOV: f32 = 60.0;
-
-/// Camera near plane in world units, from the retail `fNearDistance` setting.
-const CAMERA_NEAR: f32 = 5.0;
-
-/// Camera far plane in world units.
-///
-/// Assumption to compare with retail: chosen to cover the sky radius; the
-/// retail scene-graph far-distance calculation is not used.
-// TODO(#366): verify the far plane and depth behavior against retail.
-const CAMERA_FAR: f32 = 200_000.0;
+pub(crate) use crate::camera::PlayerCamera;
 
 /// Bevy's Lambert diffuse factor at perceptual roughness one.
 const LAMBERT_DIFFUSE_SCALE: f32 = 1.0 / core::f32::consts::PI;
@@ -69,10 +52,6 @@ impl GameAssets {
         Arc::clone(&self.source)
     }
 }
-
-/// The first-person camera.
-#[derive(Component)]
-pub(crate) struct PlayerCamera;
 
 /// Installs the scene worker and the per-frame camera, weather and sky updates.
 pub struct OpenFnvRenderPlugin;
@@ -120,28 +99,6 @@ impl Plugin for OpenFnvRenderPlugin {
     }
 }
 
-/// Spawns the first-person camera.
-fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSettings>) {
-    commands.spawn((
-        Camera3d::default(),
-        Hdr,
-        Projection::Perspective(PerspectiveProjection {
-            fov: CAMERA_FOV.to_radians(),
-            near: CAMERA_NEAR,
-            far: CAMERA_FAR,
-            ..PerspectiveProjection::default()
-        }),
-        settings.msaa(),
-        Exposure::default(),
-        Tonemapping::None,
-        DebandDither::Disabled,
-        exterior_fog(),
-        ImageSpaceUniform::default(),
-        Transform::IDENTITY,
-        PlayerCamera,
-    ));
-}
-
 /// Spawns the unshadowed directional light that stands in for the sun.
 fn spawn_light(mut commands: Commands) {
     commands.spawn((
@@ -153,36 +110,6 @@ fn spawn_light(mut commands: Commands) {
         },
         crate::sky::sun::sun_transform([0.0, 0.0, 1.0]),
     ));
-}
-
-/// Places the camera and sky dome at the session pose.
-fn update_camera(
-    host: Option<Res<SessionHost>>,
-    mut camera: Query<&mut Transform, (With<PlayerCamera>, Without<SkyDome>)>,
-    mut dome: Query<&mut Transform, (With<SkyDome>, Without<PlayerCamera>)>,
-) {
-    let Some(host) = host else {
-        return;
-    };
-    let Some(pose) = host.pose() else {
-        return;
-    };
-    let _span = tracing::trace_span!("update_camera").entered();
-    let Ok(mut camera) = camera.single_mut() else {
-        return;
-    };
-
-    let eye = eye_position(&pose);
-    let look = look_target(eye, pose.transform.rotation);
-    let eye = to_bevy(eye);
-    let look = to_bevy(look);
-
-    camera.translation = eye.into();
-    camera.look_at(look.into(), Vec3::Y);
-
-    if let Ok(mut dome) = dome.single_mut() {
-        dome.translation = eye.into();
-    }
 }
 
 /// Places the camera-relative weather root at the camera eye.
@@ -442,16 +369,4 @@ pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
         session.days_passed(),
         session.weather_frame(),
     )
-}
-
-/// Returns the point 1000 units along the pose rotation.
-fn look_target(eye: [f32; 3], rotation: Rotation) -> [f32; 3] {
-    let (yaw_sine, yaw_cosine) = rotation.yaw.sin_cos();
-    let (pitch_sine, pitch_cosine) = rotation.pitch.sin_cos();
-
-    [
-        eye[0] - yaw_sine * pitch_cosine * 1000.0,
-        eye[1] + yaw_cosine * pitch_cosine * 1000.0,
-        eye[2] + pitch_sine * 1000.0,
-    ]
 }
