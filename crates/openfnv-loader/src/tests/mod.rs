@@ -335,3 +335,41 @@ fn resolves_goodsprings_base_image_space() {
     assert!((image_space.parameters.color_and_alpha[3] - 1.0).abs() < 1e-6);
     assert!((image_space.parameters.color_and_alpha[1] - 0.2).abs() < 1e-6);
 }
+
+#[test]
+fn loads_script_quest_and_activator_from_addon() {
+    let (Some(base), Some(addon)) = (
+        openfnv_test_support::game_data_file("FalloutNV.esm"),
+        openfnv_test_support::game_data_file("HonestHearts.esm"),
+    ) else {
+        return;
+    };
+    let set = PluginSet::open([base, addon]).expect("open add-on set");
+    let mut world = World::new();
+    Loader::load_set(&set, &mut world).expect("load add-on set");
+
+    let script_form = world.form(id(0x0100_ede5)).expect("rain script form");
+    let script = world.script_data(script_form).expect("rain script");
+    assert_eq!(script.editor_id.as_deref(), Some("NVDLC02rainscript"));
+    assert!(script.header.is_quest);
+    assert!(!script.bytecode.is_empty());
+    assert_eq!(script.variables.len(), 9);
+    assert_eq!(script.references.len(), 12);
+    assert!(matches!(
+        script.references[0],
+        openfnv_data::ScriptReference::Form { .. }
+    ));
+
+    let quest_form = world.form(id(0x0100_ede7)).expect("rain quest form");
+    let quest = world.quest_data(quest_form).expect("rain quest");
+    assert_eq!(quest.script, Some(id(0x0100_ede5)));
+    assert!(quest.is_start_game_enabled());
+    assert!((quest.script_delay - 0.1).abs() < 1e-6);
+
+    let activator_form = world.form(id(0x0100_ede6)).expect("rain activator");
+    let activator = world.static_data(activator_form).expect("activator model");
+    assert_eq!(
+        activator.model.as_deref(),
+        Some("NVDLC02\\sky\\NVDLC02Rain.nif")
+    );
+}

@@ -1,12 +1,13 @@
 //! Walks plugin records into the runtime world.
 
+pub(crate) mod components;
 pub(crate) mod group;
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, ClimateWeather, DataError, GameSetting, Global, ImageSpace, ImageSpaceModifier,
-    LandTexture, Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet,
-    Weather, Worldspace,
+    Cell, Climate, DataError, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
+    Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather,
+    Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, Spawn, World};
@@ -114,7 +115,7 @@ impl Loader {
         let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
 
         match kind {
-            RecordKind::Static | RecordKind::Door => {
+            RecordKind::Static | RecordKind::Door | RecordKind::Activator => {
                 let subrecords = plugin.subrecords(info)?;
                 let data = Static::decode(
                     subrecords
@@ -179,7 +180,7 @@ impl Loader {
                         .map(|item| (item.signature(), item.data())),
                 )?;
 
-                Self::resolve_weathers(plugin, load_order, &mut data.weathers)?;
+                components::resolve_weathers(plugin, load_order, &mut data.weathers)?;
 
                 world.set_climate(form, data)?;
             }
@@ -204,7 +205,7 @@ impl Loader {
                     data.worldspace = Some(Self::resolve(plugin, load_order, worldspace)?);
                 }
 
-                Self::resolve_weathers(plugin, load_order, &mut data.weathers)?;
+                components::resolve_weathers(plugin, load_order, &mut data.weathers)?;
 
                 world.set_region(form, data)?;
             }
@@ -278,7 +279,7 @@ impl Loader {
 
                     return Ok(());
                 };
-                let data = Self::resolve_landscape(plugin, load_order, data)?;
+                let data = components::resolve_landscape(plugin, load_order, data)?;
                 world.set_landscape(cell, data)?;
                 stats.landscapes += 1;
             }
@@ -307,7 +308,16 @@ impl Loader {
                 )?;
                 world.set_texture_set(form, data)?;
             }
-            _ => {}
+            RecordKind::Script => {
+                let data = components::decode_script(plugin, load_order, info)?;
+                world.set_script(form, data)?;
+            }
+            RecordKind::Quest => {
+                let data = components::decode_quest(plugin, load_order, info)?;
+                world.set_quest(form, data)?;
+            }
+            RecordKind::Reference => {}
+            RecordKind::Other => {}
         }
 
         Ok(())
@@ -389,23 +399,6 @@ impl Loader {
         editor_id == Some("XMarkerHeading")
     }
 
-    /// Resolves the texture FormIDs inside one landscape.
-    fn resolve_landscape(
-        plugin: &Plugin,
-        load_order: &LoadOrder,
-        mut data: Landscape,
-    ) -> Result<Landscape> {
-        for layer in &mut data.base_layers {
-            layer.texture = Self::resolve(plugin, load_order, layer.texture)?;
-        }
-
-        for layer in &mut data.alpha_layers {
-            layer.texture = Self::resolve(plugin, load_order, layer.texture)?;
-        }
-
-        Ok(data)
-    }
-
     /// Returns the cell that owns a child record.
     fn cell_of(
         plugin: &Plugin,
@@ -423,23 +416,6 @@ impl Loader {
             .ok_or(LoadError::MissingCell { cell: cell_id })
     }
 
-    /// Maps weather forms and chance globals in a climate or region list.
-    fn resolve_weathers(
-        plugin: &Plugin,
-        load_order: &LoadOrder,
-        entries: &mut [ClimateWeather],
-    ) -> Result<()> {
-        for entry in entries {
-            entry.weather = Self::resolve(plugin, load_order, entry.weather)?;
-            entry.global = entry
-                .global
-                .map(|global| Self::resolve(plugin, load_order, global))
-                .transpose()?;
-        }
-
-        Ok(())
-    }
-
     /// Resolves an optional file-local FormID link.
     fn resolve_link(
         plugin: &Plugin,
@@ -451,7 +427,7 @@ impl Loader {
     }
 
     /// Resolves a file-local FormID through the load order.
-    fn resolve(plugin: &Plugin, load_order: &LoadOrder, id: FormId) -> Result<FormId> {
+    pub(crate) fn resolve(plugin: &Plugin, load_order: &LoadOrder, id: FormId) -> Result<FormId> {
         let resolved = load_order.resolve(plugin.name(), &plugin.header().masters, id)?;
 
         Ok(FormId::from_parts(
