@@ -72,6 +72,7 @@ impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyDomeState>()
             .init_resource::<PrecipitationState>()
+            .init_resource::<crate::PrecipitationTest>()
             .init_resource::<crate::stars::StarsState>()
             .init_resource::<crate::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()

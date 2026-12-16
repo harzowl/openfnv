@@ -17,6 +17,7 @@ use crate::precipitation_material::PrecipitationMaterial;
 use crate::precipitation_root::{
     PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, despawn_root, spawn_root,
 };
+use crate::precipitation_test::PrecipitationTest;
 use crate::render::{GameAssets, PlayerCamera, active_look};
 use crate::scene_assets::from_bevy;
 use crate::settings::RenderSettings;
@@ -83,6 +84,9 @@ pub(crate) struct PrecipitationInputs<'w> {
 
     /// Game archives for precipitation models and textures.
     pub(crate) game_assets: Option<Res<'w, GameAssets>>,
+
+    /// Temporary explicit model override for visual testing.
+    pub(crate) test: Option<Res<'w, PrecipitationTest>>,
 }
 
 /// Spawns the camera-relative root that parents weather precipitation.
@@ -124,11 +128,12 @@ pub(crate) fn update_precipitation(
     let world = session.world();
     let current_weather = frame.current.and_then(|form| world.weather_data(form));
     let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
+    let test_path = inputs.test.as_ref().and_then(|test| test.path());
     let frame_inputs = FrameInputs {
         frame,
         current_weather,
         previous_weather,
-        current_path: current_weather.and_then(model_path),
+        current_path: test_path.or_else(|| current_weather.and_then(model_path)),
         camera_up,
         delta: inputs.time.delta_secs(),
         visible: look.precipitation_visible && !session.is_underwater(),

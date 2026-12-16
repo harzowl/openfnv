@@ -12,7 +12,8 @@ use bevy::ui::{ComputedNode, RelativeCursorPosition, ScrollPosition};
 use crate::debug::{DebugTab, DebugUi, set_visibility};
 
 pub(crate) use in_game::{
-    interact as interact_in_game, interact_weather_cycle, update as update_in_game,
+    interact as interact_in_game, interact_precipitation_test, interact_weather_cycle,
+    update as update_in_game,
 };
 pub(crate) use layout::setup;
 pub(crate) use layout::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
