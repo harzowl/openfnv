@@ -79,7 +79,19 @@ python3 tools/oracle/compare.py \
 
 ## Capture plugin
 
-The plugin runs in the retail game and writes the job's JSON lines. The job is in `jobs/<name>.steps.json`; the output is in `out/<name>.<unix>.jsonl`. The plugin's capture directory is the same directory as `--capture-dir`, reached from Wine through `Z:`.
+The plugin source is [`plugin/openfnv_oracle.cpp`](plugin/openfnv_oracle.cpp), built with
+`python3 tools/oracle/plugin/build.py --output /tmp/openfnv-oracle.dll`. Install the DLL
+in the retail game's `Data\NVSE\Plugins` directory with an `openfnv_oracle.ini` copied
+from `plugin/openfnv_oracle.ini.example` whose `dir=` is the capture directory passed as
+`--capture-dir`; Wine maps `/` to `Z:`. Build, installation and run steps are in
+[`plugin/README.md`](plugin/README.md).
+
+The plugin runs in the retail game and writes the job's JSON lines. The job is in
+`jobs/<name>.steps.json`; the output is in `out/<name>.<unix>.jsonl`. The plugin moves
+a finished job to `jobs/done/` only after the end line. Step errors are recorded in the
+trace and the job continues; a missing start or end line means the capture did not finish.
+Screenshots are saved under `shots/` as BMP with width, height and channel mean in the
+trace. The plugin logs diagnostics to `plugin.log`.
 
 The plugin is a tool, not part of the engine. It must stay outside the Rust workspace.
 

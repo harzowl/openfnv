@@ -6,13 +6,19 @@
     { "wait": 120 },
     { "console": "player.additem 0000000F 10" },
     {
-      "query": "player.getitemcount 0000000F",
+      "query": "player.GetItemCount 0000000F",
       "label": "gold",
       "field": "value"
     },
     {
-      "query": "player.getav health",
+      "query": "player.GetAV Health",
       "label": "health",
+      "field": "value",
+      "tolerance": 0.01
+    },
+    {
+      "query": "player.GetPos X",
+      "label": "pos_x",
       "field": "value",
       "tolerance": 0.01
     },
