@@ -12,7 +12,6 @@ The shell includes:
 - `cargo-deny`, `cargo-mutants`, `cargo-nextest`
 - a C toolchain and `pkg-config`
 - ALSA, X11, Wayland, udev and Vulkan loader libraries
-- `sway`, `grim` and `wtype` for headless oracle runs
 - `ffmpeg`, `jq` and Python for development tools
 
 The shell sets `LD_LIBRARY_PATH` for the runtime libraries. It does not install a game.

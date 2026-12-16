@@ -51,7 +51,7 @@ cargo deny check
 ## How it works
 
 - **Behaviour, not source.** The project reads the public Fallout: New Vegas decompilation to establish what the original does. The Rust code is an independent, organised implementation of that behaviour. No decompiled source is committed.
-- **The retail game is the oracle.** Scripted scenarios run the original game under a headless compositor, muted, and record state, transforms, saves and screenshots. Our engine replays the same scenario and a differential harness compares the results. A model does not decide parity; the capture does.
+- **The retail game is the oracle.** A model does not decide parity; reproducible checks and captured behaviour do.
 - **The ledger proves coverage.** Every in-scope function has a ledger entry: its address, its Rust location or replacement, and its test.
 - **Middleware is replaced, not translated.** Havok, Gamebryo, SpeedTree and zlib are third-party engines. OpenFNV provides its own implementations behind clean interfaces and validates their observable behaviour against the original.
 - **Modern internals.** The runtime is 64-bit and data-oriented, with Bevy hosting the app and rendering the world. Where a 32-bit detail changes behaviour, the detail is preserved.
@@ -74,7 +74,7 @@ Saves, logs, screenshots and traces live in the platform data directory. The pat
 | `crates/`      | Small libraries per subsystem, including the game itself, re-exported by the `openfnv` facade. |
 | `docs/`        | Human documentation: formats, parity, decisions, guides.                                       |
 | `docs/agents/` | Working rules for AI agents.                                                                   |
-| `tools/`       | Python development tools: oracle runner, trace reports.                                        |
+| `tools/`       | Python development tools: parity ledger, trace reports.                                        |
 | `xtask/`       | Repository checks for source size, nesting, duplication, spacing and safety rules.             |
 
 ## Roadmap

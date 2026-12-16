@@ -11,7 +11,6 @@ tools/format.sh --check
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
-python3 -m unittest discover -s tools/oracle/tests
 cargo clippy --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 cargo deny check

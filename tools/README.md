@@ -39,9 +39,3 @@ python3 tools/parity/ledger.py check
 ```
 
 The guide is [docs/parity/ledger.md](../docs/parity/ledger.md).
-
-## Oracle harness
-
-`tools/oracle/` contains the scenario format, the capture runner and the trace comparator. The retail capture plugin is an xNVSE plugin outside the Rust workspace. Captures live outside the repository and are never published.
-
-See [tools/oracle/README.md](oracle/README.md).

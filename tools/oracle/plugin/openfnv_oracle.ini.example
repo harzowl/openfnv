@@ -1,4 +1,0 @@
-# Copy next to openfnv_oracle.dll in the game's Data\NVSE\Plugins directory.
-# Wine maps Z: to the filesystem root, so this is the capture directory
-# passed to tools/oracle/runner.py as --capture-dir.
-dir=Z:\tmp\openfnv-oracle
