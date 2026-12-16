@@ -1,9 +1,9 @@
 //! Weather precipitation particle systems parsed from NIF models.
 //!
-//! Only the pieces used to build retail precipitation geometry are kept: the
-//! first emitter controller and its emitter, the first rotation modifier's
-//! speed, a mesh-particle template where present, node transforms and the
-//! resolved texture path.
+//! Only the pieces used to build and animate precipitation geometry are kept:
+//! the first emitter controller and its emitter, the first rotation modifier's
+//! speed, the first planar gravity and grow/fade modifiers, a mesh-particle
+//! template where present, node transforms and the resolved texture path.
 
 mod parse;
 mod transform;
@@ -56,11 +56,36 @@ pub struct PrecipitationSystem {
     /// First rotation modifier's angular speed in radians per second.
     pub rotation_speed: f32,
 
+    /// Constant planar gravity acceleration in system space, or zero.
+    ///
+    /// The value includes the engine's gravity strength scale and uses game
+    /// units per second squared.
+    pub gravity: [f32; 3],
+
+    /// First grow/fade modifier when the system has one.
+    pub grow_fade: Option<PrecipitationGrowFade>,
+
+    /// Particle-system node's model-space placement transform.
+    pub placement: PrecipitationTransform,
+
     /// Whether the particle system resets its world transform while running.
     pub world_space: bool,
 
     /// Mesh repeated for every particle, or a generated quad.
     pub template: PrecipitationTemplate,
+}
+
+/// Particle size growth and fade over a lifetime.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PrecipitationGrowFade {
+    /// Time spent growing to full size from `base_scale`.
+    pub grow_time: f32,
+
+    /// Time spent fading from full size to `base_scale` before death.
+    pub fade_time: f32,
+
+    /// Minimum scale at the start of growth or end of fade.
+    pub base_scale: f32,
 }
 
 /// Emitter values sampled when building precipitation geometry.

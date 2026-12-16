@@ -3,10 +3,12 @@
 use super::precipitation_fixture::{
     IDENTITY_ROTATION, RateSpec, TestModel, add_box_emitter, add_controller, add_cylinder_emitter,
     add_mesh_emitter, add_mesh_update, add_node, add_rotation, add_shape, add_sphere_emitter,
-    add_system, add_texture, add_triangle_geometry, av_prefix, finish_with_root,
+    add_system, add_texture, add_triangle_geometry, av_prefix, finish_with_root, modifier_prefix,
 };
+use super::{push_f32, push_u16, push_u32};
 
 /// Billboard wrapper applied around a generated system.
+#[derive(Clone, Copy)]
 pub(super) struct BillboardWrap {
     /// Serialized billboard mode.
     pub(super) mode: u16,
@@ -41,8 +43,37 @@ pub(super) struct BoxOptions<'a> {
     /// Optional rotation modifier speed.
     pub(super) rotation_speed: Option<f32>,
 
+    /// Optional planar gravity modifier.
+    pub(super) gravity: Option<GravitySpec>,
+
+    /// Optional grow/fade modifier.
+    pub(super) grow_fade: Option<GrowFadeSpec>,
+
     /// Optional billboard parent wrapper.
     pub(super) billboard: Option<BillboardWrap>,
+}
+
+/// Synthetic gravity modifier parameters.
+#[derive(Clone, Copy)]
+pub(super) struct GravitySpec {
+    /// Gravity axis in the gravity object's frame.
+    pub(super) axis: [f32; 3],
+
+    /// Raw strength before the engine's scale.
+    pub(super) strength: f32,
+}
+
+/// Synthetic grow/fade modifier parameters.
+#[derive(Clone, Copy)]
+pub(super) struct GrowFadeSpec {
+    /// Growth time.
+    pub(super) grow_time: f32,
+
+    /// Fade time.
+    pub(super) fade_time: f32,
+
+    /// Base scale.
+    pub(super) base_scale: f32,
 }
 
 /// Builds a synthetic box precipitation model.
@@ -65,6 +96,7 @@ pub(super) fn box_model(options: BoxOptions<'_>) -> Vec<u8> {
         modifiers.push(add_rotation(&mut model, name, speed));
     }
 
+    let gravity_node = add_box_effects(&mut model, &options, &mut modifiers);
     let system = add_system(
         &mut model,
         "NiParticleSystem",
@@ -73,9 +105,95 @@ pub(super) fn box_model(options: BoxOptions<'_>) -> Vec<u8> {
         options.world_space,
         &modifiers,
     );
-    let children = box_children(&mut model, options.billboard, system, emitter_node);
+    let mut children: Vec<u32> = gravity_node.into_iter().collect();
+
+    children.extend(box_children(
+        &mut model,
+        options.billboard,
+        system,
+        emitter_node,
+    ));
 
     finish_with_root(&mut model, &children)
+}
+
+/// Adds optional gravity and grow/fade modifiers and returns the gravity node.
+fn add_box_effects(
+    model: &mut TestModel,
+    options: &BoxOptions<'_>,
+    modifiers: &mut Vec<u32>,
+) -> Option<u32> {
+    let mut gravity_node = None;
+
+    if let Some(gravity) = options.gravity {
+        let node = add_box_node(model, [0.0; 3]);
+        gravity_node = Some(node);
+
+        let gravity_name = model.string("NiPSysGravityModifier:0");
+
+        modifiers.push(add_gravity(
+            model,
+            gravity_name,
+            node,
+            gravity.axis,
+            gravity.strength,
+        ));
+    }
+
+    if let Some(grow_fade) = options.grow_fade {
+        let grow_name = model.string("NiPSysGrowFadeModifier:0");
+
+        modifiers.push(add_grow_fade(
+            model,
+            grow_name,
+            grow_fade.grow_time,
+            grow_fade.fade_time,
+            grow_fade.base_scale,
+        ));
+    }
+
+    gravity_node
+}
+
+/// Adds a gravity modifier.
+fn add_gravity(
+    model: &mut TestModel,
+    name: u32,
+    object: u32,
+    axis: [f32; 3],
+    strength: f32,
+) -> u32 {
+    let mut body = Vec::new();
+    modifier_prefix(&mut body, name);
+    push_u32(&mut body, object);
+
+    for value in [axis[0], axis[1], axis[2], 0.0, strength] {
+        push_f32(&mut body, value);
+    }
+
+    push_u32(&mut body, 0);
+    push_f32(&mut body, 0.0);
+    push_f32(&mut body, 1.0);
+    body.push(0);
+    model.add("NiPSysGravityModifier", body)
+}
+
+/// Adds a grow/fade modifier.
+fn add_grow_fade(
+    model: &mut TestModel,
+    name: u32,
+    grow_time: f32,
+    fade_time: f32,
+    base_scale: f32,
+) -> u32 {
+    let mut body = Vec::new();
+    modifier_prefix(&mut body, name);
+    push_f32(&mut body, grow_time);
+    push_u16(&mut body, 0);
+    push_f32(&mut body, fade_time);
+    push_u16(&mut body, 0);
+    push_f32(&mut body, base_scale);
+    model.add("NiPSysGrowFadeModifier", body)
 }
 
 /// Adds a leaf emitter node used by box fixtures.
