@@ -33,7 +33,7 @@ pub use precipitation::{
     PrecipitationModel, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
     PrecipitationVolume, SNOW_MODEL_PATH, is_snow_model,
 };
-pub use scene::Node;
 pub use scene::data::{Material, Mesh, Scene};
 pub use scene::geometry::GeometryData;
 pub use scene::shape::Shape;
+pub use scene::{Bound, Node};
