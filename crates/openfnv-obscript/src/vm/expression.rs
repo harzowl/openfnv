@@ -1,0 +1,339 @@
+//! Typed postfix expression evaluation for compiled ObScript lines.
+
+use std::cmp::Ordering;
+
+use openfnv_data::Script;
+
+use super::bytecode::{Token, tokenize_expression};
+use super::command::call_function;
+use super::locals::Locals;
+use super::reference;
+use crate::ScriptHost;
+use crate::error::ScriptError;
+
+/// Maximum operands held by one expression stack.
+const OPERAND_STACK_LIMIT: usize = 32;
+
+/// One evaluated operand, kept as an integer or double like the original.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Value {
+    /// 32-bit integer operand.
+    Int {
+        /// Stored integer value.
+        value: i32,
+    },
+
+    /// Double-precision operand.
+    Float {
+        /// Stored double value.
+        value: f64,
+    },
+}
+
+impl Value {
+    /// Returns the numeric value as a double.
+    pub(crate) fn to_f64(self) -> f64 {
+        match self {
+            Self::Int { value } => f64::from(value),
+            Self::Float { value } => value,
+        }
+    }
+
+    /// Returns whether the operand is nonzero in a condition.
+    pub(crate) fn truthy(self) -> bool {
+        match self {
+            Self::Int { value } => value != 0,
+            Self::Float { value } => value != 0.0,
+        }
+    }
+}
+
+/// One binary operator token in a compiled expression.
+#[derive(Debug, Clone, Copy)]
+enum BinaryOp {
+    /// `&&`
+    And,
+
+    /// `||`
+    Or,
+
+    /// `==`
+    Equal,
+
+    /// `!=`
+    NotEqual,
+
+    /// `<`
+    Less,
+
+    /// `<=`
+    LessEqual,
+
+    /// `>`
+    Greater,
+
+    /// `>=`
+    GreaterEqual,
+
+    /// `+`
+    Add,
+
+    /// `-`
+    Sub,
+
+    /// `*`
+    Mul,
+
+    /// `/`
+    Divide,
+
+    /// `%`
+    Modulus,
+}
+
+impl BinaryOp {
+    /// Parses one operator spelling from a compiled expression.
+    fn from_text(text: &str) -> Option<Self> {
+        match text {
+            "&&" => Some(Self::And),
+            "||" => Some(Self::Or),
+            "==" => Some(Self::Equal),
+            "!=" => Some(Self::NotEqual),
+            "<" => Some(Self::Less),
+            "<=" => Some(Self::LessEqual),
+            ">" => Some(Self::Greater),
+            ">=" => Some(Self::GreaterEqual),
+            "+" => Some(Self::Add),
+            "-" => Some(Self::Sub),
+            "*" => Some(Self::Mul),
+            "/" => Some(Self::Divide),
+            "%" => Some(Self::Modulus),
+            _ => None,
+        }
+    }
+
+    /// Returns whether the operator is arithmetic rather than logic.
+    fn is_arithmetic(self) -> bool {
+        matches!(
+            self,
+            Self::Add | Self::Sub | Self::Mul | Self::Divide | Self::Modulus
+        )
+    }
+
+    /// Applies a comparison to an optional ordering; NaN is unequal only.
+    fn matches(self, ordering: Option<Ordering>) -> bool {
+        match (self, ordering) {
+            (Self::Equal, Some(Ordering::Equal)) => true,
+            (Self::NotEqual, Some(Ordering::Equal)) => false,
+            (Self::NotEqual, _) => true,
+            (Self::Less, Some(Ordering::Less)) => true,
+            (Self::LessEqual, Some(Ordering::Less | Ordering::Equal)) => true,
+            (Self::Greater, Some(Ordering::Greater)) => true,
+            (Self::GreaterEqual, Some(Ordering::Greater | Ordering::Equal)) => true,
+            _ => false,
+        }
+    }
+}
+
+/// Evaluates one compiled postfix expression.
+pub(crate) fn evaluate(
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+    bytes: &[u8],
+) -> Result<Value, ScriptError> {
+    if bytes.is_empty() {
+        return Ok(Value::Float { value: 0.0 });
+    }
+
+    let tokens = tokenize_expression(bytes)?;
+    let mut stack: Vec<Value> = Vec::new();
+    let mut owner: Option<u16> = None;
+
+    for token in tokens {
+        evaluate_token(token, script, locals, host, &mut stack, &mut owner)?;
+    }
+
+    if owner.is_some() || stack.len() != 1 {
+        return Err(ScriptError::BadExpression);
+    }
+
+    stack.pop().ok_or(ScriptError::BadExpression)
+}
+
+/// Evaluates one postfix token into the operand stack.
+fn evaluate_token(
+    token: Token<'_>,
+    script: &Script,
+    locals: &Locals,
+    host: &mut dyn ScriptHost,
+    stack: &mut Vec<Value>,
+    owner: &mut Option<u16>,
+) -> Result<(), ScriptError> {
+    match token {
+        Token::Text { text } => evaluate_text(text, stack),
+        Token::Local { id } => push(
+            stack,
+            Value::Float {
+                value: locals.get(u32::from(id)),
+            },
+        ),
+        Token::Global { index } => {
+            let form = reference::resolve(script, locals, index)?;
+            let value = host.global_value(form)?;
+
+            push(stack, Value::Float { value })
+        }
+        Token::Reference { index } => {
+            let form = reference::resolve(script, locals, index)?;
+
+            push(
+                stack,
+                Value::Float {
+                    value: reference::encode_form(form),
+                },
+            )
+        }
+        Token::Owner { index } => {
+            *owner = Some(index);
+
+            Ok(())
+        }
+        Token::Call { code, params } => {
+            let resolved = match *owner {
+                Some(index) => Some(reference::resolve(script, locals, index)?),
+                None => None,
+            };
+            *owner = None;
+
+            let value = call_function(code, resolved, params, script, locals, host)?;
+
+            push(stack, Value::Float { value })
+        }
+    }
+}
+
+/// Applies one numeric literal or operator token.
+fn evaluate_text(text: &str, stack: &mut Vec<Value>) -> Result<(), ScriptError> {
+    if let Ok(value) = text.parse::<i32>() {
+        return push(stack, Value::Int { value });
+    }
+
+    if let Ok(value) = text.parse::<f64>() {
+        return push(stack, Value::Float { value });
+    }
+
+    apply_operator(text, stack)
+}
+
+/// Pushes an operand while enforcing the expression stack limit.
+fn push(stack: &mut Vec<Value>, value: Value) -> Result<(), ScriptError> {
+    if stack.len() >= OPERAND_STACK_LIMIT {
+        return Err(ScriptError::StackOverflow);
+    }
+
+    stack.push(value);
+    Ok(())
+}
+
+/// Pops two operands, or returns an expression error.
+fn pop_binary(stack: &mut Vec<Value>) -> Result<(Value, Value), ScriptError> {
+    let right = stack.pop().ok_or(ScriptError::BadExpression)?;
+    let left = stack.pop().ok_or(ScriptError::BadExpression)?;
+
+    Ok((left, right))
+}
+
+/// Applies one postfix operator to the operand stack.
+fn apply_operator(text: &str, stack: &mut Vec<Value>) -> Result<(), ScriptError> {
+    if text == "~" || text == "!" {
+        let operand = stack.pop().ok_or(ScriptError::BadExpression)?;
+        let value = if text == "~" {
+            negate(operand)
+        } else {
+            Value::Int {
+                value: i32::from(!operand.truthy()),
+            }
+        };
+
+        return push(stack, value);
+    }
+
+    let operator = BinaryOp::from_text(text).ok_or(ScriptError::BadExpression)?;
+    let (left, right) = pop_binary(stack)?;
+    let result = apply_binary(operator, left, right)?;
+
+    push(stack, result)
+}
+
+/// Negates one operand while preserving its integer or float type.
+fn negate(operand: Value) -> Value {
+    match operand {
+        Value::Int { value } => Value::Int {
+            value: value.wrapping_neg(),
+        },
+        Value::Float { value } => Value::Float { value: -value },
+    }
+}
+
+/// Applies one parsed binary operator to two operands.
+fn apply_binary(operator: BinaryOp, left: Value, right: Value) -> Result<Value, ScriptError> {
+    if operator.is_arithmetic() {
+        return arithmetic(operator, left, right);
+    }
+
+    let value = match operator {
+        BinaryOp::And => i32::from(left.truthy() && right.truthy()),
+        BinaryOp::Or => i32::from(left.truthy() || right.truthy()),
+        _ => i32::from(operator.matches(ordering(left, right))),
+    };
+
+    Ok(Value::Int { value })
+}
+
+/// Returns the comparison ordering for integer or float operands.
+fn ordering(left: Value, right: Value) -> Option<Ordering> {
+    match (left, right) {
+        (Value::Int { value: a }, Value::Int { value: b }) => Some(a.cmp(&b)),
+        _ => left.to_f64().partial_cmp(&right.to_f64()),
+    }
+}
+
+/// Applies arithmetic with integer preservation and float fallback.
+fn arithmetic(operator: BinaryOp, left: Value, right: Value) -> Result<Value, ScriptError> {
+    let divisor = right.to_f64();
+
+    if matches!(operator, BinaryOp::Divide | BinaryOp::Modulus) && divisor == 0.0 {
+        return Err(ScriptError::DivisionByZero);
+    }
+
+    if let (Value::Int { value: a }, Value::Int { value: b }) = (left, right) {
+        let value = match operator {
+            BinaryOp::Add => a.wrapping_add(b),
+            BinaryOp::Sub => a.wrapping_sub(b),
+            BinaryOp::Mul => a.wrapping_mul(b),
+            BinaryOp::Divide => a.wrapping_div(b),
+            BinaryOp::Modulus => a.wrapping_rem(b),
+            _ => return Err(ScriptError::BadExpression),
+        };
+
+        return Ok(Value::Int { value });
+    }
+
+    let (a, b) = (left.to_f64(), right.to_f64());
+    let value = match operator {
+        BinaryOp::Add => a + b,
+        BinaryOp::Sub => a - b,
+        BinaryOp::Mul => a * b,
+        BinaryOp::Divide => a / b,
+        BinaryOp::Modulus => float_modulus(a, b),
+        _ => return Err(ScriptError::BadExpression),
+    };
+
+    Ok(Value::Float { value })
+}
+
+/// Applies integer remainder to mixed float operands as the original does.
+fn float_modulus(left: f64, right: f64) -> f64 {
+    f64::from((left as i32).wrapping_rem(right as i32))
+}

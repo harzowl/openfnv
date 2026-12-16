@@ -1,0 +1,19 @@
+[package]
+name = "openfnv-obscript"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
+openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
