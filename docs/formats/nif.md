@@ -70,7 +70,7 @@ Indices are 16-bit and every point is checked against the vertex count. The reta
 
 ## Materials and textures
 
-`Nif::parse_shader` reads `BSShaderPPLightingProperty`: the `NiObjectNET` prefix, a 16-bit property flag word, shader type, the two 32-bit shader flag words, environment scale, clamp mode, a texture-set reference, refraction strength and fire period, and the parallax maximum-passes and scale values. The second shader flag word bit 22 is `No_Transparency_Multisampling`; when set, the material keeps its alpha test instead of using transparency multisampling.
+`Nif::parse_shader` reads `BSShaderPPLightingProperty`: the `NiObjectNET` prefix, a 16-bit property flag word, shader type, the two 32-bit shader flag words, environment scale, clamp mode, a texture-set reference, refraction strength as a raw float passed to the shader, refraction fire period as a serialized integer frame period, and the parallax maximum-passes and scale values. The second shader flag word bit 22 is `No_Transparency_Multisampling`; when set, the material keeps its alpha test instead of using transparency multisampling.
 
 `Nif::parse_texture_set` reads `BSShaderTextureSet`: a `u32` count followed by that many length-prefixed paths. The normal six slots are diffuse, normal/gloss, glow, height/parallax, environment and environment mask.
 

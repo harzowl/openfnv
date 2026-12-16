@@ -45,7 +45,7 @@ A localized plugin stores 32-bit string-table indices instead of inline strings.
 
 ## Records
 
-A record header uses the shared layout. The FormID in the file is file-local. Its high byte selects a position in the plugin's `MAST` list, or the plugin itself when it equals the master count. The reader keeps the two halves as `PluginId` and `ObjectId`; `ObjectId` keeps only the low 24 bits. The `LoadOrder` type maps the high byte to the load-order index:
+A record header uses the shared layout. The FormID in the file is file-local. Its high byte selects a position in the plugin's `MAST` list, or the plugin itself when it equals or exceeds the master count, matching the original header reader's fallback for an absent master pointer. The reader keeps the two halves as `PluginId` and `ObjectId`; `ObjectId` keeps only the low 24 bits. The `LoadOrder` type maps the high byte to the load-order index:
 
 ```rust
 use openfnv::formats::esm::{FormId, LoadOrder, Plugin};
@@ -63,7 +63,7 @@ The original engine rewrites the FormID while reading the header. The reader kee
 
 A FileID is only meaningful in a load order. The position of a plugin in that order is its compile index, and the high byte of a resolved FormID is that index.
 
-`PluginSet` opens several plugins in the order the caller supplies. It matches each plugin's `MAST` list against the loaded filenames case-insensitively and fails if a master is absent. It does not discover or sort plugins itself.
+`PluginSet` opens several plugins in the order the caller supplies. It matches each plugin's `MAST` list against the loaded filenames case-insensitively and fails if a master is absent. It does not discover or sort plugins itself; `installed_plugin_paths` performs the retail directory scan, `.NAM` auto-enable check and file-list ordering before the set is opened.
 
 ```rust
 use openfnv::formats::esm::{FormId, PluginSet};
