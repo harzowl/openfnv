@@ -95,7 +95,8 @@ pub(crate) fn cycle_weather(host: &mut SessionHost) {
     }
 }
 
-/// Collects weathers referenced by the active climate and weather region.
+/// Collects active climate and region weathers, then other precipitation
+/// weathers so add-on rain remains reachable from the debug control.
 fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
     let mut ids = Vec::new();
     let Some(worldspace) = world
@@ -125,7 +126,27 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
         push_weather_ids(world, &region.weathers, &mut ids);
     }
 
+    append_precipitation_weathers(world, &mut ids);
+
     ids
+}
+
+/// Appends loaded rain or snow weathers that no active list already provides.
+fn append_precipitation_weathers(world: &World, ids: &mut Vec<FormId>) {
+    for (handle, form) in world.forms() {
+        let Some(weather) = world.weather_data(handle) else {
+            continue;
+        };
+        let flagged = weather.data_byte(11) & 0x0c != 0;
+        let has_model = weather
+            .precipitation_model
+            .as_deref()
+            .is_some_and(|path| !path.is_empty());
+
+        if (flagged || has_model) && !ids.contains(&form.id()) {
+            ids.push(form.id());
+        }
+    }
 }
 
 /// Appends loaded weather IDs from a climate or region weather list.
