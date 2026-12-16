@@ -206,4 +206,3 @@ Sources were consulted for this note; the reference can change only by re-pinnin
 - [S16] UESP Wiki, _Oblivion Mod:Mod File Format/SCPT_. https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/SCPT
 - [S29] Reference reconstruction, `momusdigital/fnv_decomp` (public decompilation). https://github.com/momusdigital/fnv_decomp. Units consulted: script record, script header, script data, script runner, script run manager, expression evaluator, script locals, quest, quest stage, quest stage item, active script effect, game main loop and delayed script actions. Readings remain hypotheses until confirmed by the oracle [S31].
 - [S31] OpenFNV, _docs/parity/README.md_ (oracle, ledger and middleware parity rule). https://github.com/harzowl/openfnv/blob/main/docs/parity/README.md
-- [S32] OpenFNV, _docs/parity/oracle-runs.md_ (capture rules). https://github.com/harzowl/openfnv/blob/main/docs/parity/oracle-runs.md

@@ -64,12 +64,9 @@
             ++ runtime
             ++ (with pkgs; [
               ffmpeg
-              grim
               jq
               python3
-              sway
               vulkan-tools
-              wtype
             ]);
 
             shellHook = ''

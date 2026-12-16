@@ -23,7 +23,7 @@ The oracle captures:
 - frames, for visual comparison;
 - logs and errors, because a crash is behaviour too.
 
-The maintainer runs the retail game; the harness prepares the job and consumes the trace. The project does not automate the graphical launch. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data. The run rules are in [running the oracle](oracle-runs.md), and the harness code is in [`tools/oracle/`](../../tools/oracle/README.md).
+The maintainer runs the retail game; the project does not automate the graphical launch. Raw captures stay in a private directory outside the repository. Committed tests use synthetic fixtures or expectations expressed as the project's own data.
 
 ## The ledger
 
@@ -43,4 +43,4 @@ Every covered function names its test in the ledger. The rules are [ADR 0006](..
 
 ## Current state
 
-The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2); the oracle harness is [issue #3](https://github.com/harzowl/openfnv/issues/3).
+The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2).
