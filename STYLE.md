@@ -26,6 +26,46 @@ parity evidence live in [CONTRIBUTING.md](CONTRIBUTING.md).
 - A behaviour with no source stays visible as a gap and an issue. It is never
   filled with a plausible guess.
 
+## Scalability and robustness
+
+Behavioural parity constrains every optimisation. Scalability changes may alter
+memory, concurrency and timing, but not observable retail-file behaviour: load
+order, FormID resolution, override precedence, archive search order, cell and
+window contents, reference lifetime, script timing, collision geometry, error
+handling or saved state. An optimisation that changes observable behaviour is a
+parity bug, not a performance fix.
+
+- Hot queries use an owned index. Arena scans belong to load or build paths and
+  state why they are bounded.
+- Plugin discovery, load order, FormID resolution and startup script screening
+  stay eager and indexed. Payload, cell and asset loading may be lazy only when
+  the observable result matches an eager load.
+- Asset caches have one owner and a bound, preserve archive priority and
+  normalized path matching, and pin assets still referenced by the active cell
+  or window.
+- Streaming work is keyed by cell and invalidation state, reuses unchanged
+  cells, and cancels or supersedes stale builds instead of completing work no
+  one can use.
+- Background services and queues have one owner, named worker threads, bounded
+  channels, generation or cancellation checks and typed failure reporting. Do
+  not add raw thread spawns, unbounded channels or direct production `fs::write`
+  calls; `xtask check` rejects them.
+- Untrusted counts and allocations are checked against remaining input or a
+  documented format limit before allocation. Parser hardening must not reject
+  valid retail files or turn malformed input into silent content loss.
+- User-data writes flush and fsync the temporary file, rename atomically, fsync
+  the parent directory and rotate a backup where the format defines one.
+- Per-frame UI and render updates compare revisions and reuse assets and
+  entities. Do not rebuild a whole list or asset set when its source data did
+  not change.
+- Indexes used by gameplay or load logic preserve the original enumeration
+  order.
+- New indexes, caches, workers, streaming paths, parsers and persistence paths
+  need stress, cancellation, malformed-input or durability tests proportionate
+  to the risk, plus a trace span or budget when they affect frame or startup
+  time. Numeric limits live in the owning design doc or named code constant, not
+  here.
+
 ## One home per fact
 
 Every rule, list and constant has one canonical home. Everything else links to
