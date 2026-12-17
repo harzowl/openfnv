@@ -149,7 +149,7 @@ fn load_textures(
     };
     let load = |images: &mut Assets<Image>, path: &str| {
         let bytes = assets.source.read_texture(path)?;
-        let image = openfnv_render::image_from_bytes(&bytes)?;
+        let image = openfnv_render::image_from_bytes(bytes.as_ref())?;
         let handle = images.add(image);
         Some(handle)
     };

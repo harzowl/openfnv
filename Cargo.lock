@@ -3772,6 +3772,7 @@ dependencies = [
  "openfnv-game",
  "openfnv-host",
  "openfnv-loader",
+ "openfnv-models",
  "openfnv-obscript",
  "openfnv-physics",
  "openfnv-render",
@@ -3910,6 +3911,7 @@ dependencies = [
  "openfnv-formats-esm",
  "openfnv-game",
  "openfnv-loader",
+ "openfnv-models",
  "openfnv-physics",
  "openfnv-render",
  "openfnv-save",
@@ -3931,6 +3933,17 @@ dependencies = [
  "openfnv-world",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "openfnv-models"
+version = "0.1.0"
+dependencies = [
+ "openfnv-assets",
+ "openfnv-core",
+ "openfnv-data",
+ "openfnv-formats-nif",
+ "openfnv-world",
 ]
 
 [[package]]
@@ -3971,6 +3984,7 @@ dependencies = [
  "openfnv-formats-nif",
  "openfnv-game",
  "openfnv-loader",
+ "openfnv-models",
  "openfnv-settings",
  "openfnv-test-support",
  "openfnv-world",

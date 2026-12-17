@@ -17,6 +17,7 @@ members = [
   "crates/openfnv-formats-dds",
   "crates/openfnv-formats-nif",
   "crates/openfnv-loader",
+  "crates/openfnv-models",
   "crates/openfnv-obscript",
   "crates/openfnv-world",
   "crates/openfnv-formats-esm",

@@ -369,7 +369,7 @@ pub(crate) fn sky_texture(
     let bytes = source
         .read_texture(path)
         .or_else(|| source.read_archive_path(path))?;
-    let dds = Dds::from_bytes(bytes).ok()?;
+    let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
     let image = image_from_dds(&dds)?;
     let handle = images.add(image);
 

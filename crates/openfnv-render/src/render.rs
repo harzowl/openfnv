@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
 use openfnv_core::{Direction, Position, Rgb};
+use openfnv_models::ModelCache;
 
 use crate::SessionHost;
 use crate::camera::{spawn_camera, update_camera};
@@ -36,6 +37,9 @@ const LAMBERT_DIFFUSE_SCALE: f32 = 1.0 / core::f32::consts::PI;
 pub struct GameAssets {
     /// The archive source, shared with the background scene and collision workers.
     pub source: Arc<AssetSource>,
+
+    /// Parsed model cache shared by scene and collision streaming.
+    models: Arc<ModelCache>,
 }
 
 impl GameAssets {
@@ -44,6 +48,7 @@ impl GameAssets {
     pub fn new(source: AssetSource) -> Self {
         Self {
             source: Arc::new(source),
+            models: Arc::new(ModelCache::default()),
         }
     }
 
@@ -51,6 +56,12 @@ impl GameAssets {
     #[must_use]
     pub fn source_handle(&self) -> Arc<AssetSource> {
         Arc::clone(&self.source)
+    }
+
+    /// Returns the parsed model cache shared by scene and collision workers.
+    #[must_use]
+    pub fn model_cache_handle(&self) -> Arc<ModelCache> {
+        Arc::clone(&self.models)
     }
 }
 

@@ -14,6 +14,7 @@ openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
+openfnv-models = { version = "0.1.0", path = "../openfnv-models" }
 openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
