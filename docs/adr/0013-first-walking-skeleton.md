@@ -15,7 +15,7 @@ The candidate cell is Goodsprings in `WastelandNV`. It is an exterior cell with 
 - It loads the base archives `Fallout - Meshes.bsa`, `Fallout - Textures.bsa`, `Fallout - Textures2.bsa` and `Fallout - Misc.bsa`, plus loose files.
 - It reads `LAND` terrain, `STAT`, `MSTT` and `SCOL` static references, `REFR` transforms, NIF meshes and DDS textures.
 - It renders terrain and static geometry, and the player can walk, look, jump and collide with terrain and buildings.
-- It saves and loads the player place, feet pose and clock through OpenFNV's own versioned `.ofs` save format. OpenFNV does not support retail `.fos` saves.
+- It saves and loads the player place, feet pose and clock through OpenFNV's own versioned `.ofsave` save format. OpenFNV does not support retail `.fos` saves.
 - The cell has 156 placed references: 124 `STAT` and 32 other forms (`ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT`, `SCOL`). Supported static types render; unsupported types are logged and skipped, not fatal.
 - The spawn uses the first `XMarkerHeading` in the cell; a measured fallback point is used if the cell has none.
 - The oracle scenario starts a new game and uses `coc Goodsprings`. The capture records the cell reference set, player pose, terrain heights and a fixed-camera image.
