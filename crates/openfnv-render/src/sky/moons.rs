@@ -8,7 +8,7 @@ use openfnv_world::World;
 /// Shared moon shadow texture.
 pub(crate) const MOON_SHADOW_TEXTURE: &str = "Textures\\Sky\\MoonShadow.dds";
 
-/// Engine defaults for the Masser and Secunda settings.
+/// Engine defaults for the Masser settings.
 const MASSER_DEFAULTS: MoonSettings = MoonSettings {
     fade_start: 55.0,
     fade_end: 45.0,
@@ -58,6 +58,24 @@ pub(crate) enum MoonKind {
 
     /// Secunda, enabled by climate bit `0x40`.
     Secunda,
+}
+
+impl MoonKind {
+    /// Returns the setting and texture prefix for this moon.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Masser => "Masser",
+            Self::Secunda => "Secunda",
+        }
+    }
+
+    /// Returns the executable defaults used when settings are absent.
+    const fn defaults(self) -> MoonSettings {
+        match self {
+            Self::Masser => MASSER_DEFAULTS,
+            Self::Secunda => SECUNDA_DEFAULTS,
+        }
+    }
 }
 
 /// Resolved look for one climate moon.
@@ -184,10 +202,8 @@ fn resolve_one(
 
 /// Reads moon settings from the loaded world with executable defaults.
 fn settings_for(world: &World, kind: MoonKind) -> MoonSettings {
-    let (prefix, defaults) = match kind {
-        MoonKind::Masser => ("Masser", MASSER_DEFAULTS),
-        MoonKind::Secunda => ("Secunda", SECUNDA_DEFAULTS),
-    };
+    let prefix = kind.name();
+    let defaults = kind.defaults();
     let float = |suffix: &str, fallback: f32| {
         let name = format!("f{prefix}{suffix}");
 
@@ -220,10 +236,7 @@ pub(crate) fn moon_phase(days_passed: u32, phase_days: u8) -> usize {
 /// Returns the phase texture path, or `None` for the new-moon phase.
 #[must_use]
 pub(crate) fn phase_texture(kind: MoonKind, phase: usize) -> Option<String> {
-    let moon = match kind {
-        MoonKind::Masser => "Masser",
-        MoonKind::Secunda => "Secunda",
-    };
+    let moon = kind.name();
     let suffix = match phase {
         0 => "full",
         1 => "three_wan",
