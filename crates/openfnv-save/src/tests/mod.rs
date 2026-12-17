@@ -327,7 +327,13 @@ fn serializes_reads_and_writes_of_one_save_without_torn_files() {
     });
 
     let loaded = read_save(&path).expect("final read");
+    let mut expected = exterior_document();
+    expected.header.save_number = loaded.header.save_number;
+
     assert!(loaded.header.save_number > 0);
+    assert_eq!(loaded.header, expected.header);
+    assert_eq!(loaded.state, expected.state);
+    assert_eq!(loaded.plugins, expected.plugins);
     assert!(backup_path(&path).is_file());
 }
 
@@ -342,8 +348,12 @@ fn exercise_concurrent_writer(path: &std::path::Path, index: u32, barrier: &std:
         write_document(path, &document).expect("write");
 
         let loaded = read_save(path).expect("read");
+        let mut expected = exterior_document();
+        expected.header.save_number = loaded.header.save_number;
 
-        assert_eq!(loaded.header, document.header);
+        assert_eq!(loaded.header, expected.header);
+        assert_eq!(loaded.state, expected.state);
+        assert_eq!(loaded.plugins, expected.plugins);
     }
 }
 
