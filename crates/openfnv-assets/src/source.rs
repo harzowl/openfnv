@@ -169,6 +169,9 @@ const TEXTURES: &str = "Fallout - Textures.bsa";
 /// The second archive that holds textures.
 const TEXTURES2: &str = "Fallout - Textures2.bsa";
 
+/// The archive that holds miscellaneous data files such as LOD settings.
+const MISC: &str = "Fallout - Misc.bsa";
+
 /// Suffix shared by the official add-on main archives.
 const ADDON_SUFFIX: &str = " - main.bsa";
 
@@ -185,6 +188,9 @@ pub struct AssetSource {
 
     /// Fallback for textures that the primary archive lacks.
     secondary_textures: Archive,
+
+    /// Miscellaneous data files kept outside model and texture prefixes.
+    misc: Archive,
 
     /// Add-on main archives searched after the base archives.
     addons: Vec<Archive>,
@@ -203,6 +209,9 @@ struct BaseArchives {
 
     /// Fallback for textures that the primary archive lacks.
     secondary_textures: Archive,
+
+    /// Miscellaneous data files such as LOD settings.
+    misc: Archive,
 }
 
 impl BaseArchives {
@@ -212,6 +221,7 @@ impl BaseArchives {
             meshes: open_archive(data_dir, MESHES)?,
             textures: open_archive(data_dir, TEXTURES)?,
             secondary_textures: open_archive(data_dir, TEXTURES2)?,
+            misc: open_archive(data_dir, MISC)?,
         })
     }
 }
@@ -255,6 +265,7 @@ impl AssetSource {
             meshes,
             textures,
             secondary_textures,
+            misc,
         } = base;
         let mut addons = Vec::new();
 
@@ -272,6 +283,7 @@ impl AssetSource {
             meshes,
             textures,
             secondary_textures,
+            misc,
             addons,
             cache: BoundedCache::default(),
             data_dir,
@@ -339,6 +351,7 @@ impl AssetSource {
             .read(path)
             .ok()
             .or_else(|| self.secondary_textures.read(path).ok())
+            .or_else(|| self.misc.read(path).ok())
             .or_else(|| self.read_addon(path))
     }
 
