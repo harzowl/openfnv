@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-clap.workspace = true
+inventory.workspace = true
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
 bevy = { version = "0.20.1", default-features = false, features = [
@@ -23,11 +23,13 @@ bevy = { version = "0.20.1", default-features = false, features = [
   "mouse",
   "wayland",
   "x11",
+  "system_clipboard",
 ] }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-models = { version = "0.1.0", path = "../openfnv-models" }
+openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }

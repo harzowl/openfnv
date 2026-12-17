@@ -58,6 +58,8 @@ The reference runner keeps ten nested `if` states and ten nested `while` states.
 
 Non-flow opcodes select a command from the game's fixed command table. The observed sections are console commands (206 opcodes from 256 through 461), script/gameplay functions (635 opcodes from 4096 through 4730) and the done marker at 65535 [S29].
 
+Command names and their short aliases are matched case-insensitively when source text is compiled, including console input compiled as a temporary script [S29].
+
 Each command entry owns metadata: canonical and short names, output kind, description, parameter descriptors, an execution callback, a compile callback and a condition callback, plus flags for requiring a reference owner and setting the runner's execution stop flag [S29]. Runtime argument decoding therefore needs the parameter descriptors, not a single global encoding. A command receives the decoded arguments, the current owner reference, container, script, locals and a mutable byte offset; it returns a result and advances the offset by exactly the bytes it consumed [S29].
 
 The compiler callback belongs to compiler support, not to the runtime interpreter. The condition callback belongs to condition evaluation, which shares the command surface but runs outside normal bytecode execution [S29].

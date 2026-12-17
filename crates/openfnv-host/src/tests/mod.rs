@@ -327,6 +327,8 @@ fn prepares_collision_off_thread() {
 }
 
 mod console;
+mod console_commands;
+mod console_features;
 mod menu;
 mod reticle;
 mod settings;

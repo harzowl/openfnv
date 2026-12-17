@@ -1,5 +1,6 @@
 //! The Bevy plugin that forwards input and frames to the session.
 
+use bevy::clipboard::ClipboardPlugin;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
@@ -22,11 +23,16 @@ pub struct OpenFnvSessionPlugin;
 
 impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<ClipboardPlugin>() {
+            app.add_plugins(ClipboardPlugin);
+        }
+
         app.add_message::<KeyboardInput>()
             .init_resource::<SessionHost>()
             .init_resource::<StartMenu>()
             .init_resource::<save_catalog::SaveCatalog>()
             .init_resource::<ConsoleState>()
+            .init_resource::<console::ConsoleMetrics>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<ButtonInput<MouseButton>>()
             .init_resource::<AccumulatedMouseMotion>()

@@ -3933,7 +3933,7 @@ name = "openfnv-host"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "clap",
+ "inventory",
  "openfnv-assets",
  "openfnv-config",
  "openfnv-core",
@@ -3942,6 +3942,7 @@ dependencies = [
  "openfnv-game",
  "openfnv-loader",
  "openfnv-models",
+ "openfnv-obscript",
  "openfnv-physics",
  "openfnv-render",
  "openfnv-save",
