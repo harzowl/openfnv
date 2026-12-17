@@ -71,7 +71,9 @@ pub enum Property {
         stencil: Stencil,
     },
 
-    /// Depth state.
+    /// Depth-test and depth-write state.
+    ///
+    /// Decoded from `NiZBufferProperty`.
     ZBuffer {
         /// Parsed `NiZBufferProperty`.
         zbuffer: ZBuffer,

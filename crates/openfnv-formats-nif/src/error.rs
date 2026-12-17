@@ -80,14 +80,18 @@ pub enum NifError {
     /// A block reference is outside the block table.
     #[error("block reference {index} is outside the block table")]
     InvalidReference {
-        /// The stored block index.
+        /// Block index copied from the failing reference.
+        ///
+        /// The value is out of range for the block table stored in the file.
         index: u32,
     },
 
     /// A string index is outside the string table.
     #[error("string index {index} is outside the string table")]
     InvalidString {
-        /// The stored string index.
+        /// String-table index copied from the failing name reference.
+        ///
+        /// The value is out of range for the string table stored in the file.
         index: u32,
     },
 

@@ -29,7 +29,9 @@ pub(crate) struct MenuViews<'w, 's> {
     /// Clickable rows.
     buttons: Query<'w, 's, (&'static MenuButton, &'static mut BackgroundColor)>,
 
-    /// Status line text.
+    /// Status line text showing the active hint or error message.
+    ///
+    /// Updated from the current page and selection each frame.
     status: Query<'w, 's, &'static mut Text, With<MenuStatusText>>,
 
     /// Save and load list containers.
@@ -90,6 +92,9 @@ pub(crate) fn update(
 }
 
 /// Builds the rows for one save list kind.
+///
+/// Save pages get the new-save row before entries; load pages list only the
+/// stored entries.
 fn spawn_save_rows(parent: &mut ChildSpawnerCommands<'_>, kind: SaveListKind, menu: &StartMenu) {
     match kind {
         SaveListKind::Save => spawn_save_page_rows(parent, menu),

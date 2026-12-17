@@ -59,7 +59,10 @@ pub struct Script {
 /// Header fields stored in the `SCHR` subrecord.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ScriptHeader {
-    /// Stored variable count field.
+    /// Variable count word stored in `SCHR`.
+    ///
+    /// It records how many local variable templates the compiler emitted; the
+    /// decoder reads it before the `SLSD` entries.
     pub variable_count: u32,
 
     /// Number of referenced-object entries the record should contain.

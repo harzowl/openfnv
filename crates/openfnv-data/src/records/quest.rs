@@ -22,10 +22,16 @@ pub struct Quest {
     /// Quest script form from `SCRI`.
     pub script: Option<FormId>,
 
-    /// Raw `DATA` flags byte.
+    /// Raw `DATA` flags byte from `QUST`.
+    ///
+    /// Bit 0 marks the quest enabled at new-game start; other bits are kept so
+    /// the original byte can be preserved.
     pub flags: u8,
 
-    /// Raw `DATA` priority byte.
+    /// Raw `DATA` priority byte from `QUST`.
+    ///
+    /// The scheduler keeps the value with the quest record but does not use it
+    /// to order script execution.
     pub priority: u8,
 
     /// Script processing delay in seconds from `DATA`; zero means the default.

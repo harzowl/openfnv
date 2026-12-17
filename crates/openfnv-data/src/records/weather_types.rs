@@ -5,44 +5,69 @@ use openfnv_core::{ByteRgba, FormId, GameTime, Rgb};
 /// One of the six weather time-of-day slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeatherSlot {
-    /// Sunrise.
+    /// Sunrise transition slot.
+    ///
+    /// Sampled while the sky blends from night to full daytime colours.
     Sunrise,
 
-    /// Day.
+    /// Full daytime slot.
+    ///
+    /// Sampled between the sunrise and sunset blends when no transition is in
+    /// progress.
     Day,
 
-    /// Sunset.
+    /// Sunset transition slot.
+    ///
+    /// Sampled while the sky blends from daytime to night colours.
     Sunset,
 
-    /// Night.
+    /// Night slot.
+    ///
+    /// Sampled after sunset fade-out and before sunrise fade-in.
     Night,
 
-    /// High noon.
+    /// Midday slot.
+    ///
+    /// Sampled around solar noon between the sunrise and sunset transitions.
     HighNoon,
 
-    /// Midnight.
+    /// Midnight slot.
+    ///
+    /// Sampled in the middle of the night between sunset and sunrise.
     Midnight,
 }
 
 /// Six time-of-day colours with named slots.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeatherColors {
-    /// Sunrise colour.
+    /// Sunrise colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::Sunrise`] during the sunrise transition.
     pub sunrise: ByteRgba,
 
-    /// Day colour.
+    /// Day colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::Day`] during full daylight.
     pub day: ByteRgba,
 
-    /// Sunset colour.
+    /// Sunset colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::Sunset`] during the sunset transition.
     pub sunset: ByteRgba,
 
-    /// Night colour.
+    /// Night colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::Night`] during the night window.
     pub night: ByteRgba,
 
-    /// High-noon colour.
+    /// High-noon colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::HighNoon`] around solar noon.
     pub high_noon: ByteRgba,
 
-    /// Midnight colour.
+    /// Midnight colour decoded for this group.
+    ///
+    /// Selected by [`WeatherSlot::Midnight`] during the middle of the night.
     pub midnight: ByteRgba,
 }
 
@@ -105,7 +130,10 @@ pub struct CloudLayerSpeeds {
     pub fourth_layer: u8,
 }
 
-/// Four cloud-layer colour groups.
+/// Colours for each of the four cloud layers.
+///
+/// Each layer carries the six time-of-day colours decoded from its `NAM0`
+/// cloud colour group.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CloudLayerColors {
     /// First cloud layer colours.
@@ -203,7 +231,10 @@ impl WeatherData {
         self.raw[3]
     }
 
-    /// Sun glare byte.
+    /// Raw sun-glare byte from `DNAM`.
+    ///
+    /// The byte is scaled between the configured glare limits when the sky
+    /// look resolves the sun disc.
     #[must_use]
     pub const fn sun_glare(self) -> u8 {
         self.raw[4]

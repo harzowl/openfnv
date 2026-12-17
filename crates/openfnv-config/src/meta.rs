@@ -102,7 +102,10 @@ pub struct UiRange {
     /// Largest value.
     pub max: f32,
 
-    /// Step between values.
+    /// Increment between allowed slider values.
+    ///
+    /// The generated UI rounds values to multiples of this positive step within
+    /// the configured range.
     pub step: f32,
 }
 

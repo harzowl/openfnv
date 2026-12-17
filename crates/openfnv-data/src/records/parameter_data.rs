@@ -52,45 +52,75 @@ pub struct ImageSpaceFirst {
 /// Three named image-space parameters.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ImageSpaceTriple {
-    /// First value of the group.
+    /// Little-endian float at byte 60 of the parameter block.
+    ///
+    /// Position zero in the second three-value group; weather modifiers combine
+    /// it entry by entry.
     pub first: f32,
 
-    /// Second value of the group.
+    /// Little-endian float at byte 64 of the parameter block.
+    ///
+    /// Position one in the second three-value group; weather modifiers combine
+    /// it entry by entry.
     pub second: f32,
 
-    /// Third value of the group.
+    /// Little-endian float at byte 68 of the parameter block.
+    ///
+    /// Position two in the second three-value group; weather modifiers combine
+    /// it entry by entry.
     pub third: f32,
 }
 
 /// Four named image-space parameters.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ImageSpaceQuad {
-    /// First value of the group.
+    /// Little-endian float at byte 84 of the parameter block.
+    ///
+    /// Position zero in the four-value group; weather modifiers combine it
+    /// entry by entry.
     pub first: f32,
 
-    /// Second value of the group.
+    /// Little-endian float at byte 88 of the parameter block.
+    ///
+    /// Position one in the four-value group; weather modifiers combine it
+    /// entry by entry.
     pub second: f32,
 
-    /// Third value of the group.
+    /// Little-endian float at byte 92 of the parameter block.
+    ///
+    /// Position two in the four-value group; weather modifiers combine it
+    /// entry by entry.
     pub third: f32,
 
-    /// Fourth value of the group.
+    /// Little-endian float at byte 96 of the parameter block.
+    ///
+    /// Position three in the four-value group; weather modifiers combine it
+    /// entry by entry.
     pub fourth: f32,
 }
 
 /// Colour and cinematic parameters.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ImageSpaceGrade {
-    /// Saturation multiplier.
+    /// Saturation multiplier applied after HDR combining.
+    ///
+    /// Decoded at byte 100; one leaves saturation unchanged.
     pub saturation: f32,
 
-    /// Contrast pivot.
+    /// Luminance pivot for the contrast curve.
+    ///
+    /// Decoded at byte 104; used as the center point when applying the contrast
+    /// multiplier.
     pub contrast_pivot: f32,
 
-    /// Contrast multiplier.
+    /// Contrast multiplier applied around `contrast_pivot`.
+    ///
+    /// Decoded at byte 108; one leaves contrast unchanged.
     pub contrast: f32,
 
-    /// Brightness multiplier.
+    /// Brightness multiplier applied after contrast.
+    ///
+    /// Decoded at byte 112; one leaves brightness unchanged.
     pub brightness: f32,
 
     /// Tint red channel.

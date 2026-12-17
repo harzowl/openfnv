@@ -23,7 +23,10 @@ const LITTLE_ENDIAN: u8 = 1;
 /// The block-type skip flag.
 const SKIP_FLAG: u16 = 0x8000;
 
-/// The mask for the block-type index.
+/// Mask that strips the skip bit from a block-type table index.
+///
+/// `Nif::block_type` applies this mask before indexing the type table so the
+/// high `SKIP_FLAG` bit never changes the lookup.
 const TYPE_MASK: u16 = 0x7fff;
 
 /// One indexed NIF block with its type and body range.

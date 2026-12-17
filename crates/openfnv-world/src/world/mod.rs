@@ -93,6 +93,8 @@ impl World {
         Self::default()
     }
 
+    /// Adds one form to the world index.
+    ///
     /// Fails when the ID is already indexed. Flags are kept raw.
     pub fn add_form(&mut self, id: FormId, kind: RecordKind, flags: u32) -> Result<FormHandle> {
         if self.by_form_id.contains_key(&id) {

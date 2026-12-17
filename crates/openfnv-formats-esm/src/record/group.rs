@@ -66,7 +66,9 @@ impl GroupKind {
 pub enum GroupLabel {
     /// A four-character record signature, used by top-level groups.
     Signature {
-        /// The record type the group holds.
+        /// Record type carried by a top-level group.
+        ///
+        /// The signature also selects how the group's children are parsed.
         signature: Signature,
     },
 

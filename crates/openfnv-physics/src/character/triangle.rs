@@ -60,6 +60,9 @@ fn closest_point_on_triangle(point: Vector, a: Vector, b: Vector, c: Vector) -> 
 }
 
 /// Returns the closest points on two line segments.
+///
+/// The inputs are the endpoints `p1..q1` and `p2..q2`; parallel and degenerate
+/// segments fall back to an endpoint on the other segment.
 fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> (Vector, Vector) {
     let d1 = q1 - p1;
     let d2 = q2 - p2;

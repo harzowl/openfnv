@@ -16,10 +16,14 @@ pub struct SkyShader {
     /// Raw shader-type code; sky properties use the sky shader type.
     pub shader_type: u32,
 
-    /// First shader flag word.
+    /// First shader flag word from `SkyShaderProperty`.
+    ///
+    /// The bit meanings are format-specific and are not decoded here.
     pub shader_flags: u32,
 
-    /// Second shader flag word.
+    /// Second shader flag word from `SkyShaderProperty`.
+    ///
+    /// Carries the additional shader feature bits alongside `shader_flags`.
     pub second_shader_flags: u32,
 
     /// Environment-map scale inherited from `BSShaderProperty`.

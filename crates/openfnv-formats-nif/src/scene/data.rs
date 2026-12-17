@@ -286,7 +286,10 @@ fn apply_legacy_textures(material: &mut Material, legacy: TexturingProperty) {
     }
 }
 
-/// Applies one state property.
+/// Stores one parsed render-state property in the material.
+///
+/// Each NIF property type maps to its dedicated optional field on `Material`;
+/// later properties overwrite earlier ones of the same category.
 fn apply_property(material: &mut Material, property: Property) {
     match property {
         Property::Alpha { alpha } => material.alpha = Some(alpha),

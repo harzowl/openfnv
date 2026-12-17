@@ -100,7 +100,9 @@ pub(crate) struct StandardSimulation {
     /// Emitter-to-system transform for spawn positions and velocities.
     volume_transform: PrecipitationTransform,
 
-    /// Box width, height and depth.
+    /// Box width, height and depth copied from a box emitter volume.
+    ///
+    /// Used only when `box_emitter` is true; other volumes leave it zeroed.
     box_size: Extents,
 
     /// Whether the emitter volume is a box.

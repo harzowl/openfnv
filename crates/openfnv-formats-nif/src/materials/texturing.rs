@@ -44,13 +44,20 @@ pub struct NoLightingProperty {
     /// Shared shader property flags.
     pub property_flags: u16,
 
-    /// Raw shader-type code.
+    /// Raw shader-type code from `BSShaderNoLightingProperty`.
+    ///
+    /// Only known codes are mapped to renderer shader models; unknown values
+    /// stay available for diagnostics.
     pub shader_type: u32,
 
-    /// First shader flag word.
+    /// First shader flag word from `BSShaderNoLightingProperty`.
+    ///
+    /// The bit meanings are format-specific and are not decoded here.
     pub shader_flags: u32,
 
-    /// Second shader flag word.
+    /// Second shader flag word from `BSShaderNoLightingProperty`.
+    ///
+    /// Carries the additional shader feature bits alongside `shader_flags`.
     pub second_shader_flags: u32,
 
     /// Environment-map scale inherited from the shader property.
@@ -79,7 +86,9 @@ pub struct TexturingProperty {
     /// Normal/gloss map path.
     pub normal: Option<String>,
 
-    /// Glow map path.
+    /// Glow map path from the fifth legacy map slot.
+    ///
+    /// `None` when the slot is absent or the property does not include it.
     pub glow: Option<String>,
 
     /// Height or bump map path.
@@ -204,7 +213,10 @@ impl Nif {
         })
     }
 
-    /// Reads one optional map entry.
+    /// Reads one optional map entry from the current slot.
+    ///
+    /// A zero presence byte consumes no further fields and returns `None`; a
+    /// set byte reads the full texture description.
     fn read_texture_map(&self, cursor: &mut Cursor<'_>) -> Result<Option<u32>> {
         if cursor.u8()? == 0 {
             Ok(None)
@@ -213,7 +225,10 @@ impl Nif {
         }
     }
 
-    /// Reads a map with its optional texture transform.
+    /// Reads a map reference plus its optional texture transform.
+    ///
+    /// The source reference and flags are always present; a nonzero transform
+    /// flag consumes the fixed 32-byte transform block.
     fn read_texture_description(&self, cursor: &mut Cursor<'_>) -> Result<Option<u32>> {
         let source = optional_ref(cursor, self)?;
         let _flags = cursor.u16()?;

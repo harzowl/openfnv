@@ -114,7 +114,10 @@ pub enum InGameControlKind {
         /// Largest value.
         max: f32,
 
-        /// Step between values.
+        /// Increment between allowed slider values.
+        ///
+        /// The in-game slider rounds values to multiples of this positive step
+        /// within `min..=max`.
         step: f32,
 
         /// How the current value is formatted.

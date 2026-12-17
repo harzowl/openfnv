@@ -117,7 +117,10 @@ pub(crate) enum DefaultValue {
     #[default]
     None,
 
-    /// `Default::default()`.
+    /// Uses the field type's `Default` implementation.
+    ///
+    /// The generated loader falls back to `Default::default()` when the key is
+    /// absent and no explicit default expression is configured.
     Default,
 
     /// `#[config(default = ...)]`; the expression builds the fallback.

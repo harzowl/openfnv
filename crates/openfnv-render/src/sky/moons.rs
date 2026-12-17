@@ -91,6 +91,8 @@ pub(crate) struct MoonLook {
     pub rotation_z: f32,
 
     /// Current phase index in `0..8`.
+    ///
+    /// Selects the phase texture and orbital angle for the displayed moon.
     pub phase: usize,
 }
 

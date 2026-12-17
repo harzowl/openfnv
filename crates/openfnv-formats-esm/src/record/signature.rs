@@ -54,7 +54,10 @@ impl fmt::Display for Signature {
     }
 }
 
-/// Raw record flags.
+/// Raw 32-bit record flags word from a record header.
+///
+/// Unknown bits are retained so re-encoding a header does not silently drop
+/// flags this reader does not interpret.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RecordFlags {
     /// The stored 32-bit value, including bits this reader does not interpret.

@@ -100,13 +100,17 @@ impl PrecipitationTransform {
         rotated.offset_by(self.translation)
     }
 
-    /// Applies only the rotation to a direction vector.
+    /// Rotates a direction without scaling or translating it.
+    ///
+    /// Used for model-space axes and ray directions, which carry no position.
     #[must_use]
     pub fn apply_direction(&self, direction: Direction) -> Direction {
         self.rotation.apply_direction(direction)
     }
 
-    /// Applies only the rotation to a velocity vector.
+    /// Rotates a velocity vector without scaling or translating it.
+    ///
+    /// Used when moving emitter velocity into system space.
     #[must_use]
     pub fn apply_velocity(&self, velocity: Velocity) -> Velocity {
         let direction = self

@@ -33,19 +33,29 @@ const EXTENSION_PENULTIMATE_SHIFT: u32 = 7;
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 #[repr(u8)]
 enum Extension {
-    /// `.nif` files.
+    /// `.nif` model extension, hashed with index 1.
+    ///
+    /// Folded into the prefix bytes when hashing model paths.
     Nif = 1,
 
-    /// `.kf` files.
+    /// `.kf` animation extension, hashed with index 2.
+    ///
+    /// Folded into the prefix bytes when hashing animation paths.
     Kf = 2,
 
-    /// `.dds` files.
+    /// `.dds` texture extension, hashed with index 3.
+    ///
+    /// Folded into the prefix bytes when hashing texture paths.
     Dds = 3,
 
-    /// `.wav` files.
+    /// `.wav` audio extension, hashed with index 4.
+    ///
+    /// Folded into the prefix bytes when hashing sound paths.
     Wav = 4,
 
-    /// `.adp` files.
+    /// `.adp` audio extension, hashed with index 5.
+    ///
+    /// Folded into the prefix bytes when hashing compressed audio paths.
     Adp = 5,
 }
 

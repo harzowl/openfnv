@@ -16,7 +16,10 @@ pub struct Handle<T> {
     /// Arena that created the handle; a handle from another arena always misses.
     arena: u64,
 
-    /// Index into the arena's slot vector. Slots are never reused.
+    /// Index into the arena's slot vector.
+    ///
+    /// Slots are never reused, so the index stays valid for the lifetime of the
+    /// arena.
     slot: usize,
 
     /// Generation compared on lookup to reject handles from removed values.
@@ -60,9 +63,14 @@ impl<T> fmt::Debug for Handle<T> {
     }
 }
 
-/// One arena slot. A removed value leaves a tombstone and bumps the generation.
+/// One arena slot that stores a value or its tombstone.
+///
+/// Removing a value leaves a tombstone and bumps the generation.
 struct Slot<T> {
-    /// Generation of the current value.
+    /// Version that rejects handles from earlier values in this slot.
+    ///
+    /// Removal or replacement bumps the generation so a stale handle cannot
+    /// read the new occupant of the same slot.
     generation: u32,
 
     /// The value, or `None` after removal.
@@ -102,7 +110,9 @@ impl<T> Arena<T> {
         }
     }
 
-    /// Appends the value at the end of insertion order. The slot is never reused.
+    /// Appends the value at the end of insertion order.
+    ///
+    /// The slot is never reused; removing it later leaves a tombstone.
     pub fn insert(&mut self, value: T) -> Handle<T> {
         let handle = Handle {
             arena: self.id,
