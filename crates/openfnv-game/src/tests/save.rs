@@ -22,7 +22,10 @@ fn streaming_session() -> (Session, tempfile::TempDir) {
     (session, directory)
 }
 
-fn save_document(place: openfnv_save::Place, transform: Transform) -> openfnv_save::SaveDocument {
+pub(super) fn save_document(
+    place: openfnv_save::Place,
+    transform: Transform,
+) -> openfnv_save::SaveDocument {
     openfnv_save::SaveDocument {
         header: openfnv_save::Header::new(1, "Tester", "Test", 0),
         plugins: vec!["FalloutNV.esm".to_string()],
