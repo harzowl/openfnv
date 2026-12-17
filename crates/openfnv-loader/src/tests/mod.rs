@@ -129,10 +129,12 @@ fn loads_the_base_plugin() {
     assert_eq!(stats.skipped_landscapes, 1);
 
     let spawn = world.entry_spawn(cell).expect("entry spawn");
-    assert!((spawn.transform.position.x + 73_338.766).abs() < 0.1);
-    assert!((spawn.transform.position.y - 1329.062).abs() < 0.1);
-    assert!((spawn.transform.position.z - 8742.699).abs() < 0.1);
-    assert_eq!(spawn.transform.rotation, openfnv_data::Rotation::default());
+    assert!((spawn.transform.position.x + 73_162.93).abs() < 0.1);
+    assert!((spawn.transform.position.y - 1312.4348).abs() < 0.1);
+    assert!((spawn.transform.position.z - 8688.841).abs() < 0.1);
+    assert!((spawn.transform.rotation.yaw - 1.270_798_4).abs() < 1e-4);
+    assert_eq!(spawn.transform.rotation.pitch, 0.0);
+    assert_eq!(spawn.transform.rotation.roll, 0.0);
     assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
     assert_eq!(world.game_setting_float("fSunYExtreme"), Some(-100.0));
     assert_eq!(world.game_setting_float("fSunZExtreme"), Some(-100.0));
