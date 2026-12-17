@@ -59,7 +59,7 @@ Supported command handlers are:
 - `GetPos <x|y|z>` prints the player's reference feet position in game units.
 - `GetAngle <x|y|z>` prints the player's reference angles in degrees.
 
-Unknown commands print `Script command "<name>" not found.`. Commands present in the retail table without a handler print `Command "<name>" is not implemented.`. The complete command index and documentation links for remaining handlers live in #405. The console and menu never own input at the same time; Escape closes the console before it can open the pause menu.
+Unknown commands print `Script command "<name>" not found.`. Commands present in the retail table without a handler print `Command "<name>" is not implemented.`. The complete command index, documentation links and prerequisite issue links live in the embedded command table and #405. A guarded check requires every table row to be classified as implemented, parser, unused or blocked, every implemented entry to have a console or script registration, and every registered handler or script command to name an implemented table entry. The console and menu never own input at the same time; Escape closes the console before it can open the pause menu.
 
 ## Reticle
 
