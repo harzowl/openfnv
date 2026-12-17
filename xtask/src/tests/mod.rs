@@ -134,3 +134,53 @@ fn const_rules_reject_variant_like_constant_groups() {
             .any(|message| message.contains("use an enum"))
     );
 }
+
+fn scalability_messages(source: &str) -> Vec<String> {
+    let file: syn::File = syn::parse_str(source).expect("parse");
+
+    scalability::failures(&file, false)
+        .into_iter()
+        .map(|violation| violation.message)
+        .collect()
+}
+
+#[test]
+fn scalability_rules_reject_unbounded_channels_raw_threads_and_fs_write() {
+    let messages = scalability_messages(
+        "fn bad() { let _ = std::sync::mpsc::channel::<u8>(); std::thread::spawn(|| {}); std::fs::write(\"a\", b\"b\"); }",
+    );
+
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("unbounded channel"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("raw thread::spawn"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("direct fs::write"))
+    );
+}
+
+#[test]
+fn scalability_rules_require_named_worker_threads() {
+    let unnamed =
+        scalability_messages("fn bad() { let _ = std::thread::Builder::new().spawn(|| {}); }");
+
+    assert!(
+        unnamed
+            .iter()
+            .any(|message| message.contains("Builder::new().name"))
+    );
+
+    let good = scalability_messages(
+        "fn good() { let _ = std::thread::Builder::new().name(\"worker\".to_string()).spawn(|| {}); let _ = std::sync::mpsc::sync_channel::<u8>(1); }",
+    );
+
+    assert!(good.is_empty(), "{good:?}");
+}

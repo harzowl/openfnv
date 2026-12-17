@@ -17,6 +17,7 @@ mod api;
 mod config_doc;
 mod consts;
 mod docs;
+mod scalability;
 mod shadows;
 mod spacing;
 
@@ -190,6 +191,14 @@ impl Check {
         self.duplicates(path, &text);
 
         for violation in api::failures(&parsed, is_test_support(path)) {
+            self.fail(path, violation.line, violation.message);
+        }
+
+        let scalability_test_support = is_test_support(path)
+            || path.starts_with("crates/openfnv-test-support")
+            || path.starts_with("xtask");
+
+        for violation in scalability::failures(&parsed, scalability_test_support) {
             self.fail(path, violation.line, violation.message);
         }
 
