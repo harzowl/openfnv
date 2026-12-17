@@ -6,16 +6,17 @@
 
 `OpenFnvSessionPlugin` initialises `SessionHost`, `StartMenu`, `ConsoleState`, keyboard and mouse input, mouse motion and scroll, then chains the update systems:
 
-1. `menu::interact::interact` handles Escape, menu navigation, clicks and the chosen action.
-2. `console::interact` handles the console toggle, editing keys, clipboard shortcuts, mouse selection, resizing and scrolling.
-3. `menu::settings::interact` handles the generated linked settings controls.
-4. `session_settings::apply` pushes changed schema-linked runtime settings into the session.
-5. `step_session` samples gameplay input and advances `Session::step`; while a menu or console is open it clears input and leaves the session paused.
-6. `session_settings::store_clock` writes the clock back into `debug.game_hour` without flagging a change.
-7. `refresh_collision` requests a static-world rebuild for the current cell and radius.
-8. `apply_collision` swaps in the prepared physics world when it matches the session cell.
+1. `debug::toggle` handles the F3 diagnostic overlay and F4 debug panel toggles.
+2. `menu::interact::interact` handles Escape, menu navigation, clicks and the chosen action.
+3. `console::interact` handles the console toggle, editing keys, clipboard shortcuts, mouse selection, resizing and scrolling.
+4. `debug::panel::interact_tabs`, `debug::panel::scroll`, `menu::settings::interact` and `debug::panel::cycle::interact_weather_cycle` handle the F4 panel tabs, scrolling, weather cycle and the shared linked settings controls.
+5. `session_settings::apply` pushes changed schema-linked runtime settings into the session.
+6. `step_session` samples gameplay input and advances `Session::step`; while a menu or console is open it clears input and leaves the session paused, and while the F4 panel is open it disables mouse look.
+7. `session_settings::store_clock` writes the clock back into `debug.game_hour` without flagging a change.
+8. `refresh_collision` requests a static-world rebuild for the current cell and radius.
+9. `apply_collision` swaps in the prepared physics world when it matches the session cell.
 
-The visual chain then updates the StartMenu, generated settings controls, console overlay and reticle before `update_cursor` releases or locks the pointer. Startup spawns the hidden menu and console overlays, loads the retail reticle textures and starts the collision worker.
+The visual chain then updates the StartMenu, F4 panel visibility and tabs, generated settings controls and hover state, console overlay, F3 diagnostic readout and reticle before `update_cursor` releases or locks the pointer. Startup spawns the hidden menu, console, F3 readout and F4 debug panel, loads the retail reticle textures and starts the collision worker.
 
 ## Session host
 
@@ -29,11 +30,15 @@ Host menus and overlays keep data-driven state in `openfnv-ui`: `PagedList` boun
 
 ## Controls
 
-WASD moves, the mouse looks, Space jumps, E uses the reference under the reticle, and Shift is a temporary debug sprint that also boosts flight while flying. Escape opens or backs out of the pause menu, and `~` toggles the developer console. The console and menu own input while open: both clear gameplay input, pause the session and release the cursor with `CursorGrabMode::None`. Gameplay hides and locks the cursor again.
+WASD moves, the mouse looks, Space jumps, E uses the reference under the reticle, and Shift is a temporary debug sprint that also boosts flight while flying. Escape opens or backs out of the pause menu, and `~` toggles the developer console. F3 toggles the top-left diagnostic readout of once-per-second FPS, place and weather labels, pose, clock, flight, move speed and sprint state without taking cursor or gameplay input.
+
+F4 toggles a centred debug panel with Debug, Display and Graphics tabs. The Debug page exposes move speed, game hour, flight, the HDR override toggle and HDR sliders plus a Cycle Weather button; Display changes vsync live, and Graphics changes anti-aliasing live. Opening F4 releases the cursor and pauses mouse look while movement keys still map; closing it locks the cursor again. The console and pause menu own input while open: both clear gameplay input, pause the session and release the cursor with `CursorGrabMode::None`. Gameplay hides and locks the cursor again.
 
 The pause menu has Continue, Save, Load, Settings, Help and Quit pages. Save lists the new-save row (`[NEW SAVE]`) followed by existing saves; Load lists saves newest first. Settings lists the generated pages linked from the settings schema (`Display` and `Graphics`) and each page is built from the schema fields. Help lists the current keyboard controls, and Quit exits through Bevy's `AppExit`. The menu root is shown only while the menu is open; hidden pages ignore pointer input, and hovered enabled buttons, rows, settings controls and slider tracks receive a hover highlight.
 
-Linked controls store the schema section and field keys and read or write the loaded `RenderSettings` resource through generated accessors. Toggle rows place the label on the left and a rounded switch on the right, and the accented knob moves right when on and left when off. When a conflicting setting is enabled, the disabled toggle row lowers the opacity of its label, track and knob and ignores clicks. The debug settings remain config-only: they are applied to the session through `session_settings::apply` but are not a menu page. See the generated [configuration reference](../configuration.md).
+Linked controls store the schema section and field keys and read or write the loaded `RenderSettings` resource through generated accessors. Both the pause menu Settings pages and the F4 debug panel use these controls. Toggle rows place the label on the left and a rounded switch on the right, and the accented knob moves right when on and left when off. When a conflicting setting is enabled, the disabled toggle row lowers the opacity of its label, track and knob and ignores clicks.
+
+The debug settings stay out of the pause menu. `session_settings::apply` pushes the move speed, game hour and flight fields into the session, and the renderer reads the HDR override fields for the image-space pass. See the generated [configuration reference](../configuration.md).
 
 The Save page writes an OpenFNV `.ofsave` save into the normal data-directory save folder with a scrubbed file name; an existing row overwrites its file. Load restores the saved place, feet pose, clock globals and play time and closes the menu. Failures stay on the menu status line and are logged without stopping execution. The same format and save directory back the console's `save` and `load` commands. OpenFNV does not read or write retail `.fos` saves.
 

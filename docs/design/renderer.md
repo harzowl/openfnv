@@ -103,6 +103,8 @@ The adapted average persists across cells and exterior grid transitions, so cros
 
 The two modes conflict: enabling one disables the other, and HDR mode is on by default with standalone bloom off. With both off, only the cinematic grade remains.
 
+The F4 debug panel's `debug.hdr_override` toggle and sliders override the resolved target luminance, luminance clamp, eye-adaptation speed, bright-pass clamp and scale, blur radius and exposure bounds while active. With the override off, the image-space uniform comes only from the resolved look and weather data.
+
 The sky dome loads the retail `Meshes\Sky\Atmosphere.nif` and `Meshes\Sky\Clouds.nif` models instead of drawing an analytic gradient. A camera-relative root carries both, scaled so the atmosphere's 503-unit radius becomes the 100,000-unit sky radius. The retail dome is a shallow cap, so the scale keeps its surface beyond the loaded cells at every elevation and lets opaque terrain depth-test in front of it.
 
 The atmosphere's `SkyShaderProperty` has kind 2. Its vertex colours are three blend masks and a vertical fade: red selects the weather horizon colour, green the sky-lower colour and blue the sky-upper colour, and alpha fades the dome out below the horizon. The renderer bakes the blended palette scaled by the image-space sky brightness into the mesh colour attribute, decodes it for the linear target and draws it unlit, double-sided and alpha-blended with white material base colour.
