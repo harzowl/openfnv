@@ -6,6 +6,7 @@
 //! applies prepared assets and spawns entities under its per-frame budget.
 
 use std::collections::{HashMap, VecDeque};
+use std::hash::Hash;
 use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -15,12 +16,14 @@ use openfnv_core::{ByteRgba, CancelToken, JobOutcome, KeyedService, WindowError,
 use openfnv_models::{ChunkCacheMetrics, ModelCache};
 use openfnv_world::World;
 
+use crate::GameAssets;
+use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_scene};
 use crate::scene::chunk::{ChunkKey, SceneChunk, build_chunk, window_chunk_sources};
 
 /// Maximum prepared chunks retained by one scene worker.
-const MAX_CACHED_CHUNKS: usize = 512;
+pub(crate) const MAX_CACHED_CHUNKS: usize = 512;
 
 /// One mesh prepared for the main thread.
 #[derive(Clone)]
@@ -56,11 +59,67 @@ pub(crate) struct SceneWindow {
     pub chunks: Vec<Arc<PreparedChunk>>,
 }
 
+/// Shared world, archive and model handles passed to session workers.
+pub(crate) struct SessionHandles {
+    /// Shared runtime world.
+    pub(crate) world: Arc<RwLock<World>>,
+
+    /// Shared retail archives.
+    pub(crate) assets: Arc<AssetSource>,
+
+    /// Shared parsed-model cache.
+    pub(crate) models: Arc<ModelCache>,
+}
+
+/// Background service started with the shared world, archive and model handles.
+pub(crate) trait SessionWorker: Resource + Sized {
+    /// Short service label used in startup logs.
+    const LABEL: &'static str;
+
+    /// Starts the worker with shared handles.
+    fn start(handles: SessionHandles) -> std::io::Result<Self>;
+}
+
+/// Starts one session worker resource when the session and assets exist.
+pub(crate) fn start_session_worker<S: SessionWorker>(
+    mut commands: Commands,
+    host: Option<Res<SessionHost>>,
+    assets: Option<Res<GameAssets>>,
+) {
+    let (Some(host), Some(assets)) = (host, assets) else {
+        return;
+    };
+    let Some(session) = host.session.as_ref() else {
+        return;
+    };
+    let handles = SessionHandles {
+        world: session.world_handle(),
+        assets: assets.source_handle(),
+        models: assets.model_cache_handle(),
+    };
+
+    match S::start(handles) {
+        Ok(service) => {
+            commands.insert_resource(service);
+            tracing::info!(service = S::LABEL, "worker started");
+        }
+        Err(error) => tracing::error!(%error, service = S::LABEL, "worker failed to start"),
+    }
+}
+
 /// Owns the scene worker and the latest window request state.
 #[derive(Resource)]
 pub(crate) struct SceneService {
     /// Shared keyed job state running the scene worker.
     service: KeyedService<SceneWindow, WindowError>,
+}
+
+impl SessionWorker for SceneService {
+    const LABEL: &'static str = "scene";
+
+    fn start(handles: SessionHandles) -> std::io::Result<Self> {
+        Self::new(handles.world, handles.assets, handles.models)
+    }
 }
 
 impl SceneService {
@@ -70,7 +129,7 @@ impl SceneService {
         assets: Arc<AssetSource>,
         models: Arc<ModelCache>,
     ) -> std::io::Result<Self> {
-        let mut cache = ChunkCache::default();
+        let mut cache = ChunkCache::<ChunkKey, PreparedChunk>::default();
         let service = KeyedService::new(
             "openfnv-scene",
             move |key: &WindowKey, cancel: &CancelToken| {
@@ -99,13 +158,12 @@ impl DerefMut for SceneService {
 }
 
 /// Cached prepared chunks with their least-recently-used ordering.
-#[derive(Default)]
-struct ChunkCache {
+pub(crate) struct ChunkCache<K, T> {
     /// Chunk key to prepared content.
-    entries: HashMap<ChunkKey, Arc<PreparedChunk>>,
+    entries: HashMap<K, Arc<T>>,
 
     /// Usage order used to evict the oldest chunk first.
-    order: VecDeque<ChunkKey>,
+    order: VecDeque<K>,
 
     /// Chunk lookups served from the cache.
     hits: u64,
@@ -117,9 +175,21 @@ struct ChunkCache {
     evictions: u64,
 }
 
-impl ChunkCache {
+impl<K, T> Default for ChunkCache<K, T> {
+    fn default() -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            hits: 0,
+            misses: 0,
+            evictions: 0,
+        }
+    }
+}
+
+impl<K: Copy + Eq + Hash, T> ChunkCache<K, T> {
     /// Returns a cached chunk and marks it most recently used.
-    fn get(&mut self, key: ChunkKey) -> Option<Arc<PreparedChunk>> {
+    pub(crate) fn get(&mut self, key: K) -> Option<Arc<T>> {
         let value = self.entries.get(&key).cloned()?;
         self.hits = self.hits.saturating_add(1);
         self.order.retain(|entry| *entry != key);
@@ -129,7 +199,7 @@ impl ChunkCache {
     }
 
     /// Stores a prepared chunk and evicts the oldest entries past the bound.
-    fn insert(&mut self, key: ChunkKey, chunk: Arc<PreparedChunk>) {
+    pub(crate) fn insert(&mut self, key: K, chunk: Arc<T>) {
         self.misses = self.misses.saturating_add(1);
         self.entries.insert(key, chunk);
         self.order.retain(|entry| *entry != key);
@@ -145,7 +215,7 @@ impl ChunkCache {
     }
 
     /// Returns the prepared-chunk cache bounds, residency and hit counters.
-    fn metrics(&self) -> ChunkCacheMetrics {
+    pub(crate) fn metrics(&self) -> ChunkCacheMetrics {
         ChunkCacheMetrics {
             entries: self.entries.len(),
             max_entries: MAX_CACHED_CHUNKS,
@@ -162,7 +232,7 @@ fn build_window(
     assets: &AssetSource,
     models: &ModelCache,
     key: WindowKey,
-    cache: &mut ChunkCache,
+    cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
 ) -> JobOutcome<SceneWindow, WindowError> {
     let span = tracing::trace_span!(
@@ -205,7 +275,7 @@ fn build_window_chunks(
     assets: &AssetSource,
     models: &ModelCache,
     sources: Vec<crate::scene::chunk::ChunkSource>,
-    cache: &mut ChunkCache,
+    cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
 ) -> Option<(Vec<Arc<PreparedChunk>>, usize, usize)> {
     let mut chunks = Vec::with_capacity(sources.len());
@@ -236,7 +306,7 @@ fn prepared_chunk(
     assets: &AssetSource,
     models: &ModelCache,
     source: crate::scene::chunk::ChunkSource,
-    cache: &mut ChunkCache,
+    cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
 ) -> Option<Arc<PreparedChunk>> {
     let key = source.key();
@@ -254,7 +324,7 @@ fn prepared_chunk(
 }
 
 /// Converts one extracted chunk into Bevy assets, stopping on cancellation.
-fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<PreparedChunk> {
+pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<PreparedChunk> {
     let _span = tracing::trace_span!("prepare_scene_chunk").entered();
     let images = scene
         .textures
@@ -312,7 +382,7 @@ mod cache_tests {
 
     #[test]
     fn chunk_cache_reuses_and_bounds_prepared_chunks() {
-        let mut cache = ChunkCache::default();
+        let mut cache = ChunkCache::<ChunkKey, PreparedChunk>::default();
         let first = ChunkKey::Cell {
             cell: FormId::from_raw(0x1000),
         };
