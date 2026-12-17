@@ -9,6 +9,7 @@ mod arena;
 mod color;
 mod form_id;
 mod geometry;
+mod jobs;
 mod units;
 mod vector;
 
@@ -17,6 +18,10 @@ pub use color::{ByteRgba, Rgb, Rgba};
 pub use form_id::{FormId, ObjectId, PluginId, ResolvedFormId};
 pub use geometry::{
     Quaternion, RotationMatrix, RotationRow, TransformMatrix, TransformRow, Triangle,
+};
+pub use jobs::{
+    CancelToken, JobOutcome, JobPhase, JobResponse, JobService, JobStatus, KeyedService,
+    WindowError, WindowKey, WindowResponse,
 };
 pub use units::{Degrees, GameTime, GameUnits, GameUnitsPerSecond, Radians, Seconds};
 pub use vector::{
