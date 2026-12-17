@@ -40,7 +40,7 @@ jobs:
       contents: read
     uses: harzowl/agent-rules/.github/workflows/tests.yml@b87589af0d6f02da621160acf01020e22b2c4760
     with:
-      test_command: cargo nextest run --workspace --exclude openfnv-app
+      test_command: cargo nextest run --workspace
       doc_test_command: cargo test --workspace --doc
       system_packages: libwayland-dev libxkbcommon-dev
       install_nextest: true

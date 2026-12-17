@@ -13,5 +13,5 @@ python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check
-cargo nextest run --workspace --exclude openfnv-app
+cargo nextest run --workspace
 cargo test --workspace --doc
