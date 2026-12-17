@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+clap.workspace = true
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
 bevy = { version = "0.20.1", default-features = false, features = [

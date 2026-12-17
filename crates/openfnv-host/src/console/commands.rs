@@ -1,12 +1,132 @@
-//! Console commands that replace the removed debug controls.
+//! Typed console command definitions and execution.
 
 use std::path::{Path, PathBuf};
 
+use clap::error::ErrorKind;
+use clap::{CommandFactory, Parser, Subcommand};
 use openfnv_core::{FormId, GameTime, Radians};
 use openfnv_data::Rotation;
 use openfnv_save::{EXTENSION, list_saves, next_save_number, scrubbed_name};
 
 use crate::{DataDirectory, SessionHost};
+
+/// Parses one whitespace-split console line into a typed subcommand.
+#[derive(Debug, Parser)]
+#[command(
+    name = "console",
+    no_binary_name = true,
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    disable_version_flag = true
+)]
+struct ConsoleLine {
+    /// Subcommand selected by the first console token.
+    #[command(subcommand)]
+    command: ConsoleCommand,
+}
+
+/// Console commands backed by this skeleton.
+#[derive(Debug, Subcommand)]
+enum ConsoleCommand {
+    /// Set a supported global value.
+    #[command(name = "set", about = "set gamehour to <hour>")]
+    Set {
+        /// Global name compared case-insensitively with supported globals.
+        global: String,
+
+        /// Literal `to` separator.
+        to: String,
+
+        /// New numeric value.
+        value: f32,
+    },
+
+    /// Set a supported actor value.
+    #[command(
+        name = "setav",
+        visible_alias = "player.setav",
+        about = "setav speedmult <value>"
+    )]
+    SetAv {
+        /// Actor value name.
+        attribute: String,
+
+        /// New numeric value.
+        value: f32,
+    },
+
+    /// Toggle free-flight collision.
+    #[command(name = "tcl", about = "tcl")]
+    Tcl,
+
+    /// Force a loaded weather form.
+    #[command(
+        name = "fw",
+        visible_alias = "forceweather",
+        about = "fw <weather formid|editor id>"
+    )]
+    Fw {
+        /// Weather form or editor ID query.
+        query: String,
+    },
+
+    /// Save the session.
+    #[command(name = "save", about = "save [name]")]
+    Save {
+        /// Optional save name.
+        name: Option<String>,
+    },
+
+    /// Load a save.
+    #[command(name = "load", about = "load [name]")]
+    Load {
+        /// Optional save name.
+        name: Option<String>,
+    },
+
+    /// Print player position.
+    #[command(
+        name = "player.getpos",
+        visible_alias = "getpos",
+        about = "player.getpos [x|y|z]"
+    )]
+    GetPos {
+        /// Optional `x`, `y` or `z` selector; other values print usage.
+        axis: Option<String>,
+    },
+
+    /// Print player rotation.
+    #[command(
+        name = "player.getangle",
+        visible_alias = "getangle",
+        about = "player.getangle [x|y|z]"
+    )]
+    GetAngle {
+        /// Optional `x`, `y` or `z` selector; other values print usage.
+        axis: Option<String>,
+    },
+
+    /// Print the command help lines.
+    #[command(name = "help", about = "help")]
+    Help,
+}
+
+impl ConsoleCommand {
+    /// Runs one parsed command against the session.
+    fn run(self, host: &mut SessionHost, data: Option<&DataDirectory>) -> Vec<String> {
+        match self {
+            Self::Set { global, to, value } => run_set(&global, &to, value, host),
+            Self::SetAv { attribute, value } => run_setav(&attribute, value, host),
+            Self::Tcl => run_tcl(host),
+            Self::Fw { query } => run_weather(&query, host),
+            Self::Save { name } => run_save(name.as_deref(), host, data),
+            Self::Load { name } => run_load(host, name.as_deref(), data),
+            Self::GetPos { axis } => run_getpos(axis.as_deref(), host),
+            Self::GetAngle { axis } => run_getangle(axis.as_deref(), host),
+            Self::Help => command_help(),
+        }
+    }
+}
 
 /// Runs one console line and returns printed output lines.
 pub(crate) fn execute_line(
@@ -15,60 +135,41 @@ pub(crate) fn execute_line(
     data: Option<&DataDirectory>,
 ) -> Vec<String> {
     let tokens: Vec<&str> = line.split_whitespace().collect();
-    let Some((command, rest)) = tokens.split_first() else {
+
+    if tokens.is_empty() {
         return Vec::new();
-    };
-    let command = command.to_ascii_lowercase();
+    }
 
-    match command.as_str() {
-        "set" => command_set(rest, host),
-        "setav" | "player.setav" => command_setav(rest, host),
-        "tcl" => command_tcl(host),
-        "fw" | "forceweather" => command_weather(rest, host),
-        "save" => command_save(rest, host, data),
-        "load" => command_load(host, rest, data),
-        "player.getpos" | "getpos" => command_getpos(rest, host),
-        "player.getangle" | "getangle" => command_getangle(rest, host),
-        "help" => command_help(),
-        _ => vec![format!("Script command \"{}\" not found.", tokens[0])],
+    match ConsoleLine::try_parse_from(&tokens) {
+        Ok(parsed) => parsed.command.run(host, data),
+        Err(error) if error.kind() == ErrorKind::InvalidSubcommand => {
+            vec![format!("Script command \"{}\" not found.", tokens[0])]
+        }
+        Err(error) => vec![error.to_string()],
     }
 }
 
-/// Parses a finite numeric console argument or returns the standard error.
-fn parse_number(token: Option<&&str>) -> std::result::Result<f32, String> {
-    let Some(token) = token else {
-        return Err("Invalid numeric value.".to_string());
-    };
-    let value = token
-        .parse::<f32>()
-        .map_err(|_| "Invalid numeric value.".to_string())?;
-
-    if !value.is_finite() {
-        return Err("Invalid numeric value.".to_string());
+/// Rejects NaN and infinities so console values cannot poison session state.
+fn finite_number(value: f32) -> std::result::Result<f32, String> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err("Invalid numeric value.".to_string())
     }
-
-    Ok(value)
 }
 
-/// Runs `set <global> to <value>` for the supported session globals.
-fn command_set(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
-    let Some(name) = tokens.first() else {
-        return vec!["Usage: set <global> to <value>".to_string()];
-    };
-
-    if !tokens
-        .get(1)
-        .is_some_and(|word| word.eq_ignore_ascii_case("to"))
-    {
+/// Runs `set <global> to <value>` for supported session globals.
+fn run_set(global: &str, to: &str, value: f32, host: &mut SessionHost) -> Vec<String> {
+    if !to.eq_ignore_ascii_case("to") {
         return vec!["Usage: set <global> to <value>".to_string()];
     }
 
-    let value = match parse_number(tokens.get(2)) {
+    let value = match finite_number(value) {
         Ok(value) => value,
         Err(error) => return vec![error],
     };
 
-    if name.eq_ignore_ascii_case("gamehour") {
+    if global.eq_ignore_ascii_case("gamehour") {
         if let Some(session) = host.session.as_mut() {
             session.set_game_hour(GameTime::from_hours(value));
         }
@@ -76,20 +177,16 @@ fn command_set(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
         return Vec::new();
     }
 
-    vec![format!("Unknown global: {name}")]
+    vec![format!("Unknown global: {global}")]
 }
 
-/// Runs `setav speedmult <value>` for the player's ground speed.
-fn command_setav(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
-    let Some(attribute) = tokens.first() else {
-        return vec!["Usage: setav speedmult <value>".to_string()];
-    };
-
+/// Runs `setav speedmult <value>` for player ground speed.
+fn run_setav(attribute: &str, value: f32, host: &mut SessionHost) -> Vec<String> {
     if !attribute.eq_ignore_ascii_case("speedmult") {
         return vec![format!("Unknown actor value: {attribute}")];
     }
 
-    let value = match parse_number(tokens.get(1)) {
+    let value = match finite_number(value) {
         Ok(value) if value > 0.0 => value,
         Ok(_) => return vec!["Invalid numeric value.".to_string()],
         Err(error) => return vec![error],
@@ -103,7 +200,7 @@ fn command_setav(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
 }
 
 /// Runs `tcl`, toggling free-flight collision.
-fn command_tcl(host: &mut SessionHost) -> Vec<String> {
+fn run_tcl(host: &mut SessionHost) -> Vec<String> {
     if let Some(session) = host.session.as_mut() {
         let next = !session.is_flying();
         session.set_flying(next);
@@ -112,11 +209,8 @@ fn command_tcl(host: &mut SessionHost) -> Vec<String> {
     Vec::new()
 }
 
-/// Forces one weather form by FormID or editor ID.
-fn command_weather(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
-    let Some(query) = tokens.first() else {
-        return vec!["Usage: fw <weather formid>".to_string()];
-    };
+/// Runs `fw <weather>`.
+fn run_weather(query: &str, host: &mut SessionHost) -> Vec<String> {
     let Some(session) = host.session.as_mut() else {
         return Vec::new();
     };
@@ -134,7 +228,6 @@ fn resolve_weather(session: &openfnv_game::Session, query: &str) -> Option<FormI
         .strip_prefix("0x")
         .or_else(|| query.strip_prefix("0X"))
         .unwrap_or(query);
-
     let world = session.world();
 
     if let Ok(raw) = u32::from_str_radix(hex, 16) {
@@ -159,8 +252,8 @@ fn resolve_weather(session: &openfnv_game::Session, query: &str) -> Option<FormI
 }
 
 /// Writes a new numbered save or a named save into the save directory.
-fn command_save(
-    tokens: &[&str],
+fn run_save(
+    name: Option<&str>,
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
 ) -> Vec<String> {
@@ -188,7 +281,7 @@ fn command_save(
             return vec!["Save failed.".to_string()];
         }
     };
-    let path = match tokens.first() {
+    let path = match name {
         Some(name) => named_save_path(&directory, name),
         None => directory.join(openfnv_save::file_name(&document.header)),
     };
@@ -208,7 +301,6 @@ fn command_save(
 fn named_save_path(directory: &Path, name: &str) -> PathBuf {
     let suffix = format!(".{EXTENSION}");
     let lower = name.to_ascii_lowercase();
-
     let stem = if lower.ends_with(&suffix) {
         &name[..name.len() - suffix.len()]
     } else {
@@ -219,16 +311,16 @@ fn named_save_path(directory: &Path, name: &str) -> PathBuf {
 }
 
 /// Loads a named save or the newest save.
-fn command_load(
+fn run_load(
     host: &mut SessionHost,
-    tokens: &[&str],
+    name: Option<&str>,
     data: Option<&DataDirectory>,
 ) -> Vec<String> {
     let Some(data) = data else {
         return vec!["Load failed.".to_string()];
     };
     let directory = data.saves_directory();
-    let path = match resolve_load_path(&directory, tokens.first().copied()) {
+    let path = match resolve_load_path(&directory, name) {
         Ok(path) => path,
         Err(error) => return vec![error],
     };
@@ -301,27 +393,27 @@ fn pose_axes(host: &SessionHost) -> Option<([f32; 3], [f32; 3])> {
     Some((feet, angles))
 }
 
-/// Prints one player position axis or all three in reference feet space.
-fn command_getpos(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
+/// Prints player position for an optional axis.
+fn run_getpos(axis: Option<&str>, host: &mut SessionHost) -> Vec<String> {
     let Some((position, _)) = pose_axes(host) else {
         return Vec::new();
     };
 
-    print_axis("player.getpos", tokens, position)
+    print_axis("player.getpos", axis, position)
 }
 
-/// Prints one player angle axis in reference degrees.
-fn command_getangle(tokens: &[&str], host: &mut SessionHost) -> Vec<String> {
+/// Prints player angle for an optional axis.
+fn run_getangle(axis: Option<&str>, host: &mut SessionHost) -> Vec<String> {
     let Some((_, angles)) = pose_axes(host) else {
         return Vec::new();
     };
 
-    print_axis("player.getangle", tokens, angles)
+    print_axis("player.getangle", axis, angles)
 }
 
 /// Prints one requested axis or all axes.
-fn print_axis(command: &str, tokens: &[&str], values: [f32; 3]) -> Vec<String> {
-    let Some(axis) = tokens.first() else {
+fn print_axis(command: &str, axis: Option<&str>, values: [f32; 3]) -> Vec<String> {
+    let Some(axis) = axis else {
         return vec![format!(
             "{command}: x {:.2}, y {:.2}, z {:.2}",
             values[0], values[1], values[2]
@@ -337,17 +429,10 @@ fn print_axis(command: &str, tokens: &[&str], values: [f32; 3]) -> Vec<String> {
     vec![format!("{axis} = {:.2}", values[index])]
 }
 
-/// Lists the console commands backed by this skeleton.
+/// Lists command descriptions from the clap command definition.
 fn command_help() -> Vec<String> {
-    vec![
-        "help".to_string(),
-        "set gamehour to <hour>".to_string(),
-        "setav speedmult <value>".to_string(),
-        "tcl".to_string(),
-        "fw <weather formid|editor id>".to_string(),
-        "save [name]".to_string(),
-        "load [name]".to_string(),
-        "player.getpos [x|y|z]".to_string(),
-        "player.getangle [x|y|z]".to_string(),
-    ]
+    ConsoleLine::command()
+        .get_subcommands()
+        .filter_map(|command| command.get_about().map(ToString::to_string))
+        .collect()
 }
