@@ -1,11 +1,15 @@
 //! Retail console and ObScript command metadata extracted from the retail tables.
 //!
-//! The table records observable command metadata only: scope, opcode, canonical
-//! name, short alias, description and parameter descriptors. Expected behavior
-//! for each entry is indexed with public documentation links in issue #405.
+//! The table records observable command metadata: scope, opcode, canonical
+//! name, short alias, description and parameter descriptors. Each row also
+//! carries the public documentation link and the audit status from issue #405,
+//! including the prerequisite subsystem issue for blocked commands.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
+
+use crate::command_parameter::{CommandParameter, CommandParameterKind};
+use crate::command_status::{CommandBlocker, CommandStatus};
 
 /// Embedded tab-separated metadata for every command table entry.
 const TABLE_TEXT: &str = include_str!("../data/commands.tsv");
@@ -21,67 +25,6 @@ pub enum CommandScope {
 
     /// Compiler parser keyword table entry.
     Parser,
-}
-
-/// Coarse parameter category derived from a retail parameter type ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CommandParameterKind {
-    /// Free-form string argument.
-    String,
-
-    /// Integer argument.
-    Integer,
-
-    /// Floating-point argument.
-    Float,
-
-    /// Reference or form identifier argument.
-    Reference,
-
-    /// Actor-value identifier argument.
-    ActorValue,
-
-    /// Single X, Y or Z axis selector.
-    Axis,
-
-    /// Weather identifier argument.
-    Weather,
-
-    /// Unclassified retail parameter type retained by raw ID.
-    Other {
-        /// Raw retail parameter type identifier.
-        type_id: u16,
-    },
-}
-
-impl CommandParameterKind {
-    /// Maps a retail parameter type ID to its parser category.
-    #[must_use]
-    pub const fn from_type_id(type_id: u16) -> Self {
-        match type_id {
-            0 => Self::String,
-            1 => Self::Integer,
-            2 => Self::Float,
-            4 => Self::Reference,
-            5 => Self::ActorValue,
-            8 => Self::Axis,
-            33 => Self::Weather,
-            type_id => Self::Other { type_id },
-        }
-    }
-}
-
-/// One positional parameter descriptor from a retail command entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandParameter {
-    /// Parameter category used by the console argument decoder.
-    pub kind: CommandParameterKind,
-
-    /// Whether the parameter may be omitted.
-    pub optional: bool,
-
-    /// Human-readable parameter label from the command metadata.
-    pub label: String,
 }
 
 /// One command definition from the retail console or script tables.
@@ -104,6 +47,18 @@ pub struct CommandInfo {
 
     /// Whether script execution requires a reference prefix.
     pub requires_reference: bool,
+
+    /// Public documentation link for the command's expected behaviour.
+    pub documentation: String,
+
+    /// Audit status of the entry.
+    pub status: CommandStatus,
+
+    /// Prerequisite subsystem when the entry is blocked.
+    pub blocker: Option<CommandBlocker>,
+
+    /// Owning handler and test paths separated by `;` when implemented.
+    pub owner: String,
 
     /// Positional parameters in argument order.
     pub parameters: Vec<CommandParameter>,
@@ -276,11 +231,15 @@ fn parse_table() -> CommandTable {
             continue;
         }
 
-        if let Ok(command) = parse_command(line) {
-            let position = table.commands.len();
-            index_command(&mut table, position, &command);
-            table.commands.push(command);
+        let command = parse_command(line).expect("command table row");
+
+        if let Err(()) = validate_command(&command) {
+            panic!("invalid command table row for {}", command.name);
         }
+
+        let position = table.commands.len();
+        index_command(&mut table, position, &command);
+        table.commands.push(command);
     }
 
     table
@@ -310,7 +269,7 @@ fn insert_name(index: &mut HashMap<String, usize>, name: &str, position: usize) 
 fn parse_command(line: &str) -> Result<CommandInfo, ()> {
     let fields: Vec<&str> = line.split('\t').collect();
 
-    if fields.len() < 6 {
+    if fields.len() < 10 {
         return Err(());
     }
 
@@ -320,7 +279,19 @@ fn parse_command(line: &str) -> Result<CommandInfo, ()> {
     let alias = unescape(fields[3]);
     let description = unescape(fields[4]);
     let requires_reference = fields[5] == "1";
-    let parameters = parse_parameters(&fields[6..])?;
+    let documentation = fields[6].to_string();
+    let status = CommandStatus::parse(fields[7])?;
+    let blocker = if fields[8].is_empty() {
+        None
+    } else {
+        Some(CommandBlocker::parse(fields[8])?)
+    };
+    let owner = fields[9].to_string();
+    let parameters = parse_parameters(&fields[10..])?;
+
+    if documentation.is_empty() || !documentation.starts_with("https://") {
+        return Err(());
+    }
 
     Ok(CommandInfo {
         scope,
@@ -329,8 +300,40 @@ fn parse_command(line: &str) -> Result<CommandInfo, ()> {
         alias,
         description,
         requires_reference,
+        documentation,
+        status,
+        blocker,
+        owner,
         parameters,
     })
+}
+
+/// Validates status, blocker and scope consistency for one row.
+fn validate_command(command: &CommandInfo) -> Result<(), ()> {
+    let valid = match command.status {
+        CommandStatus::Parser => {
+            command.scope == CommandScope::Parser
+                && command.blocker.is_none()
+                && command.owner.is_empty()
+        }
+        CommandStatus::Blocked => {
+            command.scope != CommandScope::Parser
+                && command.blocker.is_some()
+                && command.owner.is_empty()
+        }
+        CommandStatus::Implemented => {
+            command.scope != CommandScope::Parser
+                && command.blocker.is_none()
+                && command.owner.split(';').count() == 2
+        }
+        CommandStatus::Unused => {
+            command.scope != CommandScope::Parser
+                && command.blocker.is_none()
+                && command.owner.is_empty()
+        }
+    };
+
+    if valid { Ok(()) } else { Err(()) }
 }
 
 /// Parses a table scope letter.

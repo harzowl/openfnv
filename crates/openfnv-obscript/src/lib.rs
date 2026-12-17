@@ -7,6 +7,8 @@
 //! game session supplies player pose, weather and interior state through
 //! [`ScriptView`] and executes the runtime through [`ScriptRuntime`].
 
+mod command_parameter;
+mod command_status;
 mod command_table;
 mod error;
 mod host;
@@ -16,9 +18,16 @@ mod vm;
 
 pub use openfnv_obscript_derive::ObscriptCommand;
 
-pub use command_table::{
-    CommandInfo, CommandParameter, CommandParameterKind, CommandScope, CommandTable, command_table,
-};
+pub use command_parameter::{CommandParameter, CommandParameterKind};
+pub use command_status::{CommandBlocker, CommandStatus};
+pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
+
+/// Returns the canonical names of all registered ObScript runtime commands.
+#[must_use]
+pub fn registered_script_commands() -> Vec<&'static str> {
+    vm::command::registered_script_commands()
+}
+
 pub use error::ScriptError;
 pub use host::{ActiveActivator, ScriptAngles, ScriptHost, ScriptView};
 pub use runtime::ScriptRuntime;

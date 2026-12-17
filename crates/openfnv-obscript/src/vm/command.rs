@@ -145,6 +145,14 @@ pub(crate) fn call_function(
     (registration.run)(params, script, locals, host, owner)
 }
 
+/// Returns the canonical names of all registered runtime commands.
+pub(crate) fn registered_script_commands() -> Vec<&'static str> {
+    inventory::iter::<CommandRegistration>
+        .into_iter()
+        .map(|registration| registration.name)
+        .collect()
+}
+
 /// Returns whether a gameplay function index has a registered command.
 pub(crate) fn function_supported(index: u16) -> bool {
     registry().is_ok_and(|registry| registry.commands.contains_key(&index))

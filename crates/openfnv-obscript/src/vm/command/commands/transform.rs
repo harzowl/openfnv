@@ -95,7 +95,7 @@ impl ExecuteCommand for SetScale {
 
 /// Moves the owning reference to another reference plus offsets.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x09e, name = "MoveTo", owner)]
+#[command(index = 0x09e, name = "MoveToMarker", owner)]
 struct MoveTo {
     /// Target reference whose origin anchors the move.
     #[arg(reference)]
