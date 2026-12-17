@@ -24,33 +24,59 @@ impl InGameSettings {
                     continue;
                 };
 
-                let Some(ui) = field.ui.or(section.ui) else {
-                    tracing::warn!(
-                        section = section.key,
-                        field = field.key,
-                        "linked in-game setting has no ui control"
-                    );
-                    continue;
-                };
-
-                let Some(kind) = control_kind(field, ui) else {
-                    continue;
-                };
-                let page = settings.page(page_title);
-
-                page.controls.push(InGameControl {
-                    setting: InGameSetting {
-                        section: section.key,
-                        field: field.key,
-                    },
-                    label: title_case(field.key),
-                    conflicts: field.conflicts,
-                    kind,
-                });
+                settings.push_field(section, field, page_title);
             }
         }
 
         settings
+    }
+
+    /// Builds the hidden debug panel's linked controls from the debug section.
+    #[must_use]
+    pub(crate) fn debug_pages(sections: &'static [SectionMeta]) -> Self {
+        let mut settings = Self::default();
+
+        for section in sections {
+            if section.key != "debug" {
+                continue;
+            }
+
+            let page_title = title_case(section.key);
+
+            for field in section.fields {
+                settings.push_field(section, field, &page_title);
+            }
+        }
+
+        settings
+    }
+
+    /// Adds one schema field to its in-game page.
+    fn push_field(&mut self, section: &SectionMeta, field: &FieldMeta, page_title: &str) {
+        let Some(ui) = field.ui.or(section.ui) else {
+            tracing::warn!(
+                section = section.key,
+                field = field.key,
+                "linked in-game setting has no ui control"
+            );
+
+            return;
+        };
+
+        let Some(kind) = control_kind(field, ui) else {
+            return;
+        };
+        let page = self.page(page_title);
+
+        page.controls.push(InGameControl {
+            setting: InGameSetting {
+                section: section.key,
+                field: field.key,
+            },
+            label: title_case(field.key),
+            conflicts: field.conflicts,
+            kind,
+        });
     }
 
     /// Returns the linked in-game pages.
