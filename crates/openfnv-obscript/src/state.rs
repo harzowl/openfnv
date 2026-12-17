@@ -7,6 +7,12 @@ use openfnv_data::Transform;
 
 use crate::vm::locals::Locals;
 
+/// Spare tombstones tolerated in one pending list before compacting.
+///
+/// Keeps repeated add and remove churn in a long frame from growing the slot
+/// vector without bound while avoiding compaction on every removal.
+const PENDING_TOMBSTONE_SLACK: usize = 16;
+
 /// Dynamic state written by scripts and drained by the runtime.
 #[derive(Default)]
 pub(crate) struct SharedState {
@@ -19,23 +25,127 @@ pub(crate) struct SharedState {
     /// Latest quest script locals keyed by quest and script form.
     pub(crate) quest_locals: BTreeMap<FormId, Locals>,
 
+    /// Counts quest-local snapshot publications for allocation tests.
+    ///
+    /// Test-only; unchanged runs skip publication and leave this unchanged.
+    #[cfg(test)]
+    pub(crate) quest_local_snapshot_updates: usize,
+
     /// Quest script delay overrides set by `SetQuestDelay`.
     pub(crate) quest_delays: BTreeMap<FormId, f32>,
 
-    /// References queued for post-frame enable, head first.
-    pub(crate) pending_enabled: Vec<FormId>,
+    /// References queued for post-frame enable, newest first.
+    ///
+    /// The post-frame pass drains entries in reverse insertion order.
+    pub(crate) pending_enabled: PendingReferences,
 
-    /// References queued for post-frame disable, head first.
-    pub(crate) pending_disabled: Vec<FormId>,
+    /// References queued for post-frame disable, newest first.
+    ///
+    /// The post-frame pass drains entries in reverse insertion order.
+    pub(crate) pending_disabled: PendingReferences,
 
     /// References queued for post-frame disable after their fade ends.
-    pub(crate) pending_fade_disabled: Vec<FormId>,
+    ///
+    /// The post-frame pass drains entries newest first once no fade node
+    /// blocks completion.
+    pub(crate) pending_fade_disabled: PendingReferences,
 
     /// Moves queued through the task queue in call order.
     pub(crate) queued_moves: Vec<QueuedMove>,
 
     /// Weather changes requested by scripts in call order.
     pub(crate) weather_actions: Vec<WeatherAction>,
+}
+
+/// Pending reference action list that drains newest first.
+///
+/// Removed entries stay as tombstone slots until compaction or drain so
+/// removing an arbitrary form does not shift later entries or invalidate
+/// insertion order. The index map keeps membership and removal logarithmic
+/// instead of scanning every queued reference.
+#[derive(Default)]
+pub(crate) struct PendingReferences {
+    /// Queued forms in insertion order with removed entries marked `None`.
+    ///
+    /// Tombstones preserve order when a form is removed before draining.
+    slots: Vec<Option<FormId>>,
+
+    /// Live forms mapped to their slot index.
+    ///
+    /// Lookups and removals are logarithmic and never scan tombstone slots.
+    live: BTreeMap<FormId, usize>,
+}
+
+impl PendingReferences {
+    /// Removes one queued form, leaving its slot as a tombstone.
+    ///
+    /// Removing a form that is not queued is a no-op.
+    pub(crate) fn remove(&mut self, form: FormId) {
+        let Some(slot) = self.live.remove(&form) else {
+            return;
+        };
+
+        if let Some(entry) = self.slots.get_mut(slot) {
+            *entry = None;
+        }
+    }
+
+    /// Adds a form as the newest queued action, replacing an earlier entry.
+    ///
+    /// Appending a fresh slot keeps drain order ordered by latest insertion.
+    pub(crate) fn push_newest(&mut self, form: FormId) {
+        self.remove(form);
+
+        let slot = self.slots.len();
+        self.slots.push(Some(form));
+        self.live.insert(form, slot);
+        self.compact_if_sparse();
+    }
+
+    /// Returns whether a form is currently queued.
+    ///
+    /// Tombstones left by removed forms do not count as queued.
+    pub(crate) fn contains(&self, form: FormId) -> bool {
+        self.live.contains_key(&form)
+    }
+
+    /// Removes and returns the newest queued form.
+    ///
+    /// Tombstone slots from earlier removals are skipped.
+    pub(crate) fn pop_newest(&mut self) -> Option<FormId> {
+        while let Some(entry) = self.slots.pop() {
+            if let Some(form) = entry {
+                self.live.remove(&form);
+                return Some(form);
+            }
+        }
+
+        None
+    }
+
+    /// Rebuilds the slot vector when tombstones outnumber live entries.
+    ///
+    /// Preserves the relative insertion order of the live forms.
+    fn compact_if_sparse(&mut self) {
+        let limit = self
+            .live
+            .len()
+            .saturating_mul(2)
+            .saturating_add(PENDING_TOMBSTONE_SLACK);
+
+        if self.slots.len() <= limit {
+            return;
+        }
+
+        self.slots.retain(Option::is_some);
+        self.live.clear();
+
+        for (slot, entry) in self.slots.iter().enumerate() {
+            if let Some(form) = entry {
+                self.live.insert(*form, slot);
+            }
+        }
+    }
 }
 
 /// Script-written state for one placed reference.
@@ -90,41 +200,63 @@ pub enum WeatherAction {
 
 impl SharedState {
     /// Removes a reference from every delayed action list.
+    ///
+    /// Enables and disables use this so at most one delayed action per form
+    /// remains queued across the enabled, disabled and fade-disabled lists.
     pub(crate) fn remove_delayed(&mut self, form: FormId) {
-        self.pending_enabled.retain(|item| *item != form);
-        self.pending_disabled.retain(|item| *item != form);
-        self.pending_fade_disabled.retain(|item| *item != form);
+        self.pending_enabled.remove(form);
+        self.pending_disabled.remove(form);
+        self.pending_fade_disabled.remove(form);
     }
 
-    /// Adds a reference at the head of the pending-enabled list once.
+    /// Adds a reference as the newest pending enable.
+    ///
+    /// Any pending enable, disable or fade-disable for the same form is
+    /// removed first so the post-frame drain applies only the newest action.
     pub(crate) fn add_pending_enabled(&mut self, form: FormId) {
         self.remove_delayed(form);
-
-        if !self.pending_enabled.contains(&form) {
-            self.pending_enabled.insert(0, form);
-        }
+        self.pending_enabled.push_newest(form);
     }
 
-    /// Adds a reference at the head of one pending-disable list once.
+    /// Adds a reference as the newest entry in one pending-disable list.
+    ///
+    /// The fade flag selects the fade-disable list; all other pending actions
+    /// for the same form are removed first so the lists stay disjoint.
     pub(crate) fn add_pending_disabled(&mut self, form: FormId, fade: bool) {
         self.remove_delayed(form);
 
         if fade {
-            if !self.pending_fade_disabled.contains(&form) {
-                self.pending_fade_disabled.insert(0, form);
-            }
-        } else if !self.pending_disabled.contains(&form) {
-            self.pending_disabled.insert(0, form);
+            self.pending_fade_disabled.push_newest(form);
+        } else {
+            self.pending_disabled.push_newest(form);
         }
     }
 
     /// Returns whether a reference is queued for enable.
+    ///
+    /// Reads the current run's pending list before the post-frame drain applies it.
     pub(crate) fn is_pending_enabled(&self, form: FormId) -> bool {
-        self.pending_enabled.contains(&form)
+        self.pending_enabled.contains(form)
     }
 
     /// Returns whether a reference is queued for disable.
+    ///
+    /// Fade-disables are tracked separately and do not count as pending here.
     pub(crate) fn is_pending_disabled(&self, form: FormId) -> bool {
-        self.pending_disabled.contains(&form)
+        self.pending_disabled.contains(form)
+    }
+
+    /// Stores one quest's locals under its quest and script forms.
+    ///
+    /// Both keys share the same copy-on-write value map, so the next write
+    /// copies the map once instead of cloning it twice per run.
+    pub(crate) fn publish_quest_locals(&mut self, quest: FormId, script: FormId, locals: &Locals) {
+        self.quest_locals.insert(quest, locals.clone());
+        self.quest_locals.insert(script, locals.clone());
+
+        #[cfg(test)]
+        {
+            self.quest_local_snapshot_updates = self.quest_local_snapshot_updates.saturating_add(1);
+        }
     }
 }
