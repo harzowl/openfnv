@@ -1,27 +1,22 @@
 //! Headless host tests.
 
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
-use bevy::window::CursorGrabMode;
-use bevy::window::CursorOptions;
-use bevy::window::PrimaryWindow;
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use openfnv_core::FormId;
-use openfnv_data::{Cell as CellData, CellGrid, Landscape, Named, RecordKind};
+use openfnv_data::{Cell as CellData, CellGrid, Global, Landscape, Named, RecordKind};
 use openfnv_formats_esm::Signature;
 use openfnv_game::Session;
 use openfnv_world::World;
 
-use crate::DataDirectory;
-use crate::debug::{DebugUi, readout};
-use crate::screenshot::screenshot_path;
-use crate::ui::toast::{ToastLifetime, Toasts};
-use crate::{InGameSettings, OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
+use crate::menu::{Page, StartMenu};
+use crate::{DataDirectory, OpenFnvSessionPlugin, SessionHost, look_rotation, map_input};
 
-fn flat_cell() -> (World, FormId) {
+pub(crate) fn flat_cell() -> (World, FormId) {
     let mut world = World::new();
+
     let space = world
         .add_form(FormId::from_raw(0x0000_0800), RecordKind::Worldspace, 0)
         .expect("worldspace");
@@ -29,7 +24,23 @@ fn flat_cell() -> (World, FormId) {
         .set_worldspace(space, openfnv_data::Worldspace::default())
         .expect("worldspace data");
 
+    for (raw, name, value) in [(0x38, "GameHour", 10.0), (0x39, "GameDaysPassed", 0.0)] {
+        let global = world
+            .add_form(FormId::from_raw(raw), RecordKind::Global, 0)
+            .expect("global");
+        world
+            .set_global(
+                global,
+                Global {
+                    editor_id: Some(name.to_string()),
+                    value,
+                },
+            )
+            .expect("global data");
+    }
+
     let id = FormId::from_raw(0x0000_0abc);
+
     let form = world.add_form(id, RecordKind::Cell, 0).expect("form");
 
     world
@@ -49,6 +60,7 @@ fn flat_cell() -> (World, FormId) {
         .expect("cell");
 
     let cell = world.cell_by_id(id).expect("cell");
+
     let payload = vec![0u8; 1096];
 
     let landscape =
@@ -59,27 +71,28 @@ fn flat_cell() -> (World, FormId) {
     (world, id)
 }
 
-fn test_session() -> Session {
+pub(crate) fn test_session() -> Session {
     let (world, id) = flat_cell();
 
     Session::new(world, id, 2).expect("session")
 }
 
-fn app() -> App {
+pub(crate) fn app() -> App {
     app_with_session(test_session())
 }
 
-fn app_with_session(session: Session) -> App {
+pub(crate) fn app_with_session(session: Session) -> App {
     let mut app = App::new();
 
     app.init_resource::<Time>();
     app.add_plugins(OpenFnvSessionPlugin);
     app.insert_resource(SessionHost::new(session));
+    app.init_resource::<ButtonInput<KeyCode>>();
 
     app
 }
 
-fn settled_app() -> App {
+pub(crate) fn settled_app() -> App {
     let mut app = app();
 
     for _ in 0..180 {
@@ -89,11 +102,11 @@ fn settled_app() -> App {
     app
 }
 
-fn pose(app: &App) -> openfnv_game::Pose {
+pub(crate) fn pose(app: &App) -> openfnv_game::Pose {
     app.world().resource::<SessionHost>().pose().expect("pose")
 }
 
-fn advance(app: &mut App, seconds: f32) {
+pub(crate) fn advance(app: &mut App, seconds: f32) {
     app.world_mut()
         .resource_mut::<Time>()
         .advance_by(Duration::from_secs_f32(seconds));
@@ -101,6 +114,74 @@ fn advance(app: &mut App, seconds: f32) {
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
         .clear();
+}
+
+pub(crate) fn press_key(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    advance(app, 1.0 / 60.0);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset(key);
+}
+
+pub(crate) fn press_keys(app: &mut App, keys: &[KeyCode]) {
+    for key in keys {
+        press_key(app, *key);
+    }
+}
+
+pub(crate) fn menu_page(app: &App) -> Page {
+    app.world().resource::<StartMenu>().page()
+}
+
+pub(crate) fn windowed_app() -> (App, Entity, openfnv_game::Pose) {
+    let mut app = app();
+    let window = spawn_window(&mut app);
+
+    advance(&mut app, 1.0 / 60.0);
+
+    let start = pose(&app);
+
+    (app, window, start)
+}
+
+pub(crate) fn save_app() -> (App, tempfile::TempDir, DataDirectory) {
+    let mut app = settled_app();
+    let directory = tempfile::tempdir().expect("temp dir");
+    let data = data_resource(&directory);
+
+    app.insert_resource(data.clone());
+
+    (app, directory, data)
+}
+
+pub(crate) fn cursor_state(app: &App, window: Entity) -> (bool, CursorGrabMode) {
+    let cursor = app
+        .world()
+        .entity(window)
+        .get::<CursorOptions>()
+        .expect("cursor");
+
+    (cursor.visible, cursor.grab_mode)
+}
+
+pub(crate) fn spawn_window(app: &mut App) -> Entity {
+    app.world_mut()
+        .spawn((
+            PrimaryWindow,
+            CursorOptions {
+                visible: false,
+                grab_mode: CursorGrabMode::Locked,
+                ..CursorOptions::default()
+            },
+        ))
+        .id()
+}
+
+pub(crate) fn data_resource(directory: &tempfile::TempDir) -> DataDirectory {
+    DataDirectory::new(directory.path().to_path_buf())
 }
 
 #[test]
@@ -151,6 +232,7 @@ fn maps_mouse_motion_to_the_retail_look_delta() {
 #[test]
 fn steps_the_session_and_consumes_the_jump() {
     let mut app = settled_app();
+
     let start = pose(&app);
 
     app.world_mut()
@@ -171,42 +253,28 @@ fn steps_the_session_and_consumes_the_jump() {
 }
 
 #[test]
-fn saves_and_loads_with_the_debug_keys() {
+fn debug_keys_do_not_save_or_open_debug_views() {
     let mut app = settled_app();
-    let directory = tempfile::tempdir().expect("temp dir");
-    let path = directory.path().join("debug.sav");
 
-    app.world_mut().resource_mut::<SessionHost>().save_path = Some(path.clone());
+    let directory = tempfile::tempdir().expect("temp dir");
+
+    let path = directory.path().to_path_buf();
+    app.insert_resource(DataDirectory::new(path.clone()));
 
     let saved = pose(&app);
 
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::F5);
-    advance(&mut app, 1.0 / 60.0);
-
-    assert!(path.is_file());
-
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::KeyW);
-
-    for _ in 0..30 {
-        advance(&mut app, 1.0 / 60.0);
+    for key in [
+        KeyCode::F3,
+        KeyCode::F4,
+        KeyCode::F5,
+        KeyCode::F9,
+        KeyCode::F12,
+    ] {
+        press_key(&mut app, key);
     }
 
-    {
-        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-
-        keys.release(KeyCode::KeyW);
-        keys.press(KeyCode::F9);
-    }
-
-    advance(&mut app, 1.0 / 60.0);
-
-    let restored = pose(&app);
-
-    assert!((restored.transform.position.y - saved.transform.position.y).abs() < 1e-3);
+    assert_eq!(pose(&app), saved);
+    assert!(!path.join("saves").exists());
 }
 
 #[test]
@@ -214,18 +282,23 @@ fn prepares_collision_off_thread() {
     let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
         return;
     };
+
     let Some(data_dir) = path.parent().map(std::path::Path::to_path_buf) else {
         return;
     };
+
     let set = openfnv_formats_esm::PluginSet::open([path]).expect("open FalloutNV.esm");
+
     let mut world = openfnv_world::World::default();
     openfnv_loader::Loader::load_set(&set, &mut world).expect("load plugin set");
 
     let assets = openfnv_assets::AssetSource::open(data_dir).expect("game archives");
+
     let mut service = crate::collision_service::CollisionService::new(
         std::sync::Arc::new(assets),
         std::sync::Arc::new(world),
     );
+
     let cell = openfnv_core::FormId::from_raw(0x000d_aebb);
     service.request(cell, 2);
 
@@ -251,127 +324,7 @@ fn prepares_collision_off_thread() {
     }
 }
 
-#[test]
-fn f3_and_f4_toggle_debug_views_and_cursor() {
-    let mut app = app();
-    let window = app
-        .world_mut()
-        .spawn((
-            PrimaryWindow,
-            CursorOptions {
-                visible: false,
-                grab_mode: CursorGrabMode::Locked,
-                ..CursorOptions::default()
-            },
-        ))
-        .id();
-
-    press_key(&mut app, KeyCode::F3);
-    assert!(app.world().resource::<DebugUi>().overlay_visible);
-
-    press_key(&mut app, KeyCode::F3);
-    assert!(!app.world().resource::<DebugUi>().overlay_visible);
-
-    press_key(&mut app, KeyCode::F4);
-    assert!(app.world().resource::<DebugUi>().panel_visible);
-    assert_eq!(cursor_state(&app, window), (true, CursorGrabMode::None));
-
-    press_key(&mut app, KeyCode::F4);
-    assert!(!app.world().resource::<DebugUi>().panel_visible);
-    assert_eq!(cursor_state(&app, window), (false, CursorGrabMode::Locked));
-}
-
-fn cursor_state(app: &App, window: Entity) -> (bool, CursorGrabMode) {
-    let cursor = app
-        .world()
-        .entity(window)
-        .get::<CursorOptions>()
-        .expect("cursor");
-
-    (cursor.visible, cursor.grab_mode)
-}
-
-fn press_key(app: &mut App, key: KeyCode) {
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(key);
-    advance(app, 1.0 / 60.0);
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .reset(key);
-}
-
-#[test]
-fn screenshot_paths_live_under_the_data_directory() {
-    let data = DataDirectory::new(PathBuf::from("/data/openfnv"));
-    let directory = data.screenshot_directory();
-
-    assert_eq!(data.path(), Path::new("/data/openfnv"));
-    assert_eq!(directory, Path::new("/data/openfnv/screenshots"));
-    assert_eq!(
-        screenshot_path(&directory, 123, 4),
-        Path::new("/data/openfnv/screenshots/OpenFNV-123-4.png")
-    );
-}
-
-#[test]
-fn toasts_spawn_and_expire() {
-    let mut app = app();
-    app.world_mut().run_schedule(Startup);
-    app.world_mut()
-        .resource_mut::<Toasts>()
-        .push("Screenshot saved");
-
-    advance(&mut app, 1.0 / 60.0);
-
-    let count = app
-        .world_mut()
-        .query::<&ToastLifetime>()
-        .iter(app.world())
-        .count();
-    assert_eq!(count, 1);
-
-    advance(&mut app, 4.0);
-
-    let count = app
-        .world_mut()
-        .query::<&ToastLifetime>()
-        .iter(app.world())
-        .count();
-    assert_eq!(count, 0);
-}
-
-#[test]
-fn formats_the_overlay_clock_as_hours_and_minutes() {
-    assert_eq!(
-        openfnv_core::GameTime::from_hours(10.0).to_string(),
-        "10:00"
-    );
-    assert_eq!(
-        openfnv_core::GameTime::from_hours(18.5).to_string(),
-        "18:30"
-    );
-    assert_eq!(
-        openfnv_core::GameTime::from_hours(24.0).to_string(),
-        "00:00"
-    );
-    assert_eq!(
-        openfnv_core::GameTime::from_hours(23.999).to_string(),
-        "23:59"
-    );
-}
-
-#[test]
-fn overlay_readout_lists_place_and_weather_lines() {
-    let app = app();
-    let host = app.world().resource::<SessionHost>();
-    let text = readout(Some(host), 60.0);
-
-    assert!(text.contains("cell 00000abc HostTest"), "{text}");
-    assert!(text.contains("\nregion --\n"), "{text}");
-    assert!(text.contains("\nweather --\n"), "{text}");
-    assert!(text.contains("\ntime 10:00\n"), "{text}");
-}
-
-mod crosshair;
-mod debug_panel;
+mod console;
+mod menu;
+mod reticle;
+mod settings;

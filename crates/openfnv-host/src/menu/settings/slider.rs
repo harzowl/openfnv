@@ -4,8 +4,8 @@ use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::debug::panel::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
 use crate::in_game::{InGameControl, InGameSetting};
+use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
 use openfnv_config::UiFormat;
 use openfnv_render::RenderSettings;
 use openfnv_settings::InGameValue;
@@ -284,7 +284,7 @@ pub(crate) fn fraction_from_value(value: f32, min: f32, max: f32) -> f32 {
 /// Formats a slider value as a number or `hh:mm` clock time.
 fn format_value(value: f32, step: f32, format: UiFormat) -> String {
     if format == UiFormat::Clock {
-        return openfnv_core::GameTime::from_hours(value).to_string();
+        return format_clock(value);
     }
 
     let decimals = if step >= 1.0 {
@@ -298,5 +298,11 @@ fn format_value(value: f32, step: f32, format: UiFormat) -> String {
     format!("{value:.decimals$}")
 }
 
-#[cfg(test)]
-mod tests;
+/// Formats a game hour as a 24-hour `hh:mm` clock.
+fn format_clock(value: f32) -> String {
+    let minutes = ((value.rem_euclid(24.0) * 60.0).floor() as u32).min(1439);
+    let hours = minutes / 60;
+    let minutes = minutes % 60;
+
+    format!("{hours:02}:{minutes:02}")
+}

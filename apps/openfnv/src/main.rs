@@ -47,10 +47,7 @@ fn main() -> ExitCode {
 
     tracing::info!(cell = GOODSPRINGS, "session ready");
 
-    let mut host = SessionHost::new(session);
-
-    // TODO(#134): use the retail save location once saves land.
-    host.save_path = Some(std::env::temp_dir().join("openfnv-debug.sav"));
+    let host = SessionHost::new(session);
 
     let mut app = App::new();
 
