@@ -7,7 +7,7 @@
 `OpenFnvSessionPlugin` initialises `SessionHost`, `StartMenu`, `ConsoleState`, keyboard and mouse input, mouse motion and scroll, then chains the update systems:
 
 1. `menu::interact::interact` handles Escape, menu navigation, clicks and the chosen action.
-2. `console::interact` handles the console toggle, typing, submit and backspace.
+2. `console::interact` handles the console toggle, editing keys, clipboard shortcuts, mouse selection, resizing and scrolling.
 3. `menu::settings::interact` handles the generated linked settings controls.
 4. `session_settings::apply` pushes changed schema-linked runtime settings into the session.
 5. `step_session` samples gameplay input and advances `Session::step`; while a menu or console is open it clears input and leaves the session paused.
@@ -39,19 +39,27 @@ The Save page writes an OpenFNV `.ofsave` save into the normal data-directory sa
 
 ## Console
 
-The developer console follows the retail overlay layout: a bottom-anchored semi-transparent panel with 15 visible output lines, a 2046-character input buffer and 50 command history entries. It accepts printable keys, Enter or Numpad Enter to submit, Backspace to delete and Escape to close. Supported commands are:
+The developer console is a bottom-anchored semi-transparent panel that starts at 50% window height. Dragging its top edge resizes it between 15% and 90% height through an 18-pixel hitbox; the HUD accent border thickens from 2 to 6 pixels around its center line while hovered without moving panel content. The panel has a two-character left gutter: the current input shows a prompt chevron and each past command line carries a green success or red failure circle, while normal output lines stay in the main column after the gutter. The panel keeps up to 10,000 scrollback lines, a 2046-character input buffer and 50 command history entries. The input row scrolls horizontally to keep the caret visible, and the output viewport clips long lines without wrapping. A draggable scrollbar appears on the right edge only when the output exceeds the visible viewport, with a low-opacity thumb that rises to partial opacity while hovered.
 
-- `help` lists the command surface.
-- `set gamehour to <hour>` sets the session clock.
-- `setav speedmult <value>` scales the player's ground speed.
-- `tcl` toggles free-flight collision.
-- `fw <weather formid|editor id>` forces a loaded weather.
-- `save [name]` writes a new numbered save or a named save.
-- `load [name]` loads a named save or the newest readable save.
-- `player.getpos [x|y|z]` prints reference feet position in game units.
-- `player.getangle [x|y|z]` prints reference angles in degrees.
+Text editing supports left/right arrows, Home/End, word movement with Ctrl/Alt and arrows, Shift selection, Ctrl/Alt+Backspace/Delete word deletion, Ctrl+Shift+Delete/Backspace, Ctrl+A select-all, and history browsing with Up/Down that skips duplicate commands. The input text has a subtle dark outline and syntax highlighting: known commands are green, unknown commands red, strings and identifier arguments yellow, and numeric literals blue. The input caret is drawn as an accent bar on the left edge of its character cell and stays visible while the input scrolls. The output buffer supports click-drag selection, double-click word selection, triple-click line selection, copy/cut/paste through the system clipboard, mouse wheel scrolling, PageUp/PageDown and Ctrl+Up/Down scrolling. Escape closes the console; Enter or Numpad Enter submits.
 
-Unknown commands print `Script command "<name>" not found.` The console and menu never own input at the same time; Escape closes the console before it can open the pause menu.
+The console parses and completes commands from the embedded retail command table in `openfnv-obscript`: 205 console commands, 640 script functions and 16 parser keywords with names, aliases, opcodes, descriptions and parameter descriptors. Command lookup is case-insensitive and follows script-before-console precedence. Reference prefixes use `ref.command` or `ref->command`; commands that require a reference default to the player when no prefix is given. Argument placeholders and optionality come from the command table, while closed-set completion values come from their owning argument types. A compact borderless translucent suggestion popup floats above the command line, anchored to the left edge of the argument at the caret and sized to its candidates; it is driven by the single argument at the caret: command or alias candidates for the command token, then only the current parameter's allowed candidates for each later token, with the selected row highlighted; it updates as the input changes, hides when the current argument has no fixed candidates, and supports keyboard and mouse selection: Tab cycles forward, Shift+Tab cycles backward, hovering a row highlights it, clicking accepts it and the wheel scrolls long candidate lists. The `help` command lists the console and script tables in retail format and filters them case-insensitively, including loaded game settings when a search term is given.
+
+Supported command handlers are:
+
+- `Help [search]` lists and filters the tables.
+- `set gamehour to <value>` sets the session clock.
+- `SetActorValue` / `SetAV` with `speedmult <value>` scales the player's ground speed.
+- `ToggleCollision` / `TCL` toggles free-flight collision.
+- `ForceWeather` / `fw <weather> [override]` forces a loaded weather form or editor ID immediately.
+- `SetWeather` / `sw <weather> [override]` selects the next weather form.
+- `ReleaseWeatherOverride` / `rwo` releases a pinned weather override.
+- `SaveGame` / `save <name>` writes a named OpenFNV save.
+- `LoadGame` / `load <name>` loads a named OpenFNV save.
+- `GetPos <x|y|z>` prints the player's reference feet position in game units.
+- `GetAngle <x|y|z>` prints the player's reference angles in degrees.
+
+Unknown commands print `Script command "<name>" not found.`. Commands present in the retail table without a handler print `Command "<name>" is not implemented.`. The complete command index and documentation links for remaining handlers live in #405. The console and menu never own input at the same time; Escape closes the console before it can open the pause menu.
 
 ## Reticle
 

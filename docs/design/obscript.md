@@ -8,6 +8,7 @@
 - `openfnv-world` stores script and quest components. The loader resolves script reference FormIDs and quest script links through the plugin load order.
 - `openfnv-game` owns one `ScriptRuntime` in the session and supplies the current player pose, interior state, rain and snow conditions, current weather and transition percentage through `ScriptView`.
 - The renderer reads enabled activator references from `Session::active_weather_activators()`; it does not execute scripts.
+- `openfnv-obscript::command_table()` owns the embedded retail command metadata: 205 console commands, 640 script functions and 16 parser keywords with names, aliases, opcodes, descriptions and parameter descriptors. The host console derives parsing, completion and `help` listings from it, and runtime tests use it to match command names.
 
 ## Runtime
 
