@@ -10,6 +10,7 @@ mod codec;
 mod error;
 mod file;
 mod header;
+mod legacy;
 mod naming;
 mod serde_fields;
 mod state;
@@ -22,6 +23,7 @@ pub use error::{Result, SaveError};
 pub use file::{read_metadata, read_save, write_document};
 pub use header::{Header, format_play_time, parse_play_time};
 pub use naming::{
-    EXTENSION, SaveEntry, file_name, list_saves, next_save_number, saves_directory, scrubbed_name,
+    EXTENSION, SaveEntry, backup_path, file_name, list_saves, next_save_number, saves_directory,
+    scrubbed_name, sort_saves,
 };
 pub use state::{ChangedGlobal, LoadedSave, Place, SaveDocument, SaveState, State};

@@ -71,6 +71,21 @@ pub fn file_name(header: &Header) -> String {
     format!("{}.{EXTENSION}", scrubbed_name(&stem))
 }
 
+/// Returns the sibling backup path used when replacing an existing save.
+///
+/// The backup keeps the full original file name and appends `.bak`, so
+/// `foo.ofsave` rotates to `foo.ofsave.bak` before the new save is renamed in.
+#[must_use]
+pub fn backup_path(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    name.push(".bak");
+
+    path.with_file_name(name)
+}
+
 /// Returns the next numbered save slot after the listed saves.
 #[must_use]
 pub fn next_save_number(entries: &[SaveEntry]) -> u32 {
@@ -117,14 +132,19 @@ pub fn list_saves(directory: &Path) -> Result<Vec<SaveEntry>> {
         });
     }
 
+    sort_saves(&mut entries);
+
+    Ok(entries)
+}
+
+/// Sorts saves newest first with a deterministic filename tie-break.
+pub fn sort_saves(entries: &mut [SaveEntry]) {
     entries.sort_by(|left, right| {
         right
             .modified
             .cmp(&left.modified)
             .then_with(|| right.path.file_name().cmp(&left.path.file_name()))
     });
-
-    Ok(entries)
 }
 
 /// Returns whether a path has the OpenFNV save extension, ignoring case.
