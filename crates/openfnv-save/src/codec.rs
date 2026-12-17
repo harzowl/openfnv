@@ -1,16 +1,17 @@
-//! MessagePack codec for OpenFNV saves.
+//! MessagePack codec and legacy wire-version migration for OpenFNV saves.
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use crate::error::{Result, SaveError};
 use crate::header::Header;
+use crate::legacy::{LEGACY_MAGIC, is_legacy};
 use crate::state::SaveDocument;
 
 /// Save file magic.
 pub(crate) const MAGIC: &[u8; 8] = b"OPENFNV\0";
 
-/// Wire-format version.
+/// Wire-format version written by current builds.
 ///
 /// Additive fields do not change this. A breaking field change does.
 pub const VERSION: u32 = 2;
@@ -43,23 +44,58 @@ pub(crate) fn encode_document(document: &SaveDocument) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Decodes one complete save document.
-pub(crate) fn decode_document(bytes: &[u8]) -> Result<SaveDocument> {
-    let document: SaveDocument = decode_named(payload(bytes)?)?;
+/// Format detected from a save file's magic bytes.
+enum Format {
+    /// Current MessagePack format behind the OPENFNV magic.
+    Current,
 
-    validate_document(&document)?;
-
-    Ok(document)
+    /// Legacy hand-rolled format behind the OFNVSV magic.
+    Legacy,
 }
 
-/// Decodes only the header fields for save lists.
+/// Classifies a save file by magic before decoding its version.
+fn format(bytes: &[u8]) -> Result<Format> {
+    if bytes.len() < LEGACY_MAGIC.len() {
+        return Err(SaveError::TooShort { size: bytes.len() });
+    }
+
+    if bytes.starts_with(MAGIC) {
+        return Ok(Format::Current);
+    }
+
+    if is_legacy(bytes) {
+        return Ok(Format::Legacy);
+    }
+
+    Err(SaveError::BadMagic)
+}
+
+/// Decodes one complete save document, migrating legacy wire versions.
+pub(crate) fn decode_document(bytes: &[u8]) -> Result<SaveDocument> {
+    match format(bytes)? {
+        Format::Current => {
+            let document: SaveDocument = decode_named(payload(bytes)?)?;
+            validate_document(&document)?;
+
+            Ok(document)
+        }
+        Format::Legacy => crate::legacy::decode_document(bytes),
+    }
+}
+
+/// Decodes only the header fields for save lists and legacy metadata.
 pub(crate) fn decode_header_bytes(bytes: &[u8]) -> Result<Header> {
-    let envelope: HeaderEnvelope = decode_named(payload(bytes)?)?;
-    let header = envelope.header;
+    match format(bytes)? {
+        Format::Current => {
+            let envelope: HeaderEnvelope = decode_named(payload(bytes)?)?;
+            let header = envelope.header;
 
-    header.validate()?;
+            header.validate()?;
 
-    Ok(header)
+            Ok(header)
+        }
+        Format::Legacy => crate::legacy::decode_header(bytes),
+    }
 }
 
 /// Decodes one named MessagePack payload and rejects trailing bytes.
@@ -79,7 +115,7 @@ where
     Ok(value)
 }
 
-/// Validates the envelope and returns the MessagePack payload bytes.
+/// Validates a current-envelope save and returns its MessagePack payload.
 fn payload(bytes: &[u8]) -> Result<&[u8]> {
     if bytes.len() < HEADER_LEN {
         return Err(SaveError::TooShort { size: bytes.len() });
@@ -108,7 +144,7 @@ fn payload(bytes: &[u8]) -> Result<&[u8]> {
 }
 
 /// Validates save metadata and finite state values.
-fn validate_document(document: &SaveDocument) -> Result<()> {
+pub(crate) fn validate_document(document: &SaveDocument) -> Result<()> {
     document.header.validate()?;
 
     let transform = document.state.transform;

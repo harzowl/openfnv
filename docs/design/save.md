@@ -26,8 +26,20 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 
 ## Files and directories
 
-`write_document` serializes the document and writes it atomically through a sibling temporary file, flush and rename, creating the parent directory when needed. `read_save` parses the full file into header, plugin list and domain state. `read_metadata` reads only the header fields for save lists. `list_saves` scans a directory for `.ofsave` files, keeps corrupt files visible with a `None` header and sorts newest first. `file_name` builds a scrubbed `Save <n> - <player>, <location>, <hh.mm.ss>.ofsave` name. `saves_directory` returns the `saves` child of the data directory.
+`write_document` serializes the document, creates the parent directory, flushes and fsyncs a sibling temporary file, copies any existing target to the sibling `<name>.ofsave.bak` backup through another synced temp rename, renames the new file into place, and fsyncs the parent directory. Reads, writes and metadata scans share a process-wide save I/O lock so concurrent callers never observe a partial rotation or rename.
+
+`read_save` parses the full file into header, plugin list and domain state. `read_metadata` reads only the header fields for save lists. `list_saves` scans a directory for `.ofsave` files, keeps corrupt files visible with a `None` header and sorts newest first; `sort_saves` is the shared ordering used by the scanner and host cache. `file_name` builds a scrubbed `Save <n> - <player>, <location>, <hh.mm.ss>.ofsave` name. `saves_directory` returns the `saves` child of the data directory.
+
+## Legacy wire versions
+
+`SaveDocument::from_bytes` and `read_metadata` migrate earlier saves instead of rejecting them. Wire version 1 (`OFNVSV`, 38-byte fixed debug record) migrates to a synthetic save header with its cell, feet pose and rotation. Legacy wire version 2 (`OFNVSV` hand-rolled header, state and plugin lists) decodes into the current document layout. Fixtures for v1, legacy v2 and current MessagePack v2 live under `crates/openfnv-save/tests/fixtures/`.
+
+## Host save lifecycle
+
+The host `SaveCatalog` runs directory scans on a named background job worker and caches the latest successful entry list per directory. Opening or refreshing a save/load page requests a rescan without blocking the frame; completed scans update the menu only when the directory matches and the entries changed. A save written by the menu updates the cache immediately before the background rescan confirms it.
+
+The save and load pages paginate at eight rows per page with previous/next rows, so a directory with hundreds of saves never spawns one entity per file. UI pagination and revision-cached text state live in `openfnv-ui`.
 
 ## Tests
 
-The codec tests round-trip header, state and plugins for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, and reject bad magic, versions, headers, truncation, trailing bytes and invalid state values.
+The codec tests round-trip header, state and plugins for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, reject bad magic, versions, headers, truncation, trailing bytes and invalid state values, decode every wire-version fixture, verify backup rotation, and run concurrent readers/writers against one save.

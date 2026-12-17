@@ -7,8 +7,8 @@ use openfnv_data::{CellGrid, Rotation, Transform};
 
 use crate::{
     ChangedGlobal, EXTENSION, Header, Place, SaveDocument, SaveError, SaveState, VERSION,
-    file_name, format_play_time, list_saves, parse_play_time, read_metadata, read_save,
-    saves_directory, scrubbed_name, write_document,
+    backup_path, file_name, format_play_time, list_saves, parse_play_time, read_metadata,
+    read_save, saves_directory, scrubbed_name, write_document,
 };
 
 /// Test transform shared by the document fixtures.
@@ -229,6 +229,140 @@ fn rejects_truncated_trailing_and_invalid_state_data() {
         document.to_bytes(),
         Err(SaveError::Malformed { .. })
     ));
+}
+
+#[test]
+fn rotates_the_previous_save_to_a_backup_sibling() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("slot.ofsave");
+    let mut first = exterior_document();
+    let first_value = first.clone();
+
+    write_temp(&path, &first);
+    assert!(!backup_path(&path).exists());
+
+    first.header.save_number = 4;
+    first.state.transform.position.x = 123.0;
+    write_temp(&path, &first);
+
+    let backup = backup_path(&path);
+    assert_eq!(
+        backup.file_name().and_then(|name| name.to_str()),
+        Some("slot.ofsave.bak")
+    );
+    assert_eq!(read_save(&backup).expect("backup"), loaded(&first_value));
+    assert_eq!(read_save(&path).expect("current"), loaded(&first));
+}
+
+#[test]
+fn migrates_each_legacy_wire_version_fixture() {
+    let v1 = include_bytes!("../../tests/fixtures/wire-v1.ofsave");
+    let migrated = SaveDocument::from_bytes(v1).expect("v1 migration");
+
+    assert_eq!(migrated.header.save_number, 1);
+    assert_eq!(migrated.header.play_time, "000.00.00");
+    assert_eq!(
+        migrated.state.place,
+        Place::Interior {
+            cell: FormId::from_raw(0x000d_aebb)
+        }
+    );
+    assert_eq!(migrated.state.transform.position.x, -67912.0);
+    assert_eq!(migrated.state.transform.rotation.yaw, 2.25);
+    assert_eq!(
+        read_metadata_from_bytes(v1).expect("v1 metadata"),
+        migrated.header
+    );
+
+    let v2 = include_bytes!("../../tests/fixtures/wire-v2-ofnvsv.ofsave");
+    let migrated = SaveDocument::from_bytes(v2).expect("v2 legacy migration");
+
+    assert_eq!(migrated.header.save_number, 7);
+    assert_eq!(migrated.header.player_name, "Legacy Courier");
+    assert_eq!(
+        migrated.plugins,
+        ["FalloutNV.esm".to_string(), "DeadMoney.esm".to_string()]
+    );
+    assert_eq!(
+        migrated.state.place,
+        Place::Exterior {
+            worldspace: FormId::from_raw(0x000d_a726),
+            grid: CellGrid { x: -18, y: 0 },
+        }
+    );
+    assert_eq!(migrated.state.globals.len(), 1);
+    assert_eq!(migrated.state.globals[0].form, FormId::from_raw(0x38));
+    assert_eq!(
+        read_metadata_from_bytes(v2).expect("v2 metadata"),
+        migrated.header
+    );
+
+    let current = include_bytes!("../../tests/fixtures/wire-v2-messagepack.ofsave");
+    let decoded = SaveDocument::from_bytes(current).expect("current v2 fixture");
+
+    assert_eq!(decoded.header.save_number, 3);
+    assert_eq!(decoded.header.player_name, "Tester");
+    assert_eq!(decoded.plugins.len(), 2);
+    assert_eq!(decoded.state.globals.len(), 2);
+    assert_eq!(decoded.to_bytes().expect("re-encode"), current);
+    assert_eq!(
+        read_metadata_from_bytes(current).expect("current metadata"),
+        decoded.header
+    );
+}
+
+#[test]
+fn serializes_reads_and_writes_of_one_save_without_torn_files() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("concurrent.ofsave");
+    let barrier = std::sync::Barrier::new(4);
+
+    std::thread::scope(|scope| {
+        for index in 0..4u32 {
+            let barrier = &barrier;
+            let path = &path;
+
+            scope.spawn(move || exercise_concurrent_writer(path, index, barrier));
+        }
+    });
+
+    let loaded = read_save(&path).expect("final read");
+    assert!(loaded.header.save_number > 0);
+    assert!(backup_path(&path).is_file());
+}
+
+/// Runs repeated save reads and writes for one concurrent test thread.
+fn exercise_concurrent_writer(path: &std::path::Path, index: u32, barrier: &std::sync::Barrier) {
+    barrier.wait();
+
+    for round in 0..8u32 {
+        let mut document = exterior_document();
+
+        document.header.save_number = index + 1 + round;
+        write_document(path, &document).expect("write");
+
+        let loaded = read_save(path).expect("read");
+
+        assert_eq!(loaded.header, document.header);
+    }
+}
+
+/// Builds the loaded-save comparison value for one document.
+fn loaded(document: &SaveDocument) -> crate::LoadedSave {
+    crate::LoadedSave {
+        header: document.header.clone(),
+        state: document.state.clone(),
+        plugins: document.plugins.clone(),
+    }
+}
+
+/// Reads only metadata from bytes through a temporary save file.
+fn read_metadata_from_bytes(bytes: &[u8]) -> Result<Header, SaveError> {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("fixture.ofsave");
+
+    std::fs::write(&path, bytes).expect("fixture write");
+    read_metadata(&path)
 }
 
 #[test]
