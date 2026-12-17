@@ -164,6 +164,12 @@ pub struct Session {
 
     /// ObScript quest instances, locals and dynamic reference state.
     script: ScriptRuntime,
+
+    /// Plugin names recorded in saves written by this session.
+    plugins: Vec<String>,
+
+    /// Total real play time for the save header, in seconds.
+    play_time_seconds: f64,
 }
 
 impl Session {
@@ -186,6 +192,7 @@ impl Session {
         let cell = world
             .cell_by_id(cell_id)
             .ok_or(SessionError::MissingCell { cell: cell_id })?;
+
         let landscape = world
             .landscape(cell)
             .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
@@ -202,11 +209,15 @@ impl Session {
         let spawn = world
             .entry_spawn(cell)
             .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
+
         let time_scale = world
             .global_by_editor_id("TimeScale")
             .map_or(DEFAULT_TIME_SCALE, |global| global.value);
+
         let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
+
         let mut weather = WeatherState::new();
+
         let spawn_position = spawn.transform.position;
         weather.enter_cell(&world, cell, worldspace, spawn_position);
 
@@ -219,11 +230,13 @@ impl Session {
         terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
 
         let config = character_config(&world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
+
         let center = Position::new(
             spawn.transform.position.x,
             spawn.transform.position.y,
             spawn.transform.position.z + config.center_height(),
         );
+
         let character = physics.add_character(center, config);
 
         physics.refresh_queries();
@@ -248,6 +261,8 @@ impl Session {
             hours_per_second: time_scale / 3600.0,
             weather,
             script,
+            plugins: vec!["FalloutNV.esm".to_string()],
+            play_time_seconds: 0.0,
         })
     }
 
@@ -259,7 +274,13 @@ impl Session {
         self.apply_look(input.look);
 
         let elapsed = delta.value();
+
+        if elapsed.is_finite() && elapsed > 0.0 {
+            self.play_time_seconds += f64::from(elapsed);
+        }
+
         let advanced = self.game_hour + elapsed * self.hours_per_second;
+
         let days = (advanced / 24.0).floor();
 
         if days >= 1.0 {
@@ -297,10 +318,12 @@ impl Session {
         }
 
         let plan = self.clock.advance(delta);
+
         let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
 
         for index in 0..plan.steps {
             let direction = self.direction(input);
+
             let jump = self.jump_requested && index == 0;
 
             self.physics.move_character(
@@ -339,7 +362,9 @@ impl Session {
         else {
             return false;
         };
+
         let cell = destination.cell();
+
         let Some(form) = self
             .world
             .cell(cell)
@@ -347,6 +372,7 @@ impl Session {
         else {
             return false;
         };
+
         let position = Position::new(
             teleport.transform.position.x,
             teleport.transform.position.y,
@@ -390,11 +416,15 @@ impl Session {
         let Some(worldspace) = self.worldspace else {
             return;
         };
+
         let Some(position) = self.physics.character_position(&self.character) else {
             return;
         };
+
         let x = (position.x / CELL_SIZE).floor() as i32;
+
         let y = (position.y / CELL_SIZE).floor() as i32;
+
         let Some(cell) = self.world.cell_in_grid(worldspace, x, y) else {
             return;
         };
@@ -424,17 +454,10 @@ pub(crate) fn character_config(
     half_extents: Extents,
     actor_scale: f32,
 ) -> CharacterConfig {
-    let setting = |name: &str, fallback: f32| {
-        world
-            .game_setting_float(name)
-            .filter(|value| value.is_finite())
-            .unwrap_or(fallback)
-    };
-    let base_speed = setting("fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
-    let run_multiplier = setting("fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
-    let move_speed = base_speed * DEFAULT_SPEED_MULTIPLIER * 0.01 * run_multiplier;
-    let jump_height = setting("fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
-    let swimming_multiplier = setting("fJumpSwimmingMult", DEFAULT_JUMP_SWIMMING_MULTIPLIER);
+    let move_speed = move_speed_for(world, DEFAULT_SPEED_MULTIPLIER);
+    let jump_height = game_setting_float(world, "fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
+    let swimming_multiplier =
+        game_setting_float(world, "fJumpSwimmingMult", DEFAULT_JUMP_SWIMMING_MULTIPLIER);
 
     CharacterConfig::from_half_extents(
         half_extents,
@@ -445,6 +468,22 @@ pub(crate) fn character_config(
     )
 }
 
+/// Returns a finite float game setting or its documented fallback.
+fn game_setting_float(world: &World, name: &str, fallback: f32) -> f32 {
+    world
+        .game_setting_float(name)
+        .filter(|value| value.is_finite())
+        .unwrap_or(fallback)
+}
+
+/// Computes ground speed from the loaded GMST values and a SpeedMult value.
+pub(super) fn move_speed_for(world: &World, speed_multiplier: f32) -> f32 {
+    let base_speed = game_setting_float(world, "fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
+    let run_multiplier = game_setting_float(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
+
+    base_speed * speed_multiplier * 0.01 * run_multiplier
+}
+
 impl Session {
     /// Updates the controller's swimming state from the active cell's water depth.
     fn update_swimming(&mut self) {
@@ -453,14 +492,19 @@ impl Session {
 
             return;
         };
+
         let Some(position) = self.physics.character_position(&self.character) else {
             self.character.set_swimming(false);
 
             return;
         };
+
         let config = *self.character.config();
+
         let feet = position.z - config.center_height();
+
         let actor_height = config.actor_height().max(f32::EPSILON);
+
         let depth = (water - feet) / actor_height;
         self.character
             .set_swimming(depth >= SWIMMING_DEPTH_THRESHOLD);

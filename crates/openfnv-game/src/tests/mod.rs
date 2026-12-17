@@ -5,6 +5,7 @@ mod character;
 mod debug;
 mod fly;
 mod physics;
+mod save;
 mod script;
 mod sprint;
 mod water;
@@ -14,8 +15,8 @@ use std::f32::consts::{PI, TAU};
 
 use openfnv_core::{FormId, GameTime, Radians, Seconds};
 use openfnv_data::{
-    ByteRgba, Cell as CellData, CellGrid, CellLighting, GameSetting, Landscape, Position,
-    RecordKind, Rotation, Transform, Worldspace,
+    ByteRgba, Cell as CellData, CellGrid, CellLighting, GameSetting, Landscape, RecordKind,
+    Rotation, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
@@ -107,13 +108,6 @@ fn session_at_hour(hour: f32) -> Session {
     let mut session = Session::new(world, id, 2).expect("session");
     session.set_game_hour(GameTime::from_hours(hour));
     session
-}
-
-fn session_with_directory() -> (Session, tempfile::TempDir) {
-    let (world, id) = world();
-    let session = Session::new(world, id, 2).expect("session");
-
-    (session, tempfile::tempdir().expect("temp dir"))
 }
 
 fn settled_session() -> Session {
@@ -319,57 +313,12 @@ fn static_hulls_block_the_character() {
 }
 
 #[test]
-fn session_saves_and_restores_the_pose() {
-    let (mut session, directory) = session_with_directory();
-    let path = directory.path().join("debug.sav");
-
-    settle(&mut session);
-
-    let saved = session.pose().expect("pose");
-
-    session.save(&path).expect("save");
-
-    walk(&mut session, 60);
-
-    assert_ne!(session.pose().expect("pose"), saved);
-
-    session.load(&path).expect("load");
-
-    let restored = session.pose().expect("pose");
-
-    assert!((restored.transform.position.x - saved.transform.position.x).abs() < 1e-4);
-    assert!((restored.transform.position.y - saved.transform.position.y).abs() < 1e-4);
-    assert!((restored.transform.position.z - saved.transform.position.z).abs() < 1e-4);
-    assert_eq!(restored.cell, saved.cell);
-}
-
-#[test]
 fn a_session_needs_a_cell() {
     let (world, _) = world();
 
     assert!(matches!(
         Session::new(world, FormId::from_raw(0x901), 2),
         Err(SessionError::MissingCell { .. })
-    ));
-}
-
-#[test]
-fn a_save_from_another_cell_is_rejected() {
-    let (mut session, directory) = session_with_directory();
-    let path = directory.path().join("other.sav");
-
-    openfnv_save::write_state(
-        &path,
-        openfnv_save::State {
-            cell: FormId::from_raw(0x901),
-            transform: Transform::default(),
-        },
-    )
-    .expect("write");
-
-    assert!(matches!(
-        session.load(&path),
-        Err(SessionError::WrongCell { .. })
     ));
 }
 
@@ -399,27 +348,6 @@ fn runs_on_goodsprings_when_available() {
         (walked.transform.position.y - start.transform.position.y).abs() > 50.0,
         "{walked:?} from {start:?}"
     );
-}
-
-#[test]
-fn follows_the_cell_under_the_player() {
-    let (world, start, next) = streaming_world();
-    let mut session = Session::new(world, start, 2).expect("session");
-    let directory = tempfile::tempdir().expect("temp dir");
-    let path = directory.path().join("state.sav");
-
-    openfnv_save::write_state(
-        &path,
-        openfnv_save::State {
-            cell: start,
-            transform: Transform::new(Position::new(-69_000.0, 0.0, 64.0), Rotation::ZERO),
-        },
-    )
-    .expect("write state");
-    session.load(&path).expect("load");
-    session.step(Input::default(), Seconds::new(0.0));
-
-    assert_eq!(session.pose().expect("pose").cell, next);
 }
 
 pub(crate) fn add_setting(world: &mut World, raw: u32, editor_id: &str, data: Vec<u8>) {
