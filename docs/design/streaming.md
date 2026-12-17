@@ -7,20 +7,21 @@ budgets. The spans in [diagnostics](diagnostics.md) expose both sides.
 ## Shared caches and models
 
 `AssetSource` opens every archive once and keeps its file handles open under a
-lock. Reads return shared `Arc<[u8]>` buffers from a bounded cache (512 entries
-and 64 MiB total, including cached misses), so repeated cells do not reopen or
-re-decompress the same asset.
+lock. Reads return shared `Arc<[u8]>` buffers from a bounded cache, so repeated
+cells do not reopen or re-decompress the same asset. `AssetSource::cache_metrics`
+reports the configured bounds and current residency.
 
 Model parsing and static collision extraction live in `openfnv-models`, below
-the Bevy renderer. A shared `ModelCache` bounded to 256 models parses each NIF
-once into its render scene and local collision shapes; scene and collision
-workers receive the same `Arc<ModelCache>`. `openfnv-render` re-exports the
-shared placement and collider types instead of owning a second parser or cache.
+the Bevy renderer. A shared bounded `ModelCache` parses each NIF once into its
+render scene and local collision shapes; scene and collision workers receive the
+same `Arc<ModelCache>`. `openfnv-render` re-exports the shared placement and
+collider types instead of owning a second parser or cache. The cache's limit and
+residency are exposed through `ModelCacheMetrics` rather than public constants.
 
 ## Scene worker
 
-`SceneService` owns one worker and a bounded cache of up to 512 prepared
-chunks. Each chunk is keyed by cell FormID or persistent-reference FormID and
+`SceneService` owns one worker and a bounded cache of prepared chunks. Each
+chunk is keyed by cell FormID or persistent-reference FormID and
 contains the prepared meshes and decoded textures for that unit. A window is a
 deterministic list of cell chunks followed by persistent references that fall
 outside the loaded cell lists.
@@ -40,7 +41,7 @@ stream.
 
 ## Terrain LOD stream
 
-The terrain LOD worker selects the retail quadtree for the active exterior worldspace from its `.DLODSettings` file and the player position, then prepares only the selected retail LOD NIFs, morph heights and diffuse, normal and noise textures. Selected nodes are keyed by worldspace, level and cell coordinates in a second bounded cache of up to 512 prepared chunks.
+The terrain LOD worker selects the retail quadtree for the active exterior worldspace from its `.DLODSettings` file and the player position, then prepares only the selected retail LOD NIFs, morph heights and diffuse, normal and noise textures. Selected nodes are keyed by worldspace, level and cell coordinates in a second bounded cache of prepared chunks; its configured limit is reported by the cache metrics.
 
 The main thread keeps the current LOD window visible until every entering node of the next window has spawned under the frame budget, then switches the visible set together. Quarters replacing a previously visible parent start a one-second fade from their corner of the parent's diffuse and normal maps to their own textures; parent texture images stay resident until that fade finishes. Already loaded coarsest-level chunks remain hidden while split. Unchanged nodes keep their entities and assets, and leaving nodes hide and retire incrementally. Interiors and worldspaces without a `.DLODSettings` file request an empty view so the previous LOD chunks retire.
 
@@ -61,8 +62,8 @@ them only with a trace that shows the flush is not stalling.
 
 ## Collision worker
 
-`CollisionService` shares the same model cache and owns a per-cell
-`CollisionCache` bounded to 512 chunks. It extracts world-space colliders only
+`CollisionService` shares the same model cache and owns a bounded per-cell
+`CollisionCache`. It extracts world-space colliders only
 for cells or persistent references not already cached, then builds a complete
 `PhysicsWorld` from cached shapes, terrain, and enabled persistent references
 such as load doors. On completion the session swaps the world in one frame and
@@ -77,6 +78,14 @@ helpers.
 
 ## Jobs, cancellation and backpressure
 
+Scene, collision, terrain LOD and save workers construct through `bon` builders.
+Required inputs such as thread names, worker closures and shared handles are
+enforced at compile time; optional job tuning comes from `JobPolicy::default()`.
+`SceneService`, `CollisionService` and `TerrainLodService` accept a deliberate
+`JobPolicy` override through their builders, and `SaveCatalog` owns its
+`SaveCatalogPolicy::default()`. Raw tuning constructors stay private or
+crate-private.
+
 Scene and collision workers use the shared `KeyedService` on top of
 `openfnv-core`'s bounded `JobService`. Each service has one named worker thread,
 a single-slot latest-request-wins mailbox and a bounded response queue. A newer
@@ -85,9 +94,9 @@ cell/radius request cancels the running job through a cooperative
 Workers check cancellation between chunks, cells, references and mesh
 preparations instead of completing stale windows.
 
-Failures use the typed `WindowError` and retry once automatically while the
-generation is still current. The service reports `JobPhase`, generation, retry
-count and the latest error through `status()`.
+Failures use the typed `WindowError` and follow the service policy's retry
+limit while the generation is still current. The service reports `JobPhase`,
+generation, retry count and the latest error through `status()`.
 
 ## Request rules
 
@@ -98,9 +107,9 @@ count and the latest error through `status()`.
 - The worker logs a batch result once per request: chunk, mesh, texture or body
   count, plus the number of chunks in the window.
 - Hot per-frame work is a trace span, never an info or debug log.
-- Bounded cache limits are `MAX_CACHED_MODELS = 256`, `MAX_CACHED_CHUNKS =
-512` (the limit used by prepared scene, terrain LOD and distant-object block caches), `MAX_CACHED_COLLIDER_CHUNKS = 512`,
-  `MAX_CACHE_ENTRIES = 512` and `MAX_CACHE_BYTES = 64 MiB`.
+- Cache bounds are private to their owning cache and reported through metrics:
+  `max_entries` alongside current residency, hits, misses and evictions. Public
+  constants are reserved for format or domain contracts and typed identities.
 
 ## Cache and residency metrics
 

@@ -36,7 +36,7 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 
 ## Host save lifecycle
 
-The host `SaveCatalog` runs directory scans on a named background job worker and caches the latest successful entry list per directory. Opening or refreshing a save/load page requests a rescan without blocking the frame; completed scans update the menu only when the directory matches and the entries changed. A save written by the menu updates the cache immediately before the background rescan confirms it.
+The host `SaveCatalog` runs directory scans on a named background job worker built through its `bon` builder with an optional `SaveCatalogPolicy::default()` and caches the latest successful entry list per directory. Opening or refreshing a save/load page requests a rescan without blocking the frame; completed scans update the menu only when the directory matches and the entries changed. A save written by the menu updates the cache immediately before the background rescan confirms it.
 
 The save and load pages paginate at eight rows per page with previous/next rows, so a directory with hundreds of saves never spawns one entity per file. UI pagination and revision-cached text state live in `openfnv-ui`.
 

@@ -50,6 +50,15 @@ Name things by the game concept they represent. A struct should read the same in
 - Format vocabulary stays at the parser boundary. Inside and above it, use domain types.
 - Prefer the term a player or designer would use, then the term the format uses.
 
+## Service construction and constants
+
+Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) rules.
+
+- OpenFNV uses `bon` for bounded services, workers and queues. Builders require their injected handles or worker closure at compile time and accept an optional owned policy; `JobService`, `KeyedService`, `SceneService`, `CollisionService`, `TerrainLodService` and `SaveCatalog` follow this pattern.
+- Defaults live in owning policy types such as `JobPolicy::default()` and `SaveCatalogPolicy::default()`. Callers override only deliberate fields through the policy builder and never pass default queue sizes or retry counts to a raw constructor.
+- Implementation defaults, cache bounds and internal asset paths stay private. Metrics expose `max_entries` and current residency; public constants are limited to the format or domain contract allowlist in `xtask/src/boundaries.rs` and typed value identities such as `ZERO`, `IDENTITY`, `ALL` and wire signatures.
+- `cargo run --package xtask -- check` rejects public raw constructors on bounded services and public implementation constants outside that allowlist.
+
 ## Generated references
 
 Follow shared [generated reference](docs/agent-rules/rules/general/docs.md#generated-references) rules.

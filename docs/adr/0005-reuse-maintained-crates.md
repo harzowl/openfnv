@@ -18,6 +18,7 @@ The project also needs to use the latest features of its dependencies, not a pin
   - `tracing` and `tracing-subscriber` for diagnostics
   - `clap` for the command line
   - `serde` and `toml` for typed settings
+  - `bon` for compile-time-checked service builders
 - Use the latest stable release and the features it provides. Read the changelog range between the locked and target versions, not only the newest release.
 - Adopt an upstream feature when it replaces custom code and preserves behaviour.
 - Record a hold with the reason and the condition that unblocks it when a crate cannot move.
