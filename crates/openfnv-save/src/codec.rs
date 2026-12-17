@@ -14,7 +14,7 @@ pub(crate) const MAGIC: &[u8; 8] = b"OPENFNV\0";
 /// Wire-format version written by current builds.
 ///
 /// Additive fields do not change this. A breaking field change does.
-pub const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 2;
 
 /// Length of the magic and version header.
 const HEADER_LEN: usize = MAGIC.len() + 4;

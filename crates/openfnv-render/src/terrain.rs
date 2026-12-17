@@ -1,17 +1,9 @@
 //! Landscape quadrant meshes.
 
 use openfnv_core::{Direction, FormId, Position, Rgba, TextureCoordinate};
-use openfnv_data::{
-    CELL_SIZE, ColorGrid, HeightGrid, Landscape, NormalGrid, Quadrant, SAMPLE_SPACING,
-};
+use openfnv_data::{CellGrid, ColorGrid, HeightGrid, Landscape, NormalGrid, Quadrant};
 
 use crate::vertex::Vertex;
-
-/// The number of samples along one quadrant edge.
-const QUADRANT_SIDE: usize = 17;
-
-/// The number of quads along one quadrant edge.
-const QUADRANT_QUADS: usize = QUADRANT_SIDE - 1;
 
 /// Landscape texture repeats across one cell edge.
 ///
@@ -44,7 +36,8 @@ pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Te
     let Some(heights) = landscape.heights.as_ref() else {
         return Vec::new();
     };
-    let origin = Position::new(grid_x as f32 * CELL_SIZE, grid_y as f32 * CELL_SIZE, 0.0);
+    let cell_size = CellGrid::world_size().value();
+    let origin = Position::new(grid_x as f32 * cell_size, grid_y as f32 * cell_size, 0.0);
 
     Quadrant::ALL
         .into_iter()
@@ -77,11 +70,14 @@ fn build_quadrant(
     base_texture: Option<FormId>,
 ) -> TerrainMesh {
     let (start_column, start_row) = quadrant.start();
-    let uv_scale = LANDSCAPE_TILES_PER_CELL / CELL_SIZE;
-    let mut vertices = Vec::with_capacity(QUADRANT_SIDE * QUADRANT_SIDE);
+    let cell_size = CellGrid::world_size().value();
+    let spacing = HeightGrid::sample_spacing().value();
+    let side = Quadrant::sample_side();
+    let uv_scale = LANDSCAPE_TILES_PER_CELL / cell_size;
+    let mut vertices = Vec::with_capacity(side * side);
 
-    for row in 0..QUADRANT_SIDE {
-        for column in 0..QUADRANT_SIDE {
+    for row in 0..side {
+        for column in 0..side {
             let cell_column = start_column + column;
             let cell_row = start_row + row;
             let height = heights.height(cell_column, cell_row).unwrap_or(0.0);
@@ -91,14 +87,14 @@ fn build_quadrant(
 
             vertices.push(Vertex {
                 position: Position::new(
-                    origin.x + cell_column as f32 * SAMPLE_SPACING,
-                    origin.y + cell_row as f32 * SAMPLE_SPACING,
+                    origin.x + cell_column as f32 * spacing,
+                    origin.y + cell_row as f32 * spacing,
                     origin.z + height,
                 ),
                 normal,
                 uv: TextureCoordinate::new(
-                    cell_column as f32 * SAMPLE_SPACING * uv_scale,
-                    cell_row as f32 * SAMPLE_SPACING * uv_scale,
+                    cell_column as f32 * spacing * uv_scale,
+                    cell_row as f32 * spacing * uv_scale,
                 ),
                 color: terrain_color(colors, cell_column, cell_row),
             });
@@ -130,13 +126,15 @@ fn terrain_color(colors: Option<&ColorGrid>, column: usize, row: usize) -> Rgba 
 
 /// Builds the counter-clockwise triangle list for a quadrant.
 fn quad_indices() -> Vec<u32> {
-    let mut indices = Vec::with_capacity(QUADRANT_QUADS * QUADRANT_QUADS * 6);
+    let side = Quadrant::sample_side();
+    let quads = side - 1;
+    let mut indices = Vec::with_capacity(quads * quads * 6);
 
-    for row in 0..QUADRANT_QUADS {
-        for column in 0..QUADRANT_QUADS {
-            let corner = (row * QUADRANT_SIDE + column) as u32;
+    for row in 0..quads {
+        for column in 0..quads {
+            let corner = (row * side + column) as u32;
             let right = corner + 1;
-            let above = corner + QUADRANT_SIDE as u32;
+            let above = corner + side as u32;
             let diagonal = above + 1;
 
             indices.extend_from_slice(&[corner, right, above, right, diagonal, above]);

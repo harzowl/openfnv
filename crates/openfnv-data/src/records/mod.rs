@@ -13,7 +13,7 @@ pub(crate) mod textures;
 pub(crate) mod weather;
 pub(crate) mod weather_types;
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameUnits};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, flag, text, u32_value};
@@ -170,6 +170,28 @@ pub struct CellGrid {
 
     /// Grid Y coordinate in cell units, not world units.
     pub y: i32,
+}
+
+impl CellGrid {
+    /// Width of one exterior cell in world units.
+    const WORLD_SIZE: f32 = 4096.0;
+
+    /// Returns the width of one exterior cell in world units.
+    #[must_use]
+    pub const fn world_size() -> GameUnits {
+        GameUnits::new(Self::WORLD_SIZE)
+    }
+
+    /// Returns the exterior cell grid square containing a world position.
+    #[must_use]
+    pub fn containing(position: Position) -> Self {
+        let size = Self::WORLD_SIZE;
+
+        Self {
+            x: (position.x / size).floor() as i32,
+            y: (position.y / size).floor() as i32,
+        }
+    }
 }
 
 /// Cell `DATA` flag selecting whether the cell has a water surface.

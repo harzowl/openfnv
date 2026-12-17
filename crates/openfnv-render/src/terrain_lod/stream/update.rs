@@ -163,7 +163,7 @@ impl TerrainLodStream {
 pub(crate) fn high_detail_uniform(view: LodView) -> Vec4 {
     let cell_x = f64::from(view.cell_x) + 0.5;
     let cell_y = f64::from(view.cell_y) + 0.5;
-    let cell_size = f64::from(openfnv_data::CELL_SIZE);
+    let cell_size = f64::from(openfnv_data::CellGrid::world_size().value());
     let center_x = (cell_x * cell_size) as f32;
     let center_y = (cell_y * cell_size) as f32;
     let half = (f64::from(view.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;

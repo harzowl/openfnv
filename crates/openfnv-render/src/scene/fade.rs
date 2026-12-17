@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use openfnv_core::Position;
-use openfnv_data::CELL_SIZE;
+use openfnv_data::CellGrid;
 use openfnv_settings::Lod;
 
 use crate::SessionHost;
@@ -75,7 +75,7 @@ impl SceneFade {
 
 /// Computes the retail near and far fade distances for a model bound radius.
 pub(crate) fn fade_range(radius: f32, grid_size: i32, lod: &Lod) -> (f32, f32) {
-    let loaded_half = grid_size as f32 * CELL_SIZE * 0.5;
+    let loaded_half = grid_size as f32 * CellGrid::world_size().value() * 0.5;
     let limit = loaded_half - (radius + LOADED_AREA_MARGIN);
     let scaled = radius * lod.bound_radius_multiplier;
     let range = if radius != 0.0 && scaled < limit {

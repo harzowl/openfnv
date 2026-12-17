@@ -1,6 +1,6 @@
 //! Deterministic cell and reference indexes maintained by world mutations.
 
-use openfnv_data::{CELL_SIZE, CellGrid};
+use openfnv_data::CellGrid;
 
 use crate::cell::CellHandle;
 use crate::form::FormHandle;
@@ -78,11 +78,8 @@ impl World {
             return;
         };
         let point = value.data().transform.position;
-        let key = (
-            worldspace,
-            (point.x / CELL_SIZE).floor() as i32,
-            (point.y / CELL_SIZE).floor() as i32,
-        );
+        let grid = CellGrid::containing(point);
+        let key = (worldspace, grid.x, grid.y);
 
         self.remove_reference_from_bucket(reference, key);
     }
@@ -114,11 +111,8 @@ impl World {
         let cell = self.cells.get(value.cell())?;
         let worldspace = cell.worldspace();
         let point = value.data().transform.position;
+        let grid = CellGrid::containing(point);
 
-        Some((
-            worldspace,
-            (point.x / CELL_SIZE).floor() as i32,
-            (point.y / CELL_SIZE).floor() as i32,
-        ))
+        Some((worldspace, grid.x, grid.y))
     }
 }

@@ -11,7 +11,7 @@ use crate::header::{Header, format_file_play_time, parse_play_time};
 const SAVE_DIRECTORY: &str = "saves";
 
 /// File extension for OpenFNV saves.
-pub const EXTENSION: &str = "ofsave";
+pub(crate) const EXTENSION: &str = "ofsave";
 
 /// Maximum generated file name length before the extension.
 const MAX_STEM_CHARS: usize = 255;

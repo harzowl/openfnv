@@ -27,8 +27,7 @@ pub use records::image_space::{
     ImageSpaceTrackRow,
 };
 pub use records::landscape::{
-    AlphaLayer, BaseLayer, CELL_SIZE, ColorGrid, GRID_SIDE, HeightGrid, Landscape, LandscapeFlags,
-    NormalGrid, QUADRANT_SAMPLE_COUNT, QUADRANT_SIDE, Quadrant, SAMPLE_COUNT, SAMPLE_SPACING,
+    AlphaLayer, BaseLayer, ColorGrid, HeightGrid, Landscape, LandscapeFlags, NormalGrid, Quadrant,
     VertexWeight,
 };
 pub use records::parameter_data::{

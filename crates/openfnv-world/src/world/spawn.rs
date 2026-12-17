@@ -1,7 +1,7 @@
 //! Cell entry placement matching the engine's centre-on-cell search.
 
 use openfnv_core::GameUnits;
-use openfnv_data::{CELL_SIZE, CellGrid, Position, Rotation, Transform};
+use openfnv_data::{CellGrid, Position, Rotation, Transform};
 
 use crate::cell::{Cell, CellHandle, Spawn};
 use crate::form::FormHandle;
@@ -68,10 +68,11 @@ impl World {
     pub fn entry_spawn(&self, cell: CellHandle) -> Option<Spawn> {
         let cell = self.cells.get(cell)?;
         let grid = cell.grid();
-        let half = CELL_SIZE / 2.0;
+        let size = CellGrid::world_size().value();
+        let half = size / 2.0;
         let center = Position::new(
-            grid.map_or(half, |value| value.x as f32 * CELL_SIZE + half),
-            grid.map_or(half, |value| value.y as f32 * CELL_SIZE + half),
+            grid.map_or(half, |value| value.x as f32 * size + half),
+            grid.map_or(half, |value| value.y as f32 * size + half),
             0.0,
         );
         let mut transform = Transform::new(center, Rotation::default());
@@ -238,8 +239,9 @@ impl World {
         let Some(heights) = cell.landscape().and_then(|land| land.heights.as_ref()) else {
             return;
         };
-        let local_x = transform.position.x - grid.x as f32 * CELL_SIZE;
-        let local_y = transform.position.y - grid.y as f32 * CELL_SIZE;
+        let size = CellGrid::world_size().value();
+        let local_x = transform.position.x - grid.x as f32 * size;
+        let local_y = transform.position.y - grid.y as f32 * size;
 
         if let Some(land) = heights.sample(GameUnits::new(local_x), GameUnits::new(local_y)) {
             let water = self.cell_water_height_of(cell);

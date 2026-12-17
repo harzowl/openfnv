@@ -1,9 +1,10 @@
 //! Height, normal and colour grids decoded from `LAND` subrecords.
 
 use super::{
-    CELL_SIZE, GRID_SIDE, HEIGHT_SCALE, NORMAL_SCALE, Result, SAMPLE_COUNT, SAMPLE_SPACING, VCLR,
-    VCLR_LENGTH, VHGT, VHGT_BASE, VHGT_LENGTH, VNML, VNML_LENGTH, check_size,
+    HEIGHT_SCALE, NORMAL_SCALE, Result, VCLR, VCLR_LENGTH, VHGT, VHGT_BASE, VHGT_LENGTH, VNML,
+    VNML_LENGTH, check_size,
 };
+use crate::records::CellGrid;
 use openfnv_core::{ByteRgba, Direction, GameUnits};
 use openfnv_formats_esm::Signature;
 
@@ -17,6 +18,33 @@ pub struct HeightGrid {
 }
 
 impl HeightGrid {
+    /// Number of samples along one cell edge.
+    const SIDE: usize = 33;
+
+    /// Number of samples in one cell height grid.
+    const SAMPLE_COUNT: usize = Self::SIDE * Self::SIDE;
+
+    /// Distance between neighbouring samples in world units.
+    const SAMPLE_SPACING: f32 = 128.0;
+
+    /// Returns the number of samples along one cell edge.
+    #[must_use]
+    pub const fn side() -> usize {
+        Self::SIDE
+    }
+
+    /// Returns the number of samples in one cell height grid.
+    #[must_use]
+    pub const fn sample_count() -> usize {
+        Self::SAMPLE_COUNT
+    }
+
+    /// Returns the distance between neighbouring samples.
+    #[must_use]
+    pub const fn sample_spacing() -> GameUnits {
+        GameUnits::new(Self::SAMPLE_SPACING)
+    }
+
     /// Returns the height at a column and row, or `None` when out of range.
     #[must_use]
     pub fn height(&self, column: usize, row: usize) -> Option<f32> {
@@ -32,24 +60,26 @@ impl HeightGrid {
     /// Samples the grid bilinearly at a cell-local point.
     ///
     /// `x` and `y` are world units from the cell's south-west corner, in
-    /// `0..=CELL_SIZE`. Returns `None` outside the cell.
+    /// `0..=CellGrid::world_size()`. Returns `None` outside the cell.
     #[must_use]
     pub fn sample(&self, x: GameUnits, y: GameUnits) -> Option<f32> {
         let x = x.value();
         let y = y.value();
+        let cell_size = CellGrid::world_size().value();
 
         if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
             return None;
         }
 
-        if x > CELL_SIZE || y > CELL_SIZE {
+        if x > cell_size || y > cell_size {
             return None;
         }
 
-        let column = (x / SAMPLE_SPACING).clamp(0.0, 32.0);
-        let row = (y / SAMPLE_SPACING).clamp(0.0, 32.0);
-        let left = column.floor().min(31.0) as usize;
-        let lower = row.floor().min(31.0) as usize;
+        let max = (Self::SIDE - 1) as f32;
+        let column = (x / Self::SAMPLE_SPACING).clamp(0.0, max);
+        let row = (y / Self::SAMPLE_SPACING).clamp(0.0, max);
+        let left = column.floor().min(max - 1.0) as usize;
+        let lower = row.floor().min(max - 1.0) as usize;
         let tx = column - left as f32;
         let ty = row - lower as f32;
         let south_west = self.height(left, lower)?;
@@ -67,14 +97,17 @@ impl HeightGrid {
         check_size(VHGT, data, VHGT_LENGTH)?;
 
         let base = f32_value(VHGT, &data[..VHGT_BASE])?;
-        let mut samples = vec![0.0; SAMPLE_COUNT];
+        let mut samples = vec![0.0; Self::SAMPLE_COUNT];
         let mut previous = base;
 
-        for (index, byte) in data[VHGT_BASE..VHGT_BASE + SAMPLE_COUNT].iter().enumerate() {
+        for (index, byte) in data[VHGT_BASE..VHGT_BASE + Self::SAMPLE_COUNT]
+            .iter()
+            .enumerate()
+        {
             let height = previous + f32::from(i8::from_ne_bytes([*byte]));
             samples[index] = height;
-            previous = if (index + 1) % GRID_SIDE == 0 {
-                samples[index + 1 - GRID_SIDE]
+            previous = if (index + 1) % Self::SIDE == 0 {
+                samples[index + 1 - Self::SIDE]
             } else {
                 height
             };
@@ -167,13 +200,13 @@ impl ColorGrid {
     }
 }
 
-/// Returns one sample, or `None` outside the `GRID_SIDE` bounds.
+/// Returns one sample, or `None` outside the cell height-grid bounds.
 fn sample<T: Copy>(samples: &[T], column: usize, row: usize) -> Option<T> {
-    if column >= GRID_SIDE || row >= GRID_SIDE {
+    if column >= HeightGrid::side() || row >= HeightGrid::side() {
         return None;
     }
 
-    samples.get(row * GRID_SIDE + column).copied()
+    samples.get(row * HeightGrid::side() + column).copied()
 }
 
 /// Decodes a length-checked stream of three-byte samples.

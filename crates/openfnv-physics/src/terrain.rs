@@ -1,12 +1,9 @@
 //! Terrain collision from a landscape height grid.
 
-use openfnv_data::{CELL_SIZE, GRID_SIDE, HeightGrid, SAMPLE_SPACING};
+use openfnv_data::{CellGrid, HeightGrid};
 use rapier3d::prelude::*;
 
 use crate::world::{BodyHandle, PhysicsWorld, to_rapier_point};
-
-/// The number of triangle quads along one cell edge.
-const QUADS: u32 = (GRID_SIDE - 1) as u32;
 
 /// Builds a fixed triangle mesh for one exterior cell, centred on its bounds.
 ///
@@ -17,17 +14,21 @@ fn terrain_collider(
     grid_y: i32,
     heights: &HeightGrid,
 ) -> Option<([f32; 3], ColliderBuilder)> {
-    let half = CELL_SIZE * 0.5;
-    let cell_x = grid_x as f32 * CELL_SIZE + half;
-    let cell_y = grid_y as f32 * CELL_SIZE + half;
-    let mut vertices = Vec::with_capacity(GRID_SIDE * GRID_SIDE);
+    let cell_size = CellGrid::world_size().value();
+    let side = HeightGrid::side();
+    let spacing = HeightGrid::sample_spacing().value();
+    let quads = (side - 1) as u32;
+    let half = cell_size * 0.5;
+    let cell_x = grid_x as f32 * cell_size + half;
+    let cell_y = grid_y as f32 * cell_size + half;
+    let mut vertices = Vec::with_capacity(side * side);
     let mut heights_min = f32::INFINITY;
     let mut heights_max = f32::NEG_INFINITY;
 
-    for row in 0..GRID_SIDE {
-        for column in 0..GRID_SIDE {
-            let x = column as f32 * SAMPLE_SPACING - half;
-            let y = row as f32 * SAMPLE_SPACING - half;
+    for row in 0..side {
+        for column in 0..side {
+            let x = column as f32 * spacing - half;
+            let y = row as f32 * spacing - half;
             let z = heights.height(column, row).unwrap_or(0.0);
             heights_min = heights_min.min(z);
             heights_max = heights_max.max(z);
@@ -41,13 +42,13 @@ fn terrain_collider(
         .map(|point| to_rapier_point([point[0], point[1], point[2] - center[2]]))
         .collect();
 
-    let mut indices = Vec::with_capacity(QUADS as usize * QUADS as usize * 6);
+    let mut indices = Vec::with_capacity(quads as usize * quads as usize * 6);
 
-    for row in 0..QUADS {
-        for column in 0..QUADS {
-            let corner = row * GRID_SIDE as u32 + column;
+    for row in 0..quads {
+        for column in 0..quads {
+            let corner = row * side as u32 + column;
             let right = corner + 1;
-            let above = corner + GRID_SIDE as u32;
+            let above = corner + side as u32;
             let diagonal = above + 1;
 
             indices.extend_from_slice(&[[corner, right, above], [right, diagonal, above]]);
