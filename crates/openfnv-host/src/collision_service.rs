@@ -82,7 +82,6 @@ fn build_physics(
     }
 
     let mut physics = PhysicsWorld::new(GRAVITY);
-
     openfnv_game::add_window_terrain(&mut physics, world, cell, key.radius);
 
     if cancel.is_cancelled() {
@@ -105,6 +104,8 @@ fn build_physics(
     if cancel.is_cancelled() {
         return JobOutcome::Cancelled;
     }
+
+    openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics().into());
 
     tracing::info!(
         cell = key.cell.raw(),

@@ -48,6 +48,40 @@ struct CacheState {
 
     /// Sum of cached hit payload lengths.
     bytes: usize,
+
+    /// Lookups served from the cache.
+    hits: u64,
+
+    /// Lookups that had to load or miss.
+    misses: u64,
+
+    /// Oldest entries removed to stay within the entry or byte bound.
+    evictions: u64,
+}
+
+/// Snapshot of the shared archive byte cache bounds and counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AssetCacheMetrics {
+    /// Entries currently retained, including cached misses.
+    pub entries: usize,
+
+    /// Total payload bytes currently retained.
+    pub bytes: usize,
+
+    /// Configured maximum cached entries.
+    pub max_entries: usize,
+
+    /// Configured maximum cached bytes.
+    pub max_bytes: usize,
+
+    /// Lookups served from the cache.
+    pub hits: u64,
+
+    /// Lookups that had to read the archive or record a miss.
+    pub misses: u64,
+
+    /// Entries evicted to stay within the bounds.
+    pub evictions: u64,
 }
 
 impl BoundedCache {
@@ -57,10 +91,15 @@ impl BoundedCache {
         key: CacheKey,
         load: impl FnOnce() -> Option<Vec<u8>>,
     ) -> Option<Arc<[u8]>> {
-        if let Ok(state) = self.state.lock()
-            && let Some(hit) = state.entries.get(&key)
-        {
-            return hit.clone();
+        if let Ok(mut state) = self.state.lock() {
+            let hit = state.entries.get(&key).cloned();
+
+            if let Some(hit) = hit {
+                state.hits = state.hits.saturating_add(1);
+                return hit;
+            }
+
+            state.misses = state.misses.saturating_add(1);
         }
 
         let value = load().map(Arc::<[u8]>::from);
@@ -91,10 +130,32 @@ impl BoundedCache {
                 state.bytes = state
                     .bytes
                     .saturating_sub(removed.as_ref().map_or(0, |value| value.len()));
+                state.evictions = state.evictions.saturating_add(1);
             }
         }
 
         value
+    }
+
+    /// Captures the cache bounds and resident counters.
+    fn metrics(&self) -> AssetCacheMetrics {
+        let Ok(state) = self.state.lock() else {
+            return AssetCacheMetrics {
+                max_entries: MAX_CACHE_ENTRIES,
+                max_bytes: MAX_CACHE_BYTES,
+                ..AssetCacheMetrics::default()
+            };
+        };
+
+        AssetCacheMetrics {
+            entries: state.entries.len(),
+            bytes: state.bytes,
+            max_entries: MAX_CACHE_ENTRIES,
+            max_bytes: MAX_CACHE_BYTES,
+            hits: state.hits,
+            misses: state.misses,
+            evictions: state.evictions,
+        }
     }
 }
 
@@ -220,6 +281,12 @@ impl AssetSource {
     #[must_use]
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
+    }
+
+    /// Returns the shared byte-cache bounds, residency and hit counters.
+    #[must_use]
+    pub fn cache_metrics(&self) -> AssetCacheMetrics {
+        self.cache.metrics()
     }
 
     /// Reads a model path relative to `Data\Meshes`.
@@ -358,74 +425,5 @@ fn open_archive(directory: &Path, name: &str) -> Result<Archive> {
 }
 
 #[cfg(test)]
-mod cache_tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use super::*;
-
-    #[test]
-    fn shares_loaded_bytes_and_caches_misses() {
-        let cache = BoundedCache::default();
-        let path = ArchivePath::parse(r"textures\shared.dds").expect("path");
-        let key = (Lookup::Archive, path.clone());
-        let loads = AtomicUsize::new(0);
-
-        let first = cache
-            .get_or_load(key.clone(), || {
-                loads.fetch_add(1, Ordering::SeqCst);
-                Some(vec![1, 2, 3])
-            })
-            .expect("first");
-        let second = cache
-            .get_or_load(key.clone(), || {
-                loads.fetch_add(1, Ordering::SeqCst);
-                Some(vec![4, 5, 6])
-            })
-            .expect("second");
-
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(loads.load(Ordering::SeqCst), 1);
-
-        let missing_key = (
-            Lookup::Archive,
-            ArchivePath::parse(r"textures\missing.dds").expect("path"),
-        );
-        let missing = cache.get_or_load(missing_key.clone(), || {
-            loads.fetch_add(1, Ordering::SeqCst);
-            None
-        });
-        let missing_again = cache.get_or_load(missing_key, || {
-            loads.fetch_add(1, Ordering::SeqCst);
-            Some(vec![9])
-        });
-
-        assert!(missing.is_none());
-        assert!(missing_again.is_none());
-        assert_eq!(loads.load(Ordering::SeqCst), 2);
-    }
-
-    #[test]
-    fn evicts_oldest_entries_when_the_cache_is_full() {
-        let cache = BoundedCache::default();
-        let key = |index: usize| {
-            (
-                Lookup::Archive,
-                ArchivePath::parse(&format!("textures\\{index}.dds")).expect("path"),
-            )
-        };
-
-        for index in 0..=MAX_CACHE_ENTRIES {
-            cache.get_or_load(key(index), || Some(vec![index as u8]));
-        }
-
-        let len = cache.state.lock().expect("lock").entries.len();
-        assert_eq!(len, MAX_CACHE_ENTRIES);
-
-        let reloads = AtomicUsize::new(0);
-        cache.get_or_load(key(0), || {
-            reloads.fetch_add(1, Ordering::SeqCst);
-            Some(vec![0])
-        });
-        assert_eq!(reloads.load(Ordering::SeqCst), 1);
-    }
-}
+#[path = "source_tests.rs"]
+mod cache_tests;
