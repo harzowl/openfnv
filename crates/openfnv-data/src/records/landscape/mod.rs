@@ -13,24 +13,6 @@ pub(super) use crate::signature::{VCLR, VHGT, VNML};
 
 pub use grid::{ColorGrid, HeightGrid, NormalGrid};
 
-/// The number of samples along one cell edge.
-pub const GRID_SIDE: usize = 33;
-
-/// The number of samples in one cell grid.
-pub const SAMPLE_COUNT: usize = GRID_SIDE * GRID_SIDE;
-
-/// The number of samples along one quadrant edge.
-pub const QUADRANT_SIDE: usize = 17;
-
-/// The number of samples in one quadrant grid.
-pub const QUADRANT_SAMPLE_COUNT: usize = QUADRANT_SIDE * QUADRANT_SIDE;
-
-/// The distance between neighbouring samples in world units.
-pub const SAMPLE_SPACING: f32 = 128.0;
-
-/// The width of one exterior cell in world units.
-pub const CELL_SIZE: f32 = 4096.0;
-
 /// The height unit stored by the format.
 pub(super) const HEIGHT_SCALE: f32 = 8.0;
 
@@ -41,13 +23,13 @@ pub(super) const NORMAL_SCALE: f32 = 127.0;
 pub(super) const VHGT_BASE: usize = 4;
 
 /// The stored length of `VHGT`.
-pub(super) const VHGT_LENGTH: usize = VHGT_BASE + SAMPLE_COUNT + 3;
+pub(super) const VHGT_LENGTH: usize = VHGT_BASE + HeightGrid::sample_count() + 3;
 
 /// The stored length of `VNML`.
-pub(super) const VNML_LENGTH: usize = SAMPLE_COUNT * 3;
+pub(super) const VNML_LENGTH: usize = HeightGrid::sample_count() * 3;
 
 /// The stored length of `VCLR`.
-pub(super) const VCLR_LENGTH: usize = SAMPLE_COUNT * 3;
+pub(super) const VCLR_LENGTH: usize = HeightGrid::sample_count() * 3;
 
 /// The stored length of one `VTXT` entry.
 const VTXT_ENTRY: usize = 8;
@@ -126,6 +108,12 @@ pub enum Quadrant {
 }
 
 impl Quadrant {
+    /// Number of samples along one quadrant edge.
+    const SAMPLE_SIDE: usize = 17;
+
+    /// Number of samples in one quadrant sample grid.
+    const SAMPLE_COUNT: usize = Self::SAMPLE_SIDE * Self::SAMPLE_SIDE;
+
     /// Every quadrant, south row first and west column first.
     pub const ALL: [Self; 4] = [
         Self::BottomLeft,
@@ -168,12 +156,24 @@ impl Quadrant {
         (self.index() % 2) as usize
     }
 
+    /// Returns the number of samples along one quadrant edge.
+    #[must_use]
+    pub const fn sample_side() -> usize {
+        Self::SAMPLE_SIDE
+    }
+
+    /// Returns the number of samples in one quadrant sample grid.
+    #[must_use]
+    pub const fn sample_count() -> usize {
+        Self::SAMPLE_COUNT
+    }
+
     /// Returns the first cell-grid sample of this quadrant.
     #[must_use]
     pub const fn start(self) -> (usize, usize) {
         (
-            self.column() * (QUADRANT_SIDE - 1),
-            self.row() * (QUADRANT_SIDE - 1),
+            self.column() * (Self::SAMPLE_SIDE - 1),
+            self.row() * (Self::SAMPLE_SIDE - 1),
         )
     }
 }
@@ -304,7 +304,7 @@ fn append_weights(layer: Option<&mut AlphaLayer>, data: &[u8]) -> Result<()> {
     for entry in data.as_chunks::<VTXT_ENTRY>().0 {
         let vertex = u16::from_le_bytes([entry[0], entry[1]]);
 
-        if usize::from(vertex) >= QUADRANT_SAMPLE_COUNT {
+        if usize::from(vertex) >= Quadrant::sample_count() {
             return Err(DataError::InvalidWeight { vertex });
         }
 

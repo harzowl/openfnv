@@ -6,9 +6,9 @@ use openfnv_core::{FormId, Position, Radians};
 use openfnv_data::{CellGrid, Rotation, Transform};
 
 use crate::{
-    ChangedGlobal, EXTENSION, Header, Place, SaveDocument, SaveError, SaveState, VERSION,
-    backup_path, file_name, format_play_time, list_saves, parse_play_time, read_metadata,
-    read_save, saves_directory, scrubbed_name, write_document,
+    ChangedGlobal, Header, Place, SaveDocument, SaveError, SaveState, backup_path, file_name,
+    format_play_time, list_saves, parse_play_time, read_metadata, read_save, saves_directory,
+    scrubbed_name, write_document,
 };
 
 /// Test transform shared by the document fixtures.
@@ -71,7 +71,7 @@ fn round_trips_the_header_state_and_plugins() {
     let bytes = std::fs::read(&path).expect("file bytes");
 
     assert!(bytes.starts_with(b"OPENFNV\0"));
-    assert_eq!(&bytes[8..12], &VERSION.to_le_bytes());
+    assert_eq!(&bytes[8..12], &SaveDocument::format_version().to_le_bytes());
     assert_eq!(SaveDocument::from_bytes(&bytes).expect("parse"), document);
 }
 
@@ -112,7 +112,7 @@ fn generated_names_are_scrubbed_and_keep_the_extension() {
         file_name(&header),
         "Save 4   Courier  Goodsprings  00 01 05.ofsave"
     );
-    assert_eq!(EXTENSION, "ofsave");
+    assert_eq!(SaveDocument::file_extension(), "ofsave");
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use openfnv_save::{EXTENSION, list_saves, next_save_number, scrubbed_name};
+use openfnv_save::{SaveDocument, list_saves, next_save_number, scrubbed_name};
 
 use super::CommandResult;
 use crate::{DataDirectory, SessionHost};
@@ -55,7 +55,8 @@ pub(super) fn run_save(
 
 /// Builds one named save path inside the save directory.
 fn named_save_path(directory: &Path, name: &str) -> PathBuf {
-    let suffix = format!(".{EXTENSION}");
+    let extension = SaveDocument::file_extension();
+    let suffix = format!(".{extension}");
     let lower = name.to_ascii_lowercase();
     let stem = if lower.ends_with(&suffix) {
         name.strip_suffix(&suffix).unwrap_or(name)
@@ -63,7 +64,7 @@ fn named_save_path(directory: &Path, name: &str) -> PathBuf {
         name
     };
 
-    directory.join(format!("{}.{EXTENSION}", scrubbed_name(stem)))
+    directory.join(format!("{}.{extension}", scrubbed_name(stem)))
 }
 
 /// Loads a named save or the newest save.
@@ -115,12 +116,13 @@ fn resolve_load_path(directory: &Path, name: Option<&str>) -> Result<PathBuf, St
 
 /// Finds a save by file name or stem, ignoring case.
 fn find_save(directory: &Path, name: &str) -> Option<PathBuf> {
+    let extension = SaveDocument::file_extension();
     let wanted = name.to_ascii_lowercase();
-    let suffix = format!(".{EXTENSION}");
+    let suffix = format!(".{extension}");
     let wanted_file = if wanted.ends_with(&suffix) {
         wanted
     } else {
-        format!("{wanted}.{EXTENSION}")
+        format!("{wanted}.{extension}")
     };
 
     list_saves(directory).ok()?.into_iter().find_map(|entry| {

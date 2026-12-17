@@ -14,7 +14,7 @@ mod tests;
 
 pub use error::{EsmError, Result};
 pub use openfnv_core::{FormId, ObjectId, PluginId, ResolvedFormId};
-pub use plugin::discovery::{BASE_PLUGIN_NAME, installed_plugin_paths};
+pub use plugin::discovery::installed_plugin_paths;
 pub use plugin::library::PluginLibrary;
 pub use plugin::load_order::LoadOrder;
 pub use plugin::set::PluginSet;

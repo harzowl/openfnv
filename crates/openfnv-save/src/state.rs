@@ -71,6 +71,18 @@ pub struct SaveDocument {
 }
 
 impl SaveDocument {
+    /// Returns the current OpenFNV save wire version.
+    #[must_use]
+    pub const fn format_version() -> u32 {
+        crate::codec::VERSION
+    }
+
+    /// Returns the OpenFNV save filename extension.
+    #[must_use]
+    pub const fn file_extension() -> &'static str {
+        crate::naming::EXTENSION
+    }
+
     /// Serializes the document to the OpenFNV MessagePack format.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         crate::codec::encode_document(self)

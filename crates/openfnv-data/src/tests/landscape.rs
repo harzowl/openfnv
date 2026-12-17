@@ -3,8 +3,8 @@
 use openfnv_formats_esm::{ObjectId, Plugin};
 
 use super::{field, sig};
-use crate::{DataError, HeightGrid, Landscape, Quadrant};
-use openfnv_core::{ByteRgba, Direction, GameUnits};
+use crate::{CellGrid, DataError, HeightGrid, Landscape, Quadrant};
+use openfnv_core::{ByteRgba, Direction, GameUnits, Position};
 
 fn height_payload(base: f32, deltas: &[i8; 1089]) -> Vec<u8> {
     let mut data = Vec::with_capacity(1096);
@@ -252,5 +252,23 @@ fn rejects_samples_outside_the_cell() {
     assert_eq!(
         heights.sample(GameUnits::new(f32::NAN), GameUnits::new(0.0)),
         None
+    );
+}
+
+#[test]
+fn exposes_owned_layout_queries() {
+    assert_eq!(HeightGrid::side(), 33);
+    assert_eq!(HeightGrid::sample_count(), 1089);
+    assert_eq!(HeightGrid::sample_spacing(), GameUnits::new(128.0));
+    assert_eq!(Quadrant::sample_side(), 17);
+    assert_eq!(Quadrant::sample_count(), 289);
+    assert_eq!(CellGrid::world_size(), GameUnits::new(4096.0));
+    assert_eq!(
+        CellGrid::containing(Position::new(-1.0, -0.1, 0.0)),
+        CellGrid { x: -1, y: -1 }
+    );
+    assert_eq!(
+        CellGrid::containing(Position::new(4096.0, 8191.0, 0.0)),
+        CellGrid { x: 1, y: 1 }
     );
 }

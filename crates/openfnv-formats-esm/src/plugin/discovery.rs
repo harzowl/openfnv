@@ -9,7 +9,7 @@ use crate::error::{EsmError, Result};
 use crate::plugin::Plugin;
 
 /// Base plugin filename, opened even without a `.NAM` marker.
-pub const BASE_PLUGIN_NAME: &str = "FalloutNV.esm";
+const BASE_PLUGIN_NAME: &str = "FalloutNV.esm";
 
 /// Suffix of the retail auto-enable marker beside official add-on plugins.
 const NAM_SUFFIX: &str = ".nam";

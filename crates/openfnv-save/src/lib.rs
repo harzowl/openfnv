@@ -18,12 +18,11 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-pub use codec::VERSION;
 pub use error::{Result, SaveError};
 pub use file::{read_metadata, read_save, write_document};
 pub use header::{Header, format_play_time, parse_play_time};
 pub use naming::{
-    EXTENSION, SaveEntry, backup_path, file_name, list_saves, next_save_number, saves_directory,
+    SaveEntry, backup_path, file_name, list_saves, next_save_number, saves_directory,
     scrubbed_name, sort_saves,
 };
 pub use state::{ChangedGlobal, LoadedSave, Place, SaveDocument, SaveState, State};

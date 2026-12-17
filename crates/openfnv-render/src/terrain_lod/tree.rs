@@ -1,6 +1,6 @@
 //! Retail terrain LOD quadtree selection and morph distances.
 
-use openfnv_data::CELL_SIZE;
+use openfnv_data::CellGrid;
 
 use super::settings::DlodSettings;
 
@@ -20,7 +20,7 @@ pub(crate) struct LodNodeKey {
 impl LodNodeKey {
     /// Width of the node's square in world units.
     pub(crate) fn size(self) -> f32 {
-        self.level as f32 * CELL_SIZE
+        self.level as f32 * CellGrid::world_size().value()
     }
 
     /// Half extent of the node's square in world units.
@@ -33,8 +33,9 @@ impl LodNodeKey {
     #[cfg(test)]
     pub(crate) fn center(self) -> (f32, f32) {
         let half = f64::from(self.size()) * 0.5;
-        let x = half + f64::from(self.x) * f64::from(CELL_SIZE);
-        let y = half + f64::from(self.y) * f64::from(CELL_SIZE);
+        let cell_size = f64::from(CellGrid::world_size().value());
+        let x = half + f64::from(self.x) * cell_size;
+        let y = half + f64::from(self.y) * cell_size;
 
         (x as f32, y as f32)
     }
@@ -106,8 +107,9 @@ impl LodNodeKey {
     /// squared axis gaps, not the squared distance itself.
     pub(crate) fn distance(self, x: f32, y: f32) -> f32 {
         let size = self.size();
-        let min_x = f32::from(self.x) * CELL_SIZE;
-        let min_y = f32::from(self.y) * CELL_SIZE;
+        let cell_size = CellGrid::world_size().value();
+        let min_x = f32::from(self.x) * cell_size;
+        let min_y = f32::from(self.y) * cell_size;
         let max_x = min_x + size;
         let max_y = min_y + size;
         let gap_x = if x < min_x {

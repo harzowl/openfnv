@@ -1,7 +1,7 @@
 //! Load-door teleport, collision rebuild and cell-window tracking.
 
 use openfnv_core::{FormId, Position};
-use openfnv_data::CELL_SIZE;
+
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, ReferenceHandle};
 
@@ -152,9 +152,9 @@ impl Session {
             return;
         };
 
-        let x = (position.x / CELL_SIZE).floor() as i32;
-
-        let y = (position.y / CELL_SIZE).floor() as i32;
+        let grid = openfnv_data::CellGrid::containing(position);
+        let x = grid.x;
+        let y = grid.y;
 
         let next = {
             let world = self

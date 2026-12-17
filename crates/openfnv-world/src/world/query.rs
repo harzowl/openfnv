@@ -4,7 +4,7 @@ use crate::cell::CellHandle;
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
 use crate::world::World;
-use openfnv_data::CELL_SIZE;
+use openfnv_data::CellGrid;
 
 impl World {
     /// Looks up the cell covering an exterior grid coordinate; `None` when the world
@@ -153,11 +153,13 @@ impl World {
 }
 
 /// World-space bounds covering the cells within `radius` of `grid`.
-fn window_bounds(grid: openfnv_data::CellGrid, radius: i32) -> [f32; 4] {
+fn window_bounds(grid: CellGrid, radius: i32) -> [f32; 4] {
+    let size = CellGrid::world_size().value();
+
     [
-        (grid.x - radius) as f32 * CELL_SIZE,
-        (grid.y - radius) as f32 * CELL_SIZE,
-        (grid.x + radius + 1) as f32 * CELL_SIZE,
-        (grid.y + radius + 1) as f32 * CELL_SIZE,
+        (grid.x - radius) as f32 * size,
+        (grid.y - radius) as f32 * size,
+        (grid.x + radius + 1) as f32 * size,
+        (grid.y + radius + 1) as f32 * size,
     ]
 }
