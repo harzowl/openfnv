@@ -20,8 +20,8 @@ pub use geometry::{
     Quaternion, RotationMatrix, RotationRow, TransformMatrix, TransformRow, Triangle,
 };
 pub use jobs::{
-    CancelToken, DEFAULT_MAX_RETRIES, DEFAULT_RESPONSE_QUEUE, JobOutcome, JobPhase, JobResponse,
-    JobService, JobStatus, KeyedService, WindowError, WindowKey, WindowResponse,
+    CancelToken, JobOutcome, JobPhase, JobPolicy, JobResponse, JobService, JobStatus, KeyedService,
+    WindowError, WindowKey, WindowResponse,
 };
 pub use units::{Degrees, GameTime, GameUnits, GameUnitsPerSecond, Radians, Seconds};
 pub use vector::{

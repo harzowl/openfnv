@@ -10,12 +10,12 @@ fn prepares_a_scene_off_thread() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let mut service = crate::scene::worker::SceneService::new(
-        Arc::new(std::sync::RwLock::new(world)),
-        Arc::new(assets),
-        Arc::new(openfnv_models::ModelCache::default()),
-    )
-    .expect("scene worker");
+    let mut service = crate::scene::worker::SceneService::builder()
+        .world(Arc::new(std::sync::RwLock::new(world)))
+        .assets(Arc::new(assets))
+        .models(Arc::new(openfnv_models::ModelCache::default()))
+        .build()
+        .expect("scene worker");
     let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
     service.request(cell, default_radius());
 
