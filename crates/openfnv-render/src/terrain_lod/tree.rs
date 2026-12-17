@@ -140,6 +140,30 @@ impl LodNodeKey {
     }
 }
 
+/// Returns every quadtree node at `level`, coarsest-first traversal order.
+///
+/// Levels that are not powers of two divide the root exactly and produce no
+/// nodes. Nodes below the requested level are descended into.
+#[must_use]
+pub(crate) fn nodes_at(settings: &DlodSettings, level: u32) -> Vec<LodNodeKey> {
+    let mut out = Vec::new();
+    let mut stack = vec![LodNodeKey {
+        level: settings.root_level,
+        x: settings.min_x,
+        y: settings.min_y,
+    }];
+
+    while let Some(node) = stack.pop() {
+        if node.level == level {
+            out.push(node);
+        } else if node.level > level && node.level > 1 {
+            stack.extend(node.children().into_iter().rev());
+        }
+    }
+
+    out
+}
+
 /// View inputs used by the retail terrain LOD quadtree.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct LodView {

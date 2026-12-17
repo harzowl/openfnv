@@ -12,8 +12,10 @@ use super::material::TerrainLodMaterial;
 use super::settings::DlodSettings;
 use super::tree::LodNodeKey;
 
+mod objects;
 mod update;
 
+pub(crate) use objects::{ObjectLodStream, stream_object_lod};
 pub(crate) use update::{
     TerrainLodNoise, load_terrain_lod_noise, poll_terrain_lod, stream_terrain_lod,
 };

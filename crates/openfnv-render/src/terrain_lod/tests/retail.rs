@@ -8,6 +8,13 @@ use super::*;
 
 use crate::{GameAssets, SessionHost};
 
+use crate::terrain_lod::objects::{
+    ObjectBlockCache, ObjectBlockKey, ObjectBlockRequest, prepared_object_block,
+    select_object_blocks,
+};
+use crate::terrain_lod::settings::object_block_model_path;
+use crate::terrain_lod::stream::ObjectLodStream;
+
 /// Loads Goodsprings and its retail WastelandNV terrain LOD settings.
 fn goodsprings_lod() -> Option<(
     openfnv_world::World,
@@ -140,6 +147,7 @@ fn worker_prepares_selected_lod_chunks_when_available() {
         worldspace: Some(root_id),
         worldspace_name: name,
         nodes,
+        blocks: Vec::new(),
     };
     let handles = crate::scene::worker::SessionHandles {
         world: Arc::new(RwLock::new(world)),
@@ -157,6 +165,7 @@ fn worker_prepares_selected_lod_chunks_when_available() {
             let window = response.result.expect("lod window");
 
             assert_eq!(window.chunks.len(), expected_chunks);
+            assert!(window.blocks.is_empty());
             assert!(window.chunks.len() > 10);
             assert!(window.chunks.iter().all(|chunk| !chunk.is_empty()));
             assert!(
@@ -244,4 +253,165 @@ fn plugin_streams_retail_lod_chunks_headlessly() {
     assert!(expected > 10, "expected a populated LOD view");
     wait_for_lod_stream(&mut app, expected);
     assert_lod_stream(&mut app, expected);
+}
+
+#[test]
+fn builds_retail_object_block_paths() {
+    let node = LodNodeKey {
+        level: 4,
+        x: -8,
+        y: 24,
+    };
+
+    assert_eq!(
+        object_block_model_path("WastelandNV", node, false),
+        "Landscape\\LOD\\WastelandNV\\blocks\\WastelandNV.Level4.X-8.Y24.NIF"
+    );
+    assert_eq!(
+        object_block_model_path("WastelandNV", node, true),
+        "Landscape\\LOD\\WastelandNV\\blocks\\WastelandNV.Level4.high.X-8.Y24.NIF"
+    );
+}
+
+#[test]
+fn selects_retail_object_blocks_around_goodsprings() {
+    let Some((_world, _assets, _root_id, _name, settings)) = goodsprings_lod() else {
+        return;
+    };
+    let lod = openfnv_settings::Lod::default();
+    let spawn = (-73162.9, 1312.4);
+    let blocks = select_object_blocks(&settings, &lod, spawn.0, spawn.1);
+    let tower = ObjectBlockRequest {
+        node: LodNodeKey {
+            level: 4,
+            x: -16,
+            y: 0,
+        },
+        high: false,
+    };
+
+    assert!(blocks.contains(&tower));
+    assert!(blocks.iter().all(|block| block.node.level == 4));
+    assert!(blocks.iter().any(|block| block.high));
+    assert!(blocks.iter().all(|block| {
+        let distance = block.node.distance(spawn.0, spawn.1);
+        distance < lod.block_load_distance
+            && block.high == (distance >= lod.block_load_distance_low)
+    }));
+}
+
+#[test]
+fn extracts_the_retail_goodsprings_water_tower_from_its_object_block() {
+    use bevy::render::mesh::VertexAttributeValues;
+
+    let Some((_world, assets, root_id, name, _settings)) = goodsprings_lod() else {
+        return;
+    };
+    let request = ObjectBlockRequest {
+        node: LodNodeKey {
+            level: 4,
+            x: -16,
+            y: 0,
+        },
+        high: false,
+    };
+    let mut cache = ObjectBlockCache::default();
+    let block = prepared_object_block(&assets, &mut cache, root_id, &name, request);
+
+    assert!(!block.is_empty());
+    assert!(block.material.is_some());
+    assert!(block.image.is_some());
+    assert_eq!(block.segments.len(), 16);
+
+    let tower = block
+        .segments
+        .iter()
+        .find(|segment| segment.cell == Some((-16, 3)))
+        .expect("tower segment");
+    let Some(VertexAttributeValues::Float32x3(positions)) =
+        tower.mesh.attribute(bevy::mesh::Mesh::ATTRIBUTE_POSITION)
+    else {
+        panic!("tower segment has no positions");
+    };
+    let top = positions
+        .iter()
+        .map(|position| position[1])
+        .fold(f32::MIN, f32::max);
+    let near_tower = positions.iter().any(|position| {
+        (position[0] + 61936.0).abs() < 700.0
+            && (position[2] + 14752.0).abs() < 700.0
+            && position[1] > 11800.0
+    });
+
+    assert!((top - 11993.7).abs() < 1.0, "tower top {top}");
+    assert!(near_tower, "tower segment has no tower geometry");
+}
+
+/// Returns the key of the level-4 block holding the Goodsprings water tower.
+fn tower_block_key(root_id: FormId) -> ObjectBlockKey {
+    ObjectBlockKey {
+        worldspace: root_id,
+        node: LodNodeKey {
+            level: 4,
+            x: -16,
+            y: 0,
+        },
+        high: false,
+    }
+}
+
+/// Waits until the tower block is spawned and its tower segment is visible.
+fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
+    wait_for_app(
+        app,
+        |app| {
+            let stream = app.world().resource::<ObjectLodStream>();
+
+            stream.block_segments(key).is_some_and(|segments| {
+                assert_eq!(segments.len(), 16);
+
+                let tower = segments
+                    .iter()
+                    .find(|(cell, _)| *cell == Some((-16, 3)))
+                    .copied()
+                    .expect("tower segment");
+                let loaded = segments
+                    .iter()
+                    .find(|(cell, _)| *cell == Some((-16, 0)))
+                    .copied()
+                    .expect("loaded cell segment");
+
+                assert!(!loaded.1, "loaded cell segment should be hidden");
+                assert!(stream.spawned_blocks().contains(&key));
+                assert!(stream.block_material(key).is_some());
+                assert!(stream.segment_count() >= 16);
+
+                tower.1
+            })
+        },
+        "object block stream",
+    );
+}
+
+#[test]
+fn plugin_streams_retail_object_blocks_headlessly() {
+    use bevy::prelude::{MeshMaterial3d, Visibility};
+
+    let Some((mut app, root_id)) = goodsprings_app() else {
+        return;
+    };
+    let key = tower_block_key(root_id);
+    wait_for_tower_block(&mut app, key);
+
+    use crate::material::world::WorldMaterial;
+
+    let mut query = app
+        .world_mut()
+        .query_filtered::<&Visibility, bevy::prelude::With<MeshMaterial3d<WorldMaterial>>>();
+    let visible = query
+        .iter(app.world())
+        .filter(|visibility| **visibility == Visibility::Visible)
+        .count();
+
+    assert!(visible > 0, "object block segments were not shown");
 }
