@@ -134,6 +134,95 @@ so the slider follows time of day.
 
 Whether debug flight is enabled for the player.
 
+### `debug.hdr_override`
+
+- TOML: `debug.hdr_override`
+- Override: `--set debug.hdr_override=<VALUE>`
+- Default: false
+- In-game control: `toggle`
+
+Whether the debug HDR sliders override the resolved image-space HDR values.
+
+### `debug.hdr_target_luminance`
+
+- TOML: `debug.hdr_target_luminance`
+- Override: `--set debug.hdr_target_luminance=<VALUE>`
+- Default: 1.2
+- In-game control: `slider`
+- In-game range: 0.1 to 4 (step 0.05)
+
+Override for the HDR target luminance.
+
+### `debug.hdr_upper_luminance_clamp`
+
+- TOML: `debug.hdr_upper_luminance_clamp`
+- Override: `--set debug.hdr_upper_luminance_clamp=<VALUE>`
+- Default: 1
+- In-game control: `slider`
+- In-game range: 0.1 to 3 (step 0.05)
+
+Override for the HDR upper luminance clamp.
+
+### `debug.hdr_eye_adapt_speed`
+
+- TOML: `debug.hdr_eye_adapt_speed`
+- Override: `--set debug.hdr_eye_adapt_speed=<VALUE>`
+- Default: 0.9
+- In-game control: `slider`
+- In-game range: 0 to 1 (step 0.01)
+
+Override for the HDR eye-adaptation speed exponent.
+
+### `debug.hdr_bright_clamp`
+
+- TOML: `debug.hdr_bright_clamp`
+- Override: `--set debug.hdr_bright_clamp=<VALUE>`
+- Default: 0.6
+- In-game control: `slider`
+- In-game range: 0 to 2 (step 0.01)
+
+Override for the HDR bright-pass clamp.
+
+### `debug.hdr_bright_scale`
+
+- TOML: `debug.hdr_bright_scale`
+- Override: `--set debug.hdr_bright_scale=<VALUE>`
+- Default: 2
+- In-game control: `slider`
+- In-game range: 0 to 6 (step 0.05)
+
+Override for the HDR bright-pass scale.
+
+### `debug.hdr_blur_radius`
+
+- TOML: `debug.hdr_blur_radius`
+- Override: `--set debug.hdr_blur_radius=<VALUE>`
+- Default: 7
+- In-game control: `slider`
+- In-game range: 0 to 7 (step 0.5)
+
+Override for the HDR bloom blur radius.
+
+### `debug.hdr_min_exposure`
+
+- TOML: `debug.hdr_min_exposure`
+- Override: `--set debug.hdr_min_exposure=<VALUE>`
+- Default: 0.5
+- In-game control: `slider`
+- In-game range: 0.1 to 2 (step 0.05)
+
+Override for the minimum HDR exposure multiplier.
+
+### `debug.hdr_max_exposure`
+
+- TOML: `debug.hdr_max_exposure`
+- Override: `--set debug.hdr_max_exposure=<VALUE>`
+- Default: 2
+- In-game control: `slider`
+- In-game range: 1 to 8 (step 0.05)
+
+Override for the maximum HDR exposure multiplier.
+
 ## Gameplay
 
 Gameplay timing and simulation settings.

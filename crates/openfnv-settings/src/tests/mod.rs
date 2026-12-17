@@ -305,6 +305,34 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
 }
 
 #[test]
+fn debug_hdr_overrides_start_off_with_schema_sliders() {
+    let settings = Settings::default();
+    assert!(!settings.debug.hdr_override);
+    assert!((settings.debug.hdr_target_luminance - 1.2).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_upper_luminance_clamp - 1.0).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_eye_adapt_speed - 0.9).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_bright_clamp - 0.6).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_bright_scale - 2.0).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_blur_radius - 7.0).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_min_exposure - 0.5).abs() < f32::EPSILON);
+    assert!((settings.debug.hdr_max_exposure - 2.0).abs() < f32::EPSILON);
+
+    let toggle = settings_field("debug", "hdr_override");
+    assert_eq!(toggle.ui, Some(openfnv_config::UiControl::Toggle));
+
+    let slider = settings_field("debug", "hdr_target_luminance");
+    assert_eq!(slider.ui, Some(openfnv_config::UiControl::Slider));
+    assert_eq!(
+        slider.range,
+        Some(openfnv_config::UiRange {
+            min: 0.1,
+            max: 4.0,
+            step: 0.05,
+        })
+    );
+}
+
+#[test]
 fn linked_in_game_settings_reset_and_enable_rules() {
     let mut settings = Settings::default();
     let enable = InGameValue::Bool { value: true };

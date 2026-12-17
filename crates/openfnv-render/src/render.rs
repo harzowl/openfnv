@@ -233,6 +233,7 @@ fn update_weather(
         look.as_ref(),
         adapt_seconds,
         &settings.settings().graphics,
+        &settings.settings().debug,
     );
 }
 
@@ -242,10 +243,11 @@ fn apply_image_space_uniform(
     look: Option<&SkyLook>,
     adapt_seconds: f32,
     graphics: &openfnv_settings::Graphics,
+    debug: &openfnv_settings::Debug,
 ) {
     if let Ok(mut uniform) = query.single_mut() {
         let mut next = look.map_or_else(ImageSpaceUniform::default, |look| {
-            ImageSpaceUniform::from_look(look.image_space, graphics)
+            ImageSpaceUniform::from_look_with_debug(look.image_space, graphics, debug)
         });
         let seconds = if graphics.auto_exposure {
             adapt_seconds
