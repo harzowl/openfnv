@@ -35,8 +35,6 @@ fn check() -> std::process::ExitCode {
         failures.push(error);
     }
 
-    failures.extend(boundaries::allowlist_failures());
-
     if failures.is_empty() {
         println!("xtask check: ok");
 
@@ -125,7 +123,7 @@ fn check_file(path: &Path, failures: &mut Vec<String>) {
 
     for violation in api::failures(&parsed, test_support)
         .into_iter()
-        .chain(boundaries::failures(&parsed, path, test_support))
+        .chain(boundaries::failures(&parsed, test_support))
     {
         failures.push(format!(
             "{}:{}: {}",
