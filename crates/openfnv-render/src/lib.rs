@@ -6,7 +6,6 @@
 //! cell scene, and owns the camera, lights and sky.
 
 mod camera;
-mod collision;
 mod color;
 mod image_space;
 mod material;
@@ -25,14 +24,14 @@ mod vertex;
 #[cfg(test)]
 mod tests;
 
-pub use collision::{
-    ColliderCache, ColliderShape, StaticCollider, static_colliders, static_colliders_around,
-    static_colliders_around_cached,
-};
 pub use material::RenderMaterial;
+pub use openfnv_models::{
+    ColliderShape, StaticCollider, colliders_for_reference, static_colliders,
+    static_colliders_around, static_colliders_around_cached, static_colliders_around_cancellable,
+};
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use scene::assets::image_from_bytes;
-pub use scene::{SceneCache, SceneMesh, WorldScene};
+pub use scene::{SceneMesh, WorldScene};
 pub use session::SessionHost;
 pub use settings::RenderSettings;
 pub use sky::Sky;

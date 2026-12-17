@@ -1,23 +1,29 @@
 //! Background scene preparation.
 //!
 //! NIF parsing, DDS decoding, mesh conversion and material preparation run on
-//! one worker thread. The main thread only applies prepared assets and spawns
-//! entities under its per-frame budget.
+//! one named job worker. Prepared chunks are cached by cell or persistent
+//! reference so a window change reuses unchanged cells. The main thread only
+//! applies prepared assets and spawns entities under its per-frame budget.
 
-use std::collections::VecDeque;
-use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::collections::{HashMap, VecDeque};
+use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_core::{ByteRgba, FormId};
+use openfnv_core::{ByteRgba, CancelToken, JobOutcome, KeyedService, WindowError, WindowKey};
+use openfnv_models::ModelCache;
 use openfnv_world::World;
 
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_scene};
-use crate::scene::world::{SceneCache, WorldScene};
+use crate::scene::chunk::{ChunkKey, SceneChunk, build_chunk, window_chunk_sources};
+
+/// Maximum prepared chunks retained by one scene worker.
+const MAX_CACHED_CHUNKS: usize = 512;
 
 /// One mesh prepared for the main thread.
+#[derive(Clone)]
 pub(crate) struct PreparedMesh {
     /// Bevy mesh data.
     pub mesh: Mesh,
@@ -25,15 +31,18 @@ pub(crate) struct PreparedMesh {
     /// Material with no texture handle yet.
     pub material: WorldMaterial,
 
-    /// Texture index into the prepared image list.
+    /// Texture index into the prepared chunk image list.
     pub texture: Option<usize>,
 
     /// Solid fallback colour when a named texture does not resolve.
     pub fallback_color: Option<ByteRgba>,
 }
 
-/// One scene prepared off the main thread.
-pub(crate) struct PreparedScene {
+/// One reusable scene chunk prepared off the main thread.
+pub(crate) struct PreparedChunk {
+    /// Stable key used to match chunks across windows.
+    pub key: ChunkKey,
+
     /// Meshes in extraction order.
     pub meshes: VecDeque<PreparedMesh>,
 
@@ -41,158 +50,204 @@ pub(crate) struct PreparedScene {
     pub images: Vec<Option<Image>>,
 }
 
-/// One cell window key used to suppress duplicate requests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SceneKey {
-    /// Cell at the centre of the window.
-    cell: FormId,
-
-    /// Radius in cells around the centre.
-    radius: i32,
+/// One scene window prepared off the main thread.
+pub(crate) struct SceneWindow {
+    /// Prepared chunks in window order.
+    pub chunks: Vec<Arc<PreparedChunk>>,
 }
 
-/// Bound on queued completed scenes waiting for the main thread.
-const RESPONSE_QUEUE: usize = 4;
-
-/// A request for one cell window.
-struct SceneRequest {
-    /// Cell and radius of the requested window.
-    key: SceneKey,
-
-    /// Sequence number the response must echo to stay current.
-    generation: u64,
-}
-
-/// A completed scene or a failed build.
-pub(crate) struct SceneResponse {
-    /// Cell at the centre of the built window.
-    cell: FormId,
-
-    /// Sequence number of the request that produced this response.
-    generation: u64,
-
-    /// Prepared scene, when the build succeeded.
-    scene: Option<PreparedScene>,
-}
-
-/// Owns the scene worker and the latest request state.
+/// Owns the scene worker and the latest window request state.
 #[derive(Resource)]
 pub(crate) struct SceneService {
-    /// Request sender.
-    requests: SyncSender<SceneRequest>,
-
-    /// Receives worker responses paired with the request queue.
-    responses: Mutex<Receiver<SceneResponse>>,
-
-    /// Last accepted request generation.
-    generation: u64,
-
-    /// Cell and radius of the last accepted request.
-    requested: Option<SceneKey>,
+    /// Shared keyed job state running the scene worker.
+    service: KeyedService<SceneWindow, WindowError>,
 }
 
 impl SceneService {
-    /// Starts the worker with a shared world and archive source.
-    pub(crate) fn new(world: Arc<World>, assets: Arc<AssetSource>) -> std::io::Result<Self> {
-        let (requests, request_rx) = mpsc::sync_channel(1);
-        let (response_tx, responses) = mpsc::sync_channel(RESPONSE_QUEUE);
+    /// Starts the worker with a shared world, archive source and model cache.
+    pub(crate) fn new(
+        world: Arc<World>,
+        assets: Arc<AssetSource>,
+        models: Arc<ModelCache>,
+    ) -> std::io::Result<Self> {
+        let mut cache = ChunkCache::default();
+        let service = KeyedService::new(
+            "openfnv-scene",
+            move |key: &WindowKey, cancel: &CancelToken| {
+                build_window(&world, &assets, &models, *key, &mut cache, cancel)
+            },
+        )?;
 
-        std::thread::Builder::new()
-            .name("openfnv-scene".to_string())
-            .spawn(move || scene_worker(world, assets, &request_rx, &response_tx))?;
-
-        Ok(Self {
-            requests,
-            responses: Mutex::new(responses),
-            generation: 0,
-            requested: None,
-        })
-    }
-
-    /// Returns the generation of the latest accepted request.
-    pub(crate) fn generation(&self) -> u64 {
-        self.generation
-    }
-
-    /// Requests one cell window unless it is already requested.
-    ///
-    /// The channel holds one pending request. When the worker is busy and a
-    /// second request is already queued, this returns without changing
-    /// `requested`, so the next frame retries.
-    pub(crate) fn request(&mut self, cell: FormId, radius: i32) {
-        let key = SceneKey { cell, radius };
-
-        if self.requested == Some(key) {
-            return;
-        }
-
-        let generation = self.generation + 1;
-        let request = SceneRequest { key, generation };
-
-        match self.requests.try_send(request) {
-            Ok(()) => {
-                self.generation = generation;
-                self.requested = Some(key);
-            }
-            Err(TrySendError::Full(_)) => {}
-            Err(TrySendError::Disconnected(_)) => {
-                tracing::error!("scene worker stopped");
-            }
-        }
-    }
-
-    /// Returns one completed response without blocking.
-    pub(crate) fn poll(&self) -> Option<SceneResponse> {
-        self.responses.lock().ok()?.try_recv().ok()
+        Ok(Self { service })
     }
 }
 
-/// Runs scene builds until the request channel closes.
-fn scene_worker(
-    world: Arc<World>,
-    assets: Arc<AssetSource>,
-    requests: &Receiver<SceneRequest>,
-    responses: &mpsc::SyncSender<SceneResponse>,
-) {
-    let mut cache = SceneCache::default();
+impl Deref for SceneService {
+    type Target = KeyedService<SceneWindow, WindowError>;
 
-    while let Ok(request) = requests.recv() {
-        let cell = request.key.cell;
-        let radius = request.key.radius;
-        let scene = WorldScene::build(&world, cell, &assets, &mut cache, radius);
-        let scene = scene.map(prepare);
+    fn deref(&self) -> &Self::Target {
+        &self.service
+    }
+}
 
-        if let Some(scene) = &scene {
-            tracing::info!(
-                cell = cell.raw(),
-                radius,
-                meshes = scene.meshes.len(),
-                images = scene.images.len(),
-                "scene prepared"
-            );
-        } else {
-            tracing::warn!(cell = cell.raw(), radius, "scene build failed");
+impl DerefMut for SceneService {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.service
+    }
+}
+
+/// Cached prepared chunks with their least-recently-used ordering.
+#[derive(Default)]
+struct ChunkCache {
+    /// Chunk key to prepared content.
+    entries: HashMap<ChunkKey, Arc<PreparedChunk>>,
+
+    /// Usage order used to evict the oldest chunk first.
+    order: VecDeque<ChunkKey>,
+}
+
+impl ChunkCache {
+    /// Returns a cached chunk and marks it most recently used.
+    fn get(&mut self, key: ChunkKey) -> Option<Arc<PreparedChunk>> {
+        let value = self.entries.get(&key).cloned()?;
+        self.order.retain(|entry| *entry != key);
+        self.order.push_back(key);
+
+        Some(value)
+    }
+
+    /// Stores a prepared chunk and evicts the oldest entries past the bound.
+    fn insert(&mut self, key: ChunkKey, chunk: Arc<PreparedChunk>) {
+        self.entries.insert(key, chunk);
+        self.order.retain(|entry| *entry != key);
+        self.order.push_back(key);
+
+        while self.entries.len() > MAX_CACHED_CHUNKS {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.entries.remove(&oldest);
         }
+    }
+}
 
-        let response = SceneResponse {
-            cell,
-            generation: request.generation,
-            scene,
+/// Builds one complete window from reusable chunks, checking cancellation between units.
+fn build_window(
+    world: &World,
+    assets: &AssetSource,
+    models: &ModelCache,
+    key: WindowKey,
+    cache: &mut ChunkCache,
+    cancel: &CancelToken,
+) -> JobOutcome<SceneWindow, WindowError> {
+    let _span = tracing::trace_span!(
+        "build_world_scene",
+        cell = key.cell.raw(),
+        radius = key.radius,
+        chunks = tracing::field::Empty,
+        meshes = tracing::field::Empty,
+        textures = tracing::field::Empty
+    )
+    .entered();
+    let Some(sources) = window_chunk_sources(world, key.cell, key.radius) else {
+        return JobOutcome::Failed {
+            error: WindowError::MissingCell { cell: key.cell },
         };
+    };
+    let Some((chunks, meshes, textures)) =
+        build_window_chunks(world, assets, models, sources, cache, cancel)
+    else {
+        return JobOutcome::Cancelled;
+    };
 
-        if responses.send(response).is_err() {
-            break;
-        }
+    tracing::info!(
+        cell = key.cell.raw(),
+        radius = key.radius,
+        chunks = chunks.len(),
+        meshes,
+        textures,
+        "scene prepared"
+    );
+
+    JobOutcome::Completed {
+        value: SceneWindow { chunks },
     }
 }
 
-/// Converts one extracted scene into Bevy assets.
-fn prepare(scene: WorldScene) -> PreparedScene {
-    let _span = tracing::trace_span!("prepare_scene_assets").entered();
-    let images = scene.textures.iter().map(image_from_dds).collect();
+/// Collects and prepares every chunk of one window or stops on cancellation.
+fn build_window_chunks(
+    world: &World,
+    assets: &AssetSource,
+    models: &ModelCache,
+    sources: Vec<crate::scene::chunk::ChunkSource>,
+    cache: &mut ChunkCache,
+    cancel: &CancelToken,
+) -> Option<(Vec<Arc<PreparedChunk>>, usize, usize)> {
+    let mut chunks = Vec::with_capacity(sources.len());
+    let mut meshes = 0usize;
+    let mut textures = 0usize;
+
+    for source in sources {
+        if cancel.is_cancelled() {
+            return None;
+        }
+
+        let prepared = prepared_chunk(world, assets, models, source, cache, cancel)?;
+        meshes += prepared.meshes.len();
+        textures += prepared.images.len();
+        chunks.push(prepared);
+    }
+
+    if cancel.is_cancelled() {
+        return None;
+    }
+
+    Some((chunks, meshes, textures))
+}
+
+/// Returns one cached or newly prepared chunk, or `None` when cancelled.
+fn prepared_chunk(
+    world: &World,
+    assets: &AssetSource,
+    models: &ModelCache,
+    source: crate::scene::chunk::ChunkSource,
+    cache: &mut ChunkCache,
+    cancel: &CancelToken,
+) -> Option<Arc<PreparedChunk>> {
+    let key = source.key();
+
+    if let Some(cached) = cache.get(key) {
+        return Some(cached);
+    }
+
+    let cancelled = || cancel.is_cancelled();
+    let scene_chunk = build_chunk(world, assets, models, source, &cancelled)?;
+    let prepared = Arc::new(prepare_chunk(scene_chunk, cancel)?);
+    cache.insert(key, Arc::clone(&prepared));
+
+    Some(prepared)
+}
+
+/// Converts one extracted chunk into Bevy assets, stopping on cancellation.
+fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<PreparedChunk> {
+    let _span = tracing::trace_span!("prepare_scene_chunk").entered();
+    let images = scene
+        .textures
+        .iter()
+        .map(image_from_dds)
+        .collect::<Vec<_>>();
+
+    if cancel.is_cancelled() {
+        return None;
+    }
+
     let mut meshes = VecDeque::with_capacity(scene.meshes.len());
 
     for scene_mesh in &scene.meshes {
+        if cancel.is_cancelled() {
+            return None;
+        }
+
         let Some(mesh) = mesh_from_scene(scene_mesh) else {
             continue;
         };
@@ -208,12 +263,49 @@ fn prepare(scene: WorldScene) -> PreparedScene {
         });
     }
 
-    PreparedScene { meshes, images }
+    Some(PreparedChunk {
+        key: scene.key,
+        meshes,
+        images,
+    })
 }
 
-impl SceneResponse {
-    /// Splits the response for the stream state.
-    pub(crate) fn into_parts(self) -> (FormId, u64, Option<PreparedScene>) {
-        (self.cell, self.generation, self.scene)
+#[cfg(test)]
+mod cache_tests {
+    use openfnv_core::FormId;
+
+    use super::*;
+
+    /// Builds an empty prepared chunk for cache-only tests.
+    fn empty_chunk(key: ChunkKey) -> Arc<PreparedChunk> {
+        Arc::new(PreparedChunk {
+            key,
+            meshes: VecDeque::new(),
+            images: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn chunk_cache_reuses_and_bounds_prepared_chunks() {
+        let mut cache = ChunkCache::default();
+        let first = ChunkKey::Cell {
+            cell: FormId::from_raw(0x1000),
+        };
+        let first_chunk = empty_chunk(first);
+
+        cache.insert(first, Arc::clone(&first_chunk));
+
+        let hit = cache.get(first).expect("cached chunk");
+        assert!(Arc::ptr_eq(&hit, &first_chunk));
+
+        for index in 0..MAX_CACHED_CHUNKS {
+            let key = ChunkKey::Cell {
+                cell: FormId::from_raw(0x2000 + index as u32),
+            };
+            cache.insert(key, empty_chunk(key));
+        }
+
+        assert_eq!(cache.entries.len(), MAX_CACHED_CHUNKS);
+        assert!(cache.get(first).is_none());
     }
 }

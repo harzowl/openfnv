@@ -1,6 +1,5 @@
-//! Local collision shapes and their model cache.
+//! Local collision shapes extracted from one parsed NIF.
 
-use openfnv_assets::AssetSource;
 use openfnv_core::{Extents, Offset, Position, TransformMatrix, TransformRow, Triangle};
 use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
 
@@ -8,7 +7,8 @@ use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
 const HAVOK_SCALE: f32 = 7.0;
 
 /// One collision shape in NIF space, after the Havok scale.
-pub(crate) enum LocalShape {
+#[derive(Debug, Clone, PartialEq)]
+pub enum LocalShape {
     /// A hull that Rapier builds as a convex shape.
     Hull {
         /// Points of the hull in NIF space.
@@ -46,8 +46,8 @@ pub(crate) enum LocalShape {
     },
 }
 
-/// Local body transform and shape, cached per model.
-pub(crate) type LocalColliders = Vec<(TransformMatrix, LocalShape)>;
+/// Local body transform and shape, cached per parsed model.
+pub type LocalColliders = Vec<(TransformMatrix, LocalShape)>;
 
 /// Applies a matrix to every vertex, returning a new list.
 pub(crate) fn transform_vertices(vertices: &[Position], matrix: &TransformMatrix) -> Vec<Position> {
@@ -57,13 +57,12 @@ pub(crate) fn transform_vertices(vertices: &[Position], matrix: &TransformMatrix
         .collect()
 }
 
-/// Loads the collision shapes of one model in NIF space.
+/// Extracts the collision shapes of one parsed NIF in NIF space.
 ///
 /// Boxes become convex hulls; spheres and capsules keep their analytic
-/// primitives their Havok shapes represent.
-pub(crate) fn load_colliders(assets: &AssetSource, model: &str) -> Option<LocalColliders> {
-    let nif = Nif::from_bytes(assets.read_model(model)?).ok()?;
-
+/// primitives their Havok shapes represent. Returns `None` when collision
+/// traversal fails so a bad model does not fail the whole scene.
+pub(crate) fn colliders_from_nif(nif: &Nif) -> Option<LocalColliders> {
     Some(
         nif.collision_bodies()
             .ok()?

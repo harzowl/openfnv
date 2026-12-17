@@ -30,8 +30,8 @@ fn reference_colliders(
     raw: u32,
 ) -> Option<(openfnv_data::Position, Vec<crate::StaticCollider>)> {
     let reference = reference_for(world, raw)?;
-    let mut cache = crate::ColliderCache::default();
-    let colliders = crate::collision::colliders_for_reference(world, reference, assets, &mut cache);
+    let cache = openfnv_models::ModelCache::default();
+    let colliders = openfnv_models::colliders_for_reference(world, reference, assets, &cache);
 
     Some((reference.data().transform.position, colliders))
 }
@@ -118,13 +118,13 @@ pub(super) fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::
 
 /// Builds the Goodsprings scene with a fresh cache.
 fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
-    let mut scenes = crate::SceneCache::default();
+    let models = openfnv_models::ModelCache::default();
 
     WorldScene::build(
         world,
         openfnv_core::FormId::from_raw(GOODSPRINGS),
         assets,
-        &mut scenes,
+        &models,
         default_radius(),
     )
     .expect("scene")
@@ -263,7 +263,7 @@ fn resolves_goodsprings_sun_billboards_and_textures() {
             .read_texture(path)
             .or_else(|| assets.read_archive_path(path))
             .expect("sun texture");
-        let dds = openfnv_formats_dds::Dds::from_bytes(bytes).expect("sun dds");
+        let dds = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).expect("sun dds");
 
         assert!(dds.width() > 0 && dds.height() > 0);
     }
@@ -320,7 +320,7 @@ fn loads_the_vulture_no_lighting_model() {
             .and_then(|set| set.paths.first())
             .expect("base texture");
         let bytes = assets.read_archive_path(path).expect("vulture texture");
-        let dds = openfnv_formats_dds::Dds::from_bytes(bytes).expect("vulture dds");
+        let dds = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).expect("vulture dds");
 
         assert!(dds.width() > 0 && dds.height() > 0);
     }

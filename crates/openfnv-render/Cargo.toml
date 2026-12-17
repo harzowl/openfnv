@@ -20,6 +20,7 @@ openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
+openfnv-models = { version = "0.1.0", path = "../openfnv-models" }
 openfnv-settings = { version = "0.1.0", path = "../openfnv-settings" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
 tracing.workspace = true

@@ -1,11 +1,102 @@
 //! The game directory and its archives.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use openfnv_formats_bsa::{Archive, ArchivePath};
 
 use crate::error::{AssetError, Result};
+
+/// Maximum entries retained in the shared byte cache.
+const MAX_CACHE_ENTRIES: usize = 512;
+
+/// Maximum total bytes retained in the shared byte cache.
+const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
+
+/// Namespace used for cache keys so model and archive lookups do not alias.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Lookup {
+    /// A path searched in the mesh archive first.
+    Model,
+
+    /// A path searched in the texture and add-on archives.
+    Archive,
+}
+
+/// Which archive search path produced a cache key.
+type CacheKey = (Lookup, ArchivePath);
+
+/// Result of one cache lookup.
+type CachedBytes = Option<Arc<[u8]>>;
+
+/// Bounded LRU-style cache of archive bytes and misses shared by readers.
+#[derive(Default)]
+struct BoundedCache {
+    /// Cache state protected for concurrent scene, collision and host reads.
+    state: Mutex<CacheState>,
+}
+
+/// Cache entries and their least-recently-inserted ordering.
+#[derive(Default)]
+struct CacheState {
+    /// Cached hits and misses keyed by lookup kind and normalised path.
+    entries: HashMap<CacheKey, CachedBytes>,
+
+    /// Insertion order used to evict the oldest entry first.
+    order: VecDeque<CacheKey>,
+
+    /// Sum of cached hit payload lengths.
+    bytes: usize,
+}
+
+impl BoundedCache {
+    /// Returns a cached result, or loads and stores it within both bounds.
+    fn get_or_load(
+        &self,
+        key: CacheKey,
+        load: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Option<Arc<[u8]>> {
+        if let Ok(state) = self.state.lock()
+            && let Some(hit) = state.entries.get(&key)
+        {
+            return hit.clone();
+        }
+
+        let value = load().map(Arc::<[u8]>::from);
+
+        let Ok(mut state) = self.state.lock() else {
+            return value;
+        };
+
+        if let Some(existing) = state.entries.get(&key) {
+            return existing.clone();
+        }
+
+        let bytes = value.as_ref().map_or(0, |value| value.len());
+
+        if bytes <= MAX_CACHE_BYTES {
+            state.entries.insert(key.clone(), value.clone());
+            state.order.retain(|entry| entry != &key);
+            state.order.push_back(key);
+            state.bytes = state.bytes.saturating_add(bytes);
+
+            while state.entries.len() > MAX_CACHE_ENTRIES || state.bytes > MAX_CACHE_BYTES {
+                let Some(oldest) = state.order.pop_front() else {
+                    break;
+                };
+                let Some(removed) = state.entries.remove(&oldest) else {
+                    continue;
+                };
+                state.bytes = state
+                    .bytes
+                    .saturating_sub(removed.as_ref().map_or(0, |value| value.len()));
+            }
+        }
+
+        value
+    }
+}
 
 /// The archive that holds models.
 const MESHES: &str = "Fallout - Meshes.bsa";
@@ -35,6 +126,9 @@ pub struct AssetSource {
 
     /// Add-on main archives searched after the base archives.
     addons: Vec<Archive>,
+
+    /// Shared bounded byte cache keyed by lookup kind and normalised path.
+    cache: BoundedCache,
 }
 
 /// The three required base-game archives.
@@ -117,6 +211,7 @@ impl AssetSource {
             textures,
             secondary_textures,
             addons,
+            cache: BoundedCache::default(),
             data_dir,
         })
     }
@@ -129,33 +224,45 @@ impl AssetSource {
 
     /// Reads a model path relative to `Data\Meshes`.
     ///
-    /// Base meshes are searched first, then the add-on main archives.
+    /// Base meshes are searched first, then the add-on main archives. Results,
+    /// including misses, are shared through the bounded byte cache.
     #[must_use]
-    pub fn read_model(&self, model: &str) -> Option<Vec<u8>> {
+    pub fn read_model(&self, model: &str) -> Option<Arc<[u8]>> {
         let normalized = ArchivePath::model(model).ok()?;
+        let key = (Lookup::Model, normalized.clone());
 
-        self.meshes
-            .read(&normalized)
-            .ok()
-            .or_else(|| self.read_addon(&normalized))
+        self.cache.get_or_load(key, || {
+            self.meshes
+                .read(&normalized)
+                .ok()
+                .or_else(|| self.read_addon(&normalized))
+        })
     }
 
     /// Reads a texture path relative to `Data\Textures`.
     ///
-    /// Base textures are searched first, then the add-on main archives.
+    /// Base textures are searched first, then the add-on main archives. The
+    /// returned bytes are shared by every caller that resolves the same path.
     #[must_use]
-    pub fn read_texture(&self, texture: &str) -> Option<Vec<u8>> {
+    pub fn read_texture(&self, texture: &str) -> Option<Arc<[u8]>> {
         let path = ArchivePath::texture(texture).ok()?;
 
-        self.read_archive(&path)
+        self.read_archive_cached(path)
     }
 
     /// Reads a path that already includes its archive folder.
     #[must_use]
-    pub fn read_archive_path(&self, path: &str) -> Option<Vec<u8>> {
+    pub fn read_archive_path(&self, path: &str) -> Option<Arc<[u8]>> {
         let path = ArchivePath::parse(path).ok()?;
 
-        self.read_archive(&path)
+        self.read_archive_cached(path)
+    }
+
+    /// Reads one archive path through the shared cache.
+    fn read_archive_cached(&self, path: ArchivePath) -> Option<Arc<[u8]>> {
+        let key = (Lookup::Archive, path.clone());
+
+        self.cache.get_or_load(key, || self.read_archive(&path))
     }
 
     /// Reads a texture from either base texture archive, then add-ons.
@@ -248,4 +355,77 @@ fn open_archive(directory: &Path, name: &str) -> Result<Archive> {
         name: name.to_string(),
         source,
     })
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    #[test]
+    fn shares_loaded_bytes_and_caches_misses() {
+        let cache = BoundedCache::default();
+        let path = ArchivePath::parse(r"textures\shared.dds").expect("path");
+        let key = (Lookup::Archive, path.clone());
+        let loads = AtomicUsize::new(0);
+
+        let first = cache
+            .get_or_load(key.clone(), || {
+                loads.fetch_add(1, Ordering::SeqCst);
+                Some(vec![1, 2, 3])
+            })
+            .expect("first");
+        let second = cache
+            .get_or_load(key.clone(), || {
+                loads.fetch_add(1, Ordering::SeqCst);
+                Some(vec![4, 5, 6])
+            })
+            .expect("second");
+
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(loads.load(Ordering::SeqCst), 1);
+
+        let missing_key = (
+            Lookup::Archive,
+            ArchivePath::parse(r"textures\missing.dds").expect("path"),
+        );
+        let missing = cache.get_or_load(missing_key.clone(), || {
+            loads.fetch_add(1, Ordering::SeqCst);
+            None
+        });
+        let missing_again = cache.get_or_load(missing_key, || {
+            loads.fetch_add(1, Ordering::SeqCst);
+            Some(vec![9])
+        });
+
+        assert!(missing.is_none());
+        assert!(missing_again.is_none());
+        assert_eq!(loads.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn evicts_oldest_entries_when_the_cache_is_full() {
+        let cache = BoundedCache::default();
+        let key = |index: usize| {
+            (
+                Lookup::Archive,
+                ArchivePath::parse(&format!("textures\\{index}.dds")).expect("path"),
+            )
+        };
+
+        for index in 0..=MAX_CACHE_ENTRIES {
+            cache.get_or_load(key(index), || Some(vec![index as u8]));
+        }
+
+        let len = cache.state.lock().expect("lock").entries.len();
+        assert_eq!(len, MAX_CACHE_ENTRIES);
+
+        let reloads = AtomicUsize::new(0);
+        cache.get_or_load(key(0), || {
+            reloads.fetch_add(1, Ordering::SeqCst);
+            Some(vec![0])
+        });
+        assert_eq!(reloads.load(Ordering::SeqCst), 1);
+    }
 }

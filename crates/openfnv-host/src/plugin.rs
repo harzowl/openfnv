@@ -138,7 +138,11 @@ fn start_collision_worker(
         return;
     };
 
-    match CollisionService::new(assets.source_handle(), session.world_handle()) {
+    match CollisionService::new(
+        assets.source_handle(),
+        session.world_handle(),
+        assets.model_cache_handle(),
+    ) {
         Ok(service) => {
             commands.insert_resource(service);
             tracing::info!("collision worker started");
@@ -171,7 +175,7 @@ fn refresh_collision(
 
 /// Swaps in a prepared static world when it matches the current cell.
 fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<CollisionService>>) {
-    let Some(service) = service else {
+    let Some(mut service) = service else {
         return;
     };
     let Some(session) = host.session.as_mut() else {
@@ -192,8 +196,17 @@ fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<Collisi
             continue;
         }
 
-        let Some(physics) = prepared.physics else {
-            continue;
+        let physics = match prepared.result {
+            Ok(physics) => physics,
+            Err(error) => {
+                tracing::warn!(
+                    cell = prepared.cell.raw(),
+                    radius = prepared.radius,
+                    %error,
+                    "collision build failed"
+                );
+                continue;
+            }
         };
 
         if session.replace_physics(physics, prepared.cell) {

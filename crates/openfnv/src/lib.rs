@@ -17,6 +17,9 @@ pub use openfnv_world as world;
 /// Builds runtime worlds from plugin records.
 pub use openfnv_loader as loader;
 
+/// Shared model cache, placement and static collision extraction.
+pub use openfnv_models as models;
+
 /// Compiled ObScript runtime and quest scheduler.
 pub use openfnv_obscript as obscript;
 

@@ -297,6 +297,7 @@ fn prepares_collision_off_thread() {
     let mut service = crate::collision_service::CollisionService::new(
         std::sync::Arc::new(assets),
         std::sync::Arc::new(world),
+        std::sync::Arc::new(openfnv_models::ModelCache::default()),
     )
     .expect("collision worker");
 
@@ -311,7 +312,7 @@ fn prepares_collision_off_thread() {
             assert_eq!(prepared.radius, 2);
             assert_eq!(prepared.generation, service.generation());
 
-            let physics = prepared.physics.expect("prepared physics");
+            let physics = prepared.result.expect("prepared physics");
             assert!(physics.body_count() > 0, "empty physics world");
 
             return;

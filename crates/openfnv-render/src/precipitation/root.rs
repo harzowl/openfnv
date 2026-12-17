@@ -141,7 +141,7 @@ fn load_model(source: &AssetSource, path: &str) -> Option<PrecipitationModel> {
 
         return None;
     };
-    let nif = match Nif::from_bytes(bytes) {
+    let nif = match Nif::from_shared_bytes(bytes) {
         Ok(nif) => nif,
         Err(error) => {
             tracing::warn!(model = path, error = %error, "precipitation model unreadable");
