@@ -8,17 +8,13 @@ Three workflows cover pull requests, each in its own file:
 
 Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time; the single sequential job took about five minutes, the split takes about two and a half.
 
-## Maintainer pull requests
+## Pull requests
 
-A pull request authored by an owner, member or collaborator does not run the check jobs by default. The pre-commit and pre-push hooks run the local check before the branch is pushed, so the full list below has already passed; merge without waiting for a runner.
-
-Add the `ci:run` label when you want the hosted check as well. Adding the label starts the workflows, and later pushes keep running them while it stays on. Remove it to return to the local-only default.
-
-Agents do not add `ci:run` unless the maintainer asks. A pull request from anyone else always runs the check and cannot opt out.
+Every pull request runs the check workflows, including pull requests authored by an owner, member or collaborator. Merge once the checks are green.
 
 ## Docs-only changes
 
-Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the lint and test jobs are skipped, but their check runs still exist, so a branch ruleset can require them. Format always runs for an outside pull request.
+Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the lint and test jobs are skipped, but their check runs still exist, so a branch ruleset can require them. Format always runs.
 
 The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
 
@@ -26,7 +22,7 @@ The allowlist fails closed: any path outside it, including an unrecognized new r
 
 `tools/check.sh` runs the same commands as the three workflows. It re-enters the dev shell when Nix is available, so the toolchain and formatter versions match CI.
 
-The pre-commit hook runs the fast gate: formatting, the workspace docs and `xtask check`. The pre-push hook runs `tools/check.sh` before a branch leaves the machine, so a maintainer pull request that skips CI has already run the full list. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
+The pre-commit hook runs the fast gate: formatting, the parity ledger and `xtask check`. The pre-push hook only rejects protected branches and invalid branch names; neither hook builds docs or runs the full check. Hosted CI validates every pull request, and `tools/check.sh` remains available for a local run. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
 
 ```sh
 tools/check.sh
@@ -50,7 +46,7 @@ Release builds are not automated yet.
 
 ## Non-blocking loop
 
-Open a PR and continue with the next independent ticket. Use a rebase merge, never a squash or a merge commit, so the branch commits stay in `main`. Do not wait for the check. Revisit the PR only when a requested check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the local check, or the requested hosted check, is green.
+Open a PR and continue with the next independent ticket. Use a rebase merge, never a squash or a merge commit, so the branch commits stay in `main`. Do not wait for the check. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the hosted check is green.
 
 ## Faster PR checks
 

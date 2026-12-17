@@ -179,7 +179,7 @@ cargo run -p xtask -- config-doc          # write
 cargo run -p xtask -- config-doc --check  # fail when stale
 ```
 
-`xtask check` runs the check, and the pre-commit and pre-push hooks run
+`xtask check` runs the check, and CI and the pre-commit hook run
 `xtask check`. A schema change without a regenerated reference cannot be
 committed.
 
