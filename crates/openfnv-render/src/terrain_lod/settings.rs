@@ -130,6 +130,20 @@ pub(crate) fn lod_model_path(worldspace_name: &str, node: LodNodeKey) -> String 
     )
 }
 
+/// Returns the archive model path for one distant-object block.
+pub(crate) fn object_block_model_path(
+    worldspace_name: &str,
+    node: LodNodeKey,
+    high: bool,
+) -> String {
+    let high = if high { ".high" } else { "" };
+
+    format!(
+        "Landscape\\LOD\\{worldspace_name}\\blocks\\{worldspace_name}.Level{}{high}.X{}.Y{}.NIF",
+        node.level, node.x, node.y
+    )
+}
+
 /// Resolves the worldspace whose terrain LOD manager owns `worldspace`.
 ///
 /// A worldspace with a parent and the parent LOD-use bit inherits its parent's

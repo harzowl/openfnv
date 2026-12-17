@@ -3,6 +3,7 @@
 mod extract;
 mod material;
 mod model;
+mod objects;
 mod settings;
 mod stream;
 mod tree;
@@ -24,9 +25,14 @@ use crate::{GameAssets, SessionHost};
 
 use extract::{LodChunkCache, PreparedLodChunk, prepared_lod_node};
 use material::TerrainLodMaterialPlugin;
+use objects::{
+    ObjectBlockCache, ObjectBlockRequest, PreparedObjectBlock, prepared_object_block,
+    select_object_blocks,
+};
 use settings::{DlodSettings, lod_worldspace};
 use stream::{
-    TerrainLodNoise, TerrainLodStream, load_terrain_lod_noise, poll_terrain_lod, stream_terrain_lod,
+    ObjectLodStream, TerrainLodNoise, TerrainLodStream, load_terrain_lod_noise, poll_terrain_lod,
+    stream_object_lod, stream_terrain_lod,
 };
 use tree::{LodNodeKey, LodView, select_nodes};
 
@@ -41,12 +47,18 @@ pub(crate) struct TerrainLodRequest {
 
     /// Selected leaf nodes in deterministic traversal order.
     nodes: Vec<LodNodeKey>,
+
+    /// Selected distant-object blocks in deterministic traversal order.
+    blocks: Vec<ObjectBlockRequest>,
 }
 
 /// One prepared terrain LOD window returned by the worker.
 pub(crate) struct TerrainLodWindow {
     /// Prepared chunks in selected node order.
     pub(crate) chunks: Vec<Arc<PreparedLodChunk>>,
+
+    /// Prepared distant-object blocks in selected order.
+    pub(crate) blocks: Vec<Arc<PreparedObjectBlock>>,
 }
 
 /// Background worker for terrain LOD chunks.
@@ -65,12 +77,20 @@ impl TerrainLodService {
             models,
         } = handles;
         let mut cache = LodChunkCache::default();
+        let mut object_cache = ObjectBlockCache::default();
         let jobs = JobService::new(
             "openfnv-terrain-lod",
             DEFAULT_RESPONSE_QUEUE,
             DEFAULT_MAX_RETRIES,
             move |request: &TerrainLodRequest, cancel: &CancelToken| {
-                build_lod_window(&assets, &models, &mut cache, request, cancel)
+                build_lod_window(
+                    &assets,
+                    &models,
+                    &mut cache,
+                    &mut object_cache,
+                    request,
+                    cancel,
+                )
             },
         )?;
 
@@ -118,6 +138,9 @@ pub(crate) struct TerrainLodViewState {
 
     /// Selected leaf nodes for the current view.
     nodes: Vec<LodNodeKey>,
+
+    /// Selected distant-object blocks for the current view.
+    blocks: Vec<ObjectBlockRequest>,
 }
 
 /// Install worldspace terrain LOD loading and streaming.
@@ -127,6 +150,7 @@ impl Plugin for TerrainLodPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TerrainLodViewState>()
             .init_resource::<TerrainLodStream>()
+            .init_resource::<ObjectLodStream>()
             .init_resource::<TerrainLodNoise>()
             .add_plugins(TerrainLodMaterialPlugin)
             .add_systems(
@@ -138,7 +162,13 @@ impl Plugin for TerrainLodPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (request_terrain_lod, poll_terrain_lod, stream_terrain_lod).chain(),
+                (
+                    request_terrain_lod,
+                    poll_terrain_lod,
+                    stream_terrain_lod,
+                    stream_object_lod,
+                )
+                    .chain(),
             );
     }
 }
@@ -262,14 +292,46 @@ fn update_lod_view(
         morph_end_distance_mult: lod.morph_end_distance_multiplier,
     };
     let nodes = select_nodes(settings, view);
+    let blocks = select_object_blocks(settings, &lod, position.x, position.y);
     state.view = view;
     state.nodes = nodes.clone();
+    state.blocks = blocks.clone();
 
     TerrainLodRequest {
         worldspace: Some(root_id),
         worldspace_name,
         nodes,
+        blocks,
     }
+}
+
+/// Prepares one request's distant-object blocks, returning `None` when
+/// cancelled.
+fn prepare_object_blocks(
+    assets: &AssetSource,
+    cache: &mut ObjectBlockCache,
+    worldspace: FormId,
+    worldspace_name: &str,
+    requests: &[ObjectBlockRequest],
+    cancel: &CancelToken,
+) -> Option<Vec<Arc<PreparedObjectBlock>>> {
+    let mut blocks = Vec::with_capacity(requests.len());
+
+    for block_request in requests {
+        if cancel.is_cancelled() {
+            return None;
+        }
+
+        blocks.push(prepared_object_block(
+            assets,
+            cache,
+            worldspace,
+            worldspace_name,
+            *block_request,
+        ));
+    }
+
+    Some(blocks)
 }
 
 /// Counts prepared meshes and textures for one LOD window trace.
@@ -330,12 +392,16 @@ fn build_lod_window(
     assets: &AssetSource,
     models: &ModelCache,
     cache: &mut LodChunkCache,
+    object_cache: &mut ObjectBlockCache,
     request: &TerrainLodRequest,
     cancel: &CancelToken,
 ) -> JobOutcome<TerrainLodWindow, WindowError> {
     let Some(worldspace) = request.worldspace else {
         return JobOutcome::Completed {
-            value: TerrainLodWindow { chunks: Vec::new() },
+            value: TerrainLodWindow {
+                chunks: Vec::new(),
+                blocks: Vec::new(),
+            },
         };
     };
     let span = tracing::trace_span!(
@@ -352,6 +418,16 @@ fn build_lod_window(
     else {
         return JobOutcome::Cancelled;
     };
+    let Some(blocks) = prepare_object_blocks(
+        assets,
+        object_cache,
+        worldspace,
+        &request.worldspace_name,
+        &request.blocks,
+        cancel,
+    ) else {
+        return JobOutcome::Cancelled;
+    };
 
     openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
     span.record("textures", counts.textures);
@@ -361,13 +437,14 @@ fn build_lod_window(
         worldspace = worldspace.raw(),
         nodes = request.nodes.len(),
         chunks = chunks.len(),
+        blocks = blocks.len(),
         meshes = counts.meshes,
         textures = counts.textures,
         "terrain lod prepared"
     );
 
     JobOutcome::Completed {
-        value: TerrainLodWindow { chunks },
+        value: TerrainLodWindow { chunks, blocks },
     }
 }
 

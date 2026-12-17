@@ -4,7 +4,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_core::FormId;
 
-use super::TerrainLodStream;
+use super::{ObjectLodStream, TerrainLodStream};
 use crate::GameAssets;
 use crate::render::active_look;
 use crate::scene::assets::image_from_dds_linear;
@@ -176,6 +176,7 @@ pub(crate) fn poll_terrain_lod(
     mut commands: Commands,
     mut service: Option<ResMut<TerrainLodService>>,
     mut stream: ResMut<TerrainLodStream>,
+    mut objects: ResMut<ObjectLodStream>,
 ) {
     let Some(service) = service.as_deref_mut() else {
         return;
@@ -197,11 +198,14 @@ pub(crate) fn poll_terrain_lod(
         };
 
         let chunks = window.chunks.len();
+        let blocks = window.blocks.len();
         let entering = stream.set_target(&mut commands, response.key.worldspace, window.chunks);
+        objects.set_target(response.key.worldspace, window.blocks);
         tracing::debug!(
             worldspace = response.key.worldspace.map_or(0, FormId::raw),
             nodes = response.key.nodes.len(),
             chunks,
+            blocks,
             entering,
             "terrain lod streaming started"
         );
