@@ -7,9 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+agent-rules-checks = { version = "0.1.0", path = "../docs/agent-rules/helpers/rust/xtask-checks" }
 openfnv-settings = { version = "0.1.0", path = "../crates/openfnv-settings" }
-proc-macro2.workspace = true
-quote.workspace = true
 syn.workspace = true
 
 [lints]
