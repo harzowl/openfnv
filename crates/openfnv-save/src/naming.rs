@@ -10,8 +10,8 @@ use crate::header::{Header, format_file_play_time, parse_play_time};
 /// Directory holding OpenFNV saves below the configured data directory.
 const SAVE_DIRECTORY: &str = "saves";
 
-/// Save file extension.
-const EXTENSION: &str = "fos";
+/// File extension for OpenFNV saves.
+pub const EXTENSION: &str = "ofs";
 
 /// Maximum generated file name length before the extension.
 const MAX_STEM_CHARS: usize = 255;
@@ -19,7 +19,7 @@ const MAX_STEM_CHARS: usize = 255;
 /// Characters replaced in generated file names.
 const SCRUB_CHARS: &str = "/\\:*?<>|";
 
-/// One `.fos` file found in the save directory.
+/// One OpenFNV save file found in the save directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveEntry {
     /// Full path to the file.
@@ -38,7 +38,7 @@ pub fn saves_directory(data_dir: &Path) -> PathBuf {
     data_dir.join(SAVE_DIRECTORY)
 }
 
-/// Scrubs a generated save name the way the retail file scrubber does.
+/// Scrubs a generated save name so it is safe on common filesystems.
 #[must_use]
 pub fn scrubbed_name(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -51,13 +51,14 @@ pub fn scrubbed_name(value: &str) -> String {
         } else {
             character
         };
+
         out.push(replacement);
     }
 
     out.chars().take(MAX_STEM_CHARS).collect()
 }
 
-/// Builds the generated `.fos` file name from a save header.
+/// Builds the generated OpenFNV save file name from a save header.
 #[must_use]
 pub fn file_name(header: &Header) -> String {
     let seconds = parse_play_time(&header.play_time).unwrap_or(0);
@@ -66,6 +67,7 @@ pub fn file_name(header: &Header) -> String {
         "Save {} - {}, {}, {}",
         header.save_number, header.player_name, header.location, play_time
     );
+
     format!("{}.{EXTENSION}", scrubbed_name(&stem))
 }
 
@@ -80,7 +82,7 @@ pub fn next_save_number(entries: &[SaveEntry]) -> u32 {
         .saturating_add(1)
 }
 
-/// Lists readable and corrupt `.fos` files newest first.
+/// Lists readable and corrupt OpenFNV saves newest first.
 pub fn list_saves(directory: &Path) -> Result<Vec<SaveEntry>> {
     let read_dir = match std::fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -107,6 +109,7 @@ pub fn list_saves(directory: &Path) -> Result<Vec<SaveEntry>> {
 
         let modified = entry.metadata().ok().and_then(|meta| meta.modified().ok());
         let header = read_metadata(&path).ok();
+
         entries.push(SaveEntry {
             path,
             header,
@@ -124,7 +127,7 @@ pub fn list_saves(directory: &Path) -> Result<Vec<SaveEntry>> {
     Ok(entries)
 }
 
-/// Returns whether a path has the `.fos` extension, ignoring case.
+/// Returns whether a path has the OpenFNV save extension, ignoring case.
 fn is_save_file(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())

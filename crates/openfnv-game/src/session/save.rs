@@ -40,19 +40,17 @@ impl Session {
 
         let state = self.snapshot(pose)?;
 
-        let mut header = Header::new(
+        let header = Header::new(
             save_number,
             DEFAULT_PLAYER_NAME,
             self.location_name(),
             self.play_time_seconds(),
         );
-        header.level = 1;
 
         Ok(SaveDocument {
             header,
             plugins: self.plugins.clone(),
             state,
-            screenshot: Vec::new(),
         })
     }
 
