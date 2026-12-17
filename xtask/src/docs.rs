@@ -1,8 +1,12 @@
 //! Checks that every item rustdoc can show has a documentation comment.
 
+mod quality;
+
 use proc_macro2::Span;
 use quote::ToTokens;
 use syn::spanned::Spanned;
+
+use quality::{doc_text, restates_name};
 use syn::visit::{self, Visit};
 use syn::{
     Attribute, ImplItemConst, ImplItemFn, ImplItemType, ItemConst, ItemEnum, ItemFn, ItemImpl,
@@ -27,11 +31,21 @@ struct Checker {
 }
 
 impl Checker {
-    /// Records a missing comment for one named item.
-    fn require(&mut self, attrs: &[Attribute], span: Span, kind: &str) {
-        if !has_docs(attrs) {
+    /// Records missing or restatement-only documentation for one named item.
+    fn require(&mut self, attrs: &[Attribute], name: &str, span: Span, kind: &str) {
+        let Some(text) = doc_text(attrs) else {
             self.failures
                 .push((span.start().line, format!("{kind} has no documentation")));
+            return;
+        };
+
+        if restates_name(name, &text) {
+            self.failures.push((
+                span.start().line,
+                format!(
+                    "{kind} documentation for `{name}` restates the name; add source, range, invariant or behavior"
+                ),
+            ));
         }
     }
 }
@@ -39,39 +53,79 @@ impl Checker {
 impl<'ast> Visit<'ast> for Checker {
     fn visit_item_fn(&mut self, node: &'ast ItemFn) {
         if node.sig.ident != "main" && !has_test(&node.attrs) {
-            self.require(&node.attrs, node.sig.ident.span(), "function");
+            self.require(
+                &node.attrs,
+                &node.sig.ident.to_string(),
+                node.sig.ident.span(),
+                "function",
+            );
         }
     }
 
     fn visit_item_struct(&mut self, node: &'ast ItemStruct) {
-        self.require(&node.attrs, node.ident.span(), "struct");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "struct",
+        );
         visit::visit_item_struct(self, node);
     }
 
     fn visit_item_union(&mut self, node: &'ast ItemUnion) {
-        self.require(&node.attrs, node.ident.span(), "union");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "union",
+        );
         visit::visit_item_union(self, node);
     }
 
     fn visit_item_enum(&mut self, node: &'ast ItemEnum) {
-        self.require(&node.attrs, node.ident.span(), "enum");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "enum",
+        );
         visit::visit_item_enum(self, node);
     }
 
     fn visit_item_const(&mut self, node: &'ast ItemConst) {
-        self.require(&node.attrs, node.ident.span(), "constant");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "constant",
+        );
     }
 
     fn visit_item_static(&mut self, node: &'ast ItemStatic) {
-        self.require(&node.attrs, node.ident.span(), "static");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "static",
+        );
     }
 
     fn visit_item_type(&mut self, node: &'ast ItemType) {
-        self.require(&node.attrs, node.ident.span(), "type alias");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "type alias",
+        );
     }
 
     fn visit_item_trait(&mut self, node: &'ast ItemTrait) {
-        self.require(&node.attrs, node.ident.span(), "trait");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "trait",
+        );
         visit::visit_item_trait(self, node);
     }
 
@@ -81,7 +135,12 @@ impl<'ast> Visit<'ast> for Checker {
         }
 
         if node.content.is_some() {
-            self.require(&node.attrs, node.ident.span(), "module");
+            self.require(
+                &node.attrs,
+                &node.ident.to_string(),
+                node.ident.span(),
+                "module",
+            );
         }
 
         visit::visit_item_mod(self, node);
@@ -94,27 +153,57 @@ impl<'ast> Visit<'ast> for Checker {
     }
 
     fn visit_impl_item_fn(&mut self, node: &'ast ImplItemFn) {
-        self.require(&node.attrs, node.sig.ident.span(), "method");
+        self.require(
+            &node.attrs,
+            &node.sig.ident.to_string(),
+            node.sig.ident.span(),
+            "method",
+        );
     }
 
     fn visit_impl_item_const(&mut self, node: &'ast ImplItemConst) {
-        self.require(&node.attrs, node.ident.span(), "associated constant");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "associated constant",
+        );
     }
 
     fn visit_impl_item_type(&mut self, node: &'ast ImplItemType) {
-        self.require(&node.attrs, node.ident.span(), "associated type");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "associated type",
+        );
     }
 
     fn visit_trait_item_fn(&mut self, node: &'ast TraitItemFn) {
-        self.require(&node.attrs, node.sig.ident.span(), "trait method");
+        self.require(
+            &node.attrs,
+            &node.sig.ident.to_string(),
+            node.sig.ident.span(),
+            "trait method",
+        );
     }
 
     fn visit_trait_item_const(&mut self, node: &'ast TraitItemConst) {
-        self.require(&node.attrs, node.ident.span(), "trait constant");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "trait constant",
+        );
     }
 
     fn visit_trait_item_type(&mut self, node: &'ast TraitItemType) {
-        self.require(&node.attrs, node.ident.span(), "trait type");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "trait type",
+        );
     }
 
     fn visit_field(&mut self, node: &'ast syn::Field) {
@@ -122,11 +211,22 @@ impl<'ast> Visit<'ast> for Checker {
             .ident
             .as_ref()
             .map_or_else(|| node.span(), |ident| ident.span());
-        self.require(&node.attrs, span, "field");
+
+        if let Some(ident) = &node.ident {
+            self.require(&node.attrs, &ident.to_string(), span, "field");
+        } else if !has_docs(&node.attrs) {
+            self.failures
+                .push((span.start().line, "field has no documentation".to_string()));
+        }
     }
 
     fn visit_variant(&mut self, node: &'ast syn::Variant) {
-        self.require(&node.attrs, node.ident.span(), "variant");
+        self.require(
+            &node.attrs,
+            &node.ident.to_string(),
+            node.ident.span(),
+            "variant",
+        );
         visit::visit_variant(self, node);
     }
 }
