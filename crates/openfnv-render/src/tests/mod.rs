@@ -36,6 +36,7 @@ fn geometry() -> GeometryData {
         indices: Vec::new(),
         bound_center: Position::ZERO,
         bound_radius: 0.0,
+        additional_data: None,
     }
 }
 
@@ -50,6 +51,7 @@ fn mesh(material: Material, x: f32, name: &str) -> Mesh {
         ),
         geometry: geometry(),
         material,
+        segments: Vec::new(),
     }
 }
 

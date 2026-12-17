@@ -70,6 +70,8 @@ A null reference is `0xFFFFFFFF`. String and block indices are validated. The re
 
 Indices are 16-bit and every point is checked against the vertex count. The retail `10mmammo.nif` geometry block has 24 vertices, normals, tangents, bitangents and UVs, and one strip whose expanded triangles are non-degenerate.
 
+The additional-data reference is parsed when present. `Nif::parse_additional_geometry` decodes `NiAdditionalGeometryData`: a vertex count, channel descriptions (type, bytes per vertex, total bytes, stride, data block and offset), data blocks with sub-block and data-size tables, and de-interleaved per-vertex channel bytes. Distant-land LOD files carry one float channel of per-vertex morph heights.
+
 ## Materials and textures
 
 `Nif::parse_shader` reads `BSShaderPPLightingProperty`: the `NiObjectNET` prefix, a 16-bit property flag word, shader type, the two 32-bit shader flag words, environment scale, clamp mode, a texture-set reference, refraction strength as a raw float passed to the shader, refraction fire period as a serialized integer frame period, and the parallax maximum-passes and scale values. The second shader flag word bit 22 is `No_Transparency_Multisampling`; when set, the material keeps its alpha test instead of using transparency multisampling.
@@ -114,7 +116,7 @@ The raw flags are kept. Accessors expose the documented bits: alpha blending, so
 
 ## Scene building
 
-`NiTriShape` and `NiTriStrips` blocks carry the shared object prefix, a geometry-data reference, a skin-instance reference and an inline material list. `Nif::parse_shape` reads them.
+`NiTriShape`, `NiTriStrips` and `BSSegmentedTriShape` blocks carry the shared object prefix, a geometry-data reference, a skin-instance reference and an inline material list. `Nif::parse_shape` reads them. A `BSSegmentedTriShape` block ends with a segment count and 9-byte entries holding a flags byte, a starting vertex index and a triangle count. `Nif::segments` decodes that table, validates that each segment starts where the previous run ended, and `build_scene` keeps it on the resulting `Mesh`. Distant-object blocks use it to hide the merged geometry over loaded full-detail cells one cell segment at a time.
 
 `Nif::build_scene` follows the footer roots, composes each object's translation, rotation and scale into a column-vector world matrix, and resolves the property list from the root down. The file stores the rotation as three matrix rows that multiply the column vector; keeping them as rows matches the engine, while transposing turns rotated fan blades vertical and rotates room tiles.
 

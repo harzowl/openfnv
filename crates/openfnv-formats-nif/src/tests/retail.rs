@@ -313,3 +313,43 @@ fn reads_the_player_skeleton_bound() {
     assert!((bound.half_extents.y - 17.64).abs() < 0.05);
     assert!((bound.half_extents.z - 66.22).abs() < 0.05);
 }
+
+#[test]
+fn parses_segments_of_a_retail_distant_object_block() {
+    let Some(nif) =
+        retail_nif(r"meshes\landscape\lod\wastelandnv\blocks\wastelandnv.level4.x-16.y0.nif")
+    else {
+        return;
+    };
+    let shape = nif
+        .blocks()
+        .iter()
+        .copied()
+        .find(|block| nif.block_type(*block) == Some("BSSegmentedTriShape"))
+        .expect("segmented shape");
+    let segments = nif.segments(shape);
+    let scene = nif.build_scene().expect("scene");
+    let mesh = scene
+        .meshes
+        .iter()
+        .find(|mesh| !mesh.segments.is_empty())
+        .expect("segmented mesh");
+
+    assert_eq!(segments.len(), 16);
+    assert_eq!(mesh.segments, segments);
+    assert_eq!(segments[0].first_triangle, 0);
+    assert_eq!(
+        segments
+            .iter()
+            .map(|segment| segment.triangles)
+            .sum::<u32>(),
+        (mesh.geometry.indices.len() / 3) as u32
+    );
+
+    for pair in segments.windows(2) {
+        assert_eq!(
+            pair[1].first_triangle,
+            pair[0].first_triangle + pair[0].triangles
+        );
+    }
+}
