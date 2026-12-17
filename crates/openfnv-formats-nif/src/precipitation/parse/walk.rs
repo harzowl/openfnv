@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::Material;
 use crate::precipitation::PrecipitationTransform;
 use crate::prelude::*;
+use crate::refs::REFERENCE_BYTES;
 
 use super::{block_at, is_node_type, is_particle_system};
 
@@ -182,10 +183,10 @@ impl Graph {
 fn read_billboard_mode(nif: &Nif, block: Block) -> Result<u16> {
     let mut cursor = Cursor::new(nif.block_body(block), 0);
     let _object = crate::object::read_object(&mut cursor, nif)?;
-    let child_count = cursor.u32()?;
-    let _ = cursor.take(child_count as usize * 4)?;
-    let effect_count = cursor.u32()?;
-    let _ = cursor.take(effect_count as usize * 4)?;
+    let child_count = cursor.u32()? as usize;
+    let _ = cursor.take_repeated(child_count, REFERENCE_BYTES)?;
+    let effect_count = cursor.u32()? as usize;
+    let _ = cursor.take_repeated(effect_count, REFERENCE_BYTES)?;
 
     cursor.u16()
 }

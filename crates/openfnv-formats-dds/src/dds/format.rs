@@ -35,19 +35,31 @@ impl PixelFormat {
         }
     }
 
-    /// Rounds width and height up to whole 4x4 blocks for compressed formats,
-    /// then multiplies by the layer count.
-    pub(crate) fn level_size(self, width: u32, height: u32, depth: u32) -> u64 {
-        let pixels = u64::from(width) * u64::from(height) * u64::from(depth);
+    /// Computes one level's stored bytes with checked `u64` arithmetic, or
+    /// `None` when the dimensions overflow.
+    ///
+    /// Compressed formats round width and height up to whole 4x4 blocks before
+    /// multiplying by the block size and depth; uncompressed formats multiply
+    /// width, height, depth and the pixel stride. `None` lets the caller report
+    /// an oversized header as truncated before any allocation.
+    pub(crate) fn level_size(self, width: u32, height: u32, depth: u32) -> Option<u64> {
+        let pixels = u64::from(width)
+            .checked_mul(u64::from(height))?
+            .checked_mul(u64::from(depth))?;
 
         match self {
-            Self::Uncompressed { bytes_per_pixel } => pixels * u64::from(bytes_per_pixel),
+            Self::Uncompressed { bytes_per_pixel } => {
+                pixels.checked_mul(u64::from(bytes_per_pixel))
+            }
             _ => {
                 let blocks_x = u64::from(width).div_ceil(4);
                 let blocks_y = u64::from(height).div_ceil(4);
-                let block_size = self.block_size().unwrap_or(0) as u64;
+                let block_size = u64::try_from(self.block_size()?).ok()?;
 
-                blocks_x * blocks_y * block_size * u64::from(depth)
+                blocks_x
+                    .checked_mul(blocks_y)?
+                    .checked_mul(block_size)?
+                    .checked_mul(u64::from(depth))
             }
         }
     }

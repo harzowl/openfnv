@@ -3,6 +3,7 @@
 //! The builder writes the same layout as the reader: folder name, file records,
 //! file-name table and data. No game files are involved.
 
+mod hardening;
 pub(crate) mod synthetic;
 
 use std::path::PathBuf;

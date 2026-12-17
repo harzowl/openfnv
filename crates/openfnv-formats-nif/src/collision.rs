@@ -6,16 +6,32 @@ use crate::prelude::*;
 const ACTIVE_FLAG: u16 = 0x0001;
 
 /// Maximum wrapper nesting for one shape.
+///
+/// The reader follows MOPP wrapper references down to this depth. Deeper
+/// chains return `None` instead of recursing without bound on malformed input.
 const MAX_SHAPE_DEPTH: usize = 8;
 
-/// Bytes in one packed triangle record.
+/// Bytes in one packed triangle record, including two trailing pad bytes.
 const PACKED_TRIANGLE_BYTES: usize = 8;
 
-/// Bytes in the three indices of a packed triangle.
+/// Bytes in the three 16-bit indices of a packed triangle.
 const PACKED_INDEX_BYTES: usize = 6;
 
-/// Bytes in one packed sub-shape record.
+/// Bytes in one packed sub-shape record after the vertex table.
 const PACKED_SUB_SHAPE_BYTES: usize = 12;
+
+/// Bytes in one compressed packed vertex: three IEEE binary16 coordinates.
+const PACKED_HALF_VERTEX_BYTES: usize = 6;
+
+/// Bytes in one uncompressed packed vertex: three little-endian floats.
+const PACKED_FLOAT_VERTEX_BYTES: usize = 12;
+
+/// Bytes in one `bhkConvexVerticesShape` vertex: four little-endian floats.
+const CONVEX_VERTEX_BYTES: usize = 16;
+
+/// Bytes in one `bhkConvexVerticesShape` plane normal: three little-endian
+/// floats.
+const CONVEX_NORMAL_BYTES: usize = 12;
 
 /// Fields decoded from a `bhkCollisionObject` block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -343,6 +359,8 @@ impl Nif {
 
         let mut cursor = Cursor::new(self.block_body(*data), 0);
         let triangle_count = cursor.u32()? as usize;
+        cursor.ensure_count(triangle_count, PACKED_TRIANGLE_BYTES)?;
+
         let mut triangles = Vec::with_capacity(triangle_count);
 
         for _ in 0..triangle_count {
@@ -356,6 +374,13 @@ impl Nif {
 
         let vertex_count = cursor.u32()? as usize;
         let compressed = cursor.u8()? != 0;
+        let vertex_bytes = if compressed {
+            PACKED_HALF_VERTEX_BYTES
+        } else {
+            PACKED_FLOAT_VERTEX_BYTES
+        };
+        cursor.ensure_count(vertex_count, vertex_bytes)?;
+
         let mut vertices = Vec::with_capacity(vertex_count);
 
         for _ in 0..vertex_count {
@@ -373,7 +398,7 @@ impl Nif {
         }
 
         let sub_shape_count = usize::from(cursor.u16()?);
-        cursor.take(sub_shape_count * PACKED_SUB_SHAPE_BYTES)?;
+        let _ = cursor.take_repeated(sub_shape_count, PACKED_SUB_SHAPE_BYTES)?;
 
         Ok(Some(CollisionShape::Trimesh {
             vertices,
@@ -386,6 +411,8 @@ impl Nif {
         // Three world-object property records sit between the shell and the count.
         let mut cursor = self.shape_cursor(block, 24)?;
         let vertex_count = cursor.u32()? as usize;
+        cursor.ensure_count(vertex_count, CONVEX_VERTEX_BYTES)?;
+
         let mut vertices = Vec::with_capacity(vertex_count);
 
         for _ in 0..vertex_count {
@@ -398,7 +425,7 @@ impl Nif {
         }
 
         let normal_count = cursor.u32()? as usize;
-        cursor.take(normal_count * 12)?;
+        let _ = cursor.take_repeated(normal_count, CONVEX_NORMAL_BYTES)?;
 
         Ok(CollisionShape::ConvexHull { vertices })
     }

@@ -2,10 +2,14 @@
 
 use crate::prelude::*;
 
+/// Bytes in one NIF block reference: a `u32` block index or `u32::MAX` null.
+pub(crate) const REFERENCE_BYTES: usize = 4;
+
 /// Reads and discards the `NiObjectNET` prefix.
 pub(crate) fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> {
     let _name = cursor.u32()?;
-    let extra_count = cursor.u32()?;
+    let extra_count = cursor.u32()? as usize;
+    cursor.ensure_count(extra_count, REFERENCE_BYTES)?;
 
     for _ in 0..extra_count {
         let _ = required_ref(cursor, nif)?;

@@ -5,6 +5,7 @@
 
 mod container;
 mod discovery;
+mod hardening;
 mod load_order;
 mod retail;
 

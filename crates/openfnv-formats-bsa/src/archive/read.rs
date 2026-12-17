@@ -6,6 +6,10 @@ use std::path::Path;
 use crate::error::{BsaError, invalid};
 
 /// Largest name table accepted from one archive.
+///
+/// The header's file-name byte count is validated against the archive length
+/// before this read, and the fixed 64 MiB cap rejects a table declared larger
+/// than any supported retail name list before allocating its buffer.
 const MAX_NAME_TABLE_BYTES: usize = 64 * 1024 * 1024;
 
 /// Reads a fixed-size field; a short archive reports it as an I/O error.
@@ -40,6 +44,9 @@ pub(crate) fn read_u64(reader: &mut impl Read, path: &Path) -> Result<u64, BsaEr
 
 /// Reads a length-prefixed table, rejecting more than 64 MiB before
 /// allocating.
+///
+/// Folder names use a one-byte prefix and never reach this path; only the
+/// archive-wide file-name table reads its complete byte count here.
 pub(crate) fn read_bytes(
     reader: &mut impl Read,
     path: &Path,

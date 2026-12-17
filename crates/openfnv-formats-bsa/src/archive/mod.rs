@@ -10,6 +10,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use flate2::read::ZlibDecoder;
 
@@ -19,8 +20,17 @@ use crate::archive::parse::{ParsedArchive, parse};
 use crate::archive::path::ArchivePath;
 use crate::error::{BsaError, invalid};
 
-/// The record's zlib stream begins with the uncompressed size.
+/// Bytes in the four-byte little-endian uncompressed size before each
+/// compressed payload's zlib stream.
 const COMPRESSED_SIZE_BYTES: u32 = 4;
+
+/// Largest inflated payload accepted from one compressed BSA entry.
+///
+/// A compressed record declares its output length in the four-byte prefix.
+/// The reader rejects a declaration above 64 MiB before creating the zlib
+/// decoder, so a tiny compressed payload cannot inflate into an unbounded
+/// allocation. Valid retail assets stay below this bound.
+pub(crate) const MAX_DECOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Hash pair that identifies a folder/file entry inside one archive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -94,7 +104,7 @@ impl Entry {
 
 /// An immutable BSA index with on-demand reads.
 pub struct Archive {
-    /// Archive location for diagnostics and reads.
+    /// Archive location for diagnostics and opening failure messages.
     path: PathBuf,
 
     /// Header fields retained for diagnostics.
@@ -102,6 +112,9 @@ pub struct Archive {
 
     /// One index for the whole archive, keyed by the two hashes.
     entries: HashMap<PathKey, Vec<Entry>>,
+
+    /// Archive file kept open and seeked under a lock for each read.
+    file: Mutex<File>,
 }
 
 impl Archive {
@@ -110,15 +123,20 @@ impl Archive {
         let path = path.as_ref().to_path_buf();
         let parsed = parse(&path)?;
         let entries = build_entries(&parsed);
+        let file = File::open(&path).map_err(|source| BsaError::Io {
+            path: path.clone(),
+            source,
+        })?;
 
         Ok(Self {
             path,
             header: parsed.header,
             entries,
+            file: Mutex::new(file),
         })
     }
 
-    /// Path used for diagnostics and reopened for every read.
+    /// Path used for diagnostics and error messages; reads reuse the open file.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
@@ -171,8 +189,15 @@ impl Archive {
 
     /// Reads a previously found entry; compressed payloads are inflated against
     /// their declared size.
+    ///
+    /// The payload range is checked against the archive length before the
+    /// payload buffer is allocated, so a malformed record cannot request more
+    /// bytes than the file holds.
     pub fn read_entry(&self, entry: &Entry) -> Result<Vec<u8>, BsaError> {
-        let mut file = self.open_at(entry.payload_offset)?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| invalid(&self.path, "archive file lock poisoned"))?;
         let file_len = file
             .metadata()
             .map_err(|source| BsaError::Io {
@@ -190,11 +215,9 @@ impl Archive {
         }
 
         let mut payload = vec![0u8; entry.payload_size as usize];
-        file.read_exact(&mut payload)
-            .map_err(|source| BsaError::Io {
-                path: self.path.clone(),
-                source,
-            })?;
+        self.read_at(&mut file, entry.payload_offset, &mut payload)?;
+
+        drop(file);
 
         if entry.compressed {
             decompress(&self.path, &payload)
@@ -210,29 +233,32 @@ impl Archive {
             return Ok(u64::from(entry.payload_size));
         }
 
-        let mut file = self.open_at(entry.payload_offset)?;
-
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| invalid(&self.path, "archive file lock poisoned"))?;
         let mut bytes = [0u8; 4];
-        file.read_exact(&mut bytes).map_err(|source| BsaError::Io {
-            path: self.path.clone(),
-            source,
-        })?;
+        self.read_at(&mut file, entry.payload_offset, &mut bytes)?;
 
         Ok(u64::from(u32::from_le_bytes(bytes)))
     }
 
-    /// Opens the archive file and seeks to one byte offset.
-    fn open_at(&self, offset: u64) -> Result<File, BsaError> {
-        let mut file = File::open(&self.path).map_err(|source| BsaError::Io {
-            path: self.path.clone(),
-            source,
-        })?;
+    /// Seeks the open archive file and fills `buffer` exactly.
+    ///
+    /// The caller holds the file lock and has already checked that the range
+    /// lies inside the archive, so a failed seek or short read is an I/O error.
+    fn read_at(&self, file: &mut File, offset: u64, buffer: &mut [u8]) -> Result<(), BsaError> {
         file.seek(SeekFrom::Start(offset))
             .map_err(|source| BsaError::Io {
                 path: self.path.clone(),
                 source,
             })?;
-        Ok(file)
+        file.read_exact(buffer).map_err(|source| BsaError::Io {
+            path: self.path.clone(),
+            source,
+        })?;
+
+        Ok(())
     }
 
     /// Returns every named file in the archive, sorted by path.
@@ -332,6 +358,15 @@ fn decompress(path: &Path, payload: &[u8]) -> Result<Vec<u8>, BsaError> {
     };
 
     let expected = u64::from(u32::from_le_bytes(*size_bytes));
+
+    if expected > MAX_DECOMPRESSED_BYTES {
+        return Err(BsaError::DecompressedTooLarge {
+            path: path.to_path_buf(),
+            expected,
+            limit: MAX_DECOMPRESSED_BYTES,
+        });
+    }
+
     let decoder = ZlibDecoder::new(compressed);
     let mut output = Vec::new();
 

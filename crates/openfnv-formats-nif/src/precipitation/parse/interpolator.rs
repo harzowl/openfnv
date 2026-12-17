@@ -13,6 +13,9 @@ const QUADRATIC_TANGENTS_BYTES: usize = 8;
 /// Bytes in one TBC key's parameter block.
 const TBC_PARAMETERS_BYTES: usize = 12;
 
+/// Bytes in one key's time and value pair.
+const KEY_TIME_VALUE_BYTES: usize = 8;
+
 /// Interpolation kind stored on a float key list.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum KeyType {
@@ -206,6 +209,9 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     }
 
     let kind = KeyType::from_stored(data.u32()?);
+    let key_bytes = KEY_TIME_VALUE_BYTES + key_extra_bytes(kind);
+    data.ensure_count(key_count, key_bytes)?;
+
     let mut keys = Vec::with_capacity(key_count);
 
     for _ in 0..key_count {
@@ -218,13 +224,18 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     Ok(FloatInterpolator { value, kind, keys })
 }
 
-/// Skips the tangent or TBC data stored after one key.
-fn skip_key_extras(cursor: &mut Cursor<'_>, kind: Option<KeyType>) -> Result<()> {
-    let bytes = match kind {
+/// Returns the tangent or TBC bytes stored after one key of `kind`.
+fn key_extra_bytes(kind: Option<KeyType>) -> usize {
+    match kind {
         Some(KeyType::Quadratic) => QUADRATIC_TANGENTS_BYTES,
         Some(KeyType::Tbc) => TBC_PARAMETERS_BYTES,
         _ => 0,
-    };
+    }
+}
+
+/// Skips the tangent or TBC data stored after one key.
+fn skip_key_extras(cursor: &mut Cursor<'_>, kind: Option<KeyType>) -> Result<()> {
+    let bytes = key_extra_bytes(kind);
 
     if bytes > 0 {
         let _ = cursor.take(bytes)?;

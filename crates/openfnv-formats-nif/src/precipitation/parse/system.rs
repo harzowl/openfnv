@@ -5,6 +5,7 @@ use crate::precipitation::{
     PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
 };
 use crate::prelude::*;
+use crate::scene::shape::MATERIAL_ENTRY_BYTES;
 
 use super::interpolator;
 use super::mesh;
@@ -117,7 +118,8 @@ fn build_emitter(
 fn read_system_tail(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<(bool, Vec<u32>)> {
     let _data = optional_ref(cursor, nif)?;
     let _skin = optional_ref(cursor, nif)?;
-    let material_count = cursor.u32()?;
+    let material_count = cursor.u32()? as usize;
+    cursor.ensure_count(material_count, MATERIAL_ENTRY_BYTES)?;
 
     for _ in 0..material_count {
         let _name = cursor.u32()?;

@@ -5,7 +5,7 @@ use std::fmt;
 use openfnv::assets::{AssetError, AssetSource};
 use openfnv::core::FormId;
 use openfnv::formats::bsa::BsaError;
-use openfnv::formats::esm::{EsmError, Plugin, PluginSet, installed_plugin_paths};
+use openfnv::formats::esm::{EsmError, Plugin, PluginLibrary, installed_plugin_paths};
 use openfnv::formats::nif::Nif;
 use openfnv::game::{Session, SessionError};
 use openfnv::loader::{LoadError, Loader};
@@ -121,6 +121,9 @@ fn archive_reason(source: &BsaError) -> String {
         BsaError::SizeMismatch {
             expected, actual, ..
         } => format!("archive size mismatch: expected {expected}, got {actual}"),
+        BsaError::DecompressedTooLarge {
+            expected, limit, ..
+        } => format!("archive entry declares {expected} bytes, limit {limit}"),
     }
 }
 
@@ -139,15 +142,11 @@ pub(crate) fn open(
 
     let paths =
         installed_plugin_paths(&data_dir).map_err(|source| StartupError::Plugins { source })?;
-    let set = PluginSet::open(paths).map_err(|source| StartupError::Plugins { source })?;
-    let plugin_names: Vec<String> = set
-        .plugins()
-        .iter()
-        .map(|plugin| plugin.name().to_string())
-        .collect();
+    let library = PluginLibrary::open(paths).map_err(|source| StartupError::Plugins { source })?;
+    let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
     let mut world = World::new();
 
-    Loader::load_set(&set, &mut world).map_err(|source| StartupError::Load {
+    Loader::load_library(&library, &mut world).map_err(|source| StartupError::Load {
         plugins: "the installed plugin set",
         source,
     })?;
@@ -168,7 +167,7 @@ mod tests;
 /// Returns the player skeleton's `BSBound` half extents when the model loads.
 fn player_bound(assets: &AssetSource) -> Option<openfnv::core::Extents> {
     let bytes = assets.read_model(PLAYER_SKELETON)?;
-    let nif = match Nif::from_bytes(bytes) {
+    let nif = match Nif::from_shared_bytes(bytes) {
         Ok(nif) => nif,
         Err(error) => {
             tracing::warn!(%error, "player skeleton NIF could not be read");

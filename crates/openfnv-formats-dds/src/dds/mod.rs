@@ -20,6 +20,13 @@ const MAGIC: [u8; 4] = *b"DDS ";
 /// Pixel-format block size word; DDS mandates 32 bytes.
 const PIXEL_FORMAT_SIZE: u32 = 32;
 
+/// Maximum mip levels a `u32` width or height can describe.
+///
+/// Each level halves the dimensions down to one, so the largest possible
+/// dimension yields at most 32 levels. Header validation clamps the level
+/// count to this bound before the level table is allocated.
+const MAX_MIPMAP_LEVELS: u32 = 32;
+
 /// One mip level's byte range inside the payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MipLevel {
@@ -81,8 +88,7 @@ impl Dds {
         let payload = bytes
             .get(HEADER_SIZE..)
             .ok_or(DdsError::TooShort { size: bytes.len() })?;
-        let levels = mip_levels(&header)?;
-        let expected = levels.iter().map(|level| level.size).sum::<usize>();
+        let (levels, expected) = mip_levels(&header)?;
 
         if payload.len() < expected {
             return Err(DdsError::Truncated {
@@ -202,7 +208,7 @@ impl Header {
 
         let depth = u32_at(bytes, 24).max(1);
         let mipmap_count = u32_at(bytes, 28).max(1);
-        let max_levels = 32 - width.max(height).leading_zeros();
+        let max_levels = MAX_MIPMAP_LEVELS - width.max(height).leading_zeros();
 
         if mipmap_count > max_levels {
             return Err(DdsError::InvalidMipmapCount {
@@ -242,8 +248,12 @@ impl Header {
     }
 }
 
-/// Computes the mip offsets and sizes.
-fn mip_levels(header: &Header) -> Result<Vec<MipLevel>> {
+/// Computes the mip offsets and sizes and returns them with the payload total.
+///
+/// Level sizes use checked 64-bit arithmetic, and the cumulative offset is
+/// checked in `usize`, so an absurd width, height or depth fails as truncated
+/// instead of overflowing into a small allocation or total.
+fn mip_levels(header: &Header) -> Result<(Vec<MipLevel>, usize)> {
     let mut levels = Vec::with_capacity(header.mipmap_count as usize);
     let mut width = header.width;
     let mut height = header.height;
@@ -251,7 +261,13 @@ fn mip_levels(header: &Header) -> Result<Vec<MipLevel>> {
     let mut offset = 0usize;
 
     for _ in 0..header.mipmap_count {
-        let size = header.format.level_size(width, height, depth);
+        let size = header
+            .format
+            .level_size(width, height, depth)
+            .ok_or(DdsError::Truncated {
+                expected: usize::MAX,
+                actual: 0,
+            })?;
         let size = usize::try_from(size).map_err(|_| DdsError::Truncated {
             expected: usize::MAX,
             actual: 0,
@@ -272,7 +288,7 @@ fn mip_levels(header: &Header) -> Result<Vec<MipLevel>> {
         depth = (depth / 2).max(1);
     }
 
-    Ok(levels)
+    Ok((levels, offset))
 }
 
 /// Reads a little-endian `u32` from the header.

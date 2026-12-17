@@ -2,6 +2,14 @@
 
 use crate::error::{NifError, Result};
 
+/// Minimum bytes one length-prefixed NIF byte string occupies: its `u32`
+/// length word.
+///
+/// Type names, fixed strings and texture paths all use this prefix, so a count
+/// of such entries needs at least this many bytes per entry before the table
+/// can be allocated.
+pub(crate) const LENGTH_PREFIX_BYTES: usize = 4;
+
 /// A cursor over the file bytes.
 pub(crate) struct Cursor<'a> {
     /// Input buffer borrowed for the cursor's lifetime.
@@ -64,6 +72,45 @@ impl<'a> Cursor<'a> {
         self.position = end;
 
         Ok(bytes)
+    }
+
+    /// Checks that `count` entries of `item_bytes` bytes fit in the remaining
+    /// input before an on-disk count drives an allocation.
+    ///
+    /// Multiplication and offset addition are checked. Overflow or a table
+    /// longer than the remaining bytes reports [`NifError::UnexpectedEof`] at
+    /// the cursor position, matching a truncated read without allocating.
+    pub(crate) fn ensure_count(&self, count: usize, item_bytes: usize) -> Result<()> {
+        let offset = self.position;
+        let length = count
+            .checked_mul(item_bytes)
+            .ok_or(NifError::UnexpectedEof { offset })?;
+        let end = offset
+            .checked_add(length)
+            .ok_or(NifError::UnexpectedEof { offset })?;
+
+        if end > self.bytes.len() {
+            return Err(NifError::UnexpectedEof { offset });
+        }
+
+        Ok(())
+    }
+
+    /// Advances past `count` fixed-size records after checking their total
+    /// length against the remaining input.
+    ///
+    /// Used for tables whose entries are skipped rather than stored, such as
+    /// block references or group sizes.
+    pub(crate) fn take_repeated(&mut self, count: usize, item_bytes: usize) -> Result<&'a [u8]> {
+        self.ensure_count(count, item_bytes)?;
+
+        let length = count
+            .checked_mul(item_bytes)
+            .ok_or(NifError::UnexpectedEof {
+                offset: self.position,
+            })?;
+
+        self.take(length)
     }
 
     /// Reads a `u8`-length byte string and returns its bytes and the offset of
