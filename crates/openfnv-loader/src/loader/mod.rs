@@ -1,13 +1,15 @@
 //! Walks plugin records into the runtime world.
 
 pub(crate) mod components;
+mod deferred;
 pub(crate) mod group;
+
+pub use deferred::DeferredCells;
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell, Climate, DataError, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
-    Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather,
-    Worldspace,
+    Cell, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture, RecordKind,
+    Region, Static, StaticCollection, TextureSet, Weather, Worldspace,
 };
 use openfnv_formats_esm::{LoadOrder, Plugin, PluginLibrary, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, World};
@@ -80,6 +82,19 @@ impl Loader {
             let plugin = library.open_index(index)?;
             Self::load_one(&plugin, order, world, stats)
         })
+    }
+
+    /// Indexes the library eagerly but defers each cell's terrain and references.
+    ///
+    /// Form headers, load order, FormID resolution, shared components and cell
+    /// metadata stay eager, matching [`Self::load_library`]. Landscapes and
+    /// placed references are recorded as record ranges and materialised when
+    /// [`DeferredCells::ensure_window`] first needs their cell.
+    pub fn load_library_deferred(
+        library: PluginLibrary,
+        world: &mut World,
+    ) -> Result<(DeferredCells, LoadStats)> {
+        DeferredCells::load_library(library, world)
     }
 
     /// Runs one plugin-loading batch with a shared span and summary log.
@@ -314,11 +329,7 @@ impl Loader {
 
                     return Ok(());
                 };
-                let Ok(data) = Landscape::decode(
-                    subrecords
-                        .iter()
-                        .map(|item| (item.signature(), item.data())),
-                ) else {
+                let Some(data) = components::decode_landscape(&subrecords) else {
                     stats.skipped_landscapes += 1;
 
                     return Ok(());
@@ -384,38 +395,20 @@ impl Loader {
         let id = Self::resolve(plugin, load_order, info.form_id)?;
         let cell = Self::cell_of(plugin, load_order, world, id, info.group)?;
         let subrecords = plugin.subrecords(info)?;
-        let mut data = match Reference::decode(
-            info.flags,
-            subrecords
-                .iter()
-                .map(|item| (item.signature(), item.data())),
-        ) {
-            Ok(data) => data,
-            Err(DataError::MissingBase | DataError::MissingTransform) => {
-                stats.skipped_references += 1;
-
-                return Ok(());
-            }
-            Err(error) => return Err(error.into()),
-        };
-        let base_id = Self::resolve(plugin, load_order, data.base)?;
-        let Some(base) = world.form(base_id) else {
+        let Some(data) = components::decode_reference(info, &subrecords, |link| {
+            Self::resolve(plugin, load_order, link)
+        })?
+        else {
             stats.skipped_references += 1;
 
             return Ok(());
         };
+        let Some(base) = world.form(data.base) else {
+            stats.skipped_references += 1;
 
-        data.base = base_id;
-
-        if let Some(parent) = &mut data.enable_parent {
-            parent.parent = Self::resolve(plugin, load_order, parent.parent)?;
-        }
-
+            return Ok(());
+        };
         let form = world.form(id).ok_or(LoadError::MissingForm { form: id })?;
-
-        if let Some(teleport) = &mut data.teleport {
-            teleport.door = Self::resolve(plugin, load_order, teleport.door)?;
-        }
 
         world.place_reference(form, base, cell, data)?;
 

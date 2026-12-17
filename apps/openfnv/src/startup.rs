@@ -146,15 +146,17 @@ pub(crate) fn open(
     let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
     let mut world = World::new();
 
-    Loader::load_library(&library, &mut world).map_err(|source| StartupError::Load {
-        plugins: "the installed plugin set",
-        source,
+    let (cells, _stats) = Loader::load_library_deferred(library, &mut world).map_err(|source| {
+        StartupError::Load {
+            plugins: "the installed plugin set",
+            source,
+        }
     })?;
 
     let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
         .map_err(|source| StartupError::Assets { source })?;
     let half_extents = player_bound(&assets);
-    let mut session = Session::new_with_bound(world, cell, cell_radius, half_extents)
+    let mut session = Session::new_with_cells(world, cells, cell, cell_radius, half_extents)
         .map_err(|source| StartupError::Session { source })?;
     session.set_plugins(plugin_names);
 

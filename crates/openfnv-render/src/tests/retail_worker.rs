@@ -11,7 +11,7 @@ fn prepares_a_scene_off_thread() {
         return;
     };
     let mut service = crate::scene::worker::SceneService::new(
-        Arc::new(world),
+        Arc::new(std::sync::RwLock::new(world)),
         Arc::new(assets),
         Arc::new(openfnv_models::ModelCache::default()),
     )

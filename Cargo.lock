@@ -3942,6 +3942,7 @@ dependencies = [
  "openfnv-formats-esm",
  "openfnv-test-support",
  "openfnv-world",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -3955,6 +3956,7 @@ dependencies = [
  "openfnv-data",
  "openfnv-formats-nif",
  "openfnv-world",
+ "tracing",
 ]
 
 [[package]]

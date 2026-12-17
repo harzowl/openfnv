@@ -26,7 +26,13 @@ impl Session {
 
     /// Applies a SpeedMult actor value to ground speed using the loaded GMSTs.
     pub fn set_speed_multiplier(&mut self, speed_multiplier: f32) {
-        let speed = move_speed_for(&self.world, speed_multiplier);
+        let speed = move_speed_for(
+            &self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            speed_multiplier,
+        );
 
         self.character
             .set_move_speed(GameUnitsPerSecond::new(speed));
@@ -40,11 +46,28 @@ impl Session {
         let Some(position) = self.physics.character_position(&self.character) else {
             return false;
         };
-        let Some(cell) = self.world.cell_by_id(cell_id) else {
+        let Some(cell) = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .cell_by_id(cell_id)
+        else {
             return false;
         };
 
-        self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
+        if let Err(error) = self.ensure_window(cell) {
+            tracing::warn!(%error, "cell window payload could not be loaded");
+
+            return false;
+        }
+
+        self.worldspace = {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            world.cell(cell).and_then(|cell| cell.worldspace())
+        };
 
         let config = *self.character.config();
         self.physics = physics;

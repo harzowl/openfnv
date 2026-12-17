@@ -108,6 +108,8 @@ impl Session {
     /// Returns the activation pick reach from the game settings.
     fn activation_pick_length(&self) -> f32 {
         self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_int("iActivatePickLength")
             .map_or(DEFAULT_ACTIVATE_PICK_LENGTH, |value| value as f32)
     }
@@ -115,6 +117,8 @@ impl Session {
     /// Returns the activation pick sphere radius from the game settings.
     fn activation_pick_radius(&self) -> f32 {
         self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fActivatePickSphereRadius")
             .unwrap_or(DEFAULT_ACTIVATE_PICK_RADIUS)
     }
@@ -128,7 +132,7 @@ impl Session {
             return false;
         };
         let Some(teleport) = self
-            .world
+            .read_world()
             .reference(reference)
             .and_then(|value| value.data().teleport)
         else {
@@ -168,7 +172,7 @@ impl Session {
             self.physics
                 .ray_hit(origin, direction, GameUnits::new(length), &self.character)?;
         let owner = hit.owner?;
-        let reference = self.reference_for_form(owner)?;
+        let reference = self.reference_handle(owner)?;
 
         Some((reference, hit.distance))
     }
@@ -204,7 +208,7 @@ impl Session {
             let Some(owner) = hit.owner else {
                 continue;
             };
-            let Some(reference) = self.reference_for_form(owner) else {
+            let Some(reference) = self.reference_handle(owner) else {
                 continue;
             };
 
@@ -279,27 +283,25 @@ impl Session {
 
     /// Returns the base form kind of a reference, when both exist.
     fn reference_kind(&self, reference: ReferenceHandle) -> Option<RecordKind> {
-        let reference = self.world.reference(reference)?;
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let reference = world.reference(reference)?;
 
-        self.world
-            .form_data(reference.base())
-            .map(|form| form.kind())
+        world.form_data(reference.base()).map(|form| form.kind())
     }
 
     /// Returns whether a reference can be activated as a load door.
     fn can_activate(&self, reference: ReferenceHandle) -> bool {
-        self.world.reference_enabled(reference)
-            && self
-                .world
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        world.reference_enabled(reference)
+            && world
                 .reference(reference)
                 .is_some_and(|value| value.data().teleport.is_some())
-    }
-
-    /// Resolves a placed-reference FormID back to its handle.
-    fn reference_for_form(&self, form: FormId) -> Option<ReferenceHandle> {
-        let handle = self.world.form(form)?;
-
-        self.world.reference_by_form(handle)
     }
 }
 

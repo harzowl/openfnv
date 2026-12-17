@@ -296,7 +296,7 @@ fn prepares_collision_off_thread() {
 
     let mut service = crate::collision_service::CollisionService::new(
         std::sync::Arc::new(assets),
-        std::sync::Arc::new(world),
+        std::sync::Arc::new(std::sync::RwLock::new(world)),
         std::sync::Arc::new(openfnv_models::ModelCache::default()),
     )
     .expect("collision worker");

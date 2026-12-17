@@ -1,7 +1,7 @@
 //! Background static-world preparation.
 
 use std::ops::{Deref, DerefMut};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use bevy::prelude::Resource;
 use openfnv_assets::AssetSource;
@@ -26,13 +26,14 @@ impl CollisionService {
     /// Starts the worker with shared world, archive source and model cache.
     pub(crate) fn new(
         assets: Arc<AssetSource>,
-        world: Arc<World>,
+        world: Arc<RwLock<World>>,
         models: Arc<ModelCache>,
     ) -> std::io::Result<Self> {
         let mut cache = CollisionCache::default();
         let service = KeyedService::new(
             "openfnv-collision",
             move |key: &WindowKey, cancel: &CancelToken| {
+                let world = world.read().unwrap_or_else(PoisonError::into_inner);
                 build_physics(&world, &assets, &models, &mut cache, *key, cancel)
             },
         )?;

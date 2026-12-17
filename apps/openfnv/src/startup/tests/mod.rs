@@ -126,17 +126,19 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
 
     let (mut session, _assets) =
         open(&settings, FormId::from_raw(0x000d_aebb), 2).expect("open installed plugins");
-    let rain = session
-        .world()
+    let world = session.world();
+    let rain = world
         .forms()
         .find_map(|(form, _)| {
-            let weather = session.world().weather_data(form)?;
+            let weather = world.weather_data(form)?;
 
             (weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
-                .then(|| session.world().form_data(form).map(|data| data.id()))
+                .then(|| world.form_data(form).map(|data| data.id()))
                 .flatten()
         })
         .expect("Honest Hearts rain weather");
+    drop(world);
+
     let paths =
         installed_plugin_paths(&settings.paths.game_data_dir).expect("installed plugin paths");
     let expected_plugin = paths

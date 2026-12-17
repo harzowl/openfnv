@@ -21,12 +21,16 @@ impl Session {
         );
         let rotation = player_rotation(self.rotation);
         let interior = self.worldspace.is_none();
-        let raining = self.weather.is_raining(&self.world);
-        let snowing = self.weather.is_snowing(&self.world);
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let raining = self.weather.is_raining(&world);
+        let snowing = self.weather.is_snowing(&world);
         let frame = self.weather.frame();
         let current_weather = frame
             .current
-            .and_then(|handle| self.world.form_data(handle))
+            .and_then(|handle| world.form_data(handle))
             .map(|form| form.id());
         let view = ScriptView {
             feet,
@@ -38,7 +42,8 @@ impl Session {
             weather_percent: frame.percent,
         };
 
-        self.script.update(&self.world, delta, &view);
+        self.script.update(&world, delta, &view);
+        drop(world);
         self.apply_script_weather_actions();
     }
 
@@ -73,6 +78,11 @@ impl Session {
     /// Returns activator references enabled by scripts for precipitation rendering.
     #[must_use]
     pub fn active_weather_activators(&self) -> Vec<ActiveActivator> {
-        self.script.active_activators(&self.world)
+        self.script.active_activators(
+            &self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 }

@@ -8,6 +8,8 @@ use openfnv_world::World;
 use crate::loader::group;
 use crate::{LoadStats, Loader};
 
+mod deferred;
+
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)
 }

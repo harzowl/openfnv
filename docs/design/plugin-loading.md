@@ -55,7 +55,11 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Scope
 
-`load_set` walks plugins that are already open in load order and applies overrides. Startup instead uses `PluginLibrary`: it reads only each `TES4` header to validate masters and load order, then `Loader::load_library` opens one plugin body at a time in load order and drops it before opening the next. This keeps discovery eager and deterministic while bounding startup memory by the largest plugin body. The app opens add-on archives through `AssetSource::open_with_plugins` in that same load order.
+`load_set` walks plugins that are already open in load order and applies overrides eagerly. Startup uses `Loader::load_library_deferred` with a `PluginLibrary`: it reads each `TES4` header to validate masters and load order, opens one plugin body at a time to index forms, shared components and cell metadata, then records each cell's `LAND` and `REFR` payload as a compact record range before dropping the body.
+
+`DeferredCells::ensure_window` opens only the plugin files and record ranges needed for cells entering the requested window, including gridless or persistent-child cells in the same worldspace. References that override another record keep only the latest resolved FormID, and base/cell availability checks use the first plugin that introduced the form, matching the eager passes. Active script form references are preloaded before the first session so script-driven enables and moves still resolve outside the player's window.
+
+The app opens add-on archives through `AssetSource::open_with_plugins` in the same load order. `Loader::load_library` remains the eager variant for callers that need every record immediately.
 
 Plugin parsers also reject counts and allocations that exceed remaining input bytes or documented limits. ESM group depth is capped at 32 and compressed record output at 64 MiB; the NIF, DDS and BSA limits and malformed-item tests are documented in their format pages under `docs/formats/`.
 
