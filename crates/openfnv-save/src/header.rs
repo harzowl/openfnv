@@ -1,10 +1,11 @@
 //! Save metadata and play-time formatting.
 
-use crate::codec::VERSION;
+use serde::{Deserialize, Serialize};
+
 use crate::error::{Result, SaveError};
 
 /// Save metadata shown in the pause menu and written to the file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Header {
     /// Save slot number shown in the save list.
     pub save_number: u32,
@@ -36,20 +37,14 @@ impl Header {
         }
     }
 
-    /// Returns the format version used by new saves.
-    #[must_use]
-    pub const fn format_version() -> u32 {
-        VERSION
-    }
-
     /// Validates the stored play time string.
     pub(crate) fn validate(&self) -> Result<()> {
         if parse_play_time(&self.play_time).is_none() {
-            return Err(SaveError::malformed(0, "header play time is not hhh.mm.ss"));
+            return Err(SaveError::malformed("header play time is not hhh.mm.ss"));
         }
 
         if self.save_number == 0 {
-            return Err(SaveError::malformed(0, "save number must be positive"));
+            return Err(SaveError::malformed("save number must be positive"));
         }
 
         Ok(())

@@ -2,7 +2,9 @@
 
 use openfnv_core::{FormId, Position};
 use openfnv_data::Transform;
-use openfnv_save::{Header, LoadedSave, Place, SaveDocument, SaveState, parse_play_time};
+use openfnv_save::{
+    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveState, parse_play_time,
+};
 use openfnv_world::World;
 
 use crate::error::{Result, SessionError};
@@ -152,11 +154,17 @@ impl Session {
         let mut globals = Vec::new();
 
         if let Some(form) = global_form_id(&self.world, GAME_HOUR) {
-            globals.push((form, self.game_hour));
+            globals.push(ChangedGlobal {
+                form,
+                value: self.game_hour,
+            });
         }
 
         if let Some(form) = global_form_id(&self.world, GAME_DAYS) {
-            globals.push((form, self.days_passed as f32));
+            globals.push(ChangedGlobal {
+                form,
+                value: self.days_passed as f32,
+            });
         }
 
         Ok(SaveState {
@@ -193,8 +201,11 @@ impl Session {
     }
 
     /// Applies saved clock globals when the world has the matching forms.
-    fn apply_globals(&mut self, globals: &[(FormId, f32)]) {
-        for &(form, value) in globals {
+    fn apply_globals(&mut self, globals: &[ChangedGlobal]) {
+        for global in globals {
+            let form = global.form;
+            let value = global.value;
+
             if global_form_id(&self.world, GAME_HOUR) == Some(form) && value.is_finite() {
                 self.game_hour = value.rem_euclid(24.0);
             } else if global_form_id(&self.world, GAME_DAYS) == Some(form)

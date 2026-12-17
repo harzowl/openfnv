@@ -35,7 +35,7 @@ fn console_commands_replace_the_debug_controls() {
     assert_eq!(unknown, ["Script command \"nonesuch\" not found."]);
 
     assert!(execute_line("save quicktest", &mut host, Some(&data_clone)).is_empty());
-    assert!(saves.join("quicktest.ofs").is_file());
+    assert!(saves.join("quicktest.ofsave").is_file());
 
     assert!(execute_line("set gamehour to 3", &mut host, None).is_empty());
     assert!(execute_line("load quicktest", &mut host, Some(&data_clone)).is_empty());

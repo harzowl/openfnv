@@ -11,6 +11,7 @@ mod error;
 mod file;
 mod header;
 mod naming;
+mod serde_fields;
 mod state;
 
 #[cfg(test)]
@@ -23,4 +24,4 @@ pub use header::{Header, format_play_time, parse_play_time};
 pub use naming::{
     EXTENSION, SaveEntry, file_name, list_saves, next_save_number, saves_directory, scrubbed_name,
 };
-pub use state::{LoadedSave, Place, SaveDocument, SaveState, State};
+pub use state::{ChangedGlobal, LoadedSave, Place, SaveDocument, SaveState, State};
