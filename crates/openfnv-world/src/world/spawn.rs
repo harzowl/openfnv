@@ -5,6 +5,7 @@ use openfnv_data::{CELL_SIZE, CellGrid, Position, Rotation, Transform};
 
 use crate::cell::{Cell, CellHandle, Spawn};
 use crate::form::FormHandle;
+use crate::reference::ReferenceHandle;
 use crate::world::World;
 
 /// Form flag marking a deleted reference.
@@ -44,7 +45,7 @@ struct Placement {
     plain: Option<Transform>,
 
     /// First usable door teleport destination.
-    teleport: Option<Position>,
+    teleport: Option<Transform>,
 
     /// First usable static reference position.
     static_reference: Option<Position>,
@@ -57,10 +58,12 @@ impl World {
     /// Returns the cell's centre-on-cell entry pose.
     ///
     /// The search starts from the cell centre, then takes the first usable
-    /// `COCMarkerHeading`, `XMarkerHeading`, `XMarker`, door teleport
-    /// destination, static reference or any reference in load order.
-    /// Deleted references are skipped. In an exterior cell the final height
-    /// is raised to the land and water height when land is present.
+    /// `COCMarkerHeading`, door teleport destination, `XMarkerHeading`,
+    /// `XMarker`, static reference or any reference in cell reference order.
+    /// Exterior cells also include persistent references positioned in their
+    /// grid square. Deleted references are skipped. In an exterior cell the
+    /// final height is raised to the land and water height when land is
+    /// present.
     #[must_use]
     pub fn entry_spawn(&self, cell: CellHandle) -> Option<Spawn> {
         let cell = self.cells.get(cell)?;
@@ -74,15 +77,15 @@ impl World {
         let mut transform = Transform::new(center, Rotation::default());
         let placement = self.scan_cell(cell, grid);
 
-        if let Some(found) = placement.coc.or(placement.heading) {
+        if let Some(found) = placement.coc {
+            transform = found;
+        } else if let Some(found) = placement.teleport {
+            transform = found;
+        } else if let Some(found) = placement.heading {
             transform = found;
         } else if let Some(found) = placement.plain {
             transform.position = found.position;
-        } else if let Some(position) = placement
-            .teleport
-            .or(placement.static_reference)
-            .or(placement.any)
-        {
+        } else if let Some(position) = placement.static_reference.or(placement.any) {
             transform.position = position;
         }
 
@@ -91,11 +94,15 @@ impl World {
         Some(Spawn { transform })
     }
 
-    /// Scans a cell's references in load order for entry candidates.
+    /// Scans a cell's references in cell list order for entry candidates.
+    ///
+    /// An exterior cell also includes persistent references whose position
+    /// falls inside its grid square, such as the worldspace's persistent
+    /// marker and door references.
     fn scan_cell(&self, cell: &Cell, grid: Option<CellGrid>) -> Placement {
         let mut placement = Placement::default();
 
-        for &handle in cell.references() {
+        for handle in self.spawn_handles(cell, grid) {
             let Some(reference) = self.references.get(handle) else {
                 continue;
             };
@@ -130,6 +137,26 @@ impl World {
         }
 
         placement
+    }
+
+    /// Collects the cell's references plus persistent references at its grid,
+    /// newest first to match the engine's head-inserted reference list.
+    fn spawn_handles(&self, cell: &Cell, grid: Option<CellGrid>) -> Vec<ReferenceHandle> {
+        let mut handles = cell.references().to_vec();
+
+        if let Some(grid) = grid
+            && let Some(bucket) = self
+                .reference_buckets
+                .get(&(cell.worldspace(), grid.x, grid.y))
+        {
+            handles.extend_from_slice(bucket);
+        }
+
+        handles.sort_by_key(|handle| handle.slot());
+        handles.dedup();
+        handles.reverse();
+
+        handles
     }
 
     /// Records a usable marker reference in the matching priority slot.
@@ -191,10 +218,10 @@ impl World {
         let Some(target_link) = target.data().teleport else {
             return;
         };
-        let point = target_link.transform.position;
+        let destination = target_link.transform;
 
-        if position_fits(grid, point) {
-            placement.teleport = Some(point);
+        if position_fits(grid, destination.position) {
+            placement.teleport = Some(destination);
         }
     }
 

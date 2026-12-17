@@ -3,7 +3,7 @@
 use super::*;
 use crate::Spawn;
 use openfnv_core::Radians;
-use openfnv_data::{Named, Position, Rotation, Static, Teleport, Transform};
+use openfnv_data::{Cell as CellData, Named, Position, Rotation, Static, Teleport, Transform};
 
 fn base(world: &mut World, raw: u32, kind: RecordKind, editor_id: Option<&str>) -> FormHandle {
     let form = add(world, raw, kind);
@@ -181,13 +181,55 @@ fn ignores_a_custom_static_reusing_a_marker_editor_id() {
 }
 
 #[test]
-fn follows_a_doors_teleport_destination_before_static_fallbacks() {
+fn uses_persistent_references_positioned_in_an_exterior_cell() {
+    let (mut world, _, _, cell) = world_with_cell();
+    let persistent_form = add(&mut world, 0x901, RecordKind::Cell);
+    let persistent = world
+        .add_cell(persistent_form, CellData::default(), None)
+        .expect("persistent cell");
+    let marker = base(&mut world, 0x34, RecordKind::Static, Some("XMarkerHeading"));
+
+    place_at(
+        &mut world,
+        persistent,
+        marker,
+        0xb00,
+        point(6000.0, 10_000.0, 30.0),
+        4.0,
+        None,
+    );
+    place_at(
+        &mut world,
+        persistent,
+        marker,
+        0xb01,
+        point(12_000.0, 10_000.0, 40.0),
+        5.0,
+        None,
+    );
+
+    let spawn = world.entry_spawn(cell).expect("spawn");
+
+    assert_eq!(spawn.transform.position, point(6000.0, 10_000.0, 30.0));
+    assert_eq!(spawn.transform.rotation.yaw, 4.0);
+}
+
+#[test]
+fn follows_a_doors_teleport_destination_before_marker_headings_and_statics() {
     let (mut world, _, _, cell) = world_with_cell();
     let other = add_second_cell(&mut world);
     let door_base = base(&mut world, 0x803, RecordKind::Door, None);
-    let (static_base, other_base) = static_and_other(&mut world);
+    let heading_base = base(&mut world, 0x34, RecordKind::Static, Some("XMarkerHeading"));
+    let (static_base, _) = static_and_other(&mut world);
     let target_form = id(0xa01);
 
+    place(
+        &mut world,
+        cell,
+        heading_base,
+        0xa04,
+        point(5400.0, 9000.0, 50.0),
+    );
     place_at(
         &mut world,
         cell,
@@ -209,7 +251,10 @@ fn follows_a_doors_teleport_destination_before_static_fallbacks() {
         0.0,
         Some(Teleport {
             door: id(0xa00),
-            transform: Transform::new(point(5300.0, 9300.0, 40.0), Rotation::default()),
+            transform: Transform::new(
+                point(5300.0, 9300.0, 40.0),
+                Rotation::yaw(Radians::new(0.75)),
+            ),
         }),
     );
     place(
@@ -219,18 +264,11 @@ fn follows_a_doors_teleport_destination_before_static_fallbacks() {
         0xa02,
         point(5100.0, 9000.0, 20.0),
     );
-    place(
-        &mut world,
-        cell,
-        other_base,
-        0xa03,
-        point(5200.0, 9000.0, 30.0),
-    );
 
     let spawn = world.entry_spawn(cell).expect("spawn");
 
     assert_eq!(spawn.transform.position, point(5300.0, 9300.0, 40.0));
-    assert_eq!(spawn.transform.rotation, Rotation::default());
+    assert_eq!(spawn.transform.rotation.yaw, 0.75);
 }
 
 #[test]
@@ -248,11 +286,11 @@ fn prefers_a_static_reference_over_other_references() {
         ],
     );
 
-    assert_eq!(spawn.transform.position, point(5100.0, 9000.0, 20.0));
+    assert_eq!(spawn.transform.position, point(5200.0, 9000.0, 30.0));
 }
 
 #[test]
-fn falls_back_to_the_last_usable_reference() {
+fn falls_back_to_the_earliest_usable_reference() {
     let (mut world, _, _, cell) = world_with_cell();
     let (_, other_base) = static_and_other(&mut world);
 
@@ -265,7 +303,7 @@ fn falls_back_to_the_last_usable_reference() {
         ],
     );
 
-    assert_eq!(spawn.transform.position, point(5200.0, 9000.0, 30.0));
+    assert_eq!(spawn.transform.position, point(5000.0, 9000.0, 10.0));
 }
 
 #[test]
