@@ -109,6 +109,9 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
+- Before adding a worker, cache, index or parser, reuse the owning service or index instead of creating a parallel copy. Keep the parity guardrails in [Scalability and robustness](../../STYLE.md#scalability-and-robustness).
+- New background work uses named threads, bounded queues, generation or cancellation checks and typed failure reporting; `xtask check` rejects raw spawns, unbounded channels and direct production `fs::write` calls.
+- Add malformed-input and stress tests for new binary formats, streaming paths and caches, and keep valid retail-file regressions passing.
 - Name the crate and its licence compatibility in the PR when a dependency is new.
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item, the `unsafe` rule and no shadow tables.
