@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use agent_rules_checks::Config;
 
 mod api;
+mod boundaries;
 mod config_doc;
 
 /// Entry point for the xtask binary.
@@ -118,7 +119,12 @@ fn check_file(path: &Path, failures: &mut Vec<String>) {
         return;
     };
 
-    for violation in api::failures(&parsed, is_test_support(path)) {
+    let test_support = is_test_support(path);
+
+    for violation in api::failures(&parsed, test_support)
+        .into_iter()
+        .chain(boundaries::failures(&parsed, path, test_support))
+    {
         failures.push(format!(
             "{}:{}: {}",
             path.display(),
