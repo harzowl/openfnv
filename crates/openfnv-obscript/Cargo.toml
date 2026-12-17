@@ -7,9 +7,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+inventory.workspace = true
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }
+openfnv-obscript-derive = { version = "0.1.0", path = "../openfnv-obscript-derive" }
 tracing.workspace = true
 
 [lints]

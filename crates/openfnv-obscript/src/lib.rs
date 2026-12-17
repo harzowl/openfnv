@@ -13,6 +13,8 @@ mod runtime;
 mod state;
 mod vm;
 
+pub use openfnv_obscript_derive::ObscriptCommand;
+
 pub use error::ScriptError;
 pub use host::{ActiveActivator, ScriptAngles, ScriptHost, ScriptView};
 pub use runtime::ScriptRuntime;
