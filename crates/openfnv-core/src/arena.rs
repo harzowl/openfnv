@@ -29,6 +29,17 @@ pub struct Handle<T> {
     marker: PhantomData<fn() -> T>,
 }
 
+impl<T> Handle<T> {
+    /// Returns the insertion slot within the owning arena.
+    ///
+    /// Slots are monotonic because they are never reused, so sorting handles
+    /// from one arena by this value reproduces insertion order.
+    #[must_use]
+    pub const fn slot(self) -> usize {
+        self.slot
+    }
+}
+
 impl<T> Clone for Handle<T> {
     fn clone(&self) -> Self {
         *self
