@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use openfnv_core::{FormId, GameTime, Radians};
 use openfnv_data::Rotation;
-use openfnv_save::{list_saves, next_save_number, scrubbed_name};
+use openfnv_save::{EXTENSION, list_saves, next_save_number, scrubbed_name};
 
 use crate::{DataDirectory, SessionHost};
 
@@ -205,11 +205,16 @@ fn command_save(
 
 /// Builds one named save path inside the save directory.
 fn named_save_path(directory: &Path, name: &str) -> PathBuf {
-    let stem = name
-        .strip_suffix(".fos")
-        .or_else(|| name.strip_suffix(".FOS"))
-        .unwrap_or(name);
-    directory.join(format!("{}.fos", scrubbed_name(stem)))
+    let suffix = format!(".{EXTENSION}");
+    let lower = name.to_ascii_lowercase();
+
+    let stem = if lower.ends_with(&suffix) {
+        &name[..name.len() - suffix.len()]
+    } else {
+        name
+    };
+
+    directory.join(format!("{}.{EXTENSION}", scrubbed_name(stem)))
 }
 
 /// Loads a named save or the newest save.
@@ -261,13 +266,16 @@ fn resolve_load_path(directory: &Path, name: Option<&str>) -> std::result::Resul
 /// Finds a save by file name or stem, ignoring case.
 fn find_save(directory: &Path, name: &str) -> Option<PathBuf> {
     let wanted = name.to_ascii_lowercase();
-    let wanted_file = if wanted.ends_with(".fos") {
+    let suffix = format!(".{EXTENSION}");
+    let wanted_file = if wanted.ends_with(&suffix) {
         wanted
     } else {
-        format!("{wanted}.fos")
+        format!("{wanted}.{EXTENSION}")
     };
+
     list_saves(directory).ok()?.into_iter().find_map(|entry| {
         let filename = entry.path.file_name()?.to_str()?.to_ascii_lowercase();
+
         (filename == wanted_file).then_some(entry.path)
     })
 }

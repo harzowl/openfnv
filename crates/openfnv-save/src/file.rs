@@ -1,87 +1,47 @@
-//! Reading and writing `.fos` save files.
+//! Reading and writing OpenFNV save files.
 
-use std::fs::File;
-use std::io::{BufReader, Read, Write};
+use std::io::Write;
 use std::path::Path;
 
 use tempfile::NamedTempFile;
 
-use crate::container::{FosFile, MAGIC};
+use crate::codec;
 use crate::error::{Result, SaveError};
 use crate::header::Header;
-use crate::state::{LoadedSave, SaveDocument, SaveState};
+use crate::state::{LoadedSave, SaveDocument};
 
-/// Writes a save document atomically, creating the parent directory if needed.
+/// Writes a save atomically, creating the parent directory if needed.
 pub fn write_document(path: impl AsRef<Path>, document: &SaveDocument) -> Result<()> {
-    let path = path.as_ref();
+    let bytes = document.to_bytes()?;
 
-    let bytes = document.to_file()?.to_bytes()?;
-    write_bytes(path, &bytes)
+    write_bytes(path.as_ref(), &bytes)
 }
 
-/// Reads a save file and extracts its header and domain state.
+/// Reads a save file and extracts its header, state and plugin list.
 pub fn read_save(path: impl AsRef<Path>) -> Result<LoadedSave> {
     let path = path.as_ref();
-
-    let bytes = std::fs::read(path).map_err(|source| SaveError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-
-    let file = FosFile::parse(&bytes)?;
-
-    let state = SaveState::from_file(&file)?;
+    let bytes = read_bytes(path)?;
+    let document = codec::decode_document(&bytes)?;
 
     Ok(LoadedSave {
-        header: file.header,
-        state,
-        plugins: file.plugins,
+        header: document.header,
+        state: document.state,
+        plugins: document.plugins,
     })
 }
 
-/// Reads only the header block, for save lists without loading the body.
+/// Reads only the header fields, for save lists without loading the body.
 pub fn read_metadata(path: impl AsRef<Path>) -> Result<Header> {
-    let path = path.as_ref();
+    let bytes = read_bytes(path.as_ref())?;
 
-    let file = File::open(path).map_err(|source| SaveError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-
-    let mut reader = BufReader::new(file);
-
-    let mut magic = [0u8; 11];
-    read_full(&mut reader, &mut magic, path)?;
-
-    if &magic != MAGIC {
-        return Err(SaveError::BadMagic);
-    }
-
-    let mut length = [0u8; 4];
-    read_full(&mut reader, &mut length, path)?;
-
-    let length = u32::from_le_bytes(length) as usize;
-
-    if length > 1 << 20 {
-        return Err(SaveError::malformed(11, "header block is too large"));
-    }
-
-    let mut header = vec![0u8; length];
-    read_full(&mut reader, &mut header, path)?;
-    Header::from_pipe(&header, 15)
+    codec::decode_header_bytes(&bytes)
 }
 
-/// Reads an exact byte count and reports truncated files as malformed data.
-fn read_full(reader: &mut impl Read, buffer: &mut [u8], path: &Path) -> Result<()> {
-    reader.read_exact(buffer).map_err(|source| {
-        if source.kind() == std::io::ErrorKind::UnexpectedEof {
-            SaveError::malformed(0, "save header is truncated")
-        } else {
-            SaveError::Io {
-                path: path.to_path_buf(),
-                source,
-            }
-        }
+/// Reads all bytes and reports the path and operating-system error.
+fn read_bytes(path: &Path) -> Result<Vec<u8>> {
+    std::fs::read(path).map_err(|source| SaveError::Io {
+        path: path.to_path_buf(),
+        source,
     })
 }
 
