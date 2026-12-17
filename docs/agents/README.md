@@ -109,9 +109,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Use the latest stable crate versions and their current features. Read the changelog range before moving a crate, and adopt upstream features that replace custom code.
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Before implementing a utility, check whether a maintained crate already does it, then scan the workspace for an existing implementation.
-- Before adding a worker, cache, index or parser, reuse the owning service or index instead of creating a parallel copy. Keep the parity guardrails in [Scalability and robustness](../../STYLE.md#scalability-and-robustness).
-- New background work uses named threads, bounded queues, generation or cancellation checks and typed failure reporting; `xtask check` rejects raw spawns, unbounded channels and direct production `fs::write` calls.
-- Add malformed-input and stress tests for new binary formats, streaming paths and caches, and keep valid retail-file regressions passing.
+- Apply [Scalability and robustness](../../STYLE.md#scalability-and-robustness) when adding or changing workers, caches, indexes, parsers or streaming paths, and keep valid retail-file regressions passing.
 - Name the crate and its licence compatibility in the PR when a dependency is new.
 - Make transitions hard to break. When a mode adds components or state, removing the mode must remove all of it, in both directions. Exercise the on to off and off to on path.
 - `xtask check` enforces file size, function size, nesting, duplicate runs, comment spacing, named fields, documentation on every rustdoc-visible item, the `unsafe` rule and no shadow tables.
@@ -128,20 +126,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## AI-authorship checks
 
-Before finishing a change, review the complete diff for typical model-authored mistakes. Mechanical checks catch some of them; you still own the rest.
-
-- Duplicate helpers, branches, imports, constants or parallel data models. Reuse the owning type or shared helper; duplicated token windows are rejected by `xtask check`.
-- Dead code, unused parameters, imports or fields, commented-out code, stray debug prints, placeholder comments, TODOs without an issue and leftover test scaffolding.
-- Redundant wrappers that only rename an existing call, over-general abstractions with one caller, and new local copies of an existing subsystem.
-- Unnecessary clones, allocations, temporary collections, string formatting or repeated lookups in hot per-frame and per-record paths.
-- Duplicated validation, impossible-state guards and checks that restate invariants the type system or derive already enforces.
-- Swallowed errors (`let _ =`, ignored `Result`, broad catches), production `expect`/`panic!` where a typed error belongs, and fallback values presented as verified facts.
-- Hallucinated APIs, commands, settings, fields or format details. Verify names and behaviour against the code and reference instead of inventing plausible ones.
-- Tests that mirror the implementation, assert tautologies, cover only the happy path or leave temporary files behind. Add the failure case the change claims to handle.
-- Unrelated edits, drive-by renames, formatting churn or generated files outside the change's purpose.
-- Comments or documentation that restate the code, claim unverified behaviour or contain a placeholder instead of the real fact.
-
-Fix anything the review finds, or state the concrete reason beside the code when a pattern is intentional.
+Every agent must review its complete diff under [Reviewing changes](../../STYLE.md#reviewing-changes) before calling the change done. Passing checks does not excuse leaving invented APIs, plausible fallbacks, duplicated helpers, placeholder or dead code, weak tests or messy documentation in the change.
 
 ## Tests
 
