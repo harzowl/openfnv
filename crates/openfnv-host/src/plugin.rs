@@ -138,11 +138,13 @@ fn start_collision_worker(
         return;
     };
 
-    commands.insert_resource(CollisionService::new(
-        assets.source_handle(),
-        session.world_handle(),
-    ));
-    tracing::info!("collision worker started");
+    match CollisionService::new(assets.source_handle(), session.world_handle()) {
+        Ok(service) => {
+            commands.insert_resource(service);
+            tracing::info!("collision worker started");
+        }
+        Err(error) => tracing::error!(%error, "collision worker failed to start"),
+    }
 }
 
 /// Requests a new static world when the player enters a new cell or window size.
