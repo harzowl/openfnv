@@ -61,7 +61,6 @@ pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
     let accessors = runtime::accessors(&schema);
     let default = runtime::default_impl(&schema);
     let sections = parts.iter().filter_map(|part| part.section_meta.as_ref());
-
     let root = if schema.prefix.is_some() {
         Some(root::expand_root(
             name,
@@ -74,28 +73,23 @@ pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
     };
 
     Ok(quote! {
+        #[doc(hidden)]
         #[derive(Clone, ::openfnv_config::serde::Deserialize, Default)]
         #[serde(default, deny_unknown_fields)]
-        struct #file_name {
+        pub(crate) struct #file_name {
             #(#file_fields,)*
         }
 
         impl #name {
             #meta
-
             #cli
-
             #resolve
-
             #collect
-
             #collect_fields
         }
 
         #accessors
-
         #default
-
         #root
     })
 }

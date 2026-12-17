@@ -1,0 +1,210 @@
+//! View-distance and level-of-detail settings with retail provenance.
+
+use openfnv_config::OpenFnvConfig;
+
+/// Draw distances, object fades and terrain level-of-detail thresholds.
+///
+/// Defaults reproduce the retail VeryHigh preset used by the recorded oracle
+/// profile; the shipped Fallout_default.ini values are noted where they differ.
+#[derive(Debug, Clone, Copy, OpenFnvConfig)]
+pub struct Lod {
+    /// Corner-radius multiplier used to split terrain LOD nodes.
+    ///
+    /// A terrain LOD node splits while the view is nearer than its corner
+    /// radius times this value. The retail VeryHigh profile sets
+    /// `fSplitDistanceMult` to 1.5; `Fallout_default.ini` lists 0.75.
+    #[config(default = 1.5, ini_field = "fSplitDistanceMult")]
+    pub split_distance_multiplier: f32,
+
+    /// Parent-radius start distance for terrain LOD geomorphing.
+    ///
+    /// Geomorphing reaches its zero factor at the parent's radius times this
+    /// value. The retail engine defaults `fMorphStartDistanceMult` to 0.7.
+    #[config(default = 0.7, ini_field = "fMorphStartDistanceMult")]
+    pub morph_start_distance_multiplier: f32,
+
+    /// Parent-radius end distance for terrain LOD geomorphing.
+    ///
+    /// Geomorphing remains at one closer than the parent's radius times this
+    /// value. The retail engine defaults `fMorphEndDistanceMult` to 0.65.
+    #[config(default = 0.65, ini_field = "fMorphEndDistanceMult")]
+    pub morph_end_distance_multiplier: f32,
+
+    /// Fade-distance multiplier for static objects, doors and activators.
+    ///
+    /// Matches the retail VeryHigh profile's `fLODFadeOutMultObjects` of 15.
+    /// `Fallout_default.ini` lists 5. The engine multiplies each model's
+    /// bound-radius range by this value before testing its fade distance.
+    #[config(default = 15.0, ini_field = "fLODFadeOutMultObjects")]
+    pub object_fade_multiplier: f32,
+
+    /// Fade-distance multiplier for placed items.
+    ///
+    /// Matches the retail VeryHigh profile's `fLODFadeOutMultItems` of 15.
+    /// `Fallout_default.ini` lists 3.
+    #[config(default = 15.0, ini_field = "fLODFadeOutMultItems")]
+    pub item_fade_multiplier: f32,
+
+    /// Fade-distance multiplier for actors.
+    ///
+    /// Matches the retail VeryHigh profile's `fLODFadeOutMultActors` of 15.
+    /// `Fallout_default.ini` lists 6.
+    #[config(default = 15.0, ini_field = "fLODFadeOutMultActors")]
+    pub actor_fade_multiplier: f32,
+
+    /// Multiplier turning a model's bound radius into its fade range.
+    ///
+    /// The retail model loader scales a model's world-bound radius by
+    /// `fLODBoundRadiusMult`, 10, before applying the fade range.
+    #[config(default = 10.0, ini_field = "fLODBoundRadiusMult")]
+    pub bound_radius_multiplier: f32,
+
+    /// Fraction of a model's fade range where its fade begins.
+    ///
+    /// The retail model loader sets the near fade distance to the fade range
+    /// times `fLODFadeOutPercent`, 0.6, and the far distance to the range.
+    #[config(default = 0.6, ini_field = "fLODFadeOutPercent")]
+    pub fade_out_percent: f32,
+
+    /// Smallest allowed near fade distance in world units.
+    ///
+    /// `iFadeNodeMinNearDistance` defaults to 500 in the retail INI and raises
+    /// smaller near distances, with a far distance of at least twice it.
+    #[config(default = 500.0, ini_field = "iFadeNodeMinNearDistance")]
+    pub minimum_near_distance: f32,
+
+    /// Fade target above which a node starts fading in.
+    ///
+    /// `fFadeInThreshold` is 0.7 in Fallout_default.ini.
+    #[config(default = 0.7, ini_field = "fFadeInThreshold")]
+    pub fade_in_threshold: f32,
+
+    /// Fade target below which a node starts fading out.
+    ///
+    /// `fFadeOutThreshold` is 0.3 in Fallout_default.ini.
+    #[config(default = 0.3, ini_field = "fFadeOutThreshold")]
+    pub fade_out_threshold: f32,
+
+    /// Seconds a large faded object takes to reach full visibility.
+    ///
+    /// The retail engine's `fFadeInTime` defaults to 1.2 seconds. The shipped
+    /// INI misspells the key as `fFadeInTimet`, so the engine default applies.
+    #[config(default = 1.2, ini_field = "fFadeInTime")]
+    pub fade_in_seconds: f32,
+
+    /// Seconds a large faded object takes to fade out completely.
+    ///
+    /// `fFadeOutTime` is 2.0 seconds in Fallout_default.ini.
+    #[config(default = 2.0, ini_field = "fFadeOutTime")]
+    pub fade_out_seconds: f32,
+
+    /// Scale applied to near and far fade distances.
+    ///
+    /// `fDistanceMultiplier` is 1 in Fallout_default.ini.
+    #[config(default = 1.0, ini_field = "fDistanceMultiplier")]
+    pub fade_distance_multiplier: f32,
+
+    /// Distance within which distant object LOD blocks are kept.
+    ///
+    /// `[TerrainManager] fBlockLoadDistance` is 125000 in retail.
+    #[config(default = 125000.0, ini_field = "fBlockLoadDistance")]
+    pub block_load_distance: f32,
+
+    /// Distance within which distant object LOD blocks use their ordinary model.
+    ///
+    /// The retail VeryHigh profile sets `fBlockLoadDistanceLow` to 50000;
+    /// farther blocks use the high model out to `block_load_distance`.
+    #[config(default = 50000.0, ini_field = "fBlockLoadDistanceLow")]
+    pub block_load_distance_low: f32,
+
+    /// Distance within which distant tree LOD blocks are kept.
+    ///
+    /// The retail VeryHigh profile sets `[TerrainManager] fTreeLoadDistance`
+    /// to 40000; `Fallout_default.ini` lists 25000 as its fallback.
+    #[config(default = 40000.0, ini_field = "fTreeLoadDistance")]
+    pub tree_load_distance: f32,
+
+    /// Distance where grass begins fading out.
+    ///
+    /// The retail VeryHigh profile sets `[Grass] fGrassStartFadeDistance`
+    /// to 7000.
+    #[config(default = 7000.0, ini_field = "fGrassStartFadeDistance")]
+    pub grass_start_fade_distance: f32,
+
+    /// Length of the grass fade-out range in world units.
+    ///
+    /// `[Grass] fGrassFadeRange` is 1000 in Fallout_default.ini.
+    #[config(default = 1000.0, ini_field = "fGrassFadeRange")]
+    pub grass_fade_range: f32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Settings;
+
+    #[test]
+    fn defaults_match_the_recorded_retail_profile() {
+        let lod = Lod::default();
+
+        assert_eq!(lod.split_distance_multiplier, 1.5);
+        assert_eq!(lod.morph_start_distance_multiplier, 0.7);
+        assert_eq!(lod.morph_end_distance_multiplier, 0.65);
+        assert_eq!(lod.object_fade_multiplier, 15.0);
+        assert_eq!(lod.item_fade_multiplier, 15.0);
+        assert_eq!(lod.actor_fade_multiplier, 15.0);
+        assert_eq!(lod.bound_radius_multiplier, 10.0);
+        assert_eq!(lod.fade_out_percent, 0.6);
+        assert_eq!(lod.minimum_near_distance, 500.0);
+        assert_eq!(lod.fade_in_threshold, 0.7);
+        assert_eq!(lod.fade_out_threshold, 0.3);
+        assert_eq!(lod.fade_in_seconds, 1.2);
+        assert_eq!(lod.fade_out_seconds, 2.0);
+        assert_eq!(lod.fade_distance_multiplier, 1.0);
+        assert_eq!(lod.block_load_distance, 125_000.0);
+        assert_eq!(lod.block_load_distance_low, 50_000.0);
+        assert_eq!(lod.tree_load_distance, 40_000.0);
+        assert_eq!(lod.grass_start_fade_distance, 7_000.0);
+        assert_eq!(lod.grass_fade_range, 1_000.0);
+    }
+
+    #[test]
+    fn schema_records_retail_ini_names() {
+        let section = Settings::SECTIONS
+            .iter()
+            .find(|section| section.key == "lod")
+            .expect("lod section");
+        let field = |key: &str| {
+            section
+                .fields
+                .iter()
+                .find(|field| field.key == key)
+                .expect("lod field")
+        };
+
+        assert_eq!(
+            field("split_distance_multiplier").ini_field,
+            Some("fSplitDistanceMult")
+        );
+        assert_eq!(
+            field("object_fade_multiplier").ini_field,
+            Some("fLODFadeOutMultObjects")
+        );
+        assert_eq!(
+            field("item_fade_multiplier").ini_field,
+            Some("fLODFadeOutMultItems")
+        );
+        assert_eq!(
+            field("actor_fade_multiplier").ini_field,
+            Some("fLODFadeOutMultActors")
+        );
+        assert_eq!(
+            field("block_load_distance_low").ini_field,
+            Some("fBlockLoadDistanceLow")
+        );
+        assert_eq!(
+            field("grass_start_fade_distance").ini_field,
+            Some("fGrassStartFadeDistance")
+        );
+    }
+}

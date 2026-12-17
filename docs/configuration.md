@@ -376,3 +376,231 @@ unchanged.
 [graphics]
 precipitation = false
 ```
+
+## Lod
+
+Draw distances, fades and level-of-detail thresholds.
+
+### `lod.split_distance_multiplier`
+
+- Original INI: `fSplitDistanceMult`
+- TOML: `lod.split_distance_multiplier`
+- Override: `--set lod.split_distance_multiplier=<VALUE>`
+- Default: 1.5
+
+Corner-radius multiplier used to split terrain LOD nodes.
+
+A terrain LOD node splits while the view is nearer than its corner
+radius times this value. The retail VeryHigh profile sets
+`fSplitDistanceMult` to 1.5; `Fallout_default.ini` lists 0.75.
+
+### `lod.morph_start_distance_multiplier`
+
+- Original INI: `fMorphStartDistanceMult`
+- TOML: `lod.morph_start_distance_multiplier`
+- Override: `--set lod.morph_start_distance_multiplier=<VALUE>`
+- Default: 0.7
+
+Parent-radius start distance for terrain LOD geomorphing.
+
+Geomorphing reaches its zero factor at the parent's radius times this
+value. The retail engine defaults `fMorphStartDistanceMult` to 0.7.
+
+### `lod.morph_end_distance_multiplier`
+
+- Original INI: `fMorphEndDistanceMult`
+- TOML: `lod.morph_end_distance_multiplier`
+- Override: `--set lod.morph_end_distance_multiplier=<VALUE>`
+- Default: 0.65
+
+Parent-radius end distance for terrain LOD geomorphing.
+
+Geomorphing remains at one closer than the parent's radius times this
+value. The retail engine defaults `fMorphEndDistanceMult` to 0.65.
+
+### `lod.object_fade_multiplier`
+
+- Original INI: `fLODFadeOutMultObjects`
+- TOML: `lod.object_fade_multiplier`
+- Override: `--set lod.object_fade_multiplier=<VALUE>`
+- Default: 15
+
+Fade-distance multiplier for static objects, doors and activators.
+
+Matches the retail VeryHigh profile's `fLODFadeOutMultObjects` of 15.
+`Fallout_default.ini` lists 5. The engine multiplies each model's
+bound-radius range by this value before testing its fade distance.
+
+### `lod.item_fade_multiplier`
+
+- Original INI: `fLODFadeOutMultItems`
+- TOML: `lod.item_fade_multiplier`
+- Override: `--set lod.item_fade_multiplier=<VALUE>`
+- Default: 15
+
+Fade-distance multiplier for placed items.
+
+Matches the retail VeryHigh profile's `fLODFadeOutMultItems` of 15.
+`Fallout_default.ini` lists 3.
+
+### `lod.actor_fade_multiplier`
+
+- Original INI: `fLODFadeOutMultActors`
+- TOML: `lod.actor_fade_multiplier`
+- Override: `--set lod.actor_fade_multiplier=<VALUE>`
+- Default: 15
+
+Fade-distance multiplier for actors.
+
+Matches the retail VeryHigh profile's `fLODFadeOutMultActors` of 15.
+`Fallout_default.ini` lists 6.
+
+### `lod.bound_radius_multiplier`
+
+- Original INI: `fLODBoundRadiusMult`
+- TOML: `lod.bound_radius_multiplier`
+- Override: `--set lod.bound_radius_multiplier=<VALUE>`
+- Default: 10
+
+Multiplier turning a model's bound radius into its fade range.
+
+The retail model loader scales a model's world-bound radius by
+`fLODBoundRadiusMult`, 10, before applying the fade range.
+
+### `lod.fade_out_percent`
+
+- Original INI: `fLODFadeOutPercent`
+- TOML: `lod.fade_out_percent`
+- Override: `--set lod.fade_out_percent=<VALUE>`
+- Default: 0.6
+
+Fraction of a model's fade range where its fade begins.
+
+The retail model loader sets the near fade distance to the fade range
+times `fLODFadeOutPercent`, 0.6, and the far distance to the range.
+
+### `lod.minimum_near_distance`
+
+- Original INI: `iFadeNodeMinNearDistance`
+- TOML: `lod.minimum_near_distance`
+- Override: `--set lod.minimum_near_distance=<VALUE>`
+- Default: 500
+
+Smallest allowed near fade distance in world units.
+
+`iFadeNodeMinNearDistance` defaults to 500 in the retail INI and raises
+smaller near distances, with a far distance of at least twice it.
+
+### `lod.fade_in_threshold`
+
+- Original INI: `fFadeInThreshold`
+- TOML: `lod.fade_in_threshold`
+- Override: `--set lod.fade_in_threshold=<VALUE>`
+- Default: 0.7
+
+Fade target above which a node starts fading in.
+
+`fFadeInThreshold` is 0.7 in Fallout_default.ini.
+
+### `lod.fade_out_threshold`
+
+- Original INI: `fFadeOutThreshold`
+- TOML: `lod.fade_out_threshold`
+- Override: `--set lod.fade_out_threshold=<VALUE>`
+- Default: 0.3
+
+Fade target below which a node starts fading out.
+
+`fFadeOutThreshold` is 0.3 in Fallout_default.ini.
+
+### `lod.fade_in_seconds`
+
+- Original INI: `fFadeInTime`
+- TOML: `lod.fade_in_seconds`
+- Override: `--set lod.fade_in_seconds=<VALUE>`
+- Default: 1.2
+
+Seconds a large faded object takes to reach full visibility.
+
+The retail engine's `fFadeInTime` defaults to 1.2 seconds. The shipped
+INI misspells the key as `fFadeInTimet`, so the engine default applies.
+
+### `lod.fade_out_seconds`
+
+- Original INI: `fFadeOutTime`
+- TOML: `lod.fade_out_seconds`
+- Override: `--set lod.fade_out_seconds=<VALUE>`
+- Default: 2
+
+Seconds a large faded object takes to fade out completely.
+
+`fFadeOutTime` is 2.0 seconds in Fallout_default.ini.
+
+### `lod.fade_distance_multiplier`
+
+- Original INI: `fDistanceMultiplier`
+- TOML: `lod.fade_distance_multiplier`
+- Override: `--set lod.fade_distance_multiplier=<VALUE>`
+- Default: 1
+
+Scale applied to near and far fade distances.
+
+`fDistanceMultiplier` is 1 in Fallout_default.ini.
+
+### `lod.block_load_distance`
+
+- Original INI: `fBlockLoadDistance`
+- TOML: `lod.block_load_distance`
+- Override: `--set lod.block_load_distance=<VALUE>`
+- Default: 125000
+
+Distance within which distant object LOD blocks are kept.
+
+`[TerrainManager] fBlockLoadDistance` is 125000 in retail.
+
+### `lod.block_load_distance_low`
+
+- Original INI: `fBlockLoadDistanceLow`
+- TOML: `lod.block_load_distance_low`
+- Override: `--set lod.block_load_distance_low=<VALUE>`
+- Default: 50000
+
+Distance within which distant object LOD blocks use their ordinary model.
+
+The retail VeryHigh profile sets `fBlockLoadDistanceLow` to 50000;
+farther blocks use the high model out to `block_load_distance`.
+
+### `lod.tree_load_distance`
+
+- Original INI: `fTreeLoadDistance`
+- TOML: `lod.tree_load_distance`
+- Override: `--set lod.tree_load_distance=<VALUE>`
+- Default: 40000
+
+Distance within which distant tree LOD blocks are kept.
+
+The retail VeryHigh profile sets `[TerrainManager] fTreeLoadDistance`
+to 40000; `Fallout_default.ini` lists 25000 as its fallback.
+
+### `lod.grass_start_fade_distance`
+
+- Original INI: `fGrassStartFadeDistance`
+- TOML: `lod.grass_start_fade_distance`
+- Override: `--set lod.grass_start_fade_distance=<VALUE>`
+- Default: 7000
+
+Distance where grass begins fading out.
+
+The retail VeryHigh profile sets `[Grass] fGrassStartFadeDistance`
+to 7000.
+
+### `lod.grass_fade_range`
+
+- Original INI: `fGrassFadeRange`
+- TOML: `lod.grass_fade_range`
+- Override: `--set lod.grass_fade_range=<VALUE>`
+- Default: 1000
+
+Length of the grass fade-out range in world units.
+
+`[Grass] fGrassFadeRange` is 1000 in Fallout_default.ini.

@@ -41,6 +41,12 @@ impl RenderSettings {
         self.settings.graphics.cell_radius()
     }
 
+    /// Returns the draw-distance and level-of-detail settings.
+    #[must_use]
+    pub fn lod(&self) -> &openfnv_settings::Lod {
+        &self.settings.lod
+    }
+
     /// Reads a linked setting value by section and field key.
     #[must_use]
     pub fn in_game_value(&self, section: &str, field: &str) -> Option<InGameValue> {
