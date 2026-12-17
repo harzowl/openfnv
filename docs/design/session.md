@@ -33,7 +33,7 @@ The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enab
 
 `Input` carries forward, right, jump, use and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
 
-The use request activates the load door under the crosshair. The view pick starts at the eye along the view: a ray finds the exact reference and a sphere sweep of radius 16 finds fuzzy candidates, which replace static geometry only when a line-of-sight ray reaches the touching point. Static and static-collection references stay off the fuzzy layer, matching the original layer filter.
+The use request activates the load door under the reticle. The view pick starts at the eye along the view: a ray finds the exact reference and a sphere sweep of radius 16 finds fuzzy candidates, which replace static geometry only when a line-of-sight ray reaches the touching point. Static and static-collection references stay off the fuzzy layer, matching the original layer filter.
 
 The pick reads `iActivatePickLength` and `fActivatePickSphereRadius` from the game settings, falling back to the retail built-in reach of 150 units and the `Fallout_default.ini` radius of 16. The pick uses collision triangles and reference kinds because the engine does not yet load collision layers, actors or water, and it does not write the HUD target state. An activation target must be an enabled reference with an `XTEL` link.
 
@@ -45,9 +45,9 @@ The look delta is a `Rotation` in radians. The host multiplies the mouse motion 
 
 ## Save and load
 
-`save` writes the debug state from `openfnv-save`: cell, capsule centre and rotation (pitch, roll, yaw). `load` rejects a save from another cell and teleports the capsule to the stored pose. The debug state does not store the game hour yet. Inventory, actor values and world state are deferred with the retail save format.
+The session writes and reads the retail `.fos` container through `openfnv-save`. `save_document` snapshots the current interior cell or exterior worldspace and grid, the player's feet position and reference rotation, the `GameHour` and `GameDaysPassed` globals, the play time and the plugin list into a numbered header. `load` resolves the saved place, switches cells when needed, teleports the capsule to the saved feet pose, restores the clock globals and play time, and enters the saved weather. A missing cell or worldspace reports `MissingCell` or `MissingWorldspace`. Inventory, actor values, quests and other world state are outside the restored subset for now; `TODO(#27)` tracks the character identity used in the save header.
 
-The existing debug save, F3/F4 debug UI and temporary crosshair remain tracked in [#134](https://github.com/harzowl/openfnv/issues/134) until their retail replacements land.
+The host pause menu and developer console own save-file naming, listing and selection under `<data-dir>/saves`. The temporary debug save, F3/F4 debug UI, F12 screenshot toast and text crosshair have been removed in favour of the `.fos` container, pause menu, schema-linked settings pages, console and retail reticle.
 
 ## Host boundary
 

@@ -26,7 +26,7 @@ The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `
 | DDS        | Texture upload                                   |
 | Renderer   | Terrain and statics at a fixed camera            |
 | Physics    | Player capsule walks, steps and collides         |
-| Save       | Debug snapshot of pose and cell                  |
+| Save       | Retail `.fos` container, place, pose and clock   |
 | Oracle     | `coc Goodsprings` capture and fixed-camera image |
 
 ## Spawn
@@ -41,14 +41,14 @@ Use the engine's centre-on-cell search over the cell's references: first usable 
 4. Four `LAND` quadrants render with their textures.
 5. Supported static references render; missing or unsupported assets are logged, not fatal.
 6. The player walks, looks, jumps and collides with terrain and buildings without falling through.
-7. A debug overlay shows position, cell, collider count and pending assets.
-8. Save then load restores the pose and cell.
+7. The pause menu, console and schema-linked settings screens replace the debug overlays.
+8. The retail `.fos` save container stores the place, feet pose and clock, and load restores them.
 9. A fixed-camera screenshot is captured for the diagnostic comparison.
 10. No game assets or local paths are committed.
 
 ## Deferred
 
-Actors, AI, combat, items, interaction, scripts, audio, weather, sky, time of day, LOD, decals, particles, UI, DLC plugins and the retail save format.
+Actors, AI, combat, items, general interaction, scripts, audio, weather, sky, time of day, LOD, decals, particles, full HUD and menus, DLC plugins and the remaining retail save state.
 
 ## Implementation order
 
@@ -56,5 +56,5 @@ Actors, AI, combat, items, interaction, scripts, audio, weather, sky, time of da
 2. `openfnv-render` Bevy renderer and static meshes.
 3. Terrain and static extraction for the target cell.
 4. Player character on Rapier move-and-slide.
-5. Debug save/load and overlay.
+5. Retail `.fos` save/load, pause menu, console and HUD reticle.
 6. Retail capture and fixed-camera diagnostic.
