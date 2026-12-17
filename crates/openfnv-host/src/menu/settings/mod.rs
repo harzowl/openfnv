@@ -3,9 +3,11 @@
 pub(crate) mod slider;
 pub(crate) mod toggle;
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
+use crate::debug::DebugUi;
 use crate::in_game::{InGameControl, InGameControlKind, InGamePage, InGameSetting};
 use crate::menu::{
     ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND, Page, StartMenu, control_color,
@@ -161,9 +163,27 @@ fn spawn_options(
         });
 }
 
+/// Pause menu and F4 panel state that owns the shared settings controls.
+#[derive(SystemParam)]
+pub(crate) struct SettingsContext<'w> {
+    /// Pause menu state.
+    menu: Res<'w, StartMenu>,
+
+    /// F4 debug panel state.
+    debug: Option<Res<'w, DebugUi>>,
+}
+
+impl SettingsContext<'_> {
+    /// Returns whether a settings page or the F4 panel accepts pointer input.
+    fn active(&self) -> bool {
+        self.debug.as_deref().is_some_and(|ui| ui.panel_visible)
+            || (self.menu.is_open() && matches!(self.menu.page(), Page::Section { .. }))
+    }
+}
+
 /// Applies clicks and drags on linked in-game settings controls.
 pub(crate) fn interact(
-    menu: Res<StartMenu>,
+    context: SettingsContext<'_>,
     mouse: Res<ButtonInput<MouseButton>>,
     buttons: Query<(&RelativeCursorPosition, &InheritedVisibility, &InGameButton)>,
     resets: Query<(
@@ -180,7 +200,7 @@ pub(crate) fn interact(
     mut dragging: Local<Option<InGameSetting>>,
 ) {
     let left = MouseButton::Left;
-    let active = menu.is_open() && matches!(menu.page(), Page::Section { .. });
+    let active = context.active();
 
     if !active || !mouse.pressed(left) {
         *dragging = None;

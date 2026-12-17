@@ -7,6 +7,7 @@
 
 mod collision_service;
 mod console;
+mod debug;
 mod in_game;
 mod input;
 mod menu;

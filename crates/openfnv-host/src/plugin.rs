@@ -12,6 +12,7 @@ use crate::GameAssets;
 use crate::SessionHost;
 use crate::collision_service::CollisionService;
 use crate::console::{self, ConsoleState};
+use crate::debug;
 use crate::input::{look_rotation, map_input};
 use crate::menu::{self, StartMenu};
 use crate::save_catalog;
@@ -29,6 +30,7 @@ impl Plugin for OpenFnvSessionPlugin {
 
         app.add_message::<KeyboardInput>()
             .init_resource::<SessionHost>()
+            .init_resource::<debug::DebugUi>()
             .init_resource::<StartMenu>()
             .init_resource::<save_catalog::SaveCatalog>()
             .init_resource::<ConsoleState>()
@@ -43,6 +45,8 @@ impl Plugin for OpenFnvSessionPlugin {
                     menu::layout::setup,
                     console::setup,
                     reticle::setup,
+                    debug::setup,
+                    debug::panel::setup,
                     start_collision_worker,
                 ),
             )
@@ -50,9 +54,13 @@ impl Plugin for OpenFnvSessionPlugin {
                 Update,
                 (
                     (
+                        debug::toggle,
                         menu::interact::interact,
                         console::interact,
+                        debug::panel::interact_tabs,
+                        debug::panel::scroll,
                         menu::settings::interact,
+                        debug::panel::cycle::interact_weather_cycle,
                         session_settings::apply,
                         step_session,
                         session_settings::store_clock,
@@ -63,10 +71,14 @@ impl Plugin for OpenFnvSessionPlugin {
                     (
                         save_catalog::poll,
                         menu::update::update,
+                        debug::panel::update_visibility,
+                        debug::panel::update_tabs,
                         menu::settings::update,
                         menu::settings::update_row_hover,
                         menu::settings::slider::update_hover,
+                        debug::panel::cycle::update_hover,
                         console::update,
+                        debug::update,
                         reticle::update,
                         update_cursor,
                     )
@@ -84,6 +96,7 @@ fn step_session(
     motion: Res<AccumulatedMouseMotion>,
     menu: Option<Res<StartMenu>>,
     console: Option<Res<ConsoleState>>,
+    debug_ui: Option<Res<debug::DebugUi>>,
     mut host: ResMut<SessionHost>,
 ) {
     if menu::is_modal_open(menu.as_deref(), console.as_deref()) {
@@ -93,7 +106,10 @@ fn step_session(
     }
 
     host.input = map_input(&keys);
-    host.input.look = look_rotation(motion.delta);
+
+    if !debug_ui.is_some_and(|ui| ui.panel_visible) {
+        host.input.look = look_rotation(motion.delta);
+    }
 
     let SessionHost { session, input, .. } = &mut *host;
     let Some(session) = session.as_mut() else {
@@ -111,13 +127,16 @@ fn step_session(
     input.jump = false;
 }
 
-/// Locks the cursor during gameplay and releases it while a menu or console is open.
+/// Locks the cursor during gameplay and releases it while a menu, console or
+/// debug panel is open.
 fn update_cursor(
     menu: Option<Res<StartMenu>>,
     console: Option<Res<ConsoleState>>,
+    debug_ui: Option<Res<debug::DebugUi>>,
     mut cursors: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
-    let modal = menu::is_modal_open(menu.as_deref(), console.as_deref());
+    let panel_open = debug_ui.is_some_and(|ui| ui.panel_visible);
+    let modal = menu::is_modal_open(menu.as_deref(), console.as_deref()) || panel_open;
     let visible = modal;
     let grab_mode = if modal {
         CursorGrabMode::None

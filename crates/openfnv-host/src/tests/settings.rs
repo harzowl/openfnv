@@ -1,22 +1,10 @@
 //! Settings screen and linked-control tests.
 
 use super::*;
-use crate::InGameSettings;
+use crate::menu::layout::MenuRoot;
 use crate::menu::settings::{
     InGameButton, InGameControlLabel, InGameOptionButton, InGameToggleTrack,
 };
-
-fn linked_app() -> App {
-    let mut app = app_with_session(test_session());
-
-    app.insert_resource(InGameSettings::from_sections(
-        openfnv_settings::Settings::SECTIONS,
-    ));
-    app.insert_resource(openfnv_render::RenderSettings::default());
-    app.update();
-
-    app
-}
 
 /// Opens the Display section page through the pause menu keyboard path.
 fn open_display_section(app: &mut App) {
@@ -43,23 +31,12 @@ fn display_button(app: &mut App, field: &str) -> Entity {
         .expect("display setting button")
 }
 
-fn component_count<C: bevy::prelude::Component>(app: &mut App) -> usize {
-    app.world_mut().query::<&C>().iter(app.world()).count()
-}
-
-fn texts(app: &mut App) -> Vec<String> {
-    app.world_mut()
-        .query::<&Text>()
-        .iter(app.world())
-        .map(|text| text.0.clone())
-        .collect()
-}
-
 #[test]
 fn settings_pages_are_generated_from_linked_sections() {
     let mut app = linked_app();
+    let root = marked_entity::<MenuRoot>(&mut app);
 
-    let labels = texts(&mut app);
+    let labels = texts_under(&mut app, root);
 
     for label in [
         "Antialiasing",
@@ -72,8 +49,14 @@ fn settings_pages_are_generated_from_linked_sections() {
     }
 
     assert!(!labels.iter().any(|text| text == "Debug"));
-    assert_eq!(component_count::<InGameToggleTrack>(&mut app), 4);
-    assert_eq!(component_count::<InGameOptionButton>(&mut app), 4);
+    assert_eq!(
+        component_count_under::<InGameToggleTrack>(&mut app, root),
+        4
+    );
+    assert_eq!(
+        component_count_under::<InGameOptionButton>(&mut app, root),
+        4
+    );
 }
 
 #[test]

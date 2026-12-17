@@ -152,6 +152,73 @@ pub(crate) fn click_left(app: &mut App) {
     advance(app, 1.0 / 60.0);
 }
 
+/// Returns the single entity carrying the given marker component.
+pub(crate) fn marked_entity<C: Component>(app: &mut App) -> Entity {
+    app.world_mut()
+        .query_filtered::<Entity, With<C>>()
+        .single(app.world())
+        .expect("marked entity")
+}
+
+/// Returns whether an entity is the given root or one of its descendants.
+pub(crate) fn descends_from(app: &App, mut entity: Entity, root: Entity) -> bool {
+    loop {
+        if entity == root {
+            return true;
+        }
+
+        let Some(parent) = app.world().entity(entity).get::<ChildOf>() else {
+            return false;
+        };
+        entity = parent.0;
+    }
+}
+
+/// Returns text contents of entities below a root.
+pub(crate) fn texts_under(app: &mut App, root: Entity) -> Vec<String> {
+    let texts = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Text)>();
+
+        query
+            .iter(world)
+            .map(|(entity, text)| (entity, text.0.clone()))
+            .collect::<Vec<_>>()
+    };
+
+    texts
+        .into_iter()
+        .filter(|(entity, _)| descends_from(app, *entity, root))
+        .map(|(_, text)| text)
+        .collect()
+}
+
+/// Counts components on entities below a root.
+pub(crate) fn component_count_under<C: Component>(app: &mut App, root: Entity) -> usize {
+    let entities = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<C>>();
+
+        query.iter(world).collect::<Vec<_>>()
+    };
+
+    entities
+        .into_iter()
+        .filter(|entity| descends_from(app, *entity, root))
+        .count()
+}
+
+pub(crate) fn linked_app() -> App {
+    let mut app = app_with_session(test_session());
+    app.insert_resource(crate::InGameSettings::from_sections(
+        openfnv_settings::Settings::SECTIONS,
+    ));
+    app.insert_resource(openfnv_render::RenderSettings::default());
+    app.update();
+
+    app
+}
+
 pub(crate) fn menu_page(app: &App) -> Page {
     app.world().resource::<StartMenu>().page()
 }
@@ -273,7 +340,7 @@ fn steps_the_session_and_consumes_the_jump() {
 }
 
 #[test]
-fn debug_keys_do_not_save_or_open_debug_views() {
+fn debug_keys_do_not_save_and_toggle_debug_views() {
     let mut app = settled_app();
 
     let directory = tempfile::tempdir().expect("temp dir");
@@ -282,19 +349,32 @@ fn debug_keys_do_not_save_or_open_debug_views() {
     app.insert_resource(DataDirectory::new(path.clone()));
 
     let saved = pose(&app);
+    let unchanged = |app: &App| pose(app) == saved && !path.join("saves").exists();
+    let debug_view = |app: &App| {
+        let ui = app.world().resource::<crate::debug::DebugUi>();
 
-    for key in [
-        KeyCode::F3,
-        KeyCode::F4,
-        KeyCode::F5,
-        KeyCode::F9,
-        KeyCode::F12,
-    ] {
+        (ui.overlay_visible, ui.panel_visible)
+    };
+
+    for key in [KeyCode::F5, KeyCode::F9, KeyCode::F12] {
         press_key(&mut app, key);
     }
 
-    assert_eq!(pose(&app), saved);
-    assert!(!path.join("saves").exists());
+    assert_eq!(debug_view(&app), (false, false));
+    assert!(unchanged(&app));
+
+    press_key(&mut app, KeyCode::F3);
+    assert_eq!(debug_view(&app), (true, false));
+
+    press_key(&mut app, KeyCode::F3);
+    assert_eq!(debug_view(&app), (false, false));
+
+    press_key(&mut app, KeyCode::F4);
+    assert_eq!(debug_view(&app), (false, true));
+    assert!(unchanged(&app));
+
+    press_key(&mut app, KeyCode::F4);
+    assert_eq!(debug_view(&app), (false, false));
 }
 
 #[test]
@@ -349,6 +429,8 @@ fn prepares_collision_off_thread() {
 mod console;
 mod console_commands;
 mod console_features;
+mod debug;
+mod debug_panel;
 mod menu;
 mod reticle;
 mod settings;
