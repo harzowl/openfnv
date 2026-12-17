@@ -33,6 +33,7 @@ jobs:
               - '.github/ISSUE_TEMPLATE/**'
 
   test:
+    name: Tests
     needs: changes
     if: ${{ always() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') }}
     permissions:
