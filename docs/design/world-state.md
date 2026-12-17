@@ -9,13 +9,15 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 - Cell data is a separate arena. A cell stores its form handle, its worldspace, its decoded definition and its references in load order.
 - Reference data is a separate arena. A reference stores its own form handle, its base form, its parent cell, its decoded transform, enable-state parent and initially-disabled flag.
 
-## Operations
+## Indexes and operations
 
 - `add_form` rejects a duplicate FormID; the plugin loader resolves overrides before it reaches the world.
-- `cell_in_grid` finds an exterior cell by worldspace and grid coordinate.
+- `cell_in_grid` reads the exterior `grid_cells` index keyed by optional worldspace and grid coordinate. A duplicate grid coordinate keeps the first inserted cell.
+- `cells_around` walks only the `worldspace_cells` list for the centre's worldspace and sorts by arena slot, so results stay in insertion order without scanning unrelated worlds. Interior cells return only themselves.
+- `references_in_window` walks bounded spatial `reference_buckets` keyed by worldspace and grid square, then sorts by arena slot to preserve reference order. `place_reference`, `move_reference`, `remove_reference` and `remove_cell` update both the cell lists and spatial buckets.
+- Globals and weather have editor-ID indexes: `global_by_editor_id` keeps exact-case first-load order and `weather_by_editor_id` compares ASCII case-insensitively; both update when a form is replaced. Regions and quests keep explicit first-component order lists so iteration does not scan every form.
 - `reference_enabled` follows `XESP` parents, inverting at opposite links; a missing or cyclic parent falls back to the reference's own initially-disabled flag.
 - `references_in_window` selects enabled references by world position, so the worldspace persistent cell's map-wide references are filtered to the loaded window.
-- `cells_around` returns the center cell and its exterior neighbours within a grid radius, in arena order. Interior cells return only themselves.
 - `set_static` and `set_worldspace` require the matching record kind; `set_static` accepts `STAT`, `MSTT`, `DOOR` and `ACTI` forms.
 - `set_script` and `set_quest` store `SCPT` and `QUST` components; `quests()` iterates loaded quests in form insertion order for the script scheduler.
 - The weather state exposes `is_raining`, which checks the rain flag of the current and previous weathers against their transition thresholds.
@@ -30,7 +32,7 @@ Handles are runtime-only. Saves use FormID, RefID and aliases; a lookup by FormI
 
 ## Tests
 
-Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles, enable-state evaluation and window selection, worldspace attachment, climate weather selection, script and quest storage, and the rain flag check.
+Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles, enable-state evaluation and window selection, worldspace attachment, climate weather selection, script and quest storage, and the rain flag check. Index tests cover upserts, removal, replacing a reference position, moves between worlds and a 41 by 41 cell stress window with 2,000 spatial references.
 
 ## Spawn
 

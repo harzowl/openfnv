@@ -24,7 +24,10 @@ impl World {
     /// Requires a `QUST` form.
     pub fn set_quest(&mut self, form: FormHandle, value: Quest) -> Result<()> {
         self.require_kind(form, RecordKind::Quest)?;
-        self.quests.insert(form, value);
+
+        if self.quests.insert(form, value).is_none() {
+            self.quest_order.push(form);
+        }
 
         Ok(())
     }
@@ -37,10 +40,8 @@ impl World {
 
     /// Iterates quest components in form insertion order.
     pub fn quests(&self) -> impl Iterator<Item = (FormHandle, &Quest)> {
-        self.forms.iter().filter_map(|(handle, form)| {
-            (form.kind() == RecordKind::Quest)
-                .then(|| self.quest_data(handle).map(|q| (handle, q)))
-                .flatten()
-        })
+        self.quest_order
+            .iter()
+            .filter_map(|handle| self.quest_data(*handle).map(|quest| (*handle, quest)))
     }
 }

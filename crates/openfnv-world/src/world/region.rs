@@ -12,7 +12,10 @@ impl World {
     /// Requires a `REGN` form.
     pub fn set_region(&mut self, form: FormHandle, value: Region) -> Result<()> {
         self.require_kind(form, RecordKind::Region)?;
-        self.regions.insert(form, value);
+
+        if self.regions.insert(form, value).is_none() {
+            self.region_order.push(form);
+        }
 
         Ok(())
     }
