@@ -1,27 +1,10 @@
 # Contributing
 
+Follow the shared rules in the pinned `docs/agent-rules` submodule: read [`docs/agent-rules/rules/README.md`](docs/agent-rules/rules/README.md) first. The sections below are OpenFNV-specific rules and concrete OpenFNV commands.
+
 ## Issues, branches and PRs
 
-Each PR comes from one branch and names the issue it advances.
-
-1. Pick an issue.
-2. Branch from `main`: `<type>/<issue>-<slug>`, for example `feat/42-bsa-reader`.
-3. Do the work.
-4. Open a PR whose body starts with `Closes #<issue>` when the issue is done, or `Part of #<issue>` while work remains.
-5. Merge with a rebase merge when the issue's done condition is met.
-
-Do not push to `main`. A PR that closes an issue is merged only when the issue's done condition is met. A partial PR says `Part of #<issue>` and leaves the issue open.
-
-Only rebase merges are allowed. Do not use a merge commit or a squash merge: the individual branch commits are the project history, and a squash replaces them with one PR title.
-
-## Public issues and pull requests
-
-Issues and pull requests are public project records. Write them so any user can reproduce and understand them.
-
-- Do not include local paths, temporary directories, local configuration files, machine-specific values or personal environment details.
-- Do not paste local test commands, shell transcripts or private logs. Describe reproduction and verification in game terms.
-- A documented project command is allowed only when it is not tied to a local file or directory.
-- Never attach game assets, decompiled output, captures, saves or screenshots of the retail game.
+Follow shared [git, issues and pull requests](docs/agent-rules/rules/general/git.md) rules. OpenFNV's pre-push hook requires a branch named `<type>/<issue>-<slug>` with an issue number; branch types are listed in the shared git rules.
 
 ## Labels
 
@@ -36,19 +19,15 @@ Every implementation issue has exactly one type label and at least one scope lab
 
 Do not invent labels. A map or decision ticket uses its `wayfinder:` label instead of a type and scope.
 
-## Branches
+## Public issues and pull requests
 
-Types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `research`, `style`, `test`.
-
-The slug is lowercase words separated by hyphens.
+Follow shared [security and public records](docs/agent-rules/rules/general/security.md) rules. Never attach game assets, decompiled output, captures, saves or screenshots of the retail game. Do not include reference line references, local paths, capture directories or private logs in public issues, pull requests, commits or docs.
 
 ## Commits
 
-`type(scope): description`, 72 characters max. Body required; say why, not what.
+Follow shared [commit rules](docs/agent-rules/rules/general/git.md#commits). Split a PR into small commits that are easy to review; one commit carries one coherent change and unrelated edits go in separate commits.
 
-Scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cli`, `docs`, `ci`, `deps`, `xtask`, `repo`.
-
-Split a PR into small commits that are easy to review. One commit carries one coherent change; unrelated edits go in separate commits.
+OpenFNV commit scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cli`, `docs`, `ci`, `deps`, `xtask`, `repo`. Parity ledger rows go in their own `chore(parity):` commit. The commit-msg hook enforces the parity decision trailer for covered implementation files; see [Parity claims](docs/agents/README.md#parity-claims).
 
 ## Reference policy
 
@@ -63,41 +42,26 @@ A mismatch with the original game is a parity issue. Establish the original beha
 
 ## Dependencies
 
-Use the latest stable release and the features it provides.
-
-- Before writing plumbing, check whether a maintained crate already does it. Platform directories, path handling and diagnostics come from crates such as `etcetera` and `tracing`.
-- Read the release notes for every version between the locked and target versions, not only the newest one.
-- Search our code for custom implementations that the new version now provides, and adopt the upstream feature when it does the same job.
-- Do not wrap a crate in a thin abstraction unless the wrapper buys testability or isolates a boundary we may replace.
-- Move coupled crates together.
-- Record a hold with the reason and the condition that unblocks it when a crate cannot move.
-- A blind `cargo update` is not an upgrade.
-- Dependencies must be GPLv3-compatible. `cargo-deny` enforces the allowlist.
-
-The decision is recorded in [ADR 0005](docs/adr/0005-reuse-maintained-crates.md).
+Follow shared [dependency rules](docs/agent-rules/rules/general/dependencies.md). Dependencies must be GPLv3-compatible; `cargo-deny` enforces the allowlist. The decision is recorded in [ADR 0005](docs/adr/0005-reuse-maintained-crates.md).
 
 ## Code style
 
-Code, rustdoc, documentation, settings, diagnostics, tool and test style rules
-live in [STYLE.md](STYLE.md).
+Code, rustdoc, documentation, settings, diagnostics, tool and test style rules live in [STYLE.md](STYLE.md).
 
 ## Hooks
 
-Enable the tracked hooks once per clone:
+Follow shared [CI and hook rules](docs/agent-rules/rules/general/ci.md). Enable the tracked hooks once per clone and initialize the rules submodule:
 
 ```sh
+git submodule update --init
 git config core.hooksPath .githooks
 ```
 
 The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the parity ledger and the `xtask` repository rules. Workspace Rustdoc generation is reserved for future release CI/CD and is not part of the default hooks or pull request checks.
 
-The pre-push hook rejects pushes to `main` and `master` and branch names that do not match the pattern. It does not run the checks itself; every pull request runs the three CI workflows. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny` and nextest. The `Format` workflow installs the same tools directly; it does not use Nix.
-
-Never bypass a hook — `--no-verify`, a skip variable, `[skip ci]`, a changed `core.hooksPath`, deleting a hook or editing it into a no-op. A commit or push is valid only if the hooks actually ran; fix the failure. See [CI](docs/ci.md) for the workflows and their filters.
+The pre-push hook rejects pushes to `main` and `master`, rejects branch names that do not match the pattern, and blocks a push when the pinned `docs/agent-rules` submodule is behind upstream `main`. It fails closed when the pin cannot be checked. It does not run the checks itself; every pull request runs the reusable workflows. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny` and nextest. The Format workflow installs the same tools directly; it does not use Nix.
 
 Every pull request runs the check workflows; a docs-only change skips lint and tests as described in [CI](docs/ci.md).
-
-The pre-commit hook re-enters the flake when Nix is available and the dev shell is not already active, so the pinned toolchain is used.
 
 ## Parity ledger
 
@@ -112,27 +76,9 @@ The guide is [docs/parity/ledger.md](docs/parity/ledger.md).
 
 ## Tests
 
-Logic, 3D, behaviour and visuals need reproducible checks, not subjective
-impressions. Test tiers and test code style live in [STYLE.md](STYLE.md#tests).
+Logic, 3D, behaviour and visuals need reproducible checks, not subjective impressions. Follow shared [testing rules](docs/agent-rules/rules/general/testing.md); test tiers and test code style live in [STYLE.md](STYLE.md#tests).
 
-- Every partial, implemented or verified function has a test named in its ledger
-  row; a partial row also names the missing behaviour. A subsystem smoke test or
-  a screenshot is not per-function coverage.
-- Only the maintainer adds an entry to `parity/confirmations.toml`, after the
-  end-user reports a result. `partial-verified` covers that function's confirmed
-  subset; the other rows stay unchanged.
-- A commit that changes a Rust file named by a covered row updates the row or
-  carries a `Parity:` trailer explaining that the claim is unchanged.
-- The retail oracle decides parity. A test written by a model is not evidence
-  until it is anchored to a capture, a public format, or a reproducible
-  observation.
-
-Every phase ends with a user-testable checklist. Do not start the next phase
-until the user confirms the previous one.
-
-## Warnings
-
-A warning or error is either fixed or tracked. "Pre-existing" is not a reason to leave it.
-
-- If a warning is real but out of scope for the current change, open an issue with the command, the full output, the commit and the suspected cause, then link it.
-- Do not suppress a warning to make a check pass.
+- Every partial, implemented or verified function has a test named in its ledger row; a partial row also names the missing behaviour. A subsystem smoke test or a screenshot is not per-function coverage.
+- Only the maintainer adds an entry to `parity/confirmations.toml`, after the end-user reports a result. `partial-verified` covers that function's confirmed subset; the other rows stay unchanged.
+- A commit that changes a Rust file named by a covered row updates the row or carries a `Parity:` trailer explaining that the claim is unchanged.
+- The retail oracle decides parity. A test written by a model is not evidence until it is anchored to a capture, a public format, or a reproducible observation.
