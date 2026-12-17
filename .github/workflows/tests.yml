@@ -38,7 +38,7 @@ jobs:
     if: ${{ always() && (github.event_name != 'pull_request' || !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || contains(github.event.pull_request.labels.*.name, 'ci:run')) && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') }}
     permissions:
       contents: read
-    uses: harzowl/agent-rules/.github/workflows/tests.yml@c8451af098df9bbfc230daf7adfa4a7117e93d52
+    uses: harzowl/agent-rules/.github/workflows/tests.yml@44e2d5fa996448e2481c75f85ba85f78bea823dd
     with:
       test_command: cargo nextest run --workspace --exclude openfnv-app
       doc_test_command: cargo test --workspace --doc
