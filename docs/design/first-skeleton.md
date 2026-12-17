@@ -31,7 +31,7 @@ The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `
 
 ## Spawn
 
-Use the engine's centre-on-cell search over the cell's references: first usable built-in `COCMarkerHeading`, `XMarkerHeading`, `XMarker`, then a door teleport destination, first static reference and last usable reference, raised to the exterior land and water height. The oracle capture records the same spawn pose.
+Use the engine's centre-on-cell search over the cell's references, including persistent references positioned inside the exterior grid square: first usable built-in `COCMarkerHeading`, then a door teleport destination, `XMarkerHeading`, `XMarker`, first static reference and last usable reference, raised to the exterior land and water height. The oracle capture records the same spawn pose.
 
 ## Acceptance
 
