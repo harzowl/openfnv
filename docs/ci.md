@@ -4,7 +4,7 @@ Follow shared [CI and hook rules](agent-rules/rules/general/ci.md). OpenFNV has 
 
 - **Format** (`format.yml`): calls `harzowl/agent-rules/.github/workflows/format.yml` pinned at the submodule commit and runs `tools/format.sh --check`. It formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
 - **Lint** (`lint.yml`): calls the reusable lint workflow pinned at the same commit with `tools/lint.sh`, `cargo-deny` and the Wayland/XKB packages. `tools/lint.sh` runs `xtask check`, the parity ledger, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
-- **Tests** (`tests.yml`): calls the reusable tests workflow pinned at the same commit, running the workspace tests through nextest excluding the app binary, then the workspace doc tests so `no_run` examples still compile.
+- **Tests** (`tests.yml`): calls the reusable tests workflow pinned at the same commit, running the workspace tests through nextest, then the workspace doc tests so `no_run` examples still compile.
 - **Outdated agent-rules pin** (`agent-rules-outdated.yml`): runs weekly and manually, calling the shared outdated-pin workflow. It opens or updates one issue when the pinned `docs/agent-rules` submodule is behind upstream `main`.
 
 Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time.
@@ -37,17 +37,16 @@ The script runs:
 
 ```sh
 tools/format.sh --check
-cargo clippy --workspace --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
+cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check
-cargo nextest run --workspace --exclude openfnv-app
+cargo nextest run --workspace
 cargo test --workspace --doc
 ```
 
-Release builds are not automated yet.
+`cargo test --workspace --doc` compiles documentation examples through rustdoc. Workspace Rustdoc generation remains separate release work tracked in [#391](https://github.com/harzowl/openfnv/issues/391); release builds are not automated yet.
 
 ## Non-blocking loop
 

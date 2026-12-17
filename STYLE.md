@@ -59,6 +59,10 @@ Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) r
 - Do not expose free public constants. Implementation defaults, cache bounds, layout facts, internal paths and format values stay private or behind owner methods, policies and metrics. Type-owned associated constants are limited to immutable identities such as `ZERO`, `IDENTITY`, `ALL`, generated config metadata and ESM wire signatures.
 - `cargo run --package xtask -- check` rejects public raw constructors on bounded services, every free public constant, and associated constants that are not immutable type-owned identities.
 
+## Host and UI
+
+Data-driven UI state belongs in `openfnv-ui`; the Bevy host only adapts input, layout and rendering. Menus, save and load lists, settings pages, console scrollback, input and completion models, and debug panel models belong in `openfnv-ui`. Per-frame UI systems compare revisions and cache formatted labels and readouts, including debug overlays. See the [host design](docs/design/host.md#ui-state-and-rendering).
+
 ## Generated references
 
 Follow shared [generated reference](docs/agent-rules/rules/general/docs.md#generated-references) rules.
@@ -99,6 +103,9 @@ Follow shared [testing](docs/agent-rules/rules/general/testing.md) rules. OpenFN
 - Mutation tests cover parser invariants where practical.
 - The debug viewer is a development tool, not a shipping feature.
 - Every covered function names a test in its ledger row; ledgers and confirmation rules live in [CONTRIBUTING.md](CONTRIBUTING.md#tests).
+- The default local and CI check runs the workspace tests including `openfnv-app`; excluding a target requires a documented reason in `tools/check.sh`, the tests workflow and [CI](docs/ci.md).
+- Workspace Rustdoc generation is separate release work tracked in [#391](https://github.com/harzowl/openfnv/issues/391) and is not part of the default hooks, pull request checks or `tools/check.sh`. `cargo test --workspace --doc` compiles doc examples through rustdoc; keep that expectation explicit in the check documentation.
+- Design docs and code comments that state counts, required files, defaults or limits change with the fact they describe; link the owning source instead of restating a changing value.
 
 ## Tools
 
