@@ -41,7 +41,7 @@ Use the engine's centre-on-cell search over the cell's references, including per
 4. Four `LAND` quadrants render with their textures.
 5. Supported static references render; missing or unsupported assets are logged, not fatal.
 6. The player walks, looks, jumps and collides with terrain and buildings without falling through.
-7. The pause menu, console and schema-linked settings screens replace the debug overlays.
+7. The pause menu, console and schema-linked settings screens replace the old debug panels; the F3 diagnostic readout and F4 debug panel remain available for diagnostics.
 8. The OpenFNV `.ofsave` save format stores the place, feet pose and clock, and load restores them.
 9. A fixed-camera screenshot is captured for the diagnostic comparison.
 10. No game assets or local paths are committed.

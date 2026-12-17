@@ -47,7 +47,9 @@ The look delta is a `Rotation` in radians. The host multiplies the mouse motion 
 
 The session writes and reads OpenFNV's own `.ofsave` save format through `openfnv-save`. `save_document` snapshots the current interior cell or exterior worldspace and grid, the player's feet position and reference rotation, the `GameHour` and `GameDaysPassed` globals, the play time and the plugin list into a numbered header. `load` resolves the saved place, switches cells when needed, teleports the capsule to the saved feet pose, restores the clock globals and play time, and enters the saved weather. A missing cell or worldspace reports `MissingCell` or `MissingWorldspace`. Inventory, actor values, quests and other world state are outside the restored subset for now; `TODO(#27)` tracks the character identity used in the save header.
 
-The host pause menu and developer console own save-file naming, listing and selection under `<data-dir>/saves`. The temporary debug save, F3/F4 debug UI, F12 screenshot toast and text crosshair have been removed in favour of the project-owned save format, pause menu, schema-linked settings pages, console and retail reticle.
+The host pause menu and developer console own save-file naming, listing and selection under `<data-dir>/saves`. The temporary debug save, F12 screenshot toast and text crosshair have been removed in favour of the project-owned save format, pause menu, schema-linked settings pages, console and retail reticle.
+
+The F3 diagnostic readout and F4 debug panel, including the debug HDR override sliders, remain available for playtesting.
 
 ## Host boundary
 
