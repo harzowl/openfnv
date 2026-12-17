@@ -1,6 +1,7 @@
 //! Session tests with a synthetic cell and the retail cell.
 
 mod activation;
+mod budgets;
 mod character;
 mod debug;
 mod fly;
