@@ -299,8 +299,9 @@ Reject label-only docs such as `Static chance weight`, `Parsed flags`,
 - Every module and every item rustdoc can show has a description, including
   private items. The description must add context; a restatement is not a
   description. `xtask check` enforces presence and rejects restatement-only
-  docs; `missing_docs` is denied for the public API; CI builds the docs with
-  rustdoc warnings denied, so broken intra-doc links fail the check.
+  docs; `missing_docs` is denied for the public API. Rustdoc generation with
+  warnings denied belongs to future release CI/CD, not the default hooks,
+  pull request checks or `tools/check.sh`.
 - Use `no_run` for Rust examples that must compile but must not execute, `text`
   for shell or generated output, and `compile_fail` for rejected usage. Do not
   use `ignore` for Rust examples that can compile.
