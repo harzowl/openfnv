@@ -17,6 +17,6 @@ env:
 
 jobs:
   format:
-    uses: harzowl/agent-rules/.github/workflows/format.yml@0d508268ed12ae67d9a27bc50b5ed31863052e7f
+    uses: harzowl/agent-rules/.github/workflows/format.yml@97fc939e05185af975bb3e9f84700574d096c220
     with:
       format_command: tools/format.sh --check
