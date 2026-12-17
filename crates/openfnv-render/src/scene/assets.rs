@@ -173,6 +173,12 @@ fn cull_mode(material: &RenderMaterial) -> Option<Face> {
     }
 }
 
+/// Decodes DDS bytes into a Bevy image for a runtime UI or scene resource.
+pub fn image_from_bytes(bytes: &[u8]) -> Option<Image> {
+    let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
+    image_from_dds(&dds)
+}
+
 /// Converts one DDS texture to a Bevy image.
 ///
 /// Keeps every mip level, expands 24-bit pixels to RGBA and samples with

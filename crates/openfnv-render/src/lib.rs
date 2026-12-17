@@ -31,6 +31,7 @@ pub use collision::{
 };
 pub use material::RenderMaterial;
 pub use render::{GameAssets, OpenFnvRenderPlugin};
+pub use scene::assets::image_from_bytes;
 pub use scene::{SceneCache, SceneMesh, WorldScene};
 pub use session::SessionHost;
 pub use settings::RenderSettings;
