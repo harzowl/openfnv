@@ -60,12 +60,16 @@ fn terrain_collider(
 impl PhysicsWorld {
     /// Adds a fixed terrain collider for one exterior cell.
     ///
-    /// Panics when Rapier rejects the generated grid.
-    #[must_use]
-    pub fn add_terrain(&mut self, grid_x: i32, grid_y: i32, heights: &HeightGrid) -> BodyHandle {
-        let (center, shape) =
-            terrain_collider(grid_x, grid_y, heights).expect("valid terrain grid");
+    /// Returns `None` when Rapier rejects the generated triangle mesh instead
+    /// of panicking during a streamed collision build.
+    pub fn add_terrain(
+        &mut self,
+        grid_x: i32,
+        grid_y: i32,
+        heights: &HeightGrid,
+    ) -> Option<BodyHandle> {
+        let (center, shape) = terrain_collider(grid_x, grid_y, heights)?;
 
-        self.add_fixed_shape_at(center, shape, None)
+        Some(self.add_fixed_shape_at(center, shape, None))
     }
 }

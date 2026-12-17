@@ -108,7 +108,7 @@ fn character_slides_along_a_hugged_wall_in_both_directions() {
 #[test]
 fn collision_shapes_stay_centered_on_their_bodies() {
     let mut world = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
-    let terrain = world.add_terrain(-18, 0, &flat_heights());
+    let terrain = world.add_terrain(-18, 0, &flat_heights()).expect("terrain");
 
     let position = world.body_position(terrain).expect("terrain body");
 
