@@ -1,5 +1,7 @@
 //! Console commands that replace the removed debug controls.
 
+// TODO(#383): drive command names, aliases, arguments, targets and output from the retail console command table.
+
 use std::path::{Path, PathBuf};
 
 use openfnv_core::{FormId, GameTime, Radians};
