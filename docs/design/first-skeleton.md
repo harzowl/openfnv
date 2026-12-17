@@ -48,7 +48,7 @@ Use the engine's centre-on-cell search over the cell's references, including per
 
 ## Deferred
 
-Actors, AI, combat, items, general interaction, scripts, audio, weather, sky, time of day, LOD, decals, particles, full HUD and menus, DLC plugins and the remaining retail save state.
+Actors, AI, combat, items, general interaction, scripts, audio, weather, sky, time of day, decals, particles, full HUD and menus, DLC plugins and the remaining retail save state.
 
 ## Implementation order
 

@@ -32,7 +32,16 @@ The in-game Graphics settings page can change the sample count live; the camera 
 
 Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadrant, counter-clockwise triangles, world-space positions from the cell grid and 128-unit sample spacing, normals from `VNML` with an up fallback, cell-tiled UVs and the base texture form for each quadrant. A texture repeats every 256 units, 16 times across a cell, matching the original `4 / fLandTextureTilingMult` with the default multiplier of 2. `terrain_meshes` returns no meshes when the landscape has no heights.
 
+Terrain LOD loads the worldspace's `LODSettings\<name>.DLODSettings` file from `Fallout - Misc.bsa`. The file supplies the minimum, maximum and root LOD levels, the root cell bounds and the object-block level.
+
+A quadtree rooted at the minimum cell and root level selects leaf nodes in south-west, north-west, south-east, north-east order. A node stops at the minimum level; otherwise it splits while it is above the maximum level, touches the loaded `uGridsToLoad` cell square, or has a flat distance to its square below its corner radius times `lod.split_distance_multiplier` (`fSplitDistanceMult`, 1.5 in the retail VeryHigh profile used by the oracle). Child worldspaces inherit the parent terrain manager when the parent LOD-use flag is set.
+
+Selected leaves load the retail `Meshes\Landscape\LOD\<worldspace>\<worldspace>.Level<level>.X<x>.Y<y>.NIF` terrain shape, its diffuse and normal maps, and the per-vertex morph heights in its `NiAdditionalGeometryData` block. The unshaded auxiliary child shape some LOD files carry is not a terrain draw. Normal maps and the shared `Textures\Effects\NoiseMap.dds` noise map use linear sampling; diffuse maps use sRGB sampling.
+
+`TerrainLodMaterial` reproduces the retail distant-land shader. Vertices geomorph from their morph height toward their position using the parent-radius morph factor from `lod.morph_end_distance_multiplier` (0.65) to `lod.morph_start_distance_multiplier` (0.7), and every vertex inside the configured detail range is lowered by `fLODLandDropAmount` 230. The detail range is the player cell's middle with half extent `uGridsToLoad * 4096 / 2 - 15` (10225 units for five loaded cells). The fragment shader insets the diffuse UV, blends a quarter from its parent's diffuse and normal maps over `uTerrainTextureFadeTime` 1000 ms, modulates by the noise at 1.75 times UV, lights the world-space normal map with the active weather ambient and sunlight, and applies the cell fog. No depth bias is applied to terrain LOD meshes.
+
 `Vertex::from_mesh` bakes the NIF world transform into positions and transforms normals by the inverse transpose. The Bevy host converts the game's Z-up vertices, normals and camera to Bevy's Y-up frame.
+Distant objects load the retail merged level-4 blocks from `Meshes\Landscape\LOD\<worldspace>\blocks\<worldspace>.Level4.X<x>.Y<y>.NIF` within `lod.block_load_distance` (125000) of the player, switching to the `.high` model past `lod.block_load_distance_low` (50000). The block NIF's `BSSegmentedTriShape` is split into one mesh for each segment; segment `i` covers cell `(x + i / 4, y + i % 4)` and is hidden while that cell is inside the loaded full-detail cell square, where the real cell statics stand. The building atlas is the shape's diffuse texture, and shader flag 2 bit `0x4` forces an alpha test with `Greater` 128 when the NIF carries no alpha property. Prepared blocks, their cell meshes, atlas textures and shared materials stream in and out under a small frame budget like the terrain LOD chunks.
 
 ## World scene
 
@@ -53,6 +62,8 @@ The collider window adds enabled persistent references by position exactly like 
 `reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference.
 
 A `SCOL` reference expands into its `STAT` parts; each part placement is composed with the reference transform before the NIF scene is placed. This is how a `REFR` turns a model in the mesh archive into a world-space mesh.
+
+Placed models use the retail `BSFadeNode` draw distances from `lod`. Each model's fade range starts at its model-local bound radius times `lod.bound_radius_multiplier` (10), capped at half the loaded cell window minus the radius and 2048. The near distance is `lod.fade_out_percent` (0.6) of that range, raised to `lod.minimum_near_distance` (500) with a far distance of at least twice it, and both scale by `lod.fade_distance_multiplier` (1). The camera distance is divided by the category multiplier (`lod.object_fade_multiplier` 15 for static objects, doors and collections; item and actor fields carry their retail VeryHigh values for those categories). A model's target alpha falls linearly from one at near to zero at far; nodes under 600 units radius snap visible above the fade-in threshold (0.7) and hidden below the fade-out threshold (0.3), while larger nodes step their material alpha over `lod.fade_in_seconds` (1.2) and `lod.fade_out_seconds` (2) at most 0.1 per frame and blend while below full alpha. The tree-load and grass-fade fields and the item and actor fade multipliers keep their retail profile values for those future categories.
 
 ## Camera
 
@@ -167,7 +178,7 @@ The asset source searches the base model and texture archives first and then the
 
 ## First frame
 
-One exterior cell with static architecture, props and a weather-derived sky that follows the session clock. Actors, LOD, depth of field, decals and UI are absent. The cell comes from the first walking skeleton (#18).
+One exterior cell with static architecture, props, terrain LOD and distant object blocks beyond the full-detail window, and a weather-derived sky that follows the session clock. Actors, depth of field, decals and UI are absent. The cell comes from the first walking skeleton (#18).
 
 ## Retail scene test
 
