@@ -1,4 +1,4 @@
-//! Synchronizes schema-linked debug settings with the live session.
+//! Synchronizes schema-linked session settings with the live session.
 
 use bevy::prelude::*;
 use openfnv_core::{GameTime, GameUnitsPerSecond, Seconds};
@@ -6,7 +6,7 @@ use openfnv_render::RenderSettings;
 
 use crate::SessionHost;
 
-/// Applies debug setting edits to the session before the frame step.
+/// Applies runtime setting edits to the session before the frame step.
 pub(crate) fn apply(settings: Option<Res<RenderSettings>>, host: Option<ResMut<SessionHost>>) {
     let (Some(settings), Some(mut host)) = (settings, host) else {
         return;

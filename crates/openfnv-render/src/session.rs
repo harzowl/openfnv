@@ -1,7 +1,5 @@
 //! The session resource shared with the host.
 
-use std::path::PathBuf;
-
 use bevy::prelude::Resource;
 use openfnv_game::{Input, Pose, Session};
 
@@ -13,19 +11,15 @@ pub struct SessionHost {
 
     /// Input for the next frame.
     pub input: Input,
-
-    /// Debug save path, when configured.
-    pub save_path: Option<PathBuf>,
 }
 
 impl SessionHost {
-    /// Starts with empty input and no debug save path.
+    /// Starts with empty input and no pending save path.
     #[must_use]
     pub fn new(session: Session) -> Self {
         Self {
             session: Some(session),
             input: Input::default(),
-            save_path: None,
         }
     }
 

@@ -98,8 +98,6 @@ openfnv --trace-out /tmp/OpenFNV-trace.json
 
 Temporary debug session controls.
 
-In-game page: `Debug`.
-
 ### `debug.move_speed`
 
 - TOML: `debug.move_speed`

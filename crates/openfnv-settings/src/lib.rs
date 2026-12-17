@@ -43,7 +43,7 @@ pub struct Settings {
     pub diagnostics: Diagnostics,
 
     /// Temporary debug session controls.
-    #[config(section, in_game = "Debug")]
+    #[config(section)]
     pub debug: Debug,
 
     /// Gameplay timing and simulation settings.

@@ -3912,6 +3912,7 @@ dependencies = [
  "openfnv-loader",
  "openfnv-physics",
  "openfnv-render",
+ "openfnv-save",
  "openfnv-settings",
  "openfnv-test-support",
  "openfnv-world",

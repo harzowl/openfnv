@@ -152,11 +152,12 @@ pub(crate) fn open(
         source,
     })?;
 
-    let assets = AssetSource::open_with_plugins(&data_dir, plugin_names)
+    let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
         .map_err(|source| StartupError::Assets { source })?;
     let half_extents = player_bound(&assets);
-    let session = Session::new_with_bound(world, cell, cell_radius, half_extents)
+    let mut session = Session::new_with_bound(world, cell, cell_radius, half_extents)
         .map_err(|source| StartupError::Session { source })?;
+    session.set_plugins(plugin_names);
 
     Ok((session, assets))
 }

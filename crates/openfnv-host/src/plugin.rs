@@ -1,30 +1,30 @@
 //! The Bevy plugin that forwards input and frames to the session.
 
+use bevy::input::ButtonInput;
+use bevy::input::keyboard::{KeyCode, KeyboardInput};
+use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
+use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use openfnv_core::Seconds;
+
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::collision_service::CollisionService;
-use crate::debug;
-use crate::debug::panel;
-use crate::debug::settings;
+use crate::console::{self, ConsoleState};
 use crate::input::{look_rotation, map_input};
-use crate::screenshot::screenshot_on_f12;
-use crate::ui::crosshair;
-use crate::ui::toast;
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
-use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseButton};
-use bevy::log::warn;
-use bevy::prelude::*;
-use openfnv_core::Seconds;
+use crate::menu::{self, StartMenu};
+use crate::session_settings;
+use crate::ui::reticle;
 
 /// Runs the session in Bevy's `Update` schedule and starts the collision worker.
 pub struct OpenFnvSessionPlugin;
 
 impl Plugin for OpenFnvSessionPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SessionHost>()
-            .init_resource::<debug::DebugUi>()
-            .init_resource::<toast::Toasts>()
+        app.add_message::<KeyboardInput>()
+            .init_resource::<SessionHost>()
+            .init_resource::<StartMenu>()
+            .init_resource::<ConsoleState>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<ButtonInput<MouseButton>>()
             .init_resource::<AccumulatedMouseMotion>()
@@ -32,10 +32,9 @@ impl Plugin for OpenFnvSessionPlugin {
             .add_systems(
                 Startup,
                 (
-                    debug::setup,
-                    panel::setup,
-                    crosshair::setup,
-                    toast::setup,
+                    menu::layout::setup,
+                    console::setup,
+                    reticle::setup,
                     start_collision_worker,
                 ),
             )
@@ -43,28 +42,22 @@ impl Plugin for OpenFnvSessionPlugin {
                 Update,
                 (
                     (
-                        debug::toggle,
-                        read_input,
-                        debug_save,
-                        screenshot_on_f12,
-                        panel::interact_tabs,
-                        panel::interact_in_game,
-                        panel::interact_weather_cycle,
-                        panel::scroll,
-                        settings::apply,
+                        menu::interact::interact,
+                        console::interact,
+                        menu::settings::interact,
+                        session_settings::apply,
                         step_session,
-                        settings::store_clock,
+                        session_settings::store_clock,
                         refresh_collision,
                         apply_collision,
                     )
                         .chain(),
                     (
-                        debug::update,
-                        crosshair::update,
-                        panel::update_visibility,
-                        panel::update_tabs,
-                        panel::update_in_game,
-                        toast::update,
+                        menu::update::update,
+                        menu::settings::update,
+                        console::update,
+                        reticle::update,
+                        update_cursor,
                     )
                         .chain(),
                 )
@@ -73,44 +66,24 @@ impl Plugin for OpenFnvSessionPlugin {
     }
 }
 
-/// Reads the keyboard and accumulated mouse motion into the session input.
-fn read_input(
+/// Samples input and advances the session by the frame delta.
+fn step_session(
+    time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     motion: Res<AccumulatedMouseMotion>,
-    debug_ui: Option<Res<debug::DebugUi>>,
+    menu: Option<Res<StartMenu>>,
+    console: Option<Res<ConsoleState>>,
     mut host: ResMut<SessionHost>,
 ) {
-    host.input = map_input(&keys);
+    if menu::is_modal_open(menu.as_deref(), console.as_deref()) {
+        host.input = openfnv_game::Input::default();
 
-    if !debug_ui.is_some_and(|ui| ui.panel_visible) {
-        host.input.look = look_rotation(motion.delta);
-    }
-}
-
-/// Handles the debug save and load keys.
-// TODO(#134): remove the debug keys with the retail save path.
-fn debug_save(keys: Res<ButtonInput<KeyCode>>, mut host: ResMut<SessionHost>) {
-    let Some(path) = host.save_path.clone() else {
         return;
-    };
-
-    if keys.just_pressed(KeyCode::F5)
-        && let Some(session) = host.session.as_ref()
-        && let Err(error) = session.save(&path)
-    {
-        warn!("debug save failed: {error}");
     }
 
-    if keys.just_pressed(KeyCode::F9)
-        && let Some(session) = host.session.as_mut()
-        && let Err(error) = session.load(&path)
-    {
-        warn!("debug load failed: {error}");
-    }
-}
+    host.input = map_input(&keys);
+    host.input.look = look_rotation(motion.delta);
 
-/// Advances the session by the frame delta, then clears the frame's jump flag.
-fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
     let SessionHost { session, input, .. } = &mut *host;
     let Some(session) = session.as_mut() else {
         return;
@@ -125,6 +98,28 @@ fn step_session(time: Res<Time>, mut host: ResMut<SessionHost>) {
 
     session.step(frame, Seconds::new(delta));
     input.jump = false;
+}
+
+/// Locks the cursor during gameplay and releases it while a menu or console is open.
+fn update_cursor(
+    menu: Option<Res<StartMenu>>,
+    console: Option<Res<ConsoleState>>,
+    mut cursors: Query<&mut CursorOptions, With<PrimaryWindow>>,
+) {
+    let modal = menu::is_modal_open(menu.as_deref(), console.as_deref());
+    let visible = modal;
+    let grab_mode = if modal {
+        CursorGrabMode::None
+    } else {
+        CursorGrabMode::Locked
+    };
+
+    for mut cursor in &mut cursors {
+        if cursor.visible != visible || cursor.grab_mode != grab_mode {
+            cursor.visible = visible;
+            cursor.grab_mode = grab_mode;
+        }
+    }
 }
 
 /// Starts the background static-world worker.

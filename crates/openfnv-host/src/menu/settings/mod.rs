@@ -1,17 +1,14 @@
-//! Dynamic controls for config sections linked to in-game settings pages.
-// TODO(#266): replace with the retail settings screens when they land.
+//! Dynamic controls for config sections linked to settings pages.
+
+pub(crate) mod slider;
+pub(crate) mod toggle;
 
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::debug::panel::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, control_color};
-use crate::debug::{DebugTab, DebugUi};
 use crate::in_game::{InGameControl, InGameControlKind, InGamePage, InGameSetting};
+use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, Page, StartMenu, control_color};
 use openfnv_render::RenderSettings;
-pub(crate) mod cycle;
-pub(crate) mod slider;
-
-pub(crate) use cycle::interact_weather_cycle;
 
 /// Filter that keeps toggle-track styling disjoint from knobs, options and fills.
 type ToggleTrackFilter = (
@@ -67,25 +64,11 @@ pub(crate) struct InGameToggleKnob {
     pub(crate) conflicts: &'static [&'static str],
 }
 
-/// Spawns one page worth of linked settings controls.
-pub(crate) fn spawn_page(parent: &mut ChildSpawnerCommands<'_>, index: usize, page: &InGamePage) {
-    parent
-        .spawn((
-            super::layout::page_node(false),
-            Visibility::Hidden,
-            super::TabPage {
-                tab: DebugTab::InGame { index },
-            },
-        ))
-        .with_children(|page_node| {
-            for control in &page.controls {
-                spawn_control(page_node, control);
-            }
-
-            if page.title == "Debug" {
-                cycle::spawn_weather_cycle(page_node);
-            }
-        });
+/// Spawns all linked settings controls into one page root.
+pub(crate) fn spawn_page(parent: &mut ChildSpawnerCommands<'_>, page: &InGamePage) {
+    for control in &page.controls {
+        spawn_control(parent, control);
+    }
 }
 
 /// Spawns one control according to its UI element kind.
@@ -106,7 +89,7 @@ fn spawn_control(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl)
 
 /// Spawns a row with the label on the left and a sliding switch on the right.
 fn spawn_toggle(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl) {
-    super::toggle::spawn_row(
+    toggle::spawn_row(
         parent,
         &control.label,
         InGameControlLabel {
@@ -178,7 +161,7 @@ fn spawn_options(
 
 /// Applies clicks and drags on linked in-game settings controls.
 pub(crate) fn interact(
-    ui: Res<DebugUi>,
+    menu: Res<StartMenu>,
     mouse: Res<ButtonInput<MouseButton>>,
     buttons: Query<(&RelativeCursorPosition, &InGameButton)>,
     resets: Query<(&RelativeCursorPosition, &slider::InGameResetButton)>,
@@ -187,7 +170,7 @@ pub(crate) fn interact(
     mut dragging: Local<Option<InGameSetting>>,
 ) {
     let left = MouseButton::Left;
-    let active = ui.panel_visible && matches!(ui.active_tab, DebugTab::InGame { .. });
+    let active = menu.is_open() && matches!(menu.page(), Page::Section { .. });
 
     if !active || !mouse.pressed(left) {
         *dragging = None;
@@ -239,14 +222,14 @@ pub(crate) fn update(
     for (track, mut node, mut background) in &mut tracks {
         let on = track.setting.is_selected(&settings, None);
         let disabled = track.setting.is_disabled(&settings, track.conflicts);
-        super::toggle::set_track(&mut node, on);
-        super::toggle::set_track_background(&mut background, disabled);
+        toggle::set_track(&mut node, on);
+        toggle::set_track_background(&mut background, disabled);
     }
 
     for (knob, mut background) in &mut knobs {
         let on = knob.setting.is_selected(&settings, None);
         let disabled = knob.setting.is_disabled(&settings, knob.conflicts);
-        super::toggle::set_knob(&mut background, on, disabled);
+        toggle::set_knob(&mut background, on, disabled);
     }
 
     slider::update(&settings, &mut slider_texts, &mut slider_fills);

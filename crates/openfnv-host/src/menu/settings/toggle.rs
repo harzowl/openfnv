@@ -1,10 +1,9 @@
 //! Shared label-left, switch-right layout for boolean toggles.
-// TODO(#266): remove with the retail settings screens.
 
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use super::{ACTIVE_BACKGROUND, control_color};
+use crate::menu::{ACTIVE_BACKGROUND, control_color};
 
 /// Width of a toggle switch track in logical pixels.
 const TRACK_WIDTH: f32 = 46.0;
@@ -111,6 +110,3 @@ pub(crate) fn set_knob(knob: &mut BackgroundColor, on: bool, disabled: bool) {
         knob.0 = color;
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -6,11 +6,13 @@
 //! step, so a headless test and the app run the same order.
 
 mod collision_service;
-mod debug;
+mod console;
 mod in_game;
 mod input;
+mod menu;
 mod plugin;
-mod screenshot;
+mod session_settings;
+mod storage;
 mod ui;
 
 #[cfg(test)]
@@ -22,5 +24,4 @@ pub use in_game::{
 pub use input::{look_rotation, map_input};
 pub use openfnv_render::{GameAssets, OpenFnvRenderPlugin, SessionHost};
 pub use plugin::OpenFnvSessionPlugin;
-pub use screenshot::DataDirectory;
-pub use ui::toast::Toasts;
+pub use storage::DataDirectory;

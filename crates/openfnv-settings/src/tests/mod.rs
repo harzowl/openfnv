@@ -173,6 +173,7 @@ fn graphics_links_to_the_in_game_page() {
     assert!(debug.fields.iter().any(|field| {
         field.key == "game_hour" && field.format == Some(openfnv_config::UiFormat::Clock)
     }));
+    assert!(debug.in_game.is_none());
 
     let display = Settings::SECTIONS
         .iter()
@@ -304,20 +305,14 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
 }
 
 #[test]
-fn linked_debug_settings_reset_and_enable_rules() {
+fn linked_in_game_settings_reset_and_enable_rules() {
     let mut settings = Settings::default();
-    assert_eq!(
-        settings.in_game_value("debug", "move_speed"),
-        Some(InGameValue::Number { value: 308.0 })
-    );
-    assert!(settings.set_in_game_value(
-        "debug",
-        "move_speed",
-        InGameValue::Number { value: 500.0 }
-    ));
-    assert!((settings.debug.move_speed - 500.0).abs() < f32::EPSILON);
-    assert!(settings.reset_in_game_value("debug", "move_speed"));
-    assert!((settings.debug.move_speed - 308.0).abs() < f32::EPSILON);
+    let enable = InGameValue::Bool { value: true };
+    assert!(settings.set_in_game_value("graphics", "bloom", enable));
+    assert!(settings.graphics.bloom);
+    assert!(!settings.graphics.auto_exposure);
+    assert!(settings.reset_in_game_value("graphics", "bloom"));
+    assert!(!settings.graphics.bloom);
 
     assert!(settings.set_in_game_value(
         "graphics",
@@ -327,6 +322,8 @@ fn linked_debug_settings_reset_and_enable_rules() {
         }
     ));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa2);
+    assert!(settings.reset_in_game_value("graphics", "antialiasing"));
+    assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
 }
 
 #[test]
