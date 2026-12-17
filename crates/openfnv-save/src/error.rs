@@ -5,7 +5,7 @@ use std::path::PathBuf;
 /// An OpenFNV save could not be read, built or written.
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
-    /// The input ended before the magic.
+    /// The input ended before the magic and version header.
     #[error("save data has {size} bytes, too short for a header")]
     TooShort {
         /// Length of the input, in bytes.
@@ -23,14 +23,18 @@ pub enum SaveError {
         version: u32,
     },
 
-    /// A field or section is truncated, invalid or followed by trailing bytes.
-    #[error("save data at byte {offset} is malformed: {reason}")]
-    Malformed {
-        /// Byte offset where parsing failed.
-        offset: usize,
+    /// The save exceeds the bounded input limit.
+    #[error("save data has {size} bytes, exceeding the limit")]
+    TooLarge {
+        /// Length of the input, in bytes.
+        size: usize,
+    },
 
-        /// Static description of the failed invariant.
-        reason: &'static str,
+    /// The header, payload or restored state failed validation.
+    #[error("save data is malformed: {reason}")]
+    Malformed {
+        /// Description of the failed invariant.
+        reason: String,
     },
 
     /// The file could not be read or written.
@@ -46,9 +50,11 @@ pub enum SaveError {
 }
 
 impl SaveError {
-    /// Builds a malformed-data error at one byte offset.
-    pub(crate) fn malformed(offset: usize, reason: &'static str) -> Self {
-        Self::Malformed { offset, reason }
+    /// Builds a malformed-data error from a static description.
+    pub(crate) fn malformed(reason: impl Into<String>) -> Self {
+        Self::Malformed {
+            reason: reason.into(),
+        }
     }
 }
 

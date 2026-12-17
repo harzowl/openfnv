@@ -51,7 +51,7 @@ fn load_saved_place(
 #[test]
 fn session_saves_and_restores_the_pose() {
     let (mut session, directory) = session_with_directory();
-    let path = directory.path().join("save.ofs");
+    let path = directory.path().join("save.ofsave");
 
     settle(&mut session);
 
@@ -75,7 +75,7 @@ fn session_saves_and_restores_the_pose() {
 #[test]
 fn a_save_for_a_missing_cell_is_rejected() {
     let (mut session, directory) = session_with_directory();
-    let path = directory.path().join("other.ofs");
+    let path = directory.path().join("other.ofsave");
     let document = save_document(
         openfnv_save::Place::Interior {
             cell: FormId::from_raw(0x901),
@@ -98,7 +98,7 @@ fn a_save_switches_to_its_exterior_cell() {
     load_saved_place(
         &mut session,
         &directory,
-        "exterior.ofs",
+        "exterior.ofsave",
         openfnv_save::Place::Exterior {
             worldspace: FormId::from_raw(0x800),
             grid: CellGrid { x: -17, y: 0 },
@@ -117,7 +117,7 @@ fn follows_the_cell_under_the_player() {
     load_saved_place(
         &mut session,
         &directory,
-        "state.ofs",
+        "state.ofsave",
         openfnv_save::Place::Interior { cell: start },
     );
     session.step(crate::Input::default(), openfnv_core::Seconds::new(0.0));

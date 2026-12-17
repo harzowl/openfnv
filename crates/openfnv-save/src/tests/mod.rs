@@ -6,9 +6,9 @@ use openfnv_core::{FormId, Position, Radians};
 use openfnv_data::{CellGrid, Rotation, Transform};
 
 use crate::{
-    EXTENSION, Header, Place, SaveDocument, SaveError, SaveState, VERSION, file_name,
-    format_play_time, list_saves, parse_play_time, read_metadata, read_save, saves_directory,
-    scrubbed_name, write_document,
+    ChangedGlobal, EXTENSION, Header, Place, SaveDocument, SaveError, SaveState, VERSION,
+    file_name, format_play_time, list_saves, parse_play_time, read_metadata, read_save,
+    saves_directory, scrubbed_name, write_document,
 };
 
 /// Test transform shared by the document fixtures.
@@ -30,8 +30,14 @@ fn exterior_document() -> SaveDocument {
         },
         transform: sample_transform(),
         globals: vec![
-            (FormId::from_raw(0x38), 10.5),
-            (FormId::from_raw(0x39), 1.0),
+            ChangedGlobal {
+                form: FormId::from_raw(0x38),
+                value: 10.5,
+            },
+            ChangedGlobal {
+                form: FormId::from_raw(0x39),
+                value: 1.0,
+            },
         ],
     };
 
@@ -50,7 +56,7 @@ fn write_temp(path: &PathBuf, document: &SaveDocument) {
 #[test]
 fn round_trips_the_header_state_and_plugins() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let path = directory.path().join("save.ofs");
+    let path = directory.path().join("save.ofsave");
     let document = exterior_document();
 
     write_temp(&path, &document);
@@ -64,15 +70,15 @@ fn round_trips_the_header_state_and_plugins() {
 
     let bytes = std::fs::read(&path).expect("file bytes");
 
-    assert!(bytes.starts_with(b"OFNVSV"));
-    assert_eq!(&bytes[6..10], &VERSION.to_le_bytes());
+    assert!(bytes.starts_with(b"OPENFNV\0"));
+    assert_eq!(&bytes[8..12], &VERSION.to_le_bytes());
     assert_eq!(SaveDocument::from_bytes(&bytes).expect("parse"), document);
 }
 
 #[test]
 fn round_trips_an_interior_place() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let path = directory.path().join("interior.ofs");
+    let path = directory.path().join("interior.ofsave");
     let mut document = exterior_document();
 
     document.state.place = Place::Interior {
@@ -104,9 +110,9 @@ fn generated_names_are_scrubbed_and_keep_the_extension() {
 
     assert_eq!(
         file_name(&header),
-        "Save 4   Courier  Goodsprings  00 01 05.ofs"
+        "Save 4   Courier  Goodsprings  00 01 05.ofsave"
     );
-    assert_eq!(EXTENSION, "ofs");
+    assert_eq!(EXTENSION, "ofsave");
 }
 
 #[test]
@@ -116,9 +122,9 @@ fn lists_saves_newest_first_and_marks_corrupt_files() {
 
     std::fs::create_dir_all(&saves).expect("saves dir");
 
-    let first = saves.join("one.ofs");
-    let second = saves.join("two.ofs");
-    let corrupt = saves.join("three.ofs");
+    let first = saves.join("one.ofsave");
+    let second = saves.join("two.ofsave");
+    let corrupt = saves.join("three.ofsave");
 
     write_temp(&first, &exterior_document());
 
@@ -145,7 +151,7 @@ fn lists_saves_newest_first_and_marks_corrupt_files() {
 #[test]
 fn reports_a_missing_file_and_empty_save_directory() {
     assert!(matches!(
-        read_save("/nonexistent/openfnv.ofs"),
+        read_save("/nonexistent/openfnv.ofsave"),
         Err(SaveError::Io { .. })
     ));
 
@@ -174,7 +180,7 @@ fn rejects_bad_magic_version_and_header() {
 
     let mut bad_version = exterior_document().to_bytes().expect("bytes");
 
-    bad_version[6..10].copy_from_slice(&9u32.to_le_bytes());
+    bad_version[8..12].copy_from_slice(&9u32.to_le_bytes());
     assert!(matches!(
         SaveDocument::from_bytes(&bad_version),
         Err(SaveError::UnsupportedVersion { version: 9 })
@@ -190,17 +196,17 @@ fn rejects_bad_magic_version_and_header() {
 }
 
 #[test]
-fn rejects_truncated_trailing_and_invalid_place_data() {
+fn rejects_truncated_trailing_and_invalid_state_data() {
     let bytes = exterior_document().to_bytes().expect("bytes");
 
-    for cut in [0, 5, 9, bytes.len() / 2, bytes.len() - 1] {
+    for cut in [0, 5, 11, bytes.len() / 2, bytes.len() - 1] {
         assert!(
             SaveDocument::from_bytes(&bytes[..cut]).is_err(),
             "cut at {cut}"
         );
     }
 
-    let mut trailing = bytes.clone();
+    let mut trailing = bytes;
 
     trailing.push(0);
     assert!(matches!(
@@ -208,11 +214,40 @@ fn rejects_truncated_trailing_and_invalid_place_data() {
         Err(SaveError::Malformed { .. })
     ));
 
-    let mut bad_place = bytes;
+    let mut document = exterior_document();
 
-    bad_place[52] = 2;
+    document.state.transform.position.x = f32::NAN;
     assert!(matches!(
-        SaveDocument::from_bytes(&bad_place),
+        document.to_bytes(),
         Err(SaveError::Malformed { .. })
     ));
+
+    let mut document = exterior_document();
+
+    document.header.play_time = "bad".to_string();
+    assert!(matches!(
+        document.to_bytes(),
+        Err(SaveError::Malformed { .. })
+    ));
+}
+
+#[test]
+fn additive_fields_load_with_defaults() {
+    #[derive(serde::Serialize)]
+    struct OldPayload {
+        value: u32,
+    }
+
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct NewPayload {
+        value: u32,
+
+        #[serde(default)]
+        added: u32,
+    }
+
+    let old = rmp_serde::to_vec_named(&OldPayload { value: 7 }).expect("encode old");
+    let new: NewPayload = rmp_serde::from_slice(&old).expect("decode new");
+
+    assert_eq!(new, NewPayload { value: 7, added: 0 });
 }
