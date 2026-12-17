@@ -31,6 +31,25 @@ changing the exterior radius does not rebuild or duplicate the rest of the
 window. The old visible chunks stay on screen until every entering chunk has
 spawned; then leaving chunks are hidden and released under the retire budget.
 
+Each placed model mesh carries its model-local bound radius and placement origin.
+The per-frame fade system applies the `BSFadeNode` distances from `lod`: small
+bounds snap with hysteresis and larger bounds fade material alpha over the
+configured fade times, toggling entity visibility at zero alpha. Terrain meshes
+do not carry a model fade; they follow the loaded cell window and terrain LOD
+stream.
+
+## Terrain LOD stream
+
+The terrain LOD worker selects the retail quadtree for the active exterior worldspace from its `.DLODSettings` file and the player position, then prepares only the selected retail LOD NIFs, morph heights and diffuse, normal and noise textures. Selected nodes are keyed by worldspace, level and cell coordinates in a second bounded cache of up to 512 prepared chunks.
+
+The main thread keeps the current LOD window visible until every entering node of the next window has spawned under the frame budget, then switches the visible set together. Quarters replacing a previously visible parent start a one-second fade from their corner of the parent's diffuse and normal maps to their own textures; parent texture images stay resident until that fade finishes. Already loaded coarsest-level chunks remain hidden while split. Unchanged nodes keep their entities and assets, and leaving nodes hide and retire incrementally. Interiors and worldspaces without a `.DLODSettings` file request an empty view so the previous LOD chunks retire.
+
+`Fallout - Misc.bsa` joins the base archives searched by absolute archive paths, while model and texture lookups keep their existing archive order.
+
+## Distant object block stream
+
+The same terrain LOD worker selects the distant-object blocks around the player: every level-4 node of the worldspace quadtree within `lod.block_load_distance`, using its ordinary model inside `lod.block_load_distance_low` and its `.high` model beyond it. Prepared blocks are cached by worldspace, node and model level in a bounded cache and streamed independently of terrain leaves. Each `BSSegmentedTriShape` segment becomes its own mesh entity; the main thread updates their visibility as the player's loaded cell square moves, hiding segments over loaded full-detail cells, and retires leaving blocks and their assets under a small frame budget. Missing blocks and blocks without a high model are cached as empty and skipped.
+
 ## Scene budgets
 
 The main thread applies at most eight meshes per frame and releases four assets
@@ -80,8 +99,8 @@ count and the latest error through `status()`.
   count, plus the number of chunks in the window.
 - Hot per-frame work is a trace span, never an info or debug log.
 - Bounded cache limits are `MAX_CACHED_MODELS = 256`, `MAX_CACHED_CHUNKS =
-512`, `MAX_CACHED_COLLIDER_CHUNKS = 512`, `MAX_CACHE_ENTRIES = 512` and
-  `MAX_CACHE_BYTES = 64 MiB`.
+512` (the limit used by prepared scene, terrain LOD and distant-object block caches), `MAX_CACHED_COLLIDER_CHUNKS = 512`,
+  `MAX_CACHE_ENTRIES = 512` and `MAX_CACHE_BYTES = 64 MiB`.
 
 ## Cache and residency metrics
 
