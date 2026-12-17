@@ -95,3 +95,86 @@ fn menu_saves_a_new_numbered_save_and_loads_it() {
     );
     assert!(!app.world().resource::<StartMenu>().is_open());
 }
+
+#[test]
+fn background_save_scan_populates_and_paginates_the_load_list() {
+    let (mut app, _directory, data) = save_app();
+    let saves = data.saves_directory();
+
+    write_save_fixtures(&app, &saves, 20);
+    app.update();
+    press_key(&mut app, KeyCode::Escape);
+    wait_for_save_count(&mut app, 20);
+    press_keys(
+        &mut app,
+        &[KeyCode::ArrowDown, KeyCode::ArrowDown, KeyCode::Enter],
+    );
+    assert_eq!(menu_page(&app), Page::Load);
+
+    let actions = app.world().resource::<StartMenu>().actions(0);
+    assert_eq!(load_action_count(&actions), crate::menu::SAVE_ROWS_PER_PAGE);
+    assert!(actions.contains(&crate::menu::Action::NextPage));
+    assert!(actions.contains(&crate::menu::Action::Back));
+    assert_load_rows_bounded(&mut app);
+    press_keys(
+        &mut app,
+        &[KeyCode::ArrowUp, KeyCode::ArrowUp, KeyCode::Enter],
+    );
+
+    let next_actions = app.world().resource::<StartMenu>().actions(0);
+    assert!(next_actions.contains(&crate::menu::Action::PreviousPage));
+    assert!(load_action_count(&next_actions) <= crate::menu::SAVE_ROWS_PER_PAGE);
+}
+
+/// Writes numbered fixture saves through the running session.
+fn write_save_fixtures(app: &App, saves: &std::path::Path, count: u32) {
+    std::fs::create_dir_all(saves).expect("saves dir");
+
+    let session = app
+        .world()
+        .resource::<SessionHost>()
+        .session
+        .as_ref()
+        .expect("session");
+
+    for index in 1..=count {
+        session
+            .save_numbered(saves.join(format!("slot-{index}.ofsave")), index)
+            .expect("save fixture");
+    }
+}
+
+/// Advances frames until the background scanner supplies the expected entries.
+fn wait_for_save_count(app: &mut App, expected: usize) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+
+    while app.world().resource::<StartMenu>().entries.len() < expected {
+        assert!(std::time::Instant::now() < deadline, "save scan timed out");
+        advance(app, 1.0 / 60.0);
+    }
+}
+
+/// Counts load actions in one rendered menu action list.
+fn load_action_count(actions: &[crate::menu::Action]) -> usize {
+    actions
+        .iter()
+        .filter(|action| matches!(action, crate::menu::Action::LoadSave { .. }))
+        .count()
+}
+
+/// Asserts the load-page entity tree contains only bounded row children.
+fn assert_load_rows_bounded(app: &mut App) {
+    let root = app
+        .world_mut()
+        .query::<(Entity, &crate::menu::layout::SaveListRoot)>()
+        .iter(app.world())
+        .find(|(_, root)| root.kind == crate::menu::layout::SaveListKind::Load)
+        .map(|(entity, _)| entity)
+        .expect("load list root");
+    let rows = app
+        .world()
+        .get::<Children>(root)
+        .map_or(0, |children| children.len());
+
+    assert!(rows <= crate::menu::SAVE_ROWS_PER_PAGE + 2, "{rows} rows");
+}

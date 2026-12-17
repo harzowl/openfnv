@@ -21,6 +21,12 @@ The visual chain then updates the StartMenu, generated settings controls, consol
 
 `SessionHost` holds the optional session and the current frame input. `SessionHost::new` wraps a loaded session; `pose` returns the current cell and pose for the camera. A host without a session is inert, which keeps menu and load screens out of the session code. `DataDirectory` holds the configured OpenFNV data directory; `saves_directory` returns its `saves` child for the save menu and console.
 
+## UI state and rendering
+
+Host menus and overlays keep data-driven state in `openfnv-ui`: `PagedList` bounds save/load pages to eight rows with previous/next actions, and `CachedText` tracks revisions for text widgets. The menu rebuilds save-list entities only when `list_revision` changes and computes row actions only while the menu is open. Save and load pages spawn only the visible page of entries. The console stores output and input revisions and rewrites its text nodes only when their content changes; visibility also updates only when the modal state changes.
+
+`SaveCatalog` owns a named background scanner and caches directory scan results. Menu refresh requests a scan and immediately uses the cached entries; completed scans replace the menu entries only when the directory matches and the list changed. The save action inserts the new entry into the cache synchronously before the rescan, so the list is correct on the next frame.
+
 ## Controls
 
 WASD moves, the mouse looks, Space jumps, E uses the reference under the reticle, and Shift is a temporary debug sprint that also boosts flight while flying. Escape opens or backs out of the pause menu, and `~` toggles the developer console. The console and menu own input while open: both clear gameplay input, pause the session and release the cursor with `CursorGrabMode::None`. Gameplay hides and locks the cursor again.

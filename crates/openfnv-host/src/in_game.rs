@@ -65,12 +65,13 @@ impl InGameSettings {
             return &mut self.pages[index];
         }
 
+        let index = self.pages.len();
         self.pages.push(InGamePage {
             title: title.to_string(),
             controls: Vec::new(),
         });
 
-        self.pages.last_mut().expect("page was just pushed")
+        &mut self.pages[index]
     }
 }
 

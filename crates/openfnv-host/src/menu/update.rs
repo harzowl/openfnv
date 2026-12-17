@@ -49,9 +49,8 @@ pub(crate) fn update(
     let pages = in_game
         .as_ref()
         .map_or(0, |settings| settings.pages().len());
-    let actions = menu.actions(pages);
     let selected = if menu.is_open() {
-        actions.get(menu.selected()).copied()
+        menu.actions(pages).get(menu.selected()).copied()
     } else {
         None
     };
@@ -102,13 +101,18 @@ fn spawn_save_rows(parent: &mut ChildSpawnerCommands<'_>, kind: SaveListKind, me
     }
 }
 
-/// Builds the new-save row followed by every save entry.
+/// Builds the new-save row followed by the current page of save entries.
 fn spawn_save_page_rows(parent: &mut ChildSpawnerCommands<'_>, menu: &StartMenu) {
     let count = menu.user_save_count();
     let label = format!("[NEW SAVE] {count}/{MAX_SAVES} saves used.");
 
     spawn_list_row(parent, &label, Action::NewSave, count < MAX_SAVES);
-    spawn_entry_rows(parent, menu, |index| Action::OverwriteSave { index });
+
+    let page = menu.save_page_state();
+    spawn_entry_rows(parent, menu, page.range(), |index| Action::OverwriteSave {
+        index,
+    });
+    spawn_page_nav(parent, page);
 }
 
 /// Builds the load page rows or the no-saves placeholder.
@@ -119,18 +123,37 @@ fn spawn_load_page_rows(parent: &mut ChildSpawnerCommands<'_>, menu: &StartMenu)
         return;
     }
 
-    spawn_entry_rows(parent, menu, |index| Action::LoadSave { index });
+    let page = menu.load_page_state();
+    spawn_entry_rows(parent, menu, page.range(), |index| Action::LoadSave {
+        index,
+    });
+    spawn_page_nav(parent, page);
 }
 
-/// Builds one row per save entry with the supplied action constructor.
+/// Builds one row per save entry in the visible page range.
 fn spawn_entry_rows(
     parent: &mut ChildSpawnerCommands<'_>,
     menu: &StartMenu,
+    range: std::ops::Range<usize>,
     action: impl Fn(usize) -> Action,
 ) {
-    for (index, entry) in menu.entries.iter().enumerate() {
+    for index in range {
+        let Some(entry) = menu.entries.get(index) else {
+            continue;
+        };
         let label = format!("{}    {}", entry_prefix(entry), entry_place(entry));
 
         spawn_list_row(parent, &label, action(index), entry.header.is_some());
+    }
+}
+
+/// Builds previous and next page rows when the list spans multiple pages.
+fn spawn_page_nav(parent: &mut ChildSpawnerCommands<'_>, page: &openfnv_ui::PagedList) {
+    if page.page() > 0 {
+        spawn_list_row(parent, "[PREVIOUS PAGE]", Action::PreviousPage, true);
+    }
+
+    if page.page() + 1 < page.page_count() {
+        spawn_list_row(parent, "[NEXT PAGE]", Action::NextPage, true);
     }
 }
