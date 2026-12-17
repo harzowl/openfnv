@@ -2,6 +2,7 @@
 
 mod mock;
 mod scheduler;
+mod stress;
 
 use mock::MockHost;
 

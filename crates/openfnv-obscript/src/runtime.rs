@@ -126,12 +126,7 @@ impl ScriptRuntime {
         let mut shared = SharedState::default();
 
         for quest in &quests {
-            shared
-                .quest_locals
-                .insert(quest.quest, quest.locals.clone());
-            shared
-                .quest_locals
-                .insert(quest.script, quest.locals.clone());
+            shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
         }
 
         let processor_count = std::thread::available_parallelism()
@@ -235,12 +230,9 @@ impl ScriptRuntime {
 
             let result = vm::run_script(script, &mut quest.locals, &mut host);
 
-            shared
-                .quest_locals
-                .insert(quest.quest, quest.locals.clone());
-            shared
-                .quest_locals
-                .insert(quest.script, quest.locals.clone());
+            if quest.locals.take_dirty() {
+                shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
+            }
 
             match result {
                 Ok(()) => reload_delay(quest, shared),
@@ -287,6 +279,26 @@ impl ScriptRuntime {
     #[cfg(test)]
     pub(crate) fn quest_delay_overrides(&self) -> BTreeMap<FormId, f32> {
         self.shared.quest_delays.clone()
+    }
+
+    /// Returns how many quest-local snapshots have been published for tests.
+    ///
+    /// Initial construction publishes each quest once; unchanged runs add none.
+    #[cfg(test)]
+    pub(crate) fn quest_local_snapshot_updates(&self) -> usize {
+        self.shared.quest_local_snapshot_updates
+    }
+
+    /// Returns how many copy-on-write local maps were copied for tests.
+    ///
+    /// Each changed run copies its quest map once before publishing; unchanged
+    /// runs do not copy their map.
+    #[cfg(test)]
+    pub(crate) fn local_map_copies(&self) -> usize {
+        self.quests
+            .iter()
+            .map(|quest| quest.locals.map_copy_count())
+            .sum()
     }
 
     /// Returns script-enabled activator references with their models.
@@ -409,20 +421,17 @@ fn drain_post_frame(
     shared: &mut SharedState,
     processor_count: u32,
 ) {
-    while let Some(form) = shared.pending_enabled.first().copied() {
-        shared.pending_enabled.remove(0);
+    while let Some(form) = shared.pending_enabled.pop_newest() {
         shared.references.entry(form).or_default().enabled = Some(true);
     }
 
-    while let Some(form) = shared.pending_disabled.first().copied() {
-        shared.pending_disabled.remove(0);
+    while let Some(form) = shared.pending_disabled.pop_newest() {
         shared.references.entry(form).or_default().enabled = Some(false);
     }
 
     // The session has no fade nodes yet, so every faded reference passes the
     // retail "no fade node or not visible" completion check on this frame.
-    while let Some(form) = shared.pending_fade_disabled.first().copied() {
-        shared.pending_fade_disabled.remove(0);
+    while let Some(form) = shared.pending_fade_disabled.pop_newest() {
         shared.references.entry(form).or_default().enabled = Some(false);
     }
 

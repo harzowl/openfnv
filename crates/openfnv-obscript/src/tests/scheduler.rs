@@ -13,7 +13,7 @@ fn add_quest_script(world: &mut openfnv_world::World, script: Script) {
     add_quest_script_with(world, 0x0100_0100, script, 0.1);
 }
 
-fn add_quest_script_with(
+pub(super) fn add_quest_script_with(
     world: &mut openfnv_world::World,
     raw_base: u32,
     script: Script,
@@ -154,7 +154,7 @@ fn quest_scripts_can_read_another_quests_locals() {
     assert_eq!(runtime.global_override(global), Some(3.0));
 }
 
-fn add_reference(
+pub(super) fn add_reference(
     world: &mut openfnv_world::World,
     raw: u32,
     position: Position,
@@ -212,11 +212,11 @@ fn fade_arg(fade: bool) -> Vec<u8> {
     data
 }
 
-fn enable_line(owner: u16, fade: bool) -> Vec<u8> {
+pub(super) fn enable_line(owner: u16, fade: bool) -> Vec<u8> {
     line(Some(owner), 0x1021, &fade_arg(fade))
 }
 
-fn disable_line(owner: u16, fade: bool) -> Vec<u8> {
+pub(super) fn disable_line(owner: u16, fade: bool) -> Vec<u8> {
     line(Some(owner), 0x1022, &fade_arg(fade))
 }
 
@@ -227,7 +227,7 @@ fn move_line(owner: u16, target: u16) -> Vec<u8> {
     line(Some(owner), 0x109e, &data)
 }
 
-fn view() -> ScriptView {
+pub(super) fn view() -> ScriptView {
     ScriptView {
         feet: Position::ZERO,
         rotation: openfnv_data::Rotation::ZERO,
