@@ -1,81 +1,12 @@
 //! OpenFNV-specific boundary rules for public constants and service builders.
 
-use std::path::Path;
-
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
 use crate::api::Violation;
 
-/// Minimum words a public-constant allowlist reason must contain.
-const MIN_REASON_WORDS: usize = 5;
-
-/// Minimum characters a public-constant allowlist reason must contain.
-const MIN_REASON_CHARS: usize = 30;
-
-/// One public constant allowed to stay at module scope with its contract reason.
-struct AllowedPublicConstant {
-    /// Repository-relative source path of the declaration.
-    path: &'static str,
-
-    /// Public constant identifier.
-    name: &'static str,
-
-    /// Why this identifier is an immutable format or domain contract.
-    reason: &'static str,
-}
-
-/// Public format or domain constants allowed to stay at module scope.
-const ALLOWED_PUBLIC_CONSTANTS: &[AllowedPublicConstant] = &[
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "GRID_SIDE",
-        reason: "Fallout ESM LAND format: 33x33 height-field grid shared by parsers, terrain meshes and collision.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "SAMPLE_COUNT",
-        reason: "Fallout ESM LAND format: derived 1089-sample height-field count fixed by the VHGT wire layout.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "QUADRANT_SIDE",
-        reason: "Fallout ESM LAND format: 17x17 texture quadrant grid fixed by the landscape record wire layout.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "QUADRANT_SAMPLE_COUNT",
-        reason: "Fallout ESM LAND format: derived 289-sample quadrant count used to decode VTXT texture weights.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "SAMPLE_SPACING",
-        reason: "Fallout ESM LAND format: 128 game-unit terrain sample spacing fixed by the landscape wire layout.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-data/src/records/landscape/mod.rs",
-        name: "CELL_SIZE",
-        reason: "Fallout ESM worldspace layout: 4096 game-unit cell size shared by grids, coordinates and streaming windows.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-save/src/codec.rs",
-        name: "VERSION",
-        reason: "OpenFNV save wire format: public format version written into every .ofsave header and checked by readers.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-save/src/naming.rs",
-        name: "EXTENSION",
-        reason: "OpenFNV save file format: public filename extension used to discover, name and validate .ofsave files.",
-    },
-    AllowedPublicConstant {
-        path: "crates/openfnv-formats-esm/src/plugin/discovery.rs",
-        name: "BASE_PLUGIN_NAME",
-        reason: "Fallout ESM plugin identity: retail base-game master filename used by discovery, load order and archive mounting.",
-    },
-];
-
-/// Associated constant names that identify typed value identities.
-const ALLOWED_ASSOCIATED_CONSTANTS: &[&str] = &["ZERO", "IDENTITY", "ALL", "SECTIONS", "VALUES"];
+/// Associated constant names that identify immutable type-owned values.
+const TYPED_IDENTITY_CONSTANTS: &[&str] = &["ZERO", "IDENTITY", "ALL", "SECTIONS", "VALUES"];
 
 /// Owner type whose associated constants are ESM wire signatures.
 const SIGNATURE_TYPE: &str = "Signature";
@@ -84,14 +15,13 @@ const SIGNATURE_TYPE: &str = "Signature";
 const BOUNDED_SERVICE_SUFFIXES: &[&str] =
     &["Service", "Worker", "Queue", "Scanner", "Catalog", "Cache"];
 
-/// Checks every item for implementation constants and raw service constructors.
-pub(crate) fn failures(file: &syn::File, path: &Path, test_support: bool) -> Vec<Violation> {
+/// Checks every item for public constants and raw service constructors.
+pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
     if test_support {
         return Vec::new();
     }
 
     let mut visitor = BoundaryVisitor {
-        path: path.to_string_lossy().replace('\\', "/"),
         owner: None,
         violations: Vec::new(),
     };
@@ -101,11 +31,8 @@ pub(crate) fn failures(file: &syn::File, path: &Path, test_support: bool) -> Vec
     visitor.violations
 }
 
-/// Syntax visitor carrying the current file path and impl owner.
+/// Syntax visitor carrying the current impl owner.
 struct BoundaryVisitor {
-    /// Forward-slash source path used for the contract allowlist.
-    path: String,
-
     /// Current impl's owner type name, saved across nested impls.
     owner: Option<String>,
 
@@ -114,42 +41,40 @@ struct BoundaryVisitor {
 }
 
 impl BoundaryVisitor {
-    /// Checks one module-level public constant.
+    /// Rejects one free public constant.
     fn check_public_const(
         &mut self,
         visibility: &syn::Visibility,
         ident: &syn::Ident,
         line: usize,
     ) {
-        if !public(visibility) || public_constant_allowed(&self.path, &ident.to_string()) {
+        if !public(visibility) {
             return;
         }
 
         self.violations.push(Violation {
             line,
             message: format!(
-                "public implementation constant `{ident}`; keep it private or expose behavior, a policy or metrics"
+                "free public constant `{ident}`; keep it private or expose owner behavior"
             ),
         });
     }
 
-    /// Checks one associated public constant.
+    /// Checks one associated public constant against typed identities.
     fn check_associated_const(
         &mut self,
         visibility: &syn::Visibility,
         ident: &syn::Ident,
         line: usize,
     ) {
-        if !public(visibility)
-            || associated_constant_allowed(self.owner.as_deref(), &ident.to_string())
-        {
+        if !public(visibility) || typed_identity(self.owner.as_deref(), &ident.to_string()) {
             return;
         }
 
         self.violations.push(Violation {
             line,
             message: format!(
-                "public implementation constant `{ident}`; keep it private or expose behavior, a policy or metrics"
+                "public implementation constant `{ident}`; keep it private or expose owner behavior"
             ),
         });
     }
@@ -231,43 +156,9 @@ fn has_builder_attribute(attributes: &[syn::Attribute]) -> bool {
     })
 }
 
-/// Returns whether a module-level public constant is an allowed contract.
-fn public_constant_allowed(path: &str, name: &str) -> bool {
-    ALLOWED_PUBLIC_CONSTANTS.iter().any(|entry| {
-        entry.path == path && entry.name == name && reason_is_substantive(entry.reason)
-    })
-}
-
-/// Checks that every allowlist entry states a substantive contract reason.
-pub(crate) fn allowlist_failures() -> Vec<String> {
-    ALLOWED_PUBLIC_CONSTANTS
-        .iter()
-        .filter(|entry| !reason_is_substantive(entry.reason))
-        .map(|entry| {
-            format!(
-                "{}::{}: public constant allowlist entry needs a substantive reason naming its immutable contract and consumers",
-                entry.path, entry.name
-            )
-        })
-        .collect()
-}
-
-/// Returns whether an allowlist reason names a concrete contract rather than a placeholder.
-pub(crate) fn reason_is_substantive(reason: &str) -> bool {
-    let words = reason
-        .split_whitespace()
-        .filter(|word| {
-            word.chars()
-                .any(|character| character.is_ascii_alphabetic())
-        })
-        .count();
-
-    reason.trim().len() >= MIN_REASON_CHARS && words >= MIN_REASON_WORDS
-}
-
-/// Returns whether an associated public constant is an allowed identity.
-fn associated_constant_allowed(owner: Option<&str>, name: &str) -> bool {
-    owner == Some(SIGNATURE_TYPE) || ALLOWED_ASSOCIATED_CONSTANTS.contains(&name)
+/// Returns whether an associated constant is a type-owned immutable identity.
+fn typed_identity(owner: Option<&str>, name: &str) -> bool {
+    owner == Some(SIGNATURE_TYPE) || TYPED_IDENTITY_CONSTANTS.contains(&name)
 }
 
 /// Returns whether visibility exposes an item outside its module.
