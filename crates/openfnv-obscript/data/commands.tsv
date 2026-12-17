@@ -1,0 +1,862 @@
+# scope	opcode	name	alias	description	requires_reference	parameter type_id, optional, label triples
+C	256	Show	TST	Show global scripts and variables.	0	2	0	Float
+C	257	ShowVars	SV	Show variables on object. [player->sv]	1
+C	258	ShowQuestVars	SQV	Show quest variables. [svq QuestID]	0	14	0	Quest
+C	259	ShowQuests	SQ	List quests.	0
+C	260	ToggleCombatStats	TCS		0
+C	261	ToggleSafeZone	TSZ	Display the television 85%% safe zone.	0
+C	262	ToggleAI	TAI		0	6	1	Actor
+C	263	ToggleCollisionGeometry	TCG	Show collision geometry.	0
+C	264	ToggleMaterialGeometry	TMG	Show material geometry.	0
+C	265	ToggleBorders	TB	Show border lines for each cell.	0
+C	266	ToggleSky	TS		0
+C	267	ToggleLeaves	TLV		0
+C	268	ToggleWireframe	TWF	Show the world as wireframe.	0
+C	269	ToggleCollision	TCL		0
+C	270	ToggleDebugText	TDT	Show debug numbers on the screen.	0
+C	271	ToggleMenus	TM	Hide all the menus. Used for taking screen shots.	0
+C	272	TogglePrimitives	TPR		0
+C	273	ShowScenegraph	SSG	Create a window with the full game scene graph or the scene graph of the selected reference.	0
+C	274	ShowScenegraph	SFSG	Create a window with the full game scene graph, open to the node corresponding to the selected reference (if any).	0
+C	275	ToggleMagicStats	TMS		0
+C	276	ShowAnim	SA	Show Animation and Actor status.	1
+C	277	Show1stPerson	S1ST	Show the 1st person Model from the 3rd person camera. If in 3rd person mode it will show both.	0
+C	278	Help		Show this help.	0	0	1	String	1	1	Integer
+C	279	ToggleNavMesh	TNM	Toggle blocked display.	0	1	1	Integer
+C	280	TogglePathLine	TPL	Toggle path display.	0	0	1	String
+C	281	PickRefByID	PRID	Select a reference by id for the console.	0	4	0	ObjectReferenceID
+C	282	SetLightingPasses	SLP	4 (0/1) values. amb|diff|tex|spec ex: 1010	0	0	0	String
+C	283	ToggleLODLand	TLL		0	0	1	String
+C	284	SetLODObjectDistance	SLOD		0	2	0	Float	2	0	Float
+C	285	SetTerminalMenuPos	STMP		0	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	286	MovePipboyKnob	MPK	move pipboy knob	0	1	0	Integer	2	0	Float
+C	287	HighlightBodyPart	HBP	highlight body part	1	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	288	HighlightAdditionalReference	HAR	highlight a reference	1	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	289	DeactivateAllHighlights	DAH	remove all VATS highlights	1	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	290	ToggleGrassUpdate	TGU		0
+C	291	CenterOnCell	COC		0	0	0	String
+C	292	SetGameSetting	SetGS		0	0	0	String	0	0	String
+C	293	SetINISetting	SetINI	"setting:category" value	0	0	0	String	0	0	String
+C	294	GetINISetting	GetINI	"setting:category"	0	0	0	String
+C	295	CenterOnExterior	COE		0	1	0	Integer	1	0	Integer
+C	296	CalcPathToPoint	P2P		1
+C	297	CalcLowPathToPoint	LP2P	ignore locks, allow disabled doors, ignore min use	1	1	0	Integer	1	0	Integer	1	0	Integer
+C	298	SetFog		2 floats, start and end depths	0	1	0	Integer	1	0	Integer
+C	299	SetClipDist		float, new clip distance	0	2	0	Float
+C	300	ToggleShadowVolumes	TSV		0
+C	301	SetImageSpaceGlow	SISG		0	1	0	Integer	2	0	Float	2	0	Float	2	0	Float
+C	302	ToggleDetection	TDETECT		0
+C	303	ToggleHighProcess	THIGHPROCESS		0
+C	304	ToggleLowProcess	TLOWPROCESS		0
+C	305	ToggleMiddleLowProcess	TMLOWPROCESS		0
+C	306	ToggleMiddleHighProcess	TMHIGHPROCESS		0
+C	307	ToggleAiSchedules	TAIS		0
+C	308	SpeakSound			1	0	0	Filename	1	1	Emotion	1	1	EmotionValue
+C	309	BetaComment	BC	Add comment to [General] 'sBetaCommentFile' file.\n  NOTE: select object first.\n  [bc "This rock is too high."]	0	0	0	String
+C	310	ToggleCellNode	TCN	Toggle 3D for a Cell child node: 0-Actor, 1-Marker, 2-Land, 3-Water, 4-Static, 5-Active	0	1	0	Integer
+C	311	ToggleTrees	TT	Turn trees on/off	0
+C	312	Verbose	VERBOSE	Toggle verbose combat/AI messages	0
+C	313	ToggleGodMode	TGM	Toggle God mode	0
+C	314	RefreshShaders	RS	Reload HLSL shaders from disk	0
+C	315	ToggleScripts	TSCR	Turn Script processing on/off	0
+C	316	ToggleConversations	TCONV	Toggle conversation stats	0
+C	317	ToggleFullHelp	TFH	Toggle Full Help	0
+C	318	ShowQuestLog	SQL	Show Quest Log	0	1	1	Integer
+C	319	ShowFullQuestLog	SFQL	Show all log entries for a single quest	0	14	0	Quest
+C	320	DumpTexturePalette	DTP	Dump texture palette contents to file\n param is sort type   f-filename, s-size, c-count)	0	0	1	String
+C	321	DumpModelMap	DMM	Dump model map contents to file	0	0	1	String
+C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
+C	323	ToggleGrass	TG	Toggle grass display.	0
+C	324	AddFaceAnimNote	AFAN		1	0	0	String
+C	325	RefreshINI	REFINI	Refresh INI settings from file.	0
+C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0
+C	327	AddDecal			0
+C	328	TestCode			0	2	1	Float
+C	329	PlayerSpellBook	psb	Add all spells to player.	0
+C	330	PrintAiList	pai	Printed Ai Lists.	0
+C	331	ShowQuestTargets	SQT	Show current quest targets	0
+C	332	HairTint		3 ints, RGB	0	1	0	Integer	1	0	Integer	1	0	Integer
+C	333	SaveGame	save	SaveGame <filename>	0	0	0	String	1	1	Integer
+C	334	LoadGame	load	LoadGame <filename>	0	0	0	String	1	1	Integer
+C	335	TestAllCells	TAC	Test All Cells (0 - stop, 1 - start, 2 - interiors, 3 - current world)	0	1	0	Integer
+C	336	RenderTestCell	rtc	runs Render Test on player's current parent cell	0
+C	337	RenderTestHere	rth	runs Render Test on player's current position	0
+C	338	SaveWorld		Save hkWorld <filename>	0	0	0	String
+C	339	ReloadCurrentClimate	rcc	Reloads values from the current climate	0
+C	340	ReloadCurrentWeather	rcw	Reloads values from the current weather	0
+C	341	TestSeenData	tsd	Visually displays the current seen data	0
+C	342	TestLocalMap	tlm	Simulates the local map. (1 or 0 for FOW on or off)	0	1	0	Integer
+C	343	MoveToQuestTarget	movetoqt	Move player to current quest target (optional param: target number).	0	1	1	Integer
+C	344	PrintNPCDialog	pdialog	Prints NPC dialog	0
+C	345	ShowSubtitle		show all dialog subtitles (1 shows always, 0 hides always)	0	1	1	Integer
+C	346	ShowRenderPasses	srp	display render passes for the next frame	0
+C	347	FreezeRenderAccumulation	fra	only re-render geometry visible during this frame	0
+C	348	ToggleOcclusion	tocc	toggle occlusion query for geometry	0
+C	349	OutputMemContexts	omc	Output Mem Context info to a file	0	0	1	String
+C	350	OutputMemStats	oms	Output Mem Stats info to a file	0	0	1	String
+C	351	ToggleDetectionStats	tds	Show the detection stats of the current seletected Ref.	0	6	1	Actor
+C	352	SetTargetRefraction	str	Sets the refractive value of the target	0	2	0	Float
+C	353	SetTargetRefractionFire	strf	Sets the refractive fire value of the target	0	2	0	Float	1	0	Int
+C	354	ToggleRefractionDebug	trd	Toggles refraction debug render texture	0
+C	355	ToggleCharControllerShape	TCCS	Toggle char controller shape type.	0
+C	356	ShowHeadTrackTarget	SHeadT	Show the head track target if set from look function	1
+C	357	SetSkyParam	SSP	Sets various values for the sky	0	2	0	Float	2	0	Float
+C	358	SetHDRParam	SHP	Sets various values for the HDR shader	0	2	0	Float	2	0	Float	2	0	Float	2	0	Float	2	0	Float	2	0	Float
+C	359	ShowPivot	SP	Puts a temporary yellow plus at the pivot point of the selected reference.	1
+C	360	PrintHDRParam	PHP	Prints current HDR settings.	0
+C	361	ToggleHDRDebug	THD	Toggles HDR debug textures.	0
+C	362	RevertWorld	rw	Revert the world	0
+C	363	OutputArchiveProfile	oap	Output Archive profile info to a file	0	0	1	String
+C	364	QuitGame	qqq	Exit game without going through menus.	0
+C	365	SaveIniFiles	saveini	Writes all the .ini files.	0
+C	366	SetDebugText	sdt	Sets which debug text is shown.	0	0	1	String	1	1	Integer
+C	367	ToggleLiteBrite	tlb	Toggles lite brite render mode.	0
+C	368	RunMemoryPass	rmp	Runs a cleanup memory pass	0	1	0	Integer
+C	369	ResetMemContexts	rmc	Reset Max Mem Contexts	0
+C	370	ToggleWaterSystem	TWS	Toggles the water system	0
+C	371	ToggleWaterRadius	TWR		0
+C	372	ShowWhoDetectsPlayer	SWDP	 Show who detects the player	0
+C	373	ToggleCombatAI	tcai	Toggles ALL Combat AI	0
+C	374	ToggleFlyCam	tfc	Toggles the Free Fly camera (UFO cam).	0	1	1	Integer
+C	375	ModWaterShader	mws	Modifies water shader settings	0	0	0	String	2	1	Float
+C	376	WaterShallowColor	shallow	Modifies water shallow color	0	1	0	Integer	1	0	Integer	1	0	Integer
+C	377	WaterDeepColor	deep	Modifies water deep color	0	1	0	Integer	1	0	Integer	1	0	Integer
+C	378	WaterReflectionColor	refl	Modifies water reflection color	0	1	0	Integer	1	0	Integer	1	0	Integer
+C	379	BeginTrace	bt	Creates a trace file (Xenon only)	0
+C	380	RunCellTest	rct	Runs a cell test	0	1	1	Integer
+C	381	StartAllQuests	saq	Starts all quests	0
+C	382	CompleteAllQuestStages	caqs	Sets all quest stages	0
+C	383	FlushNonPersistActors	Flush	Deletes all the actors in High who are not persistant	0	1	0	Integer
+C	384	ToggleFogOfWar	TFOW	Turns fog of war on or off.	0
+C	385	OutputLocalMapPictures	OLMP	Writes out the current local map.	0
+C	386	SetGamma	sg	Sets new gamma ramp.	0	2	0	Float
+C	387	WasteMemory	wm	Allocates some memory (in MB).	0	2	0	Float
+C	388	ClearAdaptedLight	cal	Clears the HDR adapted light texture	0
+C	389	ToggleCastShadows	tsh		0	1	0	Integer
+C	390	SetHudGlowConstants	shgc	Set parameters for HUD glow.	0	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	391	CloseFile			0	0	0	String
+C	392	SetTreeMipmapBias	stmb	Set mipmap LOD bias values for tree billboards.	0	2	1	Float	2	1	Float
+C	393	SendSherlockDebugText	ssdt		0	0	1	String
+C	394	DumpMenuPackingInfo	dpmi	Dump menu packing information	0
+C	395	DamageWeapon			1	2	0	Float
+C	396	GetWeaponHealth			1
+C	397	OutputMemStats	omsfw	Output Mem Stats info to a file	0	0	1	String
+C	398	PlayExplosion		Plays explosion seq in selected obj	0
+C	399	SetMaxAniso		Sets Depth of Field focal distance	0	2	0	Float
+C	400	SetDepthOfFieldRange	sdofr	Sets Depth of Field range	0	2	0	Float
+C	401	SetTargetDOF	stdof	Sets the depth of field based on the target	0
+C	402	ToggleFullScreenMotionBlur	tfsmb	Toggles Full screen motion blur	0
+C	403	SetMotionBlur	smb	Set the motion blur params	0	2	0	Float
+C	404	ToggleFootIK	tfik	Toggles Foot IK system	0
+C	405	SetVel		Sets Velocity on a reference	1	8	0	Axis	2	0	Float
+C	406	DebugCombatPlan	dcp	Debugs the combat plan on an actor	1
+C	407	SetCombatActionCost	scc	Sets the cost on a combat action	0	0	0	String	2	1	Float
+C	408	ToggleCombatDebug	tcd	Toggles combat debug info	0	0	1	String
+C	409	ForceGroupStrategy	fgs	Forces a combat group strategy	1	0	1	String
+C	410	TogglePathingInfoFunction	TPI	Toggle pathing information.	0
+C	411	ShowInventory	inv	Shows reference inventory	1
+C	412	ResetPerformanceTimers	rpt	Resets the performance timers	0
+C	413	ToggleDebugDecal	TDD	Toggle debug displays for decal creation : 0-Wireframe, 1-Solid, 2-Occlusion Query, 3-Transform	0	1	0	Integer
+C	414	ToggleDecalRendering	TDR	Toggle decal rendering	0
+C	415	SetImageSpaceModifiersEnable	sisme	Set imagespace modifiers enable: 0-Off, 1-On	0	1	0	Integer
+C	416	SetUFOCamSpeedMult	sucsm	Set speed mult for UFO cam.	0	2	0	Float
+C	417	DeleteReference	zap	Deletes the specified object ref	1
+C	418	ToggleTestLight	TTL	Toggle test light (radius, magnitude).	0	2	1	Float	2	1	Float
+C	419	PlaceLocationMarker	plm	PlaceLocationMarker x y z (optional name) (optional color )	0	2	0	X	2	0	Y	2	0	Z	0	1	Name	1	1	Color
+C	420	ClearLocationMarkers	clm		0
+C	421	ToggleMultiboundCheck	mbc	Toggle all Multibound check functionality	0
+C	422	ToggleGrabIK	tgik	Toggles Grab IK system	0
+C	423	ToggleLookIK	tlik	Toggles Look IK system	0
+C	424	ToggleRagdollAnim	tra	Toggles Ragdoll Anim system	0
+C	425	AddOcclusionPlane	AOP	Add Occlusion plane (x size, y size).	0	2	1	Float	2	1	Float
+C	426	SetGlobalRadialBlur	sgrb	Set parameters for the global radial blur	0	2	0	Float	2	0	Float	2	0	Float	2	0	Float	2	0	Float
+C	427	OutputTextureUseMap	OTUM	Writes out texture use map data to file.	0	0	1	String
+C	428	ToggleVATSLight	TVL	Toggle VATS Light	0
+C	429	ClearScreenBlood	csb	Clear screen blood	0
+C	430	ScreenBloodTest	tsbTEST	Toggle screen blood debugging	0
+C	431	ResetDialogueFlags	rdf	Debug resets SayOnce, TalkedToPc, etc.	0
+C	432	ResetAllTerminals	rat	Debug resets all hacked/locked terminals.	0
+C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	5	0	Actor Value
+C	434	CloseAllMenus	cam	Closes all open menus	0
+C	435	ToggleBoundVisGeom	tbvg	Toggles bound visualization for a ref	0
+C	436	DebugMilesPS3	dm3	Enumerates Miles samples and streams	0
+C	437	SetConsoleOuputFile	scof	Sets the given file as target for console output.	0	0	0	String
+C	438	TestRaceSexTerimnal	trst	Test race/sex menu rendered terminal	0
+C	439	IgnoreRenderPass	irp	Ignore the given renderpass	0	1	1	Integer	1	1	Integer
+C	440	PlayVATSCameras	pvc	Play this set of VATS cameras for the next VATS playback.	0	0	0	String
+C	441	SetTargetFalloff	stfo	Sets the falloff of the target	0	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	442	ToggleActorMover	tam	Toggles actor movement through pathing system	0
+C	443	CopySaves	CopySaves	Copy save games from the host machine or a memory stick (ms).	0	0	1	String
+C	444	DrawSkeleton	das	Enables skeleton drawing	0	1	0	Integer	1	0	Integer	1	0	Integer
+C	445	ToggleEOFImageSpace	teofis	Toggles end of frame imagespace effects	0
+C	446	ForceFileCache	ffc	Enumerates Miles samples and streams	0
+C	447	DumpNiUpdates	dnu	Dumps the next frame's calls to NiNode/NiAVObject::UpdateDownwardPass to NiDump*.xls (only Debug/PIX 360 builds)	0
+C	448	TestDegrade		degrades the specified number of MB of textures. negative values degrade all possible. (only 360 builds)	0	1	0	Integer
+C	449	ToggleDepthBias	tdb	toggles depth bias for decals on or off	0
+C	450	ToggleSPURenderBatch	tSPURB	toggles the SPU render batch on or off	0
+C	451	ToggleSPUTransformUpdate	tSPUTU	toggles the SPU transform update on or off	0
+C	452	ModifyFaceGen	mfg	Modify FaceGen Functionality	0	0	0	String	1	1	Integer	1	1	Integer
+C	453	ForceRSXCrash	fRSX	Forces an RSX crash	0
+C	454	SetEmitterParticleMax		Sets the maximum number of particles emitted by a non-master particle system emitter	0	1	0	Integer
+C	455	SetMPSParticleMax		Sets the maximum number of particles emitted by master particle system emitter set	0	1	0	Integer
+C	456	SetTaskThreadSleep		Sets the task thread sleep value (-1 to disable).	0	1	0	Integer
+C	457	SetTaskThreadUpdateSleep		Sets the task thread update sleep value (-1 to disable).	0	1	0	Integer
+C	458	EvalActorTextures	EAT		0
+C	459	EnableWeaponMod		Mods the current weapon with the slot	1	21	0	Weapon	1	1	Mod Slot
+C	460	ToggleProjectileDebug	TP	Show debug lines/shapes for projectiles.	0
+S	4096	UnusedFunction0			1
+S	4097	GetDistance			1	4	0	ObjectReferenceID
+S	4098	AddItem			1	50	0	ObjectID	1	0	Count	1	1	Flag
+S	4099	SetEssential			0	25	0	Actor Base	1	1	Integer
+S	4100	Rotate			1	8	0	Axis	1	0	Speed
+S	4101	GetLocked			1
+S	4102	GetPos			1	8	0	Axis
+S	4103	SetPos			1	8	0	Axis	2	0	Float
+S	4104	GetAngle			1	8	0	Axis
+S	4105	SetAngle			1	8	0	Axis	2	0	Float
+S	4106	GetStartingPos			1	8	0	Axis
+S	4107	GetStartingAngle			1	8	0	Axis
+S	4108	GetSecondsPassed			0
+S	4109	Activate			1	4	1	ObjectReferenceID	1	1	Integer
+S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	5	0	Actor Value
+S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	5	0	Actor Value	1	0	Amount
+S	4112	ModActorValue	ModAV	Modify an actor value. [player.modav luck, -10]	1	5	0	Actor Value	1	0	Amount
+S	4113	SetAtStart			1
+S	4114	GetCurrentTime			0
+S	4115	PlayGroup		IE: PlayGroup SEQNAME 1	1	10	0	Animation Group	1	0	Flags
+S	4116	LoopGroup			1	10	0	Animation Group	1	0	Integer	1	0	Flags
+S	4117	SkipAnim			1
+S	4118	StartCombat			1	6	0	Actor
+S	4119	StopCombat			1
+S	4120	GetScale			1
+S	4121	IsMoving		Is the actor moving?	1
+S	4122	IsTurning		Is the actor turning?	1
+S	4123	GetLineOfSight	GetLOS		1	4	0	ObjectReferenceID
+S	4124	AddSpell			1	7	0	Spell Item
+S	4125	RemoveSpell			1	7	0	Spell Item
+S	4126	Cast			1	11	0	Magic Item	4	0	ObjectReferenceID
+S	4127	GetButtonPressed			0
+S	4128	GetInSameCell			1	4	0	ObjectReferenceID
+S	4129	Enable			1	1	1	Integer
+S	4130	Disable			1	1	1	Integer
+S	4131	GetDisabled			1
+S	4132	MenuMode			0	1	1	Integer
+S	4133	PlaceAtMe			1	21	0	ObjectID	1	1	Count	1	1	Distance	1	1	Direction
+S	4134	PlaySound		Play a 2D sound. (Optional: 1 to indicate a system sound, 0 otherwise.	0	12	0	Sound	1	1	Integer
+S	4135	GetDisease			1
+S	4136	GetVampire			1
+S	4137	GetClothingValue			1
+S	4138	SameFaction			1	6	0	Actor
+S	4139	SameRace			1	6	0	Actor
+S	4140	SameSex			1	6	0	Actor
+S	4141	GetDetected			1	6	0	Actor
+S	4142	GetDead			1
+S	4143	GetItemCount			1	50	0	ObjectID
+S	4144	GetGold			1
+S	4145	GetSleeping			1
+S	4146	GetTalkedToPC			1
+S	4147	Say			1	13	0	Topic	1	1	Integer	25	1	Actor Base	1	1	Integer	1	1	Integer
+S	4148	SayTo			1	6	0	Actor	13	0	Topic	1	1	Integer	1	1	Integer
+S	4149	GetScriptVariable			0	4	0	ObjectReferenceID	22	0	Variable Name
+S	4150	StartQuest			0	14	0	Quest
+S	4151	StopQuest			0	14	0	Quest
+S	4152	GetQuestRunning	GetQR		0	14	0	Quest
+S	4153	SetStage			0	14	0	Quest	23	0	Stage
+S	4154	GetStage			0	14	0	Quest
+S	4155	GetStageDone			0	14	0	Quest	23	0	Stage
+S	4156	GetFactionRankDifference			1	17	0	Faction	6	0	Actor
+S	4157	GetAlarmed			1
+S	4158	IsRaining			0
+S	4159	GetAttacked			1
+S	4160	GetIsCreature			1
+S	4161	GetLockLevel			1
+S	4162	GetShouldAttack			1	6	0	Actor
+S	4163	GetInCell			1	9	0	Cell
+S	4164	GetIsClass			1	16	0	Class
+S	4165	GetIsRace			1	15	0	Race
+S	4166	GetIsSex			1	18	0	Sex
+S	4167	GetInFaction			1	17	0	Faction
+S	4168	GetIsID			1	21	0	ObjectID
+S	4169	GetFactionRank			1	17	0	Faction
+S	4170	GetGlobalValue			0	19	0	Global
+S	4171	IsSnowing			0
+S	4172	GetDisposition			1	6	0	Actor
+S	4173	GetRandomPercent			0
+S	4174	StreamMusic			0	0	0	String
+S	4175	GetQuestVariable			0	14	0	Quest	22	0	Variable Name
+S	4176	GetLevel			1
+S	4177	GetArmorRating			1
+S	4178	RemoveItem			1	50	0	ObjectID	1	0	Count	1	1	Flag
+S	4179	ModDisposition			1	6	0	Actor	1	0	Value
+S	4180	GetDeadCount			0	25	0	Actor Base
+S	4181	ShowMap			0	24	0	Map Marker	1	1	Integer
+S	4182	StartConversation		Start a conversation [Bob.StartConversation Joe, SecretTopic]	1	4	0	TESObjectREFR	13	1	Topic	4	1	TESObjectREFR	4	1	TESObjectREFR	1	1	Integer	1	1	Integer
+S	4183	Drop			1	3	0	ObjectID	1	0	Count
+S	4184	AddTopic			0	13	0	Topic
+S	4185	ShowMessage			0	49	0	Message
+S	4186	SetAlert			1	1	0	Integer
+S	4187	GetIsAlerted			1
+S	4188	Look			1	4	0	ObjectReferenceID	1	1	Integer
+S	4189	StopLook			1
+S	4190	EvaluatePackage	evp		1
+S	4191	SendAssaultAlarm			0	6	1	Actor	17	1	Faction
+S	4192	EnablePlayerControls		7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0	0	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4193	DisablePlayerControls		7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0	0	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4194	GetPlayerControlsDisabled		7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0	0	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4195	GetHeadingAngle			1	4	0	ObjectReferenceID
+S	4196	PickIdle			1
+S	4197	IsWeaponOut			1
+S	4198	IsTorchOut			1
+S	4199	IsShieldOut			1
+S	4200	CreateDetectionEvent			1	4	0	TESObjectREFR	1	0	Integer	1	1	Integer
+S	4201	IsActionRef			1	4	0	ObjectReferenceID
+S	4202	IsFacingUp			1
+S	4203	GetKnockedState			1
+S	4204	GetWeaponAnimType			1
+S	4205	IsWeaponSkillType			1	5	0	Actor Value
+S	4206	GetCurrentAIPackage			1
+S	4207	IsWaiting			1
+S	4208	IsIdlePlaying			1
+S	4209	CompleteQuest			0	14	0	Quest
+S	4210	Lock			1	1	1	Integer	1	1	Integer
+S	4211	UnLock			1	1	1	Integer
+S	4212	GetMinorCrimeCount			1
+S	4213	GetMajorCrimeCount			1
+S	4214	GetActorAggroRadiusViolated			1
+S	4215	GetCrimeKnown			1	28	0	Crime Type	6	0	Criminal	6	0	Victim
+S	4216	SetEnemy			0	17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
+S	4217	SetAlly			0	17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
+S	4218	GetCrime			1	6	0	Actor	28	1	Crime Type
+S	4219	IsGreetingPlayer			1
+S	4220	StartMisterSandMan			1	6	0	Actor
+S	4221	IsGuard			1
+S	4222	StartCannibal			1	6	0	Actor
+S	4223	HasBeenEaten			1
+S	4224	GetFatiguePercentage	GetFatigue		1
+S	4225	GetPCIsClass			0	16	0	Class
+S	4226	GetPCIsRace			0	15	0	Race
+S	4227	GetPCIsSex			0	18	0	Sex
+S	4228	GetPCInFaction			0	17	0	Faction
+S	4229	SameFactionAsPC			1
+S	4230	SameRaceAsPC			1
+S	4231	SameSexAsPC			1
+S	4232	GetIsReference			1	4	0	ObjectReferenceID
+S	4233	SetFactionRank			1	17	0	Faction	1	0	Value
+S	4234	ModFactionRank			1	17	0	Faction	1	0	Value
+S	4235	KillActor	kill		1	6	1	Actor	1	1	Integer	1	1	Integer
+S	4236	ResurrectActor	resurrect		1	1	1	Integer
+S	4237	IsTalking			1
+S	4238	GetWalkSpeed	GetWalk		1
+S	4239	GetCurrentAIProcedure			1
+S	4240	GetTrespassWarningLevel			1
+S	4241	IsTrespassing			1
+S	4242	IsInMyOwnedCell			1
+S	4243	GetWindSpeed			0
+S	4244	GetCurrentWeatherPercent	getweatherpct		0
+S	4245	GetIsCurrentWeather	getweather		0	33	0	Weather ID
+S	4246	IsContinuingPackagePCNear			1
+S	4247	AddScriptPackage			1	29	0	Package
+S	4248	RemoveScriptPackage			1
+S	4249	CanHaveFlames			1
+S	4250	HasFlames			1
+S	4251	AddFlames			1
+S	4252	RemoveFlames			1
+S	4253	GetOpenState			1
+S	4254	MoveToMarker	MoveTo		1	4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
+S	4255	GetSitting			1
+S	4256	GetFurnitureMarkerID			1
+S	4257	GetIsCurrentPackage			1	29	0	Package
+S	4258	IsCurrentFurnitureRef			1	4	0	ObjectReferenceID
+S	4259	IsCurrentFurnitureObj			1	20	0	Furniture
+S	4260	SetSize	CSize	Shrink/Grow an actor. [player.shrink 0.0 or radius]	1	2	0	Float
+S	4261	RemoveMe			1	26	1	Container
+S	4262	DropMe			1
+S	4263	GetFactionReaction			0	17	0	Faction	17	0	Faction
+S	4264	SetFactionReaction			0	17	0	Faction	17	0	Faction	1	0	Value
+S	4265	ModFactionReaction			0	17	0	Faction	17	0	Faction	1	0	Value
+S	4266	GetDayOfWeek			0
+S	4267	IgnoreCrime			1	1	0	Integer
+S	4268	GetTalkedToPCParam			0	6	0	Actor
+S	4269	RemoveAllItems			1	26	1	Container	1	1	Ownership Added	1	1	No Message Flag
+S	4270	WakeUpPC			0	1	1	Integer
+S	4271	IsPCSleeping			0
+S	4272	IsPCAMurderer			0
+S	4273	SetCombatStyle	setcs		1	30	1	Combat Style
+S	4274	PlaySound3D			0	12	0	Sound
+S	4275	SelectPlayerSpell	spspell		0	7	0	Spell Item
+S	4276	GetDetectionLevel			1	6	0	Actor
+S	4277	IsActorDetected			1
+S	4278	GetEquipped			1	50	0	ObjectID
+S	4279	Wait			1	29	0	Package
+S	4280	StopWaiting			1	29	0	Package
+S	4281	IsSwimming			1
+S	4282	ScriptEffectElapsedSeconds			0
+S	4283	SetCellPublicFlag	setpublic	Set public flag on cell. [setpublic MyCell 1]	0	9	0	Cell	1	0	Flag
+S	4284	GetPCSleepHours			0
+S	4285	SetPCSleepHours			0	1	0	Integer
+S	4286	GetAmountSoldStolen			0
+S	4287	ModAmountSoldStolen			0	1	0	Integer
+S	4288	GetIgnoreCrime			0
+S	4289	GetPCExpelled			0	17	0	Faction
+S	4290	SetPCExpelled			0	17	0	Faction	1	0	Value
+S	4291	GetPCFactionMurder			0	17	0	Faction
+S	4292	SetPCFactionMurder			0	17	0	Faction	1	0	Value
+S	4293	GetPCEnemyofFaction			0	17	0	Faction
+S	4294	SetPCEnemyofFaction			0	17	0	Faction	1	0	Value
+S	4295	GetPCFactionAttack			0	17	0	Faction
+S	4296	SetPCFactionAttack			0	17	0	Faction	1	0	Value
+S	4297	UnusedFunction21			1
+S	4298	UnusedFunction22			1
+S	4299	GetDestroyed			1
+S	4300	SetDestroyed			1	1	0	Integer
+S	4301	GetActionRef	getAR		1
+S	4302	GetSelf	this		1
+S	4303	GetContainer			1
+S	4304	GetForceRun			1
+S	4305	SetForceRun			1	1	0	Integer
+S	4306	GetForceSneak			1
+S	4307	SetForceSneak			1	1	0	Integer
+S	4308	AdvancePCSkill	AdvSkill		0	5	0	Actor Value	1	0	Amount
+S	4309	AdvancePCLevel	AdvLevel		0
+S	4310	HasMagicEffect			1	31	0	Magic Effect
+S	4311	GetDefaultOpen		Returns 1 if this object is open by default.	1
+S	4312	SetDefaultOpen		A value of 1 will make the object open by default.	1	1	0	Integer
+S	4313	ShowClassMenu			0
+S	4314	ShowRaceMenu			0
+S	4315	GetAnimAction		Return the actors current anim action.	1
+S	4316	ShowNameMenu			0
+S	4317	SetOpenState		A value of 1 will make the object open.	1	1	0	Integer
+S	4318	UnusedFunction26			1
+S	4319	IsSpellTarget			1	11	0	Magic Item
+S	4320	GetVATSMode			0
+S	4321	GetPersuasionNumber			0
+S	4322	GetSandman			1
+S	4323	GetCannibal			1
+S	4324	GetIsClassDefault			0	16	0	Class
+S	4325	GetClassDefaultMatch			0
+S	4326	GetInCellParam			0	9	0	Cell	4	0	ObjectReferenceID
+S	4327	SetInChargen		A value of 1 will be in chargen.	0	1	0	Integer
+S	4328	GetCombatTarget			1
+S	4329	GetPackageTarget			1
+S	4330	ShowSpellMaking			0
+S	4331	GetVatsTargetHeight			0
+S	4332	SetGhost		A value of 1 will make the NPC act as a 'ghost'.	1	1	0	Integer
+S	4333	GetIsGhost		Returns 1 if the actor is acting as a 'ghost'.	1
+S	4334	EquipItem	EquipObject		1	3	0	ObjectID	1	1	Flag	1	1	MessageFlag
+S	4335	UnequipItem	UnEquipObject		1	3	0	ObjectID	1	1	Flag	1	1	MessageFlag
+S	4336	SetClass			1	16	0	Class
+S	4337	SetUnconscious		A value of 1 will be unconscious.	0	1	0	Integer
+S	4338	GetUnconscious		Returns 1 if is unconscious.	1
+S	4339	SetRestrained		A value of 1 will be restrained.	0	1	0	Integer
+S	4340	GetRestrained		Returns 1 if is restrained.	1
+S	4341	ForceFlee	Flee	Forces a actor to flee if destination or cell is passed in uses them	1	9	1	Cell	4	1	ObjectReferenceID
+S	4342	GetIsUsedItem			0	53	0	ObjectID
+S	4343	GetIsUsedItemType			0	32	0	Form Type
+S	4344	UnusedFunction9			1
+S	4345	UnusedFunction10			1
+S	4346	UnusedFunction11			1
+S	4347	UnusedFunction12			1
+S	4348	UnusedFunction13			1
+S	4349	UnusedFunction14			1
+S	4350	GetIsPlayableRace			1
+S	4351	GetOffersServicesNow			1
+S	4352	GetGameSetting	GetGS		0	0	0	String
+S	4353	StopCombatAlarmOnActor	SCAOnActor		1
+S	4354	GetUsedItemLevel			0
+S	4355	GetUsedItemActivate			0
+S	4356	SetWeather	sw	Sets the active weather to the specified type	0	33	0	Weather ID	1	1	Integer
+S	4357	ForceTakeCover	TakeCover	Forces a actor to move away from the target actor for a period of time	1	6	0	Actor	1	0	Value
+S	4358	ModBarterGold			1	1	0	Integer
+S	4359	SetBarterGold			1	1	0	Integer
+S	4360	GetBarterGold			1
+S	4361	IsTimePassing			0
+S	4362	IsPleasant			0
+S	4363	IsCloudy			0
+S	4364	TrapUpdate			0
+S	4365	SetQuestObject			0	21	0	Object	1	0	Integer
+S	4366	ForceActorValue	ForceAV	Does modav XXX (value - getav XXX). [player.forceav luck 25]	1	5	0	Actor Value	1	0	Amount
+S	4367	ModPCSkill	ModPCS	Modify the Players Skill. [modpcs Blunt, 10]	0	5	0	Actor Value	1	0	Amount
+S	4368	ModPCAttribute	ModPCA	Modify an actor value. [modpca luck, 10]	0	5	0	Actor Value	1	0	Amount
+S	4369	EnableFastTravel	EnableFast		0	1	0	Integer	1	1	Integer	1	1	Integer
+S	4370	GetArmorRatingUpperBody			1
+S	4371	GetParentRef			1
+S	4372	PlayBink			0	0	0	String	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4373	GetBaseActorValue	GetBaseAV	Get a base actor value. [player.getbaseav luck]	1	5	0	Actor Value
+S	4374	IsOwner		get the ownership of the ref	1	35	1	Owner
+S	4375	SetOwnership			1	35	1	Owner
+S	4376	IsCellOwner		get the ownership of the ref	1	9	0	Cell	35	1	Owner
+S	4377	SetCellOwnership			0	9	0	Cell	35	1	Owner
+S	4378	IsHorseStolen			1
+S	4379	SetCellFullName			0	9	0	Cell	49	0	Message
+S	4380	SetActorFullName			1	49	0	Message
+S	4381	IsLeftUp			1
+S	4382	IsSneaking			1
+S	4383	IsRunning			1
+S	4384	GetFriendHit			1
+S	4385	IsInCombat			1
+S	4386	SetPackDuration	SPDur		1	2	0	Float
+S	4387	PlayMagicShaderVisuals	PMS		1	36	0	Effect Shader ID	2	1	Time
+S	4388	PlayMagicEffectVisuals	PME		1	31	0	Magic Effect	2	1	Time
+S	4389	StopMagicShaderVisuals	SMS		1	36	0	Effect Shader ID
+S	4390	StopMagicEffectVisuals	SME		1	31	0	Magic Effect
+S	4391	ResetInterior			0	9	0	Cell
+S	4392	IsAnimPlaying			1	10	1	Animation Group
+S	4393	SetActorAlpha	SAA		1	2	0	Float
+S	4394	EnableLinkedPathPoints			1
+S	4395	DisableLinkedPathPoints			1
+S	4396	IsInInterior			1
+S	4397	ForceWeather	fw	Forces the active weather to the specified type, without transition.	0	33	0	Weather ID	1	1	Integer
+S	4398	ToggleActorsAI			1
+S	4399	IsActorsAIOff			1
+S	4400	IsWaterObject		Water condition used for drinking animation.	1
+S	4401	UnusedFunction15			1
+S	4402	IsActorUsingATorch			1
+S	4403	SetLevel			1	1	0	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4404	ResetFallDamageTimer			1
+S	4405	IsXBox			0
+S	4406	GetInWorldspace			1	27	0	WorldSpace
+S	4407	ModPCMiscStat	ModPCMS		0	41	0	Miscellaneous Stat	1	0	Integer
+S	4408	GetPCMiscStat	GetPCMS		0	41	0	Miscellaneous Stat
+S	4409	IsActorEvil			1
+S	4410	IsActorAVictim			1
+S	4411	GetTotalPersuasionNumber			0
+S	4412	SetScale		Set the scale of an object	1	2	0	Float
+S	4413	ModScale		Modify the scale of an object	1	2	0	Float
+S	4414	GetIdleDoneOnce			0
+S	4415	KillAllActors	killall		0	6	1	Actor
+S	4416	GetNoRumors			1
+S	4417	SetNoRumors			1	1	0	Integer
+S	4418	Dispel			1	11	0	Magic Item
+S	4419	WhichServiceMenu			0
+S	4420	TriggerHitShader	ths		0	2	1	Float
+S	4421	FunctionUnused16			0
+S	4422	Reset3DState			0
+S	4423	IsRidingHorse			1
+S	4424	DispelAllSpells			1
+S	4425	UnusedFunction17			1
+S	4426	AddAchievement			0	1	0	Integer
+S	4427	DuplicateAllItems			1	26	1	Container	1	1	Ownership Added
+S	4428	IsInDangerousWater			1
+S	4429	EssentialDeathReload			0	0	0	String
+S	4430	SetShowQuestItems			0	1	0	Integer
+S	4431	DuplicateNPCStats			1	6	1	Actor
+S	4432	ResetHealth			1
+S	4433	SetIgnoreFriendlyHits	sifh	Set whether an actor should ignore friendly hits (0-no, 1-yes)	1	1	0	Integer
+S	4434	GetIgnoreFriendlyHits	gifh	See if an actor is ignoring friendly hits	1
+S	4435	IsPlayersLastRiddenHorse			1
+S	4436	SetActorRefraction	sar		1	2	0	Float
+S	4437	SetItemValue			1	1	0	Integer
+S	4438	SetRigidBodyMass			0	2	0	Float
+S	4439	ShowViewerStrings	svs		1
+S	4440	ReleaseWeatherOverride	rwo		0
+S	4441	SetAllReachable			0	1	0	Integer
+S	4442	SetAllVisible			0	1	0	Integer
+S	4443	SetNoAvoidance			0	1	0	Integer
+S	4444	SendTrespassAlarm			1	6	0	Actor
+S	4445	SetSceneIsComplex			0	1	0	Integer
+S	4446	Autosave			0
+S	4447	StartMasterFileSeekData			0
+S	4448	DumpMasterFileSeekData			0
+S	4449	IsActor			1
+S	4450	IsEssential			1
+S	4451	PreloadMagicEffect			1	31	0	Magic Effect
+S	4452	ShowDialogSubtitles			0	1	1	Integer
+S	4453	UnusedFunction27			1
+S	4454	IsPlayerMovingIntoNewSpace			0
+S	4455	UnusedFunction28			1
+S	4456	UnusedFunction29			1
+S	4457	GetTimeDead			1
+S	4458	GetPlayerHasLastRiddenHorse			0
+S	4459	GetLinkedRef			1
+S	4460	DamageObject	do		1	2	0	Float
+S	4461	IsChild			1
+S	4462	UnusedFunction1			1
+S	4463	GetLastPlayerAction			0
+S	4464	IsPlayerActionActive			0	1	0	Integer
+S	4465	SetTalkingActivatorActor			1	6	1	Actor
+S	4466	IsTalkingActivatorActor			1	6	0	Actor
+S	4467	ShowBarterMenu	sbm		1	1	1	Integer
+S	4468	IsInList			1	37	0	Form List
+S	4469	UnusedFunction18			1
+S	4470	AddPerk			1	39	0	Perk	1	1	Alt
+S	4471	RewardXP			0	1	0	Integer
+S	4472	ShowHackingMiniGame	shmg		0
+S	4473	ShowSurgeryMenu	ssmg		0
+S	4474	ShowRepairMenu	srm		0
+S	4475	FunctionUnused19	unused		1
+S	4476	AddNote	AN		0	40	0	Note
+S	4477	RemoveNote	RN		0	40	0	Note
+S	4478	GetHasNote	GetN		0	40	0	Note
+S	4479	AddToFaction	Addfac		1	17	0	Faction	1	0	Value
+S	4480	RemoveFromFaction	Removefac		1	17	0	Faction
+S	4481	DamageActorValue	DamageAV	Damage an actor value.	1	5	0	Actor Value	2	0	Amount
+S	4482	RestoreActorValue	RestoreAV	Restore an actor value.	1	5	0	Actor Value	2	0	Amount
+S	4483	TriggerHUDShudder	hudsh	Trigger shudder effect on HUD.  Params=Intensity/Duration.	0	2	1	Float	2	1	Float	2	1	Float	2	1	Float
+S	4484	SetDisposition	SetDisp	Sets the dispostion with modifiers	1	6	0	Actor	1	0	Value
+S	4485	ShowComputersInterface	sci		0
+S	4486	SetGlobalTimeMultiplier	sgtm		0	2	0	Float	1	1	Integer
+S	4487	GetHitLocation		What BGSBodyPart::LIMB_ENUM was hit. -1 = none, 0 = torso, ...	1
+S	4488	IsPC1stPerson	pc1st	Is the player playing in 1st person mode?	0
+S	4489	PurgeCellBuffers	pcb	Forcibly unloads all unattached cells in cell buffers.	0
+S	4490	PushActorAway			1	4	0	ObjectReferenceID	1	0	Integer
+S	4491	SetActorsAI			1	1	0	Integer
+S	4492	ClearOwnership			1
+S	4493	GetCauseofDeath		What killed the actor	1
+S	4494	IsLimbGone		Is BGSBodyPart::LIMB_ENUM been dismembered	1	1	0	Integer	1	1	Integer
+S	4495	IsWeaponInList		Is the current weapon in the form list	1	37	0	Form List
+S	4496	PlayIdle		Play this idle on the current actor.	1	0	0	String
+S	4497	ApplyImageSpaceModifier	imod	Adds an imagespace modifier to the active list	0	42	0	Imagespace Modifier ID	2	1	Float
+S	4498	RemoveImageSpaceModifier	rimod	Removes an imagespace modifier from the active list	0	42	0	Imagespace Modifier ID	2	1	Float
+S	4499	HasFriendDisposition			1
+S	4500	FunctionUnused20			1
+S	4501	FriendDispositionBoost			1
+S	4502	SetCellImageSpace			0	9	0	Cell	43	0	ImageSpace
+S	4503	ShowChargenMenu	scgm		0
+S	4504	GetVATSValue			0	1	0	Integer	1	1	Integer
+S	4505	IsKiller			1	6	0	Actor
+S	4506	IsKillerObject			1	37	0	Form List
+S	4507	GetFactionCombatReaction			0	17	0	Faction	17	0	Faction
+S	4508	UseWeapon			1	21	0	Weapon	4	0	Location	4	0	Target	1	0	NumAttacks	1	1	CrouchToReload	1	1	HoldFire	1	1	AlwaysHit	1	1	DoNoDamage	4	1	TargetLocation
+S	4509	EvaluateSpellConditions	esc		1
+S	4510	ToggleMotionBlur	tmb	Toggle Motion Blur for the selected reference	0
+S	4511	Exists			1	4	0	ObjectReferenceID
+S	4512	GetGroupMemberCount			1
+S	4513	GetGroupTargetCount			1
+S	4514	SetObjectiveCompleted		Set objective completion status: 0-Off, 1-On	0	14	0	Quest	1	0	ObjectiveIndex	1	0	State
+S	4515	SetObjectiveDisplayed		Set objective displayed status: 0-Off, 1-On	0	14	0	Quest	1	0	ObjectiveIndex	1	0	State
+S	4516	GetObjectiveCompleted		Get objective completion status: 0-Off, 1-On	0	14	0	Quest	1	0	ObjectiveIndex
+S	4517	GetObjectiveDisplayed		Get objective displayed status: 0-Off, 1-On	0	14	0	Quest	1	0	ObjectiveIndex
+S	4518	SetImageSpace			0	43	1	ImageSpace
+S	4519	PipboyRadio	prad	Control the Pipboy radio. Enable, Disable, Tune	0	0	0	String	4	1	ObjectReferenceID
+S	4520	RemovePerk			1	39	0	Perk	1	1	Alt
+S	4521	DisableAllActors	DisAA		1
+S	4522	GetIsFormType			1	0	0	String
+S	4523	GetIsVoiceType			1	46	0	VoiceType
+S	4524	GetPlantedExplosive			1
+S	4525	CompleteAllObjectives		Complete all of a quest's objectives	0	14	0	Quest
+S	4526	IsActorTalkingThroughActivator			1
+S	4527	GetHealthPercentage			1
+S	4528	SetAudioMultithreading	SAM		0	1	0	Integer
+S	4529	GetIsObjectType			1	32	0	Form Type
+S	4530	ShowChargenMenuParams	scgmp		0	1	0	Integer	1	0	Integer	1	0	Integer
+S	4531	GetDialogueEmotion			1
+S	4532	GetDialogueEmotionValue			1
+S	4533	ExitGame	exit		0
+S	4534	GetIsCreatureType			1	1	0	Integer
+S	4535	SetMerchantContainer			1	4	0	ObjectReferenceID
+S	4536	RemoveMerchantContainer			1
+S	4537	ShowWarning			0	0	0	String
+S	4538	EnterTrigger			1	4	0	ObjectReferenceID
+S	4539	MarkForDelete			1
+S	4540	AddItemHealthPercent			1	3	0	ObjectID	1	0	Count	2	0	Health Percent	1	1	Flag
+S	4541	PlaceAtMeHealthPercent			1	21	0	ObjectID	2	0	Health Percent	1	1	Count	1	1	Distance	1	1	Direction
+S	4542	GetInZone			1	47	0	EncounterZone
+S	4543	DisableNavMesh		Disable navmesh by FormID	0	0	0	String
+S	4544	EnableNavMesh		Enable navmesh by FormID	0	0	0	String
+S	4545	HasPerk			1	39	0	Perk	1	1	Alt
+S	4546	GetFactionRelation			1	6	0	Actor
+S	4547	IsLastIdlePlayed			1	48	0	Idle Form
+S	4548	SetNPCRadio	snr	Enable/Disable NPC radio playback: 0-Off, 1-On 	0	1	0	Integer	4	0	ObjectReferenceID
+S	4549	SetPlayerTeammate			1	1	0	Integer
+S	4550	GetPlayerTeammate			1
+S	4551	GetPlayerTeammateCount			0
+S	4552	OpenTeammateContainer			1	1	1	Integer
+S	4553	ClearFactionPlayerEnemyFlag			0	17	0	Faction
+S	4554	ClearActorsFactionsPlayerEnemyFlag			1
+S	4555	GetActorCrimePlayerEnemy			1
+S	4556	GetActorFactionPlayerEnemy			1
+S	4557	SetPlayerTagSkill			0	5	0	Actor Value	1	0	Amount
+S	4558	IsPlayerTagSkill			0	5	0	Actor Value
+S	4559	GetPlayerGrabbedRef			0
+S	4560	IsPlayerGrabbedRef			0	4	0	TESObjectREFR
+S	4561	PlaceLeveledActorAtMe			0	21	0	ObjectID	1	1	LevelModifier	47	1	ForcedZone
+S	4562	UnusedFunction			1
+S	4563	ShowLockpickMenu	slpm		0	1	1	Integer
+S	4564	GetBroadcastState			1
+S	4565	SetBroadcastState			1	1	0	Integer
+S	4566	StartRadioConversation			1	13	1	Topic
+S	4567	GetDestructionStage			1
+S	4568	ClearDestruction			1
+S	4569	CastImmediateOnSelf	cios		1	11	0	Magic Item
+S	4570	GetIsAlignment			1	51	0	Alignment
+S	4571	ResetQuest			0	14	0	Quest
+S	4572	SetQuestDelay			0	14	0	Quest	2	0	Float
+S	4573	ForceActiveQuest			0	14	0	Quest
+S	4574	GetThreatRatio			1	6	0	Actor
+S	4575	MatchFaceGeometry			1	6	0	Actor	1	0	Value
+S	4576	GetIsUsedItemEquipType			1	52	0	EquipType
+S	4577	GetPlayerName			0
+S	4578	FireWeapon			1	21	0	Weapon
+S	4579	ShowTutorialMenu			0	49	1	Message
+S	4580	AgeRace			1	1	0	Integer
+S	4581	MatchRace			1	6	0	Actor
+S	4582	SetPCYoung			0	1	0	Integer
+S	4583	SexChange			0	18	1	Sex	1	1	Integer
+S	4584	ShowSPECIALBookMenu	ssbm		0
+S	4585	GetConcussed			1
+S	4586	SetZoneRespawns			0	47	0	EncounterZone	1	0	Integer
+S	4587	SetVATSTarget			1	1	0	Integer
+S	4588	GetMapMarkerVisible			1
+S	4589	ResetInventory			1
+S	4590	ShowSPECIALBookMenuParams	ssbmp		0	1	0	Integer
+S	4591	GetPermanentActorValue	GetPermAV	Get an actor value ignoring temporary modifiers. [player.getav luck]	1	5	0	Actor Value
+S	4592	GetKillingBlowLimb		Which BGSBodyPart::LIMB_ENUM received the killing blow	1
+S	4593	ShowBarberMenu			0
+S	4594	ShowPlasticSurgeonMenu			0
+S	4595	TriggerLODApocalypse			0
+S	4596	GetWeaponHealthPerc			1
+S	4597	SetWeaponHealthPerc			1	2	0	Float
+S	4598	ModWeaponHealthPerc			1	2	0	Float
+S	4599	GetRadiationLevel			1
+S	4600	ShowAllMapMarkers	tmm	Shows/hides map markers (1 shows, 0 hides)(1 travel(default), 0 no travel)(1 all, 0 all but hidden(default)).	0	1	0	Integer	1	1	Integer	1	1	Integer
+S	4601	ShowChargenMenuModValues	scgmod		0	1	0	Integer	1	0	Integer	1	0	Integer
+S	4602	ResetAI			1
+S	4603	SetRumble		Creates rumble in the controller (left motor) (right motor) (duration)	0	2	0	Float	2	0	Float	2	0	Float
+S	4604	SetNoActivationSound		Set the sound to play when activation fails (Sound)	0	12	0	Sound
+S	4605	ClearNoActivationSound		Clear the activation failure sound	0
+S	4606	GetLastHitCritical			1
+S	4607	PlayMusic			0	54	0	Music
+S	4608	SetLocationSpecificLoadScreensOnly			0	1	0	Integer
+S	4609	ResetPipboyManager			0
+S	4610	SetPCToddler			0	1	0	Integer
+S	4611	IsCombatTarget			1	6	0	Actor
+S	4612	RewardKarma			0	1	0	Integer
+S	4613	TriggerScreenBlood	tsb	Trigger screen blood	0	1	0	Integer
+S	4614	GetVATSRightAreaFree			1	4	1	TESObjectREFR
+S	4615	GetVATSLeftAreaFree			1	4	1	TESObjectREFR
+S	4616	GetVATSBackAreaFree			1	4	1	TESObjectREFR
+S	4617	GetVATSFrontAreaFree			1	4	1	TESObjectREFR
+S	4618	GetIsLockBroken			1
+S	4619	IsPS3			0
+S	4620	IsWin32			0
+S	4621	GetVATSRightTargetVisible			1	4	0	TESObjectREFR
+S	4622	GetVATSLeftTargetVisible			1	4	0	TESObjectREFR
+S	4623	GetVATSBackTargetVisible			1	4	0	TESObjectREFR
+S	4624	GetVATSFrontTargetVisible			1	4	0	TESObjectREFR
+S	4625	AttachAshPile			1	1	1	Integer
+S	4626	SetCriticalStage			1	55	0	CriticalStage
+S	4627	IsInCriticalStage			1	55	0	CriticalStage
+S	4628	RemoveFromAllFactions			1
+S	4629	GetXPForNextLevel			0
+S	4630	ShowLockpickMenuDebug	slpmd		0	1	1	Integer
+S	4631	ForceSave			0
+S	4632	SetSPECIALPoints			0	1	0	Integer
+S	4633	AddSPECIALPoints			0	1	0	Integer
+S	4634	SetTagSkills			0	1	0	Integer	1	1	Integer
+S	4635	AddTagSkills			0	1	0	Integer
+S	4636	Sin			0	2	0	Float	1	1	Int
+S	4637	Cos			0	2	0	Float	1	1	Int
+S	4638	Tan			0	2	0	Float	1	1	Int
+S	4639	Sqrt			0	2	0	Float
+S	4640	Log			0	2	0	Float	2	1	Float
+S	4641	Abs			0	2	0	Float
+S	4642	GetQuestCompleted	GetQC		0	14	0	Quest
+S	4643	ForceTerminalBack			0
+S	4644	PipBoyRadioOff			0
+S	4645	AutoDisplayObjectives			0	1	0	Integer
+S	4646	IsGoreDisabled			0
+S	4647	FadeSFX	FSFX		0	2	0	Float
+S	4648	SetMinimalUse			1	1	0	Integer
+S	4649	SetPCCanUsePowerArmor			0	1	0	Integer
+S	4650	ShowQuestStages	SQS		0	14	0	Quest
+S	4651	GetSpellUsageNum			1	11	0	Magic Item
+S	4652	ForceRadioStationUpdate	FRSU		0
+S	4653	GetActorsInHigh			0
+S	4654	HasLoaded3D			0
+S	4655	DisableAllMines			0
+S	4656	SetLastExtDoorActivated			0	4	0	ObjectReferenceID
+S	4657	KillQuestUpdates	KQU		0
+S	4658	IsImageSpaceActive			0	42	0	Imagespace Modifier ID
+S	4659	AddFormToFormList			0	37	0	Form List	61	0	Any Form
+S	4660	AddNPCToLeveledList			0	58	0	Leveled Character	56	0	NPC or Leveled Character	1	0	Level
+S	4661	AddCreatureToLeveledList			0	59	0	Leveled Creature	57	0	Creature or Leveled Creature	1	0	Level
+S	4662	AddItemToLeveledList			0	60	0	Leveled Item	3	0	Object ID	1	0	Level	1	0	Count	2	0	Health Percent
+S	4663	RemapWaterType			0	61	0	Form	61	0	Form
+S	4664	SetReputation			0	62	0	Reputation	1	0	Int	2	0	Float
+S	4665	AddReputation			0	62	0	Reputation	1	0	Int	1	0	Int
+S	4666	RemoveReputation			0	62	0	Reputation	1	0	Int	1	0	Int
+S	4667	AddReputationExact			0	62	0	Reputation	1	0	Int	2	0	Float
+S	4668	RemoveReputationExact			0	62	0	Reputation	1	0	Int	2	0	Float
+S	4669	GetReputation			0	62	0	Reputation	1	0	Int
+S	4670	GetReputationPct			0	62	0	Reputation	1	0	Int
+S	4671	GetReputationThreshold			0	62	0	Reputation	1	0	Int
+S	4672	TriggerScreenSplatter	tssp	Trigger screen splatter	0	1	0	Integer	2	0	Float	2	0	Float	2	0	Float
+S	4673	ClearScreenSplatter	cssp	Clear screen splatter	0
+S	4674	SetScreenSplatterTexture	sspt	Set screen splatter texture	0	0	0	String	1	0	Int
+S	4675	SetScreenSplatterFade	sspf	Set screen splatter fade time	0	2	0	Float	1	0	Int
+S	4676	ShowLoveTesterMenu	sltm		0
+S	4677	ShowLoveTesterMenuParams	sltmp		0	1	0	Integer
+S	4678	SetCameraFOV	FOV	Change the camera's field of view (in deg): default 75	0	2	1	Float	2	1	Float
+S	4679	ShowTraitSelectMenu	stsm		0
+S	4680	SetSecuritronExpression	setsecexp		0	4	0	ObjectReferenceID	0	0	String	0	0	String
+S	4681	RemoveAllTypedItems			1	26	1	Container	1	1	Ownership Added	1	1	No Message Flag	1	1	Type	37	1	Holdout List
+S	4682	IsHardcore			1
+S	4683	SetHardcore			1	1	0	Integer
+S	4684	ToggleDemigodMode	TDM		0
+S	4685	DetonatePlacedExplosives	dpe		1
+S	4686	GetOwnerLastTarget	golt		1
+S	4687	MoveToMarkerWithFade	MoveToFade		1	4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
+S	4688	ShowRecipeMenu	craft		1	61	1	Form
+S	4689	ShowSlotMachineMenu	sslm		0
+S	4690	ShowSlotMachineMenuParams	sslmp		0	63	0	Casino	1	0	Min Bet	1	0	Max Bet	1	0	Max Winnings
+S	4691	ShowBlackJackMenu	sbjm		0
+S	4692	ShowBlackJackMenuParams	sbjmp		0	63	0	Casino	1	0	Min Bet	1	0	Max Bet	1	0	Max Winnings
+S	4693	ShowRouletteMenu	srm		0
+S	4694	ShowRouletteMenuParams	srmp		0	63	0	Casino	1	0	Min Bet	1	0	Max Bet	1	0	Max Winnings
+S	4695	IsCodeRedeemed			0	0	0	String
+S	4696	RedeemCode			0	0	0	String
+S	4697	GetForceHitReaction			0
+S	4698	ShowCaravanMenu	crvn		1	68	0	Caravan Deck	1	0	AI TYPE	2	0	BET PERCENTAGE
+S	4699	AddCardToPlayer	addcard		1
+S	4700	GetCasinoWinningsLevel			0	63	0	Casino
+S	4701	SetCasinoWinningsLevel			0	63	0	Casino	1	0	Winning Level
+S	4702	UnlockChallenge			0	65	0	Challenge
+S	4703	ChallengeLocked			0	65	0	Challenge
+S	4704	IsPlayerInRegion			0	69	0	Region
+S	4705	SetCasinoCheatLevel	casinocheat		0	1	0	Integer
+S	4706	GetCasinoWinningStage			0	63	0	Casino
+S	4707	PlaceAtReticle		Put an object at the reticle location	0	21	0	ObjectID	1	1	Count	2	1	MinDistance	2	1	MaxDistance
+S	4708	PlayerInRegion			0	69	0	Region
+S	4709	ObjectUnderReticle		return the object under the reticle	0	2	1	MinDistance	2	1	MaxDistance
+S	4710	GetChallengeCompleted			0	65	0	Challenge
+S	4711	RevokeCode			0	0	0	String
+S	4712	ShowTraitMenu	traitmenu		0
+S	4713	SwapTextureOnRef	SwapTexture		0	4	0	ObjectReferenceID	0	0	String	0	0	String
+S	4714	DisableHardcoreTracking	babby		0
+S	4715	IsAlwaysHardcore	behemoth		1
+S	4716	RemoveRecurringFromChallenge	rrfc		0	65	0	Challenge
+S	4717	ResetXP	resetxp		1
+S	4718	GetDLCCount	dlccount	Returns how many DLC packages are installed.	0
+S	4719	IsDLCInstalled	hasdlc	Query if a particular DLC package is installed by file name or friendly display name.  Takes one string as a parameter.	0	0	0	String
+S	4720	EnableLoadingMenu		Enable or disables the loading menu	0	1	0	Integer
+S	4721	IsLoadingMenuEnabled	LoadMenuCheck	Checks if the loading menu is open	0
+S	4722	IsActorRefEssential		Is an actor reference essential	0
+S	4723	SetActorRefEssential		Set actor reference to essential	0	1	0	Integer
+S	4724	IsNoHumanGoreExe		Is this exe build with no gore	0
+S	4725	IncrementScriptedChallenge		Increment a scripted challenge	0	65	0	Challenge
+S	4726	PersistentRefCount	prc	Count Persistent References	0
+S	4727	AlwaysShowActorSubtitles		Set actor to always show subtitles	0	1	0	Integer
+S	4728	SetRadioToDialogueOnlyMode		Set radio to dialogue only mode	0	1	0	Integer
+S	4729	ShowSleepWaitMenu		Show sleep wait menu	0	1	0	Integer	1	1	Integer
+S	4730	GetContainerInventoryCount		Get number of items in a container	0
+S	4731	SystemSave		Init a System Save	0
+S	4732	PrintTrackedCells		Prints cell load and unload counts	0	1	1	Integer
+S	4733	ClearTrackedCells		Clears all cell tracking data	0
+S	4734	EnableCellTracking		Enables or disables cell tracking	0	1	0	Integer
+S	4735	GetInCharGen		A value of 1 will be in chargen.	0
+K	16	Begin			0
+K	17	End			0
+K	18	Short	int		0
+K	19	Long			0
+K	20	Float			0
+K	21	Set			0
+K	22	If			0
+K	23	Else			0
+K	24	ElseIf			0
+K	25	EndIf			0
+K	26	While_DEPRECATED			0
+K	27	EndWhile_DEPRECATED			0
+K	28	.			0
+K	29	ScriptName	scn		0
+K	30	Return			0
+K	31	Reference	ref		0

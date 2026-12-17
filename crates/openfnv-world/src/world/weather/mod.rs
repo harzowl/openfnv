@@ -150,6 +150,11 @@ impl World {
         self.game_settings.get(editor_id)
     }
 
+    /// Iterates loaded game settings in unspecified order for console listings.
+    pub fn game_settings(&self) -> impl Iterator<Item = &GameSetting> {
+        self.game_settings.values()
+    }
+
     /// Returns a four-byte float setting by editor ID.
     #[must_use]
     pub fn game_setting_float(&self, editor_id: &str) -> Option<f32> {
