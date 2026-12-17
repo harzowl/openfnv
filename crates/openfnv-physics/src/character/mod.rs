@@ -11,26 +11,26 @@ use rapier3d::prelude::*;
 use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_position};
 
 /// Game units per Havok unit in the retail executable.
-pub const HAVOK_UNIT: f32 = 6.999_125_7;
+const HAVOK_UNIT: f32 = 6.999_125_7;
 
 /// World gravity magnitude in game units per second squared.
 ///
 /// The retail Havok world runs at 98.1 Havok units a second squared.
-pub const GRAVITY: f32 = 98.1 * HAVOK_UNIT;
+const GRAVITY: f32 = 98.1 * HAVOK_UNIT;
 
 /// Cosine of the steepest walkable slope, 47 degrees.
-pub const MAX_SLOPE_COSINE: f32 = 0.681_998_4;
+const MAX_SLOPE_COSINE: f32 = 0.681_998_4;
 
 /// Fallback humanoid half extents when the player skeleton has no `BSBound`.
 ///
 /// These are the engine's built-in stand-in extents before actor scale.
-pub const DEFAULT_HALF_EXTENTS: Extents = Extents::new(23.0, 17.5, 64.0);
+const DEFAULT_HALF_EXTENTS: Extents = Extents::new(23.0, 17.5, 64.0);
 
 /// Retail eye level above the feet before actor scale.
-pub const EYE_LEVEL: f32 = 120.0;
+const EYE_LEVEL: f32 = 120.0;
 
 /// Retail step height before actor scale.
-pub const STEP_HEIGHT: f32 = 31.0;
+const STEP_HEIGHT: f32 = 31.0;
 
 /// Character tuning in game units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -116,6 +116,12 @@ impl CharacterConfig {
             contact_margin: 0.15 * HAVOK_UNIT,
             ground_snap_distance: STEP_HEIGHT * scale * 0.5,
         }
+    }
+
+    /// Returns the engine's fallback humanoid half extents.
+    #[must_use]
+    pub const fn fallback_half_extents() -> Extents {
+        DEFAULT_HALF_EXTENTS
     }
 
     /// Returns the capsule centre above the actor's feet.

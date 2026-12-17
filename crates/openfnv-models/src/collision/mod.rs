@@ -3,7 +3,7 @@
 mod cache;
 pub(crate) mod shapes;
 
-pub use cache::{CollisionCache, CollisionCacheMetrics, MAX_CACHED_COLLIDER_CHUNKS};
+pub use cache::{CollisionCache, CollisionCacheMetrics};
 
 use std::sync::Arc;
 

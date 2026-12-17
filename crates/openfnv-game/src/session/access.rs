@@ -6,7 +6,7 @@ use openfnv_core::{GameTime, PlanarDirection, Position, Radians, Triangle};
 use openfnv_data::{Rotation, Transform};
 use openfnv_world::{CellHandle, World};
 
-use super::{Input, LOOK_LIMIT, Pose, Session};
+use super::{Input, LOOK_LIMIT, MOUSE_SENSITIVITY, Pose, Session};
 
 /// Original default for `fDefaultWorldFOV`, in degrees.
 const DEFAULT_WORLD_FOV: f32 = 75.0;
@@ -24,6 +24,18 @@ const DEFAULT_NO_LOD_FAR_MIN: f32 = 1_700.0;
 const DEFAULT_NO_LOD_FAR_MAX: f32 = 10_240.0;
 
 impl Session {
+    /// Returns the retail pitch limit used by first-person looking.
+    #[must_use]
+    pub fn look_limit() -> Radians {
+        Radians::new(LOOK_LIMIT)
+    }
+
+    /// Returns the retail starting game hour for a new session.
+    #[must_use]
+    pub fn initial_game_hour() -> GameTime {
+        GameTime::from_hours(super::DEFAULT_GAME_HOUR)
+    }
+
     /// Adds one world-space convex hull as static collision.
     ///
     /// Returns whether Rapier accepted the hull.
@@ -211,6 +223,19 @@ pub(super) fn player_rotation(rotation: Rotation) -> Rotation {
         Radians::new(-rotation.pitch),
         Radians::new(0.0),
         Radians::new(-rotation.yaw),
+    )
+}
+
+/// Converts accumulated mouse motion into a look delta in radians.
+///
+/// The host reports X to the right and Y down. Both axes are negated so moving
+/// right turns right and moving down looks down.
+#[must_use]
+pub fn mouse_look(delta_x: f32, delta_y: f32) -> Rotation {
+    Rotation::new(
+        Radians::new(-delta_y * MOUSE_SENSITIVITY),
+        Radians::new(0.0),
+        Radians::new(-delta_x * MOUSE_SENSITIVITY),
     )
 }
 

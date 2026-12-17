@@ -9,7 +9,7 @@ use openfnv_formats_nif::{Nif, Scene};
 use crate::collision::shapes::{LocalColliders, colliders_from_nif};
 
 /// Maximum parsed models retained by one shared model cache.
-pub const MAX_CACHED_MODELS: usize = 256;
+const MAX_CACHED_MODELS: usize = 256;
 
 /// Snapshot of the shared parsed-model cache bounds and counters.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

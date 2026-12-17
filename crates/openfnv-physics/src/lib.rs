@@ -15,10 +15,7 @@ mod world;
 #[cfg(test)]
 mod tests;
 
-pub use character::{
-    Character, CharacterConfig, CharacterState, DEFAULT_HALF_EXTENTS, EYE_LEVEL, GRAVITY,
-    HAVOK_UNIT, MAX_SLOPE_COSINE, STEP_HEIGHT,
-};
+pub use character::{Character, CharacterConfig, CharacterState};
 pub use clock::{PhysicsClock, StepPlan};
 pub use filter::{CollisionFilter, GroupFilter};
 pub use query::{RayHit, SweepHit};

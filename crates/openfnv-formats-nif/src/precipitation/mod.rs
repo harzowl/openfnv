@@ -13,7 +13,7 @@ pub use transform::PrecipitationTransform;
 use crate::prelude::*;
 
 /// Path compared case-insensitively to select the snow shader variants.
-pub const SNOW_MODEL_PATH: &str = "Sky\\Snow.NIF";
+const SNOW_MODEL_PATH: &str = "Sky\\Snow.NIF";
 
 /// Returns whether a precipitation model path selects the snow variants.
 ///

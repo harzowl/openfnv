@@ -281,7 +281,6 @@ fn selects_snow_only_by_case_insensitive_model_path() {
     assert!(crate::is_snow_model("sky\\snow.nif"));
     assert!(!crate::is_snow_model("Sky\\Snow.nif.backup"));
     assert!(!crate::is_snow_model("Sky\\Rain.nif"));
-    assert_eq!(crate::SNOW_MODEL_PATH, "Sky\\Snow.NIF");
 }
 
 fn birth_rates(model: &PrecipitationModel) -> Vec<u16> {
