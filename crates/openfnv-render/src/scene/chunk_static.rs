@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use openfnv_assets::AssetSource;
-use openfnv_core::{FormId, TransformMatrix};
+use openfnv_core::{FormId, Position, TransformMatrix};
 use openfnv_data::RecordKind;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Material;
@@ -15,6 +15,7 @@ use crate::{
     reference_transform,
 };
 
+use super::fade::ModelFade;
 use super::world::SceneMesh;
 
 /// The default pipeline state for terrain and untextured meshes.
@@ -49,6 +50,9 @@ pub(in crate::scene) fn terrain_texture(
 pub(in crate::scene) struct Statics {
     /// Scene meshes in terrain-first order; see `SceneMesh`.
     pub(in crate::scene) meshes: Vec<SceneMesh>,
+
+    /// Model fade data parallel to `meshes`; `None` for terrain.
+    pub(in crate::scene) fades: Vec<Option<ModelFade>>,
 
     /// Texture sources, in first-use order.
     pub(in crate::scene) textures: Vec<Dds>,
@@ -241,6 +245,11 @@ fn add_model(
         return;
     };
 
+    let fade = ModelFade {
+        center: transform.transform_point(Position::ZERO),
+        radius: model_bound_radius(scene),
+    };
+
     for placed in place_scene_with_transform(scene, transform) {
         let material = RenderMaterial::from_nif(&placed.material);
         let path = placed
@@ -261,5 +270,44 @@ fn add_model(
             material,
             texture,
         });
+        result.fades.push(Some(fade));
     }
+}
+
+/// Computes a model's local root bound radius in model units.
+///
+/// The retail fade range uses the model root's world-bound radius before
+/// reference placement, and falls back to the farthest model vertex when the
+/// bound radius is negligible.
+fn model_bound_radius(scene: &openfnv_formats_nif::Scene) -> f32 {
+    let mut radius = 0.0f32;
+
+    for mesh in &scene.meshes {
+        let scale = row_length(mesh.world.first_row)
+            .max(row_length(mesh.world.second_row))
+            .max(row_length(mesh.world.third_row));
+        let center = mesh.world.transform_point(mesh.geometry.bound_center);
+        let center_distance =
+            (center.x * center.x + center.y * center.y + center.z * center.z).sqrt();
+
+        radius = radius.max(center_distance + mesh.geometry.bound_radius * scale);
+    }
+
+    if radius < 0.001 {
+        for mesh in &scene.meshes {
+            for position in &mesh.geometry.positions {
+                let point = mesh.world.transform_point(*position);
+                let distance = (point.x * point.x + point.y * point.y + point.z * point.z).sqrt();
+
+                radius = radius.max(distance);
+            }
+        }
+    }
+
+    radius
+}
+
+/// Measures how much one affine row scales its axis.
+fn row_length(row: openfnv_core::TransformRow) -> f32 {
+    (row.x * row.x + row.y * row.y + row.z * row.z).sqrt()
 }

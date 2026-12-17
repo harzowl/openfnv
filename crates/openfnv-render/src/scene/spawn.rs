@@ -7,68 +7,79 @@ use bevy::prelude::*;
 
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
+use crate::scene::fade::SceneFade;
 use crate::scene::worker::PreparedChunk;
 
 /// Entities and assets owned by one spawned scene chunk.
-pub(super) struct SpawnedChunk {
+pub(crate) struct SpawnedChunk {
     /// Stable chunk key used to match chunks across windows.
-    pub(super) key: ChunkKey,
+    pub(crate) key: ChunkKey,
 
     /// Parent used to hide the whole chunk at once.
-    pub(super) root: Entity,
+    pub(crate) root: Entity,
 
     /// Mesh entities, children of the root.
-    pub(super) entities: Vec<Entity>,
+    pub(crate) entities: Vec<Entity>,
 
     /// Mesh handles spawned for this chunk.
-    pub(super) meshes: Vec<Handle<Mesh>>,
+    pub(crate) meshes: Vec<Handle<Mesh>>,
 
     /// Material assets owned by this chunk.
-    pub(super) materials: Vec<Handle<WorldMaterial>>,
+    pub(crate) materials: Vec<Handle<WorldMaterial>>,
 
     /// Decoded texture assets owned by this chunk.
-    pub(super) images: Vec<Handle<Image>>,
+    pub(crate) images: Vec<Handle<Image>>,
 }
 
 /// One chunk currently being spawned under the main-thread budget.
-pub(super) struct SpawningChunk {
+pub(crate) struct SpawningChunk {
     /// Prepared chunk data shared with the worker cache.
-    pub(super) chunk: Arc<PreparedChunk>,
+    pub(crate) chunk: Arc<PreparedChunk>,
 
     /// Handles matching the chunk texture indices.
-    pub(super) images: Vec<Option<Handle<Image>>>,
+    pub(crate) images: Vec<Option<Handle<Image>>>,
 
     /// Index of the next mesh to spawn.
-    pub(super) next_mesh: usize,
+    pub(crate) next_mesh: usize,
 
     /// Entities and assets added so far.
-    pub(super) handles: SpawnedChunk,
+    pub(crate) handles: SpawnedChunk,
 }
 
 /// One desired window being spawned incrementally.
-pub(super) struct SpawningWindow {
+pub(crate) struct SpawningWindow {
     /// Chunk keys that make up the desired window.
-    pub(super) desired_set: HashSet<ChunkKey>,
+    pub(crate) desired_set: HashSet<ChunkKey>,
 
     /// Prepared chunks that still need to start spawning.
-    pub(super) pending: VecDeque<Arc<PreparedChunk>>,
+    pub(crate) pending: VecDeque<Arc<PreparedChunk>>,
 
     /// Chunk currently consuming the spawn budget.
-    pub(super) active: Option<SpawningChunk>,
+    pub(crate) active: Option<SpawningChunk>,
 
     /// Completed hidden chunks waiting for the window switch.
-    pub(super) spawned: Vec<SpawnedChunk>,
+    pub(crate) spawned: Vec<SpawnedChunk>,
+}
+
+/// Shared per-window material and fade options for scene spawning.
+#[derive(Clone, Copy)]
+pub(crate) struct SpawnOptions {
+    /// Whether alpha-tested materials use the MSAA coverage path.
+    pub(crate) transparency_coverage: bool,
+
+    /// Category multiplier for placed model fades.
+    pub(crate) object_fade_multiplier: f32,
 }
 
 /// Consumes the frame's mesh budget across entering chunks.
-pub(super) fn spawn_budget(
+pub(crate) fn spawn_budget(
     commands: &mut Commands,
     spawning: &mut SpawningWindow,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<WorldMaterial>,
     images: &mut Assets<Image>,
     budget: usize,
-    transparency_coverage: bool,
+    options: SpawnOptions,
 ) {
     let _span = tracing::trace_span!("spawn_scene").entered();
     let mut remaining = budget;
@@ -85,14 +96,7 @@ pub(super) fn spawn_budget(
         let Some(active) = spawning.active.as_mut() else {
             break;
         };
-        spawn_prepared_meshes(
-            commands,
-            active,
-            meshes,
-            materials,
-            &mut remaining,
-            transparency_coverage,
-        );
+        spawn_prepared_meshes(commands, active, meshes, materials, &mut remaining, options);
 
         if active.next_mesh >= active.chunk.meshes.len() {
             finish_chunk(spawning);
@@ -154,7 +158,7 @@ fn spawn_prepared_meshes(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<WorldMaterial>,
     remaining: &mut usize,
-    transparency_coverage: bool,
+    options: SpawnOptions,
 ) {
     while *remaining > 0 {
         let Some(prepared) = spawning.chunk.meshes.get(spawning.next_mesh) else {
@@ -171,23 +175,34 @@ fn spawn_prepared_meshes(
         material.base_mut().base_color_texture = texture.clone();
 
         if texture.is_some() {
-            material.base_mut().base_color = Color::WHITE;
+            material.set_base_color(Color::WHITE);
         } else if let Some(color) = prepared.fallback_color {
-            material.base_mut().base_color =
-                Color::srgba_u8(color.red, color.green, color.blue, color.alpha);
+            material.set_base_color(Color::srgba_u8(
+                color.red,
+                color.green,
+                color.blue,
+                color.alpha,
+            ));
         }
 
-        material.set_coverage_enabled(transparency_coverage);
+        material.set_coverage_enabled(options.transparency_coverage);
 
         let material = materials.add(material);
-        let entity = commands
-            .spawn((
-                Mesh3d(mesh.clone()),
-                MeshMaterial3d(material.clone()),
-                Transform::IDENTITY,
-                ChildOf(spawning.handles.root),
-            ))
-            .id();
+        let mut entity = commands.spawn((
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::IDENTITY,
+            ChildOf(spawning.handles.root),
+        ));
+
+        if let Some(fade) = prepared.fade {
+            entity.insert((
+                SceneFade::new(fade, options.object_fade_multiplier),
+                Visibility::Hidden,
+            ));
+        }
+
+        let entity = entity.id();
         spawning.handles.entities.push(entity);
         spawning.handles.meshes.push(mesh);
         spawning.handles.materials.push(material);

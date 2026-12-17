@@ -1,0 +1,142 @@
+//! Retail model fade-distance tests.
+
+use openfnv_core::Position;
+use openfnv_settings::Lod;
+
+use crate::scene::fade::{ModelFade, SceneFade, advance_fade, fade_range, target_fade};
+
+/// Returns settings with simple unit multipliers for distance tests.
+fn unit_lod() -> Lod {
+    Lod {
+        bound_radius_multiplier: 1.0,
+        fade_out_percent: 0.5,
+        minimum_near_distance: 0.0,
+        object_fade_multiplier: 1.0,
+        fade_in_seconds: 1.0,
+        fade_out_seconds: 1.0,
+        ..Lod::default()
+    }
+}
+
+#[test]
+fn fade_range_uses_model_radius_loaded_window_cap_and_minimum_near() {
+    let lod = Lod::default();
+
+    assert_eq!(fade_range(100.0, 5, &lod), (600.0, 1000.0));
+    assert_eq!(fade_range(40.0, 5, &lod), (500.0, 1000.0));
+
+    let (near, far) = fade_range(1000.0, 5, &lod);
+
+    assert!((near - 4315.2).abs() < 0.01);
+    assert!((far - 7192.0).abs() < 0.01);
+}
+
+#[test]
+fn fade_distance_depends_on_the_category_multiplier() {
+    let lod = Lod {
+        object_fade_multiplier: 5.0,
+        item_fade_multiplier: 3.0,
+        actor_fade_multiplier: 6.0,
+        ..Lod::default()
+    };
+    let camera = Position::new(0.0, 0.0, 0.0);
+    let model = Position::new(4800.0, 0.0, 0.0);
+
+    let object = target_fade(model, 100.0, lod.object_fade_multiplier, camera, 5, &lod);
+    let item = target_fade(model, 100.0, lod.item_fade_multiplier, camera, 5, &lod);
+    let actor = target_fade(model, 100.0, lod.actor_fade_multiplier, camera, 5, &lod);
+
+    assert!((object - 0.1).abs() < 1e-5);
+    assert_eq!(item, 0.0);
+    assert!((actor - 0.5).abs() < 1e-5);
+}
+
+#[test]
+fn small_models_snap_with_retail_hysteresis() {
+    let lod = Lod::default();
+    let mut fade = SceneFade::new(
+        ModelFade {
+            center: Position::ZERO,
+            radius: 100.0,
+        },
+        lod.object_fade_multiplier,
+    );
+
+    for (x, current, faded_in) in [
+        (10_000.0, 1.0, true),
+        (12_000.0, 1.0, true),
+        (13_500.0, 0.0, false),
+        (12_000.0, 0.0, false),
+        (10_000.0, 1.0, true),
+    ] {
+        advance_fade(&mut fade, Position::new(x, 0.0, 0.0), 5, &lod, 0.016);
+        assert_eq!((fade.current, fade.faded_in), (current, faded_in), "x={x}");
+    }
+}
+
+#[test]
+fn large_models_fade_over_the_retail_fade_times() {
+    let lod = Lod {
+        object_fade_multiplier: 15.0,
+        ..unit_lod()
+    };
+    let mut fade = SceneFade::new(
+        ModelFade {
+            center: Position::ZERO,
+            radius: 1000.0,
+        },
+        lod.object_fade_multiplier,
+    );
+
+    let near = Position::new(0.0, 0.0, 0.0);
+    let far = Position::new(16_000.0, 0.0, 0.0);
+
+    advance_fade(&mut fade, near, 5, &lod, 0.25);
+    assert!((fade.current - 0.1).abs() < 1e-6);
+    assert!(!fade.faded_in);
+
+    for _ in 0..9 {
+        advance_fade(&mut fade, near, 5, &lod, 0.25);
+    }
+
+    assert_eq!((fade.current, fade.faded_in), (1.0, true));
+
+    advance_fade(&mut fade, far, 5, &lod, 0.25);
+    assert!((fade.current - 0.9).abs() < 1e-6);
+    assert!(fade.faded_in);
+
+    for _ in 0..9 {
+        advance_fade(&mut fade, far, 5, &lod, 0.25);
+    }
+
+    assert_eq!((fade.current, fade.faded_in), (0.0, false));
+}
+
+#[test]
+fn world_material_fade_scales_alpha_and_switches_to_blend() {
+    use bevy::color::Alpha;
+    use bevy::pbr::Material as _;
+    use bevy::prelude::{AlphaMode, StandardMaterial};
+
+    use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
+
+    let policy = WorldAlphaPolicy {
+        blend: false,
+        alpha_test: None,
+        coverage: CoverageMode::Off,
+    };
+    let mut material = WorldMaterial::new(StandardMaterial::default(), policy);
+
+    assert_eq!(material.alpha_mode(), AlphaMode::Opaque);
+
+    material.set_fade_alpha(0.5);
+
+    assert_eq!(material.alpha_mode(), AlphaMode::Blend);
+    assert_eq!(material.fade_alpha(), 0.5);
+    assert_eq!(material.base().base_color.alpha(), 0.5);
+
+    material.set_fade_alpha(1.0);
+
+    assert_eq!(material.alpha_mode(), AlphaMode::Opaque);
+    assert_eq!(material.base().base_color.alpha(), 1.0);
+}
