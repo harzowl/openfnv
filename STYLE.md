@@ -261,15 +261,46 @@ Docs are written for someone who wants to do a thing.
 
 ### Rustdoc
 
-Rustdoc must add what the name and signature do not: why the item exists, when
-it is called, invariants, or an example. Do not restate the field name or return
-type. If a field or function only needs a restatement, rename it or remove it.
+Rustdoc starts with a short summary sentence. When the item needs more
+context, put a blank `///` line after the summary, then write the longer
+description. The description must add what the name and signature do not: why
+the item exists, when it is called, invariants, or an example. Do not restate
+the field name or return type. If a field or function only needs a restatement,
+rename it or remove it.
+
+Bad:
+
+```rust
+/// Static chance weight.
+pub chance: u32,
+```
+
+Good:
+
+```rust
+/// Fallback selection weight.
+///
+/// Used when `global` is absent. A zero weight skips this entry; a referenced
+/// global replaces this value before the roll.
+pub chance: u32,
+```
+
+For each new or changed doc comment, record at least one of:
+
+- the source or format encoding, such as the subrecord or block it comes from;
+- units, range, default, or mask;
+- the behaviour for zero, absent, or invalid values;
+- who consumes the value and how it changes behaviour;
+- an invariant callers must preserve.
+
+Reject label-only docs such as `Static chance weight`, `Parsed flags`,
+`Raw bytes`, `Current state`, and `Stored path`.
 
 - Every module and every item rustdoc can show has a description, including
   private items. The description must add context; a restatement is not a
-  description. `xtask check` enforces presence; `missing_docs` is denied for the
-  public API; CI builds the docs with rustdoc warnings denied, so broken
-  intra-doc links fail the check.
+  description. `xtask check` enforces presence and rejects restatement-only
+  docs; `missing_docs` is denied for the public API; CI builds the docs with
+  rustdoc warnings denied, so broken intra-doc links fail the check.
 - Use `no_run` for Rust examples that must compile but must not execute, `text`
   for shell or generated output, and `compile_fail` for rejected usage. Do not
   use `ignore` for Rust examples that can compile.

@@ -128,6 +128,8 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 Every agent must review its complete diff under [Reviewing changes](../../STYLE.md#reviewing-changes) before calling the change done. Passing checks does not excuse leaving invented APIs, plausible fallbacks, duplicated helpers, placeholder or dead code, weak tests or messy documentation in the change.
 
+Before finishing, reread every new or changed Rustdoc comment. Start with a short summary sentence, separate any longer explanation with a blank `///` line, and add source, range, default, invariant or behavioral context that the name and type do not carry. Replace restatement-only comments instead of adding words.
+
 ## Tests
 
 - Every covered function names a test in its ledger row; test tiers live in [STYLE.md](../../STYLE.md#tests).
