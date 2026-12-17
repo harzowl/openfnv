@@ -3,7 +3,7 @@
 Three workflows cover pull requests, each in its own file:
 
 - **Format** (`format.yml`): Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
-- **Lint** (`lint.yml`): `xtask check`, the parity ledger, the Python tests, clippy, the workspace docs with private items and rustdoc warnings denied, and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
+- **Lint** (`lint.yml`): `xtask check`, the parity ledger, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
 - **Tests** (`tests.yml`): the workspace tests through nextest, excluding the app binary, then the workspace doc tests so `no_run` examples still compile.
 
 Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time; the single sequential job took about five minutes, the split takes about two and a half.
@@ -33,7 +33,6 @@ The script runs:
 ```sh
 tools/format.sh --check
 cargo clippy --workspace --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
@@ -42,7 +41,7 @@ cargo nextest run --workspace --exclude openfnv-app
 cargo test --workspace --doc
 ```
 
-Release builds are not automated yet.
+Release builds and Rustdoc generation are not automated yet. When release CI/CD is added, it should build workspace docs with private items and rustdoc warnings denied; normal hooks, pull request workflows and `tools/check.sh` do not generate docs.
 
 ## Non-blocking loop
 

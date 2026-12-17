@@ -89,9 +89,9 @@ Enable the tracked hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
-The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the parity ledger and the `xtask` repository rules; workspace documentation is checked in CI.
+The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the parity ledger and the `xtask` repository rules. Workspace Rustdoc generation is reserved for future release CI/CD and is not part of the default hooks or pull request checks.
 
-The pre-push hook rejects pushes to `main` and `master` and branch names that do not match the pattern. It does not run the checks itself; every pull request runs the three CI workflows. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, docs, `cargo deny` and nextest. The `Format` workflow installs the same tools directly; it does not use Nix.
+The pre-push hook rejects pushes to `main` and `master` and branch names that do not match the pattern. It does not run the checks itself; every pull request runs the three CI workflows. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny` and nextest. The `Format` workflow installs the same tools directly; it does not use Nix.
 
 Never bypass a hook — `--no-verify`, a skip variable, `[skip ci]`, a changed `core.hooksPath`, deleting a hook or editing it into a no-op. A commit or push is valid only if the hooks actually ran; fix the failure. See [CI](docs/ci.md) for the workflows and their filters.
 
