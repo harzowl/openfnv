@@ -82,11 +82,10 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## CI and hooks
 
-- A maintainer-authored pull request skips CI by default. The pre-commit hook runs the fast gate and the pre-push hook runs `tools/check.sh`, which matches the workflows. Do not merge until that check passes.
+- Every pull request runs CI, including maintainer-authored pull requests. The pre-commit hook runs formatting, the parity ledger and `xtask check`; the pre-push hook validates branch names and protected branches. Neither hook builds docs or runs the full check, so the pushed branch does not need a local full run. Do not merge until the hosted check passes.
 - A commit or push is valid only if the hooks actually ran. Never make a hook not run, or return success without running its checks. That includes `git commit -n`/`--no-verify`, `git push --no-verify`, skip variables such as `SKIP` or `SKIP_CHECK`, `[skip ci]`/`[ci skip]`, a changed `core.hooksPath`, deleting a hook, or editing one into a no-op.
 - If a hook fails, fix the cause. If the hook itself is wrong, change the hook in its own commit and explain why.
-- Do not add `ci:run` unless the maintainer asks for the hosted check.
-- Do not try to skip CI on an outside pull request; it always runs.
+- Do not try to skip CI on any pull request; it always runs unless the change is docs-only.
 
 ## Parity claims
 

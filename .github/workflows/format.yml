@@ -2,7 +2,7 @@ name: Format
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +17,6 @@ env:
 
 jobs:
   format:
-    if: ${{ github.event_name != 'pull_request' || !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || contains(github.event.pull_request.labels.*.name, 'ci:run') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

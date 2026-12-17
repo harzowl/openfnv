@@ -18,5 +18,4 @@ fi
 
 tools/format.sh --check
 python3 tools/parity/ledger.py check
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --document-private-items
 cargo run --quiet --package xtask -- check
