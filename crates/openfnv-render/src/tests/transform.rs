@@ -129,6 +129,7 @@ fn mesh(translation: Position) -> Mesh {
         ),
         geometry: super::geometry(),
         material: Material::default(),
+        segments: Vec::new(),
     }
 }
 

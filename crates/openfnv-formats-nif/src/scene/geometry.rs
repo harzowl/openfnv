@@ -50,6 +50,9 @@ pub struct GeometryData {
 
     /// Radius of the block's bound sphere in NIF units.
     pub bound_radius: f32,
+
+    /// Linked `NiAdditionalGeometryData` block, when present.
+    pub additional_data: Option<u32>,
 }
 
 impl Nif {
@@ -107,7 +110,7 @@ impl Nif {
             Vec::new()
         };
         let _consistency = cursor.u16()?;
-        let _additional_data = cursor.u32()?;
+        let additional_data = optional_ref(&mut cursor, self)?;
         let indices = if strips {
             read_strips(&mut cursor, vertex_count)?
         } else {
@@ -124,6 +127,7 @@ impl Nif {
             indices,
             bound_center,
             bound_radius,
+            additional_data,
         }))
     }
 }

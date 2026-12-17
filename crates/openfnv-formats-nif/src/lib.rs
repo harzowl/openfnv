@@ -6,6 +6,7 @@
 //! string table, groups, block extents and footer roots. Typed block bodies
 //! and the scene graph come later.
 
+mod additional;
 mod collision;
 mod cursor;
 mod error;
@@ -20,6 +21,7 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
+pub use additional::{AdditionalChannel, AdditionalGeometry};
 pub use collision::{BodyOffset, CollisionBody, CollisionObject, CollisionShape, RigidBody};
 pub use error::{NifError, Result};
 pub use materials::properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
@@ -35,5 +37,5 @@ pub use precipitation::{
 };
 pub use scene::data::{Material, Mesh, Scene};
 pub use scene::geometry::GeometryData;
-pub use scene::shape::Shape;
+pub use scene::shape::{Segment, Shape};
 pub use scene::{Bound, Node};

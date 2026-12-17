@@ -8,7 +8,7 @@ use crate::materials::{MaterialProperty, Shader, TextureSet};
 use crate::prelude::*;
 use crate::scene::geometry::GeometryData;
 use crate::scene::is_node;
-use crate::scene::shape::is_shape;
+use crate::scene::shape::{Segment, is_shape};
 
 /// The maximum node nesting a scene build follows.
 const MAX_DEPTH: usize = 64;
@@ -27,6 +27,9 @@ pub struct Mesh {
 
     /// Resolved material state.
     pub material: Material,
+
+    /// Segment table for a `BSSegmentedTriShape`; empty for other shapes.
+    pub segments: Vec<Segment>,
 }
 
 /// Resolved material state for one mesh.
@@ -196,11 +199,13 @@ impl Nif {
             let Some(geometry) = self.parse_geometry_data(data_block)? else {
                 return Ok(());
             };
+            let segments = self.segments(block);
             scene.meshes.push(Mesh {
                 name: shape.object.name,
                 world,
                 geometry,
                 material,
+                segments,
             });
         }
 

@@ -8,6 +8,20 @@ use crate::prelude::*;
 /// The particle-system tail stores the same pair for each inline material.
 pub(crate) const MATERIAL_ENTRY_BYTES: usize = 8;
 
+/// One segment of a `BSSegmentedTriShape`: a run of its triangles the game
+/// can show or hide on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Segment {
+    /// Segment flags byte stored alongside the triangle run.
+    pub flags: u8,
+
+    /// First triangle in the shape's triangle list.
+    pub first_triangle: u32,
+
+    /// Number of triangles in this segment.
+    pub triangles: u32,
+}
+
 /// A `NiTriShape`, `NiTriStrips` or `BSSegmentedTriShape` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
@@ -73,6 +87,73 @@ impl Nif {
             active_material,
             needs_update,
         }))
+    }
+
+    /// Returns the segments of a `BSSegmentedTriShape` block.
+    ///
+    /// The segment table follows the ordinary shape fields at the end of the
+    /// block. Its entries store the starting vertex index, the triangle count
+    /// and a flags byte, with each start following on from the previous run.
+    /// Returns an empty list for other blocks or a table that does not add up.
+    #[must_use]
+    pub fn segments(&self, block: Block) -> Vec<Segment> {
+        if self.block_type(block) != Some("BSSegmentedTriShape") {
+            return Vec::new();
+        }
+
+        let bytes = self.block_body(block);
+        let max_segments = bytes.len() / 9;
+
+        for count in 1..=max_segments {
+            let Some(at) = bytes.len().checked_sub(9 * count + 4) else {
+                break;
+            };
+            let stored =
+                u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+
+            if stored as usize != count {
+                continue;
+            }
+
+            let mut out = Vec::with_capacity(count);
+            let mut next = 0u32;
+            let mut valid = true;
+
+            for index in 0..count {
+                let entry = at + 4 + index * 9;
+                let flags = bytes[entry];
+                let start = u32::from_le_bytes([
+                    bytes[entry + 1],
+                    bytes[entry + 2],
+                    bytes[entry + 3],
+                    bytes[entry + 4],
+                ]);
+                let triangles = u32::from_le_bytes([
+                    bytes[entry + 5],
+                    bytes[entry + 6],
+                    bytes[entry + 7],
+                    bytes[entry + 8],
+                ]);
+
+                if start != next {
+                    valid = false;
+                    break;
+                }
+
+                next = start.saturating_add(triangles.saturating_mul(3));
+                out.push(Segment {
+                    flags,
+                    first_triangle: start / 3,
+                    triangles,
+                });
+            }
+
+            if valid {
+                return out;
+            }
+        }
+
+        Vec::new()
     }
 }
 
