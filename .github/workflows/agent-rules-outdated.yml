@@ -12,4 +12,4 @@ permissions:
 jobs:
   outdated:
     name: Outdated
-    uses: harzowl/agent-rules/.github/workflows/outdated.yml@717bca294a38e4cf5989fc9f44a594f5524a9cf2
+    uses: harzowl/agent-rules/.github/workflows/outdated.yml@b87589af0d6f02da621160acf01020e22b2c4760
