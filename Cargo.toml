@@ -13,6 +13,7 @@ members = [
   "crates/openfnv-physics",
   "crates/openfnv-render",
   "crates/openfnv-settings",
+  "crates/openfnv-ui",
   "crates/openfnv-save",
   "crates/openfnv-formats-dds",
   "crates/openfnv-formats-nif",

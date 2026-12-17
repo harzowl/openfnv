@@ -7,7 +7,7 @@ use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::prelude::*;
 
 use crate::console::commands;
-use crate::console::{CONSOLE_VISIBLE_LINES, ConsoleState, MAX_INPUT_CHARS};
+use crate::console::{CONSOLE_VISIBLE_LINES, ConsoleState};
 use crate::menu::{HUD_ACCENT, StartMenu};
 use crate::ui::set_visibility;
 use crate::{DataDirectory, SessionHost};
@@ -95,7 +95,7 @@ pub(crate) fn interact(
     }
 
     if console.is_open() && keys.just_pressed(KeyCode::Backspace) {
-        console.input.pop();
+        console.pop_input();
     }
 
     let open = console.is_open();
@@ -117,25 +117,14 @@ fn handle_key(console: &mut ConsoleState, event: &KeyboardInput) {
         | KeyCode::Enter
         | KeyCode::NumpadEnter
         | KeyCode::Backspace => {}
-        _ => push_text(&mut console.input, event.text.as_deref().unwrap_or("")),
-    }
-}
-
-/// Appends printable text to the console input up to its buffer limit.
-fn push_text(input: &mut String, text: &str) {
-    for character in text.chars() {
-        if character.is_control() || input.chars().count() >= MAX_INPUT_CHARS {
-            continue;
-        }
-
-        input.push(character);
+        _ => console.push_input(event.text.as_deref().unwrap_or("")),
     }
 }
 
 /// Submits the current input line and appends command output.
 fn submit(console: &mut ConsoleState, host: &mut SessionHost, data: Option<&DataDirectory>) {
     let line = console.input.trim().to_string();
-    console.input.clear();
+    console.clear_input();
 
     if line.is_empty() {
         return;
@@ -151,31 +140,44 @@ fn submit(console: &mut ConsoleState, host: &mut SessionHost, data: Option<&Data
     }
 }
 
-/// Updates visibility and displayed console text.
+/// Updates cached visibility and text only when their revisions changed.
 pub(crate) fn update(
     console: Res<ConsoleState>,
     mut roots: Query<(&mut Node, &mut Visibility), With<ConsoleRoot>>,
     mut output: Query<&mut Text, (With<ConsoleOutput>, Without<ConsoleInput>)>,
     mut input: Query<&mut Text, (With<ConsoleInput>, Without<ConsoleOutput>)>,
+    mut rendered: Local<(Option<bool>, u64, u64)>,
 ) {
-    for (mut node, mut visibility) in &mut roots {
-        set_visibility(console.is_open(), &mut node, &mut visibility);
+    if rendered.0 != Some(console.is_open()) {
+        for (mut node, mut visibility) in &mut roots {
+            set_visibility(console.is_open(), &mut node, &mut visibility);
+        }
+
+        rendered.0 = Some(console.is_open());
     }
 
-    let start = console.lines.len().saturating_sub(CONSOLE_VISIBLE_LINES);
-    let visible = console.lines[start..].join("\n");
+    if rendered.1 != console.lines_revision() {
+        let start = console.lines.len().saturating_sub(CONSOLE_VISIBLE_LINES);
+        let visible = console.lines[start..].join("\n");
 
-    if let Ok(mut text) = output.single_mut()
-        && text.0 != visible
-    {
-        text.0 = visible;
+        if let Ok(mut text) = output.single_mut()
+            && text.0 != visible
+        {
+            text.0 = visible;
+        }
+
+        rendered.1 = console.lines_revision();
     }
 
-    let line = format!("{}|", console.input);
+    if rendered.2 != console.input_revision() {
+        let line = format!("{}|", console.input);
 
-    if let Ok(mut text) = input.single_mut()
-        && text.0 != line
-    {
-        text.0 = line;
+        if let Ok(mut text) = input.single_mut()
+            && text.0 != line
+        {
+            text.0 = line;
+        }
+
+        rendered.2 = console.input_revision();
     }
 }

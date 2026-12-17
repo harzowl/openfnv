@@ -13,6 +13,7 @@ use crate::collision_service::CollisionService;
 use crate::console::{self, ConsoleState};
 use crate::input::{look_rotation, map_input};
 use crate::menu::{self, StartMenu};
+use crate::save_catalog;
 use crate::session_settings;
 use crate::ui::reticle;
 
@@ -24,6 +25,7 @@ impl Plugin for OpenFnvSessionPlugin {
         app.add_message::<KeyboardInput>()
             .init_resource::<SessionHost>()
             .init_resource::<StartMenu>()
+            .init_resource::<save_catalog::SaveCatalog>()
             .init_resource::<ConsoleState>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<ButtonInput<MouseButton>>()
@@ -53,6 +55,7 @@ impl Plugin for OpenFnvSessionPlugin {
                     )
                         .chain(),
                     (
+                        save_catalog::poll,
                         menu::update::update,
                         menu::settings::update,
                         console::update,

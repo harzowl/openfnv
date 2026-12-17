@@ -95,3 +95,30 @@ fn send_text(app: &mut App, text: &str) {
 
     advance(app, 1.0 / 60.0);
 }
+
+#[test]
+fn console_revisions_follow_output_and_input_changes() {
+    let mut console = ConsoleState::default();
+
+    assert_eq!(console.lines_revision(), 0);
+    assert_eq!(console.input_revision(), 0);
+
+    console.push_line("first");
+    assert_eq!(console.lines_revision(), 1);
+
+    console.push_input("ab");
+    assert_eq!(console.input_revision(), 1);
+    assert_eq!(console.input(), "ab");
+
+    console.push_input("");
+    assert_eq!(console.input_revision(), 1);
+
+    console.pop_input();
+    assert_eq!(console.input(), "a");
+    assert_eq!(console.input_revision(), 2);
+
+    console.clear_input();
+    assert_eq!(console.input_revision(), 3);
+    console.clear_input();
+    assert_eq!(console.input_revision(), 3);
+}

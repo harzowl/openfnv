@@ -1,19 +1,28 @@
 //! Start menu state, pages and shared menu styling.
 
+pub(crate) mod display;
 pub(crate) mod interact;
 pub(crate) mod layout;
 pub(crate) mod settings;
 pub(crate) mod update;
 
+use std::path::PathBuf;
+
 use bevy::prelude::*;
 use openfnv_save::{SaveEntry, list_saves};
+use openfnv_ui::PagedList;
 
 use crate::DataDirectory;
-
 use crate::console::ConsoleState;
+use crate::save_catalog::SaveCatalog;
+
+pub(crate) use display::{control_color, entry_place, entry_prefix, is_quick_or_auto};
 
 /// Maximum numbered saves the retail save list counts.
 pub(crate) const MAX_SAVES: usize = 1000;
+
+/// Maximum save-list rows spawned or navigated on one page.
+pub(crate) const SAVE_ROWS_PER_PAGE: usize = 8;
 
 /// Returns whether the menu or console currently owns input.
 pub(crate) fn is_modal_open(menu: Option<&StartMenu>, console: Option<&ConsoleState>) -> bool {
@@ -84,6 +93,12 @@ pub enum Action {
     /// Return to the previous page or close the pause menu.
     Back,
 
+    /// Move to the previous page of the active save or load list.
+    PreviousPage,
+
+    /// Move to the next page of the active save or load list.
+    NextPage,
+
     /// Open one settings page.
     OpenSettings {
         /// Index into the generated linked page list.
@@ -133,6 +148,15 @@ pub struct StartMenu {
 
     /// Incremented when the rendered save lists must be rebuilt.
     pub(crate) list_revision: u64,
+
+    /// Pagination cursor for the save page.
+    save_page: PagedList,
+
+    /// Pagination cursor for the load page.
+    load_page: PagedList,
+
+    /// Save directory represented by the current entries and pending scan.
+    scan_directory: Option<PathBuf>,
 }
 
 impl Default for StartMenu {
@@ -144,6 +168,9 @@ impl Default for StartMenu {
             entries: Vec::new(),
             status: String::new(),
             list_revision: 1,
+            save_page: PagedList::new(SAVE_ROWS_PER_PAGE),
+            load_page: PagedList::new(SAVE_ROWS_PER_PAGE),
+            scan_directory: None,
         }
     }
 }
@@ -168,12 +195,12 @@ impl StartMenu {
     }
 
     /// Opens the pause menu on its main page.
-    pub(crate) fn open(&mut self, data: Option<&DataDirectory>) {
+    pub(crate) fn open(&mut self, data: Option<&DataDirectory>, catalog: Option<&mut SaveCatalog>) {
         self.open = true;
         self.page = Page::Main;
         self.selected = 0;
         self.status.clear();
-        self.refresh(data);
+        self.refresh(data, catalog);
     }
 
     /// Closes the menu and returns to gameplay.
@@ -181,36 +208,86 @@ impl StartMenu {
         self.open = false;
     }
 
-    /// Re-reads the save directory and bumps the save-list revision.
-    pub(crate) fn refresh(&mut self, data: Option<&DataDirectory>) {
-        self.entries = match data {
-            Some(data) => match list_saves(&data.saves_directory()) {
-                Ok(entries) => entries,
-                Err(error) => {
-                    tracing::warn!(%error, "could not list saves");
-                    Vec::new()
+    /// Refreshes cached save entries and queues a background directory scan.
+    pub(crate) fn refresh(
+        &mut self,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
+        let entries = match data {
+            Some(data) => {
+                let directory = data.saves_directory();
+                self.scan_directory = Some(directory.clone());
+
+                if let Some(catalog) = catalog {
+                    let cached = catalog
+                        .cached_entries(&directory)
+                        .map(<[SaveEntry]>::to_vec)
+                        .unwrap_or_default();
+                    catalog.request(&directory);
+                    cached
+                } else {
+                    match list_saves(&directory) {
+                        Ok(entries) => entries,
+                        Err(error) => {
+                            tracing::warn!(%error, "could not list saves");
+                            Vec::new()
+                        }
+                    }
                 }
-            },
-            None => Vec::new(),
+            }
+            None => {
+                self.scan_directory = None;
+                Vec::new()
+            }
         };
+
+        self.set_entries(entries);
+        self.list_revision = self.list_revision.wrapping_add(1);
+    }
+
+    /// Replaces the cached save entries and clamps both list pages.
+    fn set_entries(&mut self, entries: Vec<SaveEntry>) {
+        self.entries = entries;
+        self.save_page.set_total(self.entries.len());
+        self.load_page.set_total(self.entries.len());
+    }
+
+    /// Applies a completed background scan when it matches the active directory.
+    pub(crate) fn apply_save_entries(&mut self, directory: PathBuf, entries: Vec<SaveEntry>) {
+        if self.scan_directory.as_ref() != Some(&directory) || self.entries == entries {
+            return;
+        }
+
+        self.set_entries(entries);
+        self.selected = 0;
         self.list_revision = self.list_revision.wrapping_add(1);
     }
 
     /// Changes page, resets selection and refreshes save lists when needed.
-    pub(crate) fn set_page(&mut self, page: Page, data: Option<&DataDirectory>) {
+    pub(crate) fn set_page(
+        &mut self,
+        page: Page,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
         self.page = page;
         self.selected = usize::from(page == Page::Quit);
         self.status.clear();
 
         if matches!(page, Page::Save | Page::Load) {
-            self.refresh(data);
+            self.refresh(data, catalog);
         }
 
         self.list_revision = self.list_revision.wrapping_add(1);
     }
 
     /// Moves back one page; main page closes the menu.
-    pub(crate) fn go_back(&mut self, data: Option<&DataDirectory>) {
+    pub(crate) fn go_back(
+        &mut self,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
         let previous = match self.page {
             Page::Section { .. } => Page::Settings,
             Page::Main => {
@@ -220,7 +297,68 @@ impl StartMenu {
             }
             Page::Save | Page::Load | Page::Settings | Page::Help | Page::Quit => Page::Main,
         };
-        self.set_page(previous, data);
+        self.set_page(previous, data, catalog);
+    }
+
+    /// Returns the save-list pagination cursor.
+    #[must_use]
+    pub(crate) fn save_page_state(&self) -> &PagedList {
+        &self.save_page
+    }
+
+    /// Returns the load-list pagination cursor.
+    #[must_use]
+    pub(crate) fn load_page_state(&self) -> &PagedList {
+        &self.load_page
+    }
+
+    /// Moves the active save or load list forward one page.
+    pub(crate) fn next_page(
+        &mut self,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
+        self.move_page(true, data, catalog);
+    }
+
+    /// Moves the active save or load list back one page.
+    pub(crate) fn previous_page(
+        &mut self,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
+        self.move_page(false, data, catalog);
+    }
+
+    /// Moves the active list cursor in one direction and clears selection.
+    fn move_page(
+        &mut self,
+        forward: bool,
+        _data: Option<&DataDirectory>,
+        _catalog: Option<&mut SaveCatalog>,
+    ) {
+        let moved = match self.page {
+            Page::Save => {
+                if forward {
+                    self.save_page.next_page()
+                } else {
+                    self.save_page.previous_page()
+                }
+            }
+            Page::Load => {
+                if forward {
+                    self.load_page.next_page()
+                } else {
+                    self.load_page.previous_page()
+                }
+            }
+            _ => false,
+        };
+
+        if moved {
+            self.selected = 0;
+            self.list_revision = self.list_revision.wrapping_add(1);
+        }
     }
 
     /// Moves the selection by one step around a list of actions.
@@ -256,15 +394,22 @@ impl StartMenu {
             ],
             Page::Save => {
                 let mut actions = vec![Action::NewSave];
-                actions
-                    .extend((0..self.entries.len()).map(|index| Action::OverwriteSave { index }));
+                actions.extend(
+                    self.save_page
+                        .range()
+                        .map(|index| Action::OverwriteSave { index }),
+                );
+                append_page_actions(&mut actions, &self.save_page);
                 actions.push(Action::Back);
                 actions
             }
             Page::Load => {
-                let mut actions = (0..self.entries.len())
+                let mut actions = self
+                    .load_page
+                    .range()
                     .map(|index| Action::LoadSave { index })
                     .collect::<Vec<_>>();
+                append_page_actions(&mut actions, &self.load_page);
                 actions.push(Action::Back);
                 actions
             }
@@ -296,42 +441,13 @@ impl StartMenu {
     }
 }
 
-/// Returns whether a save entry is a quicksave or autosave by its path.
-fn is_quick_or_auto(entry: &SaveEntry) -> bool {
-    let Some(name) = entry.path.file_name().and_then(|name| name.to_str()) else {
-        return false;
-    };
-    let lower = name.to_ascii_lowercase();
-
-    lower.starts_with("quicksave") || lower.starts_with("autosave")
-}
-
-/// Returns a save entry's list prefix: `#0001`, `QUICK` or `AUTO`.
-pub(crate) fn entry_prefix(entry: &SaveEntry) -> String {
-    if let Some(header) = &entry.header {
-        return format!("#{:04}", header.save_number);
+/// Appends page navigation actions in the same order the list view spawns them.
+fn append_page_actions(actions: &mut Vec<Action>, page: &PagedList) {
+    if page.page() > 0 {
+        actions.push(Action::PreviousPage);
     }
 
-    if is_quick_or_auto(entry) {
-        return "QUICK".to_string();
-    }
-
-    "---".to_string()
-}
-
-/// Returns a save entry's location or `Corrupt` for an unreadable header.
-pub(crate) fn entry_place(entry: &SaveEntry) -> String {
-    entry
-        .header
-        .as_ref()
-        .map_or_else(|| "Corrupt".to_string(), |header| header.location.clone())
-}
-
-/// Dims a colour when its menu control is disabled.
-pub(crate) fn control_color(color: Color, disabled: bool) -> Color {
-    if disabled {
-        color.with_alpha(color.alpha() * 0.4)
-    } else {
-        color
+    if page.page() + 1 < page.page_count() {
+        actions.push(Action::NextPage);
     }
 }

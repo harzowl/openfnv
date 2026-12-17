@@ -32,6 +32,9 @@ pub use openfnv_render as render;
 /// Debug save state.
 pub use openfnv_save as save;
 
+/// Data-driven UI pagination and revision-cached text state.
+pub use openfnv_ui as ui;
+
 /// The playable session loop.
 pub use openfnv_game as game;
 

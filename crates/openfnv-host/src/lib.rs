@@ -11,6 +11,7 @@ mod in_game;
 mod input;
 mod menu;
 mod plugin;
+mod save_catalog;
 mod session_settings;
 mod storage;
 mod ui;

@@ -12,6 +12,7 @@ use bevy::ui::RelativeCursorPosition;
 use crate::console::ConsoleState;
 use crate::menu::layout::MenuButton;
 use crate::menu::{Action, MAX_SAVES, Page, StartMenu};
+use crate::save_catalog::SaveCatalog;
 use crate::{DataDirectory, InGameSettings, SessionHost};
 
 /// Pointer and keyboard state read by the menu interaction system.
@@ -27,24 +28,53 @@ pub(crate) struct MenuInput<'w, 's> {
     buttons: Query<'w, 's, (&'static RelativeCursorPosition, &'static MenuButton)>,
 }
 
+/// Mutable menu resources used by one interaction pass.
+#[derive(SystemParam)]
+pub(crate) struct MenuState<'w> {
+    /// Generated in-game settings pages, when installed.
+    in_game: Option<Res<'w, InGameSettings>>,
+
+    /// Save directory resource, when installed.
+    data: Option<Res<'w, DataDirectory>>,
+
+    /// Console state used to block menu input while open.
+    console: Option<Res<'w, ConsoleState>>,
+
+    /// Background save scanner shared by the menu pages.
+    catalog: Option<ResMut<'w, SaveCatalog>>,
+
+    /// Menu page, selection and cached entries.
+    menu: ResMut<'w, StartMenu>,
+
+    /// Running session host receiving chosen actions.
+    host: ResMut<'w, SessionHost>,
+
+    /// Application exit writer for the quit confirmation.
+    exit: MessageWriter<'w, AppExit>,
+}
+
 /// Handles Escape, navigation, clicks and the chosen menu action.
-pub(crate) fn interact(
-    input: MenuInput<'_, '_>,
-    in_game: Option<Res<InGameSettings>>,
-    data: Option<Res<DataDirectory>>,
-    console: Option<Res<ConsoleState>>,
-    mut menu: ResMut<StartMenu>,
-    mut host: ResMut<SessionHost>,
-    mut exit: MessageWriter<AppExit>,
-) {
+pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
+    let MenuState {
+        in_game,
+        data,
+        console,
+        catalog,
+        menu,
+        host,
+        exit,
+    } = &mut state;
     let data = data.as_deref();
     let console_open = console.as_deref().is_some_and(ConsoleState::is_open);
+    let catalog = catalog.as_deref_mut();
+    let menu = &mut **menu;
+    let host = &mut **host;
 
     if input.keys.just_pressed(KeyCode::Escape) && !console_open {
         if menu.is_open() {
-            menu.go_back(data);
+            menu.go_back(data, catalog);
         } else {
-            menu.open(data);
+            menu.open(data, catalog);
         }
 
         return;
@@ -59,6 +89,17 @@ pub(crate) fn interact(
         .map_or(0, |settings| settings.pages().len());
     let actions = menu.actions(pages);
 
+    if let Some(action) = handle_menu_input(&input, menu, &actions) {
+        execute(action, menu, host, data, pages, exit, catalog);
+    }
+}
+
+/// Applies arrow keys, Enter and mouse clicks, returning the chosen action.
+fn handle_menu_input(
+    input: &MenuInput<'_, '_>,
+    menu: &mut StartMenu,
+    actions: &[Action],
+) -> Option<Action> {
     if input.keys.just_pressed(KeyCode::ArrowDown) {
         menu.move_selection(1, actions.len());
     }
@@ -67,20 +108,19 @@ pub(crate) fn interact(
         menu.move_selection(-1, actions.len());
     }
 
-    if input.keys.just_pressed(KeyCode::Enter)
-        && let Some(action) = actions.get(menu.selected).copied()
-    {
-        execute(action, &mut menu, &mut host, data, pages, &mut exit);
-
-        return;
+    if input.keys.just_pressed(KeyCode::Enter) {
+        return actions.get(menu.selected).copied();
     }
 
     if input.mouse.just_pressed(MouseButton::Left)
         && let Some(action) = clicked_action(&input.buttons)
     {
-        menu.select_action(&actions, action);
-        execute(action, &mut menu, &mut host, data, pages, &mut exit);
+        menu.select_action(actions, action);
+
+        return Some(action);
     }
+
+    None
 }
 
 /// Returns the action of the topmost clicked row, if any.
@@ -99,21 +139,24 @@ fn execute(
     data: Option<&DataDirectory>,
     pages: usize,
     exit: &mut MessageWriter<AppExit>,
+    catalog: Option<&mut SaveCatalog>,
 ) {
     match action {
         Action::Continue => menu.close(),
-        Action::SavePage => menu.set_page(Page::Save, data),
-        Action::LoadPage => menu.set_page(Page::Load, data),
-        Action::SettingsPage => menu.set_page(Page::Settings, data),
-        Action::HelpPage => menu.set_page(Page::Help, data),
-        Action::QuitPage => menu.set_page(Page::Quit, data),
-        Action::Back => menu.go_back(data),
+        Action::SavePage => menu.set_page(Page::Save, data, catalog),
+        Action::LoadPage => menu.set_page(Page::Load, data, catalog),
+        Action::SettingsPage => menu.set_page(Page::Settings, data, None),
+        Action::HelpPage => menu.set_page(Page::Help, data, None),
+        Action::QuitPage => menu.set_page(Page::Quit, data, None),
+        Action::Back => menu.go_back(data, catalog),
+        Action::PreviousPage => menu.previous_page(data, catalog),
+        Action::NextPage => menu.next_page(data, catalog),
         Action::OpenSettings { index } if index < pages => {
-            menu.set_page(Page::Section { index }, data);
+            menu.set_page(Page::Section { index }, data, None);
         }
-        Action::OpenSettings { .. } => menu.set_page(Page::Settings, data),
-        Action::NewSave => start_new_save(menu, host, data),
-        Action::OverwriteSave { index } => overwrite_save(menu, host, data, index),
+        Action::OpenSettings { .. } => menu.set_page(Page::Settings, data, None),
+        Action::NewSave => start_new_save(menu, host, data, catalog),
+        Action::OverwriteSave { index } => overwrite_save(menu, host, data, index, catalog),
         Action::LoadSave { index } => load_save(menu, host, index),
         Action::ExitGame => {
             menu.close();
@@ -124,7 +167,12 @@ fn execute(
 }
 
 /// Writes a new numbered save into the normal save directory.
-fn start_new_save(menu: &mut StartMenu, host: &mut SessionHost, data: Option<&DataDirectory>) {
+fn start_new_save(
+    menu: &mut StartMenu,
+    host: &mut SessionHost,
+    data: Option<&DataDirectory>,
+    catalog: Option<&mut SaveCatalog>,
+) {
     if menu.user_save_count() >= MAX_SAVES {
         menu.status = "Save limit reached.".to_string();
 
@@ -133,7 +181,7 @@ fn start_new_save(menu: &mut StartMenu, host: &mut SessionHost, data: Option<&Da
 
     let number = menu.next_save_number();
 
-    write_save(menu, host, data, None, number);
+    write_save(menu, host, data, None, number, catalog);
 }
 
 /// Overwrites one existing save file.
@@ -142,6 +190,7 @@ fn overwrite_save(
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
     index: usize,
+    catalog: Option<&mut SaveCatalog>,
 ) {
     let Some(entry) = menu.entries.get(index).cloned() else {
         return;
@@ -152,7 +201,7 @@ fn overwrite_save(
         return;
     };
 
-    write_save(menu, host, data, Some(&entry.path), number);
+    write_save(menu, host, data, Some(&entry.path), number, catalog);
 }
 
 /// Builds and writes one save file, refreshing or closing the menu on success.
@@ -162,6 +211,7 @@ fn write_save(
     data: Option<&DataDirectory>,
     path: Option<&std::path::Path>,
     number: u32,
+    mut catalog: Option<&mut SaveCatalog>,
 ) {
     let Some(session) = host.session.as_ref() else {
         menu.status = "Save failed.".to_string();
@@ -194,8 +244,12 @@ fn write_save(
         return;
     }
 
+    if let (Some(data), Some(catalog)) = (data, catalog.as_deref_mut()) {
+        catalog.record_saved(&data.saves_directory(), target, document.header.clone());
+    }
+
     tracing::info!(save = number, "game saved");
-    menu.refresh(data);
+    menu.refresh(data, catalog);
     menu.close();
 }
 

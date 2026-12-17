@@ -28,6 +28,12 @@ pub struct ConsoleState {
 
     /// Recent submitted commands.
     history: Vec<String>,
+
+    /// Revision incremented whenever output lines change.
+    lines_revision: u64,
+
+    /// Revision incremented whenever editable input changes.
+    input_revision: u64,
 }
 
 impl ConsoleState {
@@ -42,7 +48,7 @@ impl ConsoleState {
         self.open = open;
 
         if !open {
-            self.input.clear();
+            self.clear_input();
         }
     }
 
@@ -51,9 +57,60 @@ impl ConsoleState {
         self.set_open(false);
     }
 
-    /// Appends one output line.
+    /// Appends one output line and marks the output text dirty.
     pub(crate) fn push_line(&mut self, line: impl Into<String>) {
         self.lines.push(line.into());
+        self.lines_revision = self.lines_revision.wrapping_add(1);
+    }
+
+    /// Appends bounded printable input and marks the input text dirty.
+    pub(crate) fn push_input(&mut self, text: &str) {
+        let mut count = self.input.chars().count();
+        let mut changed = false;
+
+        for character in text.chars() {
+            if character.is_control() || count >= MAX_INPUT_CHARS {
+                continue;
+            }
+
+            self.input.push(character);
+            count += 1;
+            changed = true;
+        }
+
+        if changed {
+            self.input_revision = self.input_revision.wrapping_add(1);
+        }
+    }
+
+    /// Removes the last input character and marks the input dirty when changed.
+    pub(crate) fn pop_input(&mut self) {
+        if self.input.pop().is_some() {
+            self.input_revision = self.input_revision.wrapping_add(1);
+        }
+    }
+
+    /// Clears the editable input and marks it dirty when it was not empty.
+    pub(crate) fn clear_input(&mut self) {
+        if !self.input.is_empty() {
+            self.input.clear();
+            self.input_revision = self.input_revision.wrapping_add(1);
+        }
+    }
+
+    /// Returns the output text revision.
+    #[must_use]
+    pub(crate) const fn lines_revision(&self) -> u64 {
+        self.lines_revision
+    }
+
+    /// Counts edits to the editable input line since the console started.
+    ///
+    /// The renderer compares this value with its last drawn input so an
+    /// unchanged line is not reformatted on every frame.
+    #[must_use]
+    pub(crate) const fn input_revision(&self) -> u64 {
+        self.input_revision
     }
 
     /// Records a submitted command in the bounded history.
