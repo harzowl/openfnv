@@ -2,23 +2,48 @@
 
 pub(crate) mod state;
 
-use openfnv_core::Position;
+use openfnv_core::{FormId, Position};
 use openfnv_data::{
     Climate, ClimateWeather, GameSetting, Global, ImageSpace, ImageSpaceModifier, RecordKind,
     Region, Weather,
 };
 
 use crate::error::Result;
-use crate::form::FormHandle;
+use crate::form::{Form, FormHandle};
 use crate::world::World;
 
 impl World {
     /// Requires a `WTHR` form.
     pub fn set_weather(&mut self, form: FormHandle, value: Weather) -> Result<()> {
         self.require_kind(form, RecordKind::Weather)?;
-        self.weathers.insert(form, value);
+
+        let key = value.editor_id.as_deref().map(str::to_ascii_lowercase);
+        let previous = self.weathers.insert(form, value);
+
+        if let Some(old_key) = previous
+            .and_then(|weather| weather.editor_id)
+            .map(|editor_id| editor_id.to_ascii_lowercase())
+            && key.as_deref() != Some(old_key.as_str())
+            && self.weathers_by_editor_id.get(&old_key) == Some(&form)
+        {
+            self.weathers_by_editor_id.remove(&old_key);
+        }
+
+        if let Some(key) = key {
+            self.weathers_by_editor_id.entry(key).or_insert(form);
+        }
 
         Ok(())
+    }
+
+    /// Returns the first loaded weather form with the editor ID, ignoring ASCII case.
+    #[must_use]
+    pub fn weather_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
+        let handle = self
+            .weathers_by_editor_id
+            .get(&editor_id.to_ascii_lowercase())?;
+
+        self.forms.get(*handle).map(Form::id)
     }
 
     /// `None` when absent.
@@ -76,7 +101,20 @@ impl World {
     /// Requires a `GLOB` form.
     pub fn set_global(&mut self, form: FormHandle, value: Global) -> Result<()> {
         self.require_kind(form, RecordKind::Global)?;
-        self.globals.insert(form, value);
+
+        let key = value.editor_id.clone();
+        let previous = self.globals.insert(form, value);
+
+        if let Some(old_key) = previous.and_then(|global| global.editor_id)
+            && key.as_deref() != Some(old_key.as_str())
+            && self.globals_by_editor_id.get(&old_key) == Some(&form)
+        {
+            self.globals_by_editor_id.remove(&old_key);
+        }
+
+        if let Some(key) = key {
+            self.globals_by_editor_id.entry(key).or_insert(form);
+        }
 
         Ok(())
     }
@@ -87,12 +125,12 @@ impl World {
         self.globals.get(&form)
     }
 
-    /// Linear scan by editor ID; `None` when no global has that name.
+    /// Returns a global by its editor ID using the editor-ID index.
     #[must_use]
     pub fn global_by_editor_id(&self, editor_id: &str) -> Option<&Global> {
-        self.globals
-            .values()
-            .find(|global| global.editor_id.as_deref() == Some(editor_id))
+        let handle = self.globals_by_editor_id.get(editor_id)?;
+
+        self.globals.get(handle)
     }
 
     /// Requires a `GMST` form.
@@ -124,13 +162,11 @@ impl World {
         self.game_setting(editor_id)?.int()
     }
 
-    /// Iterates regions with their handles in arena order.
+    /// Iterates regions with their handles in form insertion order.
     pub(crate) fn regions(&self) -> impl Iterator<Item = (FormHandle, &Region)> {
-        self.forms.iter().filter_map(|(handle, form)| {
-            (form.kind() == RecordKind::Region)
-                .then(|| self.region_data(handle).map(|region| (handle, region)))
-                .flatten()
-        })
+        self.region_order
+            .iter()
+            .filter_map(|handle| self.region_data(*handle).map(|region| (*handle, region)))
     }
 
     /// Returns the first climate weather with a positive weight.
@@ -244,13 +280,9 @@ impl World {
     /// weight is zero.
     #[must_use]
     pub fn weighted_weather(&self, entries: &[ClimateWeather], roll: u32) -> Option<FormHandle> {
-        let weights: Vec<u32> = entries
-            .iter()
-            .map(|entry| self.entry_weight(entry))
-            .collect();
-        let total: u32 = weights
-            .iter()
-            .fold(0u32, |sum, weight| sum.wrapping_add(*weight));
+        let total = entries.iter().fold(0u32, |sum, entry| {
+            sum.wrapping_add(self.entry_weight(entry))
+        });
 
         if total == 0 {
             return None;
@@ -259,7 +291,9 @@ impl World {
         let roll = roll % total;
         let mut upper = u32::MAX;
 
-        for (entry, weight) in entries.iter().zip(weights) {
+        for entry in entries {
+            let weight = self.entry_weight(entry);
+
             if weight == 0 {
                 continue;
             }

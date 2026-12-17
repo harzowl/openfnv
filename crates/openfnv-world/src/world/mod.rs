@@ -1,6 +1,7 @@
 //! The runtime world: form headers, components, cells and references.
 
 pub(crate) mod image_space;
+pub(crate) mod index;
 pub(crate) mod query;
 pub(crate) mod region;
 pub(crate) mod scripting;
@@ -30,6 +31,27 @@ pub struct World {
 
     /// Resolved FormID to form header.
     by_form_id: HashMap<FormId, FormHandle>,
+
+    /// Exterior grid coordinate to the first cell inserted there.
+    grid_cells: HashMap<(Option<FormHandle>, i32, i32), CellHandle>,
+
+    /// Cells grouped by worldspace in insertion order for window queries.
+    worldspace_cells: HashMap<Option<FormHandle>, Vec<CellHandle>>,
+
+    /// References bucketed by worldspace and grid cell of their position.
+    reference_buckets: HashMap<(Option<FormHandle>, i32, i32), Vec<ReferenceHandle>>,
+
+    /// Global forms indexed by their case-sensitive editor ID.
+    globals_by_editor_id: HashMap<String, FormHandle>,
+
+    /// Weather forms indexed by their case-insensitive editor ID.
+    weathers_by_editor_id: HashMap<String, FormHandle>,
+
+    /// Region forms in first-component insertion order.
+    region_order: Vec<FormHandle>,
+
+    /// Quest forms in first-component insertion order.
+    quest_order: Vec<FormHandle>,
 
     /// Model paths for statics and doors, keyed by form.
     statics: HashMap<FormHandle, Static>,
@@ -228,6 +250,7 @@ impl World {
 
         let cell = self.cells.insert(Cell::new(form, worldspace, data));
         self.by_cell_form.insert(form, cell);
+        self.index_cell(cell);
 
         Ok(cell)
     }
@@ -248,9 +271,15 @@ impl World {
         self.require_cell(form, worldspace)?;
 
         if let Some(existing) = self.by_cell_form.get(&form).copied() {
-            let cell = self.cells.get_mut(existing).ok_or(WorldError::StaleCell)?;
-            cell.set_data(data);
-            cell.set_worldspace(worldspace);
+            self.unindex_cell(existing);
+
+            {
+                let cell = self.cells.get_mut(existing).ok_or(WorldError::StaleCell)?;
+                cell.set_data(data);
+                cell.set_worldspace(worldspace);
+            }
+
+            self.index_cell(existing);
 
             return Ok(existing);
         }
@@ -315,6 +344,8 @@ impl World {
         }
 
         if let Some(existing) = self.by_reference_form.get(&form).copied() {
+            self.unindex_reference(existing);
+
             let previous = self.references.get(existing).map(Reference::cell);
 
             if previous != Some(cell) {
@@ -334,6 +365,7 @@ impl World {
             value.set_base(base);
             value.set_cell(cell);
             value.set_data(data);
+            self.index_reference(existing);
 
             return Ok(existing);
         }
@@ -346,6 +378,8 @@ impl World {
         if let Some(cell) = self.cells.get_mut(cell) {
             cell.push(reference);
         }
+
+        self.index_reference(reference);
 
         Ok(reference)
     }
@@ -379,6 +413,8 @@ impl World {
             return Err(WorldError::StaleCell);
         }
 
+        self.unindex_reference(reference);
+
         if let Some(cell) = self.cells.get_mut(current) {
             cell.remove(reference);
         }
@@ -391,6 +427,8 @@ impl World {
             cell.push(reference);
         }
 
+        self.index_reference(reference);
+
         Ok(())
     }
 
@@ -400,6 +438,8 @@ impl World {
             let value = self.references.get(reference)?;
             (value.form(), value.cell())
         };
+
+        self.unindex_reference(reference);
 
         if let Some(cell) = self.cells.get_mut(cell) {
             cell.remove(reference);
@@ -414,15 +454,27 @@ impl World {
 
     /// Removes a cell and cascades to its references.
     pub fn remove_cell(&mut self, cell: CellHandle) -> Option<Cell> {
+        let (worldspace, references) = {
+            let value = self.cells.get(cell)?;
+            (value.worldspace(), value.references().to_vec())
+        };
+
+        for reference in &references {
+            self.remove_reference_bucket(*reference, worldspace);
+        }
+
+        self.unindex_cell(cell);
+
         let value = self.cells.remove(cell)?;
         let form = value.form();
-        let references = value.references().to_vec();
-
         self.by_cell_form.remove(&form);
         self.remove_form(form);
 
         for reference in references {
-            self.remove_reference(reference);
+            if let Some(removed) = self.references.remove(reference) {
+                self.by_reference_form.remove(&removed.form());
+                self.remove_form(removed.form());
+            }
         }
 
         Some(value)

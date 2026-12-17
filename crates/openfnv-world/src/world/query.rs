@@ -1,28 +1,23 @@
 //! Cell and reference window queries.
 
-use openfnv_data::CELL_SIZE;
-
 use crate::cell::CellHandle;
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
 use crate::world::World;
+use openfnv_data::CELL_SIZE;
 
 impl World {
     /// Looks up the cell covering an exterior grid coordinate; `None` when the world
     /// has no cell there.
     #[must_use]
     pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
-        self.cells.iter().find_map(|(handle, cell)| {
-            let grid = cell.grid()?;
-
-            (cell.worldspace() == Some(worldspace) && grid.x == x && grid.y == y).then_some(handle)
-        })
+        self.grid_cells.get(&(Some(worldspace), x, y)).copied()
     }
 
     /// Returns the center cell and its exterior neighbours within a radius.
     ///
-    /// An interior cell or a cell without a grid returns only itself. Cells
-    /// keep arena order, so the result is deterministic.
+    /// An interior cell or a cell without a grid returns only itself. Results
+    /// keep arena insertion order, so the result is deterministic.
     #[must_use]
     pub fn cells_around(&self, center: CellHandle, radius: i32) -> Vec<CellHandle> {
         let Some(center_cell) = self.cells.get(center) else {
@@ -32,25 +27,34 @@ impl World {
             return vec![center];
         };
         let worldspace = center_cell.worldspace();
+        let mut cells = Vec::new();
 
-        self.cells
-            .iter()
-            .filter_map(|(handle, cell)| {
-                let candidate = cell.grid()?;
-                let inside = (candidate.x - grid.x).abs() <= radius
-                    && (candidate.y - grid.y).abs() <= radius;
+        for handle in self.worldspace_cells.get(&worldspace).into_iter().flatten() {
+            let Some(cell) = self.cells.get(*handle) else {
+                continue;
+            };
+            let Some(candidate) = cell.grid() else {
+                continue;
+            };
+            let inside =
+                (candidate.x - grid.x).abs() <= radius && (candidate.y - grid.y).abs() <= radius;
 
-                (cell.worldspace() == worldspace && inside).then_some(handle)
-            })
-            .collect()
+            if inside {
+                cells.push(*handle);
+            }
+        }
+
+        cells.sort_by_key(|handle| handle.slot());
+
+        cells
     }
 
     /// Returns enabled references whose world position falls inside a cell window.
     ///
     /// A worldspace's persistent cell holds references with positions across
-    /// the whole map, so the window filters by position rather than by the
-    /// reference's parent cell. An interior cell returns its own enabled
-    /// references.
+    /// the whole map, so the window walks only the spatial buckets covering the
+    /// window instead of scanning every reference. An interior cell returns its
+    /// own enabled references.
     #[must_use]
     pub fn references_in_window(&self, center: CellHandle, radius: i32) -> Vec<ReferenceHandle> {
         let Some(cell) = self.cells.get(center) else {
@@ -66,23 +70,32 @@ impl World {
         };
         let space = cell.worldspace();
         let [min_x, min_y, max_x, max_y] = window_bounds(origin, radius);
+        let mut handles = Vec::new();
 
-        self.references
-            .iter()
-            .filter_map(|(handle, reference)| {
-                let parent_cell = self.cells.get(reference.cell())?;
+        for x in origin.x - radius..=origin.x + radius {
+            for y in origin.y - radius..=origin.y + radius {
+                let Some(bucket) = self.reference_buckets.get(&(space, x, y)) else {
+                    continue;
+                };
 
-                if parent_cell.worldspace() != space {
-                    return None;
+                for handle in bucket {
+                    let Some(reference) = self.references.get(*handle) else {
+                        continue;
+                    };
+                    let point = reference.data().transform.position;
+                    let inside =
+                        point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y;
+
+                    if inside && self.reference_enabled(*handle) {
+                        handles.push(*handle);
+                    }
                 }
+            }
+        }
 
-                let point = reference.data().transform.position;
-                let inside =
-                    point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y;
+        handles.sort_by_key(|handle| handle.slot());
 
-                (inside && self.reference_enabled(handle)).then_some(handle)
-            })
-            .collect()
+        handles
     }
 
     /// Returns whether a reference is enabled when its cell loads.
