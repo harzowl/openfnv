@@ -26,6 +26,11 @@ use std::path::PathBuf;
 pub use openfnv_config::{ConfigError, InGameValue};
 use openfnv_config::{OpenFnvConfig, OpenFnvValueEnum};
 
+mod lod;
+
+use lod::__OpenFnvLodFile;
+pub use lod::Lod;
+
 /// Every engine setting for the game executable.
 ///
 /// ```no_run
@@ -57,6 +62,10 @@ pub struct Settings {
     /// Graphics features for the 3D scene.
     #[config(section, in_game = "Graphics")]
     pub graphics: Graphics,
+
+    /// Draw distances, fades and level-of-detail thresholds.
+    #[config(section)]
+    pub lod: Lod,
 }
 
 /// Filesystem paths used by OpenFNV.
