@@ -68,16 +68,19 @@ pub(crate) struct FieldConfig {
 pub(crate) fn parse_root_attr(meta: &ParseNestedMeta<'_>, schema: &mut Schema) -> syn::Result<()> {
     if meta.path.is_ident("prefix") {
         schema.prefix = Some(root_value(meta)?);
+
         return Ok(());
     }
 
     if meta.path.is_ident("file") {
         schema.file = Some(root_value(meta)?);
+
         return Ok(());
     }
 
     if meta.path.is_ident("title") {
         schema.title = Some(root_value(meta)?);
+
         return Ok(());
     }
 
@@ -266,6 +269,7 @@ fn parse_number(meta: &ParseNestedMeta<'_>) -> syn::Result<f32> {
     }
 
     let expr: syn::Expr = meta.value()?.parse()?;
+
     value(expr).ok_or_else(|| meta.error("expected a number"))
 }
 

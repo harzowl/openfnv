@@ -84,6 +84,7 @@ impl PagedList {
     pub fn next_page(&mut self) -> bool {
         if self.page + 1 < self.page_count() {
             self.page += 1;
+
             true
         } else {
             false
@@ -94,6 +95,7 @@ impl PagedList {
     pub fn previous_page(&mut self) -> bool {
         if self.page > 0 {
             self.page -= 1;
+
             true
         } else {
             false

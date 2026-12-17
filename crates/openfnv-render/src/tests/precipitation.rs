@@ -331,12 +331,14 @@ fn mesh_system(emission_type: u32) -> PrecipitationSystem {
     let mut system = system(template, volume);
     system.emitter.birth_rate = 1.0;
     system.emitter.life_span = 1.0;
+
     system
 }
 
 fn barycentric_weights(point: Position) -> [f32; 3] {
     let x = (point.x - 10.0) / 2.0;
     let y = point.y / 4.0;
+
     [x, y, 1.0 - x - y]
 }
 

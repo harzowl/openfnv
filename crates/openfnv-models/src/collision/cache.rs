@@ -259,10 +259,12 @@ mod tests {
 
         let first = cache.chunk(key, || {
             builds += 1;
+
             Some(Vec::new())
         });
         let second = cache.chunk(key, || {
             builds += 1;
+
             Some(Vec::new())
         });
 

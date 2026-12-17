@@ -41,6 +41,7 @@ fn main() -> ExitCode {
         Ok(loaded) => loaded,
         Err(error) => {
             drop(logging);
+
             return fail(error);
         }
     };
@@ -78,6 +79,7 @@ fn main() -> ExitCode {
     trace::add_frame_timer(&mut app);
     app.run();
     drop(logging);
+
     ExitCode::SUCCESS
 }
 
@@ -99,5 +101,6 @@ fn load_settings() -> Result<Settings, ConfigError> {
 /// Prints one clean startup error and returns the configuration failure code.
 fn fail(error: impl fmt::Display) -> ExitCode {
     eprintln!("error: {error}");
+
     ExitCode::from(2)
 }

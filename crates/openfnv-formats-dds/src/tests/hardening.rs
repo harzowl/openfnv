@@ -16,6 +16,7 @@ fn texture_with_depth(
 ) -> Vec<u8> {
     let mut bytes = header(width, height, depth, mipmaps, format, bits);
     bytes.resize(128 + payload, 0);
+
     bytes
 }
 

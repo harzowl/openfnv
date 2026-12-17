@@ -258,11 +258,13 @@ fn simulation_for(
     spawn: RootSpawn<'_>,
 ) -> Option<StandardSimulation> {
     let gravity = geometry.gravity;
+
     ((gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && geometry.life_span > 0.0)
         .then(|| StandardSimulation::new(system, geometry, spawn.random.fork()))
         .flatten()
         .map(|mut simulation| {
             simulation.prewarm(spawn.history);
+
             simulation
         })
 }
@@ -295,6 +297,7 @@ pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
         .iter()
         .map(|vertex| {
             let value = vertex.position;
+
             [value.x, value.y, value.z]
         })
         .collect();
@@ -303,6 +306,7 @@ pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
         .iter()
         .map(|vertex| {
             let value = vertex.seed;
+
             [value.x, value.y, value.z]
         })
         .collect();

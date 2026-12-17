@@ -15,6 +15,7 @@ pub(crate) struct Violation {
 pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
     let mut violations = Vec::new();
     visit_items(&file.items, test_support, &mut violations);
+
     violations
 }
 
@@ -254,6 +255,7 @@ fn role_mismatch(name: &str, ty: &syn::Type) -> bool {
     }
 
     let words = name.to_ascii_lowercase();
+
     [
         "velocity",
         "gravity",

@@ -141,16 +141,19 @@ pub(crate) fn update_precipitation(
 ) {
     if !inputs.settings.settings().graphics.precipitation {
         clear_roots(&mut assets, &mut state);
+
         return;
     }
 
     let Some(host) = inputs.host.as_deref() else {
         clear_roots(&mut assets, &mut state);
+
         return;
     };
 
     let Some(session) = host.session.as_ref() else {
         clear_roots(&mut assets, &mut state);
+
         return;
     };
 
@@ -159,6 +162,7 @@ pub(crate) fn update_precipitation(
     };
     let Some(pose) = host.pose() else {
         clear_roots(&mut assets, &mut state);
+
         return;
     };
 

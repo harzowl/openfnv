@@ -65,6 +65,7 @@ impl SunOcclusionTracker {
         entry.pending = true;
         entry.pixels = 0;
         entry.wait_frames = 0;
+
         true
     }
 
@@ -137,5 +138,6 @@ pub(super) fn query_visibility(count: u32) -> f32 {
     }
 
     let limited = count.min(SUN_QUERY_PIXEL_CAP) as f32;
+
     (1.0 - f64::from(limited) / f64::from(SUN_QUERY_PIXEL_CAP)) as f32
 }

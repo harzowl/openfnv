@@ -56,6 +56,7 @@ pub(super) fn local(tag: u8, id: u16) -> Vec<u8> {
 pub(super) fn text(value: &str) -> Vec<u8> {
     let mut out = vec![b' '];
     out.extend_from_slice(value.as_bytes());
+
     out
 }
 
@@ -68,6 +69,7 @@ pub(super) fn set_local(kind: u8, id: u16, expression: &[u8]) -> Vec<u8> {
     data.extend_from_slice(&id.to_le_bytes());
     data.extend_from_slice(&(expression.len() as u16).to_le_bytes());
     data.extend_from_slice(expression);
+
     line(None, FlowOpcode::Set.index(), &data)
 }
 

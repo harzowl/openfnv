@@ -15,6 +15,7 @@ fn height_payload(base: f32, deltas: &[i8; 1089]) -> Vec<u8> {
     }
 
     data.extend_from_slice(&[0, 0, 0]);
+
     data
 }
 
@@ -23,6 +24,7 @@ fn normal_payload() -> Vec<u8> {
 
     data[..3].copy_from_slice(&[127, 0, 0]);
     data[3..6].copy_from_slice(&[0, 0, 0]);
+
     data
 }
 
@@ -30,6 +32,7 @@ fn color_payload() -> Vec<u8> {
     let mut data = vec![0u8; 3267];
 
     data[..3].copy_from_slice(&[1, 2, 3]);
+
     data
 }
 

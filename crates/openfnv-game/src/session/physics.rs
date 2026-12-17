@@ -66,6 +66,7 @@ impl Session {
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+
             world.cell(cell).and_then(|cell| cell.worldspace())
         };
 

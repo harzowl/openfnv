@@ -81,6 +81,7 @@ pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> 
     let translation = Offset::new(x, y, z);
     let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
         let (x, y, z) = read_components(cursor)?;
+
         Ok(RotationRow::new(x, y, z))
     };
     let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);

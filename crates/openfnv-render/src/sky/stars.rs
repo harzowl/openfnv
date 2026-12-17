@@ -115,6 +115,7 @@ pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> (Direction
     let period = setting("fStarsRotateDays", DEFAULT_ROTATE_DAYS);
     let angle = if period > f32::EPSILON {
         let elapsed = days_passed as f32 + hour / 24.0;
+
         (elapsed % period) * TAU / period
     } else {
         0.0

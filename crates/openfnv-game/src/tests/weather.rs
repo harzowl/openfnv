@@ -73,6 +73,7 @@ fn weather_world() -> (World, FormId) {
 
 fn current_name(session: &Session) -> Option<String> {
     let world = session.world();
+
     session
         .weather_frame()
         .current
@@ -82,6 +83,7 @@ fn current_name(session: &Session) -> Option<String> {
 
 fn raw_id(session: &Session, form: Option<openfnv_world::FormHandle>) -> Option<FormId> {
     let world = session.world();
+
     form.and_then(|form| world.form_data(form))
         .map(openfnv_world::Form::id)
 }

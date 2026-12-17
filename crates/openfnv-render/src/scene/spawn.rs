@@ -126,6 +126,7 @@ fn start_chunk(
             image.as_ref().map(|image| {
                 let handle = images.add(image.clone());
                 image_handles.push(handle.clone());
+
                 handle
             })
         })

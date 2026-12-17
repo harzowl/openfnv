@@ -216,6 +216,7 @@ fn control_kind(field: &FieldMeta, ui: UiControl) -> Option<InGameControlKind> {
         UiControl::Slider => {
             let Some(range) = field.range else {
                 tracing::warn!(field = field.key, "slider in-game setting has no range");
+
                 return None;
             };
 

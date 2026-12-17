@@ -30,6 +30,7 @@ fn cache_root(
 ) {
     if root.models.is_empty() {
         despawn_root(assets, root);
+
         return;
     }
 
@@ -151,6 +152,7 @@ pub(super) fn sync_model(
 
     if spawn.paths.is_empty() {
         state.current = None;
+
         return;
     }
 

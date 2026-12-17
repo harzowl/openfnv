@@ -43,6 +43,7 @@ impl<W: Write> TraceWriter<W> {
     /// Writes the opening bracket; call `finish` to close the array.
     pub(crate) fn new(mut writer: W) -> Self {
         let _ = writer.write_all(b"[\n");
+
         Self {
             writer,
             first: true,
@@ -136,6 +137,7 @@ impl<W: Write> TraceWriter<W> {
         write_json_string(&mut self.writer, target)?;
         self.writer.write_all(b",\"args\":{\"fields\":")?;
         write_json_string(&mut self.writer, fields)?;
+
         self.writer.write_all(b"}}")
     }
 

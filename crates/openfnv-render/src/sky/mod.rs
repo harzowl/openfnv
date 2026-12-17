@@ -129,6 +129,7 @@ impl SkyLook {
                 Some(point) => world.weather_form_at_cell(cell, climate_form, worldspace, point),
                 None => {
                     let climate = world.climate_data(climate_form)?;
+
                     world.weighted_weather(&climate.weathers, 0)
                 }
             }?;

@@ -258,6 +258,7 @@ pub(super) fn render_sun_occlusion_query(
     let (extracted_view, camera, msaa, depth_texture) = view.into_inner();
     let Some(pipeline) = gpu.pipeline(msaa.samples()) else {
         fail_query(&gpu);
+
         return;
     };
 
@@ -368,6 +369,7 @@ fn map_readback(gpu: &SunOcclusionGpu) {
         let count = if result.is_ok() {
             let count = readback_count(&readback);
             readback.unmap();
+
             count
         } else {
             FAILED_QUERY_PIXEL_COUNT

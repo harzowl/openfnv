@@ -320,6 +320,7 @@ fn moon_mesh(size: f32, radius: f32) -> Mesh {
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0; 4]; 4]);
     mesh.insert_indices(Indices::U32(vec![0, 1, 2, 2, 1, 3]));
+
     mesh
 }
 

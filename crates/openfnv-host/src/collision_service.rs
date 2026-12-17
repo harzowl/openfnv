@@ -34,6 +34,7 @@ impl CollisionService {
             "openfnv-collision",
             move |key: &WindowKey, cancel: &CancelToken| {
                 let world = world.read().unwrap_or_else(PoisonError::into_inner);
+
                 build_physics(&world, &assets, &models, &mut cache, *key, cancel)
             },
         )?;

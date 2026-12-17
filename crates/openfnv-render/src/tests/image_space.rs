@@ -130,6 +130,7 @@ fn generic_modifier(brightness: f32, tint: Rgba) -> ImageSpaceModifier {
             value: 1.1,
         },
     ];
+
     modifier
 }
 
@@ -140,6 +141,7 @@ fn modifier_form(world: &mut World, raw: u32, modifier: ImageSpaceModifier) -> F
     world
         .set_image_space_modifier(form, modifier)
         .expect("modifier data");
+
     FormId::from_raw(raw)
 }
 

@@ -78,6 +78,7 @@ impl World {
     /// Returns the loaded image space for a FormID.
     fn image_space_form(&self, id: FormId) -> Option<&ImageSpace> {
         let form = self.form(id)?;
+
         self.image_space_data(form)
     }
 

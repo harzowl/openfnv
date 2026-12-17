@@ -153,6 +153,7 @@ impl Session {
             let grid = cell
                 .grid()
                 .ok_or(SessionError::MissingSpawn { cell: self.cell_id })?;
+
             Place::Exterior { worldspace, grid }
         } else {
             Place::Interior { cell: self.cell_id }
@@ -208,6 +209,7 @@ impl Session {
                 };
 
                 let handle = world.form(worldspace).ok_or(missing)?;
+
                 world
                     .cell_in_grid(handle, grid.x, grid.y)
                     .ok_or(SessionError::MissingWorldspace {

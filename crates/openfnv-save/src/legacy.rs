@@ -38,11 +38,13 @@ pub(crate) fn decode_header(bytes: &[u8]) -> Result<Header> {
     match version {
         LEGACY_V1_VERSION => {
             let document = decode_v1(bytes)?;
+
             Ok(document.header)
         }
         LEGACY_V2_VERSION => {
             let header = decode_header_after_envelope(&mut reader)?;
             header.validate()?;
+
             Ok(header)
         }
         _ => Err(SaveError::UnsupportedVersion { version }),

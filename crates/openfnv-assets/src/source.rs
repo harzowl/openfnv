@@ -96,6 +96,7 @@ impl BoundedCache {
 
             if let Some(hit) = hit {
                 state.hits = state.hits.saturating_add(1);
+
                 return hit;
             }
 

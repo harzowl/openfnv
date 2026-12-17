@@ -372,6 +372,7 @@ fn read_metadata_from_bytes(bytes: &[u8]) -> Result<Header, SaveError> {
     let path = directory.path().join("fixture.ofsave");
 
     std::fs::write(&path, bytes).expect("fixture write");
+
     read_metadata(&path)
 }
 

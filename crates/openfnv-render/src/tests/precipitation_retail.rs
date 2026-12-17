@@ -11,6 +11,7 @@ fn retail_nif(archive_name: &str, inner_path: &str) -> Option<Nif> {
         let archive = openfnv_formats_bsa::Archive::open(archive_file).ok()?;
         let path = openfnv_formats_bsa::ArchivePath::parse(inner_path).ok()?;
         let entry = archive.find(&path)?;
+
         archive.read_entry(entry).ok()?
     };
 

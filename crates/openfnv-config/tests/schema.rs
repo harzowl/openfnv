@@ -124,6 +124,7 @@ fn load(values: &[&str]) -> Result<Settings, openfnv_config::ConfigError> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
+
     Settings::try_load_from(values.iter().map(std::ffi::OsString::from))
 }
 

@@ -117,6 +117,7 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
     let in_game = match &field.in_game {
         Some(InGameAttr::Page { label }) => {
             let label = LitStr::new(label, field.ident.span());
+
             quote!(Some(#label))
         }
         Some(InGameAttr::Hide) | None => quote!(None),
@@ -296,6 +297,7 @@ pub(super) fn range_tokens(range: Option<UiRange>, span: proc_macro2::Span) -> T
             let min = syn::LitFloat::new(&format!("{:?}", range.min), span);
             let max = syn::LitFloat::new(&format!("{:?}", range.max), span);
             let step = syn::LitFloat::new(&format!("{:?}", range.step), span);
+
             quote!(Some(::openfnv_config::UiRange {
                 min: #min,
                 max: #max,
@@ -315,6 +317,7 @@ pub(super) fn field_in_game_tokens(
         Some(InGameAttr::Hide) => quote!(Some(::openfnv_config::InGameOverride::Hide)),
         Some(InGameAttr::Page { label }) => {
             let page = LitStr::new(label, span);
+
             quote!(Some(::openfnv_config::InGameOverride::Page { page: #page }))
         }
         None => quote!(None),

@@ -80,6 +80,7 @@ impl Loader {
 
         Self::load_batch(world, library.len(), |index, world, stats| {
             let plugin = library.open_index(index)?;
+
             Self::load_one(&plugin, order, world, stats)
         })
     }

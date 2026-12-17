@@ -160,6 +160,7 @@ impl DeferredCells {
         let cell = record.cell;
         self.records.push(record);
         self.by_cell.entry(cell).or_default().push(index);
+
         index
     }
 
@@ -191,6 +192,7 @@ impl DeferredCells {
     #[must_use]
     pub fn reference_cell(&self, reference: FormId) -> Option<FormId> {
         let index = *self.latest_references.get(&reference)?;
+
         self.records.get(index).map(|record| record.cell)
     }
 

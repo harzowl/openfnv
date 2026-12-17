@@ -89,6 +89,7 @@ impl LoadOrder {
         let owner = usize::from(form_id.plugin_id().raw());
         let owner_position = if owner < masters.len() {
             let master = &masters[owner];
+
             self.index_of(master.name())
                 .ok_or_else(|| EsmError::MissingMaster {
                     name: master.name().to_string(),

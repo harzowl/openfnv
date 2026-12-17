@@ -225,12 +225,14 @@ impl StartMenu {
                         .map(<[SaveEntry]>::to_vec)
                         .unwrap_or_default();
                     catalog.request(&directory);
+
                     cached
                 } else {
                     match list_saves(&directory) {
                         Ok(entries) => entries,
                         Err(error) => {
                             tracing::warn!(%error, "could not list saves");
+
                             Vec::new()
                         }
                     }
@@ -238,6 +240,7 @@ impl StartMenu {
             }
             None => {
                 self.scan_directory = None;
+
                 Vec::new()
             }
         };
@@ -401,6 +404,7 @@ impl StartMenu {
                 );
                 append_page_actions(&mut actions, &self.save_page);
                 actions.push(Action::Back);
+
                 actions
             }
             Page::Load => {
@@ -411,6 +415,7 @@ impl StartMenu {
                     .collect::<Vec<_>>();
                 append_page_actions(&mut actions, &self.load_page);
                 actions.push(Action::Back);
+
                 actions
             }
             Page::Settings => {
@@ -418,6 +423,7 @@ impl StartMenu {
                     .map(|index| Action::OpenSettings { index })
                     .collect::<Vec<_>>();
                 actions.push(Action::Back);
+
                 actions
             }
             Page::Section { .. } | Page::Help => vec![Action::Back],

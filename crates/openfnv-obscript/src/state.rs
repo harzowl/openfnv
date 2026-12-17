@@ -116,6 +116,7 @@ impl PendingReferences {
         while let Some(entry) = self.slots.pop() {
             if let Some(form) = entry {
                 self.live.remove(&form);
+
                 return Some(form);
             }
         }

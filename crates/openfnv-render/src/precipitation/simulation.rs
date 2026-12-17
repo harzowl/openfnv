@@ -343,6 +343,7 @@ impl StandardSimulation {
         order.sort_by(|left, right| {
             let left_depth = dot(self.particles[*left].position, view_direction);
             let right_depth = dot(self.particles[*right].position, view_direction);
+
             right_depth
                 .total_cmp(&left_depth)
                 .then_with(|| left.cmp(right))

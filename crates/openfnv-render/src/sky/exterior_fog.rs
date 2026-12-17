@@ -76,6 +76,7 @@ impl ExteriorFog {
         let current = sample(weather, day);
         let (near, far, power) = previous.map_or(current, |previous| {
             let previous = sample(previous, day);
+
             (
                 current.0 * percent + previous.0 * (1.0 - percent),
                 current.1 * percent + previous.1 * (1.0 - percent),

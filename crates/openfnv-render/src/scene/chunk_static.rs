@@ -88,6 +88,7 @@ impl Statics {
             .and_then(|bytes| Dds::from_bytes(bytes.to_vec()).ok())
             .map(|dds| {
                 self.textures.push(dds);
+
                 self.textures.len() - 1
             });
 

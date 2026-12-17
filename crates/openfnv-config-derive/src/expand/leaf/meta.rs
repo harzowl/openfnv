@@ -34,6 +34,7 @@ pub(super) fn option_lit(value: Option<&str>, span: proc_macro2::Span) -> TokenS
     match value {
         Some(value) => {
             let value = LitStr::new(value, span);
+
             quote!(Some(#value))
         }
         None => quote!(None),
@@ -72,6 +73,7 @@ pub(super) fn leaf_meta(leaf: &Leaf) -> TokenStream {
     let implicit = leaf.implicit.is_some();
     let values = if leaf.value_enum {
         let inner = &leaf.inner;
+
         quote!(#inner::VALUES)
     } else {
         quote!(&[])

@@ -201,6 +201,7 @@ pub(super) fn add_reference(
             },
         )
         .expect("reference");
+
     FormId::from_raw(raw)
 }
 
@@ -209,6 +210,7 @@ fn fade_arg(fade: bool) -> Vec<u8> {
     data.extend_from_slice(&1u16.to_le_bytes());
     data.push(b'n');
     data.extend_from_slice(&i32::from(fade).to_le_bytes());
+
     data
 }
 
@@ -224,6 +226,7 @@ fn move_line(owner: u16, target: u16) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&ref_arg(target));
+
     line(Some(owner), 0x109e, &data)
 }
 
@@ -326,6 +329,7 @@ fn set_quest_delay_stores_a_processing_delay_override() {
             data.extend_from_slice(&2u16.to_le_bytes());
             data.extend_from_slice(&ref_arg(1));
             data.extend_from_slice(&z_number(0.25));
+
             data
         }),
         vec![ScriptReference::Form { form: quest }],

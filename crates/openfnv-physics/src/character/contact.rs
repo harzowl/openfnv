@@ -127,6 +127,7 @@ impl ContactPlanes {
         match chosen {
             [first] => {
                 let normal = self.normals[*first];
+
                 Some(remaining - normal * remaining.dot(normal))
             }
             [first, second] => self.project_two(remaining, *first, *second),

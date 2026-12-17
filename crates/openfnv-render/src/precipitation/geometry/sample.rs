@@ -402,5 +402,6 @@ fn sample_edge(
 fn fast_sqrt(value: f32) -> f32 {
     let guess = f32::from_bits(INVERSE_SQRT_GUESS.wrapping_sub(value.to_bits() >> 1));
     let step = 1.5 - (HALF_OFFSET * value) * guess * guess;
+
     value * (guess * step)
 }

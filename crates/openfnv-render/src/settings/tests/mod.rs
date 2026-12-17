@@ -5,6 +5,7 @@ fn settings(antialiasing: Antialiasing, vsync: bool) -> RenderSettings {
     let mut settings = Settings::default();
     settings.graphics.antialiasing = antialiasing;
     settings.display.vsync = vsync;
+
     RenderSettings::new(settings)
 }
 

@@ -74,12 +74,14 @@ impl Builder {
             data: data.to_vec(),
             compressed,
         });
+
         self
     }
 
     /// Prefixes every data block with its full path.
     pub(crate) fn embedded_names(mut self) -> Self {
         self.embedded_names = true;
+
         self
     }
 
@@ -107,6 +109,7 @@ impl Builder {
         self.write_folder_blocks(&mut out, &folders, data_start);
         out.extend_from_slice(&file_names);
         out.extend_from_slice(&self.data_blocks(&folders));
+
         out
     }
 
@@ -146,6 +149,7 @@ impl Builder {
             .iter()
             .map(|(name, files)| {
                 let name_size = if self.folder_names { name.len() + 2 } else { 0 };
+
                 name_size + 16 * files.len()
             })
             .sum()
@@ -182,6 +186,7 @@ impl Builder {
         let mut block = vec![path.len() as u8];
         block.extend_from_slice(path.as_bytes());
         block.extend_from_slice(&payload);
+
         block
     }
 

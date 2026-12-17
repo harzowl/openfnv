@@ -131,6 +131,7 @@ impl TestModel {
         }
 
         push_words(&mut bytes, &[1, root]);
+
         bytes
     }
 }
@@ -177,6 +178,7 @@ pub(super) fn av_prefix(
     }
 
     push_u32(&mut body, u32::MAX);
+
     body
 }
 
@@ -209,6 +211,7 @@ pub(super) fn add_shape(model: &mut TestModel, type_name: &'static str, data: u3
     let mut body = av_prefix(u32::MAX, &[], Offset::ZERO, IDENTITY_ROTATION, 1.0);
     push_words(&mut body, &[data, u32::MAX, 0, 0]);
     body.push(0);
+
     model.add(type_name, body)
 }
 
@@ -270,6 +273,7 @@ pub(super) fn add_triangle_geometry(model: &mut TestModel) -> u32 {
     push_u16(&mut body, 1);
     push_u16(&mut body, 2);
     push_u16(&mut body, 0);
+
     model.add("NiTriShapeData", body)
 }
 
@@ -282,6 +286,7 @@ pub(super) fn add_texture(model: &mut TestModel, texture: &str) -> u32 {
     push_f32(&mut body, 1.0);
     push_u32(&mut body, 3);
     push_u32_string(&mut body, texture.as_bytes());
+
     model.add("BSShaderNoLightingProperty", body)
 }
 
@@ -316,6 +321,7 @@ pub(super) fn add_controller(model: &mut TestModel, modifier_name: u32, rate: Ra
             let mut body = Vec::new();
             push_f32(&mut body, value);
             push_u32(&mut body, u32::MAX);
+
             model.add("NiFloatInterpolator", body)
         }
         RateSpec::Keyed { value, key } => {
@@ -328,6 +334,7 @@ pub(super) fn add_controller(model: &mut TestModel, modifier_name: u32, rate: Ra
             let mut body = Vec::new();
             push_f32(&mut body, value);
             push_u32(&mut body, data);
+
             model.add("NiFloatInterpolator", body)
         }
     };
@@ -339,6 +346,7 @@ pub(super) fn add_controller(model: &mut TestModel, modifier_name: u32, rate: Ra
     push_f32(&mut body, 0.0);
     push_f32(&mut body, 1.0);
     push_words(&mut body, &[0, interpolator, modifier_name, u32::MAX]);
+
     model.add("NiPSysEmitterCtlr", body)
 }
 
@@ -447,6 +455,7 @@ pub(super) fn add_mesh_update(model: &mut TestModel, name: u32, mesh: u32) -> u3
     let mut body = Vec::new();
     modifier_prefix(&mut body, name);
     push_words(&mut body, &[1, mesh]);
+
     model.add("NiPSysMeshUpdateModifier", body)
 }
 

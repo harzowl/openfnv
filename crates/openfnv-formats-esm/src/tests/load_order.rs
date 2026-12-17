@@ -19,6 +19,7 @@ fn open_set(files: &[(&str, Vec<u8>)]) -> (TempDir, PluginSet) {
         .collect::<Vec<_>>();
     let (dir, paths) = openfnv_test_support::write_files(&borrowed);
     let set = PluginSet::open(&paths).expect("open plugin set");
+
     (dir, set)
 }
 

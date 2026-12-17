@@ -87,10 +87,12 @@ impl ModelCache {
 
         if let Some(value) = &hit {
             state.hits = state.hits.saturating_add(1);
+
             return Some(value.clone());
         }
 
         state.misses = state.misses.saturating_add(1);
+
         None
     }
 

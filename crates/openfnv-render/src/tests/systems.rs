@@ -4,6 +4,7 @@ fn system_app() -> bevy::prelude::App {
     let mut app = App::new();
     app.init_resource::<Time>();
     app.init_resource::<crate::SessionHost>();
+
     app
 }
 

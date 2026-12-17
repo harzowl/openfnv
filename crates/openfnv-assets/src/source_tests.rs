@@ -12,12 +12,14 @@ fn shares_loaded_bytes_and_caches_misses() {
     let first = cache
         .get_or_load(key.clone(), || {
             loads.fetch_add(1, Ordering::SeqCst);
+
             Some(vec![1, 2, 3])
         })
         .expect("first");
     let second = cache
         .get_or_load(key.clone(), || {
             loads.fetch_add(1, Ordering::SeqCst);
+
             Some(vec![4, 5, 6])
         })
         .expect("second");
@@ -39,10 +41,12 @@ fn shares_loaded_bytes_and_caches_misses() {
     );
     let missing = cache.get_or_load(missing_key.clone(), || {
         loads.fetch_add(1, Ordering::SeqCst);
+
         None
     });
     let missing_again = cache.get_or_load(missing_key, || {
         loads.fetch_add(1, Ordering::SeqCst);
+
         Some(vec![9])
     });
 
@@ -75,6 +79,7 @@ fn evicts_oldest_entries_when_the_cache_is_full() {
     let reloads = AtomicUsize::new(0);
     cache.get_or_load(key(0), || {
         reloads.fetch_add(1, Ordering::SeqCst);
+
         Some(vec![0])
     });
     assert_eq!(reloads.load(Ordering::SeqCst), 1);

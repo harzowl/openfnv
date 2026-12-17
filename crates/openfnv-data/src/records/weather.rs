@@ -306,6 +306,7 @@ fn weather_colors(data: &[u8], group: usize) -> Result<WeatherColors> {
             });
         }
     };
+
     Ok(slots_into_colors(data, group * slots * 4, slots))
 }
 
