@@ -9,7 +9,7 @@
 - [Configuration design](design/configuration.md) — the schema framework and writing rules.
 - [Architecture decisions](adr/) — settled decisions and why they were made.
 - [Design](design/) — designs that follow from decisions.
-- [Agents](agents/) — working rules for AI agents.
+- [Agents](agents/) — OpenFNV working rules for AI agents, linking the shared rules in `docs/agent-rules`.
 - [Nix](nix.md) — the development shell.
 - [CI](ci.md) — checks and merge rules.
 - [Glossary](../GLOSSARY.md)
