@@ -108,8 +108,9 @@ generation, retry count and the latest error through `status()`.
   count, plus the number of chunks in the window.
 - Hot per-frame work is a trace span, never an info or debug log.
 - Cache bounds are private to their owning cache and reported through metrics:
-  `max_entries` alongside current residency, hits, misses and evictions. Public
-  constants are reserved for format or domain contracts and typed identities.
+  `max_entries` alongside current residency, hits, misses and evictions. Fixed
+  values stay private or behind owner methods rather than free public constants;
+  type-owned associated constants are limited to immutable identities.
 
 ## Cache and residency metrics
 
