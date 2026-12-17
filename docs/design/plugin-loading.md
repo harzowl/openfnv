@@ -31,7 +31,7 @@ Labels are file-local FormIDs and are resolved through the same load order as re
 
 ## Spawn
 
-The loader no longer chooses a spawn point. It resolves each `REFR`'s `XTEL` door FormID through the load order and stores the reference in its cell; `World::entry_spawn` performs the engine's centre-on-cell search over the cell's references when the session needs an entry pose.
+The loader no longer chooses a spawn point. It resolves each `REFR`'s `XTEL` door FormID through the load order and stores the reference in its cell; `World::entry_spawn` performs the engine's centre-on-cell search over the cell's references and the persistent references positioned in its exterior grid square when the session needs an entry pose.
 
 ## Landscape textures
 
