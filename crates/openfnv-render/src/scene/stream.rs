@@ -11,12 +11,12 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 
-use crate::GameAssets;
 use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
-use crate::scene::spawn::{SpawnedChunk, SpawningWindow, spawn_budget};
-use crate::scene::worker::{PreparedChunk, SceneService};
+use crate::scene::fade::update_scene_fades;
+use crate::scene::spawn::{SpawnOptions, SpawnedChunk, SpawningWindow, spawn_budget};
+use crate::scene::worker::{PreparedChunk, SceneService, start_session_worker};
 use crate::settings::RenderSettings;
 
 /// Meshes spawned per frame for a chunk replacement.
@@ -37,17 +37,66 @@ pub(crate) struct SceneStreamPlugin;
 impl Plugin for SceneStreamPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SceneStream>()
-            .add_systems(Startup, start_worker)
+            .add_systems(Startup, start_session_worker::<SceneService>)
             .add_systems(
                 PostUpdate,
-                (request_scene, poll_scene, spawn_scene, retire_scene).chain(),
+                (
+                    request_scene,
+                    poll_scene,
+                    spawn_chunk_stream::<SceneStream>,
+                    retire_chunk_stream::<SceneStream>,
+                    update_scene_fades,
+                )
+                    .chain(),
             );
     }
 }
 
-/// Scene streaming state.
-#[derive(Resource, Default)]
-struct SceneStream {
+/// Resource owning one budgeted chunk stream.
+pub(crate) trait ChunkStreamResource:
+    Resource<Mutability = bevy::ecs::component::Mutable>
+{
+    /// Returns the underlying chunk stream.
+    fn chunks_mut(&mut self) -> &mut ChunkStream;
+}
+
+/// Applies a few prepared meshes and textures for entering chunks.
+pub(crate) fn spawn_chunk_stream<R: ChunkStreamResource>(
+    mut commands: Commands,
+    settings: Res<RenderSettings>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut stream: ResMut<R>,
+) {
+    stream.chunks_mut().spawn(
+        &mut commands,
+        SpawnOptions {
+            transparency_coverage: settings.transparency_coverage(),
+            object_fade_multiplier: settings.lod().object_fade_multiplier,
+        },
+        &mut meshes,
+        &mut materials,
+        &mut images,
+    );
+}
+
+/// Releases hidden chunks a few assets at a time.
+pub(crate) fn retire_chunk_stream<R: ChunkStreamResource>(
+    mut commands: Commands,
+    mut stream: ResMut<R>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    stream
+        .chunks_mut()
+        .retire(&mut commands, &mut materials, &mut images, &mut meshes);
+}
+
+/// Visible and in-flight chunks for one streamed scene window.
+#[derive(Default)]
+pub(crate) struct ChunkStream {
     /// Visible chunks keyed by their stable chunk key.
     current: HashMap<ChunkKey, SpawnedChunk>,
 
@@ -58,29 +107,132 @@ struct SceneStream {
     retiring: Vec<SpawnedChunk>,
 }
 
-/// Starts the background scene worker.
-fn start_worker(
-    mut commands: Commands,
-    host: Option<Res<SessionHost>>,
-    assets: Option<Res<GameAssets>>,
-) {
-    let (Some(host), Some(assets)) = (host, assets) else {
-        return;
-    };
-    let Some(session) = host.session.as_ref() else {
-        return;
-    };
-
-    match SceneService::new(
-        session.world_handle(),
-        assets.source_handle(),
-        assets.model_cache_handle(),
-    ) {
-        Ok(service) => {
-            commands.insert_resource(service);
-            tracing::info!("scene worker started");
+impl ChunkStream {
+    /// Replaces any spawning window with a newly prepared window.
+    ///
+    /// Returns the desired chunk count and the number of entering chunks.
+    pub(crate) fn start_window(
+        &mut self,
+        commands: &mut Commands,
+        chunks: Vec<Arc<PreparedChunk>>,
+    ) -> (usize, usize) {
+        if let Some(spawning) = self.spawning.take() {
+            abandon_spawning(commands, spawning, &mut self.retiring);
         }
-        Err(error) => tracing::error!(%error, "scene worker failed to start"),
+
+        let desired_set: HashSet<ChunkKey> = chunks.iter().map(|chunk| chunk.key).collect();
+        let entering = chunks
+            .iter()
+            .filter(|chunk| !self.current.contains_key(&chunk.key))
+            .count();
+        let pending: VecDeque<Arc<PreparedChunk>> = chunks
+            .into_iter()
+            .filter(|chunk| !self.current.contains_key(&chunk.key))
+            .collect();
+        let desired = desired_set.len();
+        self.spawning = Some(SpawningWindow {
+            desired_set,
+            pending,
+            active: None,
+            spawned: Vec::new(),
+        });
+
+        (desired, entering)
+    }
+
+    /// Applies a few prepared meshes and textures for entering chunks.
+    pub(crate) fn spawn(
+        &mut self,
+        commands: &mut Commands,
+        options: SpawnOptions,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<WorldMaterial>,
+        images: &mut Assets<Image>,
+    ) {
+        let budget = if self.current.is_empty() {
+            INITIAL_SPAWN_PER_FRAME
+        } else {
+            SPAWN_PER_FRAME
+        };
+        let finished = {
+            let Some(spawning) = self.spawning.as_mut() else {
+                return;
+            };
+            spawn_budget(
+                commands, spawning, meshes, materials, images, budget, options,
+            );
+
+            spawning.pending.is_empty() && spawning.active.is_none()
+        };
+
+        if !finished {
+            return;
+        }
+
+        let Some(done) = self.spawning.take() else {
+            return;
+        };
+        apply_window(commands, done, &mut self.current, &mut self.retiring);
+    }
+
+    /// Releases hidden chunks a few assets at a time.
+    pub(crate) fn retire(
+        &mut self,
+        commands: &mut Commands,
+        materials: &mut Assets<WorldMaterial>,
+        images: &mut Assets<Image>,
+        meshes: &mut Assets<Mesh>,
+    ) {
+        let Some(batch) = self.retiring.first_mut() else {
+            return;
+        };
+        let _span = tracing::trace_span!("retire_scene").entered();
+        let mut retired = 0;
+
+        while retired < RETIRE_PER_FRAME {
+            if let Some(entity) = batch.entities.pop() {
+                commands.entity(entity).despawn();
+                retired += 1;
+            } else {
+                break;
+            }
+        }
+
+        if batch.entities.is_empty() {
+            for handle in batch.meshes.drain(..).take(RETIRE_PER_FRAME) {
+                meshes.remove(handle.id());
+            }
+
+            for handle in batch.materials.drain(..).take(RETIRE_PER_FRAME) {
+                materials.remove(handle.id());
+            }
+
+            for handle in batch.images.drain(..).take(RETIRE_PER_FRAME) {
+                images.remove(handle.id());
+            }
+        }
+
+        if batch.entities.is_empty()
+            && batch.meshes.is_empty()
+            && batch.materials.is_empty()
+            && batch.images.is_empty()
+        {
+            commands.entity(batch.root).despawn();
+            self.retiring.remove(0);
+        }
+    }
+}
+
+/// Scene streaming state.
+#[derive(Resource, Default)]
+struct SceneStream {
+    /// Visible and in-flight chunks for the active cell window.
+    chunks: ChunkStream,
+}
+
+impl ChunkStreamResource for SceneStream {
+    fn chunks_mut(&mut self) -> &mut ChunkStream {
+        &mut self.chunks
     }
 }
 
@@ -126,75 +278,15 @@ fn poll_scene(
             }
         };
 
-        if let Some(spawning) = stream.spawning.take() {
-            abandon_spawning(&mut commands, spawning, &mut stream.retiring);
-        }
-
-        let desired_set: HashSet<ChunkKey> = window.chunks.iter().map(|chunk| chunk.key).collect();
-        let pending: VecDeque<Arc<PreparedChunk>> = window
-            .chunks
-            .into_iter()
-            .filter(|chunk| !stream.current.contains_key(&chunk.key))
-            .collect();
+        let (chunks, entering) = stream.chunks.start_window(&mut commands, window.chunks);
         tracing::debug!(
             cell = response.cell.raw(),
             radius = response.radius,
-            chunks = desired_set.len(),
-            entering = pending.len(),
+            chunks,
+            entering,
             "scene streaming started"
         );
-        stream.spawning = Some(SpawningWindow {
-            desired_set,
-            pending,
-            active: None,
-            spawned: Vec::new(),
-        });
     }
-}
-
-/// Applies a few prepared meshes and textures for entering chunks.
-fn spawn_scene(
-    mut commands: Commands,
-    settings: Res<RenderSettings>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<WorldMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut stream: ResMut<SceneStream>,
-) {
-    let budget = if stream.current.is_empty() {
-        INITIAL_SPAWN_PER_FRAME
-    } else {
-        SPAWN_PER_FRAME
-    };
-    let transparency_coverage = settings.transparency_coverage();
-    let finished = {
-        let Some(spawning) = stream.spawning.as_mut() else {
-            return;
-        };
-        spawn_budget(
-            &mut commands,
-            spawning,
-            &mut meshes,
-            &mut materials,
-            &mut images,
-            budget,
-            transparency_coverage,
-        );
-
-        spawning.pending.is_empty() && spawning.active.is_none()
-    };
-
-    if !finished {
-        return;
-    }
-
-    let Some(done) = stream.spawning.take() else {
-        return;
-    };
-    let SceneStream {
-        current, retiring, ..
-    } = &mut *stream;
-    apply_window(&mut commands, done, current, retiring);
 }
 
 /// Switches to a completed window, hiding leaving chunks and showing entering ones.
@@ -234,53 +326,6 @@ fn abandon_spawning(
 
     for chunk in spawning.spawned {
         retire(commands, chunk, retiring);
-    }
-}
-
-/// Releases hidden chunks a few assets at a time.
-fn retire_scene(
-    mut commands: Commands,
-    mut stream: ResMut<SceneStream>,
-    mut materials: ResMut<Assets<WorldMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-) {
-    let Some(batch) = stream.retiring.first_mut() else {
-        return;
-    };
-    let _span = tracing::trace_span!("retire_scene").entered();
-    let mut retired = 0;
-
-    while retired < RETIRE_PER_FRAME {
-        if let Some(entity) = batch.entities.pop() {
-            commands.entity(entity).despawn();
-            retired += 1;
-        } else {
-            break;
-        }
-    }
-
-    if batch.entities.is_empty() {
-        for handle in batch.meshes.drain(..).take(RETIRE_PER_FRAME) {
-            meshes.remove(handle.id());
-        }
-
-        for handle in batch.materials.drain(..).take(RETIRE_PER_FRAME) {
-            materials.remove(handle.id());
-        }
-
-        for handle in batch.images.drain(..).take(RETIRE_PER_FRAME) {
-            images.remove(handle.id());
-        }
-    }
-
-    if batch.entities.is_empty()
-        && batch.meshes.is_empty()
-        && batch.materials.is_empty()
-        && batch.images.is_empty()
-    {
-        commands.entity(batch.root).despawn();
-        stream.retiring.remove(0);
     }
 }
 

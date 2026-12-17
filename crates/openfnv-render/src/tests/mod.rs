@@ -1,5 +1,6 @@
 //! Render-state, transform and terrain tests.
 
+mod fade;
 mod image_space;
 mod image_space_hdr;
 mod image_space_persistence;
@@ -7,7 +8,7 @@ mod moons;
 mod precipitation;
 mod precipitation_retail;
 mod precipitation_visibility;
-mod retail;
+pub(crate) mod retail;
 mod retail_worker;
 mod sky;
 mod sky_units;

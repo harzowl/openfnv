@@ -97,18 +97,28 @@ pub(crate) struct WorldMaterial {
 
     /// Coverage mode currently enabled by renderer settings.
     coverage: CoverageMode,
+
+    /// Cached display-space alpha from the base colour, before fade scaling.
+    base_alpha: f32,
+
+    /// Per-node fade multiplier applied to the material alpha.
+    fade_alpha: f32,
 }
 
 impl WorldMaterial {
     /// Wraps a standard material with its alpha and coverage behavior.
     #[must_use]
     pub(crate) fn new(base: StandardMaterial, policy: WorldAlphaPolicy) -> Self {
+        let base_alpha = base.base_color.alpha();
+
         Self {
             base,
             blend: policy.blend,
             alpha_test: policy.alpha_test,
             coverage_policy: policy.coverage,
             coverage: CoverageMode::Off,
+            base_alpha,
+            fade_alpha: 1.0,
         }
     }
 
@@ -139,6 +149,31 @@ impl WorldMaterial {
         &mut self.base
     }
 
+    /// Replaces the base colour while retaining its original alpha for fades.
+    pub(crate) fn set_base_color(&mut self, color: Color) {
+        self.base_alpha = color.alpha();
+        self.base.base_color = color.with_alpha(self.base_alpha * self.fade_alpha);
+    }
+
+    /// Scales the material's output alpha for a BSFadeNode fade.
+    pub(crate) fn set_fade_alpha(&mut self, alpha: f32) {
+        let alpha = alpha.clamp(0.0, 1.0);
+
+        if (self.fade_alpha - alpha).abs() <= f32::EPSILON {
+            return;
+        }
+
+        self.fade_alpha = alpha;
+        self.base.base_color = self.base.base_color.with_alpha(self.base_alpha * alpha);
+    }
+
+    /// Returns the fade multiplier applied to the material alpha.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn fade_alpha(&self) -> f32 {
+        self.fade_alpha
+    }
+
     /// Returns the coverage mode selected by the renderer settings.
     #[cfg(test)]
     #[must_use]
@@ -151,11 +186,16 @@ impl WorldMaterial {
         self.coverage != CoverageMode::Off
     }
 
+    /// Returns whether this material is drawn through the alpha blend path.
+    fn blends(&self) -> bool {
+        self.blend || self.fade_alpha < 1.0
+    }
+
     /// Returns the key bits that drive shader branches for this material.
     fn key(&self) -> WorldMaterialKey {
         WorldMaterialKey {
             base: self.base.bind_group_data(),
-            blend: self.blend,
+            blend: self.blends(),
             alpha_test: self.alpha_test,
             coverage: self.coverage,
         }
@@ -227,7 +267,7 @@ impl Material for WorldMaterial {
     }
 
     fn alpha_mode(&self) -> AlphaMode {
-        if self.blend {
+        if self.blends() {
             return AlphaMode::Blend;
         }
 

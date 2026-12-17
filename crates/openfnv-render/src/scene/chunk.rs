@@ -12,6 +12,7 @@ use crate::terrain_meshes;
 
 use super::chunk_static::{StaticContext, Statics, add_reference};
 pub(in crate::scene) use super::chunk_static::{build_statics, default_material, terrain_texture};
+use super::fade::ModelFade;
 use super::world::SceneMesh;
 
 /// Stable identity of one cached scene chunk.
@@ -69,6 +70,9 @@ pub(crate) struct SceneChunk {
     /// Terrain first within the chunk, then placed statics.
     pub(crate) meshes: Vec<SceneMesh>,
 
+    /// Model fade data parallel to `meshes`; `None` for terrain.
+    pub(crate) fades: Vec<Option<ModelFade>>,
+
     /// Texture sources indexed by [`SceneMesh::texture`].
     pub(crate) textures: Vec<Dds>,
 
@@ -91,6 +95,7 @@ impl SceneChunk {
         Self {
             key,
             meshes: Vec::new(),
+            fades: Vec::new(),
             textures: Vec::new(),
             terrain: 0,
             textured: 0,
@@ -283,6 +288,7 @@ fn add_terrain_mesh(context: &StaticContext<'_>, chunk: &mut SceneChunk, mesh: c
         material: default_material(),
         texture,
     });
+    chunk.fades.push(None);
     chunk.terrain += 1;
 }
 
@@ -291,6 +297,7 @@ fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
     let offset = chunk.textures.len();
     let texture_count = statics.textures.len();
     let mut meshes = statics.meshes;
+    let mut fades = statics.fades;
     let mut textures = statics.textures;
     let missing = statics.missing_textures;
 
@@ -307,6 +314,8 @@ fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
         chunk.meshes.push(mesh);
     }
 
+    chunk.fades.append(&mut fades);
+    debug_assert_eq!(chunk.meshes.len(), chunk.fades.len());
     debug_assert_eq!(chunk.textures.len(), offset + texture_count);
 }
 

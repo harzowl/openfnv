@@ -21,6 +21,7 @@ use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_scene};
 use crate::scene::chunk::{ChunkKey, SceneChunk, build_chunk, window_chunk_sources};
+use crate::scene::fade::ModelFade;
 
 /// Maximum prepared chunks retained by one scene worker.
 pub(crate) const MAX_CACHED_CHUNKS: usize = 512;
@@ -39,6 +40,9 @@ pub(crate) struct PreparedMesh {
 
     /// Solid fallback colour when a named texture does not resolve.
     pub fallback_color: Option<ByteRgba>,
+
+    /// Retail fade descriptor for placed models.
+    pub fade: Option<ModelFade>,
 }
 
 /// One reusable scene chunk prepared off the main thread.
@@ -338,7 +342,7 @@ pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<P
 
     let mut meshes = VecDeque::with_capacity(scene.meshes.len());
 
-    for scene_mesh in &scene.meshes {
+    for (scene_mesh, fade) in scene.meshes.iter().zip(&scene.fades) {
         if cancel.is_cancelled() {
             return None;
         }
@@ -355,6 +359,7 @@ pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<P
                 .material
                 .has_texture_path()
                 .then_some(scene_mesh.material.missing_texture_color),
+            fade: *fade,
         });
     }
 
