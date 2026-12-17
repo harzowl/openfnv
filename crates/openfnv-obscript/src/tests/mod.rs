@@ -1,5 +1,6 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
+mod commands;
 mod mock;
 mod scheduler;
 mod stress;
@@ -283,11 +284,6 @@ fn executes_reference_commands_and_move_offsets() {
     assert_eq!(form, moved);
     assert_eq!(target_form, target);
     assert_eq!(offset, openfnv_core::Offset::new(0.15, 0.15, 0.25));
-}
-
-#[test]
-fn command_registry_is_unique_and_complete() {
-    crate::vm::command::validate_registry().expect("command registry");
 }
 
 #[test]
