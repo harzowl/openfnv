@@ -26,7 +26,7 @@ The visual chain then updates the StartMenu, F4 panel visibility and tabs, gener
 
 Host menus and overlays keep data-driven state in `openfnv-ui`: `PagedList` bounds save/load pages to eight rows with previous/next actions, and `CachedText` tracks revisions for text widgets. The menu rebuilds save-list entities only when `list_revision` changes and computes row actions only while the menu is open. Save and load pages spawn only the visible page of entries. The console stores output and input revisions and rewrites its text nodes only when their content changes; visibility also updates only when the modal state changes.
 
-`SaveCatalog` owns a named background scanner and caches directory scan results. Menu refresh requests a scan and immediately uses the cached entries; completed scans replace the menu entries only when the directory matches and the list changed. The save action inserts the new entry into the cache synchronously before the rescan, so the list is correct on the next frame.
+`SaveCatalog` owns a named background scanner built through its `bon` builder and caches directory scan results. Its optional `SaveCatalogPolicy::default()` owns the response-queue and retry defaults; callers override only deliberate fields. Menu refresh requests a scan and immediately uses the cached entries; completed scans replace the menu entries only when the directory matches and the list changed. The save action inserts the new entry into the cache synchronously before the rescan, so the list is correct on the next frame.
 
 ## Controls
 
