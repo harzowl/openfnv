@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::blend::{current_factor, current_low_threshold, previous_factor, previous_high_for};
+use super::blend::{current_factor, previous_factor};
 use super::root::{
     PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, despawn_root,
     spawn_root, update_root_simulations,
@@ -42,13 +42,12 @@ fn cache_root(
 pub(super) fn apply_root_materials(
     assets: &mut PrecipitationAssets,
     state: &mut PrecipitationState,
-    inputs: &FrameInputs<'_>,
+    inputs: &FrameInputs,
     share: f32,
 ) {
-    let low = inputs.current_weather.map_or(0.0, current_low_threshold);
-    let high = previous_high_for(inputs.previous_weather);
+    let low = inputs.current_low.unwrap_or(0.0);
     let current = current_factor(share, low);
-    let previous = previous_factor(share, high);
+    let previous = previous_factor(share, inputs.previous_high);
     let seconds = state.time;
 
     if let Some(root) = state.current.as_mut() {
@@ -120,7 +119,7 @@ pub(super) fn set_roots_visibility(
 }
 
 /// Returns whether the active model paths differ from the current paths.
-pub(super) fn paths_changed(active: &[String], current: &[&str]) -> bool {
+pub(super) fn paths_changed(active: &[String], current: &[String]) -> bool {
     active.len() != current.len()
         || active
             .iter()

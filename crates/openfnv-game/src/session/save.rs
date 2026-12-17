@@ -83,14 +83,21 @@ impl Session {
     /// Restores domain state from a parsed save.
     pub fn restore(&mut self, loaded: &LoadedSave) -> Result<()> {
         let cell = self.resolve_cell(&loaded.state.place)?;
+        let (cell_id, worldspace) = {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let cell_form = world
+                .cell(cell)
+                .and_then(|value| world.form_data(value.form()))
+                .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+            let worldspace = world.cell(cell).and_then(|value| value.worldspace());
 
-        let cell_form = self
-            .world
-            .cell(cell)
-            .and_then(|value| self.world.form_data(value.form()))
-            .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+            (cell_form.id(), worldspace)
+        };
 
-        let cell_id = cell_form.id();
+        self.ensure_window(cell)?;
 
         let changed_cell = cell != self.cell;
 
@@ -106,7 +113,7 @@ impl Session {
         self.rotation = player_rotation(transform.rotation);
         self.cell = cell;
         self.cell_id = cell_id;
-        self.worldspace = self.world.cell(cell).and_then(|value| value.worldspace());
+        self.worldspace = worldspace;
 
         if changed_cell {
             self.physics_pending = true;
@@ -114,8 +121,14 @@ impl Session {
 
         self.apply_globals(&loaded.state.globals);
 
-        let worldspace = self.worldspace;
-        self.weather.enter_cell(&self.world, cell, worldspace, feet);
+        {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.weather.enter_cell(&world, cell, worldspace, feet);
+        }
+
         self.update_weather();
 
         Ok(())
@@ -123,14 +136,16 @@ impl Session {
 
     /// Builds the domain state written to the location and globals blocks.
     fn snapshot(&self, pose: crate::Pose) -> Result<SaveState> {
-        let cell = self
+        let world = self
             .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let cell = world
             .cell(self.cell)
             .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
 
         let place = if let Some(worldspace) = cell.worldspace() {
-            let worldspace = self
-                .world
+            let worldspace = world
                 .form_data(worldspace)
                 .ok_or(SessionError::MissingCell { cell: self.cell_id })?
                 .id();
@@ -153,14 +168,14 @@ impl Session {
 
         let mut globals = Vec::new();
 
-        if let Some(form) = global_form_id(&self.world, GAME_HOUR) {
+        if let Some(form) = global_form_id(&world, GAME_HOUR) {
             globals.push(ChangedGlobal {
                 form,
                 value: self.game_hour,
             });
         }
 
-        if let Some(form) = global_form_id(&self.world, GAME_DAYS) {
+        if let Some(form) = global_form_id(&world, GAME_DAYS) {
             globals.push(ChangedGlobal {
                 form,
                 value: self.days_passed as f32,
@@ -176,9 +191,13 @@ impl Session {
 
     /// Resolves a saved place to a cell handle in the loaded world.
     fn resolve_cell(&self, place: &Place) -> Result<openfnv_world::CellHandle> {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
         match *place {
-            Place::Interior { cell } => self
-                .world
+            Place::Interior { cell } => world
                 .cell_by_id(cell)
                 .ok_or(SessionError::MissingCell { cell }),
             Place::Exterior { worldspace, grid } => {
@@ -188,27 +207,32 @@ impl Session {
                     y: grid.y,
                 };
 
-                let handle = self.world.form(worldspace).ok_or(missing)?;
-                self.world.cell_in_grid(handle, grid.x, grid.y).ok_or(
-                    SessionError::MissingWorldspace {
+                let handle = world.form(worldspace).ok_or(missing)?;
+                world
+                    .cell_in_grid(handle, grid.x, grid.y)
+                    .ok_or(SessionError::MissingWorldspace {
                         worldspace,
                         x: grid.x,
                         y: grid.y,
-                    },
-                )
+                    })
             }
         }
     }
 
     /// Applies saved clock globals when the world has the matching forms.
     fn apply_globals(&mut self, globals: &[ChangedGlobal]) {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
         for global in globals {
             let form = global.form;
             let value = global.value;
 
-            if global_form_id(&self.world, GAME_HOUR) == Some(form) && value.is_finite() {
+            if global_form_id(&world, GAME_HOUR) == Some(form) && value.is_finite() {
                 self.game_hour = value.rem_euclid(24.0);
-            } else if global_form_id(&self.world, GAME_DAYS) == Some(form)
+            } else if global_form_id(&world, GAME_DAYS) == Some(form)
                 && value.is_finite()
                 && value >= 0.0
             {
@@ -219,7 +243,11 @@ impl Session {
 
     /// Returns the display name of the current place for the save header.
     fn location_name(&self) -> String {
-        let Some(cell) = self.world.cell(self.cell) else {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(cell) = world.cell(self.cell) else {
             return String::new();
         };
 

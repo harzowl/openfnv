@@ -1,9 +1,12 @@
 //! The walking session.
 
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
+
 use openfnv_core::{
     Acceleration, Extents, FormId, GameTime, GameUnits, GameUnitsPerSecond, Position, Seconds,
 };
-use openfnv_data::{CELL_SIZE, Rotation, Transform};
+use openfnv_data::{Rotation, Transform};
+use openfnv_loader::DeferredCells;
 use openfnv_physics::{
     Character, CharacterConfig, DEFAULT_HALF_EXTENTS, GRAVITY, PhysicsClock, PhysicsWorld,
 };
@@ -17,6 +20,7 @@ use access::player_rotation;
 
 mod access;
 mod activation;
+mod cells;
 mod fly;
 mod physics;
 mod save;
@@ -111,8 +115,11 @@ pub struct Pose {
 
 /// The world, physics, character and fixed step in one unit.
 pub struct Session {
-    /// Runtime world, shared with the scene builder.
-    world: std::sync::Arc<World>,
+    /// Runtime world, shared with the scene and collision builders.
+    world: Arc<RwLock<World>>,
+
+    /// Deferred cell payload source, when startup used lazy cell loading.
+    cells: Option<DeferredCells>,
 
     /// Owns bodies, colliders and the fixed-step integration state.
     physics: PhysicsWorld,
@@ -191,6 +198,45 @@ impl Session {
         cell_radius: i32,
         half_extents: Option<Extents>,
     ) -> Result<Self> {
+        let shared = Arc::new(RwLock::new(world));
+
+        Self::build(shared, None, cell_id, cell_radius, half_extents)
+    }
+
+    /// Builds a session over an eagerly indexed world with deferred cell payloads.
+    ///
+    /// The initial cell window is materialised before the session starts; later
+    /// cell transitions load only cells entering the window.
+    pub fn new_with_cells(
+        mut world: World,
+        mut cells: DeferredCells,
+        cell_id: FormId,
+        cell_radius: i32,
+        half_extents: Option<Extents>,
+    ) -> Result<Self> {
+        cells.preload_script_references(&mut world)?;
+
+        let cell = world
+            .cell_by_id(cell_id)
+            .ok_or(SessionError::MissingCell { cell: cell_id })?;
+
+        cells.ensure_window(&mut world, cell, cell_radius)?;
+
+        let shared = Arc::new(RwLock::new(world));
+
+        Self::build(shared, Some(cells), cell_id, cell_radius, half_extents)
+    }
+
+    /// Builds session state from a shared runtime world.
+    fn build(
+        shared: Arc<RwLock<World>>,
+        cells: Option<DeferredCells>,
+        cell_id: FormId,
+        cell_radius: i32,
+        half_extents: Option<Extents>,
+    ) -> Result<Self> {
+        let guard = shared.read().unwrap_or_else(PoisonError::into_inner);
+        let world = &*guard;
         let cell = world
             .cell_by_id(cell_id)
             .ok_or(SessionError::MissingCell { cell: cell_id })?;
@@ -221,17 +267,17 @@ impl Session {
         let mut weather = WeatherState::new();
 
         let spawn_position = spawn.transform.position;
-        weather.enter_cell(&world, cell, worldspace, spawn_position);
+        weather.enter_cell(world, cell, worldspace, spawn_position);
 
-        if let Some(mode) = weather::sky_mode(&world, cell, worldspace) {
-            weather.update_mode(&world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
+        if let Some(mode) = weather::sky_mode(world, cell, worldspace) {
+            weather.update_mode(world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
         }
 
         let mut physics = PhysicsWorld::new(WORLD_GRAVITY);
 
-        terrain::add_window_terrain(&mut physics, &world, cell, cell_radius);
+        terrain::add_window_terrain(&mut physics, world, cell, cell_radius);
 
-        let config = character_config(&world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
+        let config = character_config(world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
 
         let center = Position::new(
             spawn.transform.position.x,
@@ -243,10 +289,12 @@ impl Session {
 
         physics.refresh_queries();
 
-        let script = ScriptRuntime::new(&world);
+        let script = ScriptRuntime::new(world);
+        drop(guard);
 
         Ok(Self {
-            world: std::sync::Arc::new(world),
+            world: shared,
+            cells,
             physics,
             character,
             cell,
@@ -266,6 +314,52 @@ impl Session {
             plugins: vec!["FalloutNV.esm".to_string()],
             play_time_seconds: 0.0,
         })
+    }
+
+    /// Locks the shared world for reading, recovering after a worker panic.
+    pub(super) fn read_world(&self) -> RwLockReadGuard<'_, World> {
+        self.world.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Materialises deferred payload for every cell in the current window.
+    fn ensure_window(&mut self, center: CellHandle) -> Result<()> {
+        if self.cells.is_none() {
+            return Ok(());
+        }
+
+        let radius = self.cell_radius;
+        let _span = tracing::trace_span!("load_cell_window", radius).entered();
+        let mut world = self.world.write().unwrap_or_else(PoisonError::into_inner);
+        let Some(cells) = self.cells.as_mut() else {
+            return Ok(());
+        };
+        cells.ensure_window(&mut world, center, radius)?;
+
+        Ok(())
+    }
+
+    /// Returns whether deferred cells still have unloaded records.
+    #[must_use]
+    pub fn pending_cell_records(&self) -> usize {
+        self.cells
+            .as_ref()
+            .map_or(0, DeferredCells::pending_records)
+    }
+
+    /// Returns loader counts accumulated by materialised cell payloads.
+    #[must_use]
+    pub fn loaded_cell_stats(&self) -> openfnv_loader::LoadStats {
+        self.cells
+            .as_ref()
+            .map_or_else(Default::default, DeferredCells::stats)
+    }
+
+    /// Returns how many cells have had deferred payload materialised.
+    #[must_use]
+    pub fn loaded_cell_count(&self) -> usize {
+        self.cells
+            .as_ref()
+            .map_or(0, DeferredCells::loaded_cell_count)
     }
 
     /// Advances the fixed step for one host frame.
@@ -349,104 +443,6 @@ impl Session {
         self.update_cell();
         self.update_weather();
         self.update_scripts(delta);
-    }
-
-    /// Moves the player through one load-door link.
-    fn teleport(&mut self, teleport: openfnv_data::Teleport) -> bool {
-        let _span = tracing::trace_span!("teleport_door", door = teleport.door.raw()).entered();
-        tracing::info!(door = teleport.door.raw(), "using load door");
-
-        let Some(destination) = self
-            .world
-            .form(teleport.door)
-            .and_then(|form| self.world.reference_by_form(form))
-            .and_then(|handle| self.world.reference(handle))
-        else {
-            return false;
-        };
-
-        let cell = destination.cell();
-
-        let Some(form) = self
-            .world
-            .cell(cell)
-            .and_then(|cell| self.world.form_data(cell.form()))
-        else {
-            return false;
-        };
-
-        let position = Position::new(
-            teleport.transform.position.x,
-            teleport.transform.position.y,
-            teleport.transform.position.z + self.character.center_height(),
-        );
-
-        self.physics
-            .teleport_character(&mut self.character, position);
-        self.cell = cell;
-        self.cell_id = form.id();
-        self.worldspace = self.world.cell(cell).and_then(|cell| cell.worldspace());
-        self.rotation = player_rotation(teleport.transform.rotation);
-        self.physics_pending = true;
-
-        let target = teleport.transform.position;
-        self.weather
-            .enter_cell(&self.world, cell, self.worldspace, target);
-        self.update_weather();
-
-        true
-    }
-
-    /// Rebuilds terrain and clears the static colliders for the current window.
-    ///
-    /// The host adds the new window's static colliders after this call. The
-    /// character keeps its position and loses its velocity across the rebuild.
-    pub fn reset_static_collision(&mut self) {
-        let Some(position) = self.physics.character_position(&self.character) else {
-            return;
-        };
-
-        self.physics = PhysicsWorld::new(WORLD_GRAVITY);
-        terrain::add_window_terrain(&mut self.physics, &self.world, self.cell, self.cell_radius);
-        self.character = self
-            .physics
-            .add_character(position, *self.character.config());
-    }
-
-    /// Moves the current cell to the grid square under the character.
-    fn update_cell(&mut self) {
-        let Some(worldspace) = self.worldspace else {
-            return;
-        };
-
-        let Some(position) = self.physics.character_position(&self.character) else {
-            return;
-        };
-
-        let x = (position.x / CELL_SIZE).floor() as i32;
-
-        let y = (position.y / CELL_SIZE).floor() as i32;
-
-        let Some(cell) = self.world.cell_in_grid(worldspace, x, y) else {
-            return;
-        };
-
-        if cell == self.cell {
-            return;
-        }
-
-        let Some(form) = self
-            .world
-            .cell(cell)
-            .and_then(|cell| self.world.form_data(cell.form()))
-        else {
-            return;
-        };
-
-        self.cell = cell;
-        self.cell_id = form.id();
-        self.weather
-            .enter_cell(&self.world, cell, self.worldspace, position);
     }
 }
 

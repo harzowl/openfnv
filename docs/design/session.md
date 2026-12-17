@@ -10,7 +10,7 @@ It builds terrain colliders from the `LAND` heights of the current cell and its 
 
 Each step also updates the controller's swimming state from the active cell's water height against the actor's feet and full height. Water covering at least 0.7 of the actor height enters the swimming state, where jumps use the `fJumpSwimmingMult` height multiplier.
 
-Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail). Flying or a pending physics swap skips the fixed steps but still updates the cell, weather and scripts.
+Crossing a grid border updates the cell; `reset_static_collision` drops the old window, rebuilds terrain and leaves the capsule at its current position for the host to add the new static colliders. When startup used `Loader::load_library_deferred`, `Session` materialises only the entering cell window's `LAND` and `REFR` payload under its shared world lock, and a load door materialises its destination cell before switching. The game hour advances by the `TimeScale` global (30 game minutes per real minute in retail). Flying or a pending physics swap skips the fixed steps but still updates the cell, weather and scripts.
 
 ## Step order
 

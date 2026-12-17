@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::ops::{Deref, DerefMut};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
@@ -66,7 +66,7 @@ pub(crate) struct SceneService {
 impl SceneService {
     /// Starts the worker with a shared world, archive source and model cache.
     pub(crate) fn new(
-        world: Arc<World>,
+        world: Arc<RwLock<World>>,
         assets: Arc<AssetSource>,
         models: Arc<ModelCache>,
     ) -> std::io::Result<Self> {
@@ -74,6 +74,7 @@ impl SceneService {
         let service = KeyedService::new(
             "openfnv-scene",
             move |key: &WindowKey, cancel: &CancelToken| {
+                let world = world.read().unwrap_or_else(PoisonError::into_inner);
                 build_window(&world, &assets, &models, *key, &mut cache, cancel)
             },
         )?;

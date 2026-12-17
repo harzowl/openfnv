@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+use openfnv_core::{FormId, ResolvedFormId};
+
 use crate::error::{EsmError, Result};
-use crate::plugin::Plugin;
 use crate::plugin::load_order::LoadOrder;
+use crate::plugin::{Plugin, PluginRecordSource};
 use crate::record::header::PluginHeader;
 
 /// One plugin path and the header read during discovery.
@@ -100,13 +102,32 @@ impl PluginLibrary {
 
     /// Opens one plugin body by load-order index, dropping nothing else.
     pub fn open_index(&self, index: usize) -> Result<Plugin> {
-        let entry = self
-            .entries
+        let entry = self.entry(index)?;
+
+        Plugin::open(&entry.path)
+    }
+
+    /// Opens a seek-based reader for one plugin's deferred records.
+    pub fn open_record_source(&self, index: usize) -> Result<PluginRecordSource> {
+        let entry = self.entry(index)?;
+
+        Plugin::record_source(&entry.path)
+    }
+
+    /// Resolves a file-local FormID from one plugin through this load order.
+    pub fn resolve(&self, index: usize, form_id: FormId) -> Result<ResolvedFormId> {
+        let entry = self.entry(index)?;
+
+        self.load_order
+            .resolve(&entry.name, &entry.header.masters, form_id)
+    }
+
+    /// Returns one validated entry or a load-order error for a bad index.
+    fn entry(&self, index: usize) -> Result<&PluginEntry> {
+        self.entries
             .get(index)
             .ok_or_else(|| EsmError::PluginNotInLoadOrder {
                 name: index.to_string(),
-            })?;
-
-        Plugin::open(&entry.path)
+            })
     }
 }

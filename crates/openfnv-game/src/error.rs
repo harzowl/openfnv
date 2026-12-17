@@ -50,6 +50,14 @@ pub enum SessionError {
         #[from]
         source: openfnv_save::SaveError,
     },
+
+    /// Lazy cell payload loading failed.
+    #[error(transparent)]
+    Load {
+        /// Passed through from the loader.
+        #[from]
+        source: openfnv_loader::LoadError,
+    },
 }
 
 /// Every fallible session operation returns this.

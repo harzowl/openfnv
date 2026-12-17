@@ -1,7 +1,10 @@
 //! Typed decoders that need the plugin load order for form links.
 
-use openfnv_data::{ClimateWeather, Landscape, Quest, Script, ScriptReference};
-use openfnv_formats_esm::{LoadOrder, Plugin, RecordInfo};
+use openfnv_core::FormId;
+use openfnv_data::{
+    ClimateWeather, DataError, Landscape, Quest, Reference, Script, ScriptReference,
+};
+use openfnv_formats_esm::{LoadOrder, Plugin, RecordInfo, Subrecord};
 
 use crate::error::Result;
 use crate::loader::Loader;
@@ -52,17 +55,67 @@ pub(crate) fn decode_quest(
 pub(crate) fn resolve_landscape(
     plugin: &Plugin,
     load_order: &LoadOrder,
+    data: Landscape,
+) -> Result<Landscape> {
+    resolve_landscape_with(data, |id| Loader::resolve(plugin, load_order, id))
+}
+
+/// Resolves landscape texture links through a caller-supplied FormID resolver.
+pub(crate) fn resolve_landscape_with(
     mut data: Landscape,
+    mut resolve: impl FnMut(FormId) -> Result<FormId>,
 ) -> Result<Landscape> {
     for layer in &mut data.base_layers {
-        layer.texture = Loader::resolve(plugin, load_order, layer.texture)?;
+        layer.texture = resolve(layer.texture)?;
     }
 
     for layer in &mut data.alpha_layers {
-        layer.texture = Loader::resolve(plugin, load_order, layer.texture)?;
+        layer.texture = resolve(layer.texture)?;
     }
 
     Ok(data)
+}
+
+/// Decodes one reference and resolves its base, enable parent and door links.
+///
+/// Returns `None` when the record lacks a usable base or transform so callers
+/// can count the retail warning-and-skip path.
+pub(crate) fn decode_reference(
+    info: &RecordInfo,
+    subrecords: &[Subrecord],
+    mut resolve: impl FnMut(FormId) -> Result<FormId>,
+) -> Result<Option<Reference>> {
+    let mut data = match Reference::decode(
+        info.flags,
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    ) {
+        Ok(data) => data,
+        Err(DataError::MissingBase | DataError::MissingTransform) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    data.base = resolve(data.base)?;
+
+    if let Some(parent) = &mut data.enable_parent {
+        parent.parent = resolve(parent.parent)?;
+    }
+
+    if let Some(teleport) = &mut data.teleport {
+        teleport.door = resolve(teleport.door)?;
+    }
+
+    Ok(Some(data))
+}
+
+/// Decodes one landscape payload, returning `None` for a corrupt stream.
+pub(crate) fn decode_landscape(subrecords: &[Subrecord]) -> Option<Landscape> {
+    Landscape::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )
+    .ok()
 }
 
 /// Maps weather forms and chance globals in a climate or region list.

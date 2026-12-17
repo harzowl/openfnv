@@ -22,6 +22,23 @@ pub(crate) fn worldspace(groups: &[Group], group: Option<usize>) -> Option<FormI
     find(groups, group, &[GroupKind::WorldChildren])
 }
 
+/// Returns whether a record sits in a cell's persistent-children group.
+pub(crate) fn persistent(groups: &[Group], mut group: Option<usize>) -> bool {
+    while let Some(index) = group {
+        let Some(value) = groups.get(index) else {
+            return false;
+        };
+
+        if value.kind == GroupKind::CellPersistentChildren {
+            return true;
+        }
+
+        group = value.parent;
+    }
+
+    false
+}
+
 /// Walks parents and returns the first matching group label.
 fn find(groups: &[Group], mut group: Option<usize>, kinds: &[GroupKind]) -> Option<FormId> {
     while let Some(index) = group {

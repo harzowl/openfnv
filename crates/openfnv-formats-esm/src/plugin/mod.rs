@@ -3,7 +3,10 @@
 pub(crate) mod discovery;
 pub(crate) mod library;
 pub(crate) mod load_order;
+mod record_source;
 pub(crate) mod set;
+
+pub use record_source::PluginRecordSource;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -238,14 +241,8 @@ impl Plugin {
     /// Returns every subrecord of one record, decompressing it on demand.
     pub fn subrecords(&self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
         let data = self.record_data(info)?;
-        let mut cursor = Subrecords::new(&data, info.data_offset);
-        let mut out = Vec::new();
 
-        while let Some(subrecord) = cursor.next()? {
-            out.push(subrecord);
-        }
-
-        Ok(out)
+        parse_subrecords(&data, info.data_offset)
     }
 
     /// Maps a file-local FormID into the load order.
@@ -253,27 +250,53 @@ impl Plugin {
         load_order.resolve(&self.name, &self.header.masters, form_id)
     }
 
+    /// Opens a readable view of one indexed record without retaining plugin bytes.
+    ///
+    /// The source reads only the record ranges requested through
+    /// [`PluginRecordSource::subrecords`], so deferred cell payloads do not
+    /// keep the whole plugin file in memory.
+    pub fn record_source(path: impl AsRef<Path>) -> Result<PluginRecordSource> {
+        PluginRecordSource::open(path.as_ref())
+    }
+
     /// Returns the stored data slice for an indexed record.
     fn stored_data(&self, info: &RecordInfo) -> Result<&[u8]> {
-        let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
+        let (start, end) = record_range(info)?;
+
+        self.bytes.get(start..end).ok_or(EsmError::RecordOverrun {
+            offset: info.offset,
+            size: info.data_size,
+        })
+    }
+}
+
+/// Returns a record's checked stored byte range.
+pub(crate) fn record_range(info: &RecordInfo) -> Result<(usize, usize)> {
+    let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
+        offset: info.offset,
+        size: info.data_size,
+    })?;
+    let end = info
+        .data_offset
+        .checked_add(length)
+        .ok_or(EsmError::RecordOverrun {
             offset: info.offset,
             size: info.data_size,
         })?;
-        let end = info
-            .data_offset
-            .checked_add(length)
-            .ok_or(EsmError::RecordOverrun {
-                offset: info.offset,
-                size: info.data_size,
-            })?;
 
-        self.bytes
-            .get(info.data_offset..end)
-            .ok_or(EsmError::RecordOverrun {
-                offset: info.offset,
-                size: info.data_size,
-            })
+    Ok((info.data_offset, end))
+}
+
+/// Splits decompressed record bytes into subrecords with absolute offsets.
+pub(crate) fn parse_subrecords(data: &[u8], data_offset: usize) -> Result<Vec<Subrecord>> {
+    let mut cursor = Subrecords::new(data, data_offset);
+    let mut out = Vec::new();
+
+    while let Some(subrecord) = cursor.next()? {
+        out.push(subrecord);
     }
+
+    Ok(out)
 }
 
 /// Walks records and groups between `start` and `end`.

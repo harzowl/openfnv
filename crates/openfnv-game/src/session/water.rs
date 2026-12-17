@@ -6,7 +6,10 @@ impl Session {
     /// Returns the active cell's water surface height when the cell has water.
     #[must_use]
     pub fn water_height(&self) -> Option<f32> {
-        self.world.cell_water_height(self.cell)
+        self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .cell_water_height(self.cell)
     }
 
     /// Returns whether the camera eye sits below the active cell's water surface.

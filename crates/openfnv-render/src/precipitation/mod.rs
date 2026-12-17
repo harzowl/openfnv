@@ -20,7 +20,7 @@ use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::{ActiveActivator, Pose, Session};
 use openfnv_world::WeatherFrame;
 
-use self::blend::{active_particles, transition_share};
+use self::blend::{active_particles, current_low_threshold, previous_high_for, transition_share};
 use self::geometry::Random;
 use self::lifecycle::{
     apply_root_materials, clear_roots, paths_changed, retire_previous, set_roots_visibility,
@@ -70,18 +70,21 @@ pub(crate) struct PrecipitationState {
 }
 
 /// Inputs for one frame's root blending and visibility update.
-struct FrameInputs<'a> {
+struct FrameInputs {
     /// Session weather transition frame.
     frame: WeatherFrame,
 
-    /// Current weather record, when present.
-    current_weather: Option<&'a Weather>,
+    /// Current weather lower precipitation threshold, when present.
+    current_low: Option<f32>,
 
-    /// Previous weather record, when present.
-    previous_weather: Option<&'a Weather>,
+    /// Previous weather upper threshold, or its floor when absent.
+    previous_high: f32,
+
+    /// Whether a previous weather record exists.
+    has_previous_weather: bool,
 
     /// Current precipitation model paths, in spawn order.
-    current_paths: Vec<&'a str>,
+    current_paths: Vec<String>,
 
     /// Script-enabled activator models and world poses.
     activators: Vec<ActiveActivator>,
@@ -177,25 +180,32 @@ pub(crate) fn update_precipitation(
 }
 
 /// Resolves one frame's precipitation model, camera basis and placement.
-fn frame_inputs<'a>(
-    host: &'a SessionHost,
-    session: &'a Session,
+fn frame_inputs(
+    host: &SessionHost,
+    session: &Session,
     inputs: &PrecipitationInputs,
     camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
     pose: &Pose,
-) -> FrameInputs<'a> {
+) -> FrameInputs {
     let look = active_look(host).unwrap_or_else(SkyLook::neutral);
     let (camera_right, camera_up, camera_forward) = camera_basis(camera);
     let frame = session.weather_frame();
     let world = session.world();
     let current_weather = frame.current.and_then(|form| world.weather_data(form));
     let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
-    let current_paths = current_weather.and_then(model_path).into_iter().collect();
+    let current_low = current_weather.map(current_low_threshold);
+    let previous_high = previous_high_for(previous_weather);
+    let has_previous_weather = previous_weather.is_some();
+    let current_paths = current_weather
+        .and_then(model_path)
+        .map(|path| vec![path.to_string()])
+        .unwrap_or_default();
 
     FrameInputs {
         frame,
-        current_weather,
-        previous_weather,
+        current_low,
+        previous_high,
+        has_previous_weather,
         current_paths,
         activators: session.active_weather_activators(),
         eye: eye_position(pose),
@@ -213,14 +223,14 @@ fn update_roots(
     state: &mut PrecipitationState,
     weather_root: Entity,
     source: Option<&openfnv_assets::AssetSource>,
-    inputs: FrameInputs<'_>,
+    inputs: FrameInputs,
     visibility: &mut Query<&mut Visibility, With<PrecipitationRootMarker>>,
     transforms: &mut Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
     sync_weather_roots(assets, state, weather_root, source, &inputs);
     sync_scripted(assets, state, weather_root, source, &inputs, transforms);
 
-    let share = transition_share(inputs.frame.percent, inputs.previous_weather.is_some());
+    let share = transition_share(inputs.frame.percent, inputs.has_previous_weather);
     retire_previous(assets, state, share);
     advance_time(state, inputs.delta);
     apply_root_materials(assets, state, &inputs, share);
@@ -242,7 +252,7 @@ fn sync_weather_roots(
     state: &mut PrecipitationState,
     weather_root: Entity,
     source: Option<&openfnv_assets::AssetSource>,
-    inputs: &FrameInputs<'_>,
+    inputs: &FrameInputs,
 ) {
     if !paths_changed(&state.active_paths, &inputs.current_paths) {
         return;
@@ -250,8 +260,9 @@ fn sync_weather_roots(
 
     let random = state.random.fork();
     let history = state.frame_history.clone();
+    let path_refs: Vec<&str> = inputs.current_paths.iter().map(String::as_str).collect();
     let spawn = RootSpawn {
-        paths: &inputs.current_paths,
+        paths: &path_refs,
         placement: PrecipitationTransform::IDENTITY,
         random: &random,
         history: &history,
@@ -265,7 +276,7 @@ fn sync_scripted(
     state: &mut PrecipitationState,
     weather_root: Entity,
     source: Option<&openfnv_assets::AssetSource>,
-    inputs: &FrameInputs<'_>,
+    inputs: &FrameInputs,
     transforms: &mut Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
     let PrecipitationState {

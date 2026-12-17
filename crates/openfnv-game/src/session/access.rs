@@ -47,6 +47,8 @@ impl Session {
     #[must_use]
     pub fn camera_fov_degrees(&self) -> f32 {
         self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fDefaultWorldFOV")
             .filter(|value| value.is_finite() && *value > 0.0 && *value < 180.0)
             .unwrap_or(DEFAULT_WORLD_FOV)
@@ -56,6 +58,8 @@ impl Session {
     #[must_use]
     pub fn camera_near(&self) -> f32 {
         self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fNearDistance")
             .filter(|value| value.is_finite() && *value > 0.0)
             .unwrap_or(DEFAULT_NEAR_DISTANCE)
@@ -69,7 +73,11 @@ impl Session {
     #[must_use]
     pub fn camera_far(&self) -> f32 {
         let limit = MAX_SCENE_FAR_DISTANCE;
-        let cell = self.world.cell(self.cell);
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let cell = world.cell(self.cell);
 
         if self.worldspace.is_none() {
             let clip = cell
@@ -84,7 +92,7 @@ impl Session {
             }
         } else {
             let setting = |name: &str, fallback: f32| {
-                self.world
+                world
                     .game_setting_float(name)
                     .filter(|value| value.is_finite())
                     .unwrap_or(fallback)
@@ -153,17 +161,22 @@ impl Session {
     /// Changes the exterior cell window radius for future terrain rebuilds.
     pub fn set_cell_radius(&mut self, cell_radius: i32) {
         self.cell_radius = cell_radius;
+
+        if let Err(error) = self.ensure_window(self.cell) {
+            tracing::warn!(%error, "cell window payload could not be loaded");
+        }
     }
 
     /// Returns the runtime world as a read-only view.
-    #[must_use]
-    pub fn world(&self) -> &World {
-        &self.world
+    pub fn world(&self) -> std::sync::RwLockReadGuard<'_, World> {
+        self.world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Returns a handle that a background scene or collision builder can own.
     #[must_use]
-    pub fn world_handle(&self) -> std::sync::Arc<World> {
+    pub fn world_handle(&self) -> std::sync::Arc<std::sync::RwLock<World>> {
         std::sync::Arc::clone(&self.world)
     }
 

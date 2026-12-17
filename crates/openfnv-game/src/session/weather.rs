@@ -27,12 +27,16 @@ pub(super) fn sky_mode(
 impl Session {
     /// Advances the persistent weather state for the current sky mode.
     pub(super) fn update_weather(&mut self) {
-        let Some(mode) = sky_mode(&self.world, self.cell, self.worldspace) else {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(mode) = sky_mode(&world, self.cell, self.worldspace) else {
             return;
         };
 
         self.weather
-            .update_mode(&self.world, mode, GameTime::from_hours(self.game_hour));
+            .update_mode(&world, mode, GameTime::from_hours(self.game_hour));
     }
 
     /// Returns the persistent current/previous weather transition.
@@ -43,9 +47,13 @@ impl Session {
 
     /// Returns a loaded weather form for a FormID.
     fn weather_form(&self, weather: FormId) -> Option<FormHandle> {
-        let form = self.world.form(weather)?;
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let form = world.form(weather)?;
 
-        self.world.weather_data(form).map(|_| form)
+        world.weather_data(form).map(|_| form)
     }
 
     /// Forces one weather immediately from its FormID.
@@ -57,8 +65,12 @@ impl Session {
             return false;
         };
 
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.weather.force_weather(
-            &self.world,
+            &world,
             form,
             override_mode,
             GameTime::from_hours(self.game_hour),
@@ -75,8 +87,12 @@ impl Session {
             return false;
         };
 
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.weather.set_weather(
-            &self.world,
+            &world,
             form,
             override_others,
             GameTime::from_hours(self.game_hour),
@@ -103,7 +119,7 @@ impl Session {
     /// Fades a lightning flash by the elapsed real seconds.
     pub(crate) fn decay_weather_flash(&mut self, seconds: Seconds) {
         let duration = self
-            .world
+            .read_world()
             .game_setting_float("fWeatherFlashDuration")
             .unwrap_or(DEFAULT_FLASH_DURATION);
 

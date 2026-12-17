@@ -389,7 +389,7 @@ pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
     let session = host.session.as_ref()?;
 
     SkyLook::for_cell_frame_at(
-        session.world(),
+        &session.world(),
         session.cell(),
         session.game_hour().hours(),
         session.days_passed(),

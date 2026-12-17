@@ -13,4 +13,4 @@ mod loader;
 mod tests;
 
 pub use error::{LoadError, Result};
-pub use loader::{LoadStats, Loader};
+pub use loader::{DeferredCells, LoadStats, Loader};

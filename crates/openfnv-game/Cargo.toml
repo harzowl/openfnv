@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
+openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }
@@ -21,6 +22,5 @@ workspace = true
 
 [dev-dependencies]
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
-openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
 tempfile.workspace = true

@@ -18,7 +18,7 @@ pub use plugin::discovery::{BASE_PLUGIN_NAME, installed_plugin_paths};
 pub use plugin::library::PluginLibrary;
 pub use plugin::load_order::LoadOrder;
 pub use plugin::set::PluginSet;
-pub use plugin::{Plugin, RecordInfo};
+pub use plugin::{Plugin, PluginRecordSource, RecordInfo};
 pub use record::group::{Group, GroupKind, GroupLabel};
 pub use record::header::{Master, PluginHeader};
 pub use record::signature::{RecordFlags, Signature};
