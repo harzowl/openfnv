@@ -99,11 +99,13 @@ fn start_worker(
         return;
     };
 
-    commands.insert_resource(SceneService::new(
-        session.world_handle(),
-        assets.source_handle(),
-    ));
-    tracing::info!("scene worker started");
+    match SceneService::new(session.world_handle(), assets.source_handle()) {
+        Ok(service) => {
+            commands.insert_resource(service);
+            tracing::info!("scene worker started");
+        }
+        Err(error) => tracing::error!(%error, "scene worker failed to start"),
+    }
 }
 
 /// Requests the cell window under the player.

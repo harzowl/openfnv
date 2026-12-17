@@ -51,6 +51,9 @@ struct SceneKey {
     radius: i32,
 }
 
+/// Bound on queued completed scenes waiting for the main thread.
+const RESPONSE_QUEUE: usize = 4;
+
 /// A request for one cell window.
 struct SceneRequest {
     /// Cell and radius of the requested window.
@@ -90,21 +93,20 @@ pub(crate) struct SceneService {
 
 impl SceneService {
     /// Starts the worker with a shared world and archive source.
-    pub(crate) fn new(world: Arc<World>, assets: Arc<AssetSource>) -> Self {
+    pub(crate) fn new(world: Arc<World>, assets: Arc<AssetSource>) -> std::io::Result<Self> {
         let (requests, request_rx) = mpsc::sync_channel(1);
-        let (response_tx, responses) = mpsc::channel();
+        let (response_tx, responses) = mpsc::sync_channel(RESPONSE_QUEUE);
 
         std::thread::Builder::new()
             .name("openfnv-scene".to_string())
-            .spawn(move || scene_worker(world, assets, &request_rx, &response_tx))
-            .expect("spawn scene worker");
+            .spawn(move || scene_worker(world, assets, &request_rx, &response_tx))?;
 
-        Self {
+        Ok(Self {
             requests,
             responses: Mutex::new(responses),
             generation: 0,
             requested: None,
-        }
+        })
     }
 
     /// Returns the generation of the latest accepted request.
@@ -150,7 +152,7 @@ fn scene_worker(
     world: Arc<World>,
     assets: Arc<AssetSource>,
     requests: &Receiver<SceneRequest>,
-    responses: &mpsc::Sender<SceneResponse>,
+    responses: &mpsc::SyncSender<SceneResponse>,
 ) {
     let mut cache = SceneCache::default();
 

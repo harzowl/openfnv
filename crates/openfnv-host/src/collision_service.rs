@@ -12,6 +12,9 @@ use openfnv_world::World;
 /// Downward acceleration in game units per second squared.
 const GRAVITY: Acceleration = Acceleration::new(0.0, 0.0, -800.0);
 
+/// Bound on queued prepared worlds waiting for the main thread.
+const RESPONSE_QUEUE: usize = 4;
+
 /// One prepared physics world.
 pub(crate) struct PreparedCollision {
     /// Cell at the centre of the built window.
@@ -76,18 +79,20 @@ pub(crate) struct CollisionService {
 
 impl CollisionService {
     /// Starts the worker with a shared world and archive source.
-    pub(crate) fn new(assets: Arc<AssetSource>, world: Arc<World>) -> Self {
-        let (responses, response_rx) = mpsc::channel::<CollisionResponse>();
+    pub(crate) fn new(assets: Arc<AssetSource>, world: Arc<World>) -> std::io::Result<Self> {
+        let (responses, response_rx) = mpsc::sync_channel::<CollisionResponse>(RESPONSE_QUEUE);
         let (requests, request_rx) = mpsc::sync_channel::<CollisionRequest>(1);
 
-        std::thread::spawn(move || collision_worker(world, assets, &request_rx, &responses));
+        std::thread::Builder::new()
+            .name("openfnv-collision".to_string())
+            .spawn(move || collision_worker(world, assets, &request_rx, &responses))?;
 
-        Self {
+        Ok(Self {
             pending: None,
             accepted: 0,
             responses: Mutex::new(response_rx),
             requests,
-        }
+        })
     }
 
     /// Returns the generation of the latest accepted request.
@@ -140,7 +145,7 @@ fn collision_worker(
     world: Arc<World>,
     assets: Arc<AssetSource>,
     requests: &Receiver<CollisionRequest>,
-    responses: &mpsc::Sender<CollisionResponse>,
+    responses: &mpsc::SyncSender<CollisionResponse>,
 ) {
     let mut cache = ColliderCache::default();
 

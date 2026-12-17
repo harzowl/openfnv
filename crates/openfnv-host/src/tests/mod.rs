@@ -297,7 +297,8 @@ fn prepares_collision_off_thread() {
     let mut service = crate::collision_service::CollisionService::new(
         std::sync::Arc::new(assets),
         std::sync::Arc::new(world),
-    );
+    )
+    .expect("collision worker");
 
     let cell = openfnv_core::FormId::from_raw(0x000d_aebb);
     service.request(cell, 2);

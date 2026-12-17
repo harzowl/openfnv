@@ -10,7 +10,8 @@ fn prepares_a_scene_off_thread() {
     let Some((world, assets, _cell)) = goodsprings_world() else {
         return;
     };
-    let mut service = crate::scene::worker::SceneService::new(Arc::new(world), Arc::new(assets));
+    let mut service = crate::scene::worker::SceneService::new(Arc::new(world), Arc::new(assets))
+        .expect("scene worker");
     let cell = openfnv_core::FormId::from_raw(GOODSPRINGS);
     service.request(cell, default_radius());
 
