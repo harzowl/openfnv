@@ -30,14 +30,17 @@ pub enum SessionError {
     #[error("the character has no position")]
     MissingPose,
 
-    /// A save belongs to another cell.
-    #[error("save cell {saved:?} does not match {current:?}")]
-    WrongCell {
-        /// The cell stored in the save.
-        saved: FormId,
+    /// An exterior save names a cell that is not loaded in its worldspace.
+    #[error("worldspace {worldspace:?} has no cell at grid ({x}, {y})")]
+    MissingWorldspace {
+        /// Worldspace named by the save.
+        worldspace: FormId,
 
-        /// The cell the session currently occupies.
-        current: FormId,
+        /// Grid X of the missing cell.
+        x: i32,
+
+        /// Grid Y of the missing cell.
+        y: i32,
     },
 
     /// The save layer failed.

@@ -4,6 +4,7 @@ use openfnv_core::{FormId, GameUnitsPerSecond};
 use openfnv_physics::PhysicsWorld;
 
 use super::Session;
+use super::move_speed_for;
 
 impl Session {
     /// Sets whether temporary free-flight mode is active.
@@ -21,6 +22,14 @@ impl Session {
     /// Changes the character's ground speed in game units per second.
     pub fn set_move_speed(&mut self, move_speed: GameUnitsPerSecond) {
         self.character.set_move_speed(move_speed);
+    }
+
+    /// Applies a SpeedMult actor value to ground speed using the loaded GMSTs.
+    pub fn set_speed_multiplier(&mut self, speed_multiplier: f32) {
+        let speed = move_speed_for(&self.world, speed_multiplier);
+
+        self.character
+            .set_move_speed(GameUnitsPerSecond::new(speed));
     }
 
     /// Replaces the physics world with one prepared for `cell_id`.

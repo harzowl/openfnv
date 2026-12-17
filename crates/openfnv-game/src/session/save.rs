@@ -1,42 +1,235 @@
-//! Debug save and load for the session.
+//! Retail-container save and load for the session.
 
-use openfnv_save::State;
+use openfnv_core::{FormId, Position};
+use openfnv_data::Transform;
+use openfnv_save::{Header, LoadedSave, Place, SaveDocument, SaveState, parse_play_time};
+use openfnv_world::World;
 
 use crate::error::{Result, SessionError};
 
 use super::Session;
+use super::access::player_rotation;
+
+/// Default player name until character creation supplies one.
+// TODO(#27): take the player name and identity from the character UI.
+const DEFAULT_PLAYER_NAME: &str = "Courier";
+
+/// Editor ID of the clock hour global.
+const GAME_HOUR: &str = "GameHour";
+
+/// Editor ID of the elapsed days global.
+const GAME_DAYS: &str = "GameDaysPassed";
 
 impl Session {
-    /// Writes a debug save.
-    pub fn save(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+    /// Replaces the plugin list recorded in saves written by this session.
+    pub fn set_plugins(&mut self, plugins: Vec<String>) {
+        self.plugins = plugins;
+    }
+
+    /// Returns whole seconds of play time recorded for the save header.
+    #[must_use]
+    pub fn play_time_seconds(&self) -> u32 {
+        self.play_time_seconds
+            .floor()
+            .clamp(0.0, f64::from(u32::MAX)) as u32
+    }
+
+    /// Builds the save document for a numbered save slot.
+    pub fn save_document(&self, save_number: u32) -> Result<SaveDocument> {
         let pose = self.pose().ok_or(SessionError::MissingPose)?;
 
-        openfnv_save::write_state(
-            path,
-            State {
-                cell: pose.cell,
-                transform: pose.transform,
-            },
-        )?;
+        let state = self.snapshot(pose)?;
+
+        let mut header = Header::new(
+            save_number,
+            DEFAULT_PLAYER_NAME,
+            self.location_name(),
+            self.play_time_seconds(),
+        );
+        header.level = 1;
+
+        Ok(SaveDocument {
+            header,
+            plugins: self.plugins.clone(),
+            state,
+            screenshot: Vec::new(),
+        })
+    }
+
+    /// Writes a save with a generated slot number.
+    pub fn save(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.save_numbered(path, 1)
+    }
+
+    /// Writes a save using a specific save number in its header.
+    pub fn save_numbered(&self, path: impl AsRef<std::path::Path>, save_number: u32) -> Result<()> {
+        let document = self.save_document(save_number)?;
+        openfnv_save::write_document(path, &document)?;
 
         Ok(())
     }
 
-    /// Restores a debug save that belongs to this cell.
+    /// Loads a save, switching cells and restoring the pose and clock globals.
     pub fn load(&mut self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let state = openfnv_save::read_state(path)?;
+        let loaded = openfnv_save::read_save(path)?;
 
-        if state.cell != self.cell_id {
-            return Err(SessionError::WrongCell {
-                saved: state.cell,
-                current: self.cell_id,
-            });
+        let play_time = parse_play_time(&loaded.header.play_time).unwrap_or(0);
+        self.restore(&loaded)?;
+        self.play_time_seconds = f64::from(play_time);
+
+        Ok(())
+    }
+
+    /// Restores domain state from a parsed save.
+    pub fn restore(&mut self, loaded: &LoadedSave) -> Result<()> {
+        let cell = self.resolve_cell(&loaded.state.place)?;
+
+        let cell_form = self
+            .world
+            .cell(cell)
+            .and_then(|value| self.world.form_data(value.form()))
+            .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+
+        let cell_id = cell_form.id();
+
+        let changed_cell = cell != self.cell;
+
+        let center = self.character.center_height();
+
+        let transform = loaded.state.transform;
+
+        let feet = transform.position;
+
+        let position = Position::new(feet.x, feet.y, feet.z + center);
+        self.physics
+            .teleport_character(&mut self.character, position);
+        self.rotation = player_rotation(transform.rotation);
+        self.cell = cell;
+        self.cell_id = cell_id;
+        self.worldspace = self.world.cell(cell).and_then(|value| value.worldspace());
+
+        if changed_cell {
+            self.physics_pending = true;
         }
 
-        self.physics
-            .teleport_character(&mut self.character, state.transform.position);
-        self.rotation = state.transform.rotation;
+        self.apply_globals(&loaded.state.globals);
+
+        let worldspace = self.worldspace;
+        self.weather.enter_cell(&self.world, cell, worldspace, feet);
+        self.update_weather();
 
         Ok(())
     }
+
+    /// Builds the domain state written to the location and globals blocks.
+    fn snapshot(&self, pose: crate::Pose) -> Result<SaveState> {
+        let cell = self
+            .world
+            .cell(self.cell)
+            .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+
+        let place = if let Some(worldspace) = cell.worldspace() {
+            let worldspace = self
+                .world
+                .form_data(worldspace)
+                .ok_or(SessionError::MissingCell { cell: self.cell_id })?
+                .id();
+
+            let grid = cell
+                .grid()
+                .ok_or(SessionError::MissingSpawn { cell: self.cell_id })?;
+            Place::Exterior { worldspace, grid }
+        } else {
+            Place::Interior { cell: self.cell_id }
+        };
+
+        let feet = Position::new(
+            pose.transform.position.x,
+            pose.transform.position.y,
+            pose.transform.position.z - pose.center_height,
+        );
+
+        let rotation = player_rotation(pose.transform.rotation);
+
+        let mut globals = Vec::new();
+
+        if let Some(form) = global_form_id(&self.world, GAME_HOUR) {
+            globals.push((form, self.game_hour));
+        }
+
+        if let Some(form) = global_form_id(&self.world, GAME_DAYS) {
+            globals.push((form, self.days_passed as f32));
+        }
+
+        Ok(SaveState {
+            place,
+            transform: Transform::new(feet, rotation),
+            globals,
+        })
+    }
+
+    /// Resolves a saved place to a cell handle in the loaded world.
+    fn resolve_cell(&self, place: &Place) -> Result<openfnv_world::CellHandle> {
+        match *place {
+            Place::Interior { cell } => self
+                .world
+                .cell_by_id(cell)
+                .ok_or(SessionError::MissingCell { cell }),
+            Place::Exterior { worldspace, grid } => {
+                let missing = SessionError::MissingWorldspace {
+                    worldspace,
+                    x: grid.x,
+                    y: grid.y,
+                };
+
+                let handle = self.world.form(worldspace).ok_or(missing)?;
+                self.world.cell_in_grid(handle, grid.x, grid.y).ok_or(
+                    SessionError::MissingWorldspace {
+                        worldspace,
+                        x: grid.x,
+                        y: grid.y,
+                    },
+                )
+            }
+        }
+    }
+
+    /// Applies saved clock globals when the world has the matching forms.
+    fn apply_globals(&mut self, globals: &[(FormId, f32)]) {
+        for &(form, value) in globals {
+            if global_form_id(&self.world, GAME_HOUR) == Some(form) && value.is_finite() {
+                self.game_hour = value.rem_euclid(24.0);
+            } else if global_form_id(&self.world, GAME_DAYS) == Some(form)
+                && value.is_finite()
+                && value >= 0.0
+            {
+                self.days_passed = value.floor() as u32;
+            }
+        }
+    }
+
+    /// Returns the display name of the current place for the save header.
+    fn location_name(&self) -> String {
+        let Some(cell) = self.world.cell(self.cell) else {
+            return String::new();
+        };
+
+        let named = &cell.data().named;
+
+        named
+            .name
+            .clone()
+            .or_else(|| named.editor_id.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// Finds a global form by editor ID.
+fn global_form_id(world: &World, editor_id: &str) -> Option<FormId> {
+    world.forms().find_map(|(handle, form)| {
+        world
+            .global_data(handle)
+            .is_some_and(|global| global.editor_id.as_deref() == Some(editor_id))
+            .then_some(form.id())
+    })
 }
