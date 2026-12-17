@@ -50,7 +50,10 @@ pub(crate) struct UiRange {
     /// Largest value.
     pub(crate) max: f32,
 
-    /// Step between values.
+    /// Increment between allowed slider values.
+    ///
+    /// The slider rounds values to multiples of this positive step within the
+    /// configured range.
     pub(crate) step: f32,
 }
 

@@ -61,7 +61,10 @@ pub struct Named {
     /// Display name from `FULL`.
     pub name: Option<String>,
 
-    /// Flags from `DATA`.
+    /// Raw flags byte shared by `CELL` and `WRLD` records.
+    ///
+    /// The world layer interprets bit 7 for cell sky mode; this container keeps
+    /// the byte unmodified.
     pub flags: u8,
 }
 

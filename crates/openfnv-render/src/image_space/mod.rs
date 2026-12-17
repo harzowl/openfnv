@@ -16,16 +16,23 @@ use crate::sky::sun::Timing;
 /// Resolved screen grade for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ImageSpaceLook {
-    /// Saturation multiplier.
+    /// Saturation multiplier applied during grading.
+    ///
+    /// One leaves decoded saturation unchanged; weather modifiers combine
+    /// multiplicatively before this value is used.
     pub saturation: f32,
 
     /// Contrast pivot in display-space luminance.
     pub contrast_pivot: f32,
 
-    /// Contrast multiplier.
+    /// Contrast multiplier applied around `contrast_pivot`.
+    ///
+    /// One leaves contrast unchanged after weather modifiers are accumulated.
     pub contrast: f32,
 
-    /// Brightness multiplier.
+    /// Brightness multiplier applied after contrast.
+    ///
+    /// One leaves brightness unchanged after weather modifiers are accumulated.
     pub brightness: f32,
 
     /// Eye adaptation speed exponent used by the bloom luminance average.

@@ -13,7 +13,10 @@ pub struct ClimateWeather {
     /// Form of the weather to switch to.
     pub weather: FormId,
 
-    /// Static chance weight.
+    /// Fallback selection weight.
+    ///
+    /// Used when `global` is absent. Zero skips the entry; a referenced global
+    /// replaces this value before the weighted roll.
     pub chance: u32,
 
     /// Global whose value replaces the static chance when present.

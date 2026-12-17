@@ -15,6 +15,9 @@ pub struct Sky {
     pub upper: Rgb,
 
     /// Colour at the horizon.
+    ///
+    /// Blended from the weather horizon slot and used for the horizon band of
+    /// the sky dome.
     pub horizon: Rgb,
 
     /// Colour below the horizon.

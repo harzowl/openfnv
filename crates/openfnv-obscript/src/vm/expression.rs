@@ -1,8 +1,7 @@
 //! Typed postfix expression evaluation for compiled ObScript lines.
 
-use std::cmp::Ordering;
-
 use openfnv_data::Script;
+use std::cmp::Ordering;
 
 use super::{
     bytecode::{FIRST_FUNCTION, Token, function_supported, tokenize_expression},
@@ -53,43 +52,68 @@ impl Value {
 /// One binary operator token in a compiled expression.
 #[derive(Debug, Clone, Copy)]
 enum BinaryOp {
-    /// `&&`
+    /// Logical conjunction (`&&`).
+    ///
+    /// Produces true only when both operands are truthy.
     And,
 
-    /// `||`
+    /// Logical disjunction (`||`).
+    ///
+    /// Produces true when either operand is truthy.
     Or,
 
-    /// `==`
+    /// Equality comparison (`==`).
+    ///
+    /// Compares numeric operands and produces a truth flag.
     Equal,
 
-    /// `!=`
+    /// Inequality comparison (`!=`).
+    ///
+    /// Compares numeric operands and negates the equality result.
     NotEqual,
 
-    /// `<`
+    /// Less-than comparison (`<`).
+    ///
+    /// Produces true when the left operand is numerically smaller.
     Less,
 
-    /// `<=`
+    /// Less-than-or-equal comparison (`<=`).
+    ///
+    /// Produces true when the left operand is not greater than the right.
     LessEqual,
 
-    /// `>`
+    /// Greater-than comparison (`>`).
+    ///
+    /// Produces true when the left operand is numerically larger.
     Greater,
 
-    /// `>=`
+    /// Greater-than-or-equal comparison (`>=`).
+    ///
+    /// Produces true when the left operand is not smaller than the right.
     GreaterEqual,
 
-    /// `+`
+    /// Addition (`+`).
+    ///
+    /// Adds two numeric operands using the runtime's integer or float rule.
     Add,
 
-    /// `-`
+    /// Subtraction (`-`).
+    ///
+    /// Subtracts the right operand from the left operand.
     Sub,
 
-    /// `*`
+    /// Multiplication (`*`).
+    ///
+    /// Multiplies two numeric operands using the runtime's integer or float
+    /// rule.
     Mul,
 
-    /// `/`
+    /// Division (`/`).
+    ///
+    /// Divides the left operand by the right operand.
     Divide,
 
-    /// `%`
+    /// Remainder (`%`) using wrapping integer remainder or the float fallback.
     Modulus,
 }
 

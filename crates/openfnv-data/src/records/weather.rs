@@ -88,7 +88,10 @@ pub struct Weather {
 /// One weather sound entry from `SNAM`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WeatherSound {
-    /// Sound form.
+    /// Sound form referenced by this `SNAM` entry.
+    ///
+    /// The category in `kind` tells the engine how to mix the sound in the
+    /// weather ambience.
     pub sound: FormId,
 
     /// Sound category.

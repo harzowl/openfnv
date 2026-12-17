@@ -38,7 +38,9 @@ pub enum WorldError {
         /// The kind the operation needs.
         expected: RecordKind,
 
-        /// The kind the form has.
+        /// Record kind stored on the form.
+        ///
+        /// Reported alongside `expected` when the operation rejects the form.
         actual: RecordKind,
     },
 

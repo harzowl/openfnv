@@ -99,13 +99,22 @@ impl Triangle {
 /// A three by three row rotation matrix.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RotationMatrix {
-    /// First row.
+    /// Coefficients that produce the rotated X coordinate.
+    ///
+    /// Each component scales the corresponding input axis, and their sum is
+    /// the X component of the rotated result.
     pub first_row: RotationRow,
 
-    /// Second row.
+    /// Coefficients that produce the rotated Y coordinate.
+    ///
+    /// Each component scales the corresponding input axis, and their sum is
+    /// the Y component of the rotated result.
     pub second_row: RotationRow,
 
-    /// Third row.
+    /// Coefficients that produce the rotated Z coordinate.
+    ///
+    /// Each component scales the corresponding input axis, and their sum is
+    /// the Z component of the rotated result.
     pub third_row: RotationRow,
 }
 
@@ -180,7 +189,10 @@ impl RotationMatrix {
         )
     }
 
-    /// Returns the transpose of this matrix.
+    /// Returns the transposed rotation matrix.
+    ///
+    /// Rows become columns; for an orthonormal rotation the transpose is also
+    /// the inverse rotation.
     #[must_use]
     pub fn transpose(&self) -> Self {
         Self::new(
@@ -203,16 +215,28 @@ impl RotationMatrix {
 /// A four by four row transform matrix.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TransformMatrix {
-    /// First row.
+    /// Coefficients that produce the transformed X coordinate.
+    ///
+    /// The first three components scale the input axes and `w` adds the
+    /// homogeneous translation before the perspective divide.
     pub first_row: TransformRow,
 
-    /// Second row.
+    /// Coefficients that produce the transformed Y coordinate.
+    ///
+    /// The first three components scale the input axes and `w` adds the
+    /// homogeneous translation before the perspective divide.
     pub second_row: TransformRow,
 
-    /// Third row.
+    /// Coefficients that produce the transformed Z coordinate.
+    ///
+    /// The first three components scale the input axes and `w` adds the
+    /// homogeneous translation before the perspective divide.
     pub third_row: TransformRow,
 
-    /// Fourth row.
+    /// Homogeneous row used for the perspective divide.
+    ///
+    /// Affine transforms keep it at `(0, 0, 0, 1)`; the scale and translation
+    /// live in the first three rows.
     pub fourth_row: TransformRow,
 }
 

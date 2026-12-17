@@ -16,7 +16,10 @@ pub struct Reference {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
 
-    /// Base form from `NAME`.
+    /// Form referenced by `NAME`.
+    ///
+    /// The placed reference inherits its model, collision and behavior from
+    /// this form.
     pub base: FormId,
 
     /// World position and rotation from `DATA`.

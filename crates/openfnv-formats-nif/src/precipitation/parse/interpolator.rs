@@ -47,7 +47,10 @@ pub(super) struct EmitterController {
     pub(super) birth_rate: f32,
 }
 
-/// One parsed float key.
+/// One time and value pair from a `NiFloatData` key list.
+///
+/// The interpolation kind belongs to the whole list and lives on
+/// `FloatInterpolator`.
 struct FloatKey {
     /// Key time in seconds.
     time: f32,

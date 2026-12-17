@@ -33,7 +33,9 @@ pub(crate) enum FlowOpcode {
     /// `ScriptName` header line.
     ScriptName = 0x1d,
 
-    /// `Return` line.
+    /// `Return` line that ends the script body.
+    ///
+    /// The interpreter stops when it encounters this opcode at the top level.
     Return = 0x1e,
 }
 
@@ -141,7 +143,9 @@ pub(crate) struct Cursor<'a> {
     /// Remaining bytes.
     data: &'a [u8],
 
-    /// Read position.
+    /// Byte offset of the next field to read.
+    ///
+    /// Advances after every successful read and stays unchanged on error.
     at: usize,
 }
 
@@ -288,7 +292,10 @@ enum TokenKind {
     /// Global variable read.
     Global,
 
-    /// Form reference value.
+    /// Encoded form reference value.
+    ///
+    /// The index addresses a `SCRO`/`SCRV` reference-table slot whose value is
+    /// encoded as double bits.
     Reference,
 
     /// Local variable read.

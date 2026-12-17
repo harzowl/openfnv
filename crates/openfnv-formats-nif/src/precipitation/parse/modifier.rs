@@ -20,7 +20,10 @@ pub(super) struct ParsedModifier {
 pub(super) enum ParsedModifierKind {
     /// An emitter modifier and its volume description.
     Emitter {
-        /// Parsed emitter values.
+        /// Decoded emitter shape and particle parameters.
+        ///
+        /// The emitter controller supplies the birth rate separately from the
+        /// modifier payload.
         emitter: RawEmitter,
     },
 
@@ -32,13 +35,19 @@ pub(super) enum ParsedModifierKind {
 
     /// A constant planar gravity modifier before resolving its object frame.
     Gravity {
-        /// Parsed gravity values.
+        /// Decoded gravity axis, strength and force options.
+        ///
+        /// The gravity object's world transform is resolved later by the system
+        /// parser.
         gravity: RawGravity,
     },
 
     /// A grow/fade modifier with its scale curve.
     GrowFade {
-        /// Parsed grow/fade values.
+        /// Decoded grow and fade timing, generations and base scale.
+        ///
+        /// The parser keeps only the values matching the generated particle
+        /// generation.
         grow_fade: RawGrowFade,
     },
 

@@ -29,7 +29,10 @@ const MAX_FOLDERS: u32 = 1_000_000;
 /// Upper bound on file records in one archive.
 const MAX_FILES: u32 = 10_000_000;
 
-/// One folder from the folder-record table.
+/// Folder record read from the BSA folder-record table.
+///
+/// Each record stores the canonical folder hash and the count of immediately
+/// following file records belonging to that folder.
 struct FolderRecord {
     /// Hash of the canonical folder path.
     hash: u64,
@@ -49,7 +52,10 @@ pub(crate) struct ParsedFolder {
 
 /// One file record resolved from the archive tables.
 pub(crate) struct ParsedFile {
-    /// Index into the parsed folder list.
+    /// Owning folder index in the parsed archive folder list.
+    ///
+    /// The index points at the folder whose hash and name came from the archive
+    /// folder table.
     pub(crate) folder_index: usize,
 
     /// Hash of the root file name.

@@ -8,10 +8,15 @@ pub struct Object {
     /// Object name from the string table; `u32::MAX` stores no name.
     pub name: Option<String>,
 
-    /// Extra-data block references into the block table.
+    /// Block indices of attached extra data.
+    ///
+    /// The scene reader visits these in order to find `NiStringExtraData` and
+    /// `BSBound` blocks; unknown extra types are skipped.
     pub extra_data: Vec<u32>,
 
-    /// Controller block reference.
+    /// Block index of the first controller in the object's chain.
+    ///
+    /// `None` when the controller reference is null.
     pub controller: Option<u32>,
 
     /// Flags copied from `NiAVObject`; scene extraction interprets the bits.
@@ -27,7 +32,10 @@ pub struct Object {
     /// Uniform scale applied to all three axes.
     pub scale: f32,
 
-    /// Property block references.
+    /// Block indices of attached property blocks.
+    ///
+    /// Texture, material and shader properties are resolved through these
+    /// references in file order.
     pub properties: Vec<u32>,
 
     /// Collision-object block reference.

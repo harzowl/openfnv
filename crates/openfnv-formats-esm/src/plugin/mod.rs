@@ -47,7 +47,9 @@ pub struct RecordInfo {
     /// Byte offset of the record header.
     pub offset: usize,
 
-    /// Byte offset of the record data.
+    /// Absolute file offset where the record data begins.
+    ///
+    /// This points past the record header and any extended-size subrecord.
     pub data_offset: usize,
 
     /// The stored data size, including any compression prefix.

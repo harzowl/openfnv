@@ -48,14 +48,20 @@ pub enum DataError {
     /// A landscape layer names a quadrant outside `0..3`.
     #[error("landscape quadrant {quadrant} is outside 0..3")]
     InvalidQuadrant {
-        /// The stored quadrant byte.
+        /// Quadrant byte copied from the malformed `ATXT` layer.
+        ///
+        /// Valid values are zero through three; the stored value is kept so the
+        /// error can report it.
         quadrant: u8,
     },
 
     /// A landscape weight names a vertex outside one quadrant.
     #[error("landscape weight vertex {vertex} is outside one quadrant")]
     InvalidWeight {
-        /// The stored vertex index.
+        /// Vertex index copied from the malformed `VTXT` weight.
+        ///
+        /// Valid indices address a sample inside one quadrant; the stored value
+        /// is kept so the error can report it.
         vertex: u16,
     },
 }

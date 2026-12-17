@@ -48,7 +48,10 @@ pub enum EsmError {
         signature: Signature,
     },
 
-    /// The header record is compressed.
+    /// The top-level `TES4` header record is compressed.
+    ///
+    /// The reader needs the `HEDR` fields before it can interpret record flags
+    /// on the header itself, so a compressed header is rejected.
     #[error("the TES4 header record is compressed")]
     CompressedHeader,
 
@@ -107,7 +110,10 @@ pub enum EsmError {
         /// Group header offset.
         offset: usize,
 
-        /// Raw group type.
+        /// Raw group type word carried by the group header.
+        ///
+        /// Supported values are the documented `GroupKind` codes; any other
+        /// value is reported with this raw code.
         kind: i32,
     },
 

@@ -99,7 +99,9 @@ pub enum Action {
         index: usize,
     },
 
-    /// Load one save entry.
+    /// Load the selected save entry.
+    ///
+    /// The index refers to the current `StartMenu::entries` list.
     LoadSave {
         /// Index into the current save list.
         index: usize,
@@ -115,7 +117,9 @@ pub struct StartMenu {
     /// Whether the menu currently owns input and pauses the session.
     open: bool,
 
-    /// Current page.
+    /// Page currently displayed by the start menu.
+    ///
+    /// Navigation changes this value while the menu owns input.
     page: Page,
 
     /// Selected action on the current page.

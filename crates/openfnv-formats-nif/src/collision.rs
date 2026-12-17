@@ -115,7 +115,10 @@ pub struct CollisionBody {
     pub offset: Option<BodyOffset>,
 }
 
-/// Identity used when a block has no transform.
+/// Returns the identity transform used when a block has no placement.
+///
+/// Keeps collision body construction total without storing a fallback matrix
+/// in every body record.
 const fn identity() -> TransformMatrix {
     TransformMatrix::IDENTITY
 }

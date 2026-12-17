@@ -15,6 +15,9 @@ impl World {
     }
 
     /// Returns the water height of one cell value.
+    ///
+    /// Uses the explicit `XCLW` height when present, otherwise the worldspace
+    /// `NAMD` default, and returns `None` when the cell has no water flag.
     pub(crate) fn cell_water_height_of(&self, cell: &Cell) -> Option<f32> {
         if !cell.data().has_water() {
             return None;

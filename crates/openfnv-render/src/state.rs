@@ -32,6 +32,8 @@ pub enum BlendFactor {
     InverseDestinationColor,
 
     /// Weight by the source alpha.
+    ///
+    /// The blended term uses the source pixel's alpha channel as its factor.
     SourceAlpha,
 
     /// Weight by one minus the source alpha.

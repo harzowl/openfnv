@@ -29,7 +29,10 @@ struct PassBindings<'a> {
 
 /// Resolved render pipelines for the passes ready to run this frame.
 struct ResolvedPipelines<'a> {
-    /// First scene downsample.
+    /// Pipeline that downsamples the scene texture into the first bloom level.
+    ///
+    /// Uses the scene colour layout rather than the stored-value layout of the
+    /// later downsample passes.
     downsample_scene: &'a RenderPipeline,
 
     /// Stored-value downsampling.

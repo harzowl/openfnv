@@ -28,7 +28,10 @@ pub enum DdsError {
     #[error("missing DDS magic")]
     MissingMagic,
 
-    /// The header size field is not 124.
+    /// The header size field does not match the fixed 124-byte layout.
+    ///
+    /// The stored value excludes the four-byte `DDS ` file signature and must
+    /// equal the sum of the remaining header fields.
     #[error("DDS header size is {size}, expected 124")]
     InvalidHeaderSize {
         /// The stored header size.
@@ -42,7 +45,10 @@ pub enum DdsError {
         size: u32,
     },
 
-    /// A dimension is zero.
+    /// A width or height in the header is zero.
+    ///
+    /// Zero-sized textures cannot produce valid mip dimensions or payload
+    /// ranges, so the parser rejects them immediately.
     #[error("DDS dimension is zero")]
     ZeroDimension,
 
@@ -56,7 +62,10 @@ pub enum DdsError {
     /// An uncompressed format has an impossible bit count.
     #[error("DDS uncompressed bit count is {bits}, expected a positive multiple of 8")]
     InvalidBitCount {
-        /// The stored bit count.
+        /// Bit count stored in the pixel-format block.
+        ///
+        /// Must be a positive multiple of eight and no greater than 64 for
+        /// uncompressed pixels.
         bits: u32,
     },
 

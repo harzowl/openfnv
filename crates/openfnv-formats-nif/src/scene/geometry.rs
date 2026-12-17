@@ -116,12 +116,18 @@ impl Nif {
     }
 }
 
-/// Reads an array of points.
+/// Reads `count` object-space positions from the cursor.
+///
+/// Each position consumes three little-endian floats; truncation reports the
+/// cursor offset through `read_components`.
 fn read_positions(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Position>> {
     read_named(cursor, count, Position::new)
 }
 
-/// Reads an array of directions.
+/// Reads `count` direction vectors from the cursor.
+///
+/// Each direction consumes three little-endian floats; the values are not
+/// normalized here.
 fn read_directions(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Direction>> {
     read_named(cursor, count, Direction::new)
 }

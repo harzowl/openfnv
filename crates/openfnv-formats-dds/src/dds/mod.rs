@@ -147,7 +147,10 @@ impl Dds {
     }
 }
 
-/// The parsed header fields.
+/// Header fields decoded from the fixed 128-byte DDS header.
+///
+/// Width, height, depth, mip count and pixel format are validated before mip
+/// byte ranges are computed.
 struct Header {
     /// Width from header offset `0x10`; zero is rejected.
     width: u32,

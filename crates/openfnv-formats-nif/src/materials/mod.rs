@@ -16,10 +16,14 @@ pub struct Shader {
     /// model.
     pub shader_type: u32,
 
-    /// First shader flag word.
+    /// First shader flag word from `BSShaderPPLightingProperty`.
+    ///
+    /// The bit meanings are format-specific and are not decoded here.
     pub shader_flags: u32,
 
-    /// Second shader flag word.
+    /// Second shader flag word from `BSShaderPPLightingProperty`.
+    ///
+    /// Carries the additional shader feature bits alongside `shader_flags`.
     pub second_shader_flags: u32,
 
     /// Scale applied to environment-map coordinates.
@@ -28,7 +32,9 @@ pub struct Shader {
     /// NIF clamp-mode code; not yet mapped to a renderer sampler mode.
     pub clamp_mode: u32,
 
-    /// Texture-set block reference.
+    /// Block reference to the texture set, when present.
+    ///
+    /// `None` means the shader property has no texture-set link.
     pub texture_set: Option<u32>,
 
     /// Raw float strength passed directly to the refraction shader.
@@ -79,13 +85,20 @@ pub(crate) struct ShaderHeader {
     /// Property flags that precede the shader fields.
     pub(crate) property_flags: u16,
 
-    /// Raw shader-type code.
+    /// Raw shader-type code from the shader property header.
+    ///
+    /// Only known codes are mapped to renderer shader models; unknown values
+    /// stay available for diagnostics.
     pub(crate) shader_type: u32,
 
-    /// First shader flag word.
+    /// First shader flag word from the shader property header.
+    ///
+    /// The bit meanings are format-specific and are not decoded here.
     pub(crate) shader_flags: u32,
 
-    /// Second shader flag word.
+    /// Second shader flag word from the shader property header.
+    ///
+    /// Carries the additional shader feature bits alongside `shader_flags`.
     pub(crate) second_shader_flags: u32,
 
     /// Scale applied to environment-map coordinates.

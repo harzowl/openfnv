@@ -81,7 +81,10 @@ impl LandscapeFlags {
         Self { raw }
     }
 
-    /// Word as stored in `DATA`.
+    /// Returns the raw presence word from `DATA`.
+    ///
+    /// Unknown bits are preserved so a decode and re-encode round trip does not
+    /// drop flags this reader does not interpret.
     #[must_use]
     pub const fn raw(self) -> u32 {
         self.raw

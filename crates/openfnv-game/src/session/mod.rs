@@ -146,6 +146,7 @@ pub struct Session {
     rotation: Rotation,
 
     /// A jump request latched until a fixed step consumes it.
+    ///
     /// The original controller stores the request as a flag; latching it here
     /// keeps a press made on a frame with no fixed step.
     jump_requested: bool,
@@ -174,6 +175,7 @@ pub struct Session {
 
 impl Session {
     /// Builds a session for one exterior cell and cell window radius.
+    ///
     /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
     pub fn new(world: World, cell_id: FormId, cell_radius: i32) -> Result<Self> {
         Self::new_with_bound(world, cell_id, cell_radius, None)

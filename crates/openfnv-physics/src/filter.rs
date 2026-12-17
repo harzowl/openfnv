@@ -27,7 +27,9 @@ const LAYER_COUNT: usize = 32;
 /// One packed Havok collision filter word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CollisionFilter {
-    /// The stored word.
+    /// Raw packed filter word.
+    ///
+    /// Layer, part and group accessors unpack bit ranges from this value.
     raw: u32,
 }
 

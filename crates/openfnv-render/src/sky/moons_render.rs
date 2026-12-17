@@ -41,7 +41,10 @@ struct MoonVisual {
     /// Moon phase material.
     moon_material: Handle<SkyBillboardMaterial>,
 
-    /// Shadow material.
+    /// Material applied to the moon's shadow quad.
+    ///
+    /// Uses the shared shadow texture and is kept separate from the phase
+    /// material because its opacity follows a different curve.
     shadow_material: Handle<SkyBillboardMaterial>,
 
     /// Phase texture path currently bound.

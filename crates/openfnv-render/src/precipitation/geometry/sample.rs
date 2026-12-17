@@ -22,7 +22,10 @@ const RAND_MAX: f64 = 32767.0;
 /// Number of entries in Gamebryo's sine and cosine tables.
 const TRIG_TABLE_SIZE: usize = 512;
 
-/// Mask of the 9-bit table index.
+/// Mask of the 9-bit Gamebryo trig-table index.
+///
+/// The angle-to-table conversion is reduced with this mask before indexing the
+/// 512-entry table.
 const TRIG_TABLE_MASK: u32 = 511;
 
 /// Reciprocal of the trig table size.

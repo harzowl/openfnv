@@ -21,7 +21,9 @@ struct FieldPart {
     /// Resolution binding for this field.
     resolve: TokenStream,
 
-    /// Expression used in `Self { ... }`.
+    /// Expression used to build a value in generated `Self { ... }`.
+    ///
+    /// The expression is evaluated during resolution before struct construction.
     value: TokenStream,
 
     /// `--set` target or nested target recursion.
