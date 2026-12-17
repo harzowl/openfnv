@@ -466,7 +466,7 @@ fn jump_speed_uses_gravity_height_and_swimming_multiplier() {
     );
     let normal = config.jump_speed(false);
     let swimming = config.jump_speed(true);
-    let expected = (2.0 * crate::GRAVITY * 64.0).sqrt();
+    let expected = (2.0 * config.gravity.abs() * 64.0).sqrt();
 
     assert!((normal - expected).abs() < 0.01, "{normal} vs {expected}");
     assert!((swimming - expected * 2.0_f32.sqrt()).abs() < 0.01);

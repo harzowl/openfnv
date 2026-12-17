@@ -6,7 +6,7 @@ use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, ReferenceHandle};
 
 use super::access::player_rotation;
-use super::{Session, WORLD_GRAVITY, terrain};
+use super::{Session, terrain};
 
 impl Session {
     /// Enters a cell's weather region against the shared world.
@@ -126,7 +126,8 @@ impl Session {
             return;
         };
 
-        self.physics = PhysicsWorld::new(WORLD_GRAVITY);
+        let gravity = openfnv_core::Acceleration::new(0.0, 0.0, self.character.config().gravity);
+        self.physics = PhysicsWorld::new(gravity);
 
         {
             let world = self

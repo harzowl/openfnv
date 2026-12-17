@@ -10,12 +10,12 @@ mod cache;
 pub mod collision;
 pub mod transform;
 
-pub use cache::{MAX_CACHED_MODELS, Model, ModelCache, ModelCacheMetrics};
+pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
-    ColliderShape, CollisionCache, CollisionCacheMetrics, MAX_CACHED_COLLIDER_CHUNKS,
-    StaticCollider, colliders_for_reference, static_colliders, static_colliders_around,
-    static_colliders_around_cached, static_colliders_around_cancellable,
+    ColliderShape, CollisionCache, CollisionCacheMetrics, StaticCollider, colliders_for_reference,
+    static_colliders, static_colliders_around, static_colliders_around_cached,
+    static_colliders_around_cancellable,
 };
 pub use transform::{
     multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,

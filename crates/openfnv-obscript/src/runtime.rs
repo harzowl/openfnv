@@ -14,7 +14,7 @@ use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
 /// Original default for `fQuestScriptDelayTime`, in seconds.
-pub const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
+const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
 
 /// One enabled quest script instance and its delay timer.
 struct QuestScript {

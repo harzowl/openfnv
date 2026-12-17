@@ -22,7 +22,7 @@ use openfnv_data::{
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
 
-use crate::{DEFAULT_GAME_HOUR, Input, LOOK_LIMIT, Session, SessionError};
+use crate::{Input, Session, SessionError};
 
 fn flat_landscape() -> Landscape {
     let mut heights = Vec::with_capacity(1096);
@@ -181,11 +181,12 @@ fn starts_at_ten_and_advances_time() {
     let (world, id) = world();
     let mut session = Session::new(world, id, 2).expect("session");
 
-    assert!((session.game_hour().hours() - DEFAULT_GAME_HOUR).abs() < 1e-6);
+    let start_hour = Session::initial_game_hour().hours();
+    assert!((session.game_hour().hours() - start_hour).abs() < 1e-6);
 
     session.step(Input::default(), Seconds::new(1.0));
 
-    assert!((session.game_hour().hours() - (DEFAULT_GAME_HOUR + 30.0 / 3600.0)).abs() < 1e-4);
+    assert!((session.game_hour().hours() - (start_hour + 30.0 / 3600.0)).abs() < 1e-4);
 }
 
 #[test]
@@ -258,16 +259,17 @@ fn look_applies_on_a_frame_without_a_fixed_step() {
 fn look_clamps_pitch_to_the_retail_limit() {
     let mut session = settled_session();
 
+    let limit = Session::look_limit().value();
     look(&mut session, 10.0, 0.0);
     assert_eq!(
         session.pose().expect("pose").transform.rotation.pitch,
-        LOOK_LIMIT
+        limit
     );
 
     look(&mut session, -20.0, 0.0);
     assert_eq!(
         session.pose().expect("pose").transform.rotation.pitch,
-        -LOOK_LIMIT
+        -limit
     );
 }
 

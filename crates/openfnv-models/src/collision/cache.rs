@@ -11,7 +11,7 @@ use super::colliders_for_reference;
 use crate::cache::ModelCache;
 
 /// Maximum per-cell and per-reference collider chunks kept by one cache.
-pub const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
+const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
 
 /// Snapshot of the collider-chunk cache bounds and counters.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

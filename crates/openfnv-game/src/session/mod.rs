@@ -7,15 +7,14 @@ use openfnv_core::{
 };
 use openfnv_data::{Rotation, Transform};
 use openfnv_loader::DeferredCells;
-use openfnv_physics::{
-    Character, CharacterConfig, DEFAULT_HALF_EXTENTS, GRAVITY, PhysicsClock, PhysicsWorld,
-};
+use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
 use openfnv_obscript::ScriptRuntime;
 
 use crate::error::{Result, SessionError};
 
+pub use access::mouse_look;
 use access::player_rotation;
 
 mod access;
@@ -32,19 +31,16 @@ mod weather;
 pub use terrain::add_window_terrain;
 
 /// The retail default for `fMouseSensitivity`.
-pub const MOUSE_SENSITIVITY: f32 = 0.002;
+const MOUSE_SENSITIVITY: f32 = 0.002;
 
 /// The `MobileObject::SetLooking` pitch limit, 89 degrees in radians.
-pub const LOOK_LIMIT: f32 = 1.553_343;
+const LOOK_LIMIT: f32 = 1.553_343;
 
 /// The retail sky's starting game hour.
-pub const DEFAULT_GAME_HOUR: f32 = 10.0;
+const DEFAULT_GAME_HOUR: f32 = 10.0;
 
 /// The retail `TimeScale` fallback, in game minutes per real minute.
-pub const DEFAULT_TIME_SCALE: f32 = 30.0;
-
-/// Downward acceleration in world units per second squared.
-const WORLD_GRAVITY: Acceleration = Acceleration::new(0.0, 0.0, -GRAVITY);
+const DEFAULT_TIME_SCALE: f32 = 30.0;
 
 /// Fallback ground speed before loaded GMST values override it.
 ///
@@ -273,11 +269,15 @@ impl Session {
             weather.update_mode(world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
         }
 
-        let mut physics = PhysicsWorld::new(WORLD_GRAVITY);
+        let config = character_config(
+            world,
+            half_extents.unwrap_or(CharacterConfig::fallback_half_extents()),
+            1.0,
+        );
+        let gravity = Acceleration::new(0.0, 0.0, config.gravity);
+        let mut physics = PhysicsWorld::new(gravity);
 
         terrain::add_window_terrain(&mut physics, world, cell, cell_radius);
-
-        let config = character_config(world, half_extents.unwrap_or(DEFAULT_HALF_EXTENTS), 1.0);
 
         let center = Position::new(
             spawn.transform.position.x,

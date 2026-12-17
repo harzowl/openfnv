@@ -7,7 +7,7 @@ use openfnv_data::{CellGrid, Climate, ClimateWeather, RecordKind, Weather, World
 use openfnv_world::World;
 
 use super::add_landscape_cell;
-use crate::{DEFAULT_GAME_HOUR, Input, Session};
+use crate::{Input, Session};
 
 fn weather(name: &str, spread: u8) -> Weather {
     Weather {
@@ -109,10 +109,11 @@ fn session_weather_override_and_transition_follow_time() {
     assert_eq!(raw_id(&session, frame.current), Some(clear));
     assert_eq!(frame.percent, 0.0);
 
-    session.set_game_hour(GameTime::from_hours(DEFAULT_GAME_HOUR + 0.125));
+    let start_hour = Session::initial_game_hour().hours();
+    session.set_game_hour(GameTime::from_hours(start_hour + 0.125));
     assert!((session.weather_frame().percent - 0.5).abs() < 1e-4);
 
-    session.set_game_hour(GameTime::from_hours(DEFAULT_GAME_HOUR + 0.251));
+    session.set_game_hour(GameTime::from_hours(start_hour + 0.251));
     assert_eq!(session.weather_frame().previous, None);
     assert_eq!(session.weather_frame().percent, 1.0);
 }
