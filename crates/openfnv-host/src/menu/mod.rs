@@ -38,6 +38,9 @@ pub(crate) const BUTTON_BACKGROUND: Color = Color::srgba(0.18, 0.18, 0.18, 0.92)
 /// Background colour of the selected or active control.
 pub(crate) const ACTIVE_BACKGROUND: Color = Color::srgb(0.6, 0.45, 0.15);
 
+/// Background colour of a hovered enabled control.
+pub(crate) const HOVER_BACKGROUND: Color = Color::srgb(0.36, 0.3, 0.16);
+
 /// Accent colour of the retail HUD's default amber system colour.
 pub(crate) const HUD_ACCENT: Color = Color::srgb(1.0, 182.0 / 255.0, 66.0 / 255.0);
 

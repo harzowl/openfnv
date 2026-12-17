@@ -64,6 +64,8 @@ impl Plugin for OpenFnvSessionPlugin {
                         save_catalog::poll,
                         menu::update::update,
                         menu::settings::update,
+                        menu::settings::update_row_hover,
+                        menu::settings::slider::update_hover,
                         console::update,
                         reticle::update,
                         update_cursor,

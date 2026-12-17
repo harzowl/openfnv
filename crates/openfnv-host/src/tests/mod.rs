@@ -2,8 +2,10 @@
 
 use std::time::Duration;
 
+use bevy::input::mouse::MouseButton;
 use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
+use bevy::ui::RelativeCursorPosition;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use openfnv_core::FormId;
 use openfnv_data::{Cell as CellData, CellGrid, Global, Landscape, Named, RecordKind};
@@ -130,6 +132,24 @@ pub(crate) fn press_keys(app: &mut App, keys: &[KeyCode]) {
     for key in keys {
         press_key(app, *key);
     }
+}
+
+/// Marks one UI control hovered with the supplied inherited visibility.
+pub(crate) fn hover_entity(app: &mut App, entity: Entity, visibility: InheritedVisibility) {
+    app.world_mut().entity_mut(entity).insert(visibility);
+    app.world_mut()
+        .entity_mut(entity)
+        .get_mut::<RelativeCursorPosition>()
+        .expect("cursor")
+        .cursor_over = true;
+}
+
+/// Sends one synthetic left click and advances the update schedule.
+pub(crate) fn click_left(app: &mut App) {
+    let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+    mouse.reset(MouseButton::Left);
+    mouse.press(MouseButton::Left);
+    advance(app, 1.0 / 60.0);
 }
 
 pub(crate) fn menu_page(app: &App) -> Page {

@@ -1,8 +1,5 @@
 //! Settings screen and linked-control tests.
 
-use bevy::input::mouse::MouseButton;
-use bevy::ui::RelativeCursorPosition;
-
 use super::*;
 use crate::InGameSettings;
 use crate::menu::settings::{
@@ -19,6 +16,31 @@ fn linked_app() -> App {
     app.update();
 
     app
+}
+
+/// Opens the Display section page through the pause menu keyboard path.
+fn open_display_section(app: &mut App) {
+    press_keys(
+        app,
+        &[
+            KeyCode::Escape,
+            KeyCode::ArrowDown,
+            KeyCode::ArrowDown,
+            KeyCode::ArrowDown,
+            KeyCode::Enter,
+            KeyCode::Enter,
+        ],
+    );
+}
+
+/// Returns the linked setting button entity for one display field.
+fn display_button(app: &mut App, field: &str) -> Entity {
+    app.world_mut()
+        .query::<(Entity, &InGameButton)>()
+        .iter(app.world())
+        .find(|(_, button)| button.setting.section == "display" && button.setting.field == field)
+        .map(|(entity, _)| entity)
+        .expect("display setting button")
 }
 
 fn component_count<C: bevy::prelude::Component>(app: &mut App) -> usize {
@@ -83,49 +105,25 @@ fn conflicting_settings_dim_the_disabled_control() {
 }
 
 #[test]
-fn settings_page_changes_vsync_through_a_menu_click() {
+fn settings_page_highlights_on_hover_and_changes_vsync_through_a_menu_click() {
     let mut app = linked_app();
-
-    press_keys(
-        &mut app,
-        &[
-            KeyCode::Escape,
-            KeyCode::ArrowDown,
-            KeyCode::ArrowDown,
-            KeyCode::ArrowDown,
-            KeyCode::Enter,
-        ],
-    );
-    assert_eq!(menu_page(&app), Page::Settings);
-    press_key(&mut app, KeyCode::Enter);
+    open_display_section(&mut app);
     assert!(matches!(menu_page(&app), Page::Section { index: 0 }));
 
-    let vsync_button = app
-        .world_mut()
-        .query::<(&RelativeCursorPosition, &InGameButton)>()
-        .iter(app.world())
-        .find(|(_, button)| button.setting.section == "display" && button.setting.field == "vsync")
-        .map(|(_, button)| button.setting)
-        .expect("vsync button");
-
-    let entity = app
-        .world_mut()
-        .query::<(Entity, &InGameButton)>()
-        .iter(app.world())
-        .find(|(_, button)| button.setting == vsync_button)
-        .map(|(entity, _)| entity)
-        .expect("entity");
-
-    app.world_mut()
-        .entity_mut(entity)
-        .get_mut::<RelativeCursorPosition>()
-        .expect("cursor")
-        .cursor_over = true;
-
-    let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
-    mouse.reset(MouseButton::Left);
-    mouse.press(MouseButton::Left);
+    let entity = display_button(&mut app, "vsync");
+    hover_entity(&mut app, entity, InheritedVisibility::VISIBLE);
     advance(&mut app, 1.0 / 60.0);
+
+    assert_eq!(
+        app.world()
+            .entity(entity)
+            .get::<BackgroundColor>()
+            .expect("background")
+            .0,
+        crate::menu::HOVER_BACKGROUND
+    );
+
+    click_left(&mut app);
 
     assert!(
         !app.world()

@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
 use crate::in_game::{InGameControl, InGameSetting};
-use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND};
+use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND};
 use openfnv_config::UiFormat;
 use openfnv_render::RenderSettings;
 use openfnv_settings::InGameValue;
@@ -15,6 +15,9 @@ const SLIDER_HEIGHT: f32 = 18.0;
 
 /// Background colour of a slider track.
 const TRACK_BACKGROUND: Color = Color::srgba(0.15, 0.15, 0.15, 0.9);
+
+/// Background colour of a hovered slider track.
+const TRACK_HOVER_BACKGROUND: Color = Color::srgba(0.32, 0.28, 0.18, 0.95);
 
 /// The slider track that receives pointer coordinates.
 #[derive(Component)]
@@ -196,7 +199,11 @@ fn slider_fill_node() -> Node {
 /// Applies pointer drags to linked slider tracks.
 pub(crate) fn interact(
     mouse: &ButtonInput<MouseButton>,
-    tracks: &Query<(&RelativeCursorPosition, &InGameSliderTrack)>,
+    tracks: &Query<(
+        &RelativeCursorPosition,
+        &InheritedVisibility,
+        &InGameSliderTrack,
+    )>,
     dragging: &mut Option<InGameSetting>,
     settings: &mut RenderSettings,
 ) {
@@ -207,8 +214,8 @@ pub(crate) fn interact(
     }
 
     if mouse.just_pressed(left) {
-        for (cursor, track) in tracks {
-            if cursor.cursor_over {
+        for (cursor, visibility, track) in tracks {
+            if visibility.get() && cursor.cursor_over {
                 *dragging = Some(track.setting);
             }
         }
@@ -218,9 +225,18 @@ pub(crate) fn interact(
         return;
     };
 
-    let Some((cursor, track)) = tracks.iter().find(|(_, track)| track.setting == setting) else {
+    let Some((cursor, visibility, track)) =
+        tracks.iter().find(|(_, _, track)| track.setting == setting)
+    else {
         return;
     };
+
+    if !visibility.get() {
+        *dragging = None;
+
+        return;
+    }
+
     let Some(normalized) = cursor.normalized else {
         return;
     };
@@ -232,6 +248,62 @@ pub(crate) fn interact(
         setting.field,
         InGameValue::Number { value },
     );
+}
+
+/// Query over hovered slider track backgrounds.
+type SliderHoverQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static RelativeCursorPosition,
+        &'static InheritedVisibility,
+        &'static mut BackgroundColor,
+    ),
+    (With<InGameSliderTrack>, Without<InGameResetButton>),
+>;
+
+/// Query over hovered reset button backgrounds.
+type ResetHoverQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static RelativeCursorPosition,
+        &'static InheritedVisibility,
+        &'static mut BackgroundColor,
+    ),
+    (With<InGameResetButton>, Without<InGameSliderTrack>),
+>;
+
+/// Refreshes hover highlighting for slider tracks and reset buttons.
+pub(crate) fn update_hover(
+    mut tracks: SliderHoverQuery<'_, '_>,
+    mut resets: ResetHoverQuery<'_, '_>,
+) {
+    for (cursor, visibility, mut background) in &mut tracks {
+        let hovered = visibility.get() && cursor.cursor_over;
+        let color = if hovered {
+            TRACK_HOVER_BACKGROUND
+        } else {
+            TRACK_BACKGROUND
+        };
+
+        if background.0 != color {
+            background.0 = color;
+        }
+    }
+
+    for (cursor, visibility, mut background) in &mut resets {
+        let hovered = visibility.get() && cursor.cursor_over;
+        let color = if hovered {
+            HOVER_BACKGROUND
+        } else {
+            BUTTON_BACKGROUND
+        };
+
+        if background.0 != color {
+            background.0 = color;
+        }
+    }
 }
 
 /// Refreshes slider fills and value labels from the live settings.
