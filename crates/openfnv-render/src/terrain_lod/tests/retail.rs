@@ -154,7 +154,10 @@ fn worker_prepares_selected_lod_chunks_when_available() {
         assets: Arc::new(assets),
         models: Arc::new(openfnv_models::ModelCache::default()),
     };
-    let mut service = crate::terrain_lod::TerrainLodService::new(handles).expect("service");
+    let mut service = crate::terrain_lod::TerrainLodService::builder()
+        .handles(handles)
+        .build()
+        .expect("service");
 
     service.request(request);
 

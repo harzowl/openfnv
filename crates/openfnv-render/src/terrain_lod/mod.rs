@@ -13,8 +13,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::{
-    CancelToken, DEFAULT_MAX_RETRIES, DEFAULT_RESPONSE_QUEUE, FormId, JobOutcome, JobResponse,
-    JobService, WindowError,
+    CancelToken, FormId, JobOutcome, JobPolicy, JobResponse, JobService, WindowError,
 };
 use openfnv_models::ModelCache;
 use openfnv_settings::Lod;
@@ -68,9 +67,15 @@ pub(crate) struct TerrainLodService {
     jobs: JobService<TerrainLodRequest, TerrainLodRequest, TerrainLodWindow, WindowError>,
 }
 
+#[bon::bon]
 impl TerrainLodService {
     /// Starts the worker with the shared archives and model cache.
-    fn new(handles: crate::scene::worker::SessionHandles) -> std::io::Result<Self> {
+    #[builder]
+    pub(crate) fn new(
+        handles: crate::scene::worker::SessionHandles,
+
+        #[builder(default)] policy: JobPolicy,
+    ) -> std::io::Result<Self> {
         let crate::scene::worker::SessionHandles {
             world: _,
             assets,
@@ -78,11 +83,10 @@ impl TerrainLodService {
         } = handles;
         let mut cache = LodChunkCache::default();
         let mut object_cache = ObjectBlockCache::default();
-        let jobs = JobService::new(
-            "openfnv-terrain-lod",
-            DEFAULT_RESPONSE_QUEUE,
-            DEFAULT_MAX_RETRIES,
-            move |request: &TerrainLodRequest, cancel: &CancelToken| {
+        let jobs = JobService::builder()
+            .thread_name("openfnv-terrain-lod")
+            .policy(policy)
+            .worker(move |request: &TerrainLodRequest, cancel: &CancelToken| {
                 build_lod_window(
                     &assets,
                     &models,
@@ -91,8 +95,8 @@ impl TerrainLodService {
                     request,
                     cancel,
                 )
-            },
-        )?;
+            })
+            .build()?;
 
         Ok(Self { jobs })
     }
@@ -117,7 +121,7 @@ impl crate::scene::worker::SessionWorker for TerrainLodService {
     const LABEL: &'static str = "terrain lod";
 
     fn start(handles: crate::scene::worker::SessionHandles) -> std::io::Result<Self> {
-        Self::new(handles)
+        Self::builder().handles(handles).build()
     }
 }
 

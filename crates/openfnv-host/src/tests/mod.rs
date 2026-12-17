@@ -394,12 +394,12 @@ fn prepares_collision_off_thread() {
 
     let assets = openfnv_assets::AssetSource::open(data_dir).expect("game archives");
 
-    let mut service = crate::collision_service::CollisionService::new(
-        std::sync::Arc::new(assets),
-        std::sync::Arc::new(std::sync::RwLock::new(world)),
-        std::sync::Arc::new(openfnv_models::ModelCache::default()),
-    )
-    .expect("collision worker");
+    let mut service = crate::collision_service::CollisionService::builder()
+        .assets(std::sync::Arc::new(assets))
+        .world(std::sync::Arc::new(std::sync::RwLock::new(world)))
+        .models(std::sync::Arc::new(openfnv_models::ModelCache::default()))
+        .build()
+        .expect("collision worker");
 
     let cell = openfnv_core::FormId::from_raw(0x000d_aebb);
     service.request(cell, 2);

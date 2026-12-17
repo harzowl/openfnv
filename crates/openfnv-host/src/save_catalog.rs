@@ -3,16 +3,16 @@
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
-use openfnv_core::{CancelToken, JobOutcome, JobService};
+use openfnv_core::{CancelToken, JobOutcome, JobPolicy, JobService};
 use openfnv_save::{Header, SaveEntry, list_saves};
 
 use crate::menu::StartMenu;
 
-/// Bound on queued save-list scan responses.
-const RESPONSE_QUEUE: usize = 2;
+/// Bound on queued save-list scan responses for the default policy.
+const DEFAULT_RESPONSE_QUEUE: usize = 2;
 
-/// Automatic retries allowed for a failed save directory scan.
-const MAX_RETRIES: u32 = 1;
+/// Automatic retries allowed for a failed save directory scan by default.
+const DEFAULT_MAX_RETRIES: u32 = 1;
 
 /// Typed failure reported by the background save scanner.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +28,34 @@ impl std::fmt::Display for SaveCatalogError {
 }
 
 impl std::error::Error for SaveCatalogError {}
+
+/// Defaulted tuning policy for the background save scanner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+pub(crate) struct SaveCatalogPolicy {
+    /// Maximum queued scan responses retained for the caller.
+    #[builder(default = DEFAULT_RESPONSE_QUEUE)]
+    response_queue: usize,
+
+    /// Maximum automatic retries after the first failed scan.
+    #[builder(default = DEFAULT_MAX_RETRIES)]
+    retries: u32,
+}
+
+impl Default for SaveCatalogPolicy {
+    fn default() -> Self {
+        Self::builder().build()
+    }
+}
+
+impl SaveCatalogPolicy {
+    /// Returns the job policy derived from this scanner policy.
+    fn job_policy(self) -> JobPolicy {
+        JobPolicy::builder()
+            .response_capacity(self.response_queue)
+            .max_retries(self.retries)
+            .build()
+    }
+}
 
 /// Shared background scanner and cached save-list snapshot.
 #[derive(Resource)]
@@ -50,6 +78,15 @@ pub(crate) struct SaveCatalog {
 
 impl Default for SaveCatalog {
     fn default() -> Self {
+        Self::builder().build()
+    }
+}
+
+#[bon::bon]
+impl SaveCatalog {
+    /// Builds the shared scanner and starts its named worker when available.
+    #[builder]
+    pub(crate) fn new(#[builder(default)] policy: SaveCatalogPolicy) -> Self {
         let mut catalog = Self {
             jobs: None,
             requested: None,
@@ -57,20 +94,22 @@ impl Default for SaveCatalog {
             cached_entries: Vec::new(),
             last_error: None,
         };
-
-        match JobService::new(
-            "openfnv-save-scan",
-            RESPONSE_QUEUE,
-            MAX_RETRIES,
-            |directory: &PathBuf, _cancel: &CancelToken| match list_saves(directory) {
-                Ok(entries) => JobOutcome::Completed { value: entries },
-                Err(error) => JobOutcome::Failed {
-                    error: SaveCatalogError {
-                        message: error.to_string(),
+        let jobs = JobService::builder()
+            .thread_name("openfnv-save-scan")
+            .policy(policy.job_policy())
+            .worker(
+                |directory: &PathBuf, _cancel: &CancelToken| match list_saves(directory) {
+                    Ok(entries) => JobOutcome::Completed { value: entries },
+                    Err(error) => JobOutcome::Failed {
+                        error: SaveCatalogError {
+                            message: error.to_string(),
+                        },
                     },
                 },
-            },
-        ) {
+            )
+            .build();
+
+        match jobs {
             Ok(jobs) => catalog.jobs = Some(jobs),
             Err(error) => {
                 catalog.last_error = Some(error.to_string());
@@ -80,9 +119,7 @@ impl Default for SaveCatalog {
 
         catalog
     }
-}
 
-impl SaveCatalog {
     /// Queues one directory scan unless the same directory is already in flight.
     pub(crate) fn request(&mut self, directory: &Path) {
         let Some(jobs) = self.jobs.as_mut() else {
@@ -189,5 +226,23 @@ mod tests {
                 .is_none()
         );
         assert!(catalog.poll().is_none());
+    }
+
+    #[test]
+    fn policy_defaults_and_overrides_are_owned_by_the_scanner() {
+        let default = SaveCatalogPolicy::default();
+        let custom = SaveCatalogPolicy::builder()
+            .response_queue(1)
+            .retries(0)
+            .build();
+
+        assert_eq!(default.response_queue, DEFAULT_RESPONSE_QUEUE);
+        assert_eq!(default.retries, DEFAULT_MAX_RETRIES);
+        assert_eq!(custom.response_queue, 1);
+        assert_eq!(custom.retries, 0);
+
+        let custom_catalog = SaveCatalog::builder().policy(custom).build();
+
+        assert!(custom_catalog.last_error().is_none());
     }
 }

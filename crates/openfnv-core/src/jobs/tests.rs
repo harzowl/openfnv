@@ -27,11 +27,14 @@ where
 fn newer_request_cancels_running_and_overwrites_pending_work() {
     let (started_tx, started_rx) = mpsc::sync_channel(1);
 
-    let mut service = JobService::<u32, u32, u32, &'static str>::new(
-        "test-latest",
-        2,
-        0,
-        move |request, cancel| {
+    let policy = JobPolicy::builder()
+        .response_capacity(2)
+        .max_retries(0)
+        .build();
+    let mut service = JobService::<u32, u32, u32, &'static str>::builder()
+        .thread_name("test-latest")
+        .policy(policy)
+        .worker(move |request, cancel| {
             if *request == 1 {
                 let _ = started_tx.send(());
 
@@ -45,9 +48,9 @@ fn newer_request_cancels_running_and_overwrites_pending_work() {
             JobOutcome::Completed {
                 value: *request * 10,
             }
-        },
-    )
-    .expect("service");
+        })
+        .build()
+        .expect("service");
 
     assert!(service.submit(1, 1));
     started_rx.recv().expect("first job started");
@@ -68,8 +71,9 @@ fn failed_jobs_retry_until_the_limit_and_report_status() {
     let attempts = Arc::new(AtomicU32::new(0));
     let worker_attempts = Arc::clone(&attempts);
 
-    let mut service =
-        JobService::<u32, u32, u32, &'static str>::new("test-retry", 2, 1, move |request, _| {
+    let mut service = JobService::<u32, u32, u32, &'static str>::builder()
+        .thread_name("test-retry")
+        .worker(move |request, _| {
             let attempt = worker_attempts.fetch_add(1, Ordering::SeqCst);
 
             if attempt < 1 {
@@ -80,6 +84,7 @@ fn failed_jobs_retry_until_the_limit_and_report_status() {
                 value: *request + 1,
             }
         })
+        .build()
         .expect("service");
 
     assert!(service.submit(1, 9));
@@ -95,10 +100,15 @@ fn failed_jobs_retry_until_the_limit_and_report_status() {
 
 #[test]
 fn exhausted_retries_return_the_typed_error_and_failed_status() {
-    let mut service =
-        JobService::<u32, u32, u32, &'static str>::new("test-failure", 1, 0, |_, _| {
-            JobOutcome::Failed { error: "broken" }
-        })
+    let policy = JobPolicy::builder()
+        .response_capacity(1)
+        .max_retries(0)
+        .build();
+    let mut service = JobService::<u32, u32, u32, &'static str>::builder()
+        .thread_name("test-failure")
+        .policy(policy)
+        .worker(|_, _| JobOutcome::Failed { error: "broken" })
+        .build()
         .expect("service");
 
     assert!(service.submit(4, 1));
@@ -109,4 +119,53 @@ fn exhausted_retries_return_the_typed_error_and_failed_status() {
     assert_eq!(service.status().phase, JobPhase::Failed);
     assert_eq!(service.status().last_error.as_deref(), Some("broken"));
     assert!(service.submit(4, 1), "failed key may be submitted again");
+}
+
+#[test]
+fn job_policy_defaults_and_overrides_are_owned_by_policy() {
+    let default = JobPolicy::default();
+    let custom = JobPolicy::builder()
+        .response_capacity(2)
+        .max_retries(3)
+        .build();
+
+    assert_eq!(default.response_capacity(), 4);
+    assert_eq!(default.max_retries(), 1);
+    assert_eq!(custom.response_capacity(), 2);
+    assert_eq!(custom.max_retries(), 3);
+}
+
+#[test]
+fn keyed_service_builder_accepts_defaults_and_a_policy_override() {
+    let mut default = KeyedService::<u32, &'static str>::builder()
+        .thread_name("test-keyed-default")
+        .worker(|key, _| JobOutcome::Completed {
+            value: key.radius as u32,
+        })
+        .build()
+        .expect("keyed service");
+    let cell = crate::FormId::from_raw(0x100);
+    default.request(cell, 2);
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+
+    loop {
+        if let Some(response) = default.poll() {
+            assert_eq!(response.result, Ok(2));
+
+            break;
+        }
+
+        assert!(std::time::Instant::now() < deadline, "keyed job timed out");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    let policy = JobPolicy::builder().max_retries(2).build();
+    let custom = KeyedService::<u32, &'static str>::builder()
+        .thread_name("test-keyed-custom")
+        .policy(policy)
+        .worker(|_, _| JobOutcome::Completed { value: 1 })
+        .build();
+
+    assert!(custom.is_ok());
 }

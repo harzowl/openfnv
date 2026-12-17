@@ -168,11 +168,12 @@ fn start_collision_worker(
         return;
     };
 
-    match CollisionService::new(
-        assets.source_handle(),
-        session.world_handle(),
-        assets.model_cache_handle(),
-    ) {
+    match CollisionService::builder()
+        .assets(assets.source_handle())
+        .world(session.world_handle())
+        .models(assets.model_cache_handle())
+        .build()
+    {
         Ok(service) => {
             commands.insert_resource(service);
             tracing::info!("collision worker started");

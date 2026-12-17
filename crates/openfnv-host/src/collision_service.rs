@@ -6,7 +6,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 use bevy::prelude::Resource;
 use openfnv_assets::AssetSource;
 use openfnv_core::{
-    Acceleration, CancelToken, GameUnits, JobOutcome, KeyedService, WindowError, WindowKey,
+    Acceleration, CancelToken, GameUnits, JobOutcome, JobPolicy, KeyedService, WindowError,
+    WindowKey,
 };
 use openfnv_models::{ColliderShape, CollisionCache, ModelCache};
 use openfnv_physics::PhysicsWorld;
@@ -22,22 +23,27 @@ pub(crate) struct CollisionService {
     service: KeyedService<PhysicsWorld, WindowError>,
 }
 
+#[bon::bon]
 impl CollisionService {
     /// Starts the worker with shared world, archive source and model cache.
+    #[builder]
     pub(crate) fn new(
         assets: Arc<AssetSource>,
         world: Arc<RwLock<World>>,
         models: Arc<ModelCache>,
+
+        #[builder(default)] policy: JobPolicy,
     ) -> std::io::Result<Self> {
         let mut cache = CollisionCache::default();
-        let service = KeyedService::new(
-            "openfnv-collision",
-            move |key: &WindowKey, cancel: &CancelToken| {
+        let service = KeyedService::builder()
+            .thread_name("openfnv-collision")
+            .policy(policy)
+            .worker(move |key: &WindowKey, cancel: &CancelToken| {
                 let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
                 build_physics(&world, &assets, &models, &mut cache, *key, cancel)
-            },
-        )?;
+            })
+            .build()?;
 
         Ok(Self { service })
     }

@@ -12,7 +12,9 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_core::{ByteRgba, CancelToken, JobOutcome, KeyedService, WindowError, WindowKey};
+use openfnv_core::{
+    ByteRgba, CancelToken, JobOutcome, JobPolicy, KeyedService, WindowError, WindowKey,
+};
 use openfnv_models::{ChunkCacheMetrics, ModelCache};
 use openfnv_world::World;
 
@@ -24,7 +26,7 @@ use crate::scene::chunk::{ChunkKey, SceneChunk, build_chunk, window_chunk_source
 use crate::scene::fade::ModelFade;
 
 /// Maximum prepared chunks retained by one scene worker.
-pub(crate) const MAX_CACHED_CHUNKS: usize = 512;
+const MAX_CACHED_CHUNKS: usize = 512;
 
 /// One mesh prepared for the main thread.
 #[derive(Clone)]
@@ -122,26 +124,41 @@ impl SessionWorker for SceneService {
     const LABEL: &'static str = "scene";
 
     fn start(handles: SessionHandles) -> std::io::Result<Self> {
-        Self::new(handles.world, handles.assets, handles.models)
+        let SessionHandles {
+            world,
+            assets,
+            models,
+        } = handles;
+
+        Self::builder()
+            .world(world)
+            .assets(assets)
+            .models(models)
+            .build()
     }
 }
 
+#[bon::bon]
 impl SceneService {
-    /// Starts the worker with a shared world, archive source and model cache.
+    /// Starts the worker with shared world, archive and model handles.
+    #[builder]
     pub(crate) fn new(
         world: Arc<RwLock<World>>,
         assets: Arc<AssetSource>,
         models: Arc<ModelCache>,
+
+        #[builder(default)] policy: JobPolicy,
     ) -> std::io::Result<Self> {
         let mut cache = ChunkCache::<ChunkKey, PreparedChunk>::default();
-        let service = KeyedService::new(
-            "openfnv-scene",
-            move |key: &WindowKey, cancel: &CancelToken| {
+        let service = KeyedService::builder()
+            .thread_name("openfnv-scene")
+            .policy(policy)
+            .worker(move |key: &WindowKey, cancel: &CancelToken| {
                 let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
                 build_window(&world, &assets, &models, *key, &mut cache, cancel)
-            },
-        )?;
+            })
+            .build()?;
 
         Ok(Self { service })
     }

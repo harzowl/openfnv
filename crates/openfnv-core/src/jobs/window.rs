@@ -4,13 +4,7 @@ use std::fmt;
 
 use crate::FormId;
 
-use super::{CancelToken, JobOutcome, JobService, JobStatus};
-
-/// Default bound on queued job responses when a service does not override it.
-pub const DEFAULT_RESPONSE_QUEUE: usize = 4;
-
-/// Default automatic retry count for failed jobs.
-pub const DEFAULT_MAX_RETRIES: u32 = 1;
+use super::{CancelToken, JobOutcome, JobPolicy, JobService, JobStatus};
 
 /// Typed failure shared by window-oriented background services.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,22 +62,28 @@ pub struct KeyedService<T, E> {
     jobs: JobService<WindowKey, WindowKey, T, E>,
 }
 
+#[bon::bon]
 impl<T, E> KeyedService<T, E>
 where
     T: Send + 'static,
     E: fmt::Display + Send + 'static,
 {
-    /// Starts a named worker using the shared window queue and retry defaults.
-    pub fn new<F>(thread_name: impl Into<String>, worker: F) -> std::io::Result<Self>
+    /// Starts a named window worker using the shared job policy defaults.
+    #[builder]
+    pub fn new<F>(
+        thread_name: impl Into<String>,
+
+        #[builder(default)] policy: JobPolicy,
+        worker: F,
+    ) -> std::io::Result<Self>
     where
         F: FnMut(&WindowKey, &CancelToken) -> JobOutcome<T, E> + Send + 'static,
     {
-        let jobs = JobService::new(
-            thread_name,
-            DEFAULT_RESPONSE_QUEUE,
-            DEFAULT_MAX_RETRIES,
-            worker,
-        )?;
+        let jobs = JobService::builder()
+            .thread_name(thread_name)
+            .policy(policy)
+            .worker(worker)
+            .build()?;
 
         Ok(Self { jobs })
     }

@@ -10,14 +10,13 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+mod policy;
 mod types;
 mod window;
 
+pub use policy::JobPolicy;
 pub use types::{JobOutcome, JobPhase, JobResponse, JobStatus};
-pub use window::{
-    DEFAULT_MAX_RETRIES, DEFAULT_RESPONSE_QUEUE, KeyedService, WindowError, WindowKey,
-    WindowResponse,
-};
+pub use window::{KeyedService, WindowError, WindowKey, WindowResponse};
 
 /// Cooperative cancellation flag passed to a running job.
 #[derive(Clone)]
@@ -169,6 +168,7 @@ pub struct JobService<K, Re, T, E> {
     last_error: Option<String>,
 }
 
+#[bon::bon]
 impl<K, Re, T, E> JobService<K, Re, T, E>
 where
     K: Clone + PartialEq + Send + 'static,
@@ -178,12 +178,13 @@ where
 {
     /// Starts a named worker thread with the supplied job closure.
     ///
-    /// `response_capacity` bounds queued responses and `max_retries` bounds
-    /// automatic retries of failed jobs for the same generation.
+    /// The required thread name and job closure are enforced by the builder.
+    /// Omitted policy fields use [`JobPolicy::default`].
+    #[builder]
     pub fn new<F>(
         thread_name: impl Into<String>,
-        response_capacity: usize,
-        max_retries: u32,
+
+        #[builder(default)] policy: JobPolicy,
         mut worker: F,
     ) -> std::io::Result<Self>
     where
@@ -196,9 +197,10 @@ where
             }),
             wake: Condvar::new(),
         });
+        let capacity = policy.response_capacity();
         let responses = Arc::new(Responses {
-            queue: Mutex::new(VecDeque::with_capacity(response_capacity.max(1))),
-            capacity: response_capacity.max(1),
+            queue: Mutex::new(VecDeque::with_capacity(capacity)),
+            capacity,
         });
         let running = Arc::new(AtomicBool::new(false));
         let worker_mailbox = Arc::clone(&mailbox);
@@ -222,7 +224,7 @@ where
             generation: 0,
             last_request: None,
             retries: 0,
-            max_retries,
+            max_retries: policy.max_retries(),
             current_cancel: None,
             mailbox,
             responses,

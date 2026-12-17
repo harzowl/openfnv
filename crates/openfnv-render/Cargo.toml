@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bon.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
   "2d_bevy_render",
   "bevy_asset",
