@@ -14,7 +14,10 @@ mod types;
 mod window;
 
 pub use types::{JobOutcome, JobPhase, JobResponse, JobStatus};
-pub use window::{KeyedService, WindowError, WindowKey, WindowResponse};
+pub use window::{
+    DEFAULT_MAX_RETRIES, DEFAULT_RESPONSE_QUEUE, KeyedService, WindowError, WindowKey,
+    WindowResponse,
+};
 
 /// Cooperative cancellation flag passed to a running job.
 #[derive(Clone)]
