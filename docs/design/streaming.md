@@ -82,3 +82,22 @@ count and the latest error through `status()`.
 - Bounded cache limits are `MAX_CACHED_MODELS = 256`, `MAX_CACHED_CHUNKS =
 512`, `MAX_CACHED_COLLIDER_CHUNKS = 512`, `MAX_CACHE_ENTRIES = 512` and
   `MAX_CACHE_BYTES = 64 MiB`.
+
+## Cache and residency metrics
+
+`AssetCacheMetrics` (`AssetSource::cache_metrics`), `ModelCacheMetrics`
+(`ModelCache::metrics`), `CollisionCacheMetrics` (`CollisionCache::metrics`)
+and the shared `ChunkCacheMetrics` expose entries, configured bounds, hits,
+misses and evictions. Scene and collision builds emit one `cache residency`
+trace event with `chunk_entries`, `chunk_max_entries`, `chunk_hits`,
+`chunk_misses`, `chunk_evictions`, `asset_entries`, `asset_bytes`,
+`asset_max_entries`, `asset_max_bytes`, `asset_hits`, `asset_misses`,
+`asset_evictions`, `model_entries`, `model_max_entries`, `model_hits`,
+`model_misses` and `model_evictions`. The trace layer also keeps later
+`span.record` field updates.
+
+`load_cell_payload` records `cells`, `loaded_cells` and `pending_records` so a
+trace shows both lazy loader work and resident cell payload count. The unit
+budget tests cover startup, cell switching and average frame-step time on
+synthetic grids; retail runs remain optional and are measured with
+`tools/trace_report.py`.

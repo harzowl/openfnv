@@ -12,4 +12,4 @@ mod source;
 mod tests;
 
 pub use error::{AssetError, Result};
-pub use source::AssetSource;
+pub use source::{AssetCacheMetrics, AssetSource};

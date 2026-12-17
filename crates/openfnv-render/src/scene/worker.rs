@@ -12,7 +12,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::{ByteRgba, CancelToken, JobOutcome, KeyedService, WindowError, WindowKey};
-use openfnv_models::ModelCache;
+use openfnv_models::{ChunkCacheMetrics, ModelCache};
 use openfnv_world::World;
 
 use crate::material::world::WorldMaterial;
@@ -105,12 +105,22 @@ struct ChunkCache {
 
     /// Usage order used to evict the oldest chunk first.
     order: VecDeque<ChunkKey>,
+
+    /// Chunk lookups served from the cache.
+    hits: u64,
+
+    /// Chunk lookups that prepared a chunk.
+    misses: u64,
+
+    /// Oldest chunks evicted to stay within the bound.
+    evictions: u64,
 }
 
 impl ChunkCache {
     /// Returns a cached chunk and marks it most recently used.
     fn get(&mut self, key: ChunkKey) -> Option<Arc<PreparedChunk>> {
         let value = self.entries.get(&key).cloned()?;
+        self.hits = self.hits.saturating_add(1);
         self.order.retain(|entry| *entry != key);
         self.order.push_back(key);
 
@@ -119,6 +129,7 @@ impl ChunkCache {
 
     /// Stores a prepared chunk and evicts the oldest entries past the bound.
     fn insert(&mut self, key: ChunkKey, chunk: Arc<PreparedChunk>) {
+        self.misses = self.misses.saturating_add(1);
         self.entries.insert(key, chunk);
         self.order.retain(|entry| *entry != key);
         self.order.push_back(key);
@@ -128,6 +139,18 @@ impl ChunkCache {
                 break;
             };
             self.entries.remove(&oldest);
+            self.evictions = self.evictions.saturating_add(1);
+        }
+    }
+
+    /// Returns the prepared-chunk cache bounds, residency and hit counters.
+    fn metrics(&self) -> ChunkCacheMetrics {
+        ChunkCacheMetrics {
+            entries: self.entries.len(),
+            max_entries: MAX_CACHED_CHUNKS,
+            hits: self.hits,
+            misses: self.misses,
+            evictions: self.evictions,
         }
     }
 }
@@ -141,15 +164,15 @@ fn build_window(
     cache: &mut ChunkCache,
     cancel: &CancelToken,
 ) -> JobOutcome<SceneWindow, WindowError> {
-    let _span = tracing::trace_span!(
+    let span = tracing::trace_span!(
         "build_world_scene",
         cell = key.cell.raw(),
         radius = key.radius,
         chunks = tracing::field::Empty,
         meshes = tracing::field::Empty,
         textures = tracing::field::Empty
-    )
-    .entered();
+    );
+    let _enter = span.enter();
     let Some(sources) = window_chunk_sources(world, key.cell, key.radius) else {
         return JobOutcome::Failed {
             error: WindowError::MissingCell { cell: key.cell },
@@ -160,7 +183,7 @@ fn build_window(
     else {
         return JobOutcome::Cancelled;
     };
-
+    openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
     tracing::info!(
         cell = key.cell.raw(),
         radius = key.radius,
@@ -308,5 +331,12 @@ mod cache_tests {
 
         assert_eq!(cache.entries.len(), MAX_CACHED_CHUNKS);
         assert!(cache.get(first).is_none());
+
+        let metrics = cache.metrics();
+        assert_eq!(metrics.entries, MAX_CACHED_CHUNKS);
+        assert_eq!(metrics.max_entries, MAX_CACHED_CHUNKS);
+        assert_eq!(metrics.hits, 1);
+        assert_eq!(metrics.misses, (MAX_CACHED_CHUNKS + 1) as u64);
+        assert_eq!(metrics.evictions, 1);
     }
 }

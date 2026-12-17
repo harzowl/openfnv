@@ -9,7 +9,26 @@ use openfnv_formats_nif::{Nif, Scene};
 use crate::collision::shapes::{LocalColliders, colliders_from_nif};
 
 /// Maximum parsed models retained by one shared model cache.
-const MAX_CACHED_MODELS: usize = 256;
+pub const MAX_CACHED_MODELS: usize = 256;
+
+/// Snapshot of the shared parsed-model cache bounds and counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ModelCacheMetrics {
+    /// Parsed entries currently retained, including cached misses.
+    pub entries: usize,
+
+    /// Configured maximum retained entries.
+    pub max_entries: usize,
+
+    /// Lookups served from the cache.
+    pub hits: u64,
+
+    /// Lookups that loaded or recorded a miss.
+    pub misses: u64,
+
+    /// Entries evicted to stay within the bound.
+    pub evictions: u64,
+}
 
 /// Parsed scene and collision geometry for one model path.
 pub struct Model {
@@ -49,16 +68,39 @@ struct ModelCacheState {
 
     /// Insertion order used to evict the oldest entry first.
     order: VecDeque<String>,
+
+    /// Lookups served from the cache.
+    hits: u64,
+
+    /// Lookups that loaded a model or recorded a cached miss.
+    misses: u64,
+
+    /// Oldest entries evicted to stay within the bound.
+    evictions: u64,
 }
 
 impl ModelCache {
+    /// Looks up a cached model while recording hit or miss counters.
+    fn lookup(&self, path: &str) -> Option<Option<Arc<Model>>> {
+        let mut state = self.lock();
+        let hit = state.models.get(path).cloned();
+
+        if let Some(value) = &hit {
+            state.hits = state.hits.saturating_add(1);
+            return Some(value.clone());
+        }
+
+        state.misses = state.misses.saturating_add(1);
+        None
+    }
+
     /// Returns the parsed model, loading and caching it on the first request.
     ///
     /// Failed archive reads and failed NIF parses are cached as misses so
     /// repeated cell rebuilds do not reopen the archive for the same path.
     #[must_use]
     pub fn model(&self, assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
-        if let Some(hit) = self.cached(path) {
+        if let Some(hit) = self.lookup(path) {
             return hit;
         }
 
@@ -78,14 +120,24 @@ impl ModelCache {
                 break;
             };
             state.models.remove(&oldest);
+            state.evictions = state.evictions.saturating_add(1);
         }
 
         loaded
     }
 
-    /// Returns a cached entry including a cached miss.
-    fn cached(&self, path: &str) -> Option<Option<Arc<Model>>> {
-        self.lock().models.get(path).cloned()
+    /// Returns the model-cache bounds, residency and hit counters.
+    #[must_use]
+    pub fn metrics(&self) -> ModelCacheMetrics {
+        let state = self.lock();
+
+        ModelCacheMetrics {
+            entries: state.models.len(),
+            max_entries: MAX_CACHED_MODELS,
+            hits: state.hits,
+            misses: state.misses,
+            evictions: state.evictions,
+        }
     }
 
     /// Locks the cache, recovering the state after a worker panic.
@@ -104,4 +156,20 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
     let colliders = colliders_from_nif(&nif);
 
     Some(Arc::new(Model { scene, colliders }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_with_empty_bounded_metrics() {
+        let metrics = ModelCache::default().metrics();
+
+        assert_eq!(metrics.entries, 0);
+        assert_eq!(metrics.max_entries, MAX_CACHED_MODELS);
+        assert_eq!(metrics.hits, 0);
+        assert_eq!(metrics.misses, 0);
+        assert_eq!(metrics.evictions, 0);
+    }
 }

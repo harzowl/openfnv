@@ -87,12 +87,19 @@ hot spots.
 | `refresh_collision`               | Static collider rebuild after a cell change               |
 | `rebuild_scene`                   | Scene extraction and Bevy asset/entity rebuild            |
 | `build_world_scene`               | Terrain, static and persistent-reference scene data       |
-| `build_static_colliders`          | Collider extraction for the cell window                   |
+| `build_collision_world`           | Collider extraction for the cell window                   |
 | `update_camera`                   | Camera and sky-dome placement                             |
 | `update_weather`                  | Clear colour, distance fog, ambient and directional light |
 | `update_sky_dome`                 | Sky gradient rebuild when the palette changes             |
 | `activate_door` / `teleport_door` | Door activation and pose switch                           |
-| `load_plugins`                    | Startup plugin loading                                    |
+| `load_plugins`                    | Startup plugin header and shared component indexing       |
+| `load_cell_payload`               | Lazy cell terrain/reference materialisation               |
+| `cache residency`                 | Instant cache/chunk bounds, hits, misses and evictions    |
+
+Span fields recorded after creation with `span.record` replace earlier values
+of the same name in the report. The `cache residency` trace event carries the
+chunk, asset and model counters described in the
+[streaming design](streaming.md#cache-and-residency-metrics).
 
 The frame event is a complete event (`ph = "X"`), so its duration appears as a
 bar. Other spans use begin/end pairs.

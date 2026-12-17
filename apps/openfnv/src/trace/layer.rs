@@ -122,6 +122,20 @@ impl<S> TraceLayer<S> {
     }
 }
 
+/// Returns a span whose metadata should be recorded in this layer.
+fn recorded_span<'a, S>(
+    layer: &TraceLayer<S>,
+    id: &span::Id,
+    context: &'a LayerContext<'_, S>,
+) -> Option<tracing_subscriber::registry::SpanRef<'a, S>>
+where
+    S: Subscriber + for<'span> LookupSpan<'span>,
+{
+    let span = context.span(id)?;
+
+    layer.records(span.metadata()).then_some(span)
+}
+
 impl<S> Layer<S> for TraceLayer<S>
 where
     S: Subscriber + for<'span> LookupSpan<'span>,
@@ -132,21 +146,33 @@ where
         id: &span::Id,
         context: LayerContext<'_, S>,
     ) {
-        let Some(span) = context.span(id) else {
+        let Some(span) = recorded_span(self, id, &context) else {
             return;
         };
-        let metadata = span.metadata();
-
-        if !self.records(metadata) {
-            return;
-        }
-
         let mut fields = RecordedFields::default();
         attrs.record(&mut fields);
         span.extensions_mut().insert(SpanFields {
             text: fields.text,
             frame_us: fields.frame_us,
         });
+    }
+
+    fn on_record(&self, id: &span::Id, values: &span::Record<'_>, context: LayerContext<'_, S>) {
+        let Some(span) = recorded_span(self, id, &context) else {
+            return;
+        };
+        let mut additions = RecordedFields::default();
+        values.record(&mut additions);
+
+        let mut extensions = span.extensions_mut();
+
+        if let Some(fields) = extensions.get_mut::<SpanFields>() {
+            fields.text = merge_fields(&fields.text, &additions.text);
+
+            if additions.frame_us.is_some() {
+                fields.frame_us = additions.frame_us;
+            }
+        }
     }
 
     fn on_enter(&self, id: &span::Id, context: LayerContext<'_, S>) {
@@ -226,6 +252,38 @@ where
 
         self.write("i", metadata.name(), metadata.target(), &fields.text);
     }
+}
+
+/// Replaces recorded fields by name while keeping the original order.
+fn merge_fields(existing: &str, additions: &str) -> String {
+    if additions.is_empty() {
+        return existing.to_string();
+    }
+
+    let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+    let mut fields: Vec<(String, String)> = existing
+        .split(';')
+        .filter_map(|entry| entry.split_once('='))
+        .map(|(name, value)| pair(name, value))
+        .collect();
+
+    for entry in additions.split(';') {
+        let Some((name, value)) = entry.split_once('=') else {
+            continue;
+        };
+
+        if let Some(existing) = fields.iter_mut().find(|(key, _)| key == name) {
+            existing.1 = value.to_owned();
+        } else {
+            fields.push(pair(name, value));
+        }
+    }
+
+    fields
+        .into_iter()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// Reads back the `field=value` text stored when the span was created.

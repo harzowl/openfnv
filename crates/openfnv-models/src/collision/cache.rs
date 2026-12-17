@@ -11,7 +11,26 @@ use super::colliders_for_reference;
 use crate::cache::ModelCache;
 
 /// Maximum per-cell and per-reference collider chunks kept by one cache.
-const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
+pub const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
+
+/// Snapshot of the collider-chunk cache bounds and counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CollisionCacheMetrics {
+    /// Cached cell and reference chunks currently retained.
+    pub entries: usize,
+
+    /// Configured maximum retained chunks.
+    pub max_entries: usize,
+
+    /// Window chunk lookups served from the cache.
+    pub hits: u64,
+
+    /// Window chunk lookups that extracted colliders.
+    pub misses: u64,
+
+    /// Oldest chunks evicted to stay within the bound.
+    pub evictions: u64,
+}
 
 /// Stable identity of one cached collider chunk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,6 +56,15 @@ pub struct CollisionCache {
 
     /// Least-recently-used order used to bound retained chunks.
     order: VecDeque<ColliderKey>,
+
+    /// Window chunk lookups served from the cache.
+    hits: u64,
+
+    /// Window chunk lookups that extracted colliders.
+    misses: u64,
+
+    /// Oldest chunks evicted to stay within the bound.
+    evictions: u64,
 }
 
 impl CollisionCache {
@@ -127,10 +155,13 @@ impl CollisionCache {
     ) -> Option<Vec<StaticCollider>> {
         if let Some(hit) = self.chunks.get(&key) {
             let value = hit.clone();
+            self.hits = self.hits.saturating_add(1);
             self.touch(key);
 
             return Some(value);
         }
+
+        self.misses = self.misses.saturating_add(1);
 
         let value = build()?;
 
@@ -138,12 +169,25 @@ impl CollisionCache {
             && let Some(oldest) = self.order.pop_front()
         {
             self.chunks.remove(&oldest);
+            self.evictions = self.evictions.saturating_add(1);
         }
 
         self.chunks.insert(key, value.clone());
         self.order.push_back(key);
 
         Some(value)
+    }
+
+    /// Returns the collider-cache bounds, residency and hit counters.
+    #[must_use]
+    pub fn metrics(&self) -> CollisionCacheMetrics {
+        CollisionCacheMetrics {
+            entries: self.chunks.len(),
+            max_entries: MAX_CACHED_COLLIDER_CHUNKS,
+            hits: self.hits,
+            misses: self.misses,
+            evictions: self.evictions,
+        }
     }
 
     /// Moves a chunk key to the most-recently-used end.
@@ -234,5 +278,12 @@ mod tests {
 
         assert_eq!(cache.chunks.len(), MAX_CACHED_COLLIDER_CHUNKS);
         assert!(!cache.chunks.contains_key(&key));
+
+        let metrics = cache.metrics();
+        assert_eq!(metrics.entries, MAX_CACHED_COLLIDER_CHUNKS);
+        assert_eq!(metrics.hits, 1);
+        assert_eq!(metrics.misses, (MAX_CACHED_COLLIDER_CHUNKS + 1) as u64);
+        assert_eq!(metrics.evictions, 1);
+        assert_eq!(metrics.max_entries, MAX_CACHED_COLLIDER_CHUNKS);
     }
 }

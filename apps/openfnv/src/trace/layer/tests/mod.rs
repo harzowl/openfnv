@@ -5,21 +5,11 @@ use tracing_subscriber::registry::Registry;
 
 #[test]
 fn layer_writes_spans_and_frame_events() {
-    let (path, (layer, guard)) = report(TraceTargets::All);
-    let subscriber = tracing_subscriber::registry().with(layer);
-
-    tracing::subscriber::with_default(subscriber, || {
+    let text = run_report(TraceTargets::All, || {
         let span = tracing::info_span!("test_span", value = 7);
         let _enter = span.enter();
-        tracing::event!(
-            name: FRAME_NAME,
-            target: "openfnv::frame",
-            Level::DEBUG,
-            frame_us = 1234u64
-        );
+        emit_frame(1234);
     });
-
-    let text = finish(path, guard);
 
     assert!(text.contains("test_span"));
     crate::trace::assert_common_trace_events(&text);
@@ -27,22 +17,24 @@ fn layer_writes_spans_and_frame_events() {
 }
 
 #[test]
-fn frame_mode_drops_spans() {
-    let (path, (layer, guard)) = report(TraceTargets::Frame);
-    let subscriber = tracing_subscriber::registry().with(layer);
-
-    tracing::subscriber::with_default(subscriber, || {
-        let span = tracing::info_span!("dropped_span");
+fn recorded_span_fields_reach_the_trace() {
+    let text = run_report(TraceTargets::All, || {
+        let span = tracing::info_span!("metrics_span", asset_hits = tracing::field::Empty);
         let _enter = span.enter();
-        tracing::event!(
-            name: FRAME_NAME,
-            target: "openfnv::frame",
-            Level::DEBUG,
-            frame_us = 99u64
-        );
+        span.record("asset_hits", 7u64);
     });
 
-    let text = finish(path, guard);
+    assert!(text.contains("metrics_span"), "{text}");
+    assert!(text.contains("asset_hits=7"), "{text}");
+}
+
+#[test]
+fn frame_mode_drops_spans() {
+    let text = run_report(TraceTargets::Frame, || {
+        let span = tracing::info_span!("dropped_span");
+        let _enter = span.enter();
+        emit_frame(99);
+    });
 
     assert!(!text.contains("dropped_span"), "{text}");
     assert!(text.contains(r#""dur":99.000"#), "{text}");
@@ -50,20 +42,34 @@ fn frame_mode_drops_spans() {
 
 #[test]
 fn gpu_mode_keeps_render_spans_only() {
-    let (path, (layer, guard)) = report(TraceTargets::Gpu);
-    let subscriber = tracing_subscriber::registry().with(layer);
-
-    tracing::subscriber::with_default(subscriber, || {
+    let text = run_report(TraceTargets::Gpu, || {
         let cpu = tracing::info_span!(target: "openfnv_host", "cpu_span");
         let _cpu = cpu.enter();
         let gpu = tracing::info_span!(target: "openfnv_render", "gpu_span");
         let _gpu = gpu.enter();
     });
 
-    let text = finish(path, guard);
-
     assert!(!text.contains("cpu_span"), "{text}");
     assert!(text.contains("gpu_span"), "{text}");
+}
+
+/// Emits one synthetic complete frame event.
+fn emit_frame(frame_us: u64) {
+    tracing::event!(
+        name: FRAME_NAME,
+        target: "openfnv::frame",
+        Level::DEBUG,
+        frame_us = frame_us
+    );
+}
+
+/// Captures one trace report from a closure run under a scoped subscriber.
+fn run_report(targets: TraceTargets, body: impl FnOnce()) -> String {
+    let (path, (layer, guard)) = report(targets);
+    let subscriber = tracing_subscriber::registry().with(layer);
+
+    tracing::subscriber::with_default(subscriber, body);
+    finish(path, guard)
 }
 
 /// Returns a temporary report path and a configured layer.

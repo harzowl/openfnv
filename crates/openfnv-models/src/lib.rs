@@ -10,13 +10,77 @@ mod cache;
 pub mod collision;
 pub mod transform;
 
-pub use cache::{Model, ModelCache};
+pub use cache::{MAX_CACHED_MODELS, Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
-    ColliderShape, CollisionCache, StaticCollider, colliders_for_reference, static_colliders,
-    static_colliders_around, static_colliders_around_cached, static_colliders_around_cancellable,
+    ColliderShape, CollisionCache, CollisionCacheMetrics, MAX_CACHED_COLLIDER_CHUNKS,
+    StaticCollider, colliders_for_reference, static_colliders, static_colliders_around,
+    static_colliders_around_cached, static_colliders_around_cancellable,
 };
 pub use transform::{
     multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
     pose_rotation, reference_transform,
 };
+
+/// Snapshot of a scene or collider chunk cache shared by trace reporting.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChunkCacheMetrics {
+    /// Chunks currently retained.
+    pub entries: usize,
+
+    /// Configured maximum retained chunks.
+    pub max_entries: usize,
+
+    /// Chunk lookups served from the cache.
+    pub hits: u64,
+
+    /// Chunk lookups that built or extracted a chunk.
+    pub misses: u64,
+
+    /// Oldest chunks evicted to stay within the bound.
+    pub evictions: u64,
+}
+
+impl From<CollisionCacheMetrics> for ChunkCacheMetrics {
+    fn from(value: CollisionCacheMetrics) -> Self {
+        Self {
+            entries: value.entries,
+            max_entries: value.max_entries,
+            hits: value.hits,
+            misses: value.misses,
+            evictions: value.evictions,
+        }
+    }
+}
+
+/// Emits one trace event with chunk, asset and model cache residency counters.
+pub fn trace_window_cache_metrics(
+    assets: &openfnv_assets::AssetSource,
+    models: &ModelCache,
+    chunks: ChunkCacheMetrics,
+) {
+    let assets = assets.cache_metrics();
+    let models = models.metrics();
+
+    tracing::trace!(
+        target: "openfnv_models",
+        chunk_entries = chunks.entries,
+        chunk_max_entries = chunks.max_entries,
+        chunk_hits = chunks.hits,
+        chunk_misses = chunks.misses,
+        chunk_evictions = chunks.evictions,
+        asset_entries = assets.entries,
+        asset_bytes = assets.bytes,
+        asset_max_entries = assets.max_entries,
+        asset_max_bytes = assets.max_bytes,
+        asset_hits = assets.hits,
+        asset_misses = assets.misses,
+        asset_evictions = assets.evictions,
+        model_entries = models.entries,
+        model_max_entries = models.max_entries,
+        model_hits = models.hits,
+        model_misses = models.misses,
+        model_evictions = models.evictions,
+        "cache residency"
+    );
+}
