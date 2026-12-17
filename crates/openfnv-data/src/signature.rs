@@ -2,124 +2,114 @@
 
 use openfnv_formats_esm::Signature;
 
-/// A record type the typed layer can decode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum RecordKind {
-    /// `STAT` or `MSTT`; both use the static model component.
-    Static,
+/// Declares the record-kind enum and its signature mapping from one variant list.
+macro_rules! record_kinds {
+    (
+        $(
+            $(#[$meta:meta])*
+            $variant:ident => [$($signature:ident),* $(,)?],
+        )*
+    ) => {
+        /// A record type the typed layer can decode.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum RecordKind {
+            $(
+                $(#[$meta])*
+                $variant,
+            )*
+        }
 
-    /// `SCOL`: parts and their placements.
-    StaticCollection,
+        impl RecordKind {
+            /// `None` for records the typed layer does not decode yet.
+            #[must_use]
+            pub fn from_signature(signature: Signature) -> Option<Self> {
+                match signature {
+                    $(
+                        $($signature => Some(Self::$variant),)*
+                    )*
+                    _ => None,
+                }
+            }
 
-    /// `DOOR`; shares the static model component.
-    Door,
-
-    /// `ACTI`; activates an object and uses the static model component.
-    Activator,
-
-    /// `WTHR`; supplies the colour tables used by the world.
-    Weather,
-
-    /// `CLMT`; supplies the weather rotation list.
-    Climate,
-
-    /// `REGN`; map regions and their weather areas.
-    Region,
-
-    /// `GLOB`; a named scalar that other records can reference.
-    Global,
-
-    /// `GMST`; engine defaults and named game settings.
-    GameSetting,
-
-    /// `IMAD`; full-screen colour parameters attached to weather slots.
-    ImageSpaceModifier,
-
-    /// `IMGS`; the base cinematic image-space parameters for a cell or worldspace.
-    ImageSpace,
-
-    /// `WRLD`; the space that exterior cells belong to.
-    Worldspace,
-
-    /// `CELL`; an interior or exterior space.
-    Cell,
-
-    /// `REFR`; an object placed in a cell.
-    Reference,
-
-    /// `LAND`; terrain heights, normals and layers.
-    Landscape,
-
-    /// `LTEX`; links a terrain layer to a texture set.
-    LandTexture,
-
-    /// `TXST`; diffuse and normal texture paths.
-    TextureSet,
-
-    /// `SCPT`; compiled ObScript source, bytecode and variable tables.
-    Script,
-
-    /// `QUST`; quest flags, delay and attached script.
-    Quest,
-
-    /// A record type the typed layer does not decode yet.
-    Other,
+            /// Returns the record signature, or `None` for another record type.
+            #[must_use]
+            pub const fn signature(self) -> Option<Signature> {
+                match self {
+                    $(
+                        Self::$variant => record_kinds!(@first [$($signature),*]),
+                    )*
+                }
+            }
+        }
+    };
+    (@first [$first:ident $(, $rest:ident)*]) => {
+        Some($first)
+    };
+    (@first []) => {
+        None
+    };
 }
 
-impl RecordKind {
-    /// `None` for records the typed layer does not decode yet.
-    #[must_use]
-    pub fn from_signature(signature: Signature) -> Option<Self> {
-        match signature {
-            STAT | MSTT => Some(Self::Static),
-            SCOL => Some(Self::StaticCollection),
-            DOOR => Some(Self::Door),
-            ACTI => Some(Self::Activator),
-            WTHR => Some(Self::Weather),
-            CLMT => Some(Self::Climate),
-            REGN => Some(Self::Region),
-            GLOB => Some(Self::Global),
-            GMST => Some(Self::GameSetting),
-            IMAD => Some(Self::ImageSpaceModifier),
-            IMGS => Some(Self::ImageSpace),
-            WRLD => Some(Self::Worldspace),
-            CELL => Some(Self::Cell),
-            REFR => Some(Self::Reference),
-            LAND => Some(Self::Landscape),
-            LTEX => Some(Self::LandTexture),
-            TXST => Some(Self::TextureSet),
-            SCPT => Some(Self::Script),
-            QUST => Some(Self::Quest),
-            _ => None,
-        }
-    }
+record_kinds! {
+    /// `STAT` or `MSTT`; both use the static model component.
+    Static => [STAT, MSTT],
 
-    /// Returns the record signature, or `None` for another record type.
-    #[must_use]
-    pub const fn signature(self) -> Option<Signature> {
-        match self {
-            Self::Static => Some(STAT),
-            Self::StaticCollection => Some(SCOL),
-            Self::Door => Some(DOOR),
-            Self::Activator => Some(ACTI),
-            Self::Weather => Some(WTHR),
-            Self::Climate => Some(CLMT),
-            Self::Region => Some(REGN),
-            Self::Global => Some(GLOB),
-            Self::GameSetting => Some(GMST),
-            Self::ImageSpaceModifier => Some(IMAD),
-            Self::ImageSpace => Some(IMGS),
-            Self::Worldspace => Some(WRLD),
-            Self::Cell => Some(CELL),
-            Self::Reference => Some(REFR),
-            Self::Landscape => Some(LAND),
-            Self::LandTexture => Some(LTEX),
-            Self::TextureSet => Some(TXST),
-            Self::Script => Some(SCPT),
-            Self::Quest => Some(QUST),
-            Self::Other => None,
-        }
-    }
+    /// `SCOL`: parts and their placements.
+    StaticCollection => [SCOL],
+
+    /// `DOOR`; shares the static model component.
+    Door => [DOOR],
+
+    /// `ACTI`; activates an object and uses the static model component.
+    Activator => [ACTI],
+
+    /// `WTHR`; supplies the colour tables used by the world.
+    Weather => [WTHR],
+
+    /// `CLMT`; supplies the weather rotation list.
+    Climate => [CLMT],
+
+    /// `REGN`; map regions and their weather areas.
+    Region => [REGN],
+
+    /// `GLOB`; a named scalar that other records can reference.
+    Global => [GLOB],
+
+    /// `GMST`; engine defaults and named game settings.
+    GameSetting => [GMST],
+
+    /// `IMAD`; full-screen colour parameters attached to weather slots.
+    ImageSpaceModifier => [IMAD],
+
+    /// `IMGS`; the base cinematic image-space parameters for a cell or worldspace.
+    ImageSpace => [IMGS],
+
+    /// `WRLD`; the space that exterior cells belong to.
+    Worldspace => [WRLD],
+
+    /// `CELL`; an interior or exterior space.
+    Cell => [CELL],
+
+    /// `REFR`; an object placed in a cell.
+    Reference => [REFR],
+
+    /// `LAND`; terrain heights, normals and layers.
+    Landscape => [LAND],
+
+    /// `LTEX`; links a terrain layer to a texture set.
+    LandTexture => [LTEX],
+
+    /// `TXST`; diffuse and normal texture paths.
+    TextureSet => [TXST],
+
+    /// `SCPT`; compiled ObScript source, bytecode and variable tables.
+    Script => [SCPT],
+
+    /// `QUST`; quest flags, delay and attached script.
+    Quest => [QUST],
+
+    /// A record type the typed layer does not decode yet.
+    Other => [],
 }
 
 /// Signature used to match `STAT` records.
