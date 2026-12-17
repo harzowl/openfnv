@@ -9,13 +9,17 @@ Follow shared [CI and hook rules](agent-rules/rules/general/ci.md). OpenFNV has 
 
 Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time.
 
-## Pull requests
+## Maintainer pull requests
 
-Every pull request runs the check workflows, including pull requests authored by an owner, member or collaborator. Merge once the checks are green.
+A pull request authored by an owner, member or collaborator does not run Format, Lint or Tests by default. The pre-commit hook is the fast local gate; run `tools/check.sh` before merging a change that touches code and note the result in the pull request. Merge without waiting for a runner.
+
+Add the `ci:run` label when you want the hosted check as well. Adding the label starts the workflows, later pushes keep running them while the label stays on, and removing it returns to the local-only default.
+
+Agents do not add `ci:run` unless the maintainer asks. A pull request from anyone else always runs the checks and cannot opt out.
 
 ## Docs-only changes
 
-Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the reusable lint and test jobs are skipped. Format always runs.
+When Lint and Tests run, they start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the reusable lint and test jobs are skipped. Format always runs when the workflows run.
 
 The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
 
@@ -23,7 +27,7 @@ The allowlist fails closed: any path outside it, including an unrecognized new r
 
 `tools/check.sh` runs the same commands as the three workflows. It re-enters the dev shell when Nix is available, so the toolchain and formatter versions match CI.
 
-The pre-commit hook runs formatting, the parity ledger and `xtask check`. The pre-push hook rejects protected branches and invalid branch names and blocks a stale `agent-rules` pin; neither hook builds docs or runs the full check. Hosted CI validates every pull request, and `tools/check.sh` remains available for a local run. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
+The pre-commit hook runs formatting, the parity ledger and `xtask check`. The pre-push hook rejects protected branches and invalid branch names and blocks a stale `agent-rules` pin; neither hook builds docs or runs the full check. Hosted CI validates a pull request when the `ci:run` label is requested, and `tools/check.sh` remains the local full check for maintainer pull requests. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
 
 ```sh
 tools/check.sh
@@ -47,7 +51,7 @@ Release builds are not automated yet.
 
 ## Non-blocking loop
 
-Open a PR and continue with the next independent ticket. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the hosted check is green.
+Open a PR and continue with the next independent ticket. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the local check, or the requested hosted check, is green.
 
 ## Faster PR checks
 
