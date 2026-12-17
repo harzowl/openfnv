@@ -191,6 +191,7 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             }
 
             *index += 2;
+
             true
         }
         Token::Call { code, .. } => {
@@ -199,6 +200,7 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             }
 
             *index += 1;
+
             true
         }
         Token::Local { .. } | Token::Global { .. } | Token::Reference { .. } => {
@@ -207,6 +209,7 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             }
 
             *index += 1;
+
             true
         }
         Token::RemoteVariable { kind, .. } => {
@@ -215,6 +218,7 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             }
 
             *index += 1;
+
             true
         }
         Token::Text { text } => {
@@ -223,6 +227,7 @@ fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut us
             }
 
             *index += 1;
+
             true
         }
     }
@@ -244,6 +249,7 @@ fn text_supported(text: &str, depth: &mut usize) -> bool {
         }
 
         *depth -= 1;
+
         return true;
     }
 
@@ -257,6 +263,7 @@ fn push_operand(depth: &mut usize) -> bool {
     }
 
     *depth += 1;
+
     true
 }
 
@@ -369,6 +376,7 @@ fn push(stack: &mut Vec<Value>, value: Value) -> Result<(), ScriptError> {
     }
 
     stack.push(value);
+
     Ok(())
 }
 

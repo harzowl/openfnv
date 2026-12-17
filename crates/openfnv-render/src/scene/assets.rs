@@ -74,6 +74,7 @@ pub(crate) fn triangle_mesh(
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     mesh.insert_indices(Indices::U32(indices.to_vec()));
+
     mesh
 }
 
@@ -176,6 +177,7 @@ fn cull_mode(material: &RenderMaterial) -> Option<Face> {
 /// Decodes DDS bytes into a Bevy image for a runtime UI or scene resource.
 pub fn image_from_bytes(bytes: &[u8]) -> Option<Image> {
     let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
+
     image_from_dds(&dds)
 }
 

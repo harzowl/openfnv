@@ -101,6 +101,7 @@ pub(crate) fn build_geometry(
     seed: u32,
 ) -> Option<PrecipitationGeometry> {
     let mut random = Random::new(seed);
+
     build_geometry_with_random(system, &mut random)
 }
 

@@ -232,6 +232,7 @@ fn build_cell_chunk(
     }
 
     append_statics(chunk, statics);
+
     Some(())
 }
 
@@ -250,6 +251,7 @@ fn build_reference_chunk(
     let mut statics = Statics::default();
     add_reference(context, reference, &mut statics);
     append_statics(chunk, statics);
+
     Some(())
 }
 
@@ -267,6 +269,7 @@ fn add_terrain_mesh(context: &StaticContext<'_>, chunk: &mut SceneChunk, mesh: c
         })
         .map(|dds| {
             chunk.textures.push(dds);
+
             chunk.textures.len() - 1
         });
 

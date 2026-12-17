@@ -65,6 +65,7 @@ impl Session {
                 else {
                     return false;
                 };
+
                 cell
             }
         };
@@ -181,6 +182,7 @@ impl Session {
 
         if let Err(error) = self.ensure_window(cell) {
             tracing::warn!(%error, "cell payload could not be loaded");
+
             return;
         }
 

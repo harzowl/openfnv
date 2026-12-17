@@ -293,6 +293,7 @@ fn triangle_mesh(material: Material, x: f32) -> Mesh {
         indices: vec![0, 1, 2],
         ..geometry()
     };
+
     mesh
 }
 

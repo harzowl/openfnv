@@ -89,6 +89,7 @@ impl<S> TraceLayer<S> {
 
             let tid = self.next_tid.fetch_add(1, Ordering::Relaxed);
             cell.set(Some(tid));
+
             tid
         })
     }
@@ -247,6 +248,7 @@ where
                 metadata.target(),
                 &fields.text,
             );
+
             return;
         }
 

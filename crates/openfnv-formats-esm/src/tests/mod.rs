@@ -41,6 +41,7 @@ fn form(raw: u32) -> FormId {
 fn open(name: &str, bytes: Vec<u8>) -> (TempDir, Plugin) {
     let (dir, path) = openfnv_test_support::write_temp(name, &bytes);
     let plugin = Plugin::open(&path).expect("open plugin");
+
     (dir, plugin)
 }
 
@@ -61,6 +62,7 @@ fn hdr(flags_raw: u32, record_count: u32, next_object_id: u32) -> Vec<u8> {
     let mut value = spec(flags_raw);
     value.record_count = record_count;
     value.next_object_id = next_object_id;
+
     header(value)
 }
 

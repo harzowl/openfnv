@@ -118,6 +118,7 @@ impl PhysicsWorld {
         }
 
         hits.sort_by(|left, right| left.distance.total_cmp(&right.distance));
+
         hits
     }
 }

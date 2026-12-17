@@ -98,6 +98,7 @@ fn parse_label(attrs: &[syn::Attribute]) -> syn::Result<Option<LitStr>> {
             }
 
             label = Some(meta.value()?.parse::<LitStr>()?);
+
             Ok(())
         })?;
     }
@@ -137,6 +138,7 @@ fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
 fn value_enum_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
     let values = variants.iter().map(|variant| {
         let ident = &variant.ident;
+
         quote!(Self::#ident)
     });
     let possible = possible_body(variants);

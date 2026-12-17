@@ -210,6 +210,7 @@ fn part_colliders(
     let Some(form) = world.form(part.base) else {
         return Vec::new();
     };
+
     with_model_colliders(world, form, assets, cache, |colliders| {
         let mut result = Vec::new();
 

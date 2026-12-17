@@ -139,6 +139,7 @@ pub(super) fn leaf_part(field: &Field) -> syn::Result<FieldPart> {
     };
     let file = if leaf.config {
         let inner = &leaf.inner;
+
         quote!(#ident: Option<#inner>)
     } else {
         TokenStream::new()

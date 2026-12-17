@@ -147,11 +147,13 @@ impl SaveCatalog {
                 }
 
                 self.last_error = None;
+
                 Some((response.key, entries))
             }
             Err(error) => {
                 self.last_error = Some(error.to_string());
                 tracing::warn!(%error, "save directory scan failed");
+
                 None
             }
         }

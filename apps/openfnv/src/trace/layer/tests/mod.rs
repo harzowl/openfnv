@@ -69,6 +69,7 @@ fn run_report(targets: TraceTargets, body: impl FnOnce()) -> String {
     let subscriber = tracing_subscriber::registry().with(layer);
 
     tracing::subscriber::with_default(subscriber, body);
+
     finish(path, guard)
 }
 

@@ -19,6 +19,7 @@ fn main() -> std::process::ExitCode {
         Some("config-doc") => config_doc::run(args.get(1).map(String::as_str)),
         Some(command) => {
             eprintln!("unknown command '{command}'");
+
             std::process::ExitCode::FAILURE
         }
     }
@@ -35,6 +36,7 @@ fn check() -> std::process::ExitCode {
 
     if failures.is_empty() {
         println!("xtask check: ok");
+
         return std::process::ExitCode::SUCCESS;
     }
 
@@ -112,6 +114,7 @@ fn check_file(path: &Path, failures: &mut Vec<String>) {
     };
     let Ok(parsed) = syn::parse_file(&text) else {
         failures.push(format!("{}:1: could not parse Rust source", path.display()));
+
         return;
     };
 

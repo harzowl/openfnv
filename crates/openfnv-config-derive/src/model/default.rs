@@ -47,6 +47,7 @@ fn infer_expr_text(expr: &Expr, value_enum: bool) -> Option<String> {
         Expr::Paren(paren) => infer_expr_text(&paren.expr, value_enum),
         Expr::Path(path) if value_enum => {
             let ident = &path.path.segments.last()?.ident;
+
             Some(kebab_value(ident))
         }
         _ => None,

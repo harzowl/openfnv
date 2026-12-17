@@ -26,6 +26,7 @@ fn archive(builder: &Builder) -> (TempDir, PathBuf) {
 fn open(builder: &Builder) -> (TempDir, Archive) {
     let (dir, path) = archive(builder);
     let archive = Archive::open(&path).expect("open");
+
     (dir, archive)
 }
 

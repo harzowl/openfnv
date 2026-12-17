@@ -376,6 +376,7 @@ fn delay_elapsed(quest: &mut QuestScript, elapsed: f32) -> bool {
 
     quest.delay -= elapsed;
     quest.buffer += elapsed;
+
     quest.delay <= 0.0
 }
 

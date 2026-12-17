@@ -67,6 +67,7 @@ fn region_weather_list_replaces_and_sorts() {
         fields.extend(lists.iter().map(|list| (Signature::new(*b"RDWT"), *list)));
 
         let region = Region::decode(fields).expect("region");
+
         region
             .weathers
             .iter()

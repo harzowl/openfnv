@@ -19,6 +19,7 @@ pub(crate) fn read_array<const N: usize>(
 ) -> Result<[u8; N], BsaError> {
     let mut bytes = [0u8; N];
     fill(reader, path, &mut bytes)?;
+
     Ok(bytes)
 }
 
@@ -60,6 +61,7 @@ pub(crate) fn read_bytes(
 
     let mut bytes = vec![0u8; length];
     fill(reader, path, &mut bytes)?;
+
     Ok(bytes)
 }
 

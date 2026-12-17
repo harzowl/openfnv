@@ -198,6 +198,7 @@ impl AdaptationState {
     pub(crate) fn frame_seconds(&mut self, active: bool, delta_seconds: f32) -> f32 {
         if !active {
             self.running = false;
+
             return -1.0;
         }
 
@@ -205,6 +206,7 @@ impl AdaptationState {
             adaptation_time(delta_seconds)
         } else {
             self.running = true;
+
             -1.0
         }
     }

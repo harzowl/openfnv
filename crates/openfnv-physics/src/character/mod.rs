@@ -271,6 +271,7 @@ impl PhysicsWorld {
             body,
             &mut self.bodies,
         );
+
         Character {
             body,
             collider,

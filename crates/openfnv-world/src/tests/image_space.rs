@@ -30,6 +30,7 @@ fn set_worldspace(world: &mut World, raw: u32, data: Worldspace) -> FormHandle {
 
 fn add_cell(world: &mut World, raw: u32, data: CellData, space: Option<FormHandle>) -> CellHandle {
     let form = add(world, raw, RecordKind::Cell);
+
     world.add_cell(form, data, space).expect("cell")
 }
 

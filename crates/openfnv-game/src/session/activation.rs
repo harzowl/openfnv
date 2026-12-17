@@ -298,6 +298,7 @@ impl Session {
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+
         world.reference_enabled(reference)
             && world
                 .reference(reference)

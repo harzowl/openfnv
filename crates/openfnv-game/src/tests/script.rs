@@ -17,6 +17,7 @@ use crate::{Input, Session};
 fn stepped_session(world: World, cell_id: FormId) -> Session {
     let mut session = Session::new(world, cell_id, 0).expect("session");
     session.step(Input::default(), Seconds::new(0.016));
+
     session
 }
 
@@ -35,6 +36,7 @@ fn move_to_line() -> Vec<u8> {
     data.extend_from_slice(&number(0.0));
     data.extend_from_slice(b"G");
     data.extend_from_slice(&3u16.to_le_bytes());
+
     line(Some(1), 0x109e, &data)
 }
 
@@ -370,6 +372,7 @@ fn session_applies_weather_requested_by_a_quest_script() {
         let mut data = Vec::new();
         data.extend_from_slice(&1u16.to_le_bytes());
         data.extend_from_slice(&ref_arg(1));
+
         data
     });
     let script = compiled_quest_script("TestWeatherScript", body, vec![form_ref(0x0803)]);

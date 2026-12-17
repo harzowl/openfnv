@@ -385,6 +385,7 @@ impl PhysicsWorld {
         }
 
         let position = from_rapier_point(position);
+
         CharacterState {
             position: Position::new(position[0], position[1], position[2]),
             grounded: character.grounded,

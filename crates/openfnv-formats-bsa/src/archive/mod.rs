@@ -266,6 +266,7 @@ impl Archive {
     pub fn list_all(&self) -> Vec<ArchivePath> {
         let mut out = BTreeSet::new();
         self.collect(None, true, &mut out);
+
         out.into_iter().collect()
     }
 
@@ -274,6 +275,7 @@ impl Archive {
     pub fn list(&self, folder: &ArchivePath) -> Vec<ArchivePath> {
         let mut out = BTreeSet::new();
         self.collect(Some(folder), false, &mut out);
+
         out.into_iter().collect()
     }
 
@@ -282,6 +284,7 @@ impl Archive {
     pub fn list_recursive(&self, folder: &ArchivePath) -> Vec<ArchivePath> {
         let mut out = BTreeSet::new();
         self.collect(Some(folder), true, &mut out);
+
         out.into_iter().collect()
     }
 

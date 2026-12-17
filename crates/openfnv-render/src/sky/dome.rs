@@ -151,12 +151,14 @@ fn spawn_sky_models(
 ) {
     let Some(atmosphere) = load_scene(source, ATMOSPHERE_MODEL) else {
         tracing::warn!(model = ATMOSPHERE_MODEL, "atmosphere model missing");
+
         return;
     };
     let radius = scene_radius(&atmosphere);
 
     if radius <= 0.0 {
         tracing::warn!(model = ATMOSPHERE_MODEL, "atmosphere model has no radius");
+
         return;
     }
 
@@ -165,6 +167,7 @@ fn spawn_sky_models(
 
     let Some(clouds) = load_scene(source, CLOUDS_MODEL) else {
         tracing::warn!(model = CLOUDS_MODEL, "cloud model missing");
+
         return;
     };
     dome.clouds = spawn_clouds(&clouds, commands, meshes, cloud_materials, scale, root);

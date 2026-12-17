@@ -284,6 +284,7 @@ impl WeatherData {
     #[must_use]
     pub const fn with_transition_spread(mut self, value: u8) -> Self {
         self.raw[3] = value;
+
         self
     }
 
@@ -291,6 +292,7 @@ impl WeatherData {
     #[must_use]
     pub const fn with_sun_glare(mut self, value: u8) -> Self {
         self.raw[4] = value;
+
         self
     }
 
@@ -298,6 +300,7 @@ impl WeatherData {
     #[must_use]
     pub const fn with_flags(mut self, value: u8) -> Self {
         self.raw[11] = value;
+
         self
     }
 
@@ -305,6 +308,7 @@ impl WeatherData {
     #[must_use]
     pub const fn with_wind_speed(mut self, value: u8) -> Self {
         self.raw[0] = value;
+
         self
     }
 
@@ -313,6 +317,7 @@ impl WeatherData {
     pub const fn with_precipitation_thresholds(mut self, begin: u8, end: u8) -> Self {
         self.raw[6] = begin;
         self.raw[7] = end;
+
         self
     }
 
@@ -322,6 +327,7 @@ impl WeatherData {
         self.raw[12] = red;
         self.raw[13] = green;
         self.raw[14] = blue;
+
         self
     }
 

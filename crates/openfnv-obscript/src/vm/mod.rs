@@ -126,6 +126,7 @@ fn execute_set(
         let form = reference::resolve(script, locals, index)?;
         let expression = expression_bytes(&mut cursor)?;
         let value = expression::evaluate(script, locals, host, expression)?;
+
         host.set_global(form, value.to_f64() as f32)
     } else if matches!(kind, b'f' | b'l' | b's') {
         let id = cursor.u16()?;

@@ -85,6 +85,7 @@ fn region_cell(world: &mut World, space: FormHandle, raw: u32, region: u32) -> C
     data.regions = vec![id(region)];
 
     let form = add(world, raw, RecordKind::Cell);
+
     world.add_cell(form, data, Some(space)).expect("cell")
 }
 

@@ -27,6 +27,7 @@ fn add_wall(world: &mut PhysicsWorld, hull: bool, center: Position, angle: f32) 
 
     if hull {
         assert!(world.add_static_convex_hull(&vertices).is_some());
+
         return;
     }
 
@@ -85,6 +86,7 @@ fn hug_and_slide(hull: bool, along: f32, into: f32) -> f32 {
     }
 
     let after = world.character_position(&character).expect("slid");
+
     (after.x - before.x) * tangent.x + (after.y - before.y) * tangent.y
 }
 

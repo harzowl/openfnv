@@ -190,6 +190,7 @@ fn settings_for(world: &World, kind: MoonKind) -> MoonSettings {
     };
     let float = |suffix: &str, fallback: f32| {
         let name = format!("f{prefix}{suffix}");
+
         world.game_setting_float(&name).unwrap_or(fallback)
     };
     let size_name = format!("i{prefix}Size");

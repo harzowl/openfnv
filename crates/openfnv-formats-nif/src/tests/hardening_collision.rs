@@ -79,6 +79,7 @@ fn parse_packed(shape: &[u8], data: &[u8]) -> crate::Result<Option<CollisionShap
         0,
     );
     let nif = Nif::from_bytes(bytes).expect("packed fixture");
+
     nif.parse_collision_shape(nif.blocks()[0])
 }
 

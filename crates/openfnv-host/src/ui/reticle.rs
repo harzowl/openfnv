@@ -151,6 +151,7 @@ fn load_textures(
         let bytes = assets.source.read_texture(path)?;
         let image = openfnv_render::image_from_bytes(bytes.as_ref())?;
         let handle = images.add(image);
+
         Some(handle)
     };
     let default = load(images, texture_path(false));

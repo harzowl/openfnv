@@ -49,6 +49,7 @@ pub(crate) mod cell_grid {
 
         state.serialize_field("x", &value.x)?;
         state.serialize_field("y", &value.y)?;
+
         state.end()
     }
 
@@ -86,6 +87,7 @@ pub(crate) mod transform {
         state.serialize_field("pitch", &value.rotation.pitch)?;
         state.serialize_field("roll", &value.rotation.roll)?;
         state.serialize_field("yaw", &value.rotation.yaw)?;
+
         state.end()
     }
 

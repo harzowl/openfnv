@@ -200,6 +200,7 @@ fn command_save(
     }
 
     tracing::info!(save = number, "game saved");
+
     Vec::new()
 }
 
@@ -242,6 +243,7 @@ fn command_load(
     }
 
     tracing::info!(path = ?path.file_name(), "game loaded");
+
     Vec::new()
 }
 

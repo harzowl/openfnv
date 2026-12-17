@@ -180,6 +180,7 @@ fn spawn_scene(
             budget,
             transparency_coverage,
         );
+
         spawning.pending.is_empty() && spawning.active.is_none()
     };
 

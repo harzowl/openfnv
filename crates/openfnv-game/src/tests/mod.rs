@@ -108,6 +108,7 @@ fn session_at_hour(hour: f32) -> Session {
     let (world, id) = world();
     let mut session = Session::new(world, id, 2).expect("session");
     session.set_game_hour(GameTime::from_hours(hour));
+
     session
 }
 

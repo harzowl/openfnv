@@ -335,6 +335,7 @@ fn ambient_diffuse_scale() -> f32 {
     let n_dot_v: f32 = 1.0;
     let terms = ROUGHNESS_TERMS * roughness + CONSTANT_TERMS;
     let a004 = (terms.x * terms.x).min((-9.28 * n_dot_v).exp2()) * terms.x + terms.y;
+
     (DFG_LUT_SCALE * a004 + terms.z).max(MIN_AMBIENT_SCALE)
 }
 

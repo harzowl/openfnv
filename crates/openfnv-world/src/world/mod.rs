@@ -436,6 +436,7 @@ impl World {
     pub fn remove_reference(&mut self, reference: ReferenceHandle) -> Option<Reference> {
         let (form, cell) = {
             let value = self.references.get(reference)?;
+
             (value.form(), value.cell())
         };
 
@@ -456,6 +457,7 @@ impl World {
     pub fn remove_cell(&mut self, cell: CellHandle) -> Option<Cell> {
         let (worldspace, references) = {
             let value = self.cells.get(cell)?;
+
             (value.worldspace(), value.references().to_vec())
         };
 

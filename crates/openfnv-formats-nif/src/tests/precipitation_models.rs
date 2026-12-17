@@ -177,6 +177,7 @@ fn add_gravity(
     push_f32(&mut body, 0.0);
     push_f32(&mut body, 1.0);
     body.push(0);
+
     model.add("NiPSysGravityModifier", body)
 }
 
@@ -195,6 +196,7 @@ fn add_grow_fade(
     push_f32(&mut body, fade_time);
     push_u16(&mut body, 0);
     push_f32(&mut body, base_scale);
+
     model.add("NiPSysGrowFadeModifier", body)
 }
 

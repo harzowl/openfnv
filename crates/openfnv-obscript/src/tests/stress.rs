@@ -98,6 +98,7 @@ fn unchanged_quests_skip_local_copies_and_snapshot_publications() {
         let base = u32::try_from(index).expect("quest index") * 0x10 + 0x1000;
         let script = if index % 2 == 0 {
             writers += 1;
+
             writer.clone()
         } else {
             idle.clone()

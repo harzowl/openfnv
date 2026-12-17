@@ -160,6 +160,7 @@ impl WorldScene {
     /// Appends a texture source and returns the index stored in [`SceneMesh::texture`].
     fn push_texture(&mut self, texture: Dds) -> usize {
         self.textures.push(texture);
+
         self.textures.len() - 1
     }
 }

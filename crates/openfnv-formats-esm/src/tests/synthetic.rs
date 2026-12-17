@@ -20,6 +20,7 @@ pub(crate) fn record(
     out.extend_from_slice(&form_version.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
     out.extend_from_slice(&data);
+
     out
 }
 
@@ -29,6 +30,7 @@ pub(crate) fn sub(signature: Signature, data: &[u8]) -> Vec<u8> {
     out.extend_from_slice(signature.as_bytes());
     out.extend_from_slice(&(data.len() as u16).to_le_bytes());
     out.extend_from_slice(data);
+
     out
 }
 
@@ -37,6 +39,7 @@ pub(crate) fn xxxx(signature: Signature, data: &[u8]) -> Vec<u8> {
     let mut out = sub(Signature::XXXX, &(data.len() as u32).to_le_bytes());
     out.extend_from_slice(&sub(signature, &[]));
     out.extend_from_slice(data);
+
     out
 }
 
@@ -52,6 +55,7 @@ pub(crate) fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     out.extend_from_slice(&0u16.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
     out.extend_from_slice(&children);
+
     out
 }
 
@@ -116,5 +120,6 @@ pub(crate) fn header(spec: HeaderSpec) -> Vec<u8> {
 fn cstring(value: &str) -> Vec<u8> {
     let mut bytes = value.as_bytes().to_vec();
     bytes.push(0);
+
     bytes
 }

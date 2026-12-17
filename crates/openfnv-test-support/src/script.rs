@@ -13,6 +13,7 @@ pub fn line(on: Option<u16>, code: u16, data: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&code.to_le_bytes());
     out.extend_from_slice(&(data.len() as u16).to_le_bytes());
     out.extend_from_slice(data);
+
     out
 }
 
@@ -23,6 +24,7 @@ pub fn condition(skip: i16, expression: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&skip.to_le_bytes());
     out.extend_from_slice(&(expression.len() as u16).to_le_bytes());
     out.extend_from_slice(expression);
+
     out
 }
 
@@ -31,6 +33,7 @@ pub fn condition(skip: i16, expression: &[u8]) -> Vec<u8> {
 pub fn z_number(value: f64) -> Vec<u8> {
     let mut out = vec![b'z'];
     out.extend_from_slice(&value.to_le_bytes());
+
     out
 }
 
@@ -39,5 +42,6 @@ pub fn z_number(value: f64) -> Vec<u8> {
 pub fn ref_arg(index: u16) -> Vec<u8> {
     let mut out = vec![b'r'];
     out.extend_from_slice(&index.to_le_bytes());
+
     out
 }

@@ -75,6 +75,7 @@ impl SceneService {
             "openfnv-scene",
             move |key: &WindowKey, cancel: &CancelToken| {
                 let world = world.read().unwrap_or_else(PoisonError::into_inner);
+
                 build_window(&world, &assets, &models, *key, &mut cache, cancel)
             },
         )?;

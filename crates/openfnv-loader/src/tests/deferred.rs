@@ -22,6 +22,7 @@ fn tag(signature: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     bytes.extend_from_slice(signature);
     bytes.extend_from_slice(&(payload.len() as u16).to_le_bytes());
     bytes.extend_from_slice(payload);
+
     bytes
 }
 
@@ -37,6 +38,7 @@ fn record(signature: &[u8; 4], form_id: u32, flags: u32, payload: Vec<u8>) -> Ve
     bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     bytes.extend_from_slice(&header);
     bytes.extend_from_slice(&payload);
+
     bytes
 }
 
@@ -49,6 +51,7 @@ fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     bytes.extend_from_slice(&kind.to_le_bytes());
     bytes.extend_from_slice(&[0u8; 8]);
     bytes.extend_from_slice(&children);
+
     bytes
 }
 
@@ -56,12 +59,14 @@ fn header() -> Vec<u8> {
     let mut hed = 1.0f32.to_le_bytes().to_vec();
     hed.extend_from_slice(&0u32.to_le_bytes());
     hed.extend_from_slice(&0x1000u32.to_le_bytes());
+
     record(b"TES4", 0, 0, tag(b"HEDR", &hed))
 }
 
 fn xclc(x: i32, y: i32) -> Vec<u8> {
     let mut data = x.to_le_bytes().to_vec();
     data.extend_from_slice(&y.to_le_bytes());
+
     tag(b"XCLC", &data)
 }
 
@@ -70,6 +75,7 @@ fn landscape_data() -> Vec<u8> {
     heights.extend_from_slice(&100.0f32.to_le_bytes());
     heights.extend_from_slice(&[0u8; 1089]);
     heights.extend_from_slice(&[0, 0, 0]);
+
     tag(b"VHGT", &heights)
 }
 
@@ -83,6 +89,7 @@ fn reference_data(base: u32, x: f32) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(&tag(b"NAME", &base.to_le_bytes()));
     data.extend_from_slice(&tag(b"DATA", &transform));
+
     data
 }
 
@@ -91,17 +98,20 @@ fn plugin_bytes(override_reference: bool) -> Vec<u8> {
     let stat = record(b"STAT", 0x801, 0, {
         let mut data = tag(b"EDID", b"Rock\0");
         data.extend_from_slice(&tag(b"MODL", b"rocks\\rock.nif\0"));
+
         data
     });
     let worldspace = record(b"WRLD", 0x800, 0, tag(b"EDID", b"Wasteland\0"));
     let first_cell = record(b"CELL", 0x900, 0, {
         let mut data = xclc(0, 0);
         data.extend_from_slice(&tag(b"EDID", b"First\0"));
+
         data
     });
     let second_cell = record(b"CELL", 0x902, 0, {
         let mut data = xclc(1, 0);
         data.extend_from_slice(&tag(b"EDID", b"Second\0"));
+
         data
     });
     let land = record(b"LAND", 0x901, 0, landscape_data());
@@ -118,6 +128,7 @@ fn plugin_bytes(override_reference: bool) -> Vec<u8> {
     }
 
     let children = group(1, 0x800, cell_groups.concat());
+
     [
         header(),
         stat,

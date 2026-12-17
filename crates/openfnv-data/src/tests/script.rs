@@ -13,6 +13,7 @@ fn script_header() -> Vec<u8> {
     data[12..16].copy_from_slice(&7u32.to_le_bytes());
     data[16] = 1;
     data[18] = 1;
+
     data
 }
 
@@ -21,6 +22,7 @@ fn local_variable(id: u32, value: f64, is_string: bool) -> Vec<u8> {
     data[0..4].copy_from_slice(&id.to_le_bytes());
     data[8..16].copy_from_slice(&value.to_le_bytes());
     data[16] = u8::from(is_string);
+
     data
 }
 

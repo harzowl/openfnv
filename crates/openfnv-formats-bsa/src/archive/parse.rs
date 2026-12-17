@@ -397,6 +397,7 @@ fn validate_folder_name_bytes(
 /// Resolves the per-file compression toggle against the archive default.
 fn is_compressed(header: &Header, size_word: u32) -> bool {
     let toggled = size_word & SIZE_COMPRESSION_TOGGLE != 0;
+
     toggled != header.compressed_default()
 }
 

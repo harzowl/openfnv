@@ -24,6 +24,7 @@ pub(super) fn default_impl(schema: &Schema) -> TokenStream {
     let fields = schema.fields.iter().map(|field| {
         let ident = &field.ident;
         let value = default_value(field);
+
         quote!(#ident: #value)
     });
     let body = quote!(Self { #(#fields),* });
@@ -114,6 +115,7 @@ fn section_arm(field: &Field, call: impl FnOnce(&Ident) -> TokenStream) -> Optio
     let ident = &field.ident;
     let key = field_key(field);
     let call = call(ident);
+
     Some(quote!(#key => #call,))
 }
 
@@ -369,5 +371,6 @@ fn text_set_body(ident: &Ident, ty: &syn::Type) -> TokenStream {
 /// Builds the string key literal for one field.
 fn field_key(field: &Field) -> LitStr {
     let ident = &field.ident;
+
     LitStr::new(&ident.to_string(), ident.span())
 }

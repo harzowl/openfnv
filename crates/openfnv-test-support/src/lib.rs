@@ -24,6 +24,7 @@ pub fn zlib_compress(data: &[u8]) -> Vec<u8> {
     let mut block = Vec::with_capacity(4 + stream.len());
     block.extend_from_slice(&(data.len() as u32).to_le_bytes());
     block.extend_from_slice(&stream);
+
     block
 }
 
@@ -76,6 +77,7 @@ pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {
     let dir = tempdir().expect("temp dir");
     let path = dir.path().join(name);
     fs::write(&path, bytes).expect("write temporary file");
+
     (dir, path)
 }
 

@@ -354,6 +354,7 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
 fn validate_kind(field: &SynField, kind: &FieldKind) -> syn::Result<()> {
     validate_required(field, kind)?;
     validate_roles(field, kind)?;
+
     validate_default(field, kind)
 }
 
