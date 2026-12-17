@@ -144,20 +144,38 @@ fn console_help_uses_retail_table_entries_and_filters() {
 
 #[test]
 fn console_handlers_match_command_table_entries() {
-    let names = crate::console::commands::registered_handler_names();
-    let mut unique = names.clone();
+    use openfnv_obscript::{CommandStatus, command_table};
+
+    let table = command_table();
+    let handlers = crate::console::commands::registered_handler_names();
+    let script_commands = openfnv_obscript::registered_script_commands();
+    let mut unique = handlers.clone();
 
     unique.sort_unstable();
     unique.dedup();
 
-    assert_eq!(unique.len(), names.len());
+    assert_eq!(unique.len(), handlers.len());
 
-    for name in names {
-        let entry = openfnv_obscript::command_table()
-            .find(name)
-            .expect("registered handler command");
+    for name in handlers.iter().chain(script_commands.iter()) {
+        let entry = table.find(name).expect("registered command");
 
-        assert_eq!(entry.name, name);
+        assert_eq!(entry.name, *name);
+        assert_eq!(entry.status, CommandStatus::Implemented);
+    }
+
+    for entry in table.commands() {
+        match entry.status {
+            CommandStatus::Implemented => {
+                assert!(
+                    handlers.contains(&entry.name.as_str())
+                        || script_commands.contains(&entry.name.as_str()),
+                    "implemented command {} has no registration",
+                    entry.name
+                );
+            }
+            CommandStatus::Blocked => assert!(entry.blocker.is_some()),
+            CommandStatus::Unused | CommandStatus::Parser => assert!(entry.blocker.is_none()),
+        }
     }
 }
 
