@@ -65,6 +65,20 @@ fn reads_addon_archives_when_available() {
 }
 
 #[test]
+fn reads_lod_settings_from_the_misc_archive_when_available() {
+    let Some(directory) = data_dir() else {
+        return;
+    };
+    let source = AssetSource::open(directory).expect("source");
+    let settings = source
+        .read_archive_path(r"LODSettings\WastelandNV.DLODSettings")
+        .expect("lod settings");
+
+    assert_eq!(settings.len(), 24);
+    assert_eq!(&settings[0..4], &4u32.to_le_bytes());
+}
+
+#[test]
 fn reports_a_missing_archive() {
     let error = match AssetSource::open("/nonexistent/openfnv-data") {
         Ok(_) => panic!("expected a missing archive"),
