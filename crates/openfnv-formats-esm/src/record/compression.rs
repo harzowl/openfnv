@@ -11,8 +11,13 @@ use crate::record::bytes::u32_le;
 /// Four bytes of uncompressed size precede the zlib stream.
 const SIZE_PREFIX: usize = 4;
 
-/// The largest record the reader will inflate.
-const MAX_DECOMPRESSED_SIZE: usize = 64 * 1024 * 1024;
+/// Largest declared uncompressed record size the reader will inflate.
+///
+/// A compressed record stores its output length in a four-byte prefix before
+/// the zlib stream. The reader rejects a declaration above 64 MiB with
+/// [`EsmError::DecompressedSizeMismatch`] before creating the decoder, so a
+/// tiny compressed record cannot cause an unbounded output allocation.
+pub(crate) const MAX_DECOMPRESSED_SIZE: usize = 64 * 1024 * 1024;
 
 /// Decodes a record's stored data, inflating it when the compressed flag is set.
 ///

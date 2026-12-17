@@ -2,6 +2,8 @@
 
 mod container;
 mod geometry;
+mod hardening;
+mod hardening_collision;
 mod materials;
 mod nodes;
 mod precipitation;
@@ -355,4 +357,9 @@ fn node_body(child: u32) -> Vec<u8> {
 /// Returns an identity 4x4 matrix for test assertions.
 pub(crate) const fn identity_matrix() -> openfnv_core::TransformMatrix {
     openfnv_core::TransformMatrix::IDENTITY
+}
+
+/// Asserts that a parser rejected truncated or overflowing input as EOF.
+fn assert_unexpected_eof<T>(result: crate::Result<T>) {
+    assert!(matches!(result, Err(NifError::UnexpectedEof { .. })));
 }

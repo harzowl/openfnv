@@ -4,6 +4,7 @@ pub(crate) mod properties;
 pub(crate) mod sky;
 pub(crate) mod texturing;
 
+use crate::cursor::LENGTH_PREFIX_BYTES;
 use crate::prelude::*;
 
 /// Fields decoded from a `BSShaderPPLightingProperty` block.
@@ -204,8 +205,10 @@ impl Nif {
         }
 
         let mut cursor = Cursor::new(self.block_body(block), 0);
-        let count = cursor.u32()?;
-        let mut paths = Vec::with_capacity(count as usize);
+        let count = cursor.u32()? as usize;
+        cursor.ensure_count(count, LENGTH_PREFIX_BYTES)?;
+
+        let mut paths = Vec::with_capacity(count);
 
         for _ in 0..count {
             let (raw, offset) = cursor.string_u32()?;

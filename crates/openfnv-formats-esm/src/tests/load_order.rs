@@ -6,6 +6,7 @@ use openfnv_test_support::write_files;
 
 use super::synthetic::header;
 use crate::plugin::Plugin;
+use crate::plugin::library::PluginLibrary;
 use crate::plugin::load_order::LoadOrder;
 use crate::plugin::set::PluginSet;
 
@@ -188,4 +189,31 @@ fn rejects_duplicate_and_oversized_load_orders() {
     let names = (0..256).map(|index| format!("{index}.esp")).collect();
 
     assert!(LoadOrder::new(names).is_err());
+}
+
+#[test]
+fn plugin_library_opens_bodies_only_when_requested() {
+    let base = hdr(1, 1, 16);
+    let addon = header(HeaderSpec {
+        next_object_id: 16,
+        ..with_masters(&["FalloutNV.esm"])
+    });
+    let borrowed = [
+        ("FalloutNV.esm", base.as_slice()),
+        ("Addon.esp", addon.as_slice()),
+    ];
+    let (_dir, paths) = openfnv_test_support::write_files(&borrowed);
+    let library = PluginLibrary::open(&paths).expect("library");
+
+    assert_eq!(library.len(), 2);
+    assert!(!library.is_empty());
+    assert_eq!(
+        library.names().collect::<Vec<_>>(),
+        ["FalloutNV.esm", "Addon.esp"]
+    );
+    assert_eq!(
+        library.open_index(1).expect("addon body").name(),
+        "Addon.esp"
+    );
+    assert!(library.open_index(2).is_err());
 }

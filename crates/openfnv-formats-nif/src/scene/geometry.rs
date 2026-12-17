@@ -8,6 +8,18 @@ const HAS_UV: u16 = 0x0001;
 /// Bit 12: tangents and bitangents follow the normals.
 const HAS_TANGENTS: u16 = 0x1000;
 
+/// Bytes in one `f32` vector triple: position, normal, tangent or bitangent.
+const VECTOR_BYTES: usize = 12;
+
+/// Bytes in one `f32` texture-coordinate pair.
+const TEXTURE_COORDINATE_BYTES: usize = 8;
+
+/// Bytes in one `f32` RGBA vertex colour.
+const COLOR_BYTES: usize = 16;
+
+/// Bytes in one 16-bit point index or strip-length word.
+const POINT_INDEX_BYTES: usize = 2;
+
 /// A parsed geometry-data block with strips expanded to triangles.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeometryData {
@@ -138,6 +150,8 @@ fn read_named<T>(
     count: usize,
     build: impl Fn(f32, f32, f32) -> T,
 ) -> Result<Vec<T>> {
+    cursor.ensure_count(count, VECTOR_BYTES)?;
+
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
@@ -150,6 +164,8 @@ fn read_named<T>(
 
 /// Reads a UV array.
 fn read_uvs(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<TextureCoordinate>> {
+    cursor.ensure_count(count, TEXTURE_COORDINATE_BYTES)?;
+
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
@@ -161,6 +177,8 @@ fn read_uvs(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<TextureCoordina
 
 /// Reads an RGBA colour array.
 fn read_colors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Rgba>> {
+    cursor.ensure_count(count, COLOR_BYTES)?;
+
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
@@ -179,12 +197,14 @@ fn read_colors(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Rgba>> {
 /// triple is dropped.
 fn read_triangles(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>> {
     let _count = cursor.u16()?;
-    let point_count = cursor.u32()?;
+    let point_count = cursor.u32()? as usize;
     let has_triangles = cursor.u8()? != 0;
     let mut indices = Vec::new();
 
     if has_triangles {
-        let mut points = Vec::with_capacity(point_count as usize);
+        cursor.ensure_count(point_count, POINT_INDEX_BYTES)?;
+
+        let mut points = Vec::with_capacity(point_count);
 
         for _ in 0..point_count {
             points.push(cursor.u16()?);
@@ -209,8 +229,10 @@ fn read_triangles(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u3
 /// Reads a strip payload and expands each strip to triangles.
 fn read_strips(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>> {
     let _count = cursor.u16()?;
-    let strip_count = cursor.u16()?;
-    let mut lengths = Vec::with_capacity(usize::from(strip_count));
+    let strip_count = usize::from(cursor.u16()?);
+    cursor.ensure_count(strip_count, POINT_INDEX_BYTES)?;
+
+    let mut lengths = Vec::with_capacity(strip_count);
 
     for _ in 0..strip_count {
         lengths.push(cursor.u16()?);
@@ -224,7 +246,10 @@ fn read_strips(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>>
             continue;
         }
 
-        let mut points = Vec::with_capacity(usize::from(length));
+        let length = usize::from(length);
+        cursor.ensure_count(length, POINT_INDEX_BYTES)?;
+
+        let mut points = Vec::with_capacity(length);
 
         for _ in 0..length {
             points.push(cursor.u16()?);

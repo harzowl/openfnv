@@ -55,3 +55,11 @@ fn file_names_reject_a_truncated_table() {
 
     assert!(error.to_string().contains("truncated"));
 }
+
+#[test]
+fn file_names_reject_a_count_larger_than_the_table() {
+    let error =
+        split_file_names(Path::new(ARCHIVE), b"a\0", u32::MAX).expect_err("oversized count");
+
+    assert!(error.to_string().contains("truncated"));
+}

@@ -23,11 +23,30 @@ const OFFSET_SECONDARY_ARCHIVE: u32 = 0x8000_0000;
 /// Data offsets use the low 31 bits.
 const OFFSET_MASK: u32 = !OFFSET_SECONDARY_ARCHIVE;
 
-/// Upper bound on folder records in one archive.
+/// Upper bound on folder records accepted from one archive header.
+///
+/// The header stores a 32-bit count; the limit bounds the folder table and its
+/// per-folder name vector before any record is read. Archives declaring more
+/// are rejected as invalid.
 const MAX_FOLDERS: u32 = 1_000_000;
 
-/// Upper bound on file records in one archive.
+/// Upper bound on file records accepted from one archive header.
+///
+/// The header stores a 32-bit count; the limit bounds the file-record table,
+/// file-name split table and embedded-name walk before allocation.
 const MAX_FILES: u32 = 10_000_000;
+
+/// Bytes in one fixed folder record: hash, file count and ignored name offset.
+const FOLDER_RECORD_BYTES: u64 = 16;
+
+/// Bytes in one fixed file record: hash, size word and data offset.
+const FILE_RECORD_BYTES: u64 = 16;
+
+/// Bytes in the one-byte length prefix before each stored folder name.
+const FOLDER_NAME_LENGTH_BYTES: u64 = 1;
+
+/// Bytes in the one-byte length prefix before an embedded file path.
+const EMBEDDED_NAME_LENGTH_BYTES: u32 = 1;
 
 /// Folder record read from the BSA folder-record table.
 ///
@@ -138,9 +157,23 @@ fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), Bs
         return Err(invalid(path, "too many file records"));
     }
 
+    let folder_names = if header.folder_names() {
+        u64::from(header.folder_count)
+            .saturating_mul(FOLDER_NAME_LENGTH_BYTES)
+            .saturating_add(u64::from(header.folder_name_bytes))
+    } else {
+        0
+    };
+    let file_names = if header.file_names() {
+        u64::from(header.file_name_bytes)
+    } else {
+        0
+    };
     let minimum = u64::from(header.folder_count)
-        .saturating_mul(16)
-        .saturating_add(u64::from(header.file_count).saturating_mul(16))
+        .saturating_mul(FOLDER_RECORD_BYTES)
+        .saturating_add(folder_names)
+        .saturating_add(u64::from(header.file_count).saturating_mul(FILE_RECORD_BYTES))
+        .saturating_add(file_names)
         .saturating_add(u64::from(crate::archive::header::HEADER_SIZE));
 
     if minimum > file_len {
@@ -262,7 +295,13 @@ fn split_file_names<'a>(
     bytes: &'a [u8],
     count: u32,
 ) -> Result<Vec<&'a [u8]>, BsaError> {
-    let mut names = Vec::with_capacity(count as usize);
+    let count = count as usize;
+
+    if count > bytes.len() {
+        return Err(invalid(path, "file name table is truncated"));
+    }
+
+    let mut names = Vec::with_capacity(count);
     let mut start = 0usize;
 
     for _ in 0..count {
@@ -312,7 +351,7 @@ fn apply_embedded_names(
             })?;
 
         let name_len = u32::from(read_u8(reader, path)?);
-        let prefix_len = name_len.saturating_add(1);
+        let prefix_len = name_len.saturating_add(EMBEDDED_NAME_LENGTH_BYTES);
 
         if file.payload_size < prefix_len {
             return Err(invalid(

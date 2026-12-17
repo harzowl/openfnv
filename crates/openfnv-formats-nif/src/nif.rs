@@ -1,8 +1,9 @@
 //! The NIF container: header, block index, strings and roots.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use crate::cursor::Cursor;
+use crate::cursor::{Cursor, LENGTH_PREFIX_BYTES};
 use crate::error::{NifError, Result};
 
 /// The only supported numeric version, 20.2.0.7.
@@ -28,6 +29,18 @@ const SKIP_FLAG: u16 = 0x8000;
 /// `Nif::block_type` applies this mask before indexing the type table so the
 /// high `SKIP_FLAG` bit never changes the lookup.
 const TYPE_MASK: u16 = 0x7fff;
+
+/// Bytes in one `u16` block-type index in the per-block index table.
+const BLOCK_TYPE_INDEX_BYTES: usize = 2;
+
+/// Bytes in one `u32` body-size word in the per-block size table.
+const BLOCK_SIZE_BYTES: usize = 4;
+
+/// Bytes in one `u32` group-size word before the block bodies.
+const GROUP_SIZE_BYTES: usize = 4;
+
+/// Bytes in one `u32` footer root block index.
+const ROOT_INDEX_BYTES: usize = 4;
 
 /// One indexed NIF block with its type and body range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,8 +109,8 @@ pub struct Nif {
     /// Footer root block indices; block zero need not be a root.
     roots: Vec<usize>,
 
-    /// Whole file, retained so bodies can borrow slices.
-    bytes: Vec<u8>,
+    /// Whole file, retained so bodies can borrow slices and shared readers do not copy it.
+    bytes: Arc<[u8]>,
 }
 
 impl Nif {
@@ -110,6 +123,15 @@ impl Nif {
     /// Validates the header, skips the script blocks and indexes bodies by the
     /// size table.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self> {
+        Self::from_shared_bytes(bytes)
+    }
+
+    /// Validates a shared byte buffer without copying it into the NIF owner.
+    ///
+    /// The cache hands out shared asset buffers, so scene and collision readers
+    /// can retain the same bytes while indexing bodies by range.
+    pub fn from_shared_bytes(bytes: impl Into<Arc<[u8]>>) -> Result<Self> {
+        let bytes = bytes.into();
         let line_end = bytes
             .iter()
             .position(|byte| *byte == b'\n')
@@ -123,7 +145,7 @@ impl Nif {
             return Err(NifError::MissingFormatLine);
         }
 
-        let mut cursor = Cursor::new(&bytes, line_end + 1);
+        let mut cursor = Cursor::new(&bytes[..], line_end + 1);
         let version = cursor.u32()?;
         let endian = cursor.u8()?;
         let user_version = cursor.u32()?;
@@ -135,41 +157,52 @@ impl Nif {
         skip_script(&mut cursor)?;
         skip_script(&mut cursor)?;
 
-        let type_count = cursor.u16()?;
-        let mut block_types = Vec::with_capacity(usize::from(type_count));
+        let type_count = usize::from(cursor.u16()?);
+        cursor.ensure_count(type_count, LENGTH_PREFIX_BYTES)?;
+
+        let mut block_types = Vec::with_capacity(type_count);
 
         for _ in 0..type_count {
             let (raw, offset) = cursor.string_u32()?;
             block_types.push(decode_text(raw, offset)?);
         }
 
-        let mut type_indices = Vec::with_capacity(block_count as usize);
-        let mut sizes = Vec::with_capacity(block_count as usize);
+        let block_count = block_count as usize;
+        cursor.ensure_count(block_count, BLOCK_TYPE_INDEX_BYTES)?;
+
+        let mut type_indices = Vec::with_capacity(block_count);
 
         for _ in 0..block_count {
             type_indices.push(cursor.u16()?);
         }
 
+        cursor.ensure_count(block_count, BLOCK_SIZE_BYTES)?;
+
+        let mut sizes = Vec::with_capacity(block_count);
+
         for _ in 0..block_count {
             sizes.push(cursor.u32()?);
         }
 
-        let string_count = cursor.u32()?;
+        let string_count = cursor.u32()? as usize;
         let _max_string_length = cursor.u32()?;
-        let mut strings = Vec::with_capacity(string_count as usize);
+        cursor.ensure_count(string_count, LENGTH_PREFIX_BYTES)?;
+
+        let mut strings = Vec::with_capacity(string_count);
 
         for _ in 0..string_count {
             let (raw, offset) = cursor.string_u32()?;
             strings.push(decode_text(raw, offset)?);
         }
 
-        let group_count = cursor.u32()?;
+        let group_count = cursor.u32()? as usize;
+        cursor.ensure_count(group_count, GROUP_SIZE_BYTES)?;
 
         for _ in 0..group_count {
             let _group_size = cursor.u32()?;
         }
 
-        let mut blocks = Vec::with_capacity(block_count as usize);
+        let mut blocks = Vec::with_capacity(block_count);
 
         for (index, size) in type_indices.into_iter().zip(sizes) {
             let type_index = index & TYPE_MASK;
@@ -192,8 +225,10 @@ impl Nif {
             });
         }
 
-        let root_count = cursor.u32()?;
-        let mut roots = Vec::with_capacity(root_count as usize);
+        let root_count = cursor.u32()? as usize;
+        cursor.ensure_count(root_count, ROOT_INDEX_BYTES)?;
+
+        let mut roots = Vec::with_capacity(root_count);
 
         for _ in 0..root_count {
             let root = cursor.u32()?;

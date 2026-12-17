@@ -1,5 +1,7 @@
 //! Synthetic and retail DDS tests.
 
+mod hardening;
+
 use openfnv_formats_bsa::Archive;
 
 use crate::{Dds, DdsError, PixelFormat};

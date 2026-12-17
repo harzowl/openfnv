@@ -74,6 +74,19 @@ pub enum BsaError {
         /// Actual decompressed size.
         actual: u64,
     },
+
+    /// A compressed entry declares an output larger than the reader allows.
+    #[error("compressed entry in {path} declares {expected} bytes, limit {limit}")]
+    DecompressedTooLarge {
+        /// Archive file that failed; used in the diagnostic.
+        path: PathBuf,
+
+        /// Uncompressed size word stored before the zlib stream.
+        expected: u64,
+
+        /// Maximum decompressed size the reader accepts.
+        limit: u64,
+    },
 }
 
 /// Wraps a format reason with the archive path.

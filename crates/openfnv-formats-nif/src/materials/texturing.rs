@@ -38,6 +38,9 @@ impl TextureSlot {
 /// Number of decal slots.
 const DECAL_COUNT: u32 = 4;
 
+/// Presence byte at the start of one legacy shader-map slot.
+const SHADER_MAP_PRESENCE_BYTES: usize = 1;
+
 /// Fields decoded from a `BSShaderNoLightingProperty` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NoLightingProperty {
@@ -282,7 +285,8 @@ impl Nif {
 
     /// Skips the shader-map list.
     fn read_shader_maps(&self, cursor: &mut Cursor<'_>) -> Result<()> {
-        let count = cursor.u32()?;
+        let count = cursor.u32()? as usize;
+        cursor.ensure_count(count, SHADER_MAP_PRESENCE_BYTES)?;
 
         for _ in 0..count {
             if cursor.u8()? != 0 {

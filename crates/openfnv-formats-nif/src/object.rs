@@ -1,6 +1,7 @@
 //! Shared `NiObjectNET` and `NiAVObject` fields.
 
 use crate::prelude::*;
+use crate::refs::REFERENCE_BYTES;
 
 /// Fields shared by nodes and shapes, in file order.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,8 +66,10 @@ pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> 
                 .clone(),
         )
     };
-    let extra_count = cursor.u32()?;
-    let mut extra_data = Vec::with_capacity(extra_count as usize);
+    let extra_count = cursor.u32()? as usize;
+    cursor.ensure_count(extra_count, REFERENCE_BYTES)?;
+
+    let mut extra_data = Vec::with_capacity(extra_count);
 
     for _ in 0..extra_count {
         extra_data.push(required_ref(cursor, nif)?);
@@ -83,8 +86,10 @@ pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> 
     let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
 
     let scale = cursor.f32()?;
-    let property_count = cursor.u32()?;
-    let mut properties = Vec::with_capacity(property_count as usize);
+    let property_count = cursor.u32()? as usize;
+    cursor.ensure_count(property_count, REFERENCE_BYTES)?;
+
+    let mut properties = Vec::with_capacity(property_count);
 
     for _ in 0..property_count {
         properties.push(required_ref(cursor, nif)?);

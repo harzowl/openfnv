@@ -128,6 +128,13 @@ A shape without a geometry reference, an invalid block reference or nesting deep
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
 
+## Limits
+
+- Container type, block, string, group and root counts are checked against the remaining bytes before their vectors are allocated. The type count is also bounded by its 16-bit field.
+- Typed block counts for node children, shape materials, texture paths, geometry vertices and points, strips and precipitation references are checked against remaining block bytes before allocation.
+- Collision shape wrappers stop at 8 levels, scene and precipitation traversal stop at 64 node levels, and emitter controller chains follow at most 64 links.
+- `bhkPackedNiTriStripsData` validates triangle, compressed or uncompressed vertex and sub-shape counts against the remaining block bytes before allocation. `bhkConvexVerticesShape` validates its vertex and normal counts the same way.
+
 ## Reader
 
 ```rust
@@ -149,5 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Tests
 
 Synthetic files cover the header fields, type and string tables, block index, skip flag, footer roots, scene nodes, shapes, triangle and strip geometry, shader, texture set, material and state blocks, scene building and transforms, precipitation controllers, box, sphere, cylinder and mesh emitters, gravity, grow/fade, templates, billboard modes, world-space resets and every rejection.
+
+Hardening tests cover truncated table and geometry boundaries, absurd block, type, string, group and root counts, oversized node, shape, texture, geometry, packed trimesh and convex hull counts, `bhkPackedNiTriStripsData` triangle and vertex round-trips for both vertex encodings, `bhkConvexVerticesShape` round-trips and seeded byte mutations.
 
 The env-gated real tests parse a known mesh from a locally owned `Fallout - Meshes.bsa` and the add-on rain models from a locally owned `HonestHearts - Main.bsa`, check their structures and geometry, and skip when the archives are absent. No game data is committed.

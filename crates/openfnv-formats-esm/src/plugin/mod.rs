@@ -1,6 +1,7 @@
 //! The open plugin: indexed records and groups, and record data access.
 
 pub(crate) mod discovery;
+pub(crate) mod library;
 pub(crate) mod load_order;
 pub(crate) mod set;
 
@@ -19,7 +20,11 @@ use crate::record::signature::{RecordFlags, Signature};
 use crate::record::subrecord::{Subrecord, Subrecords};
 use openfnv_core::{FormId, ResolvedFormId};
 
-/// Maximum group nesting; deeper input is rejected rather than indexed.
+/// Maximum group nesting accepted in one plugin tree.
+///
+/// The reader rejects a group tree deeper than 32 levels with
+/// `EsmError::NestingTooDeep` before indexing its children, bounding recursion
+/// on a small malformed plugin that nests empty groups repeatedly.
 const MAX_GROUP_DEPTH: usize = 32;
 
 /// One indexed record header.
@@ -118,6 +123,13 @@ impl Plugin {
             path: path.to_path_buf(),
             source,
         })?;
+        let file_len = file
+            .metadata()
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?
+            .len();
         let mut prefix = [0u8; HEADER_SIZE];
         file.read_exact(&mut prefix)
             .map_err(|source| EsmError::Io {
@@ -137,6 +149,19 @@ impl Plugin {
                 offset: 0,
                 size: data_size,
             })?;
+
+        let total_len = u64::try_from(total).map_err(|_| EsmError::RecordOverrun {
+            offset: 0,
+            size: data_size,
+        })?;
+
+        if total_len > file_len {
+            return Err(EsmError::RecordOverrun {
+                offset: 0,
+                size: data_size,
+            });
+        }
+
         let mut header_bytes = vec![0u8; total];
         header_bytes[..HEADER_SIZE].copy_from_slice(&prefix);
         file.read_exact(&mut header_bytes[HEADER_SIZE..])

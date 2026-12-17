@@ -55,8 +55,10 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Scope
 
-`load_set` walks the plugins in load order and applies overrides. The app discovers and mounts the installed plugin set at startup, and opens add-on archives through `AssetSource::open_with_plugins` in that same load order.
+`load_set` walks plugins that are already open in load order and applies overrides. Startup instead uses `PluginLibrary`: it reads only each `TES4` header to validate masters and load order, then `Loader::load_library` opens one plugin body at a time in load order and drops it before opening the next. This keeps discovery eager and deterministic while bounding startup memory by the largest plugin body. The app opens add-on archives through `AssetSource::open_with_plugins` in that same load order.
+
+Plugin parsers also reject counts and allocations that exceed remaining input bytes or documented limits. ESM group depth is capped at 32 and compressed record output at 64 MiB; the NIF, DDS and BSA limits and malformed-item tests are documented in their format pages under `docs/formats/`.
 
 ## Tests
 
-Discovery tests cover marker filtering, empty-file skipping, master ordering and the missing base plugin. Group lookup has unit tests, and the world stores and retrieves a cell landscape. The env-gated retail tests check the installed official plugin order, load `FalloutNV.esm` and check that statics, cells and references exist, that a static has a model, that Goodsprings has its landscape with the expected corner height and four base layers, that the corrupt landscape is counted, and that a sampled reference has a live base and cell. An add-on test loads `HonestHearts.esm` with the base plugin and checks that its rain script, quest and activator references are decoded and linked.
+Discovery tests cover marker filtering, empty-file skipping, master ordering and the missing base plugin. Load-order tests cover `PluginLibrary` opening bodies on demand. Group lookup has unit tests, and the world stores and retrieves a cell landscape. The env-gated retail tests check the installed official plugin order, load `FalloutNV.esm` and check that statics, cells and references exist, that a static has a model, that Goodsprings has its landscape with the expected corner height and four base layers, that the corrupt landscape is counted, and that a sampled reference has a live base and cell. An add-on test loads `HonestHearts.esm` with the base plugin and checks that its rain script, quest and activator references are decoded and linked.

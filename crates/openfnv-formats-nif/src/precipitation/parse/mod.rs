@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use crate::Material;
 use crate::precipitation::{PrecipitationModel, PrecipitationTransform};
 use crate::prelude::*;
+use crate::refs::REFERENCE_BYTES;
 
 /// A particle-system block selected from a model root.
 pub(super) struct SystemCandidate {
@@ -190,8 +191,10 @@ pub(super) fn string_at(nif: &Nif, index: u32) -> Result<Option<String>> {
 
 /// Reads a count-prefixed list of nullable block references.
 pub(super) fn read_optional_refs(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<Vec<u32>> {
-    let count = cursor.u32()?;
-    let mut refs = Vec::with_capacity(count as usize);
+    let count = cursor.u32()? as usize;
+    cursor.ensure_count(count, REFERENCE_BYTES)?;
+
+    let mut refs = Vec::with_capacity(count);
 
     for _ in 0..count {
         if let Some(index) = optional_ref(cursor, nif)? {

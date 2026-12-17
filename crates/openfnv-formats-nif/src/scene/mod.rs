@@ -5,6 +5,7 @@ pub(crate) mod geometry;
 pub(crate) mod shape;
 
 use crate::prelude::*;
+use crate::refs::REFERENCE_BYTES;
 
 /// A skeleton root's `BSBound` box in game units.
 ///
@@ -77,15 +78,19 @@ impl Nif {
         }
 
         let (object, mut cursor) = self.read_object_prefix(block)?;
-        let child_count = cursor.u32()?;
-        let mut children = Vec::with_capacity(child_count as usize);
+        let child_count = cursor.u32()? as usize;
+        cursor.ensure_count(child_count, REFERENCE_BYTES)?;
+
+        let mut children = Vec::with_capacity(child_count);
 
         for _ in 0..child_count {
             children.push(required_ref(&mut cursor, self)?);
         }
 
-        let effect_count = cursor.u32()?;
-        let mut effects = Vec::with_capacity(effect_count as usize);
+        let effect_count = cursor.u32()? as usize;
+        cursor.ensure_count(effect_count, REFERENCE_BYTES)?;
+
+        let mut effects = Vec::with_capacity(effect_count);
 
         for _ in 0..effect_count {
             effects.push(required_ref(&mut cursor, self)?);

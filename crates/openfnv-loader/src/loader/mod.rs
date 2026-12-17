@@ -9,7 +9,7 @@ use openfnv_data::{
     Landscape, RecordKind, Reference, Region, Static, StaticCollection, TextureSet, Weather,
     Worldspace,
 };
-use openfnv_formats_esm::{LoadOrder, Plugin, PluginSet, RecordInfo};
+use openfnv_formats_esm::{LoadOrder, Plugin, PluginLibrary, PluginSet, RecordInfo};
 use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::error::{LoadError, Result};
@@ -60,17 +60,63 @@ impl Loader {
     ///
     /// Override replacement across plugins is not part of this slice.
     pub fn load_set(set: &PluginSet, world: &mut World) -> Result<LoadStats> {
+        let order = set.load_order();
+        let plugins = set.plugins();
+
+        Self::load_batch(world, plugins.len(), |index, world, stats| {
+            Self::load_one(&plugins[index], order, world, stats)
+        })
+    }
+
+    /// Loads every plugin library body one at a time in load order.
+    ///
+    /// Headers were already validated by [`PluginLibrary::open`], so each
+    /// plugin body is opened only for its own pass and dropped before the next
+    /// opens, keeping startup memory bounded by the largest plugin.
+    pub fn load_library(library: &PluginLibrary, world: &mut World) -> Result<LoadStats> {
+        let order = library.load_order();
+
+        Self::load_batch(world, library.len(), |index, world, stats| {
+            let plugin = library.open_index(index)?;
+            Self::load_one(&plugin, order, world, stats)
+        })
+    }
+
+    /// Runs one plugin-loading batch with a shared span and summary log.
+    fn load_batch<F>(world: &mut World, count: usize, mut load: F) -> Result<LoadStats>
+    where
+        F: FnMut(usize, &mut World, &mut LoadStats) -> Result<()>,
+    {
         let _span = tracing::info_span!("load_plugins").entered();
         let mut stats = LoadStats::default();
 
-        for plugin in set.plugins() {
-            let loaded = Self::load(plugin, set.load_order(), world)?;
-            stats.references += loaded.references;
-            stats.skipped_references += loaded.skipped_references;
-            stats.landscapes += loaded.landscapes;
-            stats.skipped_landscapes += loaded.skipped_landscapes;
+        for index in 0..count {
+            load(index, world, &mut stats)?;
         }
 
+        Self::log_stats(&stats);
+
+        Ok(stats)
+    }
+
+    /// Loads one plugin and adds its counts to the accumulated batch stats.
+    fn load_one(
+        plugin: &Plugin,
+        load_order: &LoadOrder,
+        world: &mut World,
+        stats: &mut LoadStats,
+    ) -> Result<()> {
+        let loaded = Self::load(plugin, load_order, world)?;
+        stats.references += loaded.references;
+        stats.skipped_references += loaded.skipped_references;
+        stats.landscapes += loaded.landscapes;
+        stats.skipped_landscapes += loaded.skipped_landscapes;
+
+        Ok(())
+    }
+
+    /// Emits one batch summary after all plugins in a set finish loading.
+    fn log_stats(stats: &LoadStats) {
         tracing::info!(
             references = stats.references,
             skipped_references = stats.skipped_references,
@@ -78,8 +124,6 @@ impl Loader {
             skipped_landscapes = stats.skipped_landscapes,
             "plugins loaded"
         );
-
-        Ok(stats)
     }
 
     /// Adds the form header for one record, reusing an existing header.

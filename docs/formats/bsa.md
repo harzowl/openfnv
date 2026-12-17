@@ -39,7 +39,14 @@ A file record is a 64-bit file hash, a 32-bit size word and a 32-bit data offset
 
 ## Compression
 
-The record's compression bit is a toggle against the archive default (`0x4`). A compressed payload is a four-byte uncompressed size followed by a zlib stream. The reader caps the decoder at the declared size and rejects a length mismatch.
+The record's compression bit is a toggle against the archive default (`0x4`). A compressed payload is a four-byte uncompressed size followed by a zlib stream. The reader caps the decoder at the declared size and rejects a length mismatch. A declared size above 64 MiB is rejected before the decoder starts.
+
+## Limits
+
+- An archive header may declare at most 1,000,000 folder records and 10,000,000 file records.
+- Header counts, folder-name bytes and file-name bytes are checked against the archive length before their tables are allocated. The file-name table is capped at 64 MiB.
+- A compressed payload may inflate to at most 64 MiB; a larger declaration fails with `DecompressedTooLarge` before allocation.
+- A file record's payload offset and size must fit inside the archive before the payload buffer is allocated. An embedded-name prefix must fit inside its record.
 
 ## Embedded names
 
@@ -82,4 +89,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Tests
 
 - Synthetic archives cover uncompressed files, compressed files, embedded names, omitted folder names, omitted file names, bad signatures, unsupported versions, Xbox archives and truncated data.
+- Hardening tests cover absurd header counts and name tables, truncation at header and record boundaries, oversized payload ranges, embedded names larger than their records, the decompression limit, layout round-trips and seeded byte mutations.
 - The real-archive test runs only when `OPENFNV_GAME_DATA_DIR` points at a legally owned installation. No game data is committed.

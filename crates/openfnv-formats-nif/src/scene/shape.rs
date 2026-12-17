@@ -2,6 +2,12 @@
 
 use crate::prelude::*;
 
+/// Bytes in one inline shape material entry: a name string index and an extra
+/// data word.
+///
+/// The particle-system tail stores the same pair for each inline material.
+pub(crate) const MATERIAL_ENTRY_BYTES: usize = 8;
+
 /// A `NiTriShape`, `NiTriStrips` or `BSSegmentedTriShape` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
@@ -35,8 +41,10 @@ impl Nif {
         let (object, mut cursor) = self.read_object_prefix(block)?;
         let data = optional_ref(&mut cursor, self)?;
         let skin = optional_ref(&mut cursor, self)?;
-        let material_count = cursor.u32()?;
-        let mut materials = Vec::with_capacity(material_count as usize);
+        let material_count = cursor.u32()? as usize;
+        cursor.ensure_count(material_count, MATERIAL_ENTRY_BYTES)?;
+
+        let mut materials = Vec::with_capacity(material_count);
 
         for _ in 0..material_count {
             let name_index = cursor.u32()?;
