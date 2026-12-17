@@ -35,6 +35,8 @@ fn check() -> std::process::ExitCode {
         failures.push(error);
     }
 
+    failures.extend(boundaries::allowlist_failures());
+
     if failures.is_empty() {
         println!("xtask check: ok");
 

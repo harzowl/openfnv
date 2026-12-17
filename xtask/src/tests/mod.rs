@@ -102,3 +102,17 @@ fn boundary_rules_reject_public_service_constructors_without_builders() {
     assert_eq!(messages.len(), 1, "{messages:?}");
     assert!(messages[0].contains("JobQueue::new"), "{}", messages[0]);
 }
+
+#[test]
+fn boundary_rules_require_substantive_allowlist_reasons() {
+    assert!(
+        boundaries::allowlist_failures().is_empty(),
+        "{:?}",
+        boundaries::allowlist_failures()
+    );
+    assert!(boundaries::reason_is_substantive(
+        "Fallout ESM LAND format: 33x33 height-field grid shared by parsers, terrain meshes and collision."
+    ));
+    assert!(!boundaries::reason_is_substantive("needed"));
+    assert!(!boundaries::reason_is_substantive(""));
+}
