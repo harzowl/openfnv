@@ -126,6 +126,23 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 - Update `parity/baseline.toml` with `python3 tools/parity/ledger.py baseline`, then run the checker.
 - Never commit the unit map, a reference source path or a symbol name.
 
+## AI-authorship checks
+
+Before finishing a change, review the complete diff for typical model-authored mistakes. Mechanical checks catch some of them; you still own the rest.
+
+- Duplicate helpers, branches, imports, constants or parallel data models. Reuse the owning type or shared helper; duplicated token windows are rejected by `xtask check`.
+- Dead code, unused parameters, imports or fields, commented-out code, stray debug prints, placeholder comments, TODOs without an issue and leftover test scaffolding.
+- Redundant wrappers that only rename an existing call, over-general abstractions with one caller, and new local copies of an existing subsystem.
+- Unnecessary clones, allocations, temporary collections, string formatting or repeated lookups in hot per-frame and per-record paths.
+- Duplicated validation, impossible-state guards and checks that restate invariants the type system or derive already enforces.
+- Swallowed errors (`let _ =`, ignored `Result`, broad catches), production `expect`/`panic!` where a typed error belongs, and fallback values presented as verified facts.
+- Hallucinated APIs, commands, settings, fields or format details. Verify names and behaviour against the code and reference instead of inventing plausible ones.
+- Tests that mirror the implementation, assert tautologies, cover only the happy path or leave temporary files behind. Add the failure case the change claims to handle.
+- Unrelated edits, drive-by renames, formatting churn or generated files outside the change's purpose.
+- Comments or documentation that restate the code, claim unverified behaviour or contain a placeholder instead of the real fact.
+
+Fix anything the review finds, or state the concrete reason beside the code when a pattern is intentional.
+
 ## Tests
 
 - Every covered function names a test in its ledger row; test tiers live in [STYLE.md](../../STYLE.md#tests).
