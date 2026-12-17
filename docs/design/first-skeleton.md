@@ -26,7 +26,7 @@ The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `
 | DDS        | Texture upload                                   |
 | Renderer   | Terrain and statics at a fixed camera            |
 | Physics    | Player capsule walks, steps and collides         |
-| Save       | OpenFNV `.ofs` format, place, pose and clock     |
+| Save       | OpenFNV `.ofsave` format, place, pose and clock  |
 | Oracle     | `coc Goodsprings` capture and fixed-camera image |
 
 ## Spawn
@@ -42,7 +42,7 @@ Use the engine's centre-on-cell search over the cell's references: first usable 
 5. Supported static references render; missing or unsupported assets are logged, not fatal.
 6. The player walks, looks, jumps and collides with terrain and buildings without falling through.
 7. The pause menu, console and schema-linked settings screens replace the debug overlays.
-8. The OpenFNV `.ofs` save format stores the place, feet pose and clock, and load restores them.
+8. The OpenFNV `.ofsave` save format stores the place, feet pose and clock, and load restores them.
 9. A fixed-camera screenshot is captured for the diagnostic comparison.
 10. No game assets or local paths are committed.
 
@@ -56,5 +56,5 @@ Actors, AI, combat, items, general interaction, scripts, audio, weather, sky, ti
 2. `openfnv-render` Bevy renderer and static meshes.
 3. Terrain and static extraction for the target cell.
 4. Player character on Rapier move-and-slide.
-5. OpenFNV `.ofs` save/load, pause menu, console and HUD reticle.
+5. OpenFNV `.ofsave` save/load, pause menu, console and HUD reticle.
 6. Retail capture and fixed-camera diagnostic.

@@ -29,7 +29,7 @@ The pause menu has Continue, Save, Load, Settings, Help and Quit pages. Save lis
 
 Linked controls store the schema section and field keys and read or write the loaded `RenderSettings` resource through generated accessors. Toggle rows place the label on the left and a rounded switch on the right, and the accented knob moves right when on and left when off. When a conflicting setting is enabled, the disabled toggle row lowers the opacity of its label, track and knob and ignores clicks. The debug settings remain config-only: they are applied to the session through `session_settings::apply` but are not a menu page. See the generated [configuration reference](../configuration.md).
 
-The Save page writes an OpenFNV `.ofs` save into the normal data-directory save folder with a scrubbed file name; an existing row overwrites its file. Load restores the saved place, feet pose, clock globals and play time and closes the menu. Failures stay on the menu status line and are logged without stopping execution. The same format and save directory back the console's `save` and `load` commands. OpenFNV does not read or write retail `.fos` saves.
+The Save page writes an OpenFNV `.ofsave` save into the normal data-directory save folder with a scrubbed file name; an existing row overwrites its file. Load restores the saved place, feet pose, clock globals and play time and closes the menu. Failures stay on the menu status line and are logged without stopping execution. The same format and save directory back the console's `save` and `load` commands. OpenFNV does not read or write retail `.fos` saves.
 
 ## Console
 
