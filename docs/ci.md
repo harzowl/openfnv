@@ -1,12 +1,13 @@
 # CI
 
-Three workflows cover pull requests, each in its own file:
+Follow shared [CI and hook rules](agent-rules/rules/general/ci.md). OpenFNV has three pull request workflows that call reusable workflows from the pinned `agent-rules` submodule, plus a weekly pin check:
 
-- **Format** (`format.yml`): Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
-- **Lint** (`lint.yml`): `xtask check`, the parity ledger, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
-- **Tests** (`tests.yml`): the workspace tests through nextest, excluding the app binary, then the workspace doc tests so `no_run` examples still compile.
+- **Format** (`format.yml`): calls `harzowl/agent-rules/.github/workflows/format.yml` pinned at the submodule commit and runs `tools/format.sh --check`. It formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
+- **Lint** (`lint.yml`): calls the reusable lint workflow pinned at the same commit with `tools/lint.sh`, `cargo-deny` and the Wayland/XKB packages. `tools/lint.sh` runs `xtask check`, the parity ledger, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
+- **Tests** (`tests.yml`): calls the reusable tests workflow pinned at the same commit, running the workspace tests through nextest excluding the app binary, then the workspace doc tests so `no_run` examples still compile.
+- **Outdated agent-rules pin** (`agent-rules-outdated.yml`): runs weekly and manually, calling the shared outdated-pin workflow. It opens or updates one issue when the pinned `docs/agent-rules` submodule is behind upstream `main`.
 
-Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time; the single sequential job took about five minutes, the split takes about two and a half.
+Each workflow also runs on manual dispatch, so a single check can be rerun without starting the others. None runs on a `main` push: a rebase merge lands the same tree the pull request checks already validated. Parallel workflows trade extra runner minutes for a shorter wall time.
 
 ## Pull requests
 
@@ -14,7 +15,7 @@ Every pull request runs the check workflows, including pull requests authored by
 
 ## Docs-only changes
 
-Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the lint and test jobs are skipped, but their check runs still exist, so a branch ruleset can require them. Format always runs.
+Lint and Tests start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the reusable lint and test jobs are skipped. Format always runs.
 
 The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
 
@@ -22,7 +23,7 @@ The allowlist fails closed: any path outside it, including an unrecognized new r
 
 `tools/check.sh` runs the same commands as the three workflows. It re-enters the dev shell when Nix is available, so the toolchain and formatter versions match CI.
 
-The pre-commit hook runs the fast gate: formatting, the parity ledger and `xtask check`. The pre-push hook only rejects protected branches and invalid branch names; neither hook builds docs or runs the full check. Hosted CI validates every pull request, and `tools/check.sh` remains available for a local run. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
+The pre-commit hook runs formatting, the parity ledger and `xtask check`. The pre-push hook rejects protected branches and invalid branch names and blocks a stale `agent-rules` pin; neither hook builds docs or runs the full check. Hosted CI validates every pull request, and `tools/check.sh` remains available for a local run. There is no skip variable and no bypass; a failing hook is fixed, not avoided.
 
 ```sh
 tools/check.sh
@@ -33,6 +34,7 @@ The script runs:
 ```sh
 tools/format.sh --check
 cargo clippy --workspace --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
@@ -41,11 +43,11 @@ cargo nextest run --workspace --exclude openfnv-app
 cargo test --workspace --doc
 ```
 
-Release builds and Rustdoc generation are not automated yet. When release CI/CD is added, it should build workspace docs with private items and rustdoc warnings denied; normal hooks, pull request workflows and `tools/check.sh` do not generate docs.
+Release builds are not automated yet.
 
 ## Non-blocking loop
 
-Open a PR and continue with the next independent ticket. Use a rebase merge, never a squash or a merge commit, so the branch commits stay in `main`. Do not wait for the check. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the hosted check is green.
+Open a PR and continue with the next independent ticket. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the hosted check is green.
 
 ## Faster PR checks
 
