@@ -56,8 +56,8 @@ Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) r
 
 - OpenFNV uses `bon` for bounded services, workers and queues. Builders require their injected handles or worker closure at compile time and accept an optional owned policy; `JobService`, `KeyedService`, `SceneService`, `CollisionService`, `TerrainLodService` and `SaveCatalog` follow this pattern.
 - Defaults live in owning policy types such as `JobPolicy::default()` and `SaveCatalogPolicy::default()`. Callers override only deliberate fields through the policy builder and never pass default queue sizes or retry counts to a raw constructor.
-- Implementation defaults, cache bounds and internal asset paths stay private. Metrics expose `max_entries` and current residency; public constants are limited to the format or domain contract allowlist in `xtask/src/boundaries.rs` and typed value identities such as `ZERO`, `IDENTITY`, `ALL` and wire signatures.
-- Each allowlist entry states the immutable format or domain contract and its consumers. `cargo run --package xtask -- check` rejects public raw constructors on bounded services, public implementation constants outside that allowlist, and missing or non-substantive allowlist reasons.
+- Do not expose free public constants. Implementation defaults, cache bounds, layout facts, internal paths and format values stay private or behind owner methods, policies and metrics. Type-owned associated constants are limited to immutable identities such as `ZERO`, `IDENTITY`, `ALL`, generated config metadata and ESM wire signatures.
+- `cargo run --package xtask -- check` rejects public raw constructors on bounded services, every free public constant, and associated constants that are not immutable type-owned identities.
 
 ## Generated references
 
