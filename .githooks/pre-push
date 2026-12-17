@@ -30,4 +30,11 @@ while read -r local_ref _ remote_ref _; do
     fi
 done
 
+if [ -x docs/agent-rules/helpers/shell/agent-rules ]; then
+    docs/agent-rules/helpers/shell/agent-rules check-push || status=1
+else
+    echo "push blocked: docs/agent-rules is not initialized; run git submodule update --init" >&2
+    status=1
+fi
+
 exit "$status"

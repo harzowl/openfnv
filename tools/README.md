@@ -10,6 +10,8 @@ Runs the full local check: the same commands as the CI workflows, inside the pin
 tools/check.sh
 ```
 
+`tools/format.sh` wraps the shared formatting helper in the `docs/agent-rules` submodule. `tools/lint.sh` runs the lint commands invoked by the reusable lint workflow.
+
 ## Parity guard
 
 `tools/parity/guard.py` runs from the commit-msg hook. It requires a staged ledger update or a `Parity:` trailer when a Rust file named by a covered row changes.

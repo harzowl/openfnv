@@ -1,5 +1,5 @@
 include = ["**/*.toml"]
-exclude = ["target/**", "flake.lock"]
+exclude = ["target/**", "flake.lock", "docs/agent-rules/**"]
 
 [formatting]
 align_entries = false
