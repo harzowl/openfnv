@@ -15,7 +15,7 @@ The candidate cell is Goodsprings in `WastelandNV`. It is an exterior cell with 
 - It loads the base archives `Fallout - Meshes.bsa`, `Fallout - Textures.bsa`, `Fallout - Textures2.bsa` and `Fallout - Misc.bsa`, plus loose files.
 - It reads `LAND` terrain, `STAT`, `MSTT` and `SCOL` static references, `REFR` transforms, NIF meshes and DDS textures.
 - It renders terrain and static geometry, and the player can walk, look, jump and collide with terrain and buildings.
-- It saves and loads the player pose and current cell through a project-owned debug snapshot. The retail `.fos` format remains the separate save ticket.
+- It saves and loads the player place, feet pose and clock through the retail `.fos` container. The initial skeleton shipped a project-owned debug snapshot; it was replaced by the `.fos` codec and normal save directory.
 - The cell has 156 placed references: 124 `STAT` and 32 other forms (`ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT`, `SCOL`). Supported static types render; unsupported types are logged and skipped, not fatal.
 - The spawn uses the first `XMarkerHeading` in the cell; a measured fallback point is used if the cell has none.
 - The oracle scenario starts a new game and uses `coc Goodsprings`. The capture records the cell reference set, player pose, terrain heights and a fixed-camera image.
@@ -31,4 +31,4 @@ Out of scope for this skeleton: actors, AI, combat, items, interaction, scripts,
 
 ## Consequences
 
-The skeleton exercises every layer with one representative exterior cell. Terrain, static geometry, character movement, save/load and the oracle have a concrete first target. Missing optional assets and unsupported record types stay visible as logs. The renderer and physics contracts can be validated on a real scene before scaling to a ring, NPCs, weather or DLC.
+The skeleton exercises every layer with one representative exterior cell. Terrain, static geometry, character movement, save/load and the oracle have a concrete first target. Missing optional assets and unsupported record types stay visible as logs. The renderer and physics contracts can be validated on a real scene before scaling to a ring, NPCs, weather or DLC. The temporary debug save and UI scaffolding described by the early skeleton was removed under #134 once the retail `.fos` container, pause menu, schema-linked settings screens, console and HUD reticle landed.

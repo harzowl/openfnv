@@ -17,7 +17,7 @@ Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand
 | Config      | `$XDG_CONFIG_HOME/openfnv` or `~/.config/openfnv`    | `%APPDATA%\openfnv`            |
 | Data        | `$XDG_DATA_HOME/openfnv` or `~/.local/share/openfnv` | `%LOCALAPPDATA%\openfnv`       |
 | Cache       | `$XDG_CACHE_HOME/openfnv` or `~/.cache/openfnv`      | `%LOCALAPPDATA%\openfnv\cache` |
-| Saves       | data directory                                       | data directory                 |
+| Saves       | `data directory/saves`                               | `data directory/saves`         |
 | Logs        | data directory                                       | data directory                 |
 | Screenshots | data directory                                       | data directory                 |
 | Traces      | data directory                                       | data directory                 |

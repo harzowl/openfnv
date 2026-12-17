@@ -26,7 +26,7 @@ Comparisons `Always`, `Greater`, `NotEqual` and `GreaterEqual` draw coverage dir
 
 `WorldMaterial` also supplies a vertex shader matching Bevy's standard mesh vertex output, with its perspective attributes marked `centroid`. Subpixel-thin world triangles, such as the cart's board edge faces, otherwise extrapolate UVs and vertex colours far outside the primitive when MSAA shades a partially covered pixel at its centre, producing black and bright speckles along seams.
 
-The F4 Graphics page can change the sample count live; the camera and world materials update without rebuilding the cell. `display.vsync` selects vsync or unsynchronized presentation and updates the primary window present mode live. `RenderSettings` wraps the loaded settings tree, and the renderer derives MSAA, coverage and present mode from the declared fields.
+The in-game Graphics settings page can change the sample count live; the camera and world materials update without rebuilding the cell. `display.vsync` selects vsync or unsynchronized presentation and updates the primary window present mode live. `RenderSettings` wraps the loaded settings tree, and the renderer derives MSAA, coverage and present mode from the declared fields.
 
 ## Terrain
 
