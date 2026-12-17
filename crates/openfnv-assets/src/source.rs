@@ -199,7 +199,7 @@ pub struct AssetSource {
     cache: BoundedCache,
 }
 
-/// The three required base-game archives.
+/// The required base-game archives.
 struct BaseArchives {
     /// Archive that [`AssetSource::read_model`] searches first.
     meshes: Archive,
