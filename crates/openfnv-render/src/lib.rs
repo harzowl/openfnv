@@ -18,11 +18,12 @@ mod settings;
 mod sky;
 mod state;
 mod terrain;
+mod terrain_lod;
 mod transform;
 mod vertex;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use material::RenderMaterial;
 pub use openfnv_models::{

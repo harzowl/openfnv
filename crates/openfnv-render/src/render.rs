@@ -84,6 +84,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene::stream::SceneStreamPlugin)
+            .add_plugins(crate::terrain_lod::TerrainLodPlugin)
             .add_systems(
                 Startup,
                 (
