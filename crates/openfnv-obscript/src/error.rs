@@ -32,4 +32,16 @@ pub enum ScriptError {
 
     /// Division or remainder used a zero divisor.
     DivisionByZero,
+
+    /// Two commands registered the same gameplay function index.
+    DuplicateCommand {
+        /// Function index claimed more than once.
+        index: u16,
+    },
+
+    /// Two commands registered the same canonical name.
+    DuplicateCommandName {
+        /// Name claimed more than once.
+        name: &'static str,
+    },
 }

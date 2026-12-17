@@ -461,4 +461,4 @@ fn set_supported(data: &[u8]) -> bool {
     super::expression::supported(expression)
 }
 
-pub(crate) use super::functions::*;
+pub(crate) use super::command::function_supported;

@@ -286,6 +286,11 @@ fn executes_reference_commands_and_move_offsets() {
 }
 
 #[test]
+fn command_registry_is_unique_and_complete() {
+    crate::vm::command::validate_registry().expect("command registry");
+}
+
+#[test]
 fn support_screen_accepts_known_commands_and_rejects_others() {
     let mut body = set_local(b'f', 1, &expression_bytes(&[local(b'f', 1)]));
     body.extend_from_slice(&line(

@@ -3,7 +3,6 @@
 pub(crate) mod bytecode;
 pub(crate) mod command;
 pub(crate) mod expression;
-pub(crate) mod functions;
 pub(crate) mod locals;
 pub(crate) mod reference;
 

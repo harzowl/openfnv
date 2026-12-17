@@ -20,6 +20,7 @@ members = [
   "crates/openfnv-loader",
   "crates/openfnv-models",
   "crates/openfnv-obscript",
+  "crates/openfnv-obscript-derive",
   "crates/openfnv-world",
   "crates/openfnv-formats-esm",
   "crates/openfnv-test-support",
@@ -34,11 +35,12 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/harzowl/openfnv"
 
 [workspace.dependencies]
-clap = { version = "4.5", features = ["env", "string"] }
+clap = { version = "4.5", features = ["derive", "env", "string"] }
 etcetera = "0.11"
 flate2 = { version = "1.1.11", default-features = false, features = [
   "rust_backend",
 ] }
+inventory = "0.3"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 quote = "1.0.47"
 syn = { version = "3.0.10", features = ["full", "visit"] }
