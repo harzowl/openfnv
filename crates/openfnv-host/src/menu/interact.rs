@@ -25,7 +25,15 @@ pub(crate) struct MenuInput<'w, 's> {
     mouse: Res<'w, ButtonInput<MouseButton>>,
 
     /// Menu rows under the pointer.
-    buttons: Query<'w, 's, (&'static RelativeCursorPosition, &'static MenuButton)>,
+    buttons: Query<
+        'w,
+        's,
+        (
+            &'static RelativeCursorPosition,
+            &'static MenuButton,
+            &'static InheritedVisibility,
+        ),
+    >,
 }
 
 /// Mutable menu resources used by one interaction pass.
@@ -114,6 +122,7 @@ fn handle_menu_input(
 
     if input.mouse.just_pressed(MouseButton::Left)
         && let Some(action) = clicked_action(&input.buttons)
+        && actions.contains(&action)
     {
         menu.select_action(actions, action);
 
@@ -123,12 +132,16 @@ fn handle_menu_input(
     None
 }
 
-/// Returns the action of the topmost clicked row, if any.
-fn clicked_action(buttons: &Query<(&RelativeCursorPosition, &MenuButton)>) -> Option<Action> {
+/// Returns the action of the topmost visible clicked row, if any.
+fn clicked_action(
+    buttons: &Query<(&RelativeCursorPosition, &MenuButton, &InheritedVisibility)>,
+) -> Option<Action> {
     buttons
         .iter()
-        .find(|(cursor, _)| cursor.cursor_over)
-        .map(|(_, button)| button.action)
+        .find(|(cursor, button, visibility)| {
+            cursor.cursor_over && button.enabled && visibility.get()
+        })
+        .map(|(_, button, _)| button.action)
 }
 
 /// Runs one menu action against the session and save directory.

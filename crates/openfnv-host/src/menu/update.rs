@@ -4,30 +4,46 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
 use crate::InGameSettings;
+use bevy::ui::RelativeCursorPosition;
+
 use crate::menu::layout::{
-    MenuButton, MenuPageRoot, MenuStatusText, SaveListKind, SaveListRoot, spawn_list_row,
+    MenuButton, MenuPageRoot, MenuRoot, MenuStatusText, SaveListKind, SaveListRoot, spawn_list_row,
 };
 use crate::menu::{
-    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, MAX_SAVES, StartMenu, entry_place, entry_prefix,
+    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, MAX_SAVES, PANEL_BACKGROUND,
+    StartMenu, entry_place, entry_prefix,
 };
 use crate::ui::set_visibility;
+
+/// Query over the menu root and page containers.
+type MenuRootQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Option<&'static MenuPageRoot>,
+        &'static mut Node,
+        &'static mut Visibility,
+    ),
+    Or<(With<MenuRoot>, With<MenuPageRoot>)>,
+>;
 
 /// Queries used to update the StartMenu view.
 #[derive(SystemParam)]
 pub(crate) struct MenuViews<'w, 's> {
-    /// Page containers.
-    roots: Query<
+    /// Menu and page containers.
+    roots: MenuRootQuery<'w, 's>,
+
+    /// Clickable rows.
+    buttons: Query<
         'w,
         's,
         (
-            &'static MenuPageRoot,
-            &'static mut Node,
-            &'static mut Visibility,
+            &'static MenuButton,
+            &'static RelativeCursorPosition,
+            &'static InheritedVisibility,
+            &'static mut BackgroundColor,
         ),
     >,
-
-    /// Clickable rows.
-    buttons: Query<'w, 's, (&'static MenuButton, &'static mut BackgroundColor)>,
 
     /// Status line text showing the active hint or error message.
     ///
@@ -55,14 +71,19 @@ pub(crate) fn update(
         None
     };
 
-    for (root, mut node, mut visibility) in &mut views.roots {
-        let visible = menu.is_open() && root.page == menu.page();
+    for (page, mut node, mut visibility) in &mut views.roots {
+        let visible = menu.is_open() && page.is_none_or(|page| page.page == menu.page());
         set_visibility(visible, &mut node, &mut visibility);
     }
 
-    for (button, mut background) in &mut views.buttons {
-        let color = if selected == Some(button.action) {
+    for (button, cursor, visibility, mut background) in &mut views.buttons {
+        let hovered = button.enabled && visibility.get() && cursor.cursor_over;
+        let color = if !button.enabled {
+            PANEL_BACKGROUND
+        } else if selected == Some(button.action) {
             ACTIVE_BACKGROUND
+        } else if hovered {
+            HOVER_BACKGROUND
         } else {
             BUTTON_BACKGROUND
         };

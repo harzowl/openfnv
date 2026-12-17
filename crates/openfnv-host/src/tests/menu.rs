@@ -1,6 +1,79 @@
 //! Start menu, save and load tests.
 
 use super::*;
+use crate::menu::layout::MenuButton;
+
+/// Returns the menu button entity registered for one action.
+fn menu_button(app: &mut App, action: crate::menu::Action) -> Entity {
+    app.world_mut()
+        .query::<(Entity, &MenuButton)>()
+        .iter(app.world())
+        .find(|(_, button)| button.action == action)
+        .map(|(entity, _)| entity)
+        .expect("menu button")
+}
+
+#[test]
+fn menu_submenu_buttons_work_with_stale_hidden_hover() {
+    let (mut app, _directory, data) = save_app();
+    let saves = data.saves_directory();
+    app.update();
+    assert_eq!(menu_root_visibility(&mut app), Visibility::Hidden);
+
+    press_key(&mut app, KeyCode::Escape);
+    assert_eq!(menu_root_visibility(&mut app), Visibility::Visible);
+
+    let save_page = menu_button(&mut app, crate::menu::Action::SavePage);
+    hover_entity(&mut app, save_page, InheritedVisibility::VISIBLE);
+    click_left(&mut app);
+
+    assert_eq!(menu_page(&app), Page::Save);
+
+    hover_entity(&mut app, save_page, InheritedVisibility::HIDDEN);
+
+    let new_save = menu_button(&mut app, crate::menu::Action::NewSave);
+    hover_entity(&mut app, new_save, InheritedVisibility::VISIBLE);
+    click_left(&mut app);
+
+    assert!(!app.world().resource::<StartMenu>().is_open());
+    assert_eq!(menu_root_visibility(&mut app), Visibility::Hidden);
+    assert_eq!(openfnv_save::list_saves(&saves).expect("saves").len(), 1);
+}
+
+#[test]
+fn menu_buttons_highlight_on_hover() {
+    let (mut app, _directory, _data) = save_app();
+    app.update();
+
+    press_key(&mut app, KeyCode::Escape);
+
+    let load_page = menu_button(&mut app, crate::menu::Action::LoadPage);
+    hover_entity(&mut app, load_page, InheritedVisibility::VISIBLE);
+    advance(&mut app, 1.0 / 60.0);
+
+    assert_eq!(
+        hover_background(&app, load_page),
+        crate::menu::HOVER_BACKGROUND
+    );
+
+    let save_page = menu_button(&mut app, crate::menu::Action::SavePage);
+    hover_entity(&mut app, save_page, InheritedVisibility::HIDDEN);
+    advance(&mut app, 1.0 / 60.0);
+
+    assert_eq!(
+        hover_background(&app, save_page),
+        crate::menu::BUTTON_BACKGROUND
+    );
+}
+
+/// Reads one button's current background colour.
+fn hover_background(app: &App, entity: Entity) -> Color {
+    app.world()
+        .entity(entity)
+        .get::<BackgroundColor>()
+        .expect("background")
+        .0
+}
 
 #[test]
 fn escape_opens_the_pause_menu_and_pauses_the_session() {
@@ -37,6 +110,15 @@ fn escape_opens_the_pause_menu_and_pauses_the_session() {
 
     assert!(!app.world().resource::<StartMenu>().is_open());
     assert_eq!(cursor_state(&app, window), (false, CursorGrabMode::Locked));
+}
+
+/// Returns the root menu visibility component.
+fn menu_root_visibility(app: &mut App) -> Visibility {
+    app.world_mut()
+        .query_filtered::<&Visibility, With<crate::menu::layout::MenuRoot>>()
+        .single(app.world())
+        .copied()
+        .expect("menu root")
 }
 
 #[test]

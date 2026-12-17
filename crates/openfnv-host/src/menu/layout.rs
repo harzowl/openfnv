@@ -29,6 +29,9 @@ pub(crate) struct MenuPageRoot {
 pub(crate) struct MenuButton {
     /// Action run when the row is activated.
     pub(crate) action: Action,
+
+    /// Whether the row accepts clicks and hover highlighting.
+    pub(crate) enabled: bool,
 }
 
 /// Which save list a container renders.
@@ -227,12 +230,20 @@ pub(crate) fn spawn_list_row(
     } else {
         Color::srgb(0.5, 0.5, 0.5)
     };
-    spawn_row(parent, label, action, background, color, 16.0);
+    spawn_row(parent, label, action, enabled, background, color, 16.0);
 }
 
 /// Builds one full-width clickable button row.
 pub(crate) fn spawn_button(parent: &mut ChildSpawnerCommands<'_>, label: &str, action: Action) {
-    spawn_row(parent, label, action, BUTTON_BACKGROUND, Color::WHITE, 18.0);
+    spawn_row(
+        parent,
+        label,
+        action,
+        true,
+        BUTTON_BACKGROUND,
+        Color::WHITE,
+        18.0,
+    );
 }
 
 /// Builds one full-width clickable row with a background and label.
@@ -240,6 +251,7 @@ fn spawn_row(
     parent: &mut ChildSpawnerCommands<'_>,
     label: &str,
     action: Action,
+    enabled: bool,
     background: Color,
     text_color: Color,
     font_size: f32,
@@ -253,7 +265,7 @@ fn spawn_row(
             },
             BackgroundColor(background),
             RelativeCursorPosition::default(),
-            MenuButton { action },
+            MenuButton { action, enabled },
         ))
         .with_children(|row| {
             let mut text = crate::ui::text(label, font_size);

@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::menu::{ACTIVE_BACKGROUND, control_color};
+use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, control_color};
 
 /// Width of a toggle switch track in logical pixels.
 const TRACK_WIDTH: f32 = 46.0;
@@ -42,6 +42,7 @@ pub(crate) fn spawn_row<B: Component, T: Component, K: Component, L: Component>(
                 align_items: AlignItems::Center,
                 ..Node::default()
             },
+            BackgroundColor(BUTTON_BACKGROUND),
             RelativeCursorPosition::default(),
             button,
         ))
