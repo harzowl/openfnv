@@ -12,12 +12,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: 0
-  CARGO_PROFILE_DEV_DEBUG: 0
-  CARGO_PROFILE_TEST_DEBUG: 0
-
 jobs:
   changes:
     if: github.event_name == 'pull_request'
@@ -27,7 +21,6 @@ jobs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -38,27 +31,15 @@ jobs:
               - 'docs/**'
               - 'LICENSE'
               - '.github/ISSUE_TEMPLATE/**'
+
   test:
     needs: changes
     if: ${{ always() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.100.1
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-nextest
-
-      - name: Install Linux dependencies
-        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev
-
-      - run: cargo nextest run --workspace --exclude openfnv-app
-
-      - run: cargo test --workspace --doc
+    permissions:
+      contents: read
+    uses: harzowl/agent-rules/.github/workflows/tests.yml@0d508268ed12ae67d9a27bc50b5ed31863052e7f
+    with:
+      test_command: cargo nextest run --workspace --exclude openfnv-app
+      doc_test_command: cargo test --workspace --doc
+      system_packages: libwayland-dev libxkbcommon-dev
+      install_nextest: true
