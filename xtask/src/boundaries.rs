@@ -7,38 +7,71 @@ use syn::visit::Visit;
 
 use crate::api::Violation;
 
+/// Minimum words a public-constant allowlist reason must contain.
+const MIN_REASON_WORDS: usize = 5;
+
+/// Minimum characters a public-constant allowlist reason must contain.
+const MIN_REASON_CHARS: usize = 30;
+
+/// One public constant allowed to stay at module scope with its contract reason.
+struct AllowedPublicConstant {
+    /// Repository-relative source path of the declaration.
+    path: &'static str,
+
+    /// Public constant identifier.
+    name: &'static str,
+
+    /// Why this identifier is an immutable format or domain contract.
+    reason: &'static str,
+}
+
 /// Public format or domain constants allowed to stay at module scope.
-const ALLOWED_PUBLIC_CONSTANTS: &[(&str, &str)] = &[
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "GRID_SIDE",
-    ),
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "SAMPLE_COUNT",
-    ),
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "QUADRANT_SIDE",
-    ),
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "QUADRANT_SAMPLE_COUNT",
-    ),
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "SAMPLE_SPACING",
-    ),
-    (
-        "crates/openfnv-data/src/records/landscape/mod.rs",
-        "CELL_SIZE",
-    ),
-    ("crates/openfnv-save/src/codec.rs", "VERSION"),
-    ("crates/openfnv-save/src/naming.rs", "EXTENSION"),
-    (
-        "crates/openfnv-formats-esm/src/plugin/discovery.rs",
-        "BASE_PLUGIN_NAME",
-    ),
+const ALLOWED_PUBLIC_CONSTANTS: &[AllowedPublicConstant] = &[
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "GRID_SIDE",
+        reason: "Fallout ESM LAND format: 33x33 height-field grid shared by parsers, terrain meshes and collision.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "SAMPLE_COUNT",
+        reason: "Fallout ESM LAND format: derived 1089-sample height-field count fixed by the VHGT wire layout.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "QUADRANT_SIDE",
+        reason: "Fallout ESM LAND format: 17x17 texture quadrant grid fixed by the landscape record wire layout.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "QUADRANT_SAMPLE_COUNT",
+        reason: "Fallout ESM LAND format: derived 289-sample quadrant count used to decode VTXT texture weights.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "SAMPLE_SPACING",
+        reason: "Fallout ESM LAND format: 128 game-unit terrain sample spacing fixed by the landscape wire layout.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-data/src/records/landscape/mod.rs",
+        name: "CELL_SIZE",
+        reason: "Fallout ESM worldspace layout: 4096 game-unit cell size shared by grids, coordinates and streaming windows.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-save/src/codec.rs",
+        name: "VERSION",
+        reason: "OpenFNV save wire format: public format version written into every .ofsave header and checked by readers.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-save/src/naming.rs",
+        name: "EXTENSION",
+        reason: "OpenFNV save file format: public filename extension used to discover, name and validate .ofsave files.",
+    },
+    AllowedPublicConstant {
+        path: "crates/openfnv-formats-esm/src/plugin/discovery.rs",
+        name: "BASE_PLUGIN_NAME",
+        reason: "Fallout ESM plugin identity: retail base-game master filename used by discovery, load order and archive mounting.",
+    },
 ];
 
 /// Associated constant names that identify typed value identities.
@@ -200,9 +233,36 @@ fn has_builder_attribute(attributes: &[syn::Attribute]) -> bool {
 
 /// Returns whether a module-level public constant is an allowed contract.
 fn public_constant_allowed(path: &str, name: &str) -> bool {
+    ALLOWED_PUBLIC_CONSTANTS.iter().any(|entry| {
+        entry.path == path && entry.name == name && reason_is_substantive(entry.reason)
+    })
+}
+
+/// Checks that every allowlist entry states a substantive contract reason.
+pub(crate) fn allowlist_failures() -> Vec<String> {
     ALLOWED_PUBLIC_CONSTANTS
         .iter()
-        .any(|(allowed_path, allowed_name)| *allowed_path == path && *allowed_name == name)
+        .filter(|entry| !reason_is_substantive(entry.reason))
+        .map(|entry| {
+            format!(
+                "{}::{}: public constant allowlist entry needs a substantive reason naming its immutable contract and consumers",
+                entry.path, entry.name
+            )
+        })
+        .collect()
+}
+
+/// Returns whether an allowlist reason names a concrete contract rather than a placeholder.
+pub(crate) fn reason_is_substantive(reason: &str) -> bool {
+    let words = reason
+        .split_whitespace()
+        .filter(|word| {
+            word.chars()
+                .any(|character| character.is_ascii_alphabetic())
+        })
+        .count();
+
+    reason.trim().len() >= MIN_REASON_CHARS && words >= MIN_REASON_WORDS
 }
 
 /// Returns whether an associated public constant is an allowed identity.

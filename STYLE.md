@@ -57,7 +57,7 @@ Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) r
 - OpenFNV uses `bon` for bounded services, workers and queues. Builders require their injected handles or worker closure at compile time and accept an optional owned policy; `JobService`, `KeyedService`, `SceneService`, `CollisionService`, `TerrainLodService` and `SaveCatalog` follow this pattern.
 - Defaults live in owning policy types such as `JobPolicy::default()` and `SaveCatalogPolicy::default()`. Callers override only deliberate fields through the policy builder and never pass default queue sizes or retry counts to a raw constructor.
 - Implementation defaults, cache bounds and internal asset paths stay private. Metrics expose `max_entries` and current residency; public constants are limited to the format or domain contract allowlist in `xtask/src/boundaries.rs` and typed value identities such as `ZERO`, `IDENTITY`, `ALL` and wire signatures.
-- `cargo run --package xtask -- check` rejects public raw constructors on bounded services and public implementation constants outside that allowlist.
+- Each allowlist entry states the immutable format or domain contract and its consumers. `cargo run --package xtask -- check` rejects public raw constructors on bounded services, public implementation constants outside that allowlist, and missing or non-substantive allowlist reasons.
 
 ## Generated references
 
