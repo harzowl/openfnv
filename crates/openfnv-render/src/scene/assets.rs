@@ -184,9 +184,22 @@ pub fn image_from_bytes(bytes: &[u8]) -> Option<Image> {
 /// Converts one DDS texture to a Bevy image.
 ///
 /// Keeps every mip level, expands 24-bit pixels to RGBA and samples with
-/// repeat addressing.
+/// repeat addressing. Colour textures are uploaded with sRGB decoding.
 pub(crate) fn image_from_dds(dds: &Dds) -> Option<Image> {
-    let format = texture_format(dds.format())?;
+    image_from_dds_format(dds, true)
+}
+
+/// Converts one DDS data texture to a linear Bevy image.
+///
+/// Normal maps and noise maps hold numeric data rather than display colour
+/// and keep their stored channel values without sRGB decoding.
+pub(crate) fn image_from_dds_linear(dds: &Dds) -> Option<Image> {
+    image_from_dds_format(dds, false)
+}
+
+/// Converts one DDS texture with selectable sRGB sampling.
+fn image_from_dds_format(dds: &Dds, srgb: bool) -> Option<Image> {
+    let format = texture_format(dds.format(), srgb)?;
 
     if dds.levels().is_empty() {
         return None;
@@ -236,17 +249,34 @@ pub(crate) fn image_from_dds(dds: &Dds) -> Option<Image> {
 
 /// Maps a DDS pixel format onto a Bevy texture format.
 ///
-/// Returns `None` for channel layouts Bevy cannot consume directly.
-fn texture_format(format: PixelFormat) -> Option<TextureFormat> {
+/// Returns `None` for channel layouts Bevy cannot consume directly. `srgb`
+/// selects sRGB sampling for colour textures; data textures stay linear.
+fn texture_format(format: PixelFormat, srgb: bool) -> Option<TextureFormat> {
     match format {
-        PixelFormat::Dxt1 => Some(TextureFormat::Bc1RgbaUnormSrgb),
-        PixelFormat::Dxt3 => Some(TextureFormat::Bc2RgbaUnormSrgb),
-        PixelFormat::Dxt5 => Some(TextureFormat::Bc3RgbaUnormSrgb),
+        PixelFormat::Dxt1 => Some(if srgb {
+            TextureFormat::Bc1RgbaUnormSrgb
+        } else {
+            TextureFormat::Bc1RgbaUnorm
+        }),
+        PixelFormat::Dxt3 => Some(if srgb {
+            TextureFormat::Bc2RgbaUnormSrgb
+        } else {
+            TextureFormat::Bc2RgbaUnorm
+        }),
+        PixelFormat::Dxt5 => Some(if srgb {
+            TextureFormat::Bc3RgbaUnormSrgb
+        } else {
+            TextureFormat::Bc3RgbaUnorm
+        }),
         PixelFormat::Ati1 => Some(TextureFormat::Bc4RUnorm),
         PixelFormat::Ati2 => Some(TextureFormat::Bc5RgUnorm),
         PixelFormat::Uncompressed {
             bytes_per_pixel: 3 | 4,
-        } => Some(TextureFormat::Rgba8UnormSrgb),
+        } => Some(if srgb {
+            TextureFormat::Rgba8UnormSrgb
+        } else {
+            TextureFormat::Rgba8Unorm
+        }),
         PixelFormat::Uncompressed { .. } => None,
     }
 }

@@ -1,0 +1,264 @@
+//! Shared noise loading, per-frame material updates and terrain LOD systems.
+
+use bevy::ecs::system::SystemParam;
+use bevy::prelude::*;
+use openfnv_core::FormId;
+
+use super::TerrainLodStream;
+use crate::GameAssets;
+use crate::render::active_look;
+use crate::scene::assets::image_from_dds_linear;
+use crate::sky::SkyLook;
+use crate::terrain_lod::material::{TerrainLodMaterial, TerrainLodUniform};
+use crate::terrain_lod::settings::{
+    HIGH_DETAIL_INSET, LOD_LAND_DROP_AMOUNT, LOD_NOISE_TEXTURE, TEXTURE_FADE_MILLIS,
+};
+use crate::terrain_lod::tree::{LodView, morph_factor};
+use crate::terrain_lod::{TerrainLodService, TerrainLodViewState};
+
+/// Shared distant-land noise map handle once loaded.
+#[derive(Resource, Default)]
+pub(crate) struct TerrainLodNoise {
+    /// Uploaded noise map handle.
+    handle: Option<Handle<Image>>,
+
+    /// Whether loading has been attempted, including a missing archive file.
+    attempted: bool,
+}
+
+/// Loads the shared distant-land noise map once.
+pub(crate) fn load_terrain_lod_noise(
+    assets: Option<Res<GameAssets>>,
+    mut images: ResMut<Assets<Image>>,
+    mut noise: ResMut<TerrainLodNoise>,
+) {
+    if noise.attempted {
+        return;
+    }
+
+    noise.attempted = true;
+
+    let Some(assets) = assets else {
+        return;
+    };
+    let Some(bytes) = assets.source.read_archive_path(LOD_NOISE_TEXTURE) else {
+        tracing::warn!(
+            texture = LOD_NOISE_TEXTURE,
+            "terrain lod noise texture missing"
+        );
+
+        return;
+    };
+    let Some(dds) = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).ok() else {
+        tracing::warn!(
+            texture = LOD_NOISE_TEXTURE,
+            "terrain lod noise texture invalid"
+        );
+
+        return;
+    };
+
+    if let Some(image) = image_from_dds_linear(&dds) {
+        noise.handle = Some(images.add(image));
+    }
+}
+
+impl TerrainLodStream {
+    /// Updates per-frame uniforms, morph factors and texture fades.
+    fn update_materials(
+        &mut self,
+        materials: &mut Assets<TerrainLodMaterial>,
+        view: &TerrainLodViewState,
+        look: &SkyLook,
+        noise: Option<&Handle<Image>>,
+        now: f32,
+    ) {
+        if self.applied_noise.as_ref() != noise {
+            for chunk in self.spawned.values() {
+                if let Some(mut material) = materials.get_mut(&chunk.material) {
+                    material.set_noise(noise.cloned());
+                }
+            }
+
+            self.applied_noise = noise.cloned();
+        }
+
+        let ambient = Vec4::new(
+            look.sky.ambient.red,
+            look.sky.ambient.green,
+            look.sky.ambient.blue,
+            0.0,
+        );
+        let sunlight = look.sunlight();
+        let sunlight = Vec4::new(sunlight.red, sunlight.green, sunlight.blue, 0.0);
+        let light_direction = look.sun_look.light;
+        let sun_direction = Vec4::new(light_direction.x, light_direction.y, light_direction.z, 0.0);
+        let high_detail = high_detail_uniform(view.view);
+        let fade_seconds = (TEXTURE_FADE_MILLIS / 1000.0).max(f32::EPSILON);
+
+        for chunk in self.spawned.values_mut() {
+            let morph = view.settings.as_ref().map_or(1.0, |settings| {
+                morph_factor(settings, chunk.node, view.view)
+            });
+            let (parent_offset, fade, clear_parent) = if let Some(fade_state) = chunk.fade.as_mut()
+            {
+                let elapsed = (now - fade_state.since).max(0.0);
+
+                if elapsed >= fade_seconds {
+                    (fade_state.offset, 1.0, true)
+                } else {
+                    (
+                        fade_state.offset,
+                        (elapsed / fade_seconds).clamp(0.0, 1.0),
+                        false,
+                    )
+                }
+            } else {
+                ([0.0, 0.0], 1.0, false)
+            };
+
+            if clear_parent {
+                chunk.fade = None;
+            }
+
+            if chunk.parent_textures_active && chunk.fade.is_none() {
+                if let Some(mut material) = materials.get_mut(&chunk.material) {
+                    material.set_parent_textures(None, None);
+                }
+
+                chunk.parent_textures_active = false;
+            } else if let Some(fade_state) = chunk.fade.as_ref()
+                && !chunk.parent_textures_active
+            {
+                if let Some(mut material) = materials.get_mut(&chunk.material) {
+                    material.set_parent_textures(
+                        fade_state.parent_diffuse.clone(),
+                        fade_state.parent_normal.clone(),
+                    );
+                }
+
+                chunk.parent_textures_active = true;
+            }
+
+            let uniform = TerrainLodUniform {
+                ambient,
+                sunlight,
+                sun_direction,
+                high_detail,
+                chunk: Vec4::new(morph, parent_offset[0], parent_offset[1], fade),
+            };
+
+            if materials
+                .get(&chunk.material)
+                .is_some_and(|material| material.uniform() != uniform)
+                && let Some(mut material) = materials.get_mut(&chunk.material)
+            {
+                material.set_uniform(uniform);
+            }
+        }
+    }
+}
+
+/// Computes the retail `HighDetailRange` uniform for the loaded cell window.
+pub(crate) fn high_detail_uniform(view: LodView) -> Vec4 {
+    let cell_x = f64::from(view.cell_x) + 0.5;
+    let cell_y = f64::from(view.cell_y) + 0.5;
+    let cell_size = f64::from(openfnv_data::CELL_SIZE);
+    let center_x = (cell_x * cell_size) as f32;
+    let center_y = (cell_y * cell_size) as f32;
+    let half = (f64::from(view.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;
+
+    Vec4::new(center_x, center_y, half.max(0.0), LOD_LAND_DROP_AMOUNT)
+}
+
+/// Polls completed terrain LOD windows and installs the latest target.
+pub(crate) fn poll_terrain_lod(
+    mut commands: Commands,
+    mut service: Option<ResMut<TerrainLodService>>,
+    mut stream: ResMut<TerrainLodStream>,
+) {
+    let Some(service) = service.as_deref_mut() else {
+        return;
+    };
+    let latest = service.generation();
+    let responses: Vec<_> = std::iter::from_fn(|| service.poll()).collect();
+
+    for response in responses {
+        if response.generation != latest {
+            continue;
+        }
+
+        let window = match response.result {
+            Ok(window) => window,
+            Err(error) => {
+                tracing::warn!(%error, "terrain lod build failed");
+                continue;
+            }
+        };
+
+        let chunks = window.chunks.len();
+        let entering = stream.set_target(&mut commands, response.key.worldspace, window.chunks);
+        tracing::debug!(
+            worldspace = response.key.worldspace.map_or(0, FormId::raw),
+            nodes = response.key.nodes.len(),
+            chunks,
+            entering,
+            "terrain lod streaming started"
+        );
+    }
+}
+
+/// Mesh, material and image assets touched while streaming terrain LOD.
+#[derive(SystemParam)]
+pub(crate) struct TerrainLodAssets<'w> {
+    /// Terrain meshes.
+    pub(crate) meshes: ResMut<'w, Assets<Mesh>>,
+
+    /// Terrain LOD materials.
+    pub(crate) materials: ResMut<'w, Assets<TerrainLodMaterial>>,
+
+    /// Terrain LOD textures.
+    pub(crate) images: ResMut<'w, Assets<Image>>,
+}
+
+/// Spawns, morphs, fades and retires terrain LOD chunks each frame.
+pub(crate) fn stream_terrain_lod(
+    mut commands: Commands,
+    time: Res<Time>,
+    host: Option<Res<crate::SessionHost>>,
+    view: Res<TerrainLodViewState>,
+    noise: Res<TerrainLodNoise>,
+    mut stream: ResMut<TerrainLodStream>,
+    mut assets: TerrainLodAssets,
+) {
+    let now = time.elapsed_secs();
+    let noise_handle = noise.handle.clone();
+
+    stream.spawn_pending(
+        &mut commands,
+        &mut assets.meshes,
+        &mut assets.materials,
+        &mut assets.images,
+        noise_handle.clone(),
+    );
+    stream.apply_target(&mut commands, view.settings.as_ref(), now);
+
+    let look = host
+        .as_deref()
+        .and_then(active_look)
+        .unwrap_or_else(SkyLook::neutral);
+    stream.update_materials(
+        &mut assets.materials,
+        &view,
+        &look,
+        noise_handle.as_ref(),
+        now,
+    );
+    stream.retire_pending(
+        &mut commands,
+        &mut assets.meshes,
+        &mut assets.materials,
+        &mut assets.images,
+        now,
+    );
+}
