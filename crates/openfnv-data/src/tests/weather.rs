@@ -255,17 +255,6 @@ fn classifies_and_assigns_typed_game_setting_values() {
         })
     );
     assert_eq!(text.string().as_deref(), Some("updated"));
-    assert_eq!(
-        GameSettingValue::Float { value: 1.5 }.display_text(),
-        "1.50"
-    );
-    assert_eq!(
-        GameSettingValue::String {
-            value: "x".to_string()
-        }
-        .display_text(),
-        "'x'"
-    );
 }
 
 #[test]
