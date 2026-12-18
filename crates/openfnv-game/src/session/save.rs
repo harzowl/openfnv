@@ -128,6 +128,8 @@ impl Session {
             self.weather.enter_cell(&world, cell, worldspace, feet);
         }
 
+        self.enter_imposter_cell(cell, feet);
+
         self.update_weather();
 
         Ok(())

@@ -1,5 +1,6 @@
 //! The walking session.
 
+use std::collections::HashSet;
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use openfnv_core::{Acceleration, Extents, FormId, GameTime, Position, Seconds};
@@ -149,6 +150,9 @@ pub struct Session {
     /// Climate, region and forced weather selection with transition state.
     weather: WeatherState,
 
+    /// Imposter reference forms listed by the current cell's active regions.
+    active_imposters: HashSet<FormId>,
+
     /// ObScript quest instances, locals and dynamic reference state.
     script: ScriptRuntime,
 
@@ -285,7 +289,7 @@ impl Session {
 
         physics.refresh_queries();
 
-        Ok(Self {
+        let mut session = Self {
             world: shared,
             cells,
             physics,
@@ -303,10 +307,14 @@ impl Session {
             days_passed: 0,
             hours_per_second: time_scale / 3600.0,
             weather,
+            active_imposters: HashSet::new(),
             script,
             plugins: vec!["FalloutNV.esm".to_string()],
             play_time_seconds: 0.0,
-        })
+        };
+        session.enter_imposter_cell(cell, spawn_position);
+
+        Ok(session)
     }
 
     /// Locks the shared world for reading, recovering after a worker panic.

@@ -19,6 +19,26 @@ impl Session {
             .enter_cell(&world, cell, self.worldspace, target);
     }
 
+    /// Recomputes the imposter references listed by the cell's active regions.
+    pub(super) fn enter_imposter_cell(&mut self, cell: CellHandle, target: Position) {
+        self.active_imposters.clear();
+
+        let Some(worldspace) = self.worldspace else {
+            return;
+        };
+
+        let references = {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+            world.cell_imposter_refs_at(cell, worldspace, target)
+        };
+
+        self.active_imposters.extend(references);
+    }
+
     /// Returns a placed reference handle for a FormID.
     pub(super) fn reference_handle(&self, form: FormId) -> Option<ReferenceHandle> {
         let world = self
@@ -108,6 +128,7 @@ impl Session {
 
         let target = teleport.transform.position;
         self.enter_weather_cell(cell, target);
+        self.enter_imposter_cell(cell, target);
         self.update_weather();
 
         true
@@ -193,5 +214,6 @@ impl Session {
         self.cell = cell;
         self.cell_id = cell_id;
         self.enter_weather_cell(cell, position);
+        self.enter_imposter_cell(cell, position);
     }
 }

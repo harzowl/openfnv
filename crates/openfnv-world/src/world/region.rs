@@ -105,6 +105,54 @@ impl World {
             .map(|(_, region)| region)
     }
 
+    /// Returns imposter reference FormIDs from the cell's active regions.
+    ///
+    /// A region is active when it appears in the cell's `XCLR` list, belongs
+    /// to the worldspace and contains the position. Every active region's
+    /// imposter list contributes in cell list order.
+    #[must_use]
+    pub fn cell_imposter_refs_at(
+        &self,
+        cell: CellHandle,
+        worldspace: FormHandle,
+        position: Position,
+    ) -> Vec<openfnv_core::FormId> {
+        let Some(cell) = self.cells.get(cell) else {
+            return Vec::new();
+        };
+        let Some(worldspace_id) = self.form_data(worldspace).map(|form| form.id()) else {
+            return Vec::new();
+        };
+        let point = RegionPoint {
+            x: position.x,
+            y: position.y,
+        };
+        let mut references = Vec::new();
+
+        for region_id in cell.regions() {
+            if let Some((_, region)) = self.containing_region(*region_id, worldspace_id, point) {
+                references.extend(region.imposter_refs.iter().copied());
+            }
+        }
+
+        references
+    }
+
+    /// Returns one listed region when it belongs to the worldspace and contains
+    /// the point.
+    fn containing_region(
+        &self,
+        region_id: openfnv_core::FormId,
+        worldspace_id: openfnv_core::FormId,
+        point: RegionPoint,
+    ) -> Option<(FormHandle, &Region)> {
+        let handle = self.form(region_id)?;
+        let region = self.region_data(handle)?;
+
+        (region.worldspace == Some(worldspace_id) && region.contains(point))
+            .then_some((handle, region))
+    }
+
     /// Returns the cell-selected region handle and data at a point.
     #[must_use]
     pub fn cell_region_at_handle(
@@ -118,16 +166,10 @@ impl World {
         let mut kept: Option<(FormHandle, &Region)> = None;
 
         for region_id in cell.regions().iter().rev() {
-            let Some(handle) = self.form(*region_id) else {
+            let Some((handle, region)) = self.containing_region(*region_id, worldspace_id, point)
+            else {
                 continue;
             };
-            let Some(region) = self.region_data(handle) else {
-                continue;
-            };
-
-            if region.worldspace != Some(worldspace_id) || !region.contains(point) {
-                continue;
-            }
 
             if kept.is_none_or(|(_, current)| weather_region_replaces(region, current)) {
                 kept = Some((handle, region));
