@@ -221,6 +221,10 @@ pub(crate) fn is_dead(world: &World, shared: &SharedState, form: FormId) -> bool
         return true;
     }
 
+    if state.invulnerable {
+        return false;
+    }
+
     if !state.values.contains_key(&ActorValue::Health.index()) {
         return false;
     }
