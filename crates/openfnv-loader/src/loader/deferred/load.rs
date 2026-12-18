@@ -155,7 +155,10 @@ impl DeferredCells {
             records.push(*record);
         }
 
-        decode_pending(&self.library, &records)
+        match decode_pending(&self.library, &records, &|| false)? {
+            Some(batch) => Ok(batch),
+            None => Ok(DecodedBatch::default()),
+        }
     }
 
     /// Validates and applies one decoded batch atomically, committing stats on success.
@@ -285,10 +288,14 @@ impl DeferredCells {
 }
 
 /// Decodes a staged list of deferred records without mutating the world.
+///
+/// Checks cancellation between records so a superseded window stops occupying
+/// the worker thread instead of delaying the latest cell request.
 pub(super) fn decode_pending(
     library: &openfnv_formats_esm::PluginLibrary,
     pending: &[DeferredRecord],
-) -> Result<DecodedBatch> {
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<DecodedBatch>> {
     let mut sources: Vec<Option<PluginRecordSource>> = (0..library.len()).map(|_| None).collect();
     let _span = tracing::trace_span!(
         "decode_cell_payload",
@@ -300,6 +307,10 @@ pub(super) fn decode_pending(
     let mut batch = DecodedBatch::default();
 
     for record in pending {
+        if cancelled() {
+            return Ok(None);
+        }
+
         match decode_record(library, &mut sources, record)? {
             DecodedRecord::Payload { payload } => batch.payloads.push(payload),
             DecodedRecord::SkippedLandscape => batch.skipped_landscapes += 1,
@@ -310,7 +321,7 @@ pub(super) fn decode_pending(
     _span.record("references", batch.references);
     _span.record("landscapes", batch.landscapes);
 
-    Ok(batch)
+    Ok(Some(batch))
 }
 
 /// Result of decoding one staged deferred record.
