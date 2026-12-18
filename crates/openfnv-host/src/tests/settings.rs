@@ -77,10 +77,10 @@ fn conflicting_settings_dim_the_disabled_control() {
 
     app.world_mut()
         .resource_mut::<openfnv_render::RenderSettings>()
-        .set_in_game_value(
+        .set_in_ui_value(
             "graphics",
             "auto_exposure",
-            openfnv_settings::InGameValue::Bool { value: false },
+            openfnv_settings::UiValue::Bool { value: false },
         );
     app.update();
 

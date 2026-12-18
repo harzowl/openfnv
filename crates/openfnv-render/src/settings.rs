@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::window::PresentMode;
-use openfnv_settings::{InGameValue, Settings};
+use openfnv_settings::{Settings, UiValue};
 
 /// Engine settings loaded at startup and edited live by the in-game panel.
 #[derive(Resource, Debug)]
@@ -49,18 +49,18 @@ impl RenderSettings {
 
     /// Reads a linked setting value by section and field key.
     #[must_use]
-    pub fn in_game_value(&self, section: &str, field: &str) -> Option<InGameValue> {
-        self.settings.in_game_value(section, field)
+    pub fn in_ui_value(&self, section: &str, field: &str) -> Option<UiValue> {
+        self.settings.in_ui_value(section, field)
     }
 
     /// Writes a linked setting value by section and field key.
-    pub fn set_in_game_value(&mut self, section: &str, field: &str, value: InGameValue) -> bool {
-        self.settings.set_in_game_value(section, field, value)
+    pub fn set_in_ui_value(&mut self, section: &str, field: &str, value: UiValue) -> bool {
+        self.settings.set_in_ui_value(section, field, value)
     }
 
     /// Resets a linked setting to its schema default by section and field key.
-    pub fn reset_in_game_value(&mut self, section: &str, field: &str) -> bool {
-        self.settings.reset_in_game_value(section, field)
+    pub fn reset_in_ui_value(&mut self, section: &str, field: &str) -> bool {
+        self.settings.reset_in_ui_value(section, field)
     }
 
     /// Whether MSAA is enabled with more than one sample.

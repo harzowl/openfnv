@@ -229,7 +229,7 @@ pub(crate) fn interact(
 
         for (cursor, visibility, reset) in &resets {
             if visibility.get() && cursor.cursor_over {
-                settings.reset_in_game_value(reset.setting.section, reset.setting.field);
+                settings.reset_in_ui_value(reset.setting.section, reset.setting.field);
             }
         }
     }

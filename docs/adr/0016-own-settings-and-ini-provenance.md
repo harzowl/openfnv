@@ -24,7 +24,7 @@ for which settings exist, what they default to and which behaviour they control.
   defaults are the only sources.
 - Where the original uses a retail INI setting, the schema reproduces its
   default and observable normalization in the setting's semantic effect.
-- `#[config(ini_field = "...")]` records the original setting name for the
+- `#[config(legacy_field = "...")]` records the original setting name for the
   generated reference. It is documentation only; it does not read, validate
   against or change parsing or precedence.
 - Console and script commands that change an original INI key, when they land,

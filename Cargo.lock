@@ -100,6 +100,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agent-config"
+version = "0.1.0"
+dependencies = [
+ "agent-config-derive",
+ "clap",
+ "etcetera",
+ "serde",
+ "serial_test",
+ "strsim",
+ "temp-env",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 0.8.23",
+ "trybuild",
+]
+
+[[package]]
+name = "agent-config-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "agent-rules-checks"
 version = "0.1.0"
 dependencies = [
@@ -3894,32 +3920,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "openfnv-config"
-version = "0.1.0"
-dependencies = [
- "clap",
- "etcetera",
- "openfnv-config-derive",
- "serde",
- "serial_test",
- "strsim",
- "temp-env",
- "tempfile",
- "thiserror 2.0.21",
- "toml 0.8.23",
- "trybuild",
-]
-
-[[package]]
-name = "openfnv-config-derive"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "openfnv-core"
 version = "0.1.0"
 dependencies = [
@@ -3998,11 +3998,11 @@ dependencies = [
 name = "openfnv-host"
 version = "0.1.0"
 dependencies = [
+ "agent-config",
  "bevy",
  "bon",
  "inventory",
  "openfnv-assets",
- "openfnv-config",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-esm",
@@ -4122,7 +4122,7 @@ dependencies = [
 name = "openfnv-settings"
 version = "0.1.0"
 dependencies = [
- "openfnv-config",
+ "agent-config",
  "serde",
 ]
 
@@ -4139,7 +4139,7 @@ dependencies = [
 name = "openfnv-ui"
 version = "0.1.0"
 dependencies = [
- "openfnv-config",
+ "agent-config",
  "openfnv-core",
  "openfnv-obscript",
  "openfnv-save",

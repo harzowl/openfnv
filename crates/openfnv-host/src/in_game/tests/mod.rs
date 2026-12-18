@@ -1,4 +1,4 @@
-use openfnv_config::{FieldMeta, InGameOverride, SectionMeta, UiControl};
+use agent_config::{FieldMeta, SectionMeta, UiControl, UiOverride};
 use openfnv_ui::settings::field_page;
 
 use super::*;
@@ -61,7 +61,7 @@ fn field_overrides_change_hidden_and_moved_pages() {
         key: "graphics",
         docs: "",
         fields: &[],
-        in_game: Some("Graphics"),
+        in_ui: Some("Graphics"),
         ui: Some(UiControl::Toggle),
         range: None,
     };
@@ -70,7 +70,7 @@ fn field_overrides_change_hidden_and_moved_pages() {
         long: None,
         short: None,
         env: None,
-        ini_field: None,
+        legacy_field: None,
         conflicts: &[],
         docs: "",
         required: false,
@@ -81,19 +81,13 @@ fn field_overrides_change_hidden_and_moved_pages() {
         ui: None,
         range: None,
         format: None,
-        in_game: override_value,
+        in_ui: override_value,
     };
 
     assert_eq!(field_page(&section, &field(None)), Some("Graphics"));
+    assert_eq!(field_page(&section, &field(Some(UiOverride::Hide))), None);
     assert_eq!(
-        field_page(&section, &field(Some(InGameOverride::Hide))),
-        None
-    );
-    assert_eq!(
-        field_page(
-            &section,
-            &field(Some(InGameOverride::Page { page: "Display" }))
-        ),
+        field_page(&section, &field(Some(UiOverride::Page { page: "Display" }))),
         Some("Display")
     );
 }

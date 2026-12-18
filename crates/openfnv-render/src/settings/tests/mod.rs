@@ -41,18 +41,18 @@ fn transparency_coverage_follows_msaa() {
 }
 
 #[test]
-fn in_game_values_round_trip_through_the_loaded_settings() {
+fn in_ui_values_round_trip_through_the_loaded_settings() {
     let mut render = RenderSettings::default();
     assert_eq!(
-        render.in_game_value("graphics", "antialiasing"),
-        Some(InGameValue::Text {
+        render.in_ui_value("graphics", "antialiasing"),
+        Some(UiValue::Text {
             value: "off".to_string(),
         })
     );
-    assert!(render.set_in_game_value(
+    assert!(render.set_in_ui_value(
         "graphics",
         "antialiasing",
-        InGameValue::Text {
+        UiValue::Text {
             value: "msaa8".to_string(),
         }
     ));

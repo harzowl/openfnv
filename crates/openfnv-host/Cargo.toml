@@ -10,7 +10,7 @@ repository.workspace = true
 bon.workspace = true
 inventory.workspace = true
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
-openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
+agent-config = { version = "0.1.0", path = "../../docs/agent-rules/helpers/rust/agent-config" }
 bevy = { version = "0.20.1", default-features = false, features = [
   "2d_bevy_render",
   "bevy_pbr",

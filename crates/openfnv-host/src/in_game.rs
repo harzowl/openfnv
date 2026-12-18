@@ -4,7 +4,7 @@ use std::ops::{Deref, DerefMut};
 
 use bevy::prelude::*;
 use openfnv_render::RenderSettings;
-use openfnv_settings::InGameValue;
+use openfnv_settings::UiValue;
 
 pub use openfnv_ui::settings::{
     InGameControl, InGameControlKind, InGameOption, InGamePage, InGameSetting,
@@ -20,7 +20,7 @@ pub struct InGameSettings {
 impl InGameSettings {
     /// Builds pages and controls from the resolved settings schema.
     #[must_use]
-    pub fn from_sections(sections: &'static [openfnv_config::SectionMeta]) -> Self {
+    pub fn from_sections(sections: &'static [agent_config::SectionMeta]) -> Self {
         Self {
             model: openfnv_ui::settings::InGameSettings::from_sections(sections),
         }
@@ -28,7 +28,7 @@ impl InGameSettings {
 
     /// Builds the hidden debug panel's linked controls from the debug section.
     #[must_use]
-    pub(crate) fn debug_pages(sections: &'static [openfnv_config::SectionMeta]) -> Self {
+    pub(crate) fn debug_pages(sections: &'static [agent_config::SectionMeta]) -> Self {
         Self {
             model: openfnv_ui::settings::InGameSettings::debug_pages(sections),
         }
@@ -65,32 +65,32 @@ impl InGameSettingExt for InGameSetting {
     fn is_disabled(&self, settings: &RenderSettings, conflicts: &[&str]) -> bool {
         conflicts.iter().any(|field| {
             matches!(
-                settings.in_game_value(self.section, field),
-                Some(InGameValue::Bool { value: true })
+                settings.in_ui_value(self.section, field),
+                Some(UiValue::Bool { value: true })
             )
         })
     }
 
     fn is_selected(&self, settings: &RenderSettings, value: Option<&str>) -> bool {
-        match (value, settings.in_game_value(self.section, self.field)) {
-            (None, Some(InGameValue::Bool { value: on })) => on,
-            (Some(expected), Some(InGameValue::Text { value: current })) => current == expected,
+        match (value, settings.in_ui_value(self.section, self.field)) {
+            (None, Some(UiValue::Bool { value: on })) => on,
+            (Some(expected), Some(UiValue::Text { value: current })) => current == expected,
             _ => false,
         }
     }
 
     fn apply(self, settings: &mut RenderSettings, value: Option<&str>) {
         let next = match value {
-            Some(value) => InGameValue::Text {
+            Some(value) => UiValue::Text {
                 value: value.to_string(),
             },
-            None => match settings.in_game_value(self.section, self.field) {
-                Some(InGameValue::Bool { value: current }) => InGameValue::Bool { value: !current },
+            None => match settings.in_ui_value(self.section, self.field) {
+                Some(UiValue::Bool { value: current }) => UiValue::Bool { value: !current },
                 _ => return,
             },
         };
 
-        settings.set_in_game_value(self.section, self.field, next);
+        settings.set_in_ui_value(self.section, self.field, next);
     }
 }
 

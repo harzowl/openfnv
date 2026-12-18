@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
+agent-config = { version = "0.1.0", path = "../../docs/agent-rules/helpers/rust/agent-config" }
 serde.workspace = true
 
 [lints]

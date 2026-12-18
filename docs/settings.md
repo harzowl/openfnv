@@ -6,7 +6,7 @@ OpenFNV owns its settings through one generated schema. The decision is recorded
 
 The schema declares every configurable engine and gameplay option, including values whose originals live in retail INI files. It reproduces their retail defaults and observable normalization in the setting's semantic effect. `openfnv.toml`, `--set`, environment aliases and compiled defaults are the only sources; see [Configuration](design/configuration.md).
 
-The optional `#[config(ini_field = "...")]` attribute records the original game setting name for the generated reference. It is documentation only and does not read or change retail files. Parity scenarios pin equivalent values on both sides; a player's retail INI files do not change OpenFNV.
+The optional `#[config(legacy_field = "...")]` attribute records the original game setting name for the generated reference. It is documentation only and does not read or change retail files. Parity scenarios pin equivalent values on both sides; a player's retail INI files do not change OpenFNV.
 
 ## Directories
 
