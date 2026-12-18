@@ -37,16 +37,10 @@ impl LegacySettingValue {
     #[must_use]
     pub fn display_text(&self) -> String {
         match self {
-            Self::Bool { value } => {
-                if *value {
-                    "1".to_string()
-                } else {
-                    "0".to_string()
-                }
-            }
-            Self::Int { value } => value.to_string(),
+            Self::Bool { value } => format!("{}", i32::from(*value)),
+            Self::Int { value } => format!("{value}"),
             Self::Float { value } => format!("{value:.2}"),
-            Self::Text { value } => format!("'{value}'"),
+            Self::Text { value } => value.to_owned(),
         }
     }
 }
@@ -298,7 +292,7 @@ mod tests {
                 value: "x".to_string()
             }
             .display_text(),
-            "'x'"
+            "x"
         );
     }
 }

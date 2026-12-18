@@ -199,6 +199,7 @@ fn assigns_typed_game_setting_values_and_reports_missing_settings() {
     assert_eq!(
         world.assign_game_setting("ftestspeed", "2.5"),
         GameSettingChange::Updated {
+            editor_id: "fTestSpeed".to_string(),
             value: GameSettingValue::Float { value: 2.5 }
         }
     );
@@ -210,6 +211,7 @@ fn assigns_typed_game_setting_values_and_reports_missing_settings() {
     assert_eq!(
         world.assign_game_setting("sTestText", "after"),
         GameSettingChange::Updated {
+            editor_id: "sTestText".to_string(),
             value: GameSettingValue::String {
                 value: "after".to_string()
             }
