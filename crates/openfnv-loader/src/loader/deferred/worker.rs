@@ -177,8 +177,9 @@ fn materialise_window(
         };
     };
     let (wanted, pending, library) = inputs;
-    let batch = match decode_staged(&library, &pending) {
-        Ok(batch) => batch,
+    let batch = match decode_staged(&library, &pending, cancel) {
+        Ok(Some(batch)) => batch,
+        Ok(None) => return JobOutcome::Cancelled,
         Err(error) => {
             return JobOutcome::Failed { error };
         }
@@ -241,6 +242,7 @@ fn apply_window_batch(
 fn decode_staged(
     library: &PluginLibrary,
     pending: &[DeferredRecord],
-) -> Result<super::DecodedBatch> {
-    decode_pending(library, pending)
+    cancel: &CancelToken,
+) -> Result<Option<super::DecodedBatch>> {
+    decode_pending(library, pending, &|| cancel.is_cancelled())
 }
