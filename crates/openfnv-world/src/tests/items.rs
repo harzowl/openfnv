@@ -124,7 +124,7 @@ fn stores_leveled_lists_armor_addons_and_actor_bases() {
         calc_level_min: 1,
         calc_level_max: 10,
         pc_level_mult: false,
-        script: None,
+        ..ActorBase::default()
     };
     world
         .set_actor_base(actor_form, actor.clone())

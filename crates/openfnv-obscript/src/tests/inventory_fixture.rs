@@ -319,7 +319,7 @@ fn seed_leveled_actor(world: &mut World) {
                 calc_level_min: 1,
                 calc_level_max: 10,
                 pc_level_mult: false,
-                script: None,
+                ..ActorBase::default()
             },
         )
         .expect("actor base");

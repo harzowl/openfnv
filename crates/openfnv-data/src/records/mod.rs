@@ -1,8 +1,11 @@
 //! Concrete forms decoded from the first-cell record types.
 
 pub(crate) mod actor_base;
+pub(crate) mod actor_value;
 pub(crate) mod armor_addon;
+pub(crate) mod class;
 pub(crate) mod climate;
+pub(crate) mod faction;
 pub(crate) mod form_list;
 pub(crate) mod image_space;
 pub(crate) mod item;
@@ -10,13 +13,16 @@ pub(crate) mod item_extra;
 pub(crate) mod landscape;
 pub(crate) mod leveled_item;
 pub(crate) mod parameter_data;
+pub(crate) mod perk;
 pub(crate) mod quest;
+pub(crate) mod race;
 pub(crate) mod reference;
 pub(crate) mod region;
 pub(crate) mod script;
 pub(crate) mod settings;
 pub(crate) mod static_record;
 pub(crate) mod textures;
+pub(crate) mod voice_type;
 pub(crate) mod weather;
 pub(crate) mod weather_types;
 

@@ -90,6 +90,21 @@ record_kinds! {
     /// `NPC_` or `CREA`; actor base configuration including barter gold.
     ActorBase => [NPC_, CREA],
 
+    /// `FACT`; faction names, flags, reactions and ranks.
+    Faction => [FACT],
+
+    /// `RACE`; race names, playable flags and default voices.
+    Race => [RACE],
+
+    /// `CLAS`; class tag skills, attributes and service flags.
+    Class => [CLAS],
+
+    /// `PERK`; perk ranks and availability metadata.
+    Perk => [PERK],
+
+    /// `VTYP`; voice type metadata used by actor queries.
+    VoiceType => [VTYP],
+
     /// Inventory item and container records sharing one item component.
     Item => [
         ARMO, BOOK, CONT, INGR, MISC, WEAP, AMMO, KEYM, ALCH, NOTE, IMOD, CMNY, CCRD, LIGH, CHIP,
@@ -180,11 +195,26 @@ const LVLI: Signature = Signature::new(*b"LVLI");
 /// The armor-addon record signature.
 const ARMA: Signature = Signature::new(*b"ARMA");
 
+/// The faction record signature.
+const FACT: Signature = Signature::new(*b"FACT");
+
+/// The race record signature.
+const RACE: Signature = Signature::new(*b"RACE");
+
+/// The class record signature.
+const CLAS: Signature = Signature::new(*b"CLAS");
+
+/// The perk record signature.
+const PERK: Signature = Signature::new(*b"PERK");
+
+/// The voice-type record signature.
+const VTYP: Signature = Signature::new(*b"VTYP");
+
 /// The non-player-character base record signature.
-const NPC_: Signature = Signature::new(*b"NPC_");
+pub(crate) const NPC_: Signature = Signature::new(*b"NPC_");
 
 /// The creature base record signature.
-const CREA: Signature = Signature::new(*b"CREA");
+pub(crate) const CREA: Signature = Signature::new(*b"CREA");
 
 /// Armor item record signature.
 pub(crate) const ARMO: Signature = Signature::new(*b"ARMO");
@@ -466,3 +496,18 @@ pub(crate) const LVLO: Signature = Signature::new(*b"LVLO");
 
 /// Actor base configuration subrecord.
 pub(crate) const ACBS: Signature = Signature::new(*b"ACBS");
+
+/// Faction or race relation subrecord.
+pub(crate) const XNAM: Signature = Signature::new(*b"XNAM");
+
+/// Class attribute block subrecord.
+pub(crate) const ATTR: Signature = Signature::new(*b"ATTR");
+
+/// Voice-type link subrecord on actor bases and races.
+pub(crate) const VTCK: Signature = Signature::new(*b"VTCK");
+
+/// Actor template form subrecord.
+pub(crate) const TPLT: Signature = Signature::new(*b"TPLT");
+
+/// Race link subrecord on actor bases.
+pub(crate) const RNAM: Signature = Signature::new(*b"RNAM");

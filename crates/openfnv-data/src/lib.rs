@@ -21,9 +21,12 @@ pub use openfnv_core::{
     Acceleration, ByteRgba, Degrees, Direction, Extents, GameTime, GameUnits, GameUnitsPerSecond,
     Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
 };
-pub use records::actor_base::ActorBase;
+pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorSkill};
+pub use records::actor_value::ActorValue;
 pub use records::armor_addon::ArmorAddon;
+pub use records::class::Class;
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
+pub use records::faction::{Faction, FactionRank, FactionReaction, FactionRelation};
 pub use records::form_list::FormList;
 pub use records::image_space::{
     ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceModifier,
@@ -39,12 +42,15 @@ pub use records::parameter_data::{
     ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceParameters,
     ImageSpaceQuad, ImageSpaceTriple,
 };
+pub use records::perk::Perk;
 pub use records::quest::Quest;
+pub use records::race::Race;
 pub use records::reference::{EnableParent, LockData, Reference, Teleport};
 pub use records::region::{Region, RegionPoint, RegionShape};
 pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 pub use records::settings::{GameSetting, GameSettingKind, GameSettingValue, Global, GlobalKind};
 pub use records::textures::{LandTexture, TextureSet};
+pub use records::voice_type::VoiceType;
 pub use records::weather::{Weather, WeatherSound};
 pub use records::weather_types::{
     CloudLayerColors, CloudLayerSpeeds, CloudTextures, ImageSpaceModifiers, WeatherColors,
