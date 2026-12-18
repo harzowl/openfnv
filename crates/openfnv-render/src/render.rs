@@ -81,6 +81,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::material::world::WorldMaterialPlugin)
+            .add_plugins(crate::sky::atmosphere::SkyAtmospherePlugin)
             .add_plugins(crate::sky::billboard::SkyBillboardPlugin)
             .add_plugins(crate::sky::cloud::SkyCloudPlugin)
             .add_plugins(crate::sky::occlusion::SunOcclusionPlugin)

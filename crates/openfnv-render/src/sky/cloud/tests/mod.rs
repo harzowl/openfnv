@@ -16,3 +16,11 @@ fn carries_tint_transition_and_scroll() {
     assert_eq!(material.alpha_mode(), AlphaMode::Blend);
     assert_eq!(material.depth_bias(), -1_000_000.0);
 }
+
+#[test]
+fn shader_writes_far_plane_depth() {
+    let source = include_str!("../../cloud.wesl");
+
+    assert!(source.contains("@builtin(frag_depth) depth: f32"));
+    assert!(source.contains("output.depth = 0.0;"));
+}

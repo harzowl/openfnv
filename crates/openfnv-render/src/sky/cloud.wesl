@@ -39,8 +39,13 @@ fn vertex_color(in: VertexOutput) -> vec4<f32> {
     return vec4<f32>(1.0);
 }
 
+struct SkyCloudFragmentOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+}
+
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fragment(in: VertexOutput) -> SkyCloudFragmentOutput {
     let uv = in.uv + vec2<f32>(0.0, material.params.y);
     let base = textureSample(base_texture, base_sampler, uv);
     let incoming = textureSample(transition_texture, transition_sampler, uv);
@@ -50,5 +55,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let vertex = vertex_color(in);
     let color = stored * material.tint.rgb * vertex.rgb * material.params.z;
     let alpha = texture_alpha * material.tint.a * vertex.a;
-    return vec4<f32>(srgb_to_linear(color), alpha);
+    var output: SkyCloudFragmentOutput;
+    output.color = vec4<f32>(srgb_to_linear(color), alpha);
+    output.depth = 0.0;
+    return output;
 }

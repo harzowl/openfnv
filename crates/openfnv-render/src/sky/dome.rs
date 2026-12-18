@@ -20,6 +20,7 @@ use crate::color::{scale_color, srgb_rgba};
 use crate::render::{GameAssets, SkyLookFrame};
 use crate::scene::assets::{image_from_dds, mesh_from_vertices};
 use crate::scene::world::load_scene;
+use crate::sky::atmosphere::SkyAtmosphereMaterial;
 use crate::sky::billboard::SkyBillboardMaterial;
 use crate::sky::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
 use crate::sky::cloud::SkyCloudMaterial;
@@ -31,9 +32,8 @@ use crate::sky::{Sky, SkyLook};
 /// Radius of the atmosphere dome in world units.
 ///
 /// The retail dome is a shallow cap, not a full sphere: its top sits at a
-/// fraction of its radius. The dome is depth-tested against opaque terrain, so
-/// it must sit well beyond the loaded cells at every elevation, not just at the
-/// horizon.
+/// fraction of its radius. Sky fragments write far-plane depth, so the dome is
+/// drawn behind every opaque terrain fragment regardless of its surface.
 pub(crate) const SKY_RADIUS: f32 = 100_000.0;
 
 /// Atmosphere model path inside the mesh archive.
@@ -44,10 +44,9 @@ const CLOUDS_MODEL: &str = "Sky\\Clouds.nif";
 
 /// Sort bias for the atmosphere, before every cloud layer.
 ///
-/// Bevy uses `StandardMaterial::depth_bias` both as an additive transparent
-/// sort bias and as the GPU depth-bias constant. A large negative bias keeps
-/// the atmosphere and clouds behind every other transparent; the dome meshes
-/// sit at the sky radius, so opaque world geometry depth-tests in front of them.
+/// Sky materials write far-plane depth so opaque terrain always wins the depth
+/// test; the negative bias only orders translucent sky layers relative to one
+/// another and world effects.
 const ATMOSPHERE_DEPTH_BIAS: f32 = -2_000_000.0;
 
 /// The sky dome entity.
@@ -124,7 +123,7 @@ struct AtmosphereDome {
 pub(crate) fn spawn_sky_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut atmosphere_materials: ResMut<Assets<SkyAtmosphereMaterial>>,
     mut sky_billboards: ResMut<Assets<SkyBillboardMaterial>>,
     mut cloud_materials: ResMut<Assets<SkyCloudMaterial>>,
     assets: Option<Res<GameAssets>>,
@@ -147,7 +146,7 @@ pub(crate) fn spawn_sky_dome(
     spawn_sky_models(
         &mut commands,
         &mut meshes,
-        &mut materials,
+        &mut atmosphere_materials,
         &mut cloud_materials,
         &assets.source,
         root,
@@ -159,7 +158,7 @@ pub(crate) fn spawn_sky_dome(
 fn spawn_sky_models(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    atmosphere_materials: &mut Assets<SkyAtmosphereMaterial>,
     cloud_materials: &mut Assets<SkyCloudMaterial>,
     source: &AssetSource,
     root: Entity,
@@ -179,7 +178,14 @@ fn spawn_sky_models(
     }
 
     let scale = SKY_RADIUS / radius;
-    dome.atmosphere = spawn_atmosphere(commands, meshes, materials, &atmosphere, scale, root);
+    dome.atmosphere = spawn_atmosphere(
+        commands,
+        meshes,
+        atmosphere_materials,
+        &atmosphere,
+        scale,
+        root,
+    );
 
     let Some(clouds) = load_scene(source, CLOUDS_MODEL) else {
         tracing::warn!(model = CLOUDS_MODEL, "cloud model missing");
@@ -199,7 +205,7 @@ fn spawn_sky_models(
 fn spawn_atmosphere(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<SkyAtmosphereMaterial>,
     scene: &Scene,
     scale: f32,
     root: Entity,
@@ -216,12 +222,7 @@ fn spawn_atmosphere(
             continue;
         };
         let mesh = meshes.add(bevy_mesh);
-        let material = materials.add(sky_material(
-            Color::WHITE,
-            None,
-            ATMOSPHERE_DEPTH_BIAS,
-            AlphaMode::Blend,
-        ));
+        let material = materials.add(SkyAtmosphereMaterial::new(ATMOSPHERE_DEPTH_BIAS));
 
         commands.spawn((
             Mesh3d(mesh.clone()),

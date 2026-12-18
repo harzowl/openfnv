@@ -98,6 +98,7 @@ fn cloud_specialize(
     _key: MaterialPipelineKey<SkyCloudMaterial>,
 ) -> Result<(), SpecializedMeshPipelineError> {
     descriptor.primitive.cull_mode = None;
+    far_plane_depth(descriptor);
 
     Ok(())
 }
