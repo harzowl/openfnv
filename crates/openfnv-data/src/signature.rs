@@ -509,5 +509,8 @@ pub(crate) const VTCK: Signature = Signature::new(*b"VTCK");
 /// Actor template form subrecord.
 pub(crate) const TPLT: Signature = Signature::new(*b"TPLT");
 
+/// Perk effect header subrecord.
+pub(crate) const PRKE: Signature = Signature::new(*b"PRKE");
+
 /// Race link subrecord on actor bases.
 pub(crate) const RNAM: Signature = Signature::new(*b"RNAM");

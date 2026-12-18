@@ -129,16 +129,6 @@ fn decodes_miscellaneous_item_data_layouts() {
     assert_eq!(ammo.value, 0);
     assert_eq!(ammo.weight, 0.02);
 
-    let weight = 0.5f32.to_le_bytes();
-    let enit = 15i32.to_le_bytes();
-
-    for kind in [ItemKind::Ingredient, ItemKind::Ingestible] {
-        let item =
-            Item::decode(kind, fields([(b"DATA", &weight), (b"ENIT", &enit)])).expect("consumable");
-        assert_eq!(item.weight, 0.5);
-        assert_eq!(item.value, 15);
-    }
-
     let note = Item::decode(ItemKind::Note, fields([(b"DATA", &[1])])).expect("note");
     assert_eq!(note.kind, ItemKind::Note);
 
@@ -151,6 +141,50 @@ fn decodes_miscellaneous_item_data_layouts() {
     )
     .expect("money");
     assert_eq!(money.value, 5000);
+}
+
+#[test]
+fn decodes_consumable_enit_layouts() {
+    let weight = 0.5f32.to_le_bytes();
+    let enit = 15i32.to_le_bytes();
+
+    for kind in [ItemKind::Ingredient, ItemKind::Ingestible] {
+        let item =
+            Item::decode(kind, fields([(b"DATA", &weight), (b"ENIT", &enit)])).expect("consumable");
+        assert_eq!(item.weight, 0.5);
+        assert_eq!(item.value, 15);
+    }
+
+    let mut long_enit = 25i32.to_le_bytes().to_vec();
+    long_enit.extend_from_slice(&[0u8; 16]);
+
+    let ingestible = Item::decode(
+        ItemKind::Ingestible,
+        fields([(b"DATA", &weight), (b"ENIT", &long_enit)]),
+    )
+    .expect("long ingestible ENIT");
+    assert_eq!(ingestible.value, 25);
+
+    let mut ingredient_enit = 30i32.to_le_bytes().to_vec();
+    ingredient_enit.extend_from_slice(&[0u8; 4]);
+
+    let ingredient = Item::decode(
+        ItemKind::Ingredient,
+        fields([(b"DATA", &weight), (b"ENIT", &ingredient_enit)]),
+    )
+    .expect("eight-byte ingredient ENIT");
+    assert_eq!(ingredient.value, 30);
+}
+
+#[test]
+fn decodes_compact_container_data() {
+    let mut compact = vec![0x02];
+    compact.extend_from_slice(&12.0f32.to_le_bytes());
+
+    let container =
+        Item::decode(ItemKind::Container, fields([(b"DATA", &compact)])).expect("compact");
+    assert!(container.respawns);
+    assert_eq!(container.weight, 12.0);
 }
 
 #[test]
@@ -221,7 +255,8 @@ fn decodes_light_and_rejects_short_item_payloads() {
         (ItemKind::Armor, b"DATA", vec![0u8; 11]),
         (ItemKind::Book, b"DATA", vec![0u8; 9]),
         (ItemKind::Ammo, b"DATA", vec![0u8; 11]),
-        (ItemKind::Container, b"DATA", vec![0u8; 7]),
+        (ItemKind::Container, b"DATA", vec![0u8; 4]),
+        (ItemKind::Ingestible, b"ENIT", vec![0u8; 3]),
         (ItemKind::Armor, b"DNAM", vec![0u8; 3]),
         (ItemKind::Armor, b"DNAM", vec![0u8; 7]),
         (ItemKind::Armor, b"BMDT", vec![0u8; 4]),

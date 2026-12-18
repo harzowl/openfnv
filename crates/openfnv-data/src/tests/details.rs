@@ -92,16 +92,42 @@ fn decodes_reference_links_open_default_and_lock_data() {
     assert_eq!(lock.key, Some(FormId::from_raw(0x802)));
     assert!(lock.locked);
     assert_eq!(lock.broken_stage, 2);
+}
+
+#[test]
+fn decodes_compact_lock_data() {
+    let base = 0x900u32.to_le_bytes();
+    let transform = [0.0f32; 6].map(f32::to_le_bytes).concat();
+    let mut compact_xloc = vec![0u8; 12];
+    compact_xloc[0] = 25;
+    compact_xloc[4..8].copy_from_slice(&0x803u32.to_le_bytes());
+    compact_xloc[8] = 1;
+
+    let compact = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([
+            (b"NAME", &base),
+            (b"DATA", &transform),
+            (b"XLOC", &compact_xloc),
+        ]),
+    )
+    .expect("compact lock");
+    let compact_lock = compact.lock.expect("compact lock data");
+    assert_eq!(compact_lock.level, 25);
+    assert_eq!(compact_lock.key, Some(FormId::from_raw(0x803)));
+    assert!(compact_lock.locked);
+    assert_eq!(compact_lock.broken_stage, 0);
+
     assert!(matches!(
         Reference::decode(
             RecordFlags::from_raw(0),
             fields([
                 (b"NAME", &base),
                 (b"DATA", &transform),
-                (b"XLOC", &[0u8; 19])
+                (b"XLOC", &[0u8; 8])
             ]),
         ),
-        Err(DataError::WrongSize { expected: 20, .. })
+        Err(DataError::WrongSize { expected: 9, .. })
     ));
 }
 
