@@ -3,9 +3,9 @@
 use openfnv_obscript::{CommandScope, command_table};
 
 use super::CommandResult;
-use super::handlers::HandlerRegistration;
+use super::handlers::{ConsoleContext, HandlerRegistration};
 use super::parser::Invocation;
-use crate::{DataDirectory, SessionHost};
+use crate::SessionHost;
 
 /// Header printed before console commands in `help` output.
 const CONSOLE_HEADER: &str = "----CONSOLE COMMANDS--------------------";
@@ -17,11 +17,7 @@ const SCRIPT_HEADER: &str = "----SCRIPT FUNCTIONS--------------------";
 const SETTINGS_HEADER: &str = "----GAME SETTINGS--------------------";
 
 /// Lists console and script commands matching an optional search string.
-fn run_help(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
+fn run_help(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
     let query = invocation.text(0).unwrap_or("");
     let mut lines = vec![CONSOLE_HEADER.to_string()];
 
@@ -31,7 +27,7 @@ fn run_help(
 
     if !query.is_empty() {
         lines.push(SETTINGS_HEADER.to_string());
-        append_settings(&mut lines, host, query);
+        append_settings(&mut lines, context.host, query);
     }
 
     CommandResult::ok(lines)

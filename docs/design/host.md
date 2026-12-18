@@ -65,6 +65,13 @@ Supported command handlers are:
 - `LoadGame` / `load <name>` loads a named OpenFNV save.
 - `GetPos <x|y|z>` prints the player's reference feet position in game units.
 - `GetAngle <x|y|z>` prints the player's reference angles in degrees.
+- `SetGameSetting` / `SetGS <setting> <value>` writes a loaded game setting by editor ID according to its type prefix and echoes `GameSetting <name> >> <value>`; missing settings echo `GameSetting <name> >> NOT FOUND`.
+- `SetINISetting` / `SetINI <setting:category> <value>` writes the live schema field recorded under that original INI name and echoes `INISetting <name> >> <value>`; missing settings echo `INISetting <name> >> NOT FOUND`.
+- `GetINISetting` / `GetINI <setting:category>` reads the live schema field recorded under that original INI name and echoes `INISetting <name> >> <value>`.
+- `RefreshINI` restores the live settings view from the loaded configuration or the last `SaveIniFiles` snapshot.
+- `SaveIniFiles` snapshots the live settings view in memory so `RefreshINI` can restore it; it never writes retail INI files.
+
+The game-setting and INI commands follow [ADR 0016](../adr/0016-own-settings-and-ini-provenance.md): GMST values come from loaded game data, while original INI names resolve to fields carrying matching `legacy_field` metadata in the live `RenderSettings` view. Floats echo with two decimals, booleans as `1` or `0`, and strings raw. `RefreshINI` and `SaveIniFiles` operate only on the in-memory settings snapshot and never read or write retail configuration files.
 
 Unknown commands print `Script command "<name>" not found.`. Commands present in the retail table without a handler print `Command "<name>" is not implemented.`. The complete command index, documentation links and prerequisite issue links live in the embedded command table and #405. A guarded check requires every table row to be classified as implemented, parser, unused or blocked, every implemented entry to have a console or script registration, and every registered handler or script command to name an implemented table entry. The console and menu never own input at the same time; Escape closes the console before it can open the pause menu.
 

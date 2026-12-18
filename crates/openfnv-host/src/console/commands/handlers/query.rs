@@ -5,7 +5,8 @@ use openfnv_data::Rotation;
 
 use super::super::CommandResult;
 use super::super::parser::{Invocation, PLAYER_REFERENCE};
-use crate::{DataDirectory, SessionHost};
+use super::ConsoleContext;
+use crate::SessionHost;
 
 /// Which player reference pose component a query handler prints.
 #[derive(Clone, Copy)]
@@ -18,12 +19,8 @@ enum PoseComponent {
 }
 
 /// Prints one player position axis.
-fn get_pos(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    query_axis(invocation, host, PoseComponent::Position)
+fn get_pos(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    query_axis(invocation, context.host, PoseComponent::Position)
 }
 
 inventory::submit! {
@@ -31,12 +28,8 @@ inventory::submit! {
 }
 
 /// Prints one player rotation angle axis.
-fn get_angle(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    query_axis(invocation, host, PoseComponent::Angles)
+fn get_angle(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    query_axis(invocation, context.host, PoseComponent::Angles)
 }
 
 inventory::submit! {

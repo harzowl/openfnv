@@ -450,6 +450,7 @@ mod console;
 mod console_commands;
 mod console_features;
 mod console_repeat;
+mod console_settings;
 mod debug;
 mod debug_panel;
 mod menu;

@@ -231,15 +231,25 @@ fn console_commands_report_success_and_failure_status() {
     let (mut app, _directory, data) = save_app();
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
-    assert!(crate::console::commands::execute_line_result("help", &mut host, None).success);
-    assert!(!crate::console::commands::execute_line_result("nonesuch", &mut host, None).success);
-    assert!(!crate::console::commands::execute_line_result("tgm", &mut host, None).success);
-    assert!(!crate::console::commands::execute_line_result("fw Missing", &mut host, None).success);
+    assert!(crate::console::commands::execute_line_result("help", &mut host, None, None).success);
     assert!(
-        !crate::console::commands::execute_line_result("player.GetPos", &mut host, None).success
+        !crate::console::commands::execute_line_result("nonesuch", &mut host, None, None).success
+    );
+    assert!(!crate::console::commands::execute_line_result("tgm", &mut host, None, None).success);
+    assert!(
+        !crate::console::commands::execute_line_result("fw Missing", &mut host, None, None).success
     );
     assert!(
-        crate::console::commands::execute_line_result("save quicktest", &mut host, Some(&data))
+        !crate::console::commands::execute_line_result("player.GetPos", &mut host, None, None)
             .success
+    );
+    assert!(
+        crate::console::commands::execute_line_result(
+            "save quicktest",
+            &mut host,
+            Some(&data),
+            None
+        )
+        .success
     );
 }

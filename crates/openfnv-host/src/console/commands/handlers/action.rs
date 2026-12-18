@@ -6,7 +6,8 @@ use super::super::CommandResult;
 use super::super::parser::{Invocation, PLAYER_REFERENCE};
 use super::super::save;
 use super::super::types::{ActorValueName, GlobalName};
-use crate::{DataDirectory, SessionHost};
+use super::ConsoleContext;
+use crate::SessionHost;
 
 /// Sets the session clock from a `set gamehour to <value>` statement.
 pub(crate) fn run_set(global: GlobalName, value: f64, host: &mut SessionHost) -> CommandResult {
@@ -28,12 +29,8 @@ pub(crate) fn run_set(global: GlobalName, value: f64, host: &mut SessionHost) ->
 }
 
 /// Toggles free-flight collision.
-fn toggle_collision(
-    _invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    if let Some(session) = host.session.as_mut() {
+fn toggle_collision(_invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    if let Some(session) = context.host.session.as_mut() {
         let next = !session.is_flying();
         session.set_flying(next);
     }
@@ -49,11 +46,7 @@ inventory::submit! {
 }
 
 /// Sets a player actor value.
-fn set_actor_value(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
+fn set_actor_value(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
     if invocation.owner != Some(PLAYER_REFERENCE) {
         return CommandResult::error(unsupported_reference(invocation.owner));
     }
@@ -72,7 +65,7 @@ fn set_actor_value(
 
     match attribute {
         ActorValueName::SpeedMult => {
-            if let Some(session) = host.session.as_mut() {
+            if let Some(session) = context.host.session.as_mut() {
                 session.set_speed_multiplier(amount);
             }
 
@@ -126,12 +119,8 @@ fn change_weather(
 }
 
 /// Forces a loaded weather form immediately, optionally pinning the override.
-fn force_weather(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    change_weather(invocation, host, WeatherChange::Force)
+fn force_weather(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    change_weather(invocation, context.host, WeatherChange::Force)
 }
 
 inventory::submit! {
@@ -142,12 +131,8 @@ inventory::submit! {
 }
 
 /// Selects the next weather form without an immediate transition.
-fn set_weather(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    change_weather(invocation, host, WeatherChange::Set)
+fn set_weather(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    change_weather(invocation, context.host, WeatherChange::Set)
 }
 
 inventory::submit! {
@@ -155,12 +140,8 @@ inventory::submit! {
 }
 
 /// Releases a pinned weather override.
-fn release_weather_override(
-    _invocation: Invocation,
-    host: &mut SessionHost,
-    _data: Option<&DataDirectory>,
-) -> CommandResult {
-    let Some(session) = host.session.as_mut() else {
+fn release_weather_override(_invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    let Some(session) = context.host.session.as_mut() else {
         return CommandResult::done();
     };
 
@@ -177,12 +158,8 @@ inventory::submit! {
 }
 
 /// Saves the session to an OpenFNV save file.
-fn save_game(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    data: Option<&DataDirectory>,
-) -> CommandResult {
-    save::run_save(invocation.text(0), host, data)
+fn save_game(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    save::run_save(invocation.text(0), context.host, context.data)
 }
 
 inventory::submit! {
@@ -190,12 +167,8 @@ inventory::submit! {
 }
 
 /// Loads the session from an OpenFNV save file.
-fn load_game(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    data: Option<&DataDirectory>,
-) -> CommandResult {
-    save::run_load(host, invocation.text(0), data)
+fn load_game(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
+    save::run_load(context.host, invocation.text(0), context.data)
 }
 
 inventory::submit! {

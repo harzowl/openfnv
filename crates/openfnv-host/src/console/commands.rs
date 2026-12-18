@@ -7,6 +7,7 @@ mod save;
 pub(crate) use openfnv_ui::console::types;
 
 use openfnv_obscript::command_table;
+use openfnv_render::RenderSettings;
 
 use crate::{DataDirectory, SessionHost};
 use handlers as command_handlers;
@@ -23,6 +24,9 @@ pub(crate) struct CommandResult {
 
     /// Optional toast queued by host-facing commands.
     pub(crate) toast: Option<String>,
+
+    /// Whether the command mutated the live settings view.
+    pub(crate) settings_changed: bool,
 }
 
 impl CommandResult {
@@ -32,6 +36,7 @@ impl CommandResult {
             lines,
             success: true,
             toast: None,
+            settings_changed: false,
         }
     }
 
@@ -46,7 +51,15 @@ impl CommandResult {
             lines,
             success: false,
             toast: None,
+            settings_changed: false,
         }
+    }
+
+    /// Marks that this command mutated the live settings view.
+    pub(crate) fn with_settings_change(mut self) -> Self {
+        self.settings_changed = true;
+
+        self
     }
 
     /// Builds a failed result with one error line.
@@ -73,7 +86,7 @@ pub(crate) fn execute_line(
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
 ) -> Vec<String> {
-    execute_line_result(line, host, data).lines
+    execute_line_result(line, host, data, None).lines
 }
 
 /// Runs one console line and returns its printed lines and success status.
@@ -81,11 +94,12 @@ pub(crate) fn execute_line_result(
     line: &str,
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
+    settings: Option<&mut RenderSettings>,
 ) -> CommandResult {
     match parser::parse_input(line, host) {
         Ok(ParsedInput::Set { global, value }) => command_handlers::run_set(global, value, host),
         Ok(ParsedInput::Command { invocation }) => {
-            command_handlers::execute(invocation, host, data)
+            command_handlers::execute(invocation, host, data, settings)
         }
         Err(error) if error.is_empty() => CommandResult::done(),
         Err(error) => CommandResult::error(error),
