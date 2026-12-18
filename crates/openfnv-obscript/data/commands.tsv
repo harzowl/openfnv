@@ -20,7 +20,7 @@ C	272	TogglePrimitives	TPR	Toggle primitive rendering.	0	https://geckwiki.com/in
 C	273	ShowScenegraph	SSG	Create a window with the full game scene graph or the scene graph of the selected reference.	0	https://geckwiki.com/index.php?search=ShowScenegraph	blocked	renderer	
 C	274	ShowScenegraph	SFSG	Create a window with the full game scene graph, open to the node corresponding to the selected reference (if any).	0	https://geckwiki.com/index.php?search=ShowScenegraph	blocked	renderer	
 C	275	ToggleMagicStats	TMS	Toggle magic stats display.	0	https://geckwiki.com/index.php?search=ToggleMagicStats	blocked	renderer	
-C	276	ShowAnim	SA	Show Animation and Actor status.	1	https://geckwiki.com/index.php?search=ShowAnim	blocked	actors	
+C	276	ShowAnim	SA	Show Animation and Actor status.	1	https://geckwiki.com/index.php?search=ShowAnim	blocked	renderer	
 C	277	Show1stPerson	S1ST	Show the 1st person Model from the 3rd person camera. If in 3rd person mode it will show both.	0	https://geckwiki.com/index.php?search=Show1stPerson	blocked	ui	
 C	278	Help		Show this help.	0	https://geckwiki.com/index.php?search=Help	implemented		openfnv-host/src/console/commands/help.rs;openfnv-host/src/tests/console_commands.rs	0	1	String	1	1	Integer
 C	279	ToggleNavMesh	TNM	Toggle blocked display.	0	https://geckwiki.com/index.php?search=ToggleNavMesh	blocked	ai		1	1	Integer
@@ -57,7 +57,7 @@ C	309	BetaComment	BC	Add comment to [General] 'sBetaCommentFile' file.\n  NOTE: 
 C	310	ToggleCellNode	TCN	Toggle 3D for a Cell child node: 0-Actor, 1-Marker, 2-Land, 3-Water, 4-Static, 5-Active	0	https://geckwiki.com/index.php?search=ToggleCellNode	blocked	renderer		1	0	Integer
 C	311	ToggleTrees	TT	Turn trees on/off	0	https://geckwiki.com/index.php?search=ToggleTrees	blocked	renderer	
 C	312	Verbose	VERBOSE	Toggle verbose combat/AI messages	0	https://geckwiki.com/index.php?search=Verbose	unused		
-C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	blocked	actors	
+C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs
 C	314	RefreshShaders	RS	Reload HLSL shaders from disk	0	https://geckwiki.com/index.php?search=RefreshShaders	blocked	renderer	
 C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
 C	316	ToggleConversations	TCONV	Toggle conversation stats	0	https://geckwiki.com/index.php?search=ToggleConversations	blocked	quests	
@@ -68,15 +68,15 @@ C	320	DumpTexturePalette	DTP	Dump texture palette contents to file\n param is so
 C	321	DumpModelMap	DMM	Dump model map contents to file	0	https://geckwiki.com/index.php?search=DumpModelMap	blocked	ui		0	1	String
 C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	https://geckwiki.com/index.php?search=CenterOnWorld	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs	27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
 C	323	ToggleGrass	TG	Toggle grass display.	0	https://geckwiki.com/index.php?search=ToggleGrass	blocked	renderer	
-C	324	AddFaceAnimNote	AFAN	Add a face animation note.	1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	actors		0	0	String
+C	324	AddFaceAnimNote	AFAN	Add a face animation note.	1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	renderer		0	0	String
 C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs
-C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0	https://geckwiki.com/index.php?search=ToggleEmotions	blocked	actors	
+C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0	https://geckwiki.com/index.php?search=ToggleEmotions	blocked	renderer	
 C	327	AddDecal		Add a decal.	0	https://geckwiki.com/index.php?search=AddDecal	blocked	renderer	
 C	328	TestCode		Run engine test code.	0	https://geckwiki.com/index.php?search=TestCode	unused			2	1	Float
 C	329	PlayerSpellBook	psb	Add all spells to player.	0	https://geckwiki.com/index.php?search=PlayerSpellBook	blocked	combat	
 C	330	PrintAiList	pai	Printed Ai Lists.	0	https://geckwiki.com/index.php?search=PrintAiList	blocked	ai	
 C	331	ShowQuestTargets	SQT	Show current quest targets	0	https://geckwiki.com/index.php?search=ShowQuestTargets	blocked	quests	
-C	332	HairTint		3 ints, RGB	0	https://geckwiki.com/index.php?search=HairTint	blocked	actors		1	0	Integer	1	0	Integer	1	0	Integer
+C	332	HairTint		3 ints, RGB	0	https://geckwiki.com/index.php?search=HairTint	blocked	renderer		1	0	Integer	1	0	Integer	1	0	Integer
 C	333	SaveGame	save	SaveGame <filename>	0	https://geckwiki.com/index.php?search=SaveGame	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
 C	334	LoadGame	load	LoadGame <filename>	0	https://geckwiki.com/index.php?search=LoadGame	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
 C	335	TestAllCells	TAC	Test All Cells (0 - stop, 1 - start, 2 - interiors, 3 - current world)	0	https://geckwiki.com/index.php?search=TestAllCells	unused			1	0	Integer
@@ -100,7 +100,7 @@ C	352	SetTargetRefraction	str	Sets the refractive value of the target	0	https://
 C	353	SetTargetRefractionFire	strf	Sets the refractive fire value of the target	0	https://geckwiki.com/index.php?search=SetTargetRefractionFire	blocked	renderer		2	0	Float	1	0	Int
 C	354	ToggleRefractionDebug	trd	Toggles refraction debug render texture	0	https://geckwiki.com/index.php?search=ToggleRefractionDebug	blocked	renderer	
 C	355	ToggleCharControllerShape	TCCS	Toggle char controller shape type.	0	https://geckwiki.com/index.php?search=ToggleCharControllerShape	blocked	physics	
-C	356	ShowHeadTrackTarget	SHeadT	Show the head track target if set from look function	1	https://geckwiki.com/index.php?search=ShowHeadTrackTarget	blocked	actors	
+C	356	ShowHeadTrackTarget	SHeadT	Show the head track target if set from look function	1	https://geckwiki.com/index.php?search=ShowHeadTrackTarget	blocked	renderer	
 C	357	SetSkyParam	SSP	Sets various values for the sky	0	https://geckwiki.com/index.php?search=SetSkyParam	blocked	renderer		2	0	Float	2	0	Float
 C	358	SetHDRParam	SHP	Sets various values for the HDR shader	0	https://geckwiki.com/index.php?search=SetHDRParam	blocked	renderer		2	0	Float	2	0	Float	2	0	Float	2	0	Float	2	0	Float	2	0	Float
 C	359	ShowPivot	SP	Puts a temporary yellow plus at the pivot point of the selected reference.	1	https://geckwiki.com/index.php?search=ShowPivot	blocked	renderer	
@@ -127,7 +127,7 @@ C	379	BeginTrace	bt	Creates a trace file (Xenon only)	0	https://geckwiki.com/ind
 C	380	RunCellTest	rct	Runs a cell test	0	https://geckwiki.com/index.php?search=RunCellTest	unused			1	1	Integer
 C	381	StartAllQuests	saq	Starts all quests	0	https://geckwiki.com/index.php?search=StartAllQuests	blocked	quests	
 C	382	CompleteAllQuestStages	caqs	Sets all quest stages	0	https://geckwiki.com/index.php?search=CompleteAllQuestStages	blocked	quests	
-C	383	FlushNonPersistActors	Flush	Deletes all the actors in High who are not persistant	0	https://geckwiki.com/index.php?search=FlushNonPersistActors	blocked	actors		1	0	Integer
+C	383	FlushNonPersistActors	Flush	Deletes all the actors in High who are not persistant	0	https://geckwiki.com/index.php?search=FlushNonPersistActors	blocked	ai		1	0	Integer
 C	384	ToggleFogOfWar	TFOW	Turns fog of war on or off.	0	https://geckwiki.com/index.php?search=ToggleFogOfWar	blocked	ui	
 C	385	OutputLocalMapPictures	OLMP	Writes out the current local map.	0	https://geckwiki.com/index.php?search=OutputLocalMapPictures	blocked	ui	
 C	386	SetGamma	sg	Sets new gamma ramp.	0	https://geckwiki.com/index.php?search=SetGamma	blocked	renderer		2	0	Float
@@ -177,7 +177,7 @@ C	429	ClearScreenBlood	csb	Clear screen blood	0	https://geckwiki.com/index.php?s
 C	430	ScreenBloodTest	tsbTEST	Toggle screen blood debugging	0	https://geckwiki.com/index.php?search=ScreenBloodTest	blocked	renderer	
 C	431	ResetDialogueFlags	rdf	Debug resets SayOnce, TalkedToPc, etc.	0	https://geckwiki.com/index.php?search=ResetDialogueFlags	blocked	quests	
 C	432	ResetAllTerminals	rat	Debug resets all hacked/locked terminals.	0	https://geckwiki.com/index.php?search=ResetAllTerminals	blocked	ui	
-C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	blocked	actors		5	0	Actor Value
+C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	5	0	Actor Value
 C	434	CloseAllMenus	cam	Closes all open menus	0	https://geckwiki.com/index.php?search=CloseAllMenus	blocked	ui	
 C	435	ToggleBoundVisGeom	tbvg	Toggles bound visualization for a ref	0	https://geckwiki.com/index.php?search=ToggleBoundVisGeom	blocked	renderer	
 C	436	DebugMilesPS3	dm3	Enumerates Miles samples and streams	0	https://geckwiki.com/index.php?search=DebugMilesPS3	unused		
@@ -196,19 +196,19 @@ C	448	TestDegrade		degrades the specified number of MB of textures. negative val
 C	449	ToggleDepthBias	tdb	toggles depth bias for decals on or off	0	https://geckwiki.com/index.php?search=ToggleDepthBias	blocked	renderer	
 C	450	ToggleSPURenderBatch	tSPURB	toggles the SPU render batch on or off	0	https://geckwiki.com/index.php?search=ToggleSPURenderBatch	unused		
 C	451	ToggleSPUTransformUpdate	tSPUTU	toggles the SPU transform update on or off	0	https://geckwiki.com/index.php?search=ToggleSPUTransformUpdate	unused		
-C	452	ModifyFaceGen	mfg	Modify FaceGen Functionality	0	https://geckwiki.com/index.php?search=ModifyFaceGen	blocked	actors		0	0	String	1	1	Integer	1	1	Integer
+C	452	ModifyFaceGen	mfg	Modify FaceGen Functionality	0	https://geckwiki.com/index.php?search=ModifyFaceGen	blocked	renderer		0	0	String	1	1	Integer	1	1	Integer
 C	453	ForceRSXCrash	fRSX	Forces an RSX crash	0	https://geckwiki.com/index.php?search=ForceRSXCrash	unused		
 C	454	SetEmitterParticleMax		Sets the maximum number of particles emitted by a non-master particle system emitter	0	https://geckwiki.com/index.php?search=SetEmitterParticleMax	blocked	renderer		1	0	Integer
 C	455	SetMPSParticleMax		Sets the maximum number of particles emitted by master particle system emitter set	0	https://geckwiki.com/index.php?search=SetMPSParticleMax	blocked	renderer		1	0	Integer
 C	456	SetTaskThreadSleep		Sets the task thread sleep value (-1 to disable).	0	https://geckwiki.com/index.php?search=SetTaskThreadSleep	unused			1	0	Integer
 C	457	SetTaskThreadUpdateSleep		Sets the task thread update sleep value (-1 to disable).	0	https://geckwiki.com/index.php?search=SetTaskThreadUpdateSleep	unused			1	0	Integer
-C	458	EvalActorTextures	EAT	Evaluate actor textures.	0	https://geckwiki.com/index.php?search=EvalActorTextures	blocked	actors	
+C	458	EvalActorTextures	EAT	Evaluate actor textures.	0	https://geckwiki.com/index.php?search=EvalActorTextures	blocked	renderer	
 C	459	EnableWeaponMod		Mods the current weapon with the slot	1	https://geckwiki.com/index.php?search=EnableWeaponMod	blocked	combat		21	0	Weapon	1	1	Mod Slot
 C	460	ToggleProjectileDebug	TP	Show debug lines/shapes for projectiles.	0	https://geckwiki.com/index.php?search=ToggleProjectileDebug	blocked	combat	
 S	4096	UnusedFunction0			1	https://geckwiki.com/index.php/UnusedFunction0	unused		
 S	4097	GetDistance		Get the distance between two references.	1	https://geckwiki.com/index.php/GetDistance	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID
 S	4098	AddItem		Adds an item to a reference inventory.	1	https://geckwiki.com/index.php/AddItem	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	50	0	ObjectID	1	0	Count	1	1	Flag
-S	4099	SetEssential			0	https://geckwiki.com/index.php/SetEssential	blocked	actors		25	0	Actor Base	1	1	Integer
+S	4099	SetEssential		Sets whether an actor base is essential.	0	https://geckwiki.com/index.php/SetEssential	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	25	0	Actor Base	1	1	Integer
 S	4100	Rotate		Rotates the reference at a speed in degrees per second.	1	https://geckwiki.com/index.php/Rotate	implemented		openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs	8	0	Axis	1	0	Speed
 S	4101	GetLocked		Returns the reference's lock access state.	1	https://geckwiki.com/index.php/GetLocked	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4102	GetPos		Get a reference's position on an axis.	1	https://geckwiki.com/index.php/GetPos	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis
@@ -218,15 +218,15 @@ S	4105	SetAngle		Set a reference's angle on an axis.	1	https://geckwiki.com/inde
 S	4106	GetStartingPos		Returns one original position axis of the reference.	1	https://geckwiki.com/index.php/GetStartingPos	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	8	0	Axis
 S	4107	GetStartingAngle		Returns one original rotation axis of the reference in degrees.	1	https://geckwiki.com/index.php/GetStartingAngle	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	8	0	Axis
 S	4108	GetSecondsPassed		Get seconds passed since the last script.	0	https://geckwiki.com/index.php/GetSecondsPassed	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
-S	4109	Activate			1	https://geckwiki.com/index.php/Activate	blocked	actors		4	1	ObjectReferenceID	1	1	Integer
-S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	https://geckwiki.com/index.php/GetActorValue	blocked	actors		5	0	Actor Value
-S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	5	0	Actor Value	1	0	Amount
-S	4112	ModActorValue	ModAV	Modify an actor value. [player.modav luck, -10]	1	https://geckwiki.com/index.php/ModActorValue	blocked	actors		5	0	Actor Value	1	0	Amount
+S	4109	Activate			1	https://geckwiki.com/index.php/Activate	blocked	attachments		4	1	ObjectReferenceID	1	1	Integer
+S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	https://geckwiki.com/index.php/GetActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value
+S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
+S	4112	ModActorValue	ModAV	Modify an actor value. [player.modav luck, -10]	1	https://geckwiki.com/index.php/ModActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
 S	4113	SetAtStart		Restores the reference to its starting position and rotation.	1	https://geckwiki.com/index.php/SetAtStart	implemented		openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4114	GetCurrentTime		Get the current game hour.	0	https://geckwiki.com/index.php/GetCurrentTime	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
-S	4115	PlayGroup		IE: PlayGroup SEQNAME 1	1	https://geckwiki.com/index.php/PlayGroup	blocked	actors		10	0	Animation Group	1	0	Flags
-S	4116	LoopGroup			1	https://geckwiki.com/index.php/LoopGroup	blocked	actors		10	0	Animation Group	1	0	Integer	1	0	Flags
-S	4117	SkipAnim			1	https://geckwiki.com/index.php/SkipAnim	blocked	actors	
+S	4115	PlayGroup		IE: PlayGroup SEQNAME 1	1	https://geckwiki.com/index.php/PlayGroup	blocked	renderer		10	0	Animation Group	1	0	Flags
+S	4116	LoopGroup			1	https://geckwiki.com/index.php/LoopGroup	blocked	renderer		10	0	Animation Group	1	0	Integer	1	0	Flags
+S	4117	SkipAnim			1	https://geckwiki.com/index.php/SkipAnim	blocked	renderer	
 S	4118	StartCombat			1	https://geckwiki.com/index.php/StartCombat	blocked	combat		6	0	Actor
 S	4119	StopCombat			1	https://geckwiki.com/index.php/StopCombat	blocked	combat	
 S	4120	GetScale		Get a reference's scale.	1	https://geckwiki.com/index.php/GetScale	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
@@ -247,11 +247,11 @@ S	4134	PlaySound		Play a 2D sound. (Optional: 1 to indicate a system sound, 0 ot
 S	4135	GetDisease			1	https://geckwiki.com/index.php/GetDisease	blocked	combat	
 S	4136	GetVampire			1	https://geckwiki.com/index.php/GetVampire	blocked	combat	
 S	4137	GetClothingValue		Returns worn armor clothing value.	1	https://geckwiki.com/index.php/GetClothingValue	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
-S	4138	SameFaction			1	https://geckwiki.com/index.php/SameFaction	blocked	actors		6	0	Actor
-S	4139	SameRace			1	https://geckwiki.com/index.php/SameRace	blocked	actors		6	0	Actor
-S	4140	SameSex			1	https://geckwiki.com/index.php/SameSex	blocked	actors		6	0	Actor
+S	4138	SameFaction		Checks whether two actors share a faction.	1	https://geckwiki.com/index.php/SameFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
+S	4139	SameRace		Checks whether two actors share a race.	1	https://geckwiki.com/index.php/SameRace	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
+S	4140	SameSex		Checks whether two actors share a sex.	1	https://geckwiki.com/index.php/SameSex	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
 S	4141	GetDetected			1	https://geckwiki.com/index.php/GetDetected	blocked	ai		6	0	Actor
-S	4142	GetDead			1	https://geckwiki.com/index.php/GetDead	blocked	actors	
+S	4142	GetDead		Returns whether the reference is dead.	1	https://geckwiki.com/index.php/GetDead	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4143	GetItemCount		Returns the count of an item in a reference inventory.	1	https://geckwiki.com/index.php/GetItemCount	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	50	0	ObjectID
 S	4144	GetGold		Returns caps held by a reference.	1	https://geckwiki.com/index.php/GetGold	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4145	GetSleeping			1	https://geckwiki.com/index.php/GetSleeping	blocked	ai	
@@ -265,31 +265,31 @@ S	4152	GetQuestRunning	GetQR		0	https://geckwiki.com/index.php/GetQuestRunning	b
 S	4153	SetStage			0	https://geckwiki.com/index.php/SetStage	blocked	quests		14	0	Quest	23	0	Stage
 S	4154	GetStage			0	https://geckwiki.com/index.php/GetStage	blocked	quests		14	0	Quest
 S	4155	GetStageDone			0	https://geckwiki.com/index.php/GetStageDone	blocked	quests		14	0	Quest	23	0	Stage
-S	4156	GetFactionRankDifference			1	https://geckwiki.com/index.php/GetFactionRankDifference	blocked	actors		17	0	Faction	6	0	Actor
+S	4156	GetFactionRankDifference		Returns the caller faction rank difference.	1	https://geckwiki.com/index.php/GetFactionRankDifference	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	6	0	Actor
 S	4157	GetAlarmed			1	https://geckwiki.com/index.php/GetAlarmed	blocked	ai	
 S	4158	IsRaining		Check whether it is raining.	0	https://geckwiki.com/index.php/IsRaining	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
-S	4159	GetAttacked			1	https://geckwiki.com/index.php/GetAttacked	blocked	actors	
-S	4160	GetIsCreature			1	https://geckwiki.com/index.php/GetIsCreature	blocked	actors	
+S	4159	GetAttacked			1	https://geckwiki.com/index.php/GetAttacked	blocked	combat	
+S	4160	GetIsCreature		Checks whether the actor base is a creature.	1	https://geckwiki.com/index.php/GetIsCreature	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4161	GetLockLevel		Returns the reference's lock level.	1	https://geckwiki.com/index.php/GetLockLevel	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4162	GetShouldAttack			1	https://geckwiki.com/index.php/GetShouldAttack	blocked	ai		6	0	Actor
 S	4163	GetInCell		Returns whether the reference is in a named cell.	1	https://geckwiki.com/index.php/GetInCell	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	9	0	Cell
-S	4164	GetIsClass			1	https://geckwiki.com/index.php/GetIsClass	blocked	actors		16	0	Class
-S	4165	GetIsRace			1	https://geckwiki.com/index.php/GetIsRace	blocked	actors		15	0	Race
-S	4166	GetIsSex			1	https://geckwiki.com/index.php/GetIsSex	blocked	actors		18	0	Sex
-S	4167	GetInFaction			1	https://geckwiki.com/index.php/GetInFaction	blocked	actors		17	0	Faction
+S	4164	GetIsClass		Checks whether the actor has a class.	1	https://geckwiki.com/index.php/GetIsClass	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	16	0	Class
+S	4165	GetIsRace		Checks whether the actor has a race.	1	https://geckwiki.com/index.php/GetIsRace	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	15	0	Race
+S	4166	GetIsSex		Checks whether the actor has a sex.	1	https://geckwiki.com/index.php/GetIsSex	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	18	0	Sex
+S	4167	GetInFaction		Checks whether the actor belongs to a faction.	1	https://geckwiki.com/index.php/GetInFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
 S	4168	GetIsID		Returns whether the reference's base form matches a form.	1	https://geckwiki.com/index.php/GetIsID	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	21	0	ObjectID
-S	4169	GetFactionRank			1	https://geckwiki.com/index.php/GetFactionRank	blocked	actors		17	0	Faction
+S	4169	GetFactionRank		Returns the actor faction rank.	1	https://geckwiki.com/index.php/GetFactionRank	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
 S	4170	GetGlobalValue		Get a global variable's value.	0	https://geckwiki.com/index.php/GetGlobalValue	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs	19	0	Global
 S	4171	IsSnowing		Check whether it is snowing.	0	https://geckwiki.com/index.php/IsSnowing	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
-S	4172	GetDisposition			1	https://geckwiki.com/index.php/GetDisposition	blocked	actors		6	0	Actor
+S	4172	GetDisposition		Returns disposition toward another actor.	1	https://geckwiki.com/index.php/GetDisposition	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
 S	4173	GetRandomPercent		Get a random integer from 0 to 99.	0	https://geckwiki.com/index.php/GetRandomPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
 S	4174	StreamMusic			0	https://geckwiki.com/index.php/StreamMusic	blocked	audio		0	0	String
 S	4175	GetQuestVariable			0	https://geckwiki.com/index.php/GetQuestVariable	blocked	quests		14	0	Quest	22	0	Variable Name
-S	4176	GetLevel			1	https://geckwiki.com/index.php/GetLevel	blocked	actors	
+S	4176	GetLevel		Returns the actor level.	1	https://geckwiki.com/index.php/GetLevel	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4177	GetArmorRating		Returns equipped armor rating.	1	https://geckwiki.com/index.php/GetArmorRating	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4178	RemoveItem		Removes an item from a reference inventory.	1	https://geckwiki.com/index.php/RemoveItem	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	50	0	ObjectID	1	0	Count	1	1	Flag
-S	4179	ModDisposition			1	https://geckwiki.com/index.php/ModDisposition	blocked	actors		6	0	Actor	1	0	Value
-S	4180	GetDeadCount			0	https://geckwiki.com/index.php/GetDeadCount	blocked	actors		25	0	Actor Base
+S	4179	ModDisposition		Adjusts disposition toward another actor.	1	https://geckwiki.com/index.php/ModDisposition	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor	1	0	Value
+S	4180	GetDeadCount		Counts dead references of an actor base.	0	https://geckwiki.com/index.php/GetDeadCount	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	25	0	Actor Base
 S	4181	ShowMap			0	https://geckwiki.com/index.php/ShowMap	blocked	ui		24	0	Map Marker	1	1	Integer
 S	4182	StartConversation		Start a conversation [Bob.StartConversation Joe, SecretTopic]	1	https://geckwiki.com/index.php/StartConversation	blocked	ai		4	0	TESObjectREFR	13	1	Topic	4	1	TESObjectREFR	4	1	TESObjectREFR	1	1	Integer	1	1	Integer
 S	4183	Drop		Drops items from the reference's inventory.	1	https://geckwiki.com/index.php/Drop	implemented		openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs	3	0	ObjectID	1	0	Count
@@ -297,8 +297,8 @@ S	4184	AddTopic			0	https://geckwiki.com/index.php/AddTopic	blocked	quests		13	0
 S	4185	ShowMessage			0	https://geckwiki.com/index.php/ShowMessage	blocked	quests		49	0	Message
 S	4186	SetAlert			1	https://geckwiki.com/index.php/SetAlert	blocked	ai		1	0	Integer
 S	4187	GetIsAlerted			1	https://geckwiki.com/index.php/GetIsAlerted	blocked	ai	
-S	4188	Look			1	https://geckwiki.com/index.php/Look	blocked	actors		4	0	ObjectReferenceID	1	1	Integer
-S	4189	StopLook			1	https://geckwiki.com/index.php/StopLook	blocked	actors	
+S	4188	Look			1	https://geckwiki.com/index.php/Look	blocked	ai		4	0	ObjectReferenceID	1	1	Integer
+S	4189	StopLook			1	https://geckwiki.com/index.php/StopLook	blocked	ai	
 S	4190	EvaluatePackage	evp		1	https://geckwiki.com/index.php/EvaluatePackage	blocked	ai	
 S	4191	SendAssaultAlarm			0	https://geckwiki.com/index.php/SendAssaultAlarm	blocked	ai		6	1	Actor	17	1	Faction
 S	4192	EnablePlayerControls		7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0	0	https://geckwiki.com/index.php/EnablePlayerControls	blocked	ui		1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
@@ -307,11 +307,11 @@ S	4194	GetPlayerControlsDisabled		7 optional (0/1) values. movement|pipboy|fight
 S	4195	GetHeadingAngle		Returns the angle to a target reference in degrees.	1	https://geckwiki.com/index.php/GetHeadingAngle	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	4	0	ObjectReferenceID
 S	4196	PickIdle			1	https://geckwiki.com/index.php/PickIdle	blocked	ai	
 S	4197	IsWeaponOut			1	https://geckwiki.com/index.php/IsWeaponOut	blocked	combat	
-S	4198	IsTorchOut			1	https://geckwiki.com/index.php/IsTorchOut	blocked	actors	
-S	4199	IsShieldOut			1	https://geckwiki.com/index.php/IsShieldOut	blocked	actors	
+S	4198	IsTorchOut			1	https://geckwiki.com/index.php/IsTorchOut	blocked	renderer	
+S	4199	IsShieldOut			1	https://geckwiki.com/index.php/IsShieldOut	blocked	renderer	
 S	4200	CreateDetectionEvent			1	https://geckwiki.com/index.php/CreateDetectionEvent	blocked	ai		4	0	TESObjectREFR	1	0	Integer	1	1	Integer
-S	4201	IsActionRef			1	https://geckwiki.com/index.php/IsActionRef	blocked	actors		4	0	ObjectReferenceID
-S	4202	IsFacingUp			1	https://geckwiki.com/index.php/IsFacingUp	blocked	actors	
+S	4201	IsActionRef			1	https://geckwiki.com/index.php/IsActionRef	blocked	attachments		4	0	ObjectReferenceID
+S	4202	IsFacingUp			1	https://geckwiki.com/index.php/IsFacingUp	blocked	renderer	
 S	4203	GetKnockedState			1	https://geckwiki.com/index.php/GetKnockedState	blocked	combat	
 S	4204	GetWeaponAnimType			1	https://geckwiki.com/index.php/GetWeaponAnimType	blocked	combat	
 S	4205	IsWeaponSkillType			1	https://geckwiki.com/index.php/IsWeaponSkillType	blocked	combat		5	0	Actor Value
@@ -321,47 +321,47 @@ S	4208	IsIdlePlaying			1	https://geckwiki.com/index.php/IsIdlePlaying	blocked	ai
 S	4209	CompleteQuest			0	https://geckwiki.com/index.php/CompleteQuest	blocked	quests		14	0	Quest
 S	4210	Lock		Locks the reference at an optional lock level.	1	https://geckwiki.com/index.php/Lock	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	1	1	Integer	1	1	Integer
 S	4211	UnLock		Unlocks the reference.	1	https://geckwiki.com/index.php/UnLock	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	1	1	Integer
-S	4212	GetMinorCrimeCount			1	https://geckwiki.com/index.php/GetMinorCrimeCount	blocked	actors	
-S	4213	GetMajorCrimeCount			1	https://geckwiki.com/index.php/GetMajorCrimeCount	blocked	actors	
-S	4214	GetActorAggroRadiusViolated			1	https://geckwiki.com/index.php/GetActorAggroRadiusViolated	blocked	actors	
-S	4215	GetCrimeKnown			1	https://geckwiki.com/index.php/GetCrimeKnown	blocked	actors		28	0	Crime Type	6	0	Criminal	6	0	Victim
-S	4216	SetEnemy			0	https://geckwiki.com/index.php/SetEnemy	blocked	actors		17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
-S	4217	SetAlly			0	https://geckwiki.com/index.php/SetAlly	blocked	actors		17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
-S	4218	GetCrime			1	https://geckwiki.com/index.php/GetCrime	blocked	actors		6	0	Actor	28	1	Crime Type
+S	4212	GetMinorCrimeCount		Returns the actor minor crime count.	1	https://geckwiki.com/index.php/GetMinorCrimeCount	implemented		openfnv-obscript/src/vm/command/commands/actor/faction_state.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4213	GetMajorCrimeCount		Returns the actor major crime count.	1	https://geckwiki.com/index.php/GetMajorCrimeCount	implemented		openfnv-obscript/src/vm/command/commands/actor/faction_state.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4214	GetActorAggroRadiusViolated			1	https://geckwiki.com/index.php/GetActorAggroRadiusViolated	blocked	ai	
+S	4215	GetCrimeKnown			1	https://geckwiki.com/index.php/GetCrimeKnown	blocked	crime		28	0	Crime Type	6	0	Criminal	6	0	Victim
+S	4216	SetEnemy		Sets enemy or neutral faction reactions.	0	https://geckwiki.com/index.php/SetEnemy	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
+S	4217	SetAlly		Sets ally or friend faction reactions.	0	https://geckwiki.com/index.php/SetAlly	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	17	0	Faction	1	1	Value	1	1	Value
+S	4218	GetCrime			1	https://geckwiki.com/index.php/GetCrime	blocked	crime		6	0	Actor	28	1	Crime Type
 S	4219	IsGreetingPlayer			1	https://geckwiki.com/index.php/IsGreetingPlayer	blocked	quests	
 S	4220	StartMisterSandMan			1	https://geckwiki.com/index.php/StartMisterSandMan	blocked	combat		6	0	Actor
 S	4221	IsGuard			1	https://geckwiki.com/index.php/IsGuard	blocked	ai	
-S	4222	StartCannibal			1	https://geckwiki.com/index.php/StartCannibal	blocked	actors		6	0	Actor
-S	4223	HasBeenEaten			1	https://geckwiki.com/index.php/HasBeenEaten	blocked	actors	
-S	4224	GetFatiguePercentage	GetFatigue		1	https://geckwiki.com/index.php/GetFatiguePercentage	blocked	actors	
-S	4225	GetPCIsClass			0	https://geckwiki.com/index.php/GetPCIsClass	blocked	actors		16	0	Class
-S	4226	GetPCIsRace			0	https://geckwiki.com/index.php/GetPCIsRace	blocked	actors		15	0	Race
-S	4227	GetPCIsSex			0	https://geckwiki.com/index.php/GetPCIsSex	blocked	actors		18	0	Sex
-S	4228	GetPCInFaction			0	https://geckwiki.com/index.php/GetPCInFaction	blocked	actors		17	0	Faction
-S	4229	SameFactionAsPC			1	https://geckwiki.com/index.php/SameFactionAsPC	blocked	actors	
-S	4230	SameRaceAsPC			1	https://geckwiki.com/index.php/SameRaceAsPC	blocked	actors	
-S	4231	SameSexAsPC			1	https://geckwiki.com/index.php/SameSexAsPC	blocked	actors	
+S	4222	StartCannibal			1	https://geckwiki.com/index.php/StartCannibal	blocked	combat		6	0	Actor
+S	4223	HasBeenEaten			1	https://geckwiki.com/index.php/HasBeenEaten	blocked	combat	
+S	4224	GetFatiguePercentage	GetFatigue	Returns the actor fatigue percentage.	1	https://geckwiki.com/index.php/GetFatiguePercentage	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4225	GetPCIsClass		Checks whether the player has a class.	0	https://geckwiki.com/index.php/GetPCIsClass	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	16	0	Class
+S	4226	GetPCIsRace		Checks whether the player has a race.	0	https://geckwiki.com/index.php/GetPCIsRace	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	15	0	Race
+S	4227	GetPCIsSex		Checks whether the player has a sex.	0	https://geckwiki.com/index.php/GetPCIsSex	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	18	0	Sex
+S	4228	GetPCInFaction		Checks whether the player belongs to a faction.	0	https://geckwiki.com/index.php/GetPCInFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4229	SameFactionAsPC		Checks whether the actor shares a faction with the player.	1	https://geckwiki.com/index.php/SameFactionAsPC	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4230	SameRaceAsPC		Checks whether the actor shares a race with the player.	1	https://geckwiki.com/index.php/SameRaceAsPC	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4231	SameSexAsPC		Checks whether the actor shares a sex with the player.	1	https://geckwiki.com/index.php/SameSexAsPC	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4232	GetIsReference		Returns whether the calling reference is the given reference.	1	https://geckwiki.com/index.php/GetIsReference	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	4	0	ObjectReferenceID
-S	4233	SetFactionRank			1	https://geckwiki.com/index.php/SetFactionRank	blocked	actors		17	0	Faction	1	0	Value
-S	4234	ModFactionRank			1	https://geckwiki.com/index.php/ModFactionRank	blocked	actors		17	0	Faction	1	0	Value
-S	4235	KillActor	kill		1	https://geckwiki.com/index.php/KillActor	blocked	actors		6	1	Actor	1	1	Integer	1	1	Integer
-S	4236	ResurrectActor	resurrect		1	https://geckwiki.com/index.php/ResurrectActor	blocked	actors		1	1	Integer
+S	4233	SetFactionRank		Sets the actor faction rank.	1	https://geckwiki.com/index.php/SetFactionRank	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4234	ModFactionRank		Adjusts the actor faction rank.	1	https://geckwiki.com/index.php/ModFactionRank	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4235	KillActor	kill	Kills the calling actor.	1	https://geckwiki.com/index.php/KillActor	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	6	1	Actor	1	1	Integer	1	1	Integer
+S	4236	ResurrectActor	resurrect	Resurrects the calling actor.	1	https://geckwiki.com/index.php/ResurrectActor	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	1	1	Integer
 S	4237	IsTalking			1	https://geckwiki.com/index.php/IsTalking	blocked	ai	
 S	4238	GetWalkSpeed	GetWalk		1	https://geckwiki.com/index.php/GetWalkSpeed	blocked	physics	
 S	4239	GetCurrentAIProcedure			1	https://geckwiki.com/index.php/GetCurrentAIProcedure	blocked	ai	
 S	4240	GetTrespassWarningLevel			1	https://geckwiki.com/index.php/GetTrespassWarningLevel	blocked	ai	
 S	4241	IsTrespassing			1	https://geckwiki.com/index.php/IsTrespassing	blocked	ai	
-S	4242	IsInMyOwnedCell			1	https://geckwiki.com/index.php/IsInMyOwnedCell	blocked	actors	
+S	4242	IsInMyOwnedCell			1	https://geckwiki.com/index.php/IsInMyOwnedCell	blocked	ownership	
 S	4243	GetWindSpeed			0	https://geckwiki.com/index.php/GetWindSpeed	blocked	renderer	
 S	4244	GetCurrentWeatherPercent	getweatherpct	Get the current weather transition percent.	0	https://geckwiki.com/index.php/GetCurrentWeatherPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4245	GetIsCurrentWeather	getweather	Check the active weather form.	0	https://geckwiki.com/index.php/GetIsCurrentWeather	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	33	0	Weather ID
 S	4246	IsContinuingPackagePCNear			1	https://geckwiki.com/index.php/IsContinuingPackagePCNear	blocked	ai	
 S	4247	AddScriptPackage			1	https://geckwiki.com/index.php/AddScriptPackage	blocked	ai		29	0	Package
 S	4248	RemoveScriptPackage			1	https://geckwiki.com/index.php/RemoveScriptPackage	blocked	ai	
-S	4249	CanHaveFlames			1	https://geckwiki.com/index.php/CanHaveFlames	blocked	actors	
-S	4250	HasFlames			1	https://geckwiki.com/index.php/HasFlames	blocked	actors	
-S	4251	AddFlames			1	https://geckwiki.com/index.php/AddFlames	blocked	actors	
-S	4252	RemoveFlames			1	https://geckwiki.com/index.php/RemoveFlames	blocked	actors	
+S	4249	CanHaveFlames			1	https://geckwiki.com/index.php/CanHaveFlames	blocked	renderer	
+S	4250	HasFlames			1	https://geckwiki.com/index.php/HasFlames	blocked	renderer	
+S	4251	AddFlames			1	https://geckwiki.com/index.php/AddFlames	blocked	renderer	
+S	4252	RemoveFlames			1	https://geckwiki.com/index.php/RemoveFlames	blocked	renderer	
 S	4253	GetOpenState		Returns the reference's open or closed state.	1	https://geckwiki.com/index.php/GetOpenState	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4254	MoveToMarker	MoveTo	Move the reference to a marker.	1	https://geckwiki.com/index.php/MoveToMarker	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
 S	4255	GetSitting			1	https://geckwiki.com/index.php/GetSitting	blocked	ai	
@@ -369,19 +369,19 @@ S	4256	GetFurnitureMarkerID			1	https://geckwiki.com/index.php/GetFurnitureMarke
 S	4257	GetIsCurrentPackage			1	https://geckwiki.com/index.php/GetIsCurrentPackage	blocked	ai		29	0	Package
 S	4258	IsCurrentFurnitureRef			1	https://geckwiki.com/index.php/IsCurrentFurnitureRef	blocked	ai		4	0	ObjectReferenceID
 S	4259	IsCurrentFurnitureObj			1	https://geckwiki.com/index.php/IsCurrentFurnitureObj	blocked	ai		20	0	Furniture
-S	4260	SetSize	CSize	Shrink/Grow an actor. [player.shrink 0.0 or radius]	1	https://geckwiki.com/index.php/SetSize	blocked	actors		2	0	Float
+S	4260	SetSize	CSize	Shrink/Grow an actor. [player.shrink 0.0 or radius]	1	https://geckwiki.com/index.php/SetSize	blocked	physics		2	0	Float
 S	4261	RemoveMe			1	https://geckwiki.com/index.php/RemoveMe	blocked	attachments		26	1	Container
 S	4262	DropMe			1	https://geckwiki.com/index.php/DropMe	blocked	attachments	
-S	4263	GetFactionReaction			0	https://geckwiki.com/index.php/GetFactionReaction	blocked	actors		17	0	Faction	17	0	Faction
-S	4264	SetFactionReaction			0	https://geckwiki.com/index.php/SetFactionReaction	blocked	actors		17	0	Faction	17	0	Faction	1	0	Value
-S	4265	ModFactionReaction			0	https://geckwiki.com/index.php/ModFactionReaction	blocked	actors		17	0	Faction	17	0	Faction	1	0	Value
+S	4263	GetFactionReaction		Returns the reaction between two factions.	0	https://geckwiki.com/index.php/GetFactionReaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	17	0	Faction
+S	4264	SetFactionReaction		Sets the reaction between two factions.	0	https://geckwiki.com/index.php/SetFactionReaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	17	0	Faction	1	0	Value
+S	4265	ModFactionReaction		Adjusts the reaction between two factions.	0	https://geckwiki.com/index.php/ModFactionReaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	17	0	Faction	1	0	Value
 S	4266	GetDayOfWeek		Get the current day of the week.	0	https://geckwiki.com/index.php/GetDayOfWeek	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
-S	4267	IgnoreCrime			1	https://geckwiki.com/index.php/IgnoreCrime	blocked	actors		1	0	Integer
+S	4267	IgnoreCrime		Sets whether the actor ignores crimes.	1	https://geckwiki.com/index.php/IgnoreCrime	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
 S	4268	GetTalkedToPCParam			0	https://geckwiki.com/index.php/GetTalkedToPCParam	blocked	quests		6	0	Actor
 S	4269	RemoveAllItems		Removes or transfers all inventory items.	1	https://geckwiki.com/index.php/RemoveAllItems	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	26	1	Container	1	1	Ownership Added	1	1	No Message Flag
 S	4270	WakeUpPC			0	https://geckwiki.com/index.php/WakeUpPC	blocked	ui		1	1	Integer
-S	4271	IsPCSleeping			0	https://geckwiki.com/index.php/IsPCSleeping	blocked	actors	
-S	4272	IsPCAMurderer			0	https://geckwiki.com/index.php/IsPCAMurderer	blocked	actors	
+S	4271	IsPCSleeping			0	https://geckwiki.com/index.php/IsPCSleeping	blocked	ui	
+S	4272	IsPCAMurderer			0	https://geckwiki.com/index.php/IsPCAMurderer	blocked	crime	
 S	4273	SetCombatStyle	setcs		1	https://geckwiki.com/index.php/SetCombatStyle	blocked	combat		30	1	Combat Style
 S	4274	PlaySound3D			0	https://geckwiki.com/index.php/PlaySound3D	blocked	audio		12	0	Sound
 S	4275	SelectPlayerSpell	spspell		0	https://geckwiki.com/index.php/SelectPlayerSpell	blocked	combat		7	0	Spell Item
@@ -393,48 +393,48 @@ S	4280	StopWaiting			1	https://geckwiki.com/index.php/StopWaiting	blocked	ai		29
 S	4281	IsSwimming			1	https://geckwiki.com/index.php/IsSwimming	blocked	physics	
 S	4282	ScriptEffectElapsedSeconds			0	https://geckwiki.com/index.php/ScriptEffectElapsedSeconds	blocked	quests	
 S	4283	SetCellPublicFlag	setpublic	Set public flag on cell. [setpublic MyCell 1]	0	https://geckwiki.com/index.php/SetCellPublicFlag	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	9	0	Cell	1	0	Flag
-S	4284	GetPCSleepHours			0	https://geckwiki.com/index.php/GetPCSleepHours	blocked	actors	
-S	4285	SetPCSleepHours			0	https://geckwiki.com/index.php/SetPCSleepHours	blocked	actors		1	0	Integer
+S	4284	GetPCSleepHours			0	https://geckwiki.com/index.php/GetPCSleepHours	blocked	ui	
+S	4285	SetPCSleepHours			0	https://geckwiki.com/index.php/SetPCSleepHours	blocked	ui		1	0	Integer
 S	4286	GetAmountSoldStolen		Returns total value sold as stolen.	0	https://geckwiki.com/index.php/GetAmountSoldStolen	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4287	ModAmountSoldStolen		Adjusts total value sold as stolen.	0	https://geckwiki.com/index.php/ModAmountSoldStolen	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	1	0	Integer
-S	4288	GetIgnoreCrime			0	https://geckwiki.com/index.php/GetIgnoreCrime	blocked	actors	
-S	4289	GetPCExpelled			0	https://geckwiki.com/index.php/GetPCExpelled	blocked	actors		17	0	Faction
-S	4290	SetPCExpelled			0	https://geckwiki.com/index.php/SetPCExpelled	blocked	actors		17	0	Faction	1	0	Value
-S	4291	GetPCFactionMurder			0	https://geckwiki.com/index.php/GetPCFactionMurder	blocked	actors		17	0	Faction
-S	4292	SetPCFactionMurder			0	https://geckwiki.com/index.php/SetPCFactionMurder	blocked	actors		17	0	Faction	1	0	Value
-S	4293	GetPCEnemyofFaction			0	https://geckwiki.com/index.php/GetPCEnemyofFaction	blocked	actors		17	0	Faction
-S	4294	SetPCEnemyofFaction			0	https://geckwiki.com/index.php/SetPCEnemyofFaction	blocked	actors		17	0	Faction	1	0	Value
-S	4295	GetPCFactionAttack			0	https://geckwiki.com/index.php/GetPCFactionAttack	blocked	actors		17	0	Faction
-S	4296	SetPCFactionAttack			0	https://geckwiki.com/index.php/SetPCFactionAttack	blocked	actors		17	0	Faction	1	0	Value
+S	4288	GetIgnoreCrime		Checks whether the actor ignores crimes.	0	https://geckwiki.com/index.php/GetIgnoreCrime	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4289	GetPCExpelled		Checks whether the player was expelled from a faction.	0	https://geckwiki.com/index.php/GetPCExpelled	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4290	SetPCExpelled		Sets the player expelled faction flag.	0	https://geckwiki.com/index.php/SetPCExpelled	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4291	GetPCFactionMurder		Checks whether the player murdered a faction member.	0	https://geckwiki.com/index.php/GetPCFactionMurder	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4292	SetPCFactionMurder		Sets the player faction murder flag.	0	https://geckwiki.com/index.php/SetPCFactionMurder	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4293	GetPCEnemyofFaction		Checks whether the player is a faction enemy.	0	https://geckwiki.com/index.php/GetPCEnemyofFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4294	SetPCEnemyofFaction		Sets the player faction enemy flag.	0	https://geckwiki.com/index.php/SetPCEnemyofFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4295	GetPCFactionAttack		Checks whether the player attacked a faction member.	0	https://geckwiki.com/index.php/GetPCFactionAttack	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4296	SetPCFactionAttack		Sets the player faction attack flag.	0	https://geckwiki.com/index.php/SetPCFactionAttack	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
 S	4297	UnusedFunction21			1	https://geckwiki.com/index.php/UnusedFunction21	unused		
 S	4298	UnusedFunction22			1	https://geckwiki.com/index.php/UnusedFunction22	unused		
 S	4299	GetDestroyed		Returns whether the reference is destroyed.	1	https://geckwiki.com/index.php/GetDestroyed	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4300	SetDestroyed		Sets whether the reference is destroyed.	1	https://geckwiki.com/index.php/SetDestroyed	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	1	0	Integer
-S	4301	GetActionRef	getAR		1	https://geckwiki.com/index.php/GetActionRef	blocked	actors	
+S	4301	GetActionRef	getAR		1	https://geckwiki.com/index.php/GetActionRef	blocked	attachments	
 S	4302	GetSelf	this	Get the calling reference.	1	https://geckwiki.com/index.php/GetSelf	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4303	GetContainer		Returns the script container reference.	1	https://geckwiki.com/index.php/GetContainer	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4304	GetForceRun			1	https://geckwiki.com/index.php/GetForceRun	blocked	ai	
 S	4305	SetForceRun			1	https://geckwiki.com/index.php/SetForceRun	blocked	ai		1	0	Integer
 S	4306	GetForceSneak			1	https://geckwiki.com/index.php/GetForceSneak	blocked	ai	
 S	4307	SetForceSneak			1	https://geckwiki.com/index.php/SetForceSneak	blocked	ai		1	0	Integer
-S	4308	AdvancePCSkill	AdvSkill		0	https://geckwiki.com/index.php/AdvancePCSkill	blocked	actors		5	0	Actor Value	1	0	Amount
-S	4309	AdvancePCLevel	AdvLevel		0	https://geckwiki.com/index.php/AdvancePCLevel	blocked	actors	
+S	4308	AdvancePCSkill	AdvSkill	Advances one of the player skills.	0	https://geckwiki.com/index.php/AdvancePCSkill	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
+S	4309	AdvancePCLevel	AdvLevel		0	https://geckwiki.com/index.php/AdvancePCLevel	blocked	progression	
 S	4310	HasMagicEffect			1	https://geckwiki.com/index.php/HasMagicEffect	blocked	combat		31	0	Magic Effect
 S	4311	GetDefaultOpen		Returns 1 if this object is open by default.	1	https://geckwiki.com/index.php/GetDefaultOpen	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4312	SetDefaultOpen		A value of 1 will make the object open by default.	1	https://geckwiki.com/index.php/SetDefaultOpen	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	1	0	Integer
 S	4313	ShowClassMenu			0	https://geckwiki.com/index.php/ShowClassMenu	blocked	ui	
 S	4314	ShowRaceMenu			0	https://geckwiki.com/index.php/ShowRaceMenu	blocked	ui	
-S	4315	GetAnimAction		Return the actors current anim action.	1	https://geckwiki.com/index.php/GetAnimAction	blocked	actors	
+S	4315	GetAnimAction		Return the actors current anim action.	1	https://geckwiki.com/index.php/GetAnimAction	blocked	renderer	
 S	4316	ShowNameMenu			0	https://geckwiki.com/index.php/ShowNameMenu	blocked	ui	
 S	4317	SetOpenState		A value of 1 will make the object open.	1	https://geckwiki.com/index.php/SetOpenState	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	1	0	Integer
 S	4318	UnusedFunction26			1	https://geckwiki.com/index.php/UnusedFunction26	unused		
 S	4319	IsSpellTarget			1	https://geckwiki.com/index.php/IsSpellTarget	blocked	combat		11	0	Magic Item
 S	4320	GetVATSMode			0	https://geckwiki.com/index.php/GetVATSMode	blocked	combat	
-S	4321	GetPersuasionNumber			0	https://geckwiki.com/index.php/GetPersuasionNumber	blocked	actors	
+S	4321	GetPersuasionNumber			0	https://geckwiki.com/index.php/GetPersuasionNumber	blocked	quests	
 S	4322	GetSandman			1	https://geckwiki.com/index.php/GetSandman	blocked	combat	
-S	4323	GetCannibal			1	https://geckwiki.com/index.php/GetCannibal	blocked	actors	
-S	4324	GetIsClassDefault			0	https://geckwiki.com/index.php/GetIsClassDefault	blocked	actors		16	0	Class
-S	4325	GetClassDefaultMatch			0	https://geckwiki.com/index.php/GetClassDefaultMatch	blocked	actors	
+S	4323	GetCannibal			1	https://geckwiki.com/index.php/GetCannibal	blocked	combat	
+S	4324	GetIsClassDefault			0	https://geckwiki.com/index.php/GetIsClassDefault	blocked	leveled_actors		16	0	Class
+S	4325	GetClassDefaultMatch			0	https://geckwiki.com/index.php/GetClassDefaultMatch	blocked	leveled_actors	
 S	4326	GetInCellParam		Returns whether a reference is in a named cell.	0	https://geckwiki.com/index.php/GetInCellParam	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	9	0	Cell	4	0	ObjectReferenceID
 S	4327	SetInChargen		A value of 1 will be in chargen.	0	https://geckwiki.com/index.php/SetInChargen	blocked	quests		1	0	Integer
 S	4328	GetCombatTarget			1	https://geckwiki.com/index.php/GetCombatTarget	blocked	combat	
@@ -446,8 +446,8 @@ S	4333	GetIsGhost		Returns 1 if the actor is acting as a 'ghost'.	1	https://geck
 S	4334	EquipItem	EquipObject	Equips an item on a reference.	1	https://geckwiki.com/index.php/EquipItem	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	3	0	ObjectID	1	1	Flag	1	1	MessageFlag
 S	4335	UnequipItem	UnEquipObject	Unequips an item on a reference.	1	https://geckwiki.com/index.php/UnequipItem	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	3	0	ObjectID	1	1	Flag	1	1	MessageFlag
 S	4336	SetClass			1	https://geckwiki.com/index.php/SetClass	blocked	ai		16	0	Class
-S	4337	SetUnconscious		A value of 1 will be unconscious.	0	https://geckwiki.com/index.php/SetUnconscious	blocked	actors		1	0	Integer
-S	4338	GetUnconscious		Returns 1 if is unconscious.	1	https://geckwiki.com/index.php/GetUnconscious	blocked	actors	
+S	4337	SetUnconscious		A value of 1 will be unconscious.	0	https://geckwiki.com/index.php/SetUnconscious	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
+S	4338	GetUnconscious		Returns 1 if is unconscious.	1	https://geckwiki.com/index.php/GetUnconscious	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4339	SetRestrained		A value of 1 will be restrained.	0	https://geckwiki.com/index.php/SetRestrained	blocked	ai		1	0	Integer
 S	4340	GetRestrained		Returns 1 if is restrained.	1	https://geckwiki.com/index.php/GetRestrained	blocked	ai	
 S	4341	ForceFlee	Flee	Forces a actor to flee if destination or cell is passed in uses them	1	https://geckwiki.com/index.php/ForceFlee	blocked	ai		9	1	Cell	4	1	ObjectReferenceID
@@ -459,8 +459,8 @@ S	4346	UnusedFunction11			1	https://geckwiki.com/index.php/UnusedFunction11	unus
 S	4347	UnusedFunction12			1	https://geckwiki.com/index.php/UnusedFunction12	unused		
 S	4348	UnusedFunction13			1	https://geckwiki.com/index.php/UnusedFunction13	unused		
 S	4349	UnusedFunction14			1	https://geckwiki.com/index.php/UnusedFunction14	unused		
-S	4350	GetIsPlayableRace			1	https://geckwiki.com/index.php/GetIsPlayableRace	blocked	actors	
-S	4351	GetOffersServicesNow			1	https://geckwiki.com/index.php/GetOffersServicesNow	blocked	actors	
+S	4350	GetIsPlayableRace		Checks whether the actor race is playable.	1	https://geckwiki.com/index.php/GetIsPlayableRace	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4351	GetOffersServicesNow			1	https://geckwiki.com/index.php/GetOffersServicesNow	blocked	quests	
 S	4352	GetGameSetting	GetGS	Get a game setting value.	0	https://geckwiki.com/index.php/GetGameSetting	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	0	0	String
 S	4353	StopCombatAlarmOnActor	SCAOnActor		1	https://geckwiki.com/index.php/StopCombatAlarmOnActor	blocked	combat	
 S	4354	GetUsedItemLevel			0	https://geckwiki.com/index.php/GetUsedItemLevel	blocked	ai	
@@ -475,25 +475,25 @@ S	4362	IsPleasant			0	https://geckwiki.com/index.php/IsPleasant	blocked	renderer
 S	4363	IsCloudy			0	https://geckwiki.com/index.php/IsCloudy	blocked	renderer	
 S	4364	TrapUpdate			0	https://geckwiki.com/index.php/TrapUpdate	blocked	ai	
 S	4365	SetQuestObject			0	https://geckwiki.com/index.php/SetQuestObject	blocked	quests		21	0	Object	1	0	Integer
-S	4366	ForceActorValue	ForceAV	Does modav XXX (value - getav XXX). [player.forceav luck 25]	1	https://geckwiki.com/index.php/ForceActorValue	blocked	actors		5	0	Actor Value	1	0	Amount
-S	4367	ModPCSkill	ModPCS	Modify the Players Skill. [modpcs Blunt, 10]	0	https://geckwiki.com/index.php/ModPCSkill	blocked	actors		5	0	Actor Value	1	0	Amount
-S	4368	ModPCAttribute	ModPCA	Modify an actor value. [modpca luck, 10]	0	https://geckwiki.com/index.php/ModPCAttribute	blocked	actors		5	0	Actor Value	1	0	Amount
+S	4366	ForceActorValue	ForceAV	Does modav XXX (value - getav XXX). [player.forceav luck 25]	1	https://geckwiki.com/index.php/ForceActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
+S	4367	ModPCSkill	ModPCS	Modify the Players Skill. [modpcs Blunt, 10]	0	https://geckwiki.com/index.php/ModPCSkill	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
+S	4368	ModPCAttribute	ModPCA	Modify an actor value. [modpca luck, 10]	0	https://geckwiki.com/index.php/ModPCAttribute	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
 S	4369	EnableFastTravel	EnableFast		0	https://geckwiki.com/index.php/EnableFastTravel	blocked	ui		1	0	Integer	1	1	Integer	1	1	Integer
 S	4370	GetArmorRatingUpperBody		Returns worn upper-body armor class.	1	https://geckwiki.com/index.php/GetArmorRatingUpperBody	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4371	GetParentRef		Returns the reference's enable-state parent reference.	1	https://geckwiki.com/index.php/GetParentRef	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4372	PlayBink			0	https://geckwiki.com/index.php/PlayBink	blocked	renderer		0	0	String	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
-S	4373	GetBaseActorValue	GetBaseAV	Get a base actor value. [player.getbaseav luck]	1	https://geckwiki.com/index.php/GetBaseActorValue	blocked	actors		5	0	Actor Value
-S	4374	IsOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsOwner	blocked	actors		35	1	Owner
-S	4375	SetOwnership			1	https://geckwiki.com/index.php/SetOwnership	blocked	actors		35	1	Owner
-S	4376	IsCellOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsCellOwner	blocked	actors		9	0	Cell	35	1	Owner
-S	4377	SetCellOwnership			0	https://geckwiki.com/index.php/SetCellOwnership	blocked	actors		9	0	Cell	35	1	Owner
+S	4373	GetBaseActorValue	GetBaseAV	Get a base actor value. [player.getbaseav luck]	1	https://geckwiki.com/index.php/GetBaseActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value
+S	4374	IsOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsOwner	blocked	ownership		35	1	Owner
+S	4375	SetOwnership			1	https://geckwiki.com/index.php/SetOwnership	blocked	ownership		35	1	Owner
+S	4376	IsCellOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsCellOwner	blocked	ownership		9	0	Cell	35	1	Owner
+S	4377	SetCellOwnership			0	https://geckwiki.com/index.php/SetCellOwnership	blocked	ownership		9	0	Cell	35	1	Owner
 S	4378	IsHorseStolen		Returns whether a horse is stolen; always false.	1	https://geckwiki.com/index.php/IsHorseStolen	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4379	SetCellFullName			0	https://geckwiki.com/index.php/SetCellFullName	blocked	ui		9	0	Cell	49	0	Message
-S	4380	SetActorFullName			1	https://geckwiki.com/index.php/SetActorFullName	blocked	actors		49	0	Message
-S	4381	IsLeftUp			1	https://geckwiki.com/index.php/IsLeftUp	blocked	actors	
-S	4382	IsSneaking			1	https://geckwiki.com/index.php/IsSneaking	blocked	actors	
+S	4380	SetActorFullName			1	https://geckwiki.com/index.php/SetActorFullName	blocked	leveled_actors		49	0	Message
+S	4381	IsLeftUp			1	https://geckwiki.com/index.php/IsLeftUp	blocked	renderer	
+S	4382	IsSneaking		Checks whether the actor is sneaking.	1	https://geckwiki.com/index.php/IsSneaking	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4383	IsRunning			1	https://geckwiki.com/index.php/IsRunning	blocked	physics	
-S	4384	GetFriendHit			1	https://geckwiki.com/index.php/GetFriendHit	blocked	actors	
+S	4384	GetFriendHit		Returns the actor friendly hit count.	1	https://geckwiki.com/index.php/GetFriendHit	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4385	IsInCombat			1	https://geckwiki.com/index.php/IsInCombat	blocked	combat	
 S	4386	SetPackDuration	SPDur		1	https://geckwiki.com/index.php/SetPackDuration	blocked	ai		2	0	Float
 S	4387	PlayMagicShaderVisuals	PMS		1	https://geckwiki.com/index.php/PlayMagicShaderVisuals	blocked	combat		36	0	Effect Shader ID	2	1	Time
@@ -501,8 +501,8 @@ S	4388	PlayMagicEffectVisuals	PME		1	https://geckwiki.com/index.php/PlayMagicEff
 S	4389	StopMagicShaderVisuals	SMS		1	https://geckwiki.com/index.php/StopMagicShaderVisuals	blocked	combat		36	0	Effect Shader ID
 S	4390	StopMagicEffectVisuals	SME		1	https://geckwiki.com/index.php/StopMagicEffectVisuals	blocked	combat		31	0	Magic Effect
 S	4391	ResetInterior			0	https://geckwiki.com/index.php/ResetInterior	blocked	renderer		9	0	Cell
-S	4392	IsAnimPlaying			1	https://geckwiki.com/index.php/IsAnimPlaying	blocked	actors		10	1	Animation Group
-S	4393	SetActorAlpha	SAA		1	https://geckwiki.com/index.php/SetActorAlpha	blocked	actors		2	0	Float
+S	4392	IsAnimPlaying			1	https://geckwiki.com/index.php/IsAnimPlaying	blocked	renderer		10	1	Animation Group
+S	4393	SetActorAlpha	SAA		1	https://geckwiki.com/index.php/SetActorAlpha	blocked	renderer		2	0	Float
 S	4394	EnableLinkedPathPoints			1	https://geckwiki.com/index.php/EnableLinkedPathPoints	blocked	ai	
 S	4395	DisableLinkedPathPoints			1	https://geckwiki.com/index.php/DisableLinkedPathPoints	blocked	ai	
 S	4396	IsInInterior		Check whether in an interior cell.	1	https://geckwiki.com/index.php/IsInInterior	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
@@ -511,20 +511,20 @@ S	4398	ToggleActorsAI			1	https://geckwiki.com/index.php/ToggleActorsAI	blocked	
 S	4399	IsActorsAIOff			1	https://geckwiki.com/index.php/IsActorsAIOff	blocked	ai	
 S	4400	IsWaterObject		Water condition used for drinking animation.	1	https://geckwiki.com/index.php/IsWaterObject	blocked	physics	
 S	4401	UnusedFunction15			1	https://geckwiki.com/index.php/UnusedFunction15	unused		
-S	4402	IsActorUsingATorch			1	https://geckwiki.com/index.php/IsActorUsingATorch	blocked	actors	
-S	4403	SetLevel			1	https://geckwiki.com/index.php/SetLevel	blocked	actors		1	0	Integer	1	1	Integer	1	1	Integer	1	1	Integer
+S	4402	IsActorUsingATorch			1	https://geckwiki.com/index.php/IsActorUsingATorch	blocked	renderer	
+S	4403	SetLevel		Sets the actor level.	1	https://geckwiki.com/index.php/SetLevel	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer	1	1	Integer	1	1	Integer	1	1	Integer
 S	4404	ResetFallDamageTimer			1	https://geckwiki.com/index.php/ResetFallDamageTimer	blocked	combat	
 S	4405	IsXBox		Returns whether the game is running on Xbox.	0	https://geckwiki.com/index.php/IsXBox	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4406	GetInWorldspace		Returns whether the reference is in a worldspace.	1	https://geckwiki.com/index.php/GetInWorldspace	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	27	0	WorldSpace
 S	4407	ModPCMiscStat	ModPCMS		0	https://geckwiki.com/index.php/ModPCMiscStat	blocked	quests		41	0	Miscellaneous Stat	1	0	Integer
 S	4408	GetPCMiscStat	GetPCMS		0	https://geckwiki.com/index.php/GetPCMiscStat	blocked	quests		41	0	Miscellaneous Stat
-S	4409	IsActorEvil			1	https://geckwiki.com/index.php/IsActorEvil	blocked	actors	
-S	4410	IsActorAVictim			1	https://geckwiki.com/index.php/IsActorAVictim	blocked	actors	
-S	4411	GetTotalPersuasionNumber			0	https://geckwiki.com/index.php/GetTotalPersuasionNumber	blocked	actors	
+S	4409	IsActorEvil		Checks whether the actor is in an evil faction.	1	https://geckwiki.com/index.php/IsActorEvil	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4410	IsActorAVictim			1	https://geckwiki.com/index.php/IsActorAVictim	blocked	combat	
+S	4411	GetTotalPersuasionNumber			0	https://geckwiki.com/index.php/GetTotalPersuasionNumber	blocked	quests	
 S	4412	SetScale		Set the scale of an object	1	https://geckwiki.com/index.php/SetScale	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	2	0	Float
 S	4413	ModScale		Modify the scale of an object	1	https://geckwiki.com/index.php/ModScale	implemented		openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs	2	0	Float
 S	4414	GetIdleDoneOnce			0	https://geckwiki.com/index.php/GetIdleDoneOnce	blocked	ai	
-S	4415	KillAllActors	killall		0	https://geckwiki.com/index.php/KillAllActors	blocked	actors		6	1	Actor
+S	4415	KillAllActors	killall	Kills all loaded actors.	0	https://geckwiki.com/index.php/KillAllActors	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	6	1	Actor
 S	4416	GetNoRumors			1	https://geckwiki.com/index.php/GetNoRumors	blocked	quests	
 S	4417	SetNoRumors			1	https://geckwiki.com/index.php/SetNoRumors	blocked	quests		1	0	Integer
 S	4418	Dispel			1	https://geckwiki.com/index.php/Dispel	blocked	combat		11	0	Magic Item
@@ -532,7 +532,7 @@ S	4419	WhichServiceMenu			0	https://geckwiki.com/index.php/WhichServiceMenu	bloc
 S	4420	TriggerHitShader	ths		0	https://geckwiki.com/index.php/TriggerHitShader	blocked	renderer		2	1	Float
 S	4421	FunctionUnused16			0	https://geckwiki.com/index.php/FunctionUnused16	unused		
 S	4422	Reset3DState			0	https://geckwiki.com/index.php/Reset3DState	blocked	renderer	
-S	4423	IsRidingHorse			1	https://geckwiki.com/index.php/IsRidingHorse	blocked	actors	
+S	4423	IsRidingHorse			1	https://geckwiki.com/index.php/IsRidingHorse	blocked	physics	
 S	4424	DispelAllSpells			1	https://geckwiki.com/index.php/DispelAllSpells	blocked	combat	
 S	4425	UnusedFunction17			1	https://geckwiki.com/index.php/UnusedFunction17	unused		
 S	4426	AddAchievement			0	https://geckwiki.com/index.php/AddAchievement	blocked	quests		1	0	Integer
@@ -541,11 +541,11 @@ S	4428	IsInDangerousWater			1	https://geckwiki.com/index.php/IsInDangerousWater	
 S	4429	EssentialDeathReload			0	https://geckwiki.com/index.php/EssentialDeathReload	blocked	combat		0	0	String
 S	4430	SetShowQuestItems			0	https://geckwiki.com/index.php/SetShowQuestItems	blocked	quests		1	0	Integer
 S	4431	DuplicateNPCStats			1	https://geckwiki.com/index.php/DuplicateNPCStats	blocked	ai		6	1	Actor
-S	4432	ResetHealth			1	https://geckwiki.com/index.php/ResetHealth	blocked	actors	
-S	4433	SetIgnoreFriendlyHits	sifh	Set whether an actor should ignore friendly hits (0-no, 1-yes)	1	https://geckwiki.com/index.php/SetIgnoreFriendlyHits	blocked	actors		1	0	Integer
-S	4434	GetIgnoreFriendlyHits	gifh	See if an actor is ignoring friendly hits	1	https://geckwiki.com/index.php/GetIgnoreFriendlyHits	blocked	actors	
-S	4435	IsPlayersLastRiddenHorse			1	https://geckwiki.com/index.php/IsPlayersLastRiddenHorse	blocked	actors	
-S	4436	SetActorRefraction	sar		1	https://geckwiki.com/index.php/SetActorRefraction	blocked	actors		2	0	Float
+S	4432	ResetHealth		Restores actor health and limb conditions.	1	https://geckwiki.com/index.php/ResetHealth	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4433	SetIgnoreFriendlyHits	sifh	Set whether an actor should ignore friendly hits (0-no, 1-yes)	1	https://geckwiki.com/index.php/SetIgnoreFriendlyHits	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
+S	4434	GetIgnoreFriendlyHits	gifh	See if an actor is ignoring friendly hits	1	https://geckwiki.com/index.php/GetIgnoreFriendlyHits	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4435	IsPlayersLastRiddenHorse			1	https://geckwiki.com/index.php/IsPlayersLastRiddenHorse	blocked	physics	
+S	4436	SetActorRefraction	sar		1	https://geckwiki.com/index.php/SetActorRefraction	blocked	renderer		2	0	Float
 S	4437	SetItemValue		Sets an item form base value.	1	https://geckwiki.com/index.php/SetItemValue	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	1	0	Integer
 S	4438	SetRigidBodyMass			0	https://geckwiki.com/index.php/SetRigidBodyMass	blocked	physics		2	0	Float
 S	4439	ShowViewerStrings	svs		1	https://geckwiki.com/index.php/ShowViewerStrings	blocked	ui	
@@ -558,29 +558,29 @@ S	4445	SetSceneIsComplex			0	https://geckwiki.com/index.php/SetSceneIsComplex	bl
 S	4446	Autosave			0	https://geckwiki.com/index.php/Autosave	blocked	ui	
 S	4447	StartMasterFileSeekData			0	https://geckwiki.com/index.php/StartMasterFileSeekData	unused		
 S	4448	DumpMasterFileSeekData			0	https://geckwiki.com/index.php/DumpMasterFileSeekData	unused		
-S	4449	IsActor			1	https://geckwiki.com/index.php/IsActor	blocked	actors	
-S	4450	IsEssential			1	https://geckwiki.com/index.php/IsEssential	blocked	actors	
+S	4449	IsActor		Checks whether the reference is an actor.	1	https://geckwiki.com/index.php/IsActor	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4450	IsEssential		Checks whether the actor is essential.	1	https://geckwiki.com/index.php/IsEssential	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4451	PreloadMagicEffect			1	https://geckwiki.com/index.php/PreloadMagicEffect	blocked	combat		31	0	Magic Effect
 S	4452	ShowDialogSubtitles			0	https://geckwiki.com/index.php/ShowDialogSubtitles	blocked	ui		1	1	Integer
 S	4453	UnusedFunction27			1	https://geckwiki.com/index.php/UnusedFunction27	unused		
 S	4454	IsPlayerMovingIntoNewSpace			0	https://geckwiki.com/index.php/IsPlayerMovingIntoNewSpace	blocked	ui	
 S	4455	UnusedFunction28			1	https://geckwiki.com/index.php/UnusedFunction28	unused		
 S	4456	UnusedFunction29			1	https://geckwiki.com/index.php/UnusedFunction29	unused		
-S	4457	GetTimeDead			1	https://geckwiki.com/index.php/GetTimeDead	blocked	actors	
-S	4458	GetPlayerHasLastRiddenHorse			0	https://geckwiki.com/index.php/GetPlayerHasLastRiddenHorse	blocked	actors	
+S	4457	GetTimeDead		Returns game hours since the actor died.	1	https://geckwiki.com/index.php/GetTimeDead	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4458	GetPlayerHasLastRiddenHorse			0	https://geckwiki.com/index.php/GetPlayerHasLastRiddenHorse	blocked	physics	
 S	4459	GetLinkedRef		Returns the reference's linked reference form.	1	https://geckwiki.com/index.php/GetLinkedRef	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4460	DamageObject	do		1	https://geckwiki.com/index.php/DamageObject	blocked	combat		2	0	Float
-S	4461	IsChild			1	https://geckwiki.com/index.php/IsChild	blocked	actors	
+S	4461	IsChild		Checks whether the actor is a child.	1	https://geckwiki.com/index.php/IsChild	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4462	UnusedFunction1			1	https://geckwiki.com/index.php/UnusedFunction1	unused		
-S	4463	GetLastPlayerAction			0	https://geckwiki.com/index.php/GetLastPlayerAction	blocked	actors	
-S	4464	IsPlayerActionActive			0	https://geckwiki.com/index.php/IsPlayerActionActive	blocked	actors		1	0	Integer
-S	4465	SetTalkingActivatorActor			1	https://geckwiki.com/index.php/SetTalkingActivatorActor	blocked	actors		6	1	Actor
-S	4466	IsTalkingActivatorActor			1	https://geckwiki.com/index.php/IsTalkingActivatorActor	blocked	actors		6	0	Actor
+S	4463	GetLastPlayerAction			0	https://geckwiki.com/index.php/GetLastPlayerAction	blocked	attachments	
+S	4464	IsPlayerActionActive			0	https://geckwiki.com/index.php/IsPlayerActionActive	blocked	attachments		1	0	Integer
+S	4465	SetTalkingActivatorActor			1	https://geckwiki.com/index.php/SetTalkingActivatorActor	blocked	quests		6	1	Actor
+S	4466	IsTalkingActivatorActor			1	https://geckwiki.com/index.php/IsTalkingActivatorActor	blocked	quests		6	0	Actor
 S	4467	ShowBarterMenu	sbm		1	https://geckwiki.com/index.php/ShowBarterMenu	blocked	ui		1	1	Integer
 S	4468	IsInList		Returns whether the reference's base form is in a form list.	1	https://geckwiki.com/index.php/IsInList	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	37	0	Form List
 S	4469	UnusedFunction18			1	https://geckwiki.com/index.php/UnusedFunction18	unused		
-S	4470	AddPerk			1	https://geckwiki.com/index.php/AddPerk	blocked	actors		39	0	Perk	1	1	Alt
-S	4471	RewardXP			0	https://geckwiki.com/index.php/RewardXP	blocked	actors		1	0	Integer
+S	4470	AddPerk		Adds a perk rank to the actor.	1	https://geckwiki.com/index.php/AddPerk	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	39	0	Perk	1	1	Alt
+S	4471	RewardXP			0	https://geckwiki.com/index.php/RewardXP	blocked	progression		1	0	Integer
 S	4472	ShowHackingMiniGame	shmg		0	https://geckwiki.com/index.php/ShowHackingMiniGame	blocked	ui	
 S	4473	ShowSurgeryMenu	ssmg		0	https://geckwiki.com/index.php/ShowSurgeryMenu	blocked	ui	
 S	4474	ShowRepairMenu	srm		0	https://geckwiki.com/index.php/ShowRepairMenu	blocked	ui	
@@ -588,12 +588,12 @@ S	4475	FunctionUnused19	unused		1	https://geckwiki.com/index.php/FunctionUnused1
 S	4476	AddNote	AN		0	https://geckwiki.com/index.php/AddNote	blocked	quests		40	0	Note
 S	4477	RemoveNote	RN		0	https://geckwiki.com/index.php/RemoveNote	blocked	quests		40	0	Note
 S	4478	GetHasNote	GetN		0	https://geckwiki.com/index.php/GetHasNote	blocked	quests		40	0	Note
-S	4479	AddToFaction	Addfac		1	https://geckwiki.com/index.php/AddToFaction	blocked	actors		17	0	Faction	1	0	Value
-S	4480	RemoveFromFaction	Removefac		1	https://geckwiki.com/index.php/RemoveFromFaction	blocked	actors		17	0	Faction
-S	4481	DamageActorValue	DamageAV	Damage an actor value.	1	https://geckwiki.com/index.php/DamageActorValue	blocked	actors		5	0	Actor Value	2	0	Amount
-S	4482	RestoreActorValue	RestoreAV	Restore an actor value.	1	https://geckwiki.com/index.php/RestoreActorValue	blocked	actors		5	0	Actor Value	2	0	Amount
+S	4479	AddToFaction	Addfac	Adds the actor to a faction.	1	https://geckwiki.com/index.php/AddToFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction	1	0	Value
+S	4480	RemoveFromFaction	Removefac	Removes the actor from a faction.	1	https://geckwiki.com/index.php/RemoveFromFaction	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4481	DamageActorValue	DamageAV	Damage an actor value.	1	https://geckwiki.com/index.php/DamageActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	2	0	Amount
+S	4482	RestoreActorValue	RestoreAV	Restore an actor value.	1	https://geckwiki.com/index.php/RestoreActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	2	0	Amount
 S	4483	TriggerHUDShudder	hudsh	Trigger shudder effect on HUD.  Params=Intensity/Duration.	0	https://geckwiki.com/index.php/TriggerHUDShudder	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
-S	4484	SetDisposition	SetDisp	Sets the dispostion with modifiers	1	https://geckwiki.com/index.php/SetDisposition	blocked	actors		6	0	Actor	1	0	Value
+S	4484	SetDisposition	SetDisp	Sets the dispostion with modifiers	1	https://geckwiki.com/index.php/SetDisposition	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor	1	0	Value
 S	4485	ShowComputersInterface	sci		0	https://geckwiki.com/index.php/ShowComputersInterface	blocked	ui	
 S	4486	SetGlobalTimeMultiplier	sgtm	Set the global time multiplier.	0	https://geckwiki.com/index.php/SetGlobalTimeMultiplier	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	1	1	Integer
 S	4487	GetHitLocation		What BGSBodyPart::LIMB_ENUM was hit. -1 = none, 0 = torso, ...	1	https://geckwiki.com/index.php/GetHitLocation	blocked	combat	
@@ -601,24 +601,24 @@ S	4488	IsPC1stPerson	pc1st	Is the player playing in 1st person mode?	0	https://g
 S	4489	PurgeCellBuffers	pcb	Forcibly unloads all unattached cells in cell buffers.	0	https://geckwiki.com/index.php/PurgeCellBuffers	blocked	renderer	
 S	4490	PushActorAway			1	https://geckwiki.com/index.php/PushActorAway	blocked	physics		4	0	ObjectReferenceID	1	0	Integer
 S	4491	SetActorsAI			1	https://geckwiki.com/index.php/SetActorsAI	blocked	ai		1	0	Integer
-S	4492	ClearOwnership			1	https://geckwiki.com/index.php/ClearOwnership	blocked	actors	
-S	4493	GetCauseofDeath		What killed the actor	1	https://geckwiki.com/index.php/GetCauseofDeath	blocked	actors	
-S	4494	IsLimbGone		Is BGSBodyPart::LIMB_ENUM been dismembered	1	https://geckwiki.com/index.php/IsLimbGone	blocked	actors		1	0	Integer	1	1	Integer
+S	4492	ClearOwnership			1	https://geckwiki.com/index.php/ClearOwnership	blocked	ownership	
+S	4493	GetCauseofDeath		What killed the actor	1	https://geckwiki.com/index.php/GetCauseofDeath	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4494	IsLimbGone		Is BGSBodyPart::LIMB_ENUM been dismembered	1	https://geckwiki.com/index.php/IsLimbGone	blocked	combat		1	0	Integer	1	1	Integer
 S	4495	IsWeaponInList		Is the current weapon in the form list	1	https://geckwiki.com/index.php/IsWeaponInList	blocked	combat		37	0	Form List
 S	4496	PlayIdle		Play this idle on the current actor.	1	https://geckwiki.com/index.php/PlayIdle	blocked	ai		0	0	String
 S	4497	ApplyImageSpaceModifier	imod	Adds an imagespace modifier to the active list	0	https://geckwiki.com/index.php/ApplyImageSpaceModifier	blocked	renderer		42	0	Imagespace Modifier ID	2	1	Float
 S	4498	RemoveImageSpaceModifier	rimod	Removes an imagespace modifier from the active list	0	https://geckwiki.com/index.php/RemoveImageSpaceModifier	blocked	renderer		42	0	Imagespace Modifier ID	2	1	Float
-S	4499	HasFriendDisposition			1	https://geckwiki.com/index.php/HasFriendDisposition	blocked	actors	
+S	4499	HasFriendDisposition		Checks whether the actor has friend disposition.	1	https://geckwiki.com/index.php/HasFriendDisposition	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4500	FunctionUnused20			1	https://geckwiki.com/index.php/FunctionUnused20	unused		
-S	4501	FriendDispositionBoost			1	https://geckwiki.com/index.php/FriendDispositionBoost	blocked	actors	
+S	4501	FriendDispositionBoost		Raises disposition toward friend status.	1	https://geckwiki.com/index.php/FriendDispositionBoost	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4502	SetCellImageSpace			0	https://geckwiki.com/index.php/SetCellImageSpace	blocked	renderer		9	0	Cell	43	0	ImageSpace
 S	4503	ShowChargenMenu	scgm		0	https://geckwiki.com/index.php/ShowChargenMenu	blocked	ui	
 S	4504	GetVATSValue			0	https://geckwiki.com/index.php/GetVATSValue	blocked	combat		1	0	Integer	1	1	Integer
-S	4505	IsKiller			1	https://geckwiki.com/index.php/IsKiller	blocked	actors		6	0	Actor
-S	4506	IsKillerObject			1	https://geckwiki.com/index.php/IsKillerObject	blocked	actors		37	0	Form List
+S	4505	IsKiller		Checks whether an actor killed the caller.	1	https://geckwiki.com/index.php/IsKiller	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
+S	4506	IsKillerObject		Checks whether the killer is in a form list.	1	https://geckwiki.com/index.php/IsKillerObject	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	37	0	Form List
 S	4507	GetFactionCombatReaction			0	https://geckwiki.com/index.php/GetFactionCombatReaction	blocked	combat		17	0	Faction	17	0	Faction
 S	4508	UseWeapon			1	https://geckwiki.com/index.php/UseWeapon	blocked	combat		21	0	Weapon	4	0	Location	4	0	Target	1	0	NumAttacks	1	1	CrouchToReload	1	1	HoldFire	1	1	AlwaysHit	1	1	DoNoDamage	4	1	TargetLocation
-S	4509	EvaluateSpellConditions	esc		1	https://geckwiki.com/index.php/EvaluateSpellConditions	blocked	actors	
+S	4509	EvaluateSpellConditions	esc		1	https://geckwiki.com/index.php/EvaluateSpellConditions	blocked	combat	
 S	4510	ToggleMotionBlur	tmb	Toggle Motion Blur for the selected reference	0	https://geckwiki.com/index.php/ToggleMotionBlur	blocked	renderer	
 S	4511	Exists		Returns whether the calling reference exists and differs from the target.	1	https://geckwiki.com/index.php/Exists	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	4	0	ObjectReferenceID
 S	4512	GetGroupMemberCount			1	https://geckwiki.com/index.php/GetGroupMemberCount	blocked	ai	
@@ -629,21 +629,21 @@ S	4516	GetObjectiveCompleted		Get objective completion status: 0-Off, 1-On	0	htt
 S	4517	GetObjectiveDisplayed		Get objective displayed status: 0-Off, 1-On	0	https://geckwiki.com/index.php/GetObjectiveDisplayed	blocked	quests		14	0	Quest	1	0	ObjectiveIndex
 S	4518	SetImageSpace			0	https://geckwiki.com/index.php/SetImageSpace	blocked	renderer		43	1	ImageSpace
 S	4519	PipboyRadio	prad	Control the Pipboy radio. Enable, Disable, Tune	0	https://geckwiki.com/index.php/PipboyRadio	blocked	audio		0	0	String	4	1	ObjectReferenceID
-S	4520	RemovePerk			1	https://geckwiki.com/index.php/RemovePerk	blocked	actors		39	0	Perk	1	1	Alt
+S	4520	RemovePerk		Removes a perk from the actor.	1	https://geckwiki.com/index.php/RemovePerk	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	39	0	Perk	1	1	Alt
 S	4521	DisableAllActors	DisAA		1	https://geckwiki.com/index.php/DisableAllActors	blocked	ai	
 S	4522	GetIsFormType		Returns whether the reference's base form has a record signature.	1	https://geckwiki.com/index.php/GetIsFormType	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	0	0	String
-S	4523	GetIsVoiceType			1	https://geckwiki.com/index.php/GetIsVoiceType	blocked	actors		46	0	VoiceType
+S	4523	GetIsVoiceType		Checks whether the actor has a voice type.	1	https://geckwiki.com/index.php/GetIsVoiceType	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	46	0	VoiceType
 S	4524	GetPlantedExplosive			1	https://geckwiki.com/index.php/GetPlantedExplosive	blocked	combat	
 S	4525	CompleteAllObjectives		Complete all of a quest's objectives	0	https://geckwiki.com/index.php/CompleteAllObjectives	blocked	quests		14	0	Quest
 S	4526	IsActorTalkingThroughActivator			1	https://geckwiki.com/index.php/IsActorTalkingThroughActivator	blocked	ai	
-S	4527	GetHealthPercentage			1	https://geckwiki.com/index.php/GetHealthPercentage	blocked	actors	
+S	4527	GetHealthPercentage		Returns the actor health percentage.	1	https://geckwiki.com/index.php/GetHealthPercentage	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4528	SetAudioMultithreading	SAM		0	https://geckwiki.com/index.php/SetAudioMultithreading	blocked	audio		1	0	Integer
 S	4529	GetIsObjectType		Returns whether the reference's base form has an object type code.	1	https://geckwiki.com/index.php/GetIsObjectType	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs	32	0	Form Type
 S	4530	ShowChargenMenuParams	scgmp		0	https://geckwiki.com/index.php/ShowChargenMenuParams	blocked	ui		1	0	Integer	1	0	Integer	1	0	Integer
 S	4531	GetDialogueEmotion			1	https://geckwiki.com/index.php/GetDialogueEmotion	blocked	quests	
 S	4532	GetDialogueEmotionValue			1	https://geckwiki.com/index.php/GetDialogueEmotionValue	blocked	quests	
 S	4533	ExitGame	exit		0	https://geckwiki.com/index.php/ExitGame	blocked	ui	
-S	4534	GetIsCreatureType			1	https://geckwiki.com/index.php/GetIsCreatureType	blocked	actors		1	0	Integer
+S	4534	GetIsCreatureType		Checks the creature type.	1	https://geckwiki.com/index.php/GetIsCreatureType	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
 S	4535	SetMerchantContainer		Sets a reference merchant container.	1	https://geckwiki.com/index.php/SetMerchantContainer	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	4	0	ObjectReferenceID
 S	4536	RemoveMerchantContainer		Clears a reference merchant container.	1	https://geckwiki.com/index.php/RemoveMerchantContainer	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4537	ShowWarning			0	https://geckwiki.com/index.php/ShowWarning	blocked	ui		0	0	String
@@ -651,26 +651,26 @@ S	4538	EnterTrigger			1	https://geckwiki.com/index.php/EnterTrigger	blocked	ai		
 S	4539	MarkForDelete		Marks the reference for deletion.	1	https://geckwiki.com/index.php/MarkForDelete	implemented		openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4540	AddItemHealthPercent		Adds items with a condition percentage.	1	https://geckwiki.com/index.php/AddItemHealthPercent	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	3	0	ObjectID	1	0	Count	2	0	Health Percent	1	1	Flag
 S	4541	PlaceAtMeHealthPercent		Spawns references at a health percentage.	1	https://geckwiki.com/index.php/PlaceAtMeHealthPercent	implemented		openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs	21	0	ObjectID	2	0	Health Percent	1	1	Count	1	1	Distance	1	1	Direction
-S	4542	GetInZone			1	https://geckwiki.com/index.php/GetInZone	blocked	actors		47	0	EncounterZone
+S	4542	GetInZone			1	https://geckwiki.com/index.php/GetInZone	blocked	ai		47	0	EncounterZone
 S	4543	DisableNavMesh		Disable navmesh by FormID	0	https://geckwiki.com/index.php/DisableNavMesh	blocked	ai		0	0	String
 S	4544	EnableNavMesh		Enable navmesh by FormID	0	https://geckwiki.com/index.php/EnableNavMesh	blocked	ai		0	0	String
-S	4545	HasPerk			1	https://geckwiki.com/index.php/HasPerk	blocked	actors		39	0	Perk	1	1	Alt
-S	4546	GetFactionRelation			1	https://geckwiki.com/index.php/GetFactionRelation	blocked	actors		6	0	Actor
+S	4545	HasPerk		Checks whether the actor has a perk.	1	https://geckwiki.com/index.php/HasPerk	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	39	0	Perk	1	1	Alt
+S	4546	GetFactionRelation		Returns the faction relation toward another actor.	1	https://geckwiki.com/index.php/GetFactionRelation	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs	6	0	Actor
 S	4547	IsLastIdlePlayed			1	https://geckwiki.com/index.php/IsLastIdlePlayed	blocked	ai		48	0	Idle Form
 S	4548	SetNPCRadio	snr	Enable/Disable NPC radio playback: 0-Off, 1-On 	0	https://geckwiki.com/index.php/SetNPCRadio	blocked	audio		1	0	Integer	4	0	ObjectReferenceID
-S	4549	SetPlayerTeammate			1	https://geckwiki.com/index.php/SetPlayerTeammate	blocked	actors		1	0	Integer
-S	4550	GetPlayerTeammate			1	https://geckwiki.com/index.php/GetPlayerTeammate	blocked	actors	
-S	4551	GetPlayerTeammateCount			0	https://geckwiki.com/index.php/GetPlayerTeammateCount	blocked	actors	
+S	4549	SetPlayerTeammate		Sets whether the actor is a player teammate.	1	https://geckwiki.com/index.php/SetPlayerTeammate	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
+S	4550	GetPlayerTeammate		Checks whether the actor is a player teammate.	1	https://geckwiki.com/index.php/GetPlayerTeammate	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4551	GetPlayerTeammateCount		Counts player teammates.	0	https://geckwiki.com/index.php/GetPlayerTeammateCount	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4552	OpenTeammateContainer			1	https://geckwiki.com/index.php/OpenTeammateContainer	blocked	ui		1	1	Integer
-S	4553	ClearFactionPlayerEnemyFlag			0	https://geckwiki.com/index.php/ClearFactionPlayerEnemyFlag	blocked	actors		17	0	Faction
-S	4554	ClearActorsFactionsPlayerEnemyFlag			1	https://geckwiki.com/index.php/ClearActorsFactionsPlayerEnemyFlag	blocked	actors	
-S	4555	GetActorCrimePlayerEnemy			1	https://geckwiki.com/index.php/GetActorCrimePlayerEnemy	blocked	actors	
-S	4556	GetActorFactionPlayerEnemy			1	https://geckwiki.com/index.php/GetActorFactionPlayerEnemy	blocked	actors	
-S	4557	SetPlayerTagSkill			0	https://geckwiki.com/index.php/SetPlayerTagSkill	blocked	actors		5	0	Actor Value	1	0	Amount
-S	4558	IsPlayerTagSkill			0	https://geckwiki.com/index.php/IsPlayerTagSkill	blocked	actors		5	0	Actor Value
+S	4553	ClearFactionPlayerEnemyFlag		Clears the faction player enemy flag.	0	https://geckwiki.com/index.php/ClearFactionPlayerEnemyFlag	implemented		openfnv-obscript/src/vm/command/commands/actor/faction_state.rs;openfnv-obscript/src/tests/actor_commands.rs	17	0	Faction
+S	4554	ClearActorsFactionsPlayerEnemyFlag			1	https://geckwiki.com/index.php/ClearActorsFactionsPlayerEnemyFlag	blocked	crime	
+S	4555	GetActorCrimePlayerEnemy			1	https://geckwiki.com/index.php/GetActorCrimePlayerEnemy	blocked	crime	
+S	4556	GetActorFactionPlayerEnemy			1	https://geckwiki.com/index.php/GetActorFactionPlayerEnemy	blocked	crime	
+S	4557	SetPlayerTagSkill			0	https://geckwiki.com/index.php/SetPlayerTagSkill	blocked	progression		5	0	Actor Value	1	0	Amount
+S	4558	IsPlayerTagSkill			0	https://geckwiki.com/index.php/IsPlayerTagSkill	blocked	progression		5	0	Actor Value
 S	4559	GetPlayerGrabbedRef			0	https://geckwiki.com/index.php/GetPlayerGrabbedRef	blocked	physics	
 S	4560	IsPlayerGrabbedRef			0	https://geckwiki.com/index.php/IsPlayerGrabbedRef	blocked	physics		4	0	TESObjectREFR
-S	4561	PlaceLeveledActorAtMe			0	https://geckwiki.com/index.php/PlaceLeveledActorAtMe	blocked	actors		21	0	ObjectID	1	1	LevelModifier	47	1	ForcedZone
+S	4561	PlaceLeveledActorAtMe			0	https://geckwiki.com/index.php/PlaceLeveledActorAtMe	blocked	leveled_actors		21	0	ObjectID	1	1	LevelModifier	47	1	ForcedZone
 S	4562	UnusedFunction			1	https://geckwiki.com/index.php/UnusedFunction	unused		
 S	4563	ShowLockpickMenu	slpm		0	https://geckwiki.com/index.php/ShowLockpickMenu	blocked	ui		1	1	Integer
 S	4564	GetBroadcastState			1	https://geckwiki.com/index.php/GetBroadcastState	blocked	combat	
@@ -679,36 +679,36 @@ S	4566	StartRadioConversation			1	https://geckwiki.com/index.php/StartRadioConve
 S	4567	GetDestructionStage			1	https://geckwiki.com/index.php/GetDestructionStage	blocked	quests	
 S	4568	ClearDestruction		Clears the reference's destruction state.	1	https://geckwiki.com/index.php/ClearDestruction	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4569	CastImmediateOnSelf	cios		1	https://geckwiki.com/index.php/CastImmediateOnSelf	blocked	combat		11	0	Magic Item
-S	4570	GetIsAlignment			1	https://geckwiki.com/index.php/GetIsAlignment	blocked	actors		51	0	Alignment
+S	4570	GetIsAlignment		Checks whether the actor karma alignment matches.	1	https://geckwiki.com/index.php/GetIsAlignment	implemented		openfnv-obscript/src/vm/command/commands/actor/identity.rs;openfnv-obscript/src/tests/actor_commands.rs	51	0	Alignment
 S	4571	ResetQuest			0	https://geckwiki.com/index.php/ResetQuest	blocked	quests		14	0	Quest
 S	4572	SetQuestDelay		Set a quest's script delay.	0	https://geckwiki.com/index.php/SetQuestDelay	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/scheduler.rs	14	0	Quest	2	0	Float
 S	4573	ForceActiveQuest			0	https://geckwiki.com/index.php/ForceActiveQuest	blocked	quests		14	0	Quest
 S	4574	GetThreatRatio			1	https://geckwiki.com/index.php/GetThreatRatio	blocked	ai		6	0	Actor
-S	4575	MatchFaceGeometry			1	https://geckwiki.com/index.php/MatchFaceGeometry	blocked	actors		6	0	Actor	1	0	Value
+S	4575	MatchFaceGeometry			1	https://geckwiki.com/index.php/MatchFaceGeometry	blocked	renderer		6	0	Actor	1	0	Value
 S	4576	GetIsUsedItemEquipType			1	https://geckwiki.com/index.php/GetIsUsedItemEquipType	blocked	ai		52	0	EquipType
-S	4577	GetPlayerName			0	https://geckwiki.com/index.php/GetPlayerName	blocked	actors	
+S	4577	GetPlayerName			0	https://geckwiki.com/index.php/GetPlayerName	blocked	leveled_actors	
 S	4578	FireWeapon			1	https://geckwiki.com/index.php/FireWeapon	blocked	combat		21	0	Weapon
 S	4579	ShowTutorialMenu			0	https://geckwiki.com/index.php/ShowTutorialMenu	blocked	ui		49	1	Message
-S	4580	AgeRace			1	https://geckwiki.com/index.php/AgeRace	blocked	actors		1	0	Integer
-S	4581	MatchRace			1	https://geckwiki.com/index.php/MatchRace	blocked	actors		6	0	Actor
-S	4582	SetPCYoung			0	https://geckwiki.com/index.php/SetPCYoung	blocked	actors		1	0	Integer
-S	4583	SexChange			0	https://geckwiki.com/index.php/SexChange	blocked	actors		18	1	Sex	1	1	Integer
+S	4580	AgeRace			1	https://geckwiki.com/index.php/AgeRace	blocked	renderer		1	0	Integer
+S	4581	MatchRace			1	https://geckwiki.com/index.php/MatchRace	blocked	renderer		6	0	Actor
+S	4582	SetPCYoung			0	https://geckwiki.com/index.php/SetPCYoung	blocked	renderer		1	0	Integer
+S	4583	SexChange			0	https://geckwiki.com/index.php/SexChange	blocked	renderer		18	1	Sex	1	1	Integer
 S	4584	ShowSPECIALBookMenu	ssbm		0	https://geckwiki.com/index.php/ShowSPECIALBookMenu	blocked	ui	
-S	4585	GetConcussed			1	https://geckwiki.com/index.php/GetConcussed	blocked	actors	
-S	4586	SetZoneRespawns			0	https://geckwiki.com/index.php/SetZoneRespawns	blocked	actors		47	0	EncounterZone	1	0	Integer
+S	4585	GetConcussed			1	https://geckwiki.com/index.php/GetConcussed	blocked	combat	
+S	4586	SetZoneRespawns			0	https://geckwiki.com/index.php/SetZoneRespawns	blocked	ai		47	0	EncounterZone	1	0	Integer
 S	4587	SetVATSTarget			1	https://geckwiki.com/index.php/SetVATSTarget	blocked	combat		1	0	Integer
 S	4588	GetMapMarkerVisible			1	https://geckwiki.com/index.php/GetMapMarkerVisible	blocked	ui	
 S	4589	ResetInventory		Resets a container to its base inventory.	1	https://geckwiki.com/index.php/ResetInventory	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4590	ShowSPECIALBookMenuParams	ssbmp		0	https://geckwiki.com/index.php/ShowSPECIALBookMenuParams	blocked	ui		1	0	Integer
-S	4591	GetPermanentActorValue	GetPermAV	Get an actor value ignoring temporary modifiers. [player.getav luck]	1	https://geckwiki.com/index.php/GetPermanentActorValue	blocked	actors		5	0	Actor Value
-S	4592	GetKillingBlowLimb		Which BGSBodyPart::LIMB_ENUM received the killing blow	1	https://geckwiki.com/index.php/GetKillingBlowLimb	blocked	actors	
+S	4591	GetPermanentActorValue	GetPermAV	Get an actor value ignoring temporary modifiers. [player.getav luck]	1	https://geckwiki.com/index.php/GetPermanentActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value
+S	4592	GetKillingBlowLimb		Which BGSBodyPart::LIMB_ENUM received the killing blow	1	https://geckwiki.com/index.php/GetKillingBlowLimb	blocked	combat	
 S	4593	ShowBarberMenu			0	https://geckwiki.com/index.php/ShowBarberMenu	blocked	ui	
 S	4594	ShowPlasticSurgeonMenu			0	https://geckwiki.com/index.php/ShowPlasticSurgeonMenu	blocked	ui	
 S	4595	TriggerLODApocalypse			0	https://geckwiki.com/index.php/TriggerLODApocalypse	blocked	renderer	
 S	4596	GetWeaponHealthPerc			1	https://geckwiki.com/index.php/GetWeaponHealthPerc	blocked	combat	
 S	4597	SetWeaponHealthPerc			1	https://geckwiki.com/index.php/SetWeaponHealthPerc	blocked	combat		2	0	Float
 S	4598	ModWeaponHealthPerc			1	https://geckwiki.com/index.php/ModWeaponHealthPerc	blocked	combat		2	0	Float
-S	4599	GetRadiationLevel			1	https://geckwiki.com/index.php/GetRadiationLevel	blocked	actors	
+S	4599	GetRadiationLevel			1	https://geckwiki.com/index.php/GetRadiationLevel	blocked	combat	
 S	4600	ShowAllMapMarkers	tmm	Shows/hides map markers (1 shows, 0 hides)(1 travel(default), 0 no travel)(1 all, 0 all but hidden(default)).	0	https://geckwiki.com/index.php/ShowAllMapMarkers	blocked	ui		1	0	Integer	1	1	Integer	1	1	Integer
 S	4601	ShowChargenMenuModValues	scgmod		0	https://geckwiki.com/index.php/ShowChargenMenuModValues	blocked	ui		1	0	Integer	1	0	Integer	1	0	Integer
 S	4602	ResetAI			1	https://geckwiki.com/index.php/ResetAI	blocked	ai	
@@ -719,7 +719,7 @@ S	4606	GetLastHitCritical			1	https://geckwiki.com/index.php/GetLastHitCritical	
 S	4607	PlayMusic			0	https://geckwiki.com/index.php/PlayMusic	blocked	audio		54	0	Music
 S	4608	SetLocationSpecificLoadScreensOnly			0	https://geckwiki.com/index.php/SetLocationSpecificLoadScreensOnly	blocked	ui		1	0	Integer
 S	4609	ResetPipboyManager			0	https://geckwiki.com/index.php/ResetPipboyManager	blocked	ui	
-S	4610	SetPCToddler			0	https://geckwiki.com/index.php/SetPCToddler	blocked	actors		1	0	Integer
+S	4610	SetPCToddler			0	https://geckwiki.com/index.php/SetPCToddler	blocked	renderer		1	0	Integer
 S	4611	IsCombatTarget			1	https://geckwiki.com/index.php/IsCombatTarget	blocked	combat		6	0	Actor
 S	4612	RewardKarma			0	https://geckwiki.com/index.php/RewardKarma	blocked	quests		1	0	Integer
 S	4613	TriggerScreenBlood	tsb	Trigger screen blood	0	https://geckwiki.com/index.php/TriggerScreenBlood	blocked	combat		1	0	Integer
@@ -737,8 +737,8 @@ S	4624	GetVATSFrontTargetVisible			1	https://geckwiki.com/index.php/GetVATSFront
 S	4625	AttachAshPile			1	https://geckwiki.com/index.php/AttachAshPile	blocked	combat		1	1	Integer
 S	4626	SetCriticalStage			1	https://geckwiki.com/index.php/SetCriticalStage	blocked	combat		55	0	CriticalStage
 S	4627	IsInCriticalStage			1	https://geckwiki.com/index.php/IsInCriticalStage	blocked	combat		55	0	CriticalStage
-S	4628	RemoveFromAllFactions			1	https://geckwiki.com/index.php/RemoveFromAllFactions	blocked	actors	
-S	4629	GetXPForNextLevel			0	https://geckwiki.com/index.php/GetXPForNextLevel	blocked	actors	
+S	4628	RemoveFromAllFactions		Removes the actor from all factions.	1	https://geckwiki.com/index.php/RemoveFromAllFactions	implemented		openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4629	GetXPForNextLevel			0	https://geckwiki.com/index.php/GetXPForNextLevel	blocked	progression	
 S	4630	ShowLockpickMenuDebug	slpmd		0	https://geckwiki.com/index.php/ShowLockpickMenuDebug	unused			1	1	Integer
 S	4631	ForceSave			0	https://geckwiki.com/index.php/ForceSave	blocked	ui	
 S	4632	SetSPECIALPoints			0	https://geckwiki.com/index.php/SetSPECIALPoints	blocked	quests		1	0	Integer
@@ -769,8 +769,8 @@ S	4656	SetLastExtDoorActivated		Records the last exterior door activated by the 
 S	4657	KillQuestUpdates	KQU		0	https://geckwiki.com/index.php/KillQuestUpdates	blocked	quests	
 S	4658	IsImageSpaceActive			0	https://geckwiki.com/index.php/IsImageSpaceActive	blocked	renderer		42	0	Imagespace Modifier ID
 S	4659	AddFormToFormList		Adds a form to a form list.	0	https://geckwiki.com/index.php/AddFormToFormList	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	37	0	Form List	61	0	Any Form
-S	4660	AddNPCToLeveledList			0	https://geckwiki.com/index.php/AddNPCToLeveledList	blocked	actors		58	0	Leveled Character	56	0	NPC or Leveled Character	1	0	Level
-S	4661	AddCreatureToLeveledList			0	https://geckwiki.com/index.php/AddCreatureToLeveledList	blocked	actors		59	0	Leveled Creature	57	0	Creature or Leveled Creature	1	0	Level
+S	4660	AddNPCToLeveledList			0	https://geckwiki.com/index.php/AddNPCToLeveledList	blocked	leveled_actors		58	0	Leveled Character	56	0	NPC or Leveled Character	1	0	Level
+S	4661	AddCreatureToLeveledList			0	https://geckwiki.com/index.php/AddCreatureToLeveledList	blocked	leveled_actors		59	0	Leveled Creature	57	0	Creature or Leveled Creature	1	0	Level
 S	4662	AddItemToLeveledList		Adds an item entry to a leveled item list.	0	https://geckwiki.com/index.php/AddItemToLeveledList	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	60	0	Leveled Item	3	0	Object ID	1	0	Level	1	0	Count	2	0	Health Percent
 S	4663	RemapWaterType		Remaps one water type to another.	0	https://geckwiki.com/index.php/RemapWaterType	implemented		openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs	61	0	Form	61	0	Form
 S	4664	SetReputation			0	https://geckwiki.com/index.php/SetReputation	blocked	quests		62	0	Reputation	1	0	Int	2	0	Float
@@ -789,11 +789,11 @@ S	4676	ShowLoveTesterMenu	sltm		0	https://geckwiki.com/index.php/ShowLoveTesterM
 S	4677	ShowLoveTesterMenuParams	sltmp		0	https://geckwiki.com/index.php/ShowLoveTesterMenuParams	blocked	ui		1	0	Integer
 S	4678	SetCameraFOV	FOV	Change the camera's field of view (in deg): default 75	0	https://geckwiki.com/index.php/SetCameraFOV	blocked	renderer		2	1	Float	2	1	Float
 S	4679	ShowTraitSelectMenu	stsm		0	https://geckwiki.com/index.php/ShowTraitSelectMenu	blocked	ui	
-S	4680	SetSecuritronExpression	setsecexp		0	https://geckwiki.com/index.php/SetSecuritronExpression	blocked	actors		4	0	ObjectReferenceID	0	0	String	0	0	String
+S	4680	SetSecuritronExpression	setsecexp		0	https://geckwiki.com/index.php/SetSecuritronExpression	blocked	renderer		4	0	ObjectReferenceID	0	0	String	0	0	String
 S	4681	RemoveAllTypedItems		Removes or transfers items of one form type.	1	https://geckwiki.com/index.php/RemoveAllTypedItems	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs	26	1	Container	1	1	Ownership Added	1	1	No Message Flag	1	1	Type	37	1	Holdout List
-S	4682	IsHardcore			1	https://geckwiki.com/index.php/IsHardcore	blocked	actors	
-S	4683	SetHardcore			1	https://geckwiki.com/index.php/SetHardcore	blocked	actors		1	0	Integer
-S	4684	ToggleDemigodMode	TDM		0	https://geckwiki.com/index.php/ToggleDemigodMode	blocked	actors	
+S	4682	IsHardcore			1	https://geckwiki.com/index.php/IsHardcore	blocked	progression	
+S	4683	SetHardcore			1	https://geckwiki.com/index.php/SetHardcore	blocked	progression		1	0	Integer
+S	4684	ToggleDemigodMode	TDM	Toggles player invulnerability.	0	https://geckwiki.com/index.php/ToggleDemigodMode	implemented		openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4685	DetonatePlacedExplosives	dpe		1	https://geckwiki.com/index.php/DetonatePlacedExplosives	blocked	combat	
 S	4686	GetOwnerLastTarget	golt		1	https://geckwiki.com/index.php/GetOwnerLastTarget	blocked	ai	
 S	4687	MoveToMarkerWithFade	MoveToFade		1	https://geckwiki.com/index.php/MoveToMarkerWithFade	blocked	renderer		4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
@@ -823,16 +823,16 @@ S	4710	GetChallengeCompleted			0	https://geckwiki.com/index.php/GetChallengeComp
 S	4711	RevokeCode			0	https://geckwiki.com/index.php/RevokeCode	blocked	quests		0	0	String
 S	4712	ShowTraitMenu	traitmenu		0	https://geckwiki.com/index.php/ShowTraitMenu	blocked	ui	
 S	4713	SwapTextureOnRef	SwapTexture		0	https://geckwiki.com/index.php/SwapTextureOnRef	blocked	renderer		4	0	ObjectReferenceID	0	0	String	0	0	String
-S	4714	DisableHardcoreTracking	babby		0	https://geckwiki.com/index.php/DisableHardcoreTracking	blocked	actors	
-S	4715	IsAlwaysHardcore	behemoth		1	https://geckwiki.com/index.php/IsAlwaysHardcore	blocked	actors	
+S	4714	DisableHardcoreTracking	babby		0	https://geckwiki.com/index.php/DisableHardcoreTracking	blocked	progression	
+S	4715	IsAlwaysHardcore	behemoth		1	https://geckwiki.com/index.php/IsAlwaysHardcore	blocked	progression	
 S	4716	RemoveRecurringFromChallenge	rrfc		0	https://geckwiki.com/index.php/RemoveRecurringFromChallenge	blocked	quests		65	0	Challenge
-S	4717	ResetXP	resetxp		1	https://geckwiki.com/index.php/ResetXP	blocked	actors	
+S	4717	ResetXP	resetxp		1	https://geckwiki.com/index.php/ResetXP	blocked	progression	
 S	4718	GetDLCCount	dlccount	Returns how many DLC packages are installed.	0	https://geckwiki.com/index.php/GetDLCCount	blocked	quests	
 S	4719	IsDLCInstalled	hasdlc	Query if a particular DLC package is installed by file name or friendly display name.  Takes one string as a parameter.	0	https://geckwiki.com/index.php/IsDLCInstalled	blocked	quests		0	0	String
 S	4720	EnableLoadingMenu		Enable or disables the loading menu	0	https://geckwiki.com/index.php/EnableLoadingMenu	blocked	ui		1	0	Integer
 S	4721	IsLoadingMenuEnabled	LoadMenuCheck	Checks if the loading menu is open	0	https://geckwiki.com/index.php/IsLoadingMenuEnabled	blocked	ui	
-S	4722	IsActorRefEssential		Is an actor reference essential	0	https://geckwiki.com/index.php/IsActorRefEssential	blocked	actors	
-S	4723	SetActorRefEssential		Set actor reference to essential	0	https://geckwiki.com/index.php/SetActorRefEssential	blocked	actors		1	0	Integer
+S	4722	IsActorRefEssential		Is an actor reference essential	0	https://geckwiki.com/index.php/IsActorRefEssential	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
+S	4723	SetActorRefEssential		Set actor reference to essential	0	https://geckwiki.com/index.php/SetActorRefEssential	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs	1	0	Integer
 S	4724	IsNoHumanGoreExe		Is this exe build with no gore	0	https://geckwiki.com/index.php/IsNoHumanGoreExe	blocked	combat	
 S	4725	IncrementScriptedChallenge		Increment a scripted challenge	0	https://geckwiki.com/index.php/IncrementScriptedChallenge	blocked	quests		65	0	Challenge
 S	4726	PersistentRefCount	prc	Count Persistent References	0	https://geckwiki.com/index.php/PersistentRefCount	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs

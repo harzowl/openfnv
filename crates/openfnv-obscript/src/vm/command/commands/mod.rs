@@ -1,6 +1,7 @@
 //! Typed ObScript command definitions grouped by behavior.
 
 mod action;
+mod actor;
 mod inventory;
 mod math;
 mod query;
@@ -27,6 +28,7 @@ pub(super) fn axis_value(axis: u8, values: ScriptAngles) -> f64 {
 /// Shared imports for command definition modules.
 pub(super) mod prelude {
     pub(super) use openfnv_core::FormId;
+    pub(super) use openfnv_data::ActorValue;
 
     pub(super) use crate::ObscriptCommand;
     pub(super) use crate::error::ScriptError;

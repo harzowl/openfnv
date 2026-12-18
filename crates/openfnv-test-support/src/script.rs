@@ -77,3 +77,9 @@ pub fn string_arg(value: &str) -> Vec<u8> {
 
     out
 }
+
+/// Encodes one actor-value index command operand.
+#[must_use]
+pub fn actor_value_arg(value: u16) -> Vec<u8> {
+    value.to_le_bytes().to_vec()
+}

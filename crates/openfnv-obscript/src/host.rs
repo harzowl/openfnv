@@ -5,6 +5,17 @@ use openfnv_data::{GameSettingValue, Rotation, Transform};
 
 use super::error::ScriptError;
 
+mod actor;
+mod actor_edit;
+mod actor_faction_edit;
+mod actor_faction_query;
+mod actor_faction_query_impl;
+mod actor_query;
+mod actor_query_impl;
+mod actor_query_support;
+mod actor_state_edit;
+pub(crate) mod actor_support;
+mod actor_value_edit;
 mod adapter;
 mod inventory;
 mod world;
@@ -12,12 +23,16 @@ mod world_edit;
 mod world_query;
 mod world_support;
 
+pub use actor::ActorHost;
+pub use actor_edit::{ActorFactionEditHost, ActorStateEditHost, ActorValueEditHost};
+pub use actor_faction_query::ActorFactionQueryHost;
+pub use actor_query::ActorQueryHost;
 pub(crate) use adapter::{HostAdapter, perform_move};
 pub(crate) use inventory::ensure_inventory;
 pub use world::{WorldEditHost, WorldHost, WorldQueryHost};
 
 /// Script-level form ID that names the player reference in compiled data.
-pub(super) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
+pub(crate) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
 
 /// One script-driven activator reference that should render now.
 #[derive(Debug, Clone, PartialEq)]
@@ -208,7 +223,7 @@ pub trait InventoryHost {
 }
 
 /// Command side of the script VM, implemented by the session host adapter.
-pub trait ScriptHost: InventoryHost + WorldHost {
+pub trait ScriptHost: InventoryHost + WorldHost + ActorHost {
     /// Returns whether the sky's rain condition holds.
     fn is_raining(&self) -> bool;
 

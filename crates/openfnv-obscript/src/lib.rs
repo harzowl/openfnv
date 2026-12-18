@@ -7,6 +7,7 @@
 //! game session supplies player pose, weather and interior state through
 //! [`ScriptView`] and executes the runtime through [`ScriptRuntime`].
 
+mod actor_state;
 mod command_parameter;
 mod command_status;
 mod command_table;
@@ -21,6 +22,8 @@ mod vm;
 
 pub use openfnv_obscript_derive::ObscriptCommand;
 
+pub use openfnv_data::ActorValue;
+
 pub use command_parameter::{CommandParameter, CommandParameterKind};
 pub use command_status::{CommandBlocker, CommandStatus};
 pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
@@ -33,8 +36,9 @@ pub fn registered_script_commands() -> Vec<&'static str> {
 
 pub use error::ScriptError;
 pub use host::{
-    ActiveActivator, InventoryHost, ScriptAngles, ScriptHost, ScriptView, TypedItemFilter,
-    WorldEditHost, WorldHost, WorldQueryHost,
+    ActiveActivator, ActorFactionEditHost, ActorFactionQueryHost, ActorHost, ActorQueryHost,
+    ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles, ScriptHost, ScriptView,
+    TypedItemFilter, WorldEditHost, WorldHost, WorldQueryHost,
 };
 pub use inventory::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
 pub use runtime::ScriptRuntime;

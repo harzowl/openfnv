@@ -32,9 +32,6 @@ impl CommandStatus {
 /// Prerequisite subsystem that blocks one command-table entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandBlocker {
-    /// Actors, actor values, factions, health and death state.
-    Actors,
-
     /// Inventory, equipment, weapons and containers.
     Inventory,
 
@@ -70,13 +67,24 @@ pub enum CommandBlocker {
 
     /// Attached reference and inventory item script execution.
     Attachments,
+
+    /// Reference and cell ownership data and overrides.
+    Ownership,
+
+    /// Crime reports, witnesses and faction crime reactions.
+    Crime,
+
+    /// Player XP, progression, tag skills and hardcore state.
+    Progression,
+
+    /// Leveled actor lists, placement and actor naming data.
+    LeveledActors,
 }
 
 impl CommandBlocker {
     /// Parses a blocker token from the metadata table.
     pub(crate) fn parse(value: &str) -> Result<Self, ()> {
         match value {
-            "actors" => Ok(Self::Actors),
             "inventory" => Ok(Self::Inventory),
             "quests" => Ok(Self::Quests),
             "combat" => Ok(Self::Combat),
@@ -89,6 +97,10 @@ impl CommandBlocker {
             "settings" => Ok(Self::Settings),
             "script" => Ok(Self::Script),
             "attachments" => Ok(Self::Attachments),
+            "ownership" => Ok(Self::Ownership),
+            "crime" => Ok(Self::Crime),
+            "progression" => Ok(Self::Progression),
+            "leveled_actors" => Ok(Self::LeveledActors),
             _ => Err(()),
         }
     }
@@ -97,7 +109,6 @@ impl CommandBlocker {
     #[must_use]
     pub const fn issue(self) -> u32 {
         match self {
-            Self::Actors => 411,
             Self::Inventory => 412,
             Self::Quests => 413,
             Self::Combat => 414,
@@ -110,6 +121,10 @@ impl CommandBlocker {
             Self::Settings => 421,
             Self::Script => 422,
             Self::Attachments => 476,
+            Self::Ownership => 479,
+            Self::Crime => 480,
+            Self::Progression => 481,
+            Self::LeveledActors => 482,
         }
     }
 
@@ -117,7 +132,6 @@ impl CommandBlocker {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Actors => "actors, actor values, factions and death state",
             Self::Inventory => "inventory, equipment and containers",
             Self::Quests => "quests, dialogue and messages",
             Self::Combat => "combat, damage, weapons and VATS",
@@ -130,6 +144,10 @@ impl CommandBlocker {
             Self::Settings => "game settings and INI command support",
             Self::Script => "ObScript math, time, random and argument primitives",
             Self::Attachments => "attached reference and inventory item script execution",
+            Self::Ownership => "reference and cell ownership state",
+            Self::Crime => "crime reports, witnesses and faction crime reactions",
+            Self::Progression => "player progression, XP, tag skills and hardcore state",
+            Self::LeveledActors => "leveled actor lists, placement and actor naming data",
         }
     }
 
