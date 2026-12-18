@@ -9,10 +9,7 @@ mod adapter;
 mod inventory;
 
 pub(crate) use adapter::{HostAdapter, perform_move};
-pub(crate) use inventory::base_inventory;
-
-#[cfg(test)]
-pub(crate) use inventory::inventory_snapshot;
+pub(crate) use inventory::ensure_inventory;
 
 /// Script-level form ID that names the player reference in compiled data.
 pub(super) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
@@ -78,6 +75,9 @@ pub struct ScriptView {
 
     /// Container reference associated with the running script, when any.
     pub container: Option<FormId>,
+
+    /// Player level used by leveled-list inventory selection.
+    pub player_level: u32,
 }
 
 /// Parameters for one typed inventory removal or transfer.
@@ -102,7 +102,7 @@ pub struct TypedItemFilter {
 /// Inventory, equipment and container operations exposed to commands.
 pub trait InventoryHost {
     /// Returns the total count of one item held by a reference.
-    fn item_count(&self, owner: FormId, item: FormId) -> Result<i32, ScriptError>;
+    fn item_count(&mut self, owner: FormId, item: FormId) -> Result<i32, ScriptError>;
 
     /// Adds one item stack to a reference inventory.
     fn add_item(
@@ -139,7 +139,7 @@ pub trait InventoryHost {
     fn reset_inventory(&mut self, owner: FormId) -> Result<(), ScriptError>;
 
     /// Returns the number of distinct positive item stacks.
-    fn inventory_count(&self, owner: FormId) -> Result<i32, ScriptError>;
+    fn inventory_count(&mut self, owner: FormId) -> Result<i32, ScriptError>;
 
     /// Marks one item stack equipped or unequipped.
     fn equip_item(
@@ -150,7 +150,7 @@ pub trait InventoryHost {
     ) -> Result<(), ScriptError>;
 
     /// Returns whether one item is equipped on a reference.
-    fn is_equipped(&self, owner: FormId, item: FormId) -> Result<bool, ScriptError>;
+    fn is_equipped(&mut self, owner: FormId, item: FormId) -> Result<bool, ScriptError>;
 
     /// Sets one item base form's value through an item reference.
     fn set_item_value(&mut self, item_ref: FormId, value: i32) -> Result<(), ScriptError>;
@@ -187,13 +187,13 @@ pub trait InventoryHost {
     fn script_container(&self) -> Option<FormId>;
 
     /// Returns the total equipped armor rating for a reference.
-    fn armor_rating(&self, owner: FormId) -> Result<f64, ScriptError>;
+    fn armor_rating(&mut self, owner: FormId) -> Result<f64, ScriptError>;
 
     /// Returns the upper-body armor class for a reference.
-    fn armor_rating_upper_body(&self, owner: FormId) -> Result<f64, ScriptError>;
+    fn armor_rating_upper_body(&mut self, owner: FormId) -> Result<f64, ScriptError>;
 
     /// Returns the equipped armor and clothing value for a reference.
-    fn clothing_value(&self, owner: FormId) -> Result<f64, ScriptError>;
+    fn clothing_value(&mut self, owner: FormId) -> Result<f64, ScriptError>;
 }
 
 /// Command side of the script VM, implemented by the session host adapter.

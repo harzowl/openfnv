@@ -244,6 +244,7 @@ pub(super) fn view() -> ScriptView {
         game_time: openfnv_core::GameTime::from_hours(12.0),
         day_of_week: 0,
         container: None,
+        player_level: 1,
     }
 }
 

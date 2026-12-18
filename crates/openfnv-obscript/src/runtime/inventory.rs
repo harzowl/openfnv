@@ -4,18 +4,93 @@ use openfnv_core::FormId;
 use openfnv_world::World;
 
 use super::ScriptRuntime;
-use crate::InventoryStack;
-use crate::host::base_inventory;
+use crate::host::ensure_inventory;
+use crate::inventory::{
+    InventorySnapshot, InventoryStack, InventoryState, ReferenceInventorySnapshot,
+};
 
 impl ScriptRuntime {
     /// Returns a reference's current item stacks, seeding from its base container.
+    pub fn inventory(&mut self, world: &World, owner: FormId) -> Vec<InventoryStack> {
+        ensure_inventory(world, &mut self.shared, owner, 1);
+
+        self.shared
+            .inventories
+            .get(&owner)
+            .map(|inventory| inventory.stacks().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// Captures dynamic inventory, equipment and barter state for saving.
     #[must_use]
-    pub fn inventory(&self, world: &World, owner: FormId) -> Vec<InventoryStack> {
-        if let Some(inventory) = self.shared.inventories.get(&owner) {
-            return inventory.stacks().to_vec();
+    pub fn inventory_snapshot(&self) -> InventorySnapshot {
+        let inventories = self
+            .shared
+            .inventories
+            .iter()
+            .map(|(form, inventory)| (*form, inventory.stacks().to_vec()))
+            .collect();
+        let item_values = self
+            .shared
+            .item_values
+            .iter()
+            .map(|(form, value)| (*form, *value))
+            .collect();
+        let references = self
+            .shared
+            .references
+            .iter()
+            .filter_map(|(form, state)| {
+                let snapshot = ReferenceInventorySnapshot {
+                    barter_gold: state.barter_gold,
+                    merchant_container: state.merchant_container,
+                    minimal_use: state.minimal_use,
+                };
+
+                (snapshot != ReferenceInventorySnapshot::default()).then_some((*form, snapshot))
+            })
+            .collect();
+
+        InventorySnapshot {
+            inventories,
+            item_values,
+            references,
+            amount_sold_stolen: self.shared.amount_sold_stolen,
+            pc_can_use_power_armor: self.shared.pc_can_use_power_armor,
+        }
+    }
+
+    /// Replaces dynamic inventory, equipment and barter state from a snapshot.
+    pub fn restore_inventory_snapshot(&mut self, snapshot: &InventorySnapshot) {
+        self.shared.inventories.clear();
+
+        for (form, stacks) in &snapshot.inventories {
+            self.shared
+                .inventories
+                .insert(*form, InventoryState::from_stacks(stacks.clone()));
         }
 
-        base_inventory(world, owner).stacks().to_vec()
+        self.shared.item_values.clear();
+
+        for (form, value) in &snapshot.item_values {
+            self.shared.item_values.insert(*form, *value);
+        }
+
+        for state in self.shared.references.values_mut() {
+            state.barter_gold = None;
+            state.merchant_container = None;
+            state.minimal_use = None;
+        }
+
+        for (form, saved) in &snapshot.references {
+            let state = self.shared.references.entry(*form).or_default();
+            state.barter_gold = saved.barter_gold;
+            state.merchant_container = saved.merchant_container;
+            state.minimal_use = saved.minimal_use;
+        }
+
+        self.shared.amount_sold_stolen = snapshot.amount_sold_stolen;
+        self.shared.pc_can_use_power_armor = snapshot.pc_can_use_power_armor;
     }
 
     /// Returns one item base form's effective value after script overrides.

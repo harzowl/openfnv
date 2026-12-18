@@ -3,6 +3,7 @@
 mod commands;
 mod inventory;
 mod inventory_fixture;
+mod inventory_leveled;
 mod mock;
 mod primitives;
 mod scheduler;

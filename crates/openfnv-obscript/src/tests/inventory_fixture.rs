@@ -1,12 +1,11 @@
 //! Shared synthetic inventory command fixture.
 
-//! Inventory, equipment and container command tests.
-
 use openfnv_core::FormId;
 use openfnv_data::RecordKind;
 use openfnv_data::{
-    Cell, ContainerEntry, FormList, GameSetting, Item, ItemKind, Reference as ReferenceData,
-    Rotation, Script, ScriptReference, Static, Transform,
+    ActorBase, Cell, ContainerEntry, FormList, GameSetting, Global, Item, ItemKind, LeveledItem,
+    LeveledItemEntry, Reference as ReferenceData, Rotation, Script, ScriptReference, Static,
+    Transform,
 };
 use openfnv_test_support::script::arguments;
 use openfnv_world::World;
@@ -14,7 +13,7 @@ use openfnv_world::World;
 use super::scheduler::view;
 use super::script_with_body;
 use crate::ScriptView;
-use crate::host::{HostAdapter, inventory_snapshot};
+use crate::host::{HostAdapter, ensure_inventory};
 use crate::state::SharedState;
 use crate::vm::bytecode::FIRST_FUNCTION;
 use crate::vm::command;
@@ -32,6 +31,16 @@ pub(super) const LIST: FormId = FormId::from_raw(0x0100_0840);
 pub(super) const ITEM_LIST: FormId = FormId::from_raw(0x0100_0841);
 pub(super) const DOOR_BASE: FormId = FormId::from_raw(0x0100_0850);
 pub(super) const DOOR: FormId = FormId::from_raw(0x0100_0851);
+pub(super) const LEVELED_SINGLE: FormId = FormId::from_raw(0x0100_0870);
+pub(super) const LEVELED_ALL: FormId = FormId::from_raw(0x0100_0871);
+pub(super) const LEVELED_LEVEL: FormId = FormId::from_raw(0x0100_0872);
+pub(super) const LEVELED_MISS: FormId = FormId::from_raw(0x0100_0873);
+pub(super) const LEVELED_NESTED: FormId = FormId::from_raw(0x0100_0874);
+pub(super) const LEVELED_CRATE_BASE: FormId = FormId::from_raw(0x0100_0875);
+pub(super) const LEVELED_CRATE: FormId = FormId::from_raw(0x0100_0876);
+pub(super) const LEVELED_GLOBAL: FormId = FormId::from_raw(0x0100_0862);
+pub(super) const ACTOR_BASE: FormId = FormId::from_raw(0x0100_07f0);
+pub(super) const ACTOR_REF: FormId = FormId::from_raw(0x0100_07f1);
 
 fn item(kind: ItemKind, name: &str, value: i32, weight: f32) -> Item {
     Item {
@@ -198,6 +207,124 @@ fn seed_references(world: &mut World) {
     add_setting(world, 0x861, "fClothingArmorBase", 2.0);
 }
 
+fn leveled_entry(level: i16, item: FormId, count: i16) -> LeveledItemEntry {
+    LeveledItemEntry {
+        level,
+        item,
+        count,
+        owner: None,
+        extra: 0,
+        condition: None,
+    }
+}
+
+fn set_leveled(world: &mut World, form: FormId, value: LeveledItem) {
+    add_form(world, form, RecordKind::LeveledItem);
+
+    let handle = world.form(form).expect("leveled form");
+    world.set_leveled_item(handle, value).expect("leveled item");
+}
+
+fn seed_leveled_lists(world: &mut World) {
+    set_leveled(
+        world,
+        LEVELED_SINGLE,
+        LeveledItem {
+            editor_id: Some("Single".to_string()),
+            entries: vec![leveled_entry(1, LIGHT, 2)],
+            ..LeveledItem::default()
+        },
+    );
+    set_leveled(
+        world,
+        LEVELED_ALL,
+        LeveledItem {
+            editor_id: Some("All".to_string()),
+            flags: 0x04,
+            entries: vec![leveled_entry(1, ITEM, 1), leveled_entry(1, WEAPON, 2)],
+            ..LeveledItem::default()
+        },
+    );
+    set_leveled(
+        world,
+        LEVELED_LEVEL,
+        LeveledItem {
+            editor_id: Some("Leveled".to_string()),
+            entries: vec![leveled_entry(1, ITEM, 1), leveled_entry(3, LIGHT, 2)],
+            ..LeveledItem::default()
+        },
+    );
+    set_leveled(
+        world,
+        LEVELED_MISS,
+        LeveledItem {
+            editor_id: Some("Miss".to_string()),
+            chance_global: Some(LEVELED_GLOBAL),
+            entries: vec![leveled_entry(1, ITEM, 1)],
+            ..LeveledItem::default()
+        },
+    );
+    set_leveled(
+        world,
+        LEVELED_NESTED,
+        LeveledItem {
+            editor_id: Some("Nested".to_string()),
+            entries: vec![leveled_entry(1, LEVELED_SINGLE, 2)],
+            ..LeveledItem::default()
+        },
+    );
+}
+
+fn seed_leveled_actor(world: &mut World) {
+    add_form(world, LEVELED_GLOBAL, RecordKind::Global);
+
+    let global = world.form(LEVELED_GLOBAL).expect("global form");
+    world
+        .set_global(
+            global,
+            Global {
+                editor_id: Some("ChanceNone".to_string()),
+                value: 100.0,
+                ..Global::default()
+            },
+        )
+        .expect("global");
+
+    add_form(world, LEVELED_CRATE_BASE, RecordKind::Item);
+
+    let mut container = item(ItemKind::Container, "Leveled Crate", 0, 10.0);
+    container.contained_items = vec![ContainerEntry {
+        item: LEVELED_SINGLE,
+        count: 1,
+        owner: None,
+        extra: 0,
+        condition: Some(0.25),
+    }];
+    add_item(world, LEVELED_CRATE_BASE, container);
+    add_form(world, LEVELED_CRATE, RecordKind::Reference);
+    add_reference(world, LEVELED_CRATE, LEVELED_CRATE_BASE);
+
+    add_form(world, ACTOR_BASE, RecordKind::ActorBase);
+
+    let actor = world.form(ACTOR_BASE).expect("actor base form");
+    world
+        .set_actor_base(
+            actor,
+            ActorBase {
+                editor_id: Some("TestActor".to_string()),
+                name: Some("Test Actor".to_string()),
+                barter_gold: 250,
+                level: 5,
+                calc_level_min: 1,
+                calc_level_max: 10,
+                pc_level_mult: false,
+            },
+        )
+        .expect("actor base");
+    add_form(world, ACTOR_REF, RecordKind::Reference);
+    add_reference(world, ACTOR_REF, ACTOR_BASE);
+}
+
 fn fixtures_references() -> Vec<ScriptReference> {
     vec![
         ScriptReference::Form { form: PLAYER },
@@ -214,6 +341,21 @@ fn fixtures_references() -> Vec<ScriptReference> {
         ScriptReference::Form {
             form: FormId::from_raw(0),
         },
+        ScriptReference::Form {
+            form: LEVELED_SINGLE,
+        },
+        ScriptReference::Form { form: LEVELED_ALL },
+        ScriptReference::Form {
+            form: LEVELED_LEVEL,
+        },
+        ScriptReference::Form { form: LEVELED_MISS },
+        ScriptReference::Form {
+            form: LEVELED_NESTED,
+        },
+        ScriptReference::Form {
+            form: LEVELED_CRATE,
+        },
+        ScriptReference::Form { form: ACTOR_REF },
     ]
 }
 
@@ -222,6 +364,8 @@ pub(super) fn fixture() -> Fixture {
     seed_item_forms(&mut world);
     seed_container(&mut world);
     seed_references(&mut world);
+    seed_leveled_lists(&mut world);
+    seed_leveled_actor(&mut world);
 
     let script = script_with_body(Vec::new(), fixtures_references());
     let locals = crate::vm::locals::Locals::from_script(&script);
@@ -265,11 +409,22 @@ impl Fixture {
         .expect("command")
     }
 
-    pub(super) fn stacks(&self, owner: FormId) -> Vec<crate::InventoryStack> {
-        inventory_snapshot(&self.world, &self.shared, owner)
+    pub(super) fn stacks(&mut self, owner: FormId) -> Vec<crate::InventoryStack> {
+        ensure_inventory(
+            &self.world,
+            &mut self.shared,
+            owner,
+            self.view.player_level.max(1),
+        );
+
+        self.shared
+            .inventories
+            .get(&owner)
+            .map(|inventory| inventory.stacks().to_vec())
+            .unwrap_or_default()
     }
 
-    pub(super) fn count(&self, owner: FormId, item: FormId) -> i32 {
+    pub(super) fn count(&mut self, owner: FormId, item: FormId) -> i32 {
         self.stacks(owner)
             .iter()
             .filter(|stack| stack.item == item && stack.count > 0)

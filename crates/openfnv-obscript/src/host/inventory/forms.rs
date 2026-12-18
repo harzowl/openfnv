@@ -1,18 +1,20 @@
-//! Inventory form-list expansion and base container helpers.
+//! Inventory form-list expansion, base container seeding and settings helpers.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use openfnv_core::FormId;
 use openfnv_data::ItemKind;
 use openfnv_world::World;
 
 use super::super::super::inventory::{InventoryStack, InventoryState};
+use super::super::super::random::RandomGenerator;
 use super::super::super::state::SharedState;
+use super::leveled::LeveledContext;
 
 /// Default armor-weight scale when `fClothingArmorScale` is absent.
 pub(super) const DEFAULT_CLOTHING_ARMOR_SCALE: f32 = 0.25;
 
-/// Expands one item or form-list form into concrete item base forms.
+/// Expands one item, leveled-list or form-list form into concrete forms.
 pub(crate) fn item_forms(world: &World, form: FormId) -> Vec<FormId> {
     let mut forms = Vec::new();
     let mut seen = HashSet::new();
@@ -21,7 +23,7 @@ pub(crate) fn item_forms(world: &World, form: FormId) -> Vec<FormId> {
     forms
 }
 
-/// Recursively appends item forms from one item or form list.
+/// Recursively appends item, leveled-list and form-list forms.
 fn push_item_forms(
     world: &World,
     form: FormId,
@@ -32,7 +34,7 @@ fn push_item_forms(
         return;
     }
 
-    if world.item_by_form(form).is_some() {
+    if world.item_by_form(form).is_some() || world.leveled_item_by_form(form).is_some() {
         forms.push(form);
 
         return;
@@ -45,8 +47,14 @@ fn push_item_forms(
     }
 }
 
-/// Returns an item-form container's default runtime inventory.
-pub(crate) fn base_inventory(world: &World, form: FormId) -> InventoryState {
+/// Seeds a holder's inventory from its base container record.
+pub(crate) fn seed_base_inventory(
+    world: &World,
+    form: FormId,
+    level: u32,
+    random: &mut RandomGenerator,
+    globals: &BTreeMap<FormId, f32>,
+) -> InventoryState {
     let Some(handle) = world.form(form) else {
         return InventoryState::default();
     };
@@ -62,33 +70,88 @@ pub(crate) fn base_inventory(world: &World, form: FormId) -> InventoryState {
         return InventoryState::default();
     }
 
-    InventoryState::from_entries(&item.contained_items)
-}
+    let entries = item.contained_items.clone();
+    let mut stacks = Vec::new();
+    let mut context = LeveledContext {
+        world,
+        globals,
+        random,
+    };
 
-/// Returns a reference's current inventory, seeding from its base container.
-pub(crate) fn inventory_snapshot(
-    world: &World,
-    shared: &SharedState,
-    form: FormId,
-) -> Vec<InventoryStack> {
-    if let Some(inventory) = shared.inventories.get(&form) {
-        return inventory.stacks().to_vec();
+    for entry in entries {
+        if entry.count <= 0 {
+            continue;
+        }
+
+        if world.leveled_item_by_form(entry.item).is_some() {
+            let mut resolved = context.resolve(entry.item, level, entry.count, entry.item);
+            apply_base_entry(&mut resolved, &entry);
+            stacks.extend(resolved);
+        } else if world.item_by_form(entry.item).is_some() {
+            stacks.push(InventoryStack {
+                item: entry.item,
+                count: entry.count,
+                condition: entry.condition.unwrap_or(1.0),
+                equipped: false,
+                owner: entry.owner,
+                leveled_item: None,
+            });
+        }
     }
 
-    base_inventory(world, form).stacks().to_vec()
+    InventoryState::from_stacks(stacks)
 }
 
-/// Returns the effective inventory state, seeding a copy from the base container.
-pub(super) fn shared_inventory(
-    world: &World,
-    shared: &SharedState,
-    form: FormId,
-) -> InventoryState {
-    if let Some(inventory) = shared.inventories.get(&form) {
-        return inventory.clone();
+/// Applies a base container entry's condition and ownership to resolved stacks.
+fn apply_base_entry(stacks: &mut [InventoryStack], entry: &openfnv_data::ContainerEntry) {
+    for stack in stacks {
+        if let Some(condition) = entry.condition {
+            stack.condition = condition;
+        }
+
+        if entry.owner.is_some() {
+            stack.owner = entry.owner;
+        }
+    }
+}
+
+/// Ensures one holder has a cached runtime inventory, seeding from its base.
+pub(crate) fn ensure_inventory(world: &World, shared: &mut SharedState, form: FormId, level: u32) {
+    let SharedState {
+        inventories,
+        random,
+        globals,
+        ..
+    } = shared;
+
+    if inventories.contains_key(&form) {
+        return;
     }
 
-    base_inventory(world, form)
+    let base = seed_base_inventory(world, form, level, random, globals);
+    inventories.insert(form, base);
+}
+
+/// Returns a reference's barter gold override or base actor value.
+pub(super) fn barter_value(world: &World, shared: &SharedState, form: FormId) -> i32 {
+    if let Some(value) = shared
+        .references
+        .get(&form)
+        .and_then(|state| state.barter_gold)
+    {
+        return value;
+    }
+
+    let Some(handle) = world.form(form) else {
+        return 0;
+    };
+    let base = world
+        .reference_by_form(handle)
+        .and_then(|handle| world.reference(handle))
+        .map(|reference| reference.data().base);
+
+    base.and_then(|base| world.actor_base_by_form(base))
+        .map_or(0, |actor| i32::from(actor.barter_gold))
 }
 
 /// Reads a float game setting with a fallback when absent or non-finite.

@@ -7,8 +7,7 @@ use super::Session;
 
 impl Session {
     /// Returns one reference's current inventory stacks.
-    #[must_use]
-    pub fn inventory(&self, owner: FormId) -> Vec<InventoryStack> {
+    pub fn inventory(&mut self, owner: FormId) -> Vec<InventoryStack> {
         let world = self
             .world
             .read()
