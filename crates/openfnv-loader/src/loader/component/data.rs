@@ -1,8 +1,8 @@
 //! Global, game-setting, item and image-space component handlers.
 
 use openfnv_data::{
-    ActorBase, ArmorAddon, FormList, GameSetting, Global, ImageSpace, ImageSpaceModifier, Item,
-    ItemKind, LeveledItem,
+    ActorBase, ArmorAddon, Class, Faction, FormList, GameSetting, Global, ImageSpace,
+    ImageSpaceModifier, Item, ItemKind, LeveledItem, Perk, Race, VoiceType,
 };
 
 use crate::error::Result;
@@ -104,16 +104,99 @@ pub(super) fn load_armor_addon(context: &mut ComponentLoad<'_>) -> Result<()> {
     Ok(())
 }
 
-/// Decodes `NPC_` or `CREA` actor data and stores it.
+/// Decodes `NPC_` or `CREA` actor data, resolves links and stores it.
 pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
     let subrecords = context.subrecords()?;
-    let mut data = ActorBase::decode(
+    let mut data = ActorBase::decode_for_signature(
+        context.info.signature,
         subrecords
             .iter()
             .map(|entry| (entry.signature(), entry.data())),
     )?;
     data.script = context.resolve_link(data.script)?;
+    data.race = context.resolve_link(data.race)?;
+    data.class = context.resolve_link(data.class)?;
+    data.voice_type = context.resolve_link(data.voice_type)?;
+    data.death_item = context.resolve_link(data.death_item)?;
+    data.template = context.resolve_link(data.template)?;
+
+    for membership in &mut data.factions {
+        membership.faction = context.resolve(membership.faction)?;
+    }
+
     context.world.set_actor_base(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `FACT` record and resolves its relation factions.
+pub(super) fn load_faction(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = Faction::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+
+    for relation in &mut data.relations {
+        relation.faction = context.resolve(relation.faction)?;
+    }
+
+    context.world.set_faction(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `RACE` record and resolves its default voice links.
+pub(super) fn load_race(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = Race::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    data.male_voice = context.resolve_link(data.male_voice)?;
+    data.female_voice = context.resolve_link(data.female_voice)?;
+    context.world.set_race(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `CLAS` record and stores its skills, flags and attributes.
+pub(super) fn load_class(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = Class::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    context.world.set_class(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `PERK` record and stores its rank and availability metadata.
+pub(super) fn load_perk(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = Perk::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    context.world.set_perk(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `VTYP` record and stores its dialogue flags.
+pub(super) fn load_voice_type(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = VoiceType::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    context.world.set_voice_type(context.form, data)?;
 
     Ok(())
 }
