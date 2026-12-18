@@ -1,5 +1,6 @@
 //! The runtime world: form headers, components, cells and references.
 
+pub(crate) mod actors;
 pub(crate) mod editing;
 pub(crate) mod editor_queries;
 pub(crate) mod form_type;
@@ -100,8 +101,11 @@ pub struct World {
     /// Diffuse and normal paths, keyed by form.
     texture_sets: HashMap<FormHandle, TextureSet>,
 
-    /// Inventory, form-list, leveled-list and actor-base components.
+    /// Inventory, form-list and leveled-list components.
     pub(crate) inventory: items::InventoryComponents,
+
+    /// Actor bases, factions, races, classes, perks and voice types.
+    pub(crate) actors: actors::ActorComponents,
 
     /// Compiled ObScript records, keyed by form.
     pub(crate) scripts: HashMap<FormHandle, Script>,
@@ -135,9 +139,7 @@ impl World {
         Self::default()
     }
 
-    /// Adds one form to the world index.
-    ///
-    /// Fails when the ID is already indexed. Flags are kept raw.
+    /// Adds one form to the world index; fails on duplicate IDs and keeps flags raw.
     pub fn add_form(&mut self, id: FormId, kind: RecordKind, flags: u32) -> Result<FormHandle> {
         if self.by_form_id.contains_key(&id) {
             return Err(WorldError::DuplicateForm { id });

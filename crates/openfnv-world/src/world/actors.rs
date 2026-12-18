@@ -1,0 +1,196 @@
+//! Actor, faction, race, class, perk and voice-type components on the world.
+
+use std::collections::HashMap;
+
+use openfnv_core::FormId;
+use openfnv_data::{ActorBase, Class, Faction, FactionRelation, Perk, Race, RecordKind, VoiceType};
+
+use crate::error::Result;
+use crate::form::FormHandle;
+use crate::world::World;
+
+/// Actor-related component tables keyed by form handle.
+#[derive(Default)]
+pub(crate) struct ActorComponents {
+    /// Actor base records keyed by form.
+    pub(crate) actor_bases: HashMap<FormHandle, ActorBase>,
+
+    /// Faction records keyed by form.
+    pub(crate) factions: HashMap<FormHandle, Faction>,
+
+    /// Race records keyed by form.
+    pub(crate) races: HashMap<FormHandle, Race>,
+
+    /// Class records keyed by form.
+    pub(crate) classes: HashMap<FormHandle, Class>,
+
+    /// Perk records keyed by form.
+    pub(crate) perks: HashMap<FormHandle, Perk>,
+
+    /// Voice-type records keyed by form.
+    pub(crate) voice_types: HashMap<FormHandle, VoiceType>,
+}
+
+impl World {
+    /// Stores actor configuration decoded from an `NPC_` or `CREA` record.
+    pub fn set_actor_base(&mut self, form: FormHandle, value: ActorBase) -> Result<()> {
+        self.require_kind(form, RecordKind::ActorBase)?;
+        self.actors.actor_bases.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns an actor base record by resolved FormID.
+    #[must_use]
+    pub fn actor_base_by_form(&self, form: FormId) -> Option<&ActorBase> {
+        let handle = self.form(form)?;
+
+        self.actors.actor_bases.get(&handle)
+    }
+
+    /// Updates one loaded actor base's essential flag in place.
+    ///
+    /// Returns whether the form was a loaded actor base.
+    pub fn set_actor_base_essential(&mut self, form: FormId, essential: bool) -> bool {
+        let Some(handle) = self.form(form) else {
+            return false;
+        };
+        let Some(actor) = self.actors.actor_bases.get_mut(&handle) else {
+            return false;
+        };
+
+        actor.set_essential(essential);
+
+        true
+    }
+
+    /// Stores one decoded `FACT` component.
+    pub fn set_faction(&mut self, form: FormHandle, value: Faction) -> Result<()> {
+        self.require_kind(form, RecordKind::Faction)?;
+        self.actors.factions.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a faction record by resolved FormID.
+    #[must_use]
+    pub fn faction_by_form(&self, form: FormId) -> Option<&Faction> {
+        let handle = self.form(form)?;
+
+        self.actors.factions.get(&handle)
+    }
+
+    /// Returns whether one loaded form is a faction record.
+    #[must_use]
+    pub fn is_faction(&self, form: FormId) -> bool {
+        self.faction_by_form(form).is_some()
+    }
+
+    /// Stores one decoded `RACE` component.
+    pub fn set_race(&mut self, form: FormHandle, value: Race) -> Result<()> {
+        self.require_kind(form, RecordKind::Race)?;
+        self.actors.races.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a race record by resolved FormID.
+    #[must_use]
+    pub fn race_by_form(&self, form: FormId) -> Option<&Race> {
+        let handle = self.form(form)?;
+
+        self.actors.races.get(&handle)
+    }
+
+    /// Returns whether one loaded form is a race record.
+    #[must_use]
+    pub fn is_race(&self, form: FormId) -> bool {
+        self.race_by_form(form).is_some()
+    }
+
+    /// Stores one decoded `CLAS` component.
+    pub fn set_class(&mut self, form: FormHandle, value: Class) -> Result<()> {
+        self.require_kind(form, RecordKind::Class)?;
+        self.actors.classes.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a class record by resolved FormID.
+    #[must_use]
+    pub fn class_by_form(&self, form: FormId) -> Option<&Class> {
+        let handle = self.form(form)?;
+
+        self.actors.classes.get(&handle)
+    }
+
+    /// Returns whether one loaded form is a class record.
+    #[must_use]
+    pub fn is_class(&self, form: FormId) -> bool {
+        self.class_by_form(form).is_some()
+    }
+
+    /// Stores one decoded `PERK` component.
+    pub fn set_perk(&mut self, form: FormHandle, value: Perk) -> Result<()> {
+        self.require_kind(form, RecordKind::Perk)?;
+        self.actors.perks.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a perk record by resolved FormID.
+    #[must_use]
+    pub fn perk_by_form(&self, form: FormId) -> Option<&Perk> {
+        let handle = self.form(form)?;
+
+        self.actors.perks.get(&handle)
+    }
+
+    /// Stores one decoded `VTYP` component.
+    pub fn set_voice_type(&mut self, form: FormHandle, value: VoiceType) -> Result<()> {
+        self.require_kind(form, RecordKind::VoiceType)?;
+        self.actors.voice_types.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a voice-type record by resolved FormID.
+    #[must_use]
+    pub fn voice_type_by_form(&self, form: FormId) -> Option<&VoiceType> {
+        let handle = self.form(form)?;
+
+        self.actors.voice_types.get(&handle)
+    }
+
+    /// Returns the actor base form behind a placed reference.
+    #[must_use]
+    pub fn reference_actor_base(&self, form: FormId) -> Option<FormId> {
+        let base = self.reference_base(form)?;
+
+        self.actor_base_by_form(base).map(|_| base)
+    }
+
+    /// Returns whether a placed reference has an `NPC_` or `CREA` base.
+    #[must_use]
+    pub fn reference_is_actor(&self, form: FormId) -> bool {
+        self.reference_actor_base(form).is_some()
+    }
+
+    /// Returns a reference's base actor record when it is an actor.
+    #[must_use]
+    pub fn reference_actor(&self, form: FormId) -> Option<&ActorBase> {
+        let base = self.reference_actor_base(form)?;
+
+        self.actor_base_by_form(base)
+    }
+
+    /// Returns a faction's reaction toward another faction from record data.
+    #[must_use]
+    pub fn faction_record_relation(
+        &self,
+        faction: FormId,
+        target: FormId,
+    ) -> Option<FactionRelation> {
+        self.faction_by_form(faction)?.relation(target)
+    }
+}
