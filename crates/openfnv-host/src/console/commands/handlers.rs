@@ -2,9 +2,12 @@
 
 mod action;
 mod query;
+mod settings;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
+
+use openfnv_render::RenderSettings;
 
 use super::CommandResult;
 use super::parser::Invocation;
@@ -12,8 +15,20 @@ use crate::{DataDirectory, SessionHost};
 
 pub(crate) use action::run_set;
 
-/// Handler entry point receiving parsed invocation data.
-type HandlerFn = fn(Invocation, &mut SessionHost, Option<&DataDirectory>) -> CommandResult;
+/// Host resources handed to one console handler.
+pub(crate) struct ConsoleContext<'a> {
+    /// Session receiving command side effects.
+    pub(crate) host: &'a mut SessionHost,
+
+    /// Data directory for save commands.
+    pub(crate) data: Option<&'a DataDirectory>,
+
+    /// Live settings view for original INI-name commands.
+    pub(crate) settings: Option<&'a mut RenderSettings>,
+}
+
+/// Handler entry point receiving parsed invocation data and host resources.
+type HandlerFn = fn(Invocation, ConsoleContext<'_>) -> CommandResult;
 
 /// One command handler registration collected from its definition.
 pub(crate) struct HandlerRegistration {
@@ -69,6 +84,7 @@ pub(super) fn execute(
     invocation: Invocation,
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
+    settings: Option<&mut RenderSettings>,
 ) -> CommandResult {
     let name = invocation.command.name.as_str();
     let registration = match registry() {
@@ -81,7 +97,14 @@ pub(super) fn execute(
     };
 
     match registration {
-        Some(registration) => (registration.run)(invocation, host, data),
+        Some(registration) => (registration.run)(
+            invocation,
+            ConsoleContext {
+                host,
+                data,
+                settings,
+            },
+        ),
         // TODO(#405): add handlers for the remaining retail command table entries.
         None => CommandResult::error(format!("Command \"{name}\" is not implemented.")),
     }

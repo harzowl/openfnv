@@ -1,6 +1,7 @@
 //! Console toggle, submission and input event routing.
 
 use bevy::prelude::*;
+use openfnv_render::RenderSettings;
 
 use crate::console::ui::keys::{self, Modifiers};
 use crate::console::ui::params::ConsoleInput;
@@ -16,6 +17,7 @@ pub(crate) fn interact(
     mut console: ResMut<ConsoleState>,
     mut host: ResMut<SessionHost>,
     data: Option<Res<DataDirectory>>,
+    mut settings: Option<ResMut<RenderSettings>>,
     mut toasts: Option<ResMut<Toasts>>,
     mut interaction: Local<ConsoleInteraction>,
 ) {
@@ -40,6 +42,7 @@ pub(crate) fn interact(
             &mut console,
             &mut host,
             data.as_deref(),
+            settings.as_mut(),
             toasts.as_deref_mut(),
         );
     }
@@ -77,6 +80,7 @@ fn submit(
     console: &mut ConsoleState,
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
+    mut settings: Option<&mut ResMut<RenderSettings>>,
     toasts: Option<&mut Toasts>,
 ) {
     let line = console.input().trim().to_string();
@@ -88,7 +92,17 @@ fn submit(
 
     console.record_history(line.clone());
 
-    let output = commands::execute_line_result(&line, host, data);
+    let borrowed = settings
+        .as_mut()
+        .map(|settings| settings.bypass_change_detection() as &mut RenderSettings);
+    let output = commands::execute_line_result(&line, host, data, borrowed);
+
+    if output.settings_changed
+        && let Some(settings) = settings
+    {
+        settings.set_changed();
+    }
+
     console.push_command_line(line, output.success);
 
     if let Some(message) = output.toast

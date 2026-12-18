@@ -36,9 +36,9 @@ C	288	HighlightAdditionalReference	HAR	highlight a reference	1	https://geckwiki.
 C	289	DeactivateAllHighlights	DAH	remove all VATS highlights	1	https://geckwiki.com/index.php?search=DeactivateAllHighlights	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	290	ToggleGrassUpdate	TGU	Toggle grass updates.	0	https://geckwiki.com/index.php?search=ToggleGrassUpdate	blocked	renderer	
 C	291	CenterOnCell	COC	Teleport to the named cell.	0	https://geckwiki.com/index.php?search=CenterOnCell	blocked	world		0	0	String
-C	292	SetGameSetting	SetGS	Set a game setting value.	0	https://geckwiki.com/index.php?search=SetGameSetting	blocked	settings		0	0	String	0	0	String
-C	293	SetINISetting	SetINI	"setting:category" value	0	https://geckwiki.com/index.php?search=SetINISetting	blocked	settings		0	0	String	0	0	String
-C	294	GetINISetting	GetINI	"setting:category"	0	https://geckwiki.com/index.php?search=GetINISetting	blocked	settings		0	0	String
+C	292	SetGameSetting	SetGS	Set a game setting value.	0	https://geckwiki.com/index.php?search=SetGameSetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
+C	293	SetINISetting	SetINI	"setting:category" value	0	https://geckwiki.com/index.php?search=SetINISetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
+C	294	GetINISetting	GetINI	"setting:category"	0	https://geckwiki.com/index.php?search=GetINISetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String
 C	295	CenterOnExterior	COE	Teleport to exterior cell coordinates.	0	https://geckwiki.com/index.php?search=CenterOnExterior	blocked	world		1	0	Integer	1	0	Integer
 C	296	CalcPathToPoint	P2P	Calculate a path to a point.	1	https://geckwiki.com/index.php?search=CalcPathToPoint	blocked	ai	
 C	297	CalcLowPathToPoint	LP2P	ignore locks, allow disabled doors, ignore min use	1	https://geckwiki.com/index.php?search=CalcLowPathToPoint	blocked	ai		1	0	Integer	1	0	Integer	1	0	Integer
@@ -69,7 +69,7 @@ C	321	DumpModelMap	DMM	Dump model map contents to file	0	https://geckwiki.com/in
 C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	https://geckwiki.com/index.php?search=CenterOnWorld	blocked	world		27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
 C	323	ToggleGrass	TG	Toggle grass display.	0	https://geckwiki.com/index.php?search=ToggleGrass	blocked	renderer	
 C	324	AddFaceAnimNote	AFAN	Add a face animation note.	1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	actors		0	0	String
-C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	blocked	settings	
+C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs
 C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0	https://geckwiki.com/index.php?search=ToggleEmotions	blocked	actors	
 C	327	AddDecal		Add a decal.	0	https://geckwiki.com/index.php?search=AddDecal	blocked	renderer	
 C	328	TestCode		Run engine test code.	0	https://geckwiki.com/index.php?search=TestCode	unused			2	1	Float
@@ -109,7 +109,7 @@ C	361	ToggleHDRDebug	THD	Toggles HDR debug textures.	0	https://geckwiki.com/inde
 C	362	RevertWorld	rw	Revert the world	0	https://geckwiki.com/index.php?search=RevertWorld	blocked	world	
 C	363	OutputArchiveProfile	oap	Output Archive profile info to a file	0	https://geckwiki.com/index.php?search=OutputArchiveProfile	unused			0	1	String
 C	364	QuitGame	qqq	Exit game without going through menus.	0	https://geckwiki.com/index.php?search=QuitGame	blocked	ui	
-C	365	SaveIniFiles	saveini	Writes all the .ini files.	0	https://geckwiki.com/index.php?search=SaveIniFiles	blocked	settings	
+C	365	SaveIniFiles	saveini	Writes all the .ini files.	0	https://geckwiki.com/index.php?search=SaveIniFiles	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs
 C	366	SetDebugText	sdt	Sets which debug text is shown.	0	https://geckwiki.com/index.php?search=SetDebugText	blocked	renderer		0	1	String	1	1	Integer
 C	367	ToggleLiteBrite	tlb	Toggles lite brite render mode.	0	https://geckwiki.com/index.php?search=ToggleLiteBrite	blocked	renderer	
 C	368	RunMemoryPass	rmp	Runs a cleanup memory pass	0	https://geckwiki.com/index.php?search=RunMemoryPass	unused			1	0	Integer

@@ -8,6 +8,8 @@ The schema declares every configurable engine and gameplay option, including val
 
 The optional `#[config(legacy_field = "...")]` attribute records the original game setting name for the generated reference. It is documentation only and does not read or change retail files. Parity scenarios pin equivalent values on both sides; a player's retail INI files do not change OpenFNV.
 
+Console `SetINI`/`GetINI` commands resolve original setting names (with an optional `:category` suffix) to the schema field carrying matching `legacy_field` metadata and read or write the session's live settings view. `RefreshINI` restores the live view from the loaded configuration or the last `SaveIniFiles` snapshot, and `SaveIniFiles` updates that in-memory snapshot. These commands never read or write `Fallout.ini`, `FalloutPrefs.ini` or `FalloutCustom.ini`; see [Host](design/host.md).
+
 ## Directories
 
 Paths are resolved with `etcetera`; do not read XDG or AppData variables by hand.
