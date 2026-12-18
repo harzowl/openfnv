@@ -29,8 +29,8 @@ fn show_vars(_invocation: Invocation, context: ConsoleContext<'_>) -> CommandRes
         return CommandResult::done();
     };
 
-    // TODO(#467): print reference script locals and container item locals before
-    // falling back to the global list once those systems exist.
+    // TODO(#469): print reference script locals before falling back to globals.
+    // TODO(#412): print container item script locals before falling back to globals.
     let globals: Vec<(FormId, Option<String>, GlobalKind, f32)> = session.with_world(|world| {
         world
             .global_records()
