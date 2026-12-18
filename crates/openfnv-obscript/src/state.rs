@@ -27,6 +27,9 @@ pub(crate) struct SharedState {
     /// Latest quest script locals keyed by quest and script form.
     pub(crate) quest_locals: BTreeMap<FormId, Locals>,
 
+    /// Per-reference script locals keyed by placed reference form.
+    pub(crate) reference_locals: BTreeMap<FormId, Locals>,
+
     /// Counts quest-local snapshot publications for allocation tests.
     ///
     /// Test-only; unchanged runs skip publication and leave this unchanged.

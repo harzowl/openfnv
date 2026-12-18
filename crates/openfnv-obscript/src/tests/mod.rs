@@ -8,6 +8,7 @@ mod mock;
 mod primitives;
 mod scheduler;
 mod stress;
+mod variables;
 
 use mock::MockHost;
 

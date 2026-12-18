@@ -1,6 +1,9 @@
 //! Runtime inventory stacks and container state.
 
 use openfnv_core::FormId;
+use openfnv_world::World;
+
+use crate::vm::locals::Locals;
 
 /// One stack of an item held by a reference.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +25,9 @@ pub struct InventoryStack {
 
     /// Originating leveled item list when resolved from an `LVLI`.
     pub leveled_item: Option<FormId>,
+
+    /// Per-stack locals when the base item carries an attached script.
+    pub(crate) script_locals: Option<Locals>,
 }
 
 impl InventoryStack {
@@ -35,7 +41,50 @@ impl InventoryStack {
             equipped: false,
             owner: None,
             leveled_item: None,
+            script_locals: None,
         }
+    }
+
+    /// Builds one stack from saved fields, leaving script locals to reattach.
+    #[must_use]
+    pub const fn from_parts(
+        item: FormId,
+        count: i32,
+        condition: f32,
+        equipped: bool,
+        owner: Option<FormId>,
+        leveled_item: Option<FormId>,
+    ) -> Self {
+        Self {
+            item,
+            count,
+            condition,
+            equipped,
+            owner,
+            leveled_item,
+            script_locals: None,
+        }
+    }
+
+    /// Attaches initial local values when the item base has a loaded script.
+    pub(crate) fn ensure_script_locals(&mut self, world: &World) {
+        if self.script_locals.is_some() {
+            return;
+        }
+
+        let Some(script_form) = world.script_attachment(self.item) else {
+            return;
+        };
+        let Some(script) = world.script_by_form(script_form) else {
+            return;
+        };
+
+        self.script_locals = Some(Locals::from_script(script));
+    }
+
+    /// Returns this stack's item script locals, when attached.
+    pub(crate) const fn script_locals(&self) -> Option<&Locals> {
+        self.script_locals.as_ref()
     }
 }
 
@@ -89,6 +138,11 @@ impl InventoryState {
         &self.stacks
     }
 
+    /// Returns mutable item stacks in insertion order.
+    pub(crate) fn stacks_mut(&mut self) -> &mut Vec<InventoryStack> {
+        &mut self.stacks
+    }
+
     /// Sums all stack counts for one base item.
     pub(crate) fn item_count(&self, item: FormId) -> i32 {
         self.stacks
@@ -116,6 +170,7 @@ impl InventoryState {
                 && existing.owner == stack.owner
                 && existing.leveled_item == stack.leveled_item
                 && existing.condition.to_bits() == stack.condition.to_bits()
+                && existing.script_locals == stack.script_locals
         }) {
             existing.count = existing.count.saturating_add(stack.count);
 
