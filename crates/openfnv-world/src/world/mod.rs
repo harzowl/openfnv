@@ -15,8 +15,8 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    Cell as CellData, Climate, FormList, GameSetting, Global, ImageSpace, ImageSpaceModifier, Item,
-    LandTexture, Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
+    Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
+    Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
     StaticCollection, TextureSet, Weather, Worldspace,
 };
 
@@ -97,11 +97,8 @@ pub struct World {
     /// Diffuse and normal paths, keyed by form.
     texture_sets: HashMap<FormHandle, TextureSet>,
 
-    /// Inventory item and container definitions, keyed by form.
-    pub(crate) items: HashMap<FormHandle, Item>,
-
-    /// FormID lists, keyed by form.
-    pub(crate) form_lists: HashMap<FormHandle, FormList>,
+    /// Inventory, form-list, leveled-list and actor-base components.
+    pub(crate) inventory: items::InventoryComponents,
 
     /// Compiled ObScript records, keyed by form.
     pub(crate) scripts: HashMap<FormHandle, Script>,

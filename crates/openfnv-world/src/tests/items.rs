@@ -1,7 +1,10 @@
 //! Inventory item, container and form-list component tests.
 
 use openfnv_core::FormId;
-use openfnv_data::{ContainerEntry, FormList, Item, ItemKind, RecordKind};
+use openfnv_data::{
+    ActorBase, ArmorAddon, ContainerEntry, FormList, Item, ItemKind, LeveledItem, LeveledItemEntry,
+    RecordKind,
+};
 
 use super::{add, id};
 use crate::{World, WorldError};
@@ -77,4 +80,53 @@ fn stores_resolved_form_lists() {
 
     assert_eq!(world.form_list_data(list_form), Some(&list));
     assert_eq!(world.form_list_by_form(id(0x810)), Some(&list));
+}
+
+#[test]
+fn stores_leveled_lists_armor_addons_and_actor_bases() {
+    let mut world = World::new();
+    let list_form = add(&mut world, 0x820, RecordKind::LeveledItem);
+    let list = LeveledItem {
+        editor_id: Some("TestLeveled".to_string()),
+        chance_none: 10,
+        flags: 0x05,
+        chance_global: None,
+        entries: vec![LeveledItemEntry {
+            level: 2,
+            item: id(0x800),
+            count: 3,
+            owner: None,
+            extra: 0,
+            condition: Some(0.75),
+        }],
+    };
+    world
+        .set_leveled_item(list_form, list.clone())
+        .expect("leveled item");
+    assert_eq!(world.leveled_item_by_form(id(0x820)), Some(&list));
+
+    let addon_form = add(&mut world, 0x821, RecordKind::ArmorAddon);
+    let addon = ArmorAddon {
+        editor_id: Some("TestAddon".to_string()),
+        name: Some("Test Addon".to_string()),
+    };
+    world
+        .set_armor_addon(addon_form, addon.clone())
+        .expect("armor addon");
+    assert_eq!(world.armor_addon_by_form(id(0x821)), Some(&addon));
+
+    let actor_form = add(&mut world, 0x822, RecordKind::ActorBase);
+    let actor = ActorBase {
+        editor_id: Some("TestActor".to_string()),
+        name: Some("Test Actor".to_string()),
+        barter_gold: 250,
+        level: 4,
+        calc_level_min: 1,
+        calc_level_max: 10,
+        pc_level_mult: false,
+    };
+    world
+        .set_actor_base(actor_form, actor.clone())
+        .expect("actor base");
+    assert_eq!(world.actor_base_by_form(id(0x822)), Some(&actor));
 }
