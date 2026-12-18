@@ -56,6 +56,34 @@ fn decodes_region_weather_data() {
 }
 
 #[test]
+fn decodes_region_imposter_references() {
+    let mut imposter_entry = 8u32.to_le_bytes().to_vec();
+    imposter_entry.extend_from_slice(&[0, 50, 0, 0]);
+
+    let mut refs = Vec::new();
+    refs.extend_from_slice(&0x0015_efc3u32.to_le_bytes());
+    refs.extend_from_slice(&0x0016_ade8u32.to_le_bytes());
+
+    let mut weather_entry = 3u32.to_le_bytes().to_vec();
+    weather_entry.extend_from_slice(&[0, 100, 0, 0]);
+
+    let region = Region::decode([
+        (Signature::new(*b"EDID"), b"ImposterRegion\0".as_slice()),
+        (Signature::new(*b"RDAT"), &weather_entry),
+        (Signature::new(*b"RDID"), refs.as_slice()),
+        (Signature::new(*b"RDAT"), &imposter_entry),
+        (Signature::new(*b"RDID"), refs.as_slice()),
+    ])
+    .expect("region");
+
+    assert_eq!(
+        region.imposter_refs,
+        [FormId::from_raw(0x0015_efc3), FormId::from_raw(0x0016_ade8)]
+    );
+    assert!(region.weathers.is_empty());
+}
+
+#[test]
 fn region_weather_list_replaces_and_sorts() {
     let mut data_entry = 3u32.to_le_bytes().to_vec();
     data_entry.extend_from_slice(&[0, 100, 0, 0]);

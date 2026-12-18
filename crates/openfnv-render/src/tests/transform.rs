@@ -25,6 +25,7 @@ fn reference(position: Position, rotation: [f32; 3], scale: f32) -> Reference {
         initially_disabled: false,
         enable_parent: None,
         teleport: None,
+        special_render_flags: 0,
     }
 }
 

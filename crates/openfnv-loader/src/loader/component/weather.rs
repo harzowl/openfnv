@@ -52,6 +52,11 @@ pub(super) fn load_region(context: &mut ComponentLoad<'_>) -> Result<()> {
     )?;
     data.worldspace = context.resolve_link(data.worldspace)?;
     components::resolve_weathers(context.plugin, context.load_order, &mut data.weathers)?;
+
+    for reference in &mut data.imposter_refs {
+        *reference = context.resolve(*reference)?;
+    }
+
     context.world.set_region(context.form, data)?;
 
     Ok(())

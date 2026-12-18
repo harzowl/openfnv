@@ -6,7 +6,7 @@ use openfnv_formats_esm::{RecordFlags, Signature};
 use crate::bytes::{f32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, NAME, XESP, XSCL, XTEL};
+use crate::signature::{DATA, EDID, NAME, XESP, XSCL, XSRF, XTEL};
 use crate::transform::Transform;
 use openfnv_core::{Position, Radians};
 
@@ -36,7 +36,13 @@ pub struct Reference {
 
     /// Load-door link from `XTEL`.
     pub teleport: Option<Teleport>,
+
+    /// Raw special render flags from `XSRF`, defaulting to zero.
+    pub special_render_flags: u32,
 }
+
+/// `XSRF` bit marking a region-imposter reference.
+const SPECIAL_RENDER_IMPOSTER: u32 = 0x0000_0002;
 
 /// An `XESP` enable-state parent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +84,7 @@ impl Reference {
         let mut scale = 1.0;
         let mut enable_parent = None;
         let mut teleport = None;
+        let mut special_render_flags = 0;
 
         for (signature, data) in fields {
             match signature {
@@ -95,6 +102,7 @@ impl Reference {
                     ));
                 }
                 XSCL => scale = f32_value(signature, data)?,
+                XSRF => special_render_flags = u32_value(signature, data)?,
                 XESP => {
                     if data.len() < ENABLE_PARENT_BYTES {
                         return Err(DataError::WrongSize {
@@ -146,6 +154,13 @@ impl Reference {
             initially_disabled: flags.is_initially_disabled(),
             enable_parent,
             teleport,
+            special_render_flags,
         })
+    }
+
+    /// Returns whether `XSRF` marks this reference as a region imposter.
+    #[must_use]
+    pub const fn is_imposter(&self) -> bool {
+        self.special_render_flags & SPECIAL_RENDER_IMPOSTER != 0
     }
 }
