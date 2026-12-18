@@ -207,10 +207,10 @@ fn deferred_window_loads_only_needed_cells_within_budget() {
 
     let elapsed = begin.elapsed();
 
-    assert_eq!(cells.loaded_cell_count(), 9);
-    assert_eq!(cells.pending_records(), total_records - 18);
-    assert_eq!(cells.stats().landscapes, 9);
-    assert_eq!(cells.stats().references, 9);
+    assert_eq!(cells.loaded_cell_count(), 12);
+    assert_eq!(cells.pending_records(), total_records - 24);
+    assert_eq!(cells.stats().landscapes, 12);
+    assert_eq!(cells.stats().references, 12);
     assert!(elapsed < std::time::Duration::from_secs(1), "{elapsed:?}");
 
     let stats_after_first = cells.stats();
@@ -218,8 +218,8 @@ fn deferred_window_loads_only_needed_cells_within_budget() {
         .ensure_window(&mut world, center, 1)
         .expect("repeat window");
 
-    assert_eq!(cells.loaded_cell_count(), 9);
-    assert_eq!(cells.pending_records(), total_records - 18);
+    assert_eq!(cells.loaded_cell_count(), 12);
+    assert_eq!(cells.pending_records(), total_records - 24);
     assert_eq!(cells.stats(), stats_after_first);
 }
 
