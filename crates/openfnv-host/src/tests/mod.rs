@@ -134,6 +134,21 @@ pub(crate) fn press_keys(app: &mut App, keys: &[KeyCode]) {
     }
 }
 
+/// Holds W for the given frame count and releases it afterwards.
+pub(crate) fn walk_forward(app: &mut App, frames: usize) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::KeyW);
+
+    for _ in 0..frames {
+        advance(app, 1.0 / 60.0);
+    }
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .release(KeyCode::KeyW);
+}
+
 /// Marks one UI control hovered with the supplied inherited visibility.
 pub(crate) fn hover_entity(app: &mut App, entity: Entity, visibility: InheritedVisibility) {
     app.world_mut().entity_mut(entity).insert(visibility);
@@ -244,6 +259,15 @@ pub(crate) fn save_app() -> (App, tempfile::TempDir, DataDirectory) {
     (app, directory, data)
 }
 
+/// Saves the app with a temp data directory after Startup has spawned UI roots.
+pub(crate) fn ready_save_app() -> (App, tempfile::TempDir, DataDirectory) {
+    let (mut app, directory, data) = save_app();
+
+    app.update();
+
+    (app, directory, data)
+}
+
 pub(crate) fn cursor_state(app: &App, window: Entity) -> (bool, CursorGrabMode) {
     let cursor = app
         .world()
@@ -340,7 +364,7 @@ fn steps_the_session_and_consumes_the_jump() {
 }
 
 #[test]
-fn debug_keys_do_not_save_and_toggle_debug_views() {
+fn debug_keys_toggle_debug_views_without_touching_save_files() {
     let mut app = settled_app();
 
     let directory = tempfile::tempdir().expect("temp dir");
@@ -356,12 +380,7 @@ fn debug_keys_do_not_save_and_toggle_debug_views() {
         (ui.overlay_visible, ui.panel_visible)
     };
 
-    for key in [KeyCode::F5, KeyCode::F9, KeyCode::F12] {
-        press_key(&mut app, key);
-    }
-
     assert_eq!(debug_view(&app), (false, false));
-    assert!(unchanged(&app));
 
     press_key(&mut app, KeyCode::F3);
     assert_eq!(debug_view(&app), (true, false));
@@ -375,6 +394,7 @@ fn debug_keys_do_not_save_and_toggle_debug_views() {
 
     press_key(&mut app, KeyCode::F4);
     assert_eq!(debug_view(&app), (false, false));
+    assert!(unchanged(&app));
 }
 
 #[test]
@@ -432,5 +452,7 @@ mod console_features;
 mod debug;
 mod debug_panel;
 mod menu;
+mod quick_save;
 mod reticle;
+mod screenshot;
 mod settings;

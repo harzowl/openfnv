@@ -13,6 +13,7 @@ use crate::console::ConsoleState;
 use crate::menu::layout::MenuButton;
 use crate::menu::{Action, Page, StartMenu};
 use crate::save_catalog::SaveCatalog;
+use crate::ui::toast::Toasts;
 use crate::{DataDirectory, InGameSettings, SessionHost};
 
 /// Pointer and keyboard state read by the menu interaction system.
@@ -51,6 +52,9 @@ pub(crate) struct MenuState<'w> {
     /// Background save scanner shared by the menu pages.
     catalog: Option<ResMut<'w, SaveCatalog>>,
 
+    /// Top-right toast notifications for save and load results.
+    toasts: Option<ResMut<'w, Toasts>>,
+
     /// Menu page, selection and cached entries.
     menu: ResMut<'w, StartMenu>,
 
@@ -61,6 +65,18 @@ pub(crate) struct MenuState<'w> {
     exit: MessageWriter<'w, AppExit>,
 }
 
+/// Save-related resources passed to one menu action.
+struct SaveContext<'a> {
+    /// Save directory resource, when installed.
+    data: Option<&'a DataDirectory>,
+
+    /// Background save scanner shared by the menu pages.
+    catalog: Option<&'a mut SaveCatalog>,
+
+    /// Top-right toast notifications for save and load results.
+    toasts: Option<&'a mut Toasts>,
+}
+
 /// Handles Escape, navigation, clicks and the chosen menu action.
 pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
     let MenuState {
@@ -68,6 +84,7 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
         data,
         console,
         catalog,
+        toasts,
         menu,
         host,
         exit,
@@ -75,6 +92,7 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
     let data = data.as_deref();
     let console_open = console.as_deref().is_some_and(ConsoleState::is_open);
     let catalog = catalog.as_deref_mut();
+    let toasts = toasts.as_deref_mut();
     let menu = &mut **menu;
     let host = &mut **host;
 
@@ -98,7 +116,12 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
     let actions = menu.actions(pages);
 
     if let Some(action) = handle_menu_input(&input, menu, &actions) {
-        execute(action, menu, host, data, pages, exit, catalog);
+        let save = SaveContext {
+            data,
+            catalog,
+            toasts,
+        };
+        execute(action, menu, host, pages, exit, save);
     }
 }
 
@@ -149,11 +172,16 @@ fn execute(
     action: Action,
     menu: &mut StartMenu,
     host: &mut SessionHost,
-    data: Option<&DataDirectory>,
     pages: usize,
     exit: &mut MessageWriter<AppExit>,
-    catalog: Option<&mut SaveCatalog>,
+    save: SaveContext<'_>,
 ) {
+    let SaveContext {
+        data,
+        catalog,
+        toasts,
+    } = save;
+
     match action {
         Action::Continue => menu.close(),
         Action::SavePage => menu.set_page(Page::Save, data, catalog),
@@ -168,9 +196,9 @@ fn execute(
             menu.set_page(Page::Section { index }, data, None);
         }
         Action::OpenSettings { .. } => menu.set_page(Page::Settings, data, None),
-        Action::NewSave => start_new_save(menu, host, data, catalog),
-        Action::OverwriteSave { index } => overwrite_save(menu, host, data, index, catalog),
-        Action::LoadSave { index } => load_save(menu, host, index),
+        Action::NewSave => start_new_save(menu, host, data, catalog, toasts),
+        Action::OverwriteSave { index } => overwrite_save(menu, host, data, index, catalog, toasts),
+        Action::LoadSave { index } => load_save(menu, host, index, toasts),
         Action::ExitGame => {
             menu.close();
 
@@ -185,6 +213,7 @@ fn start_new_save(
     host: &mut SessionHost,
     data: Option<&DataDirectory>,
     catalog: Option<&mut SaveCatalog>,
+    toasts: Option<&mut Toasts>,
 ) {
     if menu.user_save_count() >= StartMenu::max_saves() {
         menu.status = "Save limit reached.".to_string();
@@ -194,7 +223,7 @@ fn start_new_save(
 
     let number = menu.next_save_number();
 
-    write_save(menu, host, data, None, number, catalog);
+    write_save(menu, host, data, None, number, catalog, toasts);
 }
 
 /// Overwrites one existing save file.
@@ -204,6 +233,7 @@ fn overwrite_save(
     data: Option<&DataDirectory>,
     index: usize,
     catalog: Option<&mut SaveCatalog>,
+    toasts: Option<&mut Toasts>,
 ) {
     let Some(entry) = menu.entries.get(index).cloned() else {
         return;
@@ -214,7 +244,35 @@ fn overwrite_save(
         return;
     };
 
-    write_save(menu, host, data, Some(&entry.path), number, catalog);
+    write_save(menu, host, data, Some(&entry.path), number, catalog, toasts);
+}
+
+/// Shows one toast message when the toast resource is present.
+fn notify(toasts: Option<&mut Toasts>, message: &str) {
+    if let Some(toasts) = toasts {
+        toasts.push(message);
+    }
+}
+
+/// Records a failed save on the menu status line and toast column.
+fn fail_save(menu: &mut StartMenu, toasts: Option<&mut Toasts>) {
+    menu.status = "Save failed.".to_string();
+    notify(toasts, "Save failed.");
+}
+
+/// Resolves the target path for a save document.
+fn save_target(
+    data: Option<&DataDirectory>,
+    path: Option<&std::path::Path>,
+    document: &openfnv_save::SaveDocument,
+) -> Option<std::path::PathBuf> {
+    match path {
+        Some(path) => Some(path.to_path_buf()),
+        None => data.map(|data| {
+            data.saves_directory()
+                .join(openfnv_save::file_name(&document.header))
+        }),
+    }
 }
 
 /// Builds and writes one save file, refreshing or closing the menu on success.
@@ -225,72 +283,62 @@ fn write_save(
     path: Option<&std::path::Path>,
     number: u32,
     mut catalog: Option<&mut SaveCatalog>,
+    mut toasts: Option<&mut Toasts>,
 ) {
-    let Some(session) = host.session.as_ref() else {
-        menu.status = "Save failed.".to_string();
+    let Ok(document) = crate::save::build_document(host, number) else {
+        fail_save(menu, toasts.as_deref_mut());
 
         return;
     };
-    let Ok(document) = session.save_document(number) else {
-        menu.status = "Save failed.".to_string();
+    let Some(target) = save_target(data, path, &document) else {
+        fail_save(menu, toasts.as_deref_mut());
 
         return;
     };
-    let target = match path {
-        Some(path) => path.to_path_buf(),
-        None => {
-            let Some(data) = data else {
-                menu.status = "Save failed.".to_string();
 
-                return;
-            };
-
-            data.saves_directory()
-                .join(openfnv_save::file_name(&document.header))
-        }
-    };
-
-    if let Err(error) = openfnv_save::write_document(&target, &document) {
-        tracing::warn!(%error, "save failed");
-        menu.status = "Save failed.".to_string();
+    if crate::save::write_document(&target, &document).is_err() {
+        fail_save(menu, toasts.as_deref_mut());
 
         return;
     }
+
+    let message = crate::save::saved_toast(&target);
 
     if let (Some(data), Some(catalog)) = (data, catalog.as_deref_mut()) {
         catalog.record_saved(&data.saves_directory(), target, document.header.clone());
     }
 
-    tracing::info!(save = number, "game saved");
+    notify(toasts, &message);
+
     menu.refresh(data, catalog);
     menu.close();
 }
 
 /// Loads one save entry into the running session.
-fn load_save(menu: &mut StartMenu, host: &mut SessionHost, index: usize) {
+fn load_save(
+    menu: &mut StartMenu,
+    host: &mut SessionHost,
+    index: usize,
+    toasts: Option<&mut Toasts>,
+) {
     let Some(entry) = menu.entries.get(index).cloned() else {
         return;
     };
 
     if entry.header.is_none() {
         menu.status = "Corrupt".to_string();
+        notify(toasts, "Load failed.");
 
         return;
     }
 
-    let Some(session) = host.session.as_mut() else {
+    if crate::save::load_save(host, &entry.path).is_err() {
         menu.status = "Load failed.".to_string();
-
-        return;
-    };
-
-    if let Err(error) = session.load(&entry.path) {
-        tracing::warn!(%error, "load failed");
-        menu.status = "Load failed.".to_string();
+        notify(toasts, "Load failed.");
 
         return;
     }
 
-    tracing::info!(path = ?entry.path.file_name(), "game loaded");
+    notify(toasts, &crate::save::loaded_toast(&entry.path));
     menu.close();
 }

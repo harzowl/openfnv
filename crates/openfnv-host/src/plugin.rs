@@ -15,9 +15,12 @@ use crate::console::{self, ConsoleState};
 use crate::debug;
 use crate::input::{look_rotation, map_input};
 use crate::menu::{self, StartMenu};
+use crate::save::quick_save_on_f5_f9;
 use crate::save_catalog;
+use crate::screenshot::screenshot_on_f12;
 use crate::session_settings;
 use crate::ui::reticle;
+use crate::ui::toast;
 
 /// Runs the session in Bevy's `Update` schedule and starts the collision worker.
 pub struct OpenFnvSessionPlugin;
@@ -33,6 +36,7 @@ impl Plugin for OpenFnvSessionPlugin {
             .init_resource::<debug::DebugUi>()
             .init_resource::<StartMenu>()
             .init_resource::<save_catalog::SaveCatalog>()
+            .init_resource::<toast::Toasts>()
             .init_resource::<ConsoleState>()
             .init_resource::<console::ConsoleMetrics>()
             .init_resource::<ButtonInput<KeyCode>>()
@@ -47,6 +51,7 @@ impl Plugin for OpenFnvSessionPlugin {
                     reticle::setup,
                     debug::setup,
                     debug::panel::setup,
+                    toast::setup,
                     start_collision_worker,
                 ),
             )
@@ -55,6 +60,8 @@ impl Plugin for OpenFnvSessionPlugin {
                 (
                     (
                         debug::toggle,
+                        screenshot_on_f12,
+                        quick_save_on_f5_f9,
                         menu::interact::interact,
                         console::interact,
                         debug::panel::interact_tabs,
@@ -80,6 +87,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         console::update,
                         debug::update,
                         reticle::update,
+                        toast::update,
                         update_cursor,
                     )
                         .chain(),
