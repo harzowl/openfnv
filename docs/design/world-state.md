@@ -5,7 +5,7 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 ## Ownership
 
 - `World` owns a form arena. Every record, including cells and references, has a `Form` header with its resolved FormID, record kind and raw flags.
-- Typed tables hold static, worldspace, weather, climate, global, script and quest components keyed by the form handle. Activators (`ACTI`) share the static component used by doors and statics.
+- Typed tables hold static, worldspace, weather, climate, global, script, quest, actor-base, faction, race, class, perk and voice-type components keyed by the form handle. Activators (`ACTI`) share the static component used by doors and statics.
 - Cell data is a separate arena. A cell stores its form handle, its worldspace, its decoded definition and its references in load order.
 - Reference data is a separate arena. A reference stores its own form handle, its base form, its parent cell, its decoded transform, enable-state parent, initially-disabled flag, `XLKR` linked reference, `ONAM` open-by-default flag and `XLOC` lock data (level, key, locked flag and broken-lock progress).
 
@@ -29,13 +29,14 @@ This is the runtime world decided in [ADR 0009](../adr/0009-object-model-and-bev
 - `remove_cell` removes the cell and cascades to its references and their form headers.
 - `spawn_reference` allocates runtime reference FormIDs from `0xFF000800`, places a new reference in a cell and `delete_reference` removes it with its form header. `set_cell_public`, `add_form_to_form_list`, `add_leveled_item_entry` and `set_water_remap` edit runtime world state used by script commands.
 - Cell and worldspace lookups match editor IDs and display names ignoring ASCII case. `cells_share_name`, `cell_region_at`, `form_type_id`, `form_type_signature`, `reference_linked_ref`, `reference_parent_ref`, `reference_open_by_default`, `reference_lock_data`, `persistent_reference_count` and `reference_by_editor_id` expose the editable data to script commands.
+- `set_actor_base`, `set_faction`, `set_race`, `set_class`, `set_perk` and `set_voice_type` store the actor-related components and reject mismatched record kinds. `actor_base_by_form`, `faction_by_form`, `race_by_form`, `class_by_form`, `perk_by_form` and `voice_type_by_form` read them; `is_faction`, `is_race` and `is_class` check loaded kinds; `reference_actor_base`, `reference_actor` and `reference_is_actor` resolve placed references to actor bases; `faction_record_relation` reads a faction record's relation toward another faction; and `set_actor_base_essential` updates the essential bit on a loaded actor base. Form-type reporting maps `FACT` to 8, `RACE` to 12, `CLAS` to 7, `PERK` to 86 and `VTYP` to 93.
 - `WATR` records are kept as `RecordKind::Water` headers so water type remaps can validate their source and target forms.
 
 Handles are runtime-only. Saves use FormID, RefID and aliases; a lookup by FormID goes through the world index.
 
 ## Tests
 
-Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles, enable-state evaluation and window selection, worldspace attachment, climate weather selection, script and quest storage, the rain flag check, runtime reference spawn and delete, form-list and leveled-list edits, water remaps, cell flags, named lookups, form-type reporting, linked references and persistent counts. Index tests cover upserts, removal, replacing a reference position, moves between worlds and a 41 by 41 cell stress window with 2,000 spatial references.
+Unit tests cover form lookup, component kinds, ordered cell references, moves, deletion, cascade, duplicate FormIDs, base mismatches, stale handles, enable-state evaluation and window selection, worldspace attachment, climate weather selection, script and quest storage, actor-base/faction/race/class/perk/voice components and reference actor queries, the rain flag check, runtime reference spawn and delete, form-list and leveled-list edits, water remaps, cell flags, named lookups, form-type reporting, linked references and persistent counts. Index tests cover upserts, removal, replacing a reference position, moves between worlds and a 41 by 41 cell stress window with 2,000 spatial references.
 
 ## Spawn
 

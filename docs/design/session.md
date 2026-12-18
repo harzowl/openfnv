@@ -21,13 +21,13 @@ Crossing a grid border updates the cell; `reset_static_collision` drops the old 
 5. Step physics with the same quantum.
 6. On a use request, activate the load door under the view.
 7. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
-8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather, transition percentage, player cell and frame delta; weather commands requested by scripts are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
+8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather, transition percentage, player cell and frame delta; weather commands requested by scripts and a player `SpeedMult` override are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
 
 The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position, and scripts run against the updated cell and weather.
 
 ## Script runtime
 
-The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global and reference overrides across frames. See [ObScript](obscript.md).
+The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global, reference and actor overrides across frames. `Session::edit_actors` runs console actor edits through the same actor host surface as compiled scripts and syncs a player `SpeedMult` value into movement speed; the session also exposes actor-value, health, death, faction, disposition, perk and flag queries to the host. See [ObScript](obscript.md).
 
 ## Input
 
