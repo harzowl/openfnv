@@ -22,7 +22,9 @@ use crate::GameAssets;
 use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_scene};
-use crate::scene::chunk::{ChunkKey, SceneChunk, build_chunk, window_chunk_sources};
+use crate::scene::chunk::{
+    ChunkKey, ChunkSnapshot, SceneChunk, build_chunk_snapshot, snapshot_window,
+};
 use crate::scene::fade::ModelFade;
 
 /// Maximum prepared chunks retained by one scene worker.
@@ -154,9 +156,18 @@ impl SceneService {
             .thread_name("openfnv-scene")
             .policy(policy)
             .worker(move |key: &WindowKey, cancel: &CancelToken| {
-                let world = world.read().unwrap_or_else(PoisonError::into_inner);
+                let snapshots = {
+                    let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
-                build_window(&world, &assets, &models, *key, &mut cache, cancel)
+                    snapshot_window(&world, key.cell, key.radius)
+                };
+                let Some(snapshots) = snapshots else {
+                    return JobOutcome::Failed {
+                        error: WindowError::MissingCell { cell: key.cell },
+                    };
+                };
+
+                build_window(snapshots, &assets, &models, *key, &mut cache, cancel)
             })
             .build()?;
 
@@ -249,7 +260,7 @@ impl<K: Copy + Eq + Hash, T> ChunkCache<K, T> {
 
 /// Builds one complete window from reusable chunks, checking cancellation between units.
 fn build_window(
-    world: &World,
+    snapshots: Vec<ChunkSnapshot>,
     assets: &AssetSource,
     models: &ModelCache,
     key: WindowKey,
@@ -265,13 +276,8 @@ fn build_window(
         textures = tracing::field::Empty
     );
     let _enter = span.enter();
-    let Some(sources) = window_chunk_sources(world, key.cell, key.radius) else {
-        return JobOutcome::Failed {
-            error: WindowError::MissingCell { cell: key.cell },
-        };
-    };
     let Some((chunks, meshes, textures)) =
-        build_window_chunks(world, assets, models, sources, cache, cancel)
+        build_window_chunks(snapshots, assets, models, cache, cancel)
     else {
         return JobOutcome::Cancelled;
     };
@@ -292,23 +298,22 @@ fn build_window(
 
 /// Collects and prepares every chunk of one window or stops on cancellation.
 fn build_window_chunks(
-    world: &World,
+    snapshots: Vec<ChunkSnapshot>,
     assets: &AssetSource,
     models: &ModelCache,
-    sources: Vec<crate::scene::chunk::ChunkSource>,
     cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
 ) -> Option<(Vec<Arc<PreparedChunk>>, usize, usize)> {
-    let mut chunks = Vec::with_capacity(sources.len());
+    let mut chunks = Vec::with_capacity(snapshots.len());
     let mut meshes = 0usize;
     let mut textures = 0usize;
 
-    for source in sources {
+    for snapshot in snapshots {
         if cancel.is_cancelled() {
             return None;
         }
 
-        let prepared = prepared_chunk(world, assets, models, source, cache, cancel)?;
+        let prepared = prepared_chunk(assets, models, snapshot, cache, cancel)?;
         meshes += prepared.meshes.len();
         textures += prepared.images.len();
         chunks.push(prepared);
@@ -323,21 +328,20 @@ fn build_window_chunks(
 
 /// Returns one cached or newly prepared chunk, or `None` when cancelled.
 fn prepared_chunk(
-    world: &World,
     assets: &AssetSource,
     models: &ModelCache,
-    source: crate::scene::chunk::ChunkSource,
+    snapshot: ChunkSnapshot,
     cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
 ) -> Option<Arc<PreparedChunk>> {
-    let key = source.key();
+    let key = snapshot.key;
 
     if let Some(cached) = cache.get(key) {
         return Some(cached);
     }
 
     let cancelled = || cancel.is_cancelled();
-    let scene_chunk = build_chunk(world, assets, models, source, &cancelled)?;
+    let scene_chunk = build_chunk_snapshot(snapshot, assets, models, &cancelled)?;
     let prepared = Arc::new(prepare_chunk(scene_chunk, cancel)?);
     cache.insert(key, Arc::clone(&prepared));
 

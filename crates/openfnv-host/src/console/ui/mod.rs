@@ -16,8 +16,6 @@ use bevy::ui::RelativeCursorPosition;
 
 use crate::menu::HUD_ACCENT;
 
-use super::CONSOLE_DEFAULT_HEIGHT;
-
 /// Number of highlight rectangles pooled for output selection rendering.
 const HIGHLIGHT_POOL: usize = 128;
 
@@ -272,7 +270,7 @@ pub(crate) fn setup(mut commands: Commands) {
                 right: Val::Px(0.0),
                 bottom: Val::Px(0.0),
                 width: Val::Percent(100.0),
-                height: Val::Percent(CONSOLE_DEFAULT_HEIGHT * 100.0),
+                height: Val::Percent(openfnv_ui::console::ConsoleState::default_height() * 100.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(2.0),
                 padding: UiRect::axes(Val::Px(PANEL_PADDING_X), Val::Px(PANEL_PADDING_Y)),

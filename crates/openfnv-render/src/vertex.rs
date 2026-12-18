@@ -27,15 +27,24 @@ impl Vertex {
     /// Missing normals become the up axis and missing UVs become zero.
     #[must_use]
     pub fn from_mesh(mesh: &Mesh) -> Vec<Self> {
+        Self::from_mesh_with_world(mesh, &mesh.world)
+    }
+
+    /// Builds world-space vertices from one mesh placed by `world`.
+    ///
+    /// The source geometry is borrowed and transformed directly, so placement
+    /// does not clone positions, normals, UVs or colours.
+    #[must_use]
+    pub fn from_mesh_with_world(mesh: &Mesh, world: &TransformMatrix) -> Vec<Self> {
         let geometry = &mesh.geometry;
-        let normal_matrix = normal_matrix(&mesh.world);
+        let normal_matrix = normal_matrix(world);
 
         geometry
             .positions
             .iter()
             .enumerate()
             .map(|(index, position)| Self {
-                position: transform_point(&mesh.world, *position),
+                position: transform_point(world, *position),
                 normal: geometry
                     .normals
                     .get(index)

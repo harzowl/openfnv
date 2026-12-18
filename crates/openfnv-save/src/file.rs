@@ -1,7 +1,7 @@
 //! Reading and writing OpenFNV save files.
 
 use std::fs::File;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -15,6 +15,12 @@ use crate::state::{LoadedSave, SaveDocument};
 
 /// Serialises save reads, writes and backup rotation within one process.
 static SAVE_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+/// Maximum prefix read when listing save metadata.
+///
+/// Header text fields are bounded to 1 KiB each, so the encoded metadata
+/// always fits in this prefix.
+const METADATA_PREFIX_BYTES: usize = 8 * 1024;
 
 /// Locks the process-wide save I/O gate, recovering a poisoned lock.
 fn lock_io() -> MutexGuard<'static, ()> {
@@ -50,12 +56,32 @@ pub fn read_save(path: impl AsRef<Path>) -> Result<LoadedSave> {
     })
 }
 
-/// Reads only the header fields, for save lists without loading the body.
+/// Reads only the bounded header prefix, for save lists without loading the body.
 pub fn read_metadata(path: impl AsRef<Path>) -> Result<Header> {
     let _guard = lock_io();
-    let bytes = read_bytes(path.as_ref())?;
+    let path = path.as_ref();
+    let file = File::open(path).map_err(|source| SaveError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let file_len = file
+        .metadata()
+        .map_err(|source| SaveError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?
+        .len();
+    let limit = usize::try_from(file_len.min(METADATA_PREFIX_BYTES as u64)).unwrap_or(0);
+    let mut prefix = Vec::with_capacity(limit);
 
-    codec::decode_header_bytes(&bytes)
+    file.take(METADATA_PREFIX_BYTES as u64)
+        .read_to_end(&mut prefix)
+        .map_err(|source| SaveError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+
+    codec::decode_header_prefix(&prefix, file_len)
 }
 
 /// Reads all bytes and reports the path and operating-system error.
@@ -75,14 +101,45 @@ fn write_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
     })?;
 
     if path.is_file() {
-        let previous = read_bytes(path)?;
         let backup = backup_path(path);
-        write_atomic(&backup, &previous)?;
+        copy_atomic(path, &backup)?;
         sync_parent(parent)?;
     }
 
     write_atomic(path, bytes)?;
     sync_parent(parent)?;
+
+    Ok(())
+}
+
+/// Streams one previous save into its sibling backup file and syncs it.
+fn copy_atomic(source: &Path, target: &Path) -> Result<()> {
+    let parent = parent_dir(target);
+    let mut input = File::open(source).map_err(|error| SaveError::Io {
+        path: source.to_path_buf(),
+        source: error,
+    })?;
+    let mut temp = NamedTempFile::new_in(parent).map_err(|error| SaveError::Io {
+        path: target.to_path_buf(),
+        source: error,
+    })?;
+
+    std::io::copy(&mut input, &mut temp).map_err(|error| SaveError::Io {
+        path: source.to_path_buf(),
+        source: error,
+    })?;
+    temp.flush().map_err(|error| SaveError::Io {
+        path: target.to_path_buf(),
+        source: error,
+    })?;
+    temp.as_file().sync_all().map_err(|error| SaveError::Io {
+        path: target.to_path_buf(),
+        source: error,
+    })?;
+    temp.persist(target).map_err(|error| SaveError::Io {
+        path: target.to_path_buf(),
+        source: error.error,
+    })?;
 
     Ok(())
 }

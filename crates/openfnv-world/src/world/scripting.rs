@@ -1,5 +1,6 @@
 //! Script and quest components stored on the runtime world.
 
+use openfnv_core::FormId;
 use openfnv_data::{Quest, RecordKind, Script};
 
 use crate::error::Result;
@@ -43,5 +44,24 @@ impl World {
         self.quest_order
             .iter()
             .filter_map(|handle| self.quest_data(*handle).map(|quest| (*handle, quest)))
+    }
+
+    /// Iterates start-game-enabled quests that resolve to a loaded script.
+    pub fn start_game_scripts(
+        &self,
+    ) -> impl Iterator<Item = (FormHandle, &Quest, FormId, &Script)> {
+        self.quest_order.iter().filter_map(|handle| {
+            let quest = self.quest_data(*handle)?;
+
+            if !quest.is_start_game_enabled() {
+                return None;
+            }
+
+            let script_id = quest.script?;
+            let script_form = self.form(script_id)?;
+            let script = self.script_data(script_form)?;
+
+            Some((*handle, quest, script_id, script))
+        })
     }
 }

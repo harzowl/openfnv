@@ -106,12 +106,11 @@ pub(crate) fn cycle_weather(host: &mut SessionHost) {
         return;
     };
 
-    let next = {
-        let world = session.world();
-        let weathers = active_weather_ids(&world, session);
+    let next = session.with_world(|world| {
+        let weathers = active_weather_ids(world, session);
 
-        next_weather_id(&world, session.weather_frame().current, &weathers)
-    };
+        next_weather_id(world, session.weather_frame().current, &weathers)
+    });
 
     if let Some(next) = next {
         session.force_weather(next, true);
@@ -152,17 +151,17 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
 
 /// Appends loaded rain or snow weathers that no active list already provides.
 fn append_precipitation_weathers(world: &World, ids: &mut Vec<FormId>) {
-    for (handle, form) in world.forms() {
-        let Some(weather) = world.weather_data(handle) else {
-            continue;
-        };
+    for (handle, weather) in world.weather_records() {
         let flagged = weather.weather_data.flags() & 0x0c != 0;
         let has_model = weather
             .precipitation_model
             .as_deref()
             .is_some_and(|path| !path.is_empty());
 
-        if (flagged || has_model) && !ids.contains(&form.id()) {
+        if (flagged || has_model)
+            && let Some(form) = world.form_data(handle)
+            && !ids.contains(&form.id())
+        {
             ids.push(form.id());
         }
     }

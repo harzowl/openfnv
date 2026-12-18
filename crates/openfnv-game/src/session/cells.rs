@@ -76,10 +76,6 @@ impl Session {
             return false;
         }
 
-        if self.reference_handle(teleport.door).is_none() {
-            return false;
-        }
-
         let (cell_id, worldspace) = {
             let world = self
                 .world
@@ -129,12 +125,19 @@ impl Session {
         let gravity = openfnv_core::Acceleration::new(0.0, 0.0, self.character.config().gravity);
         self.physics = PhysicsWorld::new(gravity);
 
-        {
+        let terrain = {
             let world = self
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            terrain::add_window_terrain(&mut self.physics, &world, self.cell, self.cell_radius);
+
+            terrain::snapshot_window_terrain(&world, self.cell, self.cell_radius)
+        };
+
+        let stats = terrain::add_window_terrain_snapshot(&mut self.physics, &terrain);
+
+        if stats.rejected > 0 {
+            tracing::warn!(rejected = stats.rejected, "terrain colliders rejected");
         }
 
         self.character = self

@@ -4,7 +4,7 @@ use openfnv_core::{FormId, GameUnitsPerSecond};
 use openfnv_physics::PhysicsWorld;
 
 use super::Session;
-use super::move_speed_for;
+use super::character::move_speed_for;
 
 impl Session {
     /// Sets whether temporary free-flight mode is active.

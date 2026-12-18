@@ -141,7 +141,7 @@ fn load_texture(
 ) -> Option<Image> {
     let path = path?;
     let bytes = assets.read_archive_path(path)?;
-    let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
+    let dds = Dds::from_shared_bytes(bytes).ok()?;
     let image = if linear {
         image_from_dds_linear(&dds)
     } else {

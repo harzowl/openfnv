@@ -142,6 +142,13 @@ impl LodNodeKey {
     }
 }
 
+/// Maximum selected nodes or queued descendants accepted from one settings
+/// record, bounding derived work on hostile or malformed files.
+const MAX_SELECTED_NODES: usize = 16_384;
+
+/// Maximum quadtree descent depth, independent of file-supplied levels.
+const MAX_SELECTION_DEPTH: usize = 32;
+
 /// Returns every quadtree node at `level`, coarsest-first traversal order.
 ///
 /// Levels that are not powers of two divide the root exactly and produce no
@@ -149,17 +156,29 @@ impl LodNodeKey {
 #[must_use]
 pub(crate) fn nodes_at(settings: &DlodSettings, level: u32) -> Vec<LodNodeKey> {
     let mut out = Vec::new();
-    let mut stack = vec![LodNodeKey {
-        level: settings.root_level,
-        x: settings.min_x,
-        y: settings.min_y,
-    }];
+    let mut stack = vec![(
+        LodNodeKey {
+            level: settings.root_level,
+            x: settings.min_x,
+            y: settings.min_y,
+        },
+        0usize,
+    )];
 
-    while let Some(node) = stack.pop() {
+    while let Some((node, depth)) = stack.pop() {
+        if out.len() >= MAX_SELECTED_NODES || depth >= MAX_SELECTION_DEPTH {
+            break;
+        }
+
         if node.level == level {
             out.push(node);
         } else if node.level > level && node.level > 1 {
-            stack.extend(node.children().into_iter().rev());
+            stack.extend(
+                node.children()
+                    .into_iter()
+                    .rev()
+                    .map(|child| (child, depth + 1)),
+            );
         }
     }
 
@@ -225,18 +244,24 @@ pub(crate) fn select_nodes(settings: &DlodSettings, view: LodView) -> Vec<LodNod
         x: settings.min_x,
         y: settings.min_y,
     };
-    select_node(&mut nodes, settings, root, view);
+    select_node(&mut nodes, settings, root, view, 0);
 
     nodes
 }
 
-/// Recursively selects leaf nodes below one node.
+/// Recursively selects leaf nodes below one node within the derived-work
+/// node and depth limits.
 fn select_node(
     out: &mut Vec<LodNodeKey>,
     settings: &DlodSettings,
     node: LodNodeKey,
     view: LodView,
+    depth: usize,
 ) {
+    if out.len() >= MAX_SELECTED_NODES || depth >= MAX_SELECTION_DEPTH {
+        return;
+    }
+
     if !should_split(settings, node, view) {
         out.push(node);
 
@@ -244,7 +269,7 @@ fn select_node(
     }
 
     for child in node.children() {
-        select_node(out, settings, child, view);
+        select_node(out, settings, child, view, depth + 1);
     }
 }
 

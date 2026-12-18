@@ -5,7 +5,7 @@ pub(crate) mod components;
 mod deferred;
 pub(crate) mod group;
 
-pub use deferred::DeferredCells;
+pub use deferred::{DeferredCellWorker, DeferredCells};
 
 use openfnv_core::FormId;
 use openfnv_data::RecordKind;

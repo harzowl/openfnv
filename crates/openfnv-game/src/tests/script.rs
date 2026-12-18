@@ -380,11 +380,12 @@ fn session_applies_weather_requested_by_a_quest_script() {
 
     let session = stepped_session(world, cell_id);
 
-    let world = session.world();
-    let current = session
-        .weather_frame()
-        .current
-        .and_then(|handle| world.form_data(handle))
-        .map(|form| form.id());
+    let current = session.with_world(|world| {
+        session
+            .weather_frame()
+            .current
+            .and_then(|handle| world.form_data(handle))
+            .map(|form| form.id())
+    });
     assert_eq!(current, Some(dry));
 }

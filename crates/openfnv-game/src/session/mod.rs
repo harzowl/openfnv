@@ -2,11 +2,9 @@
 
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
-use openfnv_core::{
-    Acceleration, Extents, FormId, GameTime, GameUnits, GameUnitsPerSecond, Position, Seconds,
-};
+use openfnv_core::{Acceleration, Extents, FormId, GameTime, Position, Seconds};
 use openfnv_data::{Rotation, Transform};
-use openfnv_loader::DeferredCells;
+use openfnv_loader::{DeferredCellWorker, DeferredCells};
 use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
@@ -16,10 +14,12 @@ use crate::error::{Result, SessionError};
 
 pub use access::mouse_look;
 use access::player_rotation;
+use character::character_config;
 
 mod access;
 mod activation;
 mod cells;
+mod character;
 mod fly;
 mod physics;
 mod save;
@@ -28,7 +28,10 @@ mod terrain;
 mod water;
 mod weather;
 
-pub use terrain::add_window_terrain;
+pub use terrain::{
+    TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
+    add_window_terrain_snapshot, snapshot_window_terrain,
+};
 
 /// The retail default for `fMouseSensitivity`.
 const MOUSE_SENSITIVITY: f32 = 0.002;
@@ -41,26 +44,6 @@ const DEFAULT_GAME_HOUR: f32 = 10.0;
 
 /// The retail `TimeScale` fallback, in game minutes per real minute.
 const DEFAULT_TIME_SCALE: f32 = 30.0;
-
-/// Fallback ground speed before loaded GMST values override it.
-///
-/// `fMoveBaseSpeed` is 77 and `fMoveRunMult` 4 in `FalloutNV.esm`.
-const DEFAULT_MOVE_BASE_SPEED: f32 = 77.0;
-
-/// Fallback run multiplier before loaded GMST values override it.
-const DEFAULT_MOVE_RUN_MULTIPLIER: f32 = 4.0;
-
-/// Fallback minimum jump height before loaded GMST values override it.
-const DEFAULT_JUMP_HEIGHT: f32 = 64.0;
-
-/// Fallback swimming jump-height multiplier before loaded GMST values override it.
-const DEFAULT_JUMP_SWIMMING_MULTIPLIER: f32 = 2.0;
-
-/// Player actor-value SpeedMult before equipment and condition modifiers.
-const DEFAULT_SPEED_MULTIPLIER: f32 = 100.0;
-
-/// Water depth share of actor height that enters the swimming controller state.
-const SWIMMING_DEPTH_THRESHOLD: f32 = 0.7;
 
 /// Temporary ground speed multiplier while sprinting.
 // TODO(#239): remove with the retail console.
@@ -114,8 +97,8 @@ pub struct Session {
     /// Runtime world, shared with the scene and collision builders.
     world: Arc<RwLock<World>>,
 
-    /// Deferred cell payload source, when startup used lazy cell loading.
-    cells: Option<DeferredCells>,
+    /// Background deferred cell payload loader, when startup used lazy loading.
+    cells: Option<DeferredCellWorker>,
 
     /// Owns bodies, colliders and the fixed-step integration state.
     physics: PhysicsWorld,
@@ -217,16 +200,19 @@ impl Session {
             .ok_or(SessionError::MissingCell { cell: cell_id })?;
 
         cells.ensure_window(&mut world, cell, cell_radius)?;
+        cells.preload_spawn_references(&mut world, cell)?;
 
         let shared = Arc::new(RwLock::new(world));
+        let worker = DeferredCellWorker::start(Arc::clone(&shared), cells)
+            .map_err(|source| SessionError::CellWorker { source })?;
 
-        Self::build(shared, Some(cells), cell_id, cell_radius, half_extents)
+        Self::build(shared, Some(worker), cell_id, cell_radius, half_extents)
     }
 
     /// Builds session state from a shared runtime world.
     fn build(
         shared: Arc<RwLock<World>>,
-        cells: Option<DeferredCells>,
+        cells: Option<DeferredCellWorker>,
         cell_id: FormId,
         cell_radius: i32,
         half_extents: Option<Extents>,
@@ -274,10 +260,20 @@ impl Session {
             half_extents.unwrap_or(CharacterConfig::fallback_half_extents()),
             1.0,
         );
+        let terrain = terrain::snapshot_window_terrain(world, cell, cell_radius);
+        let script = ScriptRuntime::new(world);
+        drop(guard);
+
         let gravity = Acceleration::new(0.0, 0.0, config.gravity);
         let mut physics = PhysicsWorld::new(gravity);
+        let terrain_stats = terrain::add_window_terrain_snapshot(&mut physics, &terrain);
 
-        terrain::add_window_terrain(&mut physics, world, cell, cell_radius);
+        if terrain_stats.rejected > 0 {
+            tracing::warn!(
+                rejected = terrain_stats.rejected,
+                "terrain colliders rejected"
+            );
+        }
 
         let center = Position::new(
             spawn.transform.position.x,
@@ -288,9 +284,6 @@ impl Session {
         let character = physics.add_character(center, config);
 
         physics.refresh_queries();
-
-        let script = ScriptRuntime::new(world);
-        drop(guard);
 
         Ok(Self {
             world: shared,
@@ -321,21 +314,29 @@ impl Session {
         self.world.read().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Materialises deferred payload for every cell in the current window.
+    /// Requests deferred payload materialisation for the current window.
+    ///
+    /// Decoding and world application run on the named deferred-cell worker;
+    /// the frame thread only queues the request and polls completed work.
     fn ensure_window(&mut self, center: CellHandle) -> Result<()> {
-        if self.cells.is_none() {
-            return Ok(());
+        if let Some(cells) = self.cells.as_mut() {
+            cells.request_window(center, self.cell_radius);
         }
 
-        let radius = self.cell_radius;
-        let _span = tracing::trace_span!("load_cell_window", radius).entered();
-        let mut world = self.world.write().unwrap_or_else(PoisonError::into_inner);
-        let Some(cells) = self.cells.as_mut() else {
-            return Ok(());
-        };
-        cells.ensure_window(&mut world, center, radius)?;
-
         Ok(())
+    }
+
+    /// Polls completed deferred-cell work and logs worker failures.
+    fn poll_deferred(&mut self) {
+        let Some(cells) = self.cells.as_mut() else {
+            return;
+        };
+
+        while let Some(result) = cells.poll() {
+            if let Err(error) = result {
+                tracing::warn!(%error, "deferred cell window load failed");
+            }
+        }
     }
 
     /// Returns whether deferred cells still have unloaded records.
@@ -343,7 +344,7 @@ impl Session {
     pub fn pending_cell_records(&self) -> usize {
         self.cells
             .as_ref()
-            .map_or(0, DeferredCells::pending_records)
+            .map_or(0, DeferredCellWorker::pending_records)
     }
 
     /// Returns loader counts accumulated by materialised cell payloads.
@@ -351,7 +352,7 @@ impl Session {
     pub fn loaded_cell_stats(&self) -> openfnv_loader::LoadStats {
         self.cells
             .as_ref()
-            .map_or_else(Default::default, DeferredCells::stats)
+            .map_or_else(Default::default, DeferredCellWorker::stats)
     }
 
     /// Returns how many cells have had deferred payload materialised.
@@ -359,7 +360,21 @@ impl Session {
     pub fn loaded_cell_count(&self) -> usize {
         self.cells
             .as_ref()
-            .map_or(0, DeferredCells::loaded_cell_count)
+            .map_or(0, DeferredCellWorker::loaded_cell_count)
+    }
+
+    /// Returns the deferred payload revision used to invalidate worker windows.
+    #[must_use]
+    pub fn cell_payload_revision(&self) -> u64 {
+        self.cells.as_ref().map_or(0, DeferredCellWorker::revision)
+    }
+
+    /// Returns whether a deferred cell window is still being materialised.
+    #[must_use]
+    pub fn cell_window_pending(&self) -> bool {
+        self.cells
+            .as_ref()
+            .is_some_and(DeferredCellWorker::is_window_pending)
     }
 
     /// Advances the fixed step for one host frame.
@@ -367,6 +382,7 @@ impl Session {
     /// Look and the game clock advance every frame; movement and jumping run
     /// only on the clock's fixed steps. Fly mode skips the clock entirely.
     pub fn step(&mut self, input: Input, delta: Seconds) {
+        self.poll_deferred();
         self.apply_look(input.look);
 
         let elapsed = delta.value();
@@ -443,68 +459,5 @@ impl Session {
         self.update_cell();
         self.update_weather();
         self.update_scripts(delta);
-    }
-}
-
-/// Builds the player's character tuning from loaded settings and skeleton bounds.
-pub(crate) fn character_config(
-    world: &World,
-    half_extents: Extents,
-    actor_scale: f32,
-) -> CharacterConfig {
-    let move_speed = move_speed_for(world, DEFAULT_SPEED_MULTIPLIER);
-    let jump_height = game_setting_float(world, "fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
-    let swimming_multiplier =
-        game_setting_float(world, "fJumpSwimmingMult", DEFAULT_JUMP_SWIMMING_MULTIPLIER);
-
-    CharacterConfig::from_half_extents(
-        half_extents,
-        actor_scale,
-        GameUnitsPerSecond::new(move_speed),
-        GameUnits::new(jump_height),
-        swimming_multiplier,
-    )
-}
-
-/// Returns a finite float game setting or its documented fallback.
-fn game_setting_float(world: &World, name: &str, fallback: f32) -> f32 {
-    world
-        .game_setting_float(name)
-        .filter(|value| value.is_finite())
-        .unwrap_or(fallback)
-}
-
-/// Computes ground speed from the loaded GMST values and a SpeedMult value.
-pub(super) fn move_speed_for(world: &World, speed_multiplier: f32) -> f32 {
-    let base_speed = game_setting_float(world, "fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
-    let run_multiplier = game_setting_float(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
-
-    base_speed * speed_multiplier * 0.01 * run_multiplier
-}
-
-impl Session {
-    /// Updates the controller's swimming state from the active cell's water depth.
-    fn update_swimming(&mut self) {
-        let Some(water) = self.water_height() else {
-            self.character.set_swimming(false);
-
-            return;
-        };
-
-        let Some(position) = self.physics.character_position(&self.character) else {
-            self.character.set_swimming(false);
-
-            return;
-        };
-
-        let config = *self.character.config();
-
-        let feet = position.z - config.center_height();
-
-        let actor_height = config.actor_height().max(f32::EPSILON);
-
-        let depth = (water - feet) / actor_height;
-        self.character
-            .set_swimming(depth >= SWIMMING_DEPTH_THRESHOLD);
     }
 }

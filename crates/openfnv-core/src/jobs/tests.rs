@@ -7,9 +7,9 @@ use super::*;
 /// Polls one job response with a short deadline so tests never hang.
 fn wait_response<K, T, E>(service: &mut JobService<K, u32, T, E>) -> JobResponse<K, T, E>
 where
-    K: Clone + PartialEq + Send + 'static,
+    K: Clone + PartialEq + Send + Sync + 'static,
     T: Send + 'static,
-    E: fmt::Display + Send + 'static,
+    E: fmt::Display + Send + Sync + 'static,
 {
     let deadline = std::time::Instant::now() + Duration::from_secs(2);
 
@@ -52,12 +52,12 @@ fn newer_request_cancels_running_and_overwrites_pending_work() {
         .build()
         .expect("service");
 
-    assert!(service.submit(1, 1));
+    assert_eq!(service.submit(1, 1), 1);
     started_rx.recv().expect("first job started");
     assert_eq!(service.status().phase, JobPhase::Running);
 
-    assert!(service.submit(2, 2));
-    assert!(service.submit(3, 3));
+    assert_eq!(service.submit(2, 2), 2);
+    assert_eq!(service.submit(3, 3), 3);
 
     let response = wait_response(&mut service);
     assert_eq!(response.key, 3);
@@ -87,7 +87,7 @@ fn failed_jobs_retry_until_the_limit_and_report_status() {
         .build()
         .expect("service");
 
-    assert!(service.submit(1, 9));
+    assert_eq!(service.submit(1, 9), 1);
 
     let response = wait_response(&mut service);
 
@@ -111,14 +111,14 @@ fn exhausted_retries_return_the_typed_error_and_failed_status() {
         .build()
         .expect("service");
 
-    assert!(service.submit(4, 1));
+    assert_eq!(service.submit(4, 1), 1);
 
     let response = wait_response(&mut service);
 
     assert_eq!(response.result, Err("broken"));
     assert_eq!(service.status().phase, JobPhase::Failed);
     assert_eq!(service.status().last_error.as_deref(), Some("broken"));
-    assert!(service.submit(4, 1), "failed key may be submitted again");
+    assert_eq!(service.submit(4, 1), 2, "failed key may be submitted again");
 }
 
 #[test]
@@ -168,4 +168,33 @@ fn keyed_service_builder_accepts_defaults_and_a_policy_override() {
         .build();
 
     assert!(custom.is_ok());
+}
+
+#[test]
+fn dropping_a_service_cancels_and_joins_its_worker() {
+    let stopped = Arc::new(AtomicU32::new(0));
+    let worker_stopped = Arc::clone(&stopped);
+    let (started_tx, started_rx) = mpsc::sync_channel(1);
+
+    let mut service = JobService::<u32, u32, u32, &'static str>::builder()
+        .thread_name("test-drop-join")
+        .worker(move |_request, cancel| {
+            let _ = started_tx.send(());
+
+            while !cancel.is_cancelled() {
+                std::thread::yield_now();
+            }
+
+            worker_stopped.store(1, Ordering::SeqCst);
+
+            JobOutcome::Cancelled
+        })
+        .build()
+        .expect("service");
+
+    let _generation = service.submit(1, 1);
+    started_rx.recv().expect("worker started");
+    drop(service);
+
+    assert_eq!(stopped.load(Ordering::SeqCst), 1);
 }

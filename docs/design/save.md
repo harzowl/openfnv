@@ -26,9 +26,9 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 
 ## Files and directories
 
-`write_document` serializes the document, creates the parent directory, flushes and fsyncs a sibling temporary file, copies any existing target to the sibling `<name>.ofsave.bak` backup through another synced temp rename, renames the new file into place, and fsyncs the parent directory. Reads, writes and metadata scans share a process-wide save I/O lock so concurrent callers never observe a partial rotation or rename.
+`write_document` serializes the document, creates the parent directory, flushes and fsyncs a sibling temporary file, streams any existing target into the sibling `<name>.ofsave.bak` backup through another synced temp rename, renames the new file into place, and fsyncs the parent directory. Reads, writes and metadata scans share a process-wide save I/O lock so concurrent callers never observe a partial rotation or rename.
 
-`read_save` parses the full file into header, plugin list and domain state. `read_metadata` reads only the header fields for save lists. `list_saves` scans a directory for `.ofsave` files, keeps corrupt files visible with a `None` header and sorts newest first; `sort_saves` is the shared ordering used by the scanner and host cache. `file_name` builds a scrubbed `Save <n> - <player>, <location>, <hh.mm.ss>.ofsave` name. `saves_directory` returns the `saves` child of the data directory.
+`read_save` parses the full file into header, plugin list and domain state. `read_metadata` reads only a bounded 8 KiB prefix and stops after the header map entry for save lists; header text fields are capped at 1 KiB each. `list_saves` scans a directory for `.ofsave` files, keeps corrupt files visible with a `None` header and sorts newest first; `sort_saves` is the shared ordering used by the scanner and host cache. `file_name` builds a scrubbed `Save <n> - <player>, <location>, <hh.mm.ss>.ofsave` name. `saves_directory` returns the `saves` child of the data directory.
 
 ## Legacy wire versions
 

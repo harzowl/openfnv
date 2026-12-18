@@ -135,6 +135,15 @@ impl Nif {
                     bytes[entry + 8],
                 ]);
 
+                if triangles == 0 {
+                    out.push(Segment {
+                        flags,
+                        first_triangle: next / 3,
+                        triangles: 0,
+                    });
+                    continue;
+                }
+
                 if start != next {
                     valid = false;
                     break;

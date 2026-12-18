@@ -23,6 +23,15 @@ FRAME_NAMES = ("frame",)
 
 
 @dataclass(frozen=True)
+class MetricEvent:
+    """One instant event carrying recorded metric fields."""
+
+    name: str
+    timestamp_us: float
+    fields: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
 class Span:
     """One completed begin/end pair or complete event."""
 
@@ -30,6 +39,7 @@ class Span:
     start_us: float
     duration_us: float
     thread: int
+    fields: tuple[tuple[str, str], ...] = ()
 
     @property
     def start_seconds(self) -> float:
@@ -88,10 +98,51 @@ def load_events(path: str) -> list[dict]:
     return events
 
 
+def parse_fields(event: dict) -> tuple[tuple[str, str], ...]:
+    """Parses the `k=v;k=v` text written under `args.fields`."""
+
+    args = event.get("args")
+    if not isinstance(args, dict):
+        return ()
+
+    text = args.get("fields")
+    if not isinstance(text, str) or not text:
+        return ()
+
+    fields: list[tuple[str, str]] = []
+
+    for entry in text.split(";"):
+        key, separator, value = entry.partition("=")
+        if separator and key:
+            fields.append((key, value))
+
+    return tuple(fields)
+
+
+def merge_fields(
+    first: tuple[tuple[str, str], ...],
+    second: tuple[tuple[str, str], ...],
+) -> tuple[tuple[str, str], ...]:
+    """Overrides earlier span fields with later recorded values."""
+
+    merged = dict(first)
+    merged.update(second)
+
+    return tuple(merged.items())
+
+
+def format_fields(fields: tuple[tuple[str, str], ...]) -> str:
+    """Formats recorded fields for one report line."""
+
+    return " ".join(f"{key}={value}" for key, value in fields)
+
+
 def completed_spans(events: list[dict]) -> list[Span]:
     """Pairs B/E events on each thread and reads X complete events."""
 
-    stacks: dict[int, list[tuple[str, float]]] = collections.defaultdict(list)
+    stacks: dict[int, list[tuple[str, float, tuple[tuple[str, str], ...]]]] = (
+        collections.defaultdict(list)
+    )
     spans: list[Span] = []
 
     for event in events:
@@ -99,17 +150,19 @@ def completed_spans(events: list[dict]) -> list[Span]:
         thread = int(event.get("tid", 0))
         timestamp = float(event.get("ts", 0.0))
         name = str(event.get("name", ""))
+        fields = parse_fields(event)
 
         if phase == "B":
-            stacks[thread].append((name, timestamp))
+            stacks[thread].append((name, timestamp, fields))
         elif phase == "E" and stacks[thread]:
-            start_name, start = stacks[thread].pop()
+            start_name, start, start_fields = stacks[thread].pop()
             spans.append(
                 Span(
                     name=start_name,
                     start_us=start,
                     duration_us=timestamp - start,
                     thread=thread,
+                    fields=merge_fields(start_fields, fields),
                 )
             )
         elif phase == "X":
@@ -120,10 +173,46 @@ def completed_spans(events: list[dict]) -> list[Span]:
                     start_us=timestamp,
                     duration_us=duration,
                     thread=thread,
+                    fields=fields,
                 )
             )
 
     return spans
+
+
+def metric_events(events: list[dict]) -> list[MetricEvent]:
+    """Collects instant events that carry metric fields."""
+
+    metrics: list[MetricEvent] = []
+
+    for event in events:
+        if event.get("ph") != "i":
+            continue
+
+        fields = parse_fields(event)
+        if not fields:
+            continue
+
+        metrics.append(
+            MetricEvent(
+                name=str(event.get("name", "")),
+                timestamp_us=float(event.get("ts", 0.0)),
+                fields=fields,
+            )
+        )
+
+    return metrics
+
+
+def latest_metrics(metrics: list[MetricEvent], limit: int) -> list[MetricEvent]:
+    """Returns the latest recorded metric event for each distinct span name."""
+
+    latest: dict[str, MetricEvent] = {}
+    for metric in metrics:
+        latest[metric.name] = metric
+
+    values = sorted(latest.values(), key=lambda metric: metric.timestamp_us)
+    return values[-limit:]
 
 
 def span_key(name: str) -> str:
@@ -176,11 +265,14 @@ def percentile(values: list[float], fraction: float) -> float:
 def print_individual(spans: list[Span], limit: int) -> None:
     print("Longest spans:")
     for span in top_spans(spans, limit):
-        print(
+        line = (
             f"{span.duration_ms:9.2f} ms  "
             f"{span.start_seconds:8.2f}s  "
             f"tid={span.thread:<4}  {span.name}"
         )
+        if span.fields:
+            line += f"  [{format_fields(span.fields)}]"
+        print(line)
 
 
 def print_aggregate(spans: list[Span], limit: int) -> None:
@@ -188,6 +280,18 @@ def print_aggregate(spans: list[Span], limit: int) -> None:
     print(f"{'count':>7}  {'total ms':>10}  {'max ms':>9}  name")
     for key, count, total_ms, max_ms in aggregate(spans)[:limit]:
         print(f"{count:7d}  {total_ms:10.1f}  {max_ms:9.1f}  {key}")
+
+
+def print_metrics(metrics: list[MetricEvent], limit: int) -> None:
+    if not metrics:
+        return
+
+    print("Latest metric events:")
+    for metric in latest_metrics(metrics, limit):
+        print(
+            f"{metric.timestamp_us / 1_000_000.0:8.2f}s  "
+            f"{metric.name}  [{format_fields(metric.fields)}]"
+        )
 
 
 def print_frames(spans: list[Span], threshold_ms: float, limit: int) -> None:
@@ -205,10 +309,13 @@ def print_frames(spans: list[Span], threshold_ms: float, limit: int) -> None:
     print(f"Stalls: {len(stalls)} at or above {threshold_ms:g} ms")
 
     for span in top_spans(stalls, limit):
-        print(
+        line = (
             f"{span.duration_ms:9.2f} ms  "
             f"{span.start_seconds:8.2f}s-{span.end_seconds:8.2f}s"
         )
+        if span.fields:
+            line += f"  [{format_fields(span.fields)}]"
+        print(line)
 
 
 def main() -> None:
@@ -220,14 +327,22 @@ def main() -> None:
 
     print(f"Events: {len(events)}  Spans: {len(spans)}  After: {args.after:g}s")
 
+    metrics = metric_events(events)
+
     if args.frames:
         print_frames(spans, args.frame_threshold_ms, args.limit)
+        print()
+        print_metrics(metrics, args.limit)
         return
 
     if args.span:
         selected = [span for span in spans if span.name.startswith(args.span)]
         print(f"Matching spans: {len(selected)}")
         print_individual(selected, args.limit)
+        print_metrics(
+            [metric for metric in metrics if metric.name.startswith(args.span)],
+            args.limit,
+        )
         return
 
     print_frames(spans, args.frame_threshold_ms, args.limit)
@@ -235,6 +350,8 @@ def main() -> None:
     print_individual(spans, args.limit)
     print()
     print_aggregate(spans, args.limit)
+    print()
+    print_metrics(metrics, args.limit)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ use openfnv_formats_nif::Scene;
 use crate::SessionHost;
 use crate::Vertex;
 use crate::color::{scale_color, srgb_rgba};
-use crate::render::{GameAssets, active_look};
+use crate::render::{GameAssets, SkyLookFrame};
 use crate::scene::assets::{image_from_dds, mesh_from_vertices};
 use crate::scene::world::load_scene;
 use crate::sky::billboard::SkyBillboardMaterial;
@@ -93,6 +93,22 @@ pub(crate) struct SkyAssets<'w> {
 
     /// Cloud layer materials.
     pub(crate) cloud_materials: ResMut<'w, Assets<SkyCloudMaterial>>,
+}
+
+/// Per-frame resources read by the sky dome update.
+#[derive(SystemParam)]
+pub(crate) struct SkyDomeInputs<'w> {
+    /// Walking session host.
+    host: Option<Res<'w, SessionHost>>,
+
+    /// Frame timing.
+    time: Res<'w, Time>,
+
+    /// Live renderer settings.
+    settings: Res<'w, crate::settings::RenderSettings>,
+
+    /// Per-frame resolved sky look from the host world state.
+    sky_frame: Res<'w, SkyLookFrame>,
 }
 
 /// One atmosphere mesh and the vertex masks it was built from.
@@ -221,25 +237,24 @@ fn spawn_atmosphere(
 
 /// Scrolls cloud UVs and rebuilds the dome and cloud materials on palette change.
 pub(crate) fn update_sky_dome(
-    host: Option<Res<SessionHost>>,
-    time: Res<Time>,
-    settings: Res<crate::settings::RenderSettings>,
+    inputs: SkyDomeInputs,
     mut assets: SkyAssets,
     mut dome: ResMut<SkyDomeState>,
     mut root: Query<&mut Visibility, (With<SkyDome>, Without<CloudLayerMarker>)>,
     mut cloud_visibility: Query<&mut Visibility, With<CloudLayerMarker>>,
 ) {
-    let Some(host) = host else {
+    if inputs.host.is_none() {
         return;
-    };
+    }
+
     let _span = tracing::trace_span!("update_sky_dome").entered();
-    let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
-    let hdr = settings.settings().graphics.auto_exposure;
-    let delta = time.delta_secs();
+    let look = inputs.sky_frame.look_or_neutral();
+    let hdr = inputs.settings.settings().graphics.auto_exposure;
+    let delta = inputs.time.delta_secs();
 
-    scroll_clouds(&mut dome.clouds, &look, delta, &mut assets.cloud_materials);
+    scroll_clouds(&mut dome.clouds, look, delta, &mut assets.cloud_materials);
 
-    if dome.last.as_ref() == Some(&look) && dome.last_hdr == hdr {
+    if dome.last.as_ref() == Some(look) && dome.last_hdr == hdr {
         return;
     }
 
@@ -251,10 +266,10 @@ pub(crate) fn update_sky_dome(
         };
     }
 
-    apply_palette(&mut assets.meshes, &dome, &look);
-    apply_sky_materials(&mut assets, &mut dome, &mut cloud_visibility, &look, hdr);
+    apply_palette(&mut assets.meshes, &dome, look);
+    apply_sky_materials(&mut assets, &mut dome, &mut cloud_visibility, look, hdr);
 
-    dome.last = Some(look);
+    dome.last = Some(look.clone());
     dome.last_hdr = hdr;
 }
 
@@ -372,7 +387,7 @@ pub(crate) fn sky_texture(
     let bytes = source
         .read_texture(path)
         .or_else(|| source.read_archive_path(path))?;
-    let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
+    let dds = Dds::from_shared_bytes(bytes).ok()?;
     let image = image_from_dds(&dds)?;
     let handle = images.add(image);
 

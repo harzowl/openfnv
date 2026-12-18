@@ -194,7 +194,10 @@ fn background_save_scan_populates_and_paginates_the_load_list() {
     assert_eq!(menu_page(&app), Page::Load);
 
     let actions = app.world().resource::<StartMenu>().actions(0);
-    assert_eq!(load_action_count(&actions), crate::menu::SAVE_ROWS_PER_PAGE);
+    assert_eq!(
+        load_action_count(&actions),
+        openfnv_ui::menu::StartMenu::rows_per_page()
+    );
     assert!(actions.contains(&crate::menu::Action::NextPage));
     assert!(actions.contains(&crate::menu::Action::Back));
     assert_load_rows_bounded(&mut app);
@@ -205,7 +208,7 @@ fn background_save_scan_populates_and_paginates_the_load_list() {
 
     let next_actions = app.world().resource::<StartMenu>().actions(0);
     assert!(next_actions.contains(&crate::menu::Action::PreviousPage));
-    assert!(load_action_count(&next_actions) <= crate::menu::SAVE_ROWS_PER_PAGE);
+    assert!(load_action_count(&next_actions) <= openfnv_ui::menu::StartMenu::rows_per_page());
 }
 
 /// Writes numbered fixture saves through the running session.
@@ -258,5 +261,8 @@ fn assert_load_rows_bounded(app: &mut App) {
         .get::<Children>(root)
         .map_or(0, |children| children.len());
 
-    assert!(rows <= crate::menu::SAVE_ROWS_PER_PAGE + 2, "{rows} rows");
+    assert!(
+        rows <= openfnv_ui::menu::StartMenu::rows_per_page() + 2,
+        "{rows} rows"
+    );
 }

@@ -36,6 +36,9 @@ pub struct WindowKey {
 
     /// Radius in cells around the centre.
     pub radius: i32,
+
+    /// World payload revision that must be reflected in the prepared window.
+    pub revision: u64,
 }
 
 /// Completed window response with key metadata and typed result.
@@ -66,7 +69,7 @@ pub struct KeyedService<T, E> {
 impl<T, E> KeyedService<T, E>
 where
     T: Send + 'static,
-    E: fmt::Display + Send + 'static,
+    E: fmt::Display + Send + Sync + 'static,
 {
     /// Starts a named window worker using the shared job policy defaults.
     #[builder]
@@ -102,8 +105,17 @@ where
 
     /// Submits a new cell window unless the same key is already accepted.
     pub fn request(&mut self, cell: FormId, radius: i32) {
-        let key = WindowKey { cell, radius };
-        self.jobs.submit_if_changed(key, key);
+        self.request_revision(cell, radius, 0);
+    }
+
+    /// Submits a cell window tied to a world payload revision.
+    pub fn request_revision(&mut self, cell: FormId, radius: i32, revision: u64) {
+        let key = WindowKey {
+            cell,
+            radius,
+            revision,
+        };
+        let _generation = self.jobs.submit_if_changed(key, key);
     }
 
     /// Polls one current-generation response without blocking.

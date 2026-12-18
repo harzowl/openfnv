@@ -9,7 +9,7 @@ use super::text::{
 
 /// Editable command line with a character-indexed caret and selection anchor.
 #[derive(Debug, Default)]
-pub(crate) struct InputLine {
+pub struct InputLine {
     /// Current command text.
     text: String,
 
@@ -31,32 +31,32 @@ pub(crate) struct InputLine {
 
 impl InputLine {
     /// Returns the stored command text.
-    pub(crate) fn text(&self) -> &str {
+    pub fn text(&self) -> &str {
         &self.text
     }
 
     /// Returns the character position of the caret.
-    pub(crate) const fn cursor(&self) -> usize {
+    pub const fn cursor(&self) -> usize {
         self.cursor
     }
 
     /// Returns the first visible character column.
-    pub(crate) const fn view_start(&self) -> usize {
+    pub const fn view_start(&self) -> usize {
         self.view_start
     }
 
     /// Returns the character count of the stored command text.
-    pub(crate) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         char_len(&self.text)
     }
 
     /// Returns the revision bumped by every visual or content change.
-    pub(crate) const fn revision(&self) -> u64 {
+    pub const fn revision(&self) -> u64 {
         self.revision
     }
 
     /// Returns the selected character range after sorting its endpoints.
-    pub(crate) fn selection(&self) -> Option<Range<usize>> {
+    pub fn selection(&self) -> Option<Range<usize>> {
         let anchor = self.anchor?;
 
         if anchor == self.cursor {
@@ -71,12 +71,12 @@ impl InputLine {
     }
 
     /// Copies the selected characters, or returns `None` without a non-empty selection.
-    pub(crate) fn selected_text(&self) -> Option<String> {
+    pub fn selected_text(&self) -> Option<String> {
         self.selection().map(|range| char_slice(&self.text, range))
     }
 
     /// Clears any selection while leaving the caret where it is.
-    pub(crate) fn clear_selection(&mut self) -> bool {
+    pub fn clear_selection(&mut self) -> bool {
         if self.anchor.take().is_none() {
             return false;
         }
@@ -87,7 +87,7 @@ impl InputLine {
     }
 
     /// Replaces the whole line and moves the caret after the replacement.
-    pub(crate) fn set_text(&mut self, text: impl Into<String>) {
+    pub fn set_text(&mut self, text: impl Into<String>) {
         let text = text.into();
 
         if self.text == text && self.cursor == char_len(&text) && self.anchor.is_none() {
@@ -102,7 +102,7 @@ impl InputLine {
     }
 
     /// Empties the line and resets the caret and selection; returns whether anything changed.
-    pub(crate) fn clear(&mut self) -> bool {
+    pub fn clear(&mut self) -> bool {
         if self.text.is_empty() && self.cursor == 0 && self.anchor.is_none() {
             return false;
         }
@@ -117,7 +117,7 @@ impl InputLine {
     }
 
     /// Inserts printable text at the caret, replacing a selection and respecting the character cap.
-    pub(crate) fn insert(&mut self, raw: &str) -> bool {
+    pub fn insert(&mut self, raw: &str) -> bool {
         if raw.is_empty() {
             return false;
         }
@@ -148,7 +148,7 @@ impl InputLine {
     }
 
     /// Deletes the selection or the character before the caret.
-    pub(crate) fn backspace(&mut self) -> bool {
+    pub fn backspace(&mut self) -> bool {
         if let Some(range) = self.selection() {
             return self.delete_range(range);
         }
@@ -161,7 +161,7 @@ impl InputLine {
     }
 
     /// Deletes the selection or the character after the caret.
-    pub(crate) fn delete(&mut self) -> bool {
+    pub fn delete(&mut self) -> bool {
         if let Some(range) = self.selection() {
             return self.delete_range(range);
         }
@@ -174,7 +174,7 @@ impl InputLine {
     }
 
     /// Deletes the selection or the word before the caret.
-    pub(crate) fn delete_word_back(&mut self) -> bool {
+    pub fn delete_word_back(&mut self) -> bool {
         if let Some(range) = self.selection() {
             return self.delete_range(range);
         }
@@ -189,7 +189,7 @@ impl InputLine {
     }
 
     /// Deletes the selection or the word after the caret.
-    pub(crate) fn delete_word_forward(&mut self) -> bool {
+    pub fn delete_word_forward(&mut self) -> bool {
         if let Some(range) = self.selection() {
             return self.delete_range(range);
         }
@@ -204,7 +204,7 @@ impl InputLine {
     }
 
     /// Deletes the selected characters after copying them is handled by the caller.
-    pub(crate) fn delete_selection(&mut self) -> bool {
+    pub fn delete_selection(&mut self) -> bool {
         let Some(range) = self.selection() else {
             return false;
         };
@@ -213,7 +213,7 @@ impl InputLine {
     }
 
     /// Moves left or right by one character or word, optionally extending the selection.
-    pub(crate) fn move_horizontal(&mut self, left: bool, extend: bool, word: bool) -> bool {
+    pub fn move_horizontal(&mut self, left: bool, extend: bool, word: bool) -> bool {
         let len = self.len();
         let old_cursor = self.cursor;
         let old_anchor = self.anchor;
@@ -240,7 +240,7 @@ impl InputLine {
     }
 
     /// Moves to the first or last character, optionally extending the selection.
-    pub(crate) fn move_boundary(&mut self, end: bool, extend: bool) -> bool {
+    pub fn move_boundary(&mut self, end: bool, extend: bool) -> bool {
         let old_cursor = self.cursor;
         let old_anchor = self.anchor;
         let target = if end { self.len() } else { 0 };
@@ -249,7 +249,7 @@ impl InputLine {
     }
 
     /// Selects the entire line when it contains at least one character.
-    pub(crate) fn select_all(&mut self) -> bool {
+    pub fn select_all(&mut self) -> bool {
         let len = self.len();
 
         if len == 0 || (self.anchor == Some(0) && self.cursor == len) {
@@ -265,7 +265,7 @@ impl InputLine {
     }
 
     /// Moves the caret to a character column, extending the selection when requested.
-    pub(crate) fn set_column(&mut self, column: usize, extend: bool) -> bool {
+    pub fn set_column(&mut self, column: usize, extend: bool) -> bool {
         let old_cursor = self.cursor;
         let old_anchor = self.anchor;
         let target = column.min(self.len());
@@ -274,7 +274,7 @@ impl InputLine {
     }
 
     /// Selects the word under a character column for double-click input selection.
-    pub(crate) fn select_word_at_column(&mut self, column: usize) -> bool {
+    pub fn select_word_at_column(&mut self, column: usize) -> bool {
         let Some(range) = word_bounds_at(&self.text, column) else {
             return false;
         };
@@ -292,12 +292,12 @@ impl InputLine {
     }
 
     /// Selects the whole input line for triple-click selection.
-    pub(crate) fn select_line(&mut self) -> bool {
+    pub fn select_line(&mut self) -> bool {
         self.select_all()
     }
 
     /// Replaces a character range and places the caret after the replacement.
-    pub(crate) fn replace_range(&mut self, range: Range<usize>, replacement: &str) -> bool {
+    pub fn replace_range(&mut self, range: Range<usize>, replacement: &str) -> bool {
         let current = char_slice(&self.text, range.clone());
 
         if current == replacement {
@@ -314,7 +314,7 @@ impl InputLine {
     }
 
     /// Updates the visible character width and scrolls horizontally to keep the caret visible.
-    pub(crate) fn set_view_columns(&mut self, columns: usize) {
+    pub fn set_view_columns(&mut self, columns: usize) {
         let columns = columns.max(1);
 
         if self.view_columns == columns {

@@ -155,11 +155,12 @@ fn weather_button_cycles_active_climate_and_region_weathers() {
         let host = app.world().resource::<SessionHost>();
         let session = host.session.as_ref().expect("session");
         let current = session.weather_frame().current?;
-        let world = session.world();
 
-        world
-            .weather_data(current)
-            .and_then(|weather| weather.editor_id.clone())
+        session.with_world(|world| {
+            world
+                .weather_data(current)
+                .and_then(|weather| weather.editor_id.clone())
+        })
     };
 
     assert_eq!(weather_name(&app).as_deref(), Some("RegionWeather"));

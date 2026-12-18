@@ -97,11 +97,12 @@ fn door_world() -> (World, FormId, FormId) {
 }
 
 fn form_of(session: &Session, reference: ReferenceHandle) -> FormId {
-    let world = session.world();
-    let reference = world.reference(reference).expect("reference");
-    let form = reference.form();
+    session.with_world(|world| {
+        let reference = world.reference(reference).expect("reference");
+        let form = reference.form();
 
-    world.form_data(form).expect("form").id()
+        world.form_data(form).expect("form").id()
+    })
 }
 
 type Hull = (Option<FormId>, Position, Extents);

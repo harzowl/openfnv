@@ -23,7 +23,9 @@ fn keeps_a_jump_rising_across_a_physics_replacement() {
 
     let before = session.pose().expect("pose").transform.position.z;
     let mut physics = openfnv_physics::PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
-    crate::add_window_terrain(&mut physics, &session.world(), session.cell(), 2);
+    session.with_world(|world| {
+        crate::add_window_terrain(&mut physics, world, session.cell(), 2);
+    });
 
     let cell = session.pose().expect("pose").cell;
 

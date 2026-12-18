@@ -179,11 +179,17 @@ impl Session {
         }
     }
 
-    /// Returns the runtime world as a read-only view.
-    pub fn world(&self) -> std::sync::RwLockReadGuard<'_, World> {
-        self.world
+    /// Runs a read-only closure with the runtime world under a short read lock.
+    ///
+    /// The guard never escapes the closure, so callers cannot hold the world
+    /// lock across parsing, asset preparation or other expensive work.
+    pub fn with_world<R>(&self, f: impl FnOnce(&World) -> R) -> R {
+        let world = self
+            .world
             .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        f(&world)
     }
 
     /// Returns a handle that a background scene or collision builder can own.

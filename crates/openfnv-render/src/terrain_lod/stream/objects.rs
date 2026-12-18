@@ -24,6 +24,9 @@ const INITIAL_OBJECT_BLOCK_SPAWN_PER_FRAME: usize = 8;
 /// Retired distant-object blocks released per frame.
 const OBJECT_BLOCK_RETIRE_PER_FRAME: usize = 2;
 
+/// Maximum hidden object blocks allowed to wait for retirement.
+const MAX_RETIRING_OBJECT_BLOCKS: usize = 64;
+
 /// One spawned segment entity of a distant-object block.
 struct SpawnedObjectSegment {
     /// Mesh entity.
@@ -99,6 +102,29 @@ impl LoadedWindow {
     /// Returns whether a segment cell is covered by loaded full-detail cells.
     fn contains(self, cell: (i32, i32)) -> bool {
         (cell.0 - self.cell_x).abs() <= self.radius && (cell.1 - self.cell_y).abs() <= self.radius
+    }
+}
+
+/// Despawns one hidden block and removes every asset it owns.
+fn release_object_block(
+    commands: &mut Commands,
+    block: RetiredObjectBlock,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<WorldMaterial>,
+    images: &mut Assets<Image>,
+) {
+    for segment in block.segments {
+        commands.entity(segment.entity).despawn();
+    }
+
+    for handle in block.meshes {
+        meshes.remove(handle.id());
+    }
+
+    materials.remove(block.material.id());
+
+    if let Some(handle) = block.image {
+        images.remove(handle.id());
     }
 }
 
@@ -256,8 +282,7 @@ impl ObjectLodStream {
     ) {
         let loaded = host.and_then(|host| {
             let session = host.session.as_ref()?;
-            let world = session.world();
-            let grid = world.cell(session.cell())?.grid()?;
+            let grid = session.with_world(|world| world.cell(session.cell())?.grid())?;
 
             Some(LoadedWindow {
                 cell_x: grid.x,
@@ -294,24 +319,18 @@ impl ObjectLodStream {
         materials: &mut Assets<WorldMaterial>,
         images: &mut Assets<Image>,
     ) {
+        while self.retiring.len() > MAX_RETIRING_OBJECT_BLOCKS {
+            if let Some(block) = self.retiring.pop_front() {
+                release_object_block(commands, block, meshes, materials, images);
+            }
+        }
+
         for _ in 0..OBJECT_BLOCK_RETIRE_PER_FRAME {
             let Some(block) = self.retiring.pop_front() else {
                 break;
             };
 
-            for segment in block.segments {
-                commands.entity(segment.entity).despawn();
-            }
-
-            for handle in block.meshes {
-                meshes.remove(handle.id());
-            }
-
-            materials.remove(block.material.id());
-
-            if let Some(handle) = block.image {
-                images.remove(handle.id());
-            }
+            release_object_block(commands, block, meshes, materials, images);
         }
     }
 

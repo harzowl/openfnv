@@ -15,17 +15,17 @@ const MIN_SCROLLBAR_THUMB_FRACTION: f32 = 0.06;
 
 /// Scrollbar geometry for the visible scrollback window.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct OutputScrollbar {
+pub struct OutputScrollbar {
     /// Viewport share occupied by the thumb, clamped to a usable minimum.
-    pub(crate) thumb_fraction: f32,
+    pub thumb_fraction: f32,
 
     /// Thumb travel share from the top, where zero is top and one is bottom.
-    pub(crate) position_fraction: f32,
+    pub position_fraction: f32,
 }
 
 /// Status marker shown in the left gutter of one scrollback line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum OutputMarker {
+pub enum OutputMarker {
     /// No marker; normal command output line.
     #[default]
     None,
@@ -39,12 +39,12 @@ pub(crate) enum OutputMarker {
 
 /// One stored scrollback line with its optional gutter marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct OutputLine {
+pub struct OutputLine {
     /// Text drawn in the main output column.
-    pub(crate) text: String,
+    pub text: String,
 
     /// Gutter marker associated with the line.
-    pub(crate) marker: OutputMarker,
+    pub marker: OutputMarker,
 }
 
 /// One cell coordinate in the output scrollback buffer.
@@ -80,7 +80,7 @@ impl OutputSelection {
 
 /// Bounded scrollback storage with selection and viewport state.
 #[derive(Debug)]
-pub(crate) struct OutputBuffer {
+pub struct OutputBuffer {
     /// Output lines and gutter markers in arrival order.
     lines: Vec<OutputLine>,
 
@@ -111,13 +111,12 @@ impl Default for OutputBuffer {
 
 impl OutputBuffer {
     /// Returns all scrollback line texts for tests.
-    #[cfg(test)]
-    pub(crate) fn lines(&self) -> Vec<String> {
+    pub fn lines(&self) -> Vec<String> {
         self.lines.iter().map(|line| line.text.clone()).collect()
     }
 
     /// Returns the gutter marker for one absolute line index.
-    pub(crate) fn marker(&self, line: usize) -> OutputMarker {
+    pub fn marker(&self, line: usize) -> OutputMarker {
         self.lines
             .get(line)
             .map_or(OutputMarker::None, |entry| entry.marker)
@@ -134,19 +133,19 @@ impl OutputBuffer {
     }
 
     /// Returns the revision bumped by every visual or content change.
-    pub(crate) const fn revision(&self) -> u64 {
+    pub const fn revision(&self) -> u64 {
         self.revision
     }
 
     /// Returns the line index of the first visible row.
-    pub(crate) fn visible_start(&self) -> usize {
+    pub fn visible_start(&self) -> usize {
         let max_start = self.lines.len().saturating_sub(self.visible_rows);
 
         max_start.saturating_sub(self.scroll_from_bottom)
     }
 
     /// Returns the visible scrollback slice.
-    pub(crate) fn visible_slice(&self) -> &[OutputLine] {
+    pub fn visible_slice(&self) -> &[OutputLine] {
         let start = self.visible_start();
         let end = (start + self.visible_rows).min(self.lines.len());
 
@@ -158,7 +157,7 @@ impl OutputBuffer {
     }
 
     /// Returns the visible lines joined with hard newlines for one UI text node.
-    pub(crate) fn visible_text(&self) -> String {
+    pub fn visible_text(&self) -> String {
         self.visible_slice()
             .iter()
             .map(|line| line.text.as_str())
@@ -167,12 +166,12 @@ impl OutputBuffer {
     }
 
     /// Appends an unmarked output line, splitting embedded newlines.
-    pub(crate) fn push_line(&mut self, line: impl Into<String>) {
+    pub fn push_line(&mut self, line: impl Into<String>) {
         self.push_with_marker(line.into(), OutputMarker::None);
     }
 
     /// Appends a submitted command line with a success or failure gutter marker.
-    pub(crate) fn push_command_line(&mut self, line: impl Into<String>, success: bool) {
+    pub fn push_command_line(&mut self, line: impl Into<String>, success: bool) {
         let marker = if success {
             OutputMarker::Success
         } else {
@@ -218,7 +217,7 @@ impl OutputBuffer {
     }
 
     /// Updates the visible row count from layout, clamping scrollback to the new height.
-    pub(crate) fn set_visible_rows(&mut self, rows: usize) {
+    pub fn set_visible_rows(&mut self, rows: usize) {
         let rows = rows.max(1);
 
         if self.visible_rows == rows {
@@ -231,7 +230,7 @@ impl OutputBuffer {
     }
 
     /// Scrolls up by a number of rows from the tail.
-    pub(crate) fn scroll_up(&mut self, rows: usize) {
+    pub fn scroll_up(&mut self, rows: usize) {
         let next = self
             .scroll_from_bottom
             .saturating_add(rows)
@@ -244,7 +243,7 @@ impl OutputBuffer {
     }
 
     /// Scrolls down toward the tail by a number of rows.
-    pub(crate) fn scroll_down(&mut self, rows: usize) {
+    pub fn scroll_down(&mut self, rows: usize) {
         let next = self.scroll_from_bottom.saturating_sub(rows);
 
         if next != self.scroll_from_bottom {
@@ -254,17 +253,17 @@ impl OutputBuffer {
     }
 
     /// Scrolls one visible page upward while keeping one context row.
-    pub(crate) fn scroll_page_up(&mut self) {
+    pub fn scroll_page_up(&mut self) {
         self.scroll_up(self.visible_rows.saturating_sub(1).max(1));
     }
 
     /// Scrolls one visible page downward while keeping one context row.
-    pub(crate) fn scroll_page_down(&mut self) {
+    pub fn scroll_page_down(&mut self) {
         self.scroll_down(self.visible_rows.saturating_sub(1).max(1));
     }
 
     /// Pins the viewport back to the newest line.
-    pub(crate) fn scroll_to_bottom(&mut self) {
+    pub fn scroll_to_bottom(&mut self) {
         if self.scroll_from_bottom == 0 {
             return;
         }
@@ -279,7 +278,7 @@ impl OutputBuffer {
     }
 
     /// Returns scrollbar geometry when the buffer exceeds the visible rows.
-    pub(crate) fn scrollbar(&self) -> Option<OutputScrollbar> {
+    pub fn scrollbar(&self) -> Option<OutputScrollbar> {
         let total = self.lines.len();
 
         if total <= self.visible_rows {
@@ -303,7 +302,7 @@ impl OutputBuffer {
     }
 
     /// Scrolls so the top of the viewport sits at a fraction from the buffer top.
-    pub(crate) fn scroll_to_fraction(&mut self, fraction: f32) {
+    pub fn scroll_to_fraction(&mut self, fraction: f32) {
         let max_scroll = self.max_scroll();
 
         if max_scroll == 0 || !fraction.is_finite() {
@@ -321,7 +320,7 @@ impl OutputBuffer {
     }
 
     /// Starts a new selection at a clamped cell coordinate.
-    pub(crate) fn begin_selection(&mut self, line: usize, column: usize) {
+    pub fn begin_selection(&mut self, line: usize, column: usize) {
         let point = self.clamp_point(line, column);
 
         self.selection = Some(OutputSelection {
@@ -332,7 +331,7 @@ impl OutputBuffer {
     }
 
     /// Moves the focus endpoint to an extended cell coordinate.
-    pub(crate) fn extend_selection(&mut self, line: usize, column: usize) {
+    pub fn extend_selection(&mut self, line: usize, column: usize) {
         let point = self.clamp_point(line, column);
 
         match &mut self.selection {
@@ -351,14 +350,14 @@ impl OutputBuffer {
     }
 
     /// Clears the active output selection.
-    pub(crate) fn clear_selection(&mut self) {
+    pub fn clear_selection(&mut self) {
         if self.selection.take().is_some() {
             self.bump();
         }
     }
 
     /// Selects the word or separator run around a cell for double-click selection.
-    pub(crate) fn select_word_at(&mut self, line: usize, column: usize) {
+    pub fn select_word_at(&mut self, line: usize, column: usize) {
         let Some(text) = self.line_text(line) else {
             return;
         };
@@ -382,7 +381,7 @@ impl OutputBuffer {
     }
 
     /// Selects all character cells on one line for triple-click selection.
-    pub(crate) fn select_line_at(&mut self, line: usize) {
+    pub fn select_line_at(&mut self, line: usize) {
         let len = self.line_len(line);
 
         if self.line_text(line).is_none() {
@@ -399,7 +398,7 @@ impl OutputBuffer {
     }
 
     /// Copies the selected output text, returning `None` for a collapsed selection.
-    pub(crate) fn selected_text(&self) -> Option<String> {
+    pub fn selected_text(&self) -> Option<String> {
         let selection = self.selection?;
 
         if selection.anchor == selection.focus {
@@ -422,7 +421,7 @@ impl OutputBuffer {
     }
 
     /// Returns the selected character range on one line for UI highlight rectangles.
-    pub(crate) fn selected_range_on_line(&self, line: usize) -> Option<Range<usize>> {
+    pub fn selected_range_on_line(&self, line: usize) -> Option<Range<usize>> {
         let selection = self.selection?;
 
         if selection.anchor == selection.focus {

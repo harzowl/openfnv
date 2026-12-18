@@ -116,28 +116,31 @@ fn session_error_has_a_clear_message() {
     );
 }
 
-#[test]
-fn normal_startup_loads_honest_hearts_rain_script_when_available() {
-    let Some(data_dir) = std::env::var_os("OPENFNV_GAME_DATA_DIR") else {
-        return;
-    };
+/// Returns settings for the installed retail data directory when available.
+fn installed_settings() -> Option<Settings> {
+    let data_dir = std::env::var_os("OPENFNV_GAME_DATA_DIR")?;
     let mut settings = Settings::default();
     settings.paths.game_data_dir = PathBuf::from(data_dir);
 
+    Some(settings)
+}
+
+#[test]
+fn normal_startup_loads_honest_hearts_rain_script_when_available() {
+    let Some(settings) = installed_settings() else {
+        return;
+    };
     let (mut session, _assets) =
         open(&settings, FormId::from_raw(0x000d_aebb), 2).expect("open installed plugins");
-    let world = session.world();
-    let rain = world
-        .forms()
-        .find_map(|(form, _)| {
-            let weather = world.weather_data(form)?;
-
-            (weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
-                .then(|| world.form_data(form).map(|data| data.id()))
-                .flatten()
+    let rain = session
+        .with_world(|world| {
+            world.weather_records().find_map(|(form, weather)| {
+                (weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
+                    .then(|| world.form_data(form).map(|data| data.id()))
+                    .flatten()
+            })
         })
         .expect("Honest Hearts rain weather");
-    drop(world);
 
     let paths =
         installed_plugin_paths(&settings.paths.game_data_dir).expect("installed plugin paths");
@@ -167,4 +170,20 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
             "{models:?}"
         );
     }
+}
+
+#[test]
+fn normal_startup_spawns_at_doc_mitchells_house_when_available() {
+    let Some(settings) = installed_settings() else {
+        return;
+    };
+    let (session, _assets) =
+        open(&settings, FormId::from_raw(0x000d_aebb), 2).expect("open installed plugins");
+    let pose = session.pose().expect("pose");
+
+    let feet_z = pose.transform.position.z - pose.center_height;
+    assert!((pose.transform.position.x + 73_162.93).abs() < 0.1);
+    assert!((pose.transform.position.y - 1312.4348).abs() < 0.1);
+    assert!((feet_z - 8688.841).abs() < 0.1, "{feet_z}");
+    assert!((pose.transform.rotation.yaw + 1.270_798_4).abs() < 1e-4);
 }

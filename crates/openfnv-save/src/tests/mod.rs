@@ -232,6 +232,31 @@ fn rejects_truncated_trailing_and_invalid_state_data() {
 }
 
 #[test]
+fn metadata_stops_after_the_header_prefix() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("prefix.ofsave");
+    let document = exterior_document();
+
+    let mut bytes = document.to_bytes().expect("bytes");
+    bytes.extend_from_slice(&vec![0xA5; 4096]);
+    std::fs::write(&path, &bytes).expect("write corrupt tail");
+
+    assert_eq!(read_metadata(&path).expect("metadata"), document.header);
+    assert!(read_save(&path).is_err());
+}
+
+#[test]
+fn rejects_oversized_header_text() {
+    let mut document = exterior_document();
+    document.header.player_name = "x".repeat(2048);
+
+    assert!(matches!(
+        document.to_bytes(),
+        Err(SaveError::Malformed { .. })
+    ));
+}
+
+#[test]
 fn rotates_the_previous_save_to_a_backup_sibling() {
     let directory = tempfile::tempdir().expect("temp dir");
     let path = directory.path().join("slot.ofsave");

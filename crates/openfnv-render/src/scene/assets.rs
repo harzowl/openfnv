@@ -181,6 +181,13 @@ pub fn image_from_bytes(bytes: &[u8]) -> Option<Image> {
     image_from_dds(&dds)
 }
 
+/// Decodes shared DDS bytes into a Bevy image without copying the payload.
+pub fn image_from_shared_bytes(bytes: std::sync::Arc<[u8]>) -> Option<Image> {
+    let dds = Dds::from_shared_bytes(bytes).ok()?;
+
+    image_from_dds(&dds)
+}
+
 /// Converts one DDS texture to a Bevy image.
 ///
 /// Keeps every mip level, expands 24-bit pixels to RGBA and samples with

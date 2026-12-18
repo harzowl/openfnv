@@ -1,11 +1,10 @@
 //! Retail-container save and load for the session.
 
-use openfnv_core::{FormId, Position};
+use openfnv_core::Position;
 use openfnv_data::Transform;
 use openfnv_save::{
     ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveState, parse_play_time,
 };
-use openfnv_world::World;
 
 use crate::error::{Result, SessionError};
 
@@ -169,14 +168,14 @@ impl Session {
 
         let mut globals = Vec::new();
 
-        if let Some(form) = global_form_id(&world, GAME_HOUR) {
+        if let Some(form) = world.global_form_by_editor_id(GAME_HOUR) {
             globals.push(ChangedGlobal {
                 form,
                 value: self.game_hour,
             });
         }
 
-        if let Some(form) = global_form_id(&world, GAME_DAYS) {
+        if let Some(form) = world.global_form_by_editor_id(GAME_DAYS) {
             globals.push(ChangedGlobal {
                 form,
                 value: self.days_passed as f32,
@@ -232,9 +231,9 @@ impl Session {
             let form = global.form;
             let value = global.value;
 
-            if global_form_id(&world, GAME_HOUR) == Some(form) && value.is_finite() {
+            if world.global_form_by_editor_id(GAME_HOUR) == Some(form) && value.is_finite() {
                 self.game_hour = value.rem_euclid(24.0);
-            } else if global_form_id(&world, GAME_DAYS) == Some(form)
+            } else if world.global_form_by_editor_id(GAME_DAYS) == Some(form)
                 && value.is_finite()
                 && value >= 0.0
             {
@@ -261,14 +260,4 @@ impl Session {
             .or_else(|| named.editor_id.clone())
             .unwrap_or_default()
     }
-}
-
-/// Finds a global form by editor ID.
-fn global_form_id(world: &World, editor_id: &str) -> Option<FormId> {
-    world.forms().find_map(|(handle, form)| {
-        world
-            .global_data(handle)
-            .is_some_and(|global| global.editor_id.as_deref() == Some(editor_id))
-            .then_some(form.id())
-    })
 }

@@ -71,24 +71,37 @@ fn scaled_row(values: RotationRow, scale: f32, translation: f32) -> TransformRow
     )
 }
 
-/// Multiplies the mesh's world matrix by `transform`, leaving geometry unchanged.
+/// One mesh placement borrowing its source geometry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlacedMesh<'a> {
+    /// Borrowed source mesh with material and geometry.
+    pub mesh: &'a Mesh,
+
+    /// Composed world matrix for this placement.
+    pub world: TransformMatrix,
+}
+
+/// Composes a mesh's world matrix with `transform` without cloning geometry.
 #[must_use]
-pub fn place_mesh(mesh: &Mesh, transform: &TransformMatrix) -> Mesh {
-    Mesh {
+pub fn place_mesh<'a>(mesh: &'a Mesh, transform: &TransformMatrix) -> PlacedMesh<'a> {
+    PlacedMesh {
+        mesh,
         world: transform.multiply(&mesh.world),
-        ..mesh.clone()
     }
 }
 
 /// Places every mesh of a NIF scene using the reference's own pose.
 #[must_use]
-pub fn place_scene(scene: &Scene, reference: &Reference) -> Vec<Mesh> {
+pub fn place_scene<'a>(scene: &'a Scene, reference: &Reference) -> Vec<PlacedMesh<'a>> {
     place_scene_with_transform(scene, &reference_transform(reference))
 }
 
 /// Places every mesh of a NIF scene with one already-composed world transform.
 #[must_use]
-pub fn place_scene_with_transform(scene: &Scene, transform: &TransformMatrix) -> Vec<Mesh> {
+pub fn place_scene_with_transform<'a>(
+    scene: &'a Scene,
+    transform: &TransformMatrix,
+) -> Vec<PlacedMesh<'a>> {
     scene
         .meshes
         .iter()

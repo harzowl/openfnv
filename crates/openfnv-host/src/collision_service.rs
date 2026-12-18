@@ -6,10 +6,13 @@ use std::sync::{Arc, PoisonError, RwLock};
 use bevy::prelude::Resource;
 use openfnv_assets::AssetSource;
 use openfnv_core::{
-    Acceleration, CancelToken, GameUnits, JobOutcome, JobPolicy, KeyedService, WindowError,
+    Acceleration, CancelToken, FormId, GameUnits, JobOutcome, JobPolicy, KeyedService, WindowError,
     WindowKey,
 };
-use openfnv_models::{ColliderShape, CollisionCache, ModelCache};
+use openfnv_models::{
+    ColliderShape, CollisionCache, CollisionWindowSnapshot, ModelCache,
+    snapshot_colliders_in_window,
+};
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::World;
 
@@ -39,9 +42,21 @@ impl CollisionService {
             .thread_name("openfnv-collision")
             .policy(policy)
             .worker(move |key: &WindowKey, cancel: &CancelToken| {
-                let world = world.read().unwrap_or_else(PoisonError::into_inner);
+                let snapshot = {
+                    let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
-                build_physics(&world, &assets, &models, &mut cache, *key, cancel)
+                    match snapshot_collision_window(&world, *key, cancel) {
+                        Ok(snapshot) => snapshot,
+                        Err(SnapshotError::Cancelled) => return JobOutcome::Cancelled,
+                        Err(SnapshotError::MissingCell { cell }) => {
+                            return JobOutcome::Failed {
+                                error: WindowError::MissingCell { cell },
+                            };
+                        }
+                    }
+                };
+
+                build_physics(&snapshot, &assets, &models, &mut cache, *key, cancel)
             })
             .build()?;
 
@@ -63,9 +78,53 @@ impl DerefMut for CollisionService {
     }
 }
 
-/// Builds terrain and static colliders for one cell window.
-fn build_physics(
+/// Captured terrain and static model placements for one collision window.
+struct CollisionSnapshot {
+    /// Terrain height grids copied under the world lock.
+    terrain: openfnv_game::TerrainWindowSnapshot,
+
+    /// Static collision placements copied under the world lock.
+    colliders: CollisionWindowSnapshot,
+}
+
+/// Why a collision window snapshot could not be captured.
+enum SnapshotError {
+    /// The worker observed cancellation while copying world state.
+    Cancelled,
+
+    /// The requested centre cell is not loaded.
+    MissingCell {
+        /// FormID of the missing centre cell.
+        cell: FormId,
+    },
+}
+
+/// Copies the world inputs needed by a collision window under a short read lock.
+fn snapshot_collision_window(
     world: &World,
+    key: WindowKey,
+    cancel: &CancelToken,
+) -> Result<CollisionSnapshot, SnapshotError> {
+    let Some(cell) = world.cell_by_id(key.cell) else {
+        return Err(SnapshotError::MissingCell { cell: key.cell });
+    };
+
+    if cancel.is_cancelled() {
+        return Err(SnapshotError::Cancelled);
+    }
+
+    let terrain = openfnv_game::snapshot_window_terrain(world, cell, key.radius);
+    let cancelled = || cancel.is_cancelled();
+    let Some(colliders) = snapshot_colliders_in_window(world, cell, key.radius, &cancelled) else {
+        return Err(SnapshotError::Cancelled);
+    };
+
+    Ok(CollisionSnapshot { terrain, colliders })
+}
+
+/// Builds terrain and static colliders for one cell window after snapshotting.
+fn build_physics(
+    snapshot: &CollisionSnapshot,
     assets: &AssetSource,
     models: &ModelCache,
     cache: &mut CollisionCache,
@@ -78,26 +137,12 @@ fn build_physics(
         radius = key.radius
     )
     .entered();
-    let Some(cell) = world.cell_by_id(key.cell) else {
-        return JobOutcome::Failed {
-            error: WindowError::MissingCell { cell: key.cell },
-        };
+    let Some((mut physics, terrain)) = terrain_physics(snapshot, cancel) else {
+        return JobOutcome::Cancelled;
     };
-
-    if cancel.is_cancelled() {
-        return JobOutcome::Cancelled;
-    }
-
-    let mut physics = PhysicsWorld::new(GRAVITY);
-    openfnv_game::add_window_terrain(&mut physics, world, cell, key.radius);
-
-    if cancel.is_cancelled() {
-        return JobOutcome::Cancelled;
-    }
-
     let cancelled = || cancel.is_cancelled();
     let Some(colliders) =
-        cache.colliders_in_window(world, cell, key.radius, assets, models, &cancelled)
+        cache.colliders_from_snapshot(&snapshot.colliders, assets, models, &cancelled)
     else {
         return JobOutcome::Cancelled;
     };
@@ -106,7 +151,7 @@ fn build_physics(
         return JobOutcome::Cancelled;
     }
 
-    apply_colliders(&mut physics, colliders);
+    let collider_stats = apply_colliders(&mut physics, colliders);
 
     if cancel.is_cancelled() {
         return JobOutcome::Cancelled;
@@ -114,42 +159,93 @@ fn build_physics(
 
     openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics().into());
 
+    if terrain.rejected > 0 || collider_stats.rejected > 0 {
+        tracing::warn!(
+            cell = key.cell.raw(),
+            radius = key.radius,
+            terrain_rejected = terrain.rejected,
+            collider_rejected = collider_stats.rejected,
+            "collision shapes rejected"
+        );
+    }
+
     tracing::info!(
         cell = key.cell.raw(),
         radius = key.radius,
         bodies = physics.body_count(),
+        terrain_rejected = terrain.rejected,
+        collider_rejected = collider_stats.rejected,
         "collision prepared"
     );
 
     JobOutcome::Completed { value: physics }
 }
 
+/// Creates the physics world and adds snapshot terrain unless cancelled.
+fn terrain_physics(
+    snapshot: &CollisionSnapshot,
+    cancel: &CancelToken,
+) -> Option<(PhysicsWorld, openfnv_game::TerrainAddStats)> {
+    if cancel.is_cancelled() {
+        return None;
+    }
+
+    let mut physics = PhysicsWorld::new(GRAVITY);
+    let terrain = openfnv_game::add_window_terrain_snapshot(&mut physics, &snapshot.terrain);
+
+    if cancel.is_cancelled() {
+        return None;
+    }
+
+    Some((physics, terrain))
+}
+
+/// Counts from adding extracted static collider shapes to one physics world.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ColliderAddStats {
+    /// Shapes accepted by Rapier.
+    added: usize,
+
+    /// Shapes Rapier rejected.
+    rejected: usize,
+}
+
 /// Adds extracted static collider shapes to one physics world.
-fn apply_colliders(physics: &mut PhysicsWorld, colliders: Vec<openfnv_models::StaticCollider>) {
+fn apply_colliders(
+    physics: &mut PhysicsWorld,
+    colliders: Vec<openfnv_models::StaticCollider>,
+) -> ColliderAddStats {
+    let mut stats = ColliderAddStats::default();
+
     for collider in colliders {
-        match collider.shape {
+        let added = match collider.shape {
             ColliderShape::Hull { vertices } => {
-                let _ = physics.add_owned_static_convex_hull(collider.owner, &vertices);
+                physics.add_owned_static_convex_hull(collider.owner, &vertices)
             }
             ColliderShape::Trimesh { vertices, indices } => {
-                let _ = physics.add_owned_static_trimesh(collider.owner, &vertices, &indices);
+                physics.add_owned_static_trimesh(collider.owner, &vertices, &indices)
             }
             ColliderShape::Sphere { center, radius } => {
-                let _ =
-                    physics.add_owned_static_sphere(collider.owner, center, GameUnits::new(radius));
+                physics.add_owned_static_sphere(collider.owner, center, GameUnits::new(radius))
             }
             ColliderShape::Capsule {
                 first,
                 second,
                 radius,
-            } => {
-                let _ = physics.add_owned_static_capsule(
-                    collider.owner,
-                    first,
-                    second,
-                    GameUnits::new(radius),
-                );
-            }
+            } => physics.add_owned_static_capsule(
+                collider.owner,
+                first,
+                second,
+                GameUnits::new(radius),
+            ),
+        };
+
+        if added.is_some() {
+            stats.added += 1;
+        } else {
+            stats.rejected += 1;
         }
     }
+
+    stats
 }

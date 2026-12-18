@@ -4137,6 +4137,13 @@ dependencies = [
 [[package]]
 name = "openfnv-ui"
 version = "0.1.0"
+dependencies = [
+ "openfnv-config",
+ "openfnv-core",
+ "openfnv-obscript",
+ "openfnv-save",
+ "tracing",
+]
 
 [[package]]
 name = "openfnv-world"

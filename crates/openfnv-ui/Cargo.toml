@@ -6,5 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[dependencies]
+openfnv-config = { version = "0.1.0", path = "../openfnv-config" }
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
+openfnv-save = { version = "0.1.0", path = "../openfnv-save" }
+tracing.workspace = true
+
 [lints]
 workspace = true

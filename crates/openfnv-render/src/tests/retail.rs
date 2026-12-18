@@ -51,7 +51,7 @@ fn reference_meshes(
         placed
             .iter()
             .map(|mesh| {
-                crate::Vertex::from_mesh(mesh)
+                crate::Vertex::from_mesh_with_world(mesh.mesh, &mesh.world)
                     .into_iter()
                     .map(|vertex| vertex.position)
                     .collect()
@@ -263,7 +263,7 @@ fn resolves_goodsprings_sun_billboards_and_textures() {
             .read_texture(path)
             .or_else(|| assets.read_archive_path(path))
             .expect("sun texture");
-        let dds = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).expect("sun dds");
+        let dds = openfnv_formats_dds::Dds::from_shared_bytes(bytes).expect("sun dds");
 
         assert!(dds.width() > 0 && dds.height() > 0);
     }
@@ -320,7 +320,7 @@ fn loads_the_vulture_no_lighting_model() {
             .and_then(|set| set.paths.first())
             .expect("base texture");
         let bytes = assets.read_archive_path(path).expect("vulture texture");
-        let dds = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).expect("vulture dds");
+        let dds = openfnv_formats_dds::Dds::from_shared_bytes(bytes).expect("vulture dds");
 
         assert!(dds.width() > 0 && dds.height() > 0);
     }

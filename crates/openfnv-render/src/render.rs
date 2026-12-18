@@ -22,10 +22,11 @@ use crate::precipitation::{
     PrecipitationState, WeatherRoot, spawn_weather_root, update_precipitation,
 };
 use crate::scene::assets::{from_bevy_direction, to_bevy};
+pub(crate) use crate::sky::SkyLookFrame;
 use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::exterior_fog::FogValues;
-use crate::sky::{Sky, SkyLook};
+use crate::sky::{Sky, SkyLook, resolve_sky_look};
 
 pub(crate) use crate::camera::PlayerCamera;
 
@@ -70,7 +71,8 @@ pub struct OpenFnvRenderPlugin;
 
 impl Plugin for OpenFnvRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SkyDomeState>()
+        app.init_resource::<SkyLookFrame>()
+            .init_resource::<SkyDomeState>()
             .init_resource::<PrecipitationState>()
             .init_resource::<crate::sky::stars::StarsState>()
             .init_resource::<crate::sky::moons_render::MoonsState>()
@@ -97,6 +99,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_systems(
                 PostUpdate,
                 (
+                    resolve_sky_look,
                     update_camera,
                     update_weather_root,
                     update_weather,
@@ -190,6 +193,7 @@ fn update_weather(
     host: Option<Res<SessionHost>>,
     time: Res<Time>,
     settings: Res<crate::settings::RenderSettings>,
+    sky_frame: Res<SkyLookFrame>,
     mut adaptation: Local<crate::image_space::bloom::AdaptationState>,
     mut outputs: WeatherOutputs,
 ) {
@@ -204,14 +208,10 @@ fn update_weather(
     }
 
     let _span = tracing::trace_span!("update_weather").entered();
-    let look = active_look(&host);
-    let sky = look.as_ref().map_or_else(Sky::neutral, |look| look.sky);
-    let sunlight = look
-        .as_ref()
-        .map_or_else(|| Sky::neutral().sunlight, SkyLook::sunlight);
-    let sun_direction = look
-        .as_ref()
-        .map_or(Direction::new(0.0, 0.0, 1.0), |look| look.sun_look.light);
+    let look = sky_frame.look();
+    let sky = look.map_or_else(Sky::neutral, |look| look.sky);
+    let sunlight = look.map_or_else(|| Sky::neutral().sunlight, SkyLook::sunlight);
+    let sun_direction = look.map_or(Direction::new(0.0, 0.0, 1.0), |look| look.sun_look.light);
 
     let exposure = Exposure::default().exposure();
 
@@ -220,7 +220,7 @@ fn update_weather(
     outputs.ambient.brightness = ambient_brightness(exposure);
 
     if let Ok(mut fog) = outputs.distance_fog.single_mut() {
-        apply_distance_fog(&mut fog, look.as_ref().and_then(|look| look.fog));
+        apply_distance_fog(&mut fog, look.and_then(|look| look.fog));
     }
 
     if let Ok((mut light, mut transform)) = outputs.sun.single_mut() {
@@ -231,7 +231,7 @@ fn update_weather(
 
     apply_image_space_uniform(
         &mut outputs.image_space,
-        look.as_ref(),
+        look,
         adapt_seconds,
         &settings.settings().graphics,
         &settings.settings().debug,
@@ -386,17 +386,4 @@ fn update_present_mode(
             window.present_mode = desired;
         }
     }
-}
-
-/// Resolves the active weather and cloud inputs for the current session.
-pub(crate) fn active_look(host: &SessionHost) -> Option<SkyLook> {
-    let session = host.session.as_ref()?;
-
-    SkyLook::for_cell_frame_at(
-        &session.world(),
-        session.cell(),
-        session.game_hour().hours(),
-        session.days_passed(),
-        session.weather_frame(),
-    )
 }

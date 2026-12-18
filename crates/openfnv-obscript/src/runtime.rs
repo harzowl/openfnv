@@ -68,21 +68,7 @@ impl ScriptRuntime {
         let mut skipped = 0usize;
         let mut init_counter = 0u32;
 
-        for (quest_form, quest) in world.quests() {
-            if !quest.is_start_game_enabled() {
-                continue;
-            }
-
-            let Some(script_id) = quest.script else {
-                continue;
-            };
-            let Some(script_form) = world.form(script_id) else {
-                continue;
-            };
-            let Some(script) = world.script_data(script_form) else {
-                continue;
-            };
-
+        for (quest_form, quest, script_id, script) in world.start_game_scripts() {
             // TODO(#26): run quest scripts once the remaining actor,
             // inventory, dialogue and quest-stage commands are implemented.
             let slot = init_counter;

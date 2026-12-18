@@ -127,7 +127,7 @@ fn loads_the_shared_retail_lod_noise_map_when_available() {
     let bytes = assets
         .read_archive_path(LOD_NOISE_TEXTURE)
         .expect("terrain lod noise texture");
-    let dds = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).expect("noise dds");
+    let dds = openfnv_formats_dds::Dds::from_shared_bytes(bytes).expect("noise dds");
 
     assert_eq!(dds.width(), 512);
     assert_eq!(dds.height(), 512);

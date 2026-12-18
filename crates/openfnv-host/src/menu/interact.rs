@@ -11,7 +11,7 @@ use bevy::ui::RelativeCursorPosition;
 
 use crate::console::ConsoleState;
 use crate::menu::layout::MenuButton;
-use crate::menu::{Action, MAX_SAVES, Page, StartMenu};
+use crate::menu::{Action, Page, StartMenu};
 use crate::save_catalog::SaveCatalog;
 use crate::{DataDirectory, InGameSettings, SessionHost};
 
@@ -186,7 +186,7 @@ fn start_new_save(
     data: Option<&DataDirectory>,
     catalog: Option<&mut SaveCatalog>,
 ) {
-    if menu.user_save_count() >= MAX_SAVES {
+    if menu.user_save_count() >= StartMenu::max_saves() {
         menu.status = "Save limit reached.".to_string();
 
         return;

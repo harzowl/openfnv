@@ -8,7 +8,10 @@ use openfnv_world::World;
 use crate::Loader;
 
 /// Writes a synthetic plugin, opens its library and loads deferred cells.
-fn deferred_fixture(name: &str, bytes: &[u8]) -> (tempfile::TempDir, World, crate::DeferredCells) {
+pub(super) fn deferred_fixture(
+    name: &str,
+    bytes: &[u8],
+) -> (tempfile::TempDir, World, crate::DeferredCells) {
     let (dir, path) = openfnv_test_support::write_temp(name, bytes);
     let library = PluginLibrary::open([path]).expect("library");
     let mut world = World::new();
@@ -17,7 +20,7 @@ fn deferred_fixture(name: &str, bytes: &[u8]) -> (tempfile::TempDir, World, crat
     (dir, world, cells)
 }
 
-fn tag(signature: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+pub(super) fn tag(signature: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(payload.len() + 6);
     bytes.extend_from_slice(signature);
     bytes.extend_from_slice(&(payload.len() as u16).to_le_bytes());
@@ -26,7 +29,7 @@ fn tag(signature: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     bytes
 }
 
-fn record(signature: &[u8; 4], form_id: u32, flags: u32, payload: Vec<u8>) -> Vec<u8> {
+pub(super) fn record(signature: &[u8; 4], form_id: u32, flags: u32, payload: Vec<u8>) -> Vec<u8> {
     let mut header = flags.to_le_bytes().to_vec();
     header.extend_from_slice(&form_id.to_le_bytes());
     header.extend_from_slice(&[0u8; 4]);
@@ -42,7 +45,7 @@ fn record(signature: &[u8; 4], form_id: u32, flags: u32, payload: Vec<u8>) -> Ve
     bytes
 }
 
-fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
+pub(super) fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     let size = children.len() + 24;
     let mut bytes = Vec::with_capacity(size);
     bytes.extend_from_slice(b"GRUP");
@@ -55,7 +58,7 @@ fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     bytes
 }
 
-fn header() -> Vec<u8> {
+pub(super) fn header() -> Vec<u8> {
     let mut hed = 1.0f32.to_le_bytes().to_vec();
     hed.extend_from_slice(&0u32.to_le_bytes());
     hed.extend_from_slice(&0x1000u32.to_le_bytes());
@@ -63,7 +66,7 @@ fn header() -> Vec<u8> {
     record(b"TES4", 0, 0, tag(b"HEDR", &hed))
 }
 
-fn xclc(x: i32, y: i32) -> Vec<u8> {
+pub(super) fn xclc(x: i32, y: i32) -> Vec<u8> {
     let mut data = x.to_le_bytes().to_vec();
     data.extend_from_slice(&y.to_le_bytes());
 
@@ -79,7 +82,7 @@ fn landscape_data() -> Vec<u8> {
     tag(b"VHGT", &heights)
 }
 
-fn reference_data(base: u32, x: f32) -> Vec<u8> {
+pub(super) fn reference_data(base: u32, x: f32) -> Vec<u8> {
     let mut transform = Vec::new();
 
     for value in [x, 2.0f32, 3.0, 0.0, 0.0, 0.0] {
@@ -206,7 +209,18 @@ fn deferred_window_loads_only_needed_cells_within_budget() {
 
     assert_eq!(cells.loaded_cell_count(), 9);
     assert_eq!(cells.pending_records(), total_records - 18);
+    assert_eq!(cells.stats().landscapes, 9);
+    assert_eq!(cells.stats().references, 9);
     assert!(elapsed < std::time::Duration::from_secs(1), "{elapsed:?}");
+
+    let stats_after_first = cells.stats();
+    cells
+        .ensure_window(&mut world, center, 1)
+        .expect("repeat window");
+
+    assert_eq!(cells.loaded_cell_count(), 9);
+    assert_eq!(cells.pending_records(), total_records - 18);
+    assert_eq!(cells.stats(), stats_after_first);
 }
 
 #[test]
@@ -317,4 +331,65 @@ fn deferred_cells_still_load_eager_components_and_headers() {
     let before = cells.pending_records();
     cells.ensure_window(&mut world, first, 0).expect("load");
     assert!(cells.pending_records() < before);
+}
+
+#[test]
+fn deferred_worker_materialises_a_window_off_the_main_thread() {
+    use std::sync::{Arc, RwLock};
+    use std::time::{Duration, Instant};
+
+    let half = 2i32;
+    let bytes = grid_plugin_bytes(half);
+    let (_dir, world, cells) = deferred_fixture("worker-grid.esp", &bytes);
+    let center = world
+        .cell_by_id(FormId::from_raw(0x900 + 2 * half as u32 + half as u32))
+        .expect("centre");
+    let world = Arc::new(RwLock::new(world));
+    let mut worker =
+        crate::DeferredCellWorker::start(Arc::clone(&world), cells).expect("worker start");
+
+    worker.request_window(center, 1);
+
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let stats = loop {
+        if let Some(result) = worker.poll() {
+            break result.expect("deferred window");
+        }
+
+        assert!(Instant::now() < deadline, "deferred worker timed out");
+        std::thread::sleep(Duration::from_millis(1));
+    };
+
+    assert_eq!(stats.landscapes, 9);
+    assert_eq!(stats.references, 9);
+    assert_eq!(worker.loaded_cell_count(), 9);
+    assert_eq!(worker.revision(), 1);
+    assert!(!worker.is_window_pending());
+    assert!(world.read().expect("world").landscape(center).is_some());
+
+    worker.request_window(center, 1);
+    assert!(!worker.is_window_pending());
+    assert_eq!(worker.revision(), 1);
+}
+
+#[test]
+fn deferred_decode_failure_leaves_world_and_stats_unchanged() {
+    let mut bytes = plugin_bytes(false);
+    let data_signature = b"DATA";
+    let data_offset = bytes
+        .windows(data_signature.len())
+        .rposition(|window| window == data_signature)
+        .expect("reference DATA subrecord");
+    bytes[data_offset + 4..data_offset + 6].copy_from_slice(&u16::MAX.to_le_bytes());
+
+    let (_dir, mut world, mut cells) = deferred_fixture("corrupt-ref.esp", &bytes);
+    let cell = world.cell_by_id(FormId::from_raw(0x900)).expect("cell");
+    let pending_before = cells.pending_records();
+    let stats_before = cells.stats();
+
+    assert!(cells.ensure_window(&mut world, cell, 0).is_err());
+    assert!(world.landscape(cell).is_none());
+    assert_eq!(cells.pending_records(), pending_before);
+    assert_eq!(cells.stats(), stats_before);
+    assert_eq!(cells.loaded_cell_count(), 0);
 }

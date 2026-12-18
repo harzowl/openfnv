@@ -2,7 +2,33 @@
 
 use super::Session;
 
+/// Water depth share of actor height that enters the swimming controller state.
+const SWIMMING_DEPTH_THRESHOLD: f32 = 0.7;
+
 impl Session {
+    /// Updates the controller's swimming state from the active cell's water depth.
+    pub(super) fn update_swimming(&mut self) {
+        let Some(water) = self.water_height() else {
+            self.character.set_swimming(false);
+
+            return;
+        };
+
+        let Some(position) = self.physics.character_position(&self.character) else {
+            self.character.set_swimming(false);
+
+            return;
+        };
+
+        let config = *self.character.config();
+        let feet = position.z - config.center_height();
+        let actor_height = config.actor_height().max(f32::EPSILON);
+        let depth = (water - feet) / actor_height;
+
+        self.character
+            .set_swimming(depth >= SWIMMING_DEPTH_THRESHOLD);
+    }
+
     /// Returns the active cell's water surface height when the cell has water.
     #[must_use]
     pub fn water_height(&self) -> Option<f32> {

@@ -30,9 +30,8 @@ use self::root::{PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker
 use self::scripted::{ScriptedFrame, ScriptedPrecipitation};
 use self::simulation::FrameHistory;
 use crate::SessionHost;
-use crate::render::{GameAssets, PlayerCamera, active_look, camera_axes, eye_position};
+use crate::render::{GameAssets, PlayerCamera, SkyLookFrame, camera_axes, eye_position};
 use crate::settings::RenderSettings;
-use crate::sky::SkyLook;
 
 /// Camera-positioned parent for weather precipitation roots.
 #[derive(Component)]
@@ -122,6 +121,9 @@ pub(crate) struct PrecipitationInputs<'w> {
 
     /// Game archives for precipitation models and textures.
     pub(crate) game_assets: Option<Res<'w, GameAssets>>,
+
+    /// Per-frame resolved sky look from the host world state.
+    pub(crate) sky_frame: Res<'w, SkyLookFrame>,
 }
 
 /// Spawns the camera-relative root that parents weather precipitation.
@@ -166,7 +168,8 @@ pub(crate) fn update_precipitation(
         return;
     };
 
-    let frame_inputs = frame_inputs(host, session, &inputs, &camera, &pose);
+    let look = inputs.sky_frame.look_or_neutral();
+    let frame_inputs = frame_inputs(session, &inputs, &camera, &pose, look);
     let source = inputs
         .game_assets
         .as_ref()
@@ -185,25 +188,33 @@ pub(crate) fn update_precipitation(
 
 /// Resolves one frame's precipitation model, camera basis and placement.
 fn frame_inputs(
-    host: &SessionHost,
     session: &Session,
     inputs: &PrecipitationInputs,
     camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
     pose: &Pose,
+    look: &crate::sky::SkyLook,
 ) -> FrameInputs {
-    let look = active_look(host).unwrap_or_else(SkyLook::neutral);
     let (camera_right, camera_up, camera_forward) = camera_basis(camera);
     let frame = session.weather_frame();
-    let world = session.world();
-    let current_weather = frame.current.and_then(|form| world.weather_data(form));
-    let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
-    let current_low = current_weather.map(current_low_threshold);
-    let previous_high = previous_high_for(previous_weather);
-    let has_previous_weather = previous_weather.is_some();
-    let current_paths = current_weather
-        .and_then(model_path)
-        .map(|path| vec![path.to_string()])
-        .unwrap_or_default();
+    let (current_low, previous_high, has_previous_weather, current_paths) =
+        session.with_world(|world| {
+            let current_weather = frame.current.and_then(|form| world.weather_data(form));
+            let previous_weather = frame.previous.and_then(|form| world.weather_data(form));
+            let current_low = current_weather.map(current_low_threshold);
+            let previous_high = previous_high_for(previous_weather);
+            let has_previous_weather = previous_weather.is_some();
+            let current_paths = current_weather
+                .and_then(model_path)
+                .map(|path| vec![path.to_string()])
+                .unwrap_or_default();
+
+            (
+                current_low,
+                previous_high,
+                has_previous_weather,
+                current_paths,
+            )
+        });
 
     FrameInputs {
         frame,

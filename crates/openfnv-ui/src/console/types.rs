@@ -1,11 +1,8 @@
 //! Console argument types shared by parsing, completion, help and handlers.
 
-/// Literal separator between the global name and value in `set` statements.
-pub(crate) const SET_SEPARATOR: &str = "to";
-
 /// One world axis accepted by position and angle commands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Axis {
+pub enum Axis {
     /// World X axis.
     X,
 
@@ -18,10 +15,10 @@ pub(crate) enum Axis {
 
 impl Axis {
     /// All axis variants in display order.
-    pub(crate) const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
+    pub const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
 
     /// Returns every accepted axis label in display order.
-    pub(crate) fn labels() -> Vec<String> {
+    pub fn labels() -> Vec<String> {
         Self::ALL
             .into_iter()
             .map(|axis| axis.label().to_string())
@@ -29,14 +26,14 @@ impl Axis {
     }
 
     /// Parses one axis token case-insensitively.
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|axis| axis.label().eq_ignore_ascii_case(text))
     }
 
     /// Returns the canonical lowercase axis label.
-    pub(crate) const fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::X => "x",
             Self::Y => "y",
@@ -45,7 +42,7 @@ impl Axis {
     }
 
     /// Returns the component index in X, Y, Z order.
-    pub(crate) const fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         match self {
             Self::X => 0,
             Self::Y => 1,
@@ -56,17 +53,23 @@ impl Axis {
 
 /// Supported session globals accepted by `set` statements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum GlobalName {
+pub enum GlobalName {
     /// Session clock hour in fractional hours.
     GameHour,
 }
 
 impl GlobalName {
+    /// Returns the literal separator between the global name and value.
+    #[must_use]
+    pub const fn separator() -> &'static str {
+        "to"
+    }
+
     /// All supported globals in completion order.
-    pub(crate) const ALL: [Self; 1] = [Self::GameHour];
+    pub const ALL: [Self; 1] = [Self::GameHour];
 
     /// Returns every accepted global name in completion order.
-    pub(crate) fn labels() -> Vec<String> {
+    pub fn labels() -> Vec<String> {
         Self::ALL
             .into_iter()
             .map(|global| global.label().to_string())
@@ -74,14 +77,14 @@ impl GlobalName {
     }
 
     /// Parses a global editor ID case-insensitively.
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|global| global.label().eq_ignore_ascii_case(text))
     }
 
     /// Returns the canonical editor ID used in console input.
-    pub(crate) const fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::GameHour => "gamehour",
         }
@@ -90,17 +93,17 @@ impl GlobalName {
 
 /// Supported actor values accepted by `getav` and `setav`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ActorValueName {
+pub enum ActorValueName {
     /// Ground speed multiplier actor value.
     SpeedMult,
 }
 
 impl ActorValueName {
     /// All supported actor values in completion order.
-    pub(crate) const ALL: [Self; 1] = [Self::SpeedMult];
+    pub const ALL: [Self; 1] = [Self::SpeedMult];
 
     /// Returns every accepted actor-value label in completion order.
-    pub(crate) fn labels() -> Vec<String> {
+    pub fn labels() -> Vec<String> {
         Self::ALL
             .into_iter()
             .map(|actor_value| actor_value.label().to_string())
@@ -108,14 +111,14 @@ impl ActorValueName {
     }
 
     /// Parses an actor-value label case-insensitively.
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|actor_value| actor_value.label().eq_ignore_ascii_case(text))
     }
 
     /// Returns the canonical lowercase actor-value label.
-    pub(crate) const fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::SpeedMult => "speedmult",
         }
@@ -123,16 +126,17 @@ impl ActorValueName {
 }
 
 /// Returns the usage form of a `set` assignment statement.
-pub(crate) fn set_syntax() -> String {
+pub fn set_syntax() -> String {
     format!(
-        "set {} {SET_SEPARATOR} <value>",
-        GlobalName::labels().join("|")
+        "set {} {} <value>",
+        GlobalName::labels().join("|"),
+        GlobalName::separator()
     )
 }
 
 /// One parsed argument value from a console command line.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum ArgumentValue {
+pub enum ArgumentValue {
     /// Free-form or identifier token preserving its original spelling.
     Text {
         /// Original argument text after quote and comma tokenization.
@@ -160,7 +164,7 @@ pub(crate) enum ArgumentValue {
 
 impl ArgumentValue {
     /// Returns the text token when this argument holds text.
-    pub(crate) fn text(&self) -> Option<&str> {
+    pub fn text(&self) -> Option<&str> {
         match self {
             Self::Text { text } => Some(text),
             Self::Number { .. } | Self::Axis { .. } | Self::ActorValue { .. } => None,
@@ -168,7 +172,7 @@ impl ArgumentValue {
     }
 
     /// Returns the numeric value when this argument holds a number.
-    pub(crate) fn number(&self) -> Option<f64> {
+    pub fn number(&self) -> Option<f64> {
         match self {
             Self::Number { value } => Some(*value),
             Self::Text { .. } | Self::Axis { .. } | Self::ActorValue { .. } => None,
@@ -176,7 +180,7 @@ impl ArgumentValue {
     }
 
     /// Returns the axis when this argument holds an axis selector.
-    pub(crate) fn axis(&self) -> Option<Axis> {
+    pub fn axis(&self) -> Option<Axis> {
         match self {
             Self::Axis { axis } => Some(*axis),
             Self::Text { .. } | Self::Number { .. } | Self::ActorValue { .. } => None,
@@ -184,7 +188,7 @@ impl ArgumentValue {
     }
 
     /// Returns the actor value when this argument holds an actor-value selector.
-    pub(crate) fn actor_value(&self) -> Option<ActorValueName> {
+    pub fn actor_value(&self) -> Option<ActorValueName> {
         match self {
             Self::ActorValue { actor_value } => Some(*actor_value),
             Self::Text { .. } | Self::Number { .. } | Self::Axis { .. } => None,

@@ -72,20 +72,20 @@ fn weather_world() -> (World, FormId) {
 }
 
 fn current_name(session: &Session) -> Option<String> {
-    let world = session.world();
+    let current = session.weather_frame().current?;
 
-    session
-        .weather_frame()
-        .current
-        .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.clone())
+    session.with_world(|world| {
+        world
+            .weather_data(current)
+            .and_then(|weather| weather.editor_id.as_deref().map(str::to_owned))
+    })
 }
 
 fn raw_id(session: &Session, form: Option<openfnv_world::FormHandle>) -> Option<FormId> {
-    let world = session.world();
-
-    form.and_then(|form| world.form_data(form))
-        .map(openfnv_world::Form::id)
+    session.with_world(|world| {
+        form.and_then(|form| world.form_data(form))
+            .map(openfnv_world::Form::id)
+    })
 }
 
 #[test]

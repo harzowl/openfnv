@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::super::completion::{CompletionPopup, MAX_SUGGESTION_ROWS};
+use super::super::completion::CompletionPopup;
 use super::{
     CONSOLE_FONT_SIZE, CONSOLE_LINE_HEIGHT, ConsoleNodeKind, POPUP_PADDING_X, SUGGESTION_FONT_SIZE,
     set_display,
@@ -55,8 +55,8 @@ pub(super) fn layout(popup: Option<&CompletionPopup>) -> PopupLayout {
     let total = popup.candidates.len();
     let start = popup
         .window_start
-        .min(total.saturating_sub(MAX_SUGGESTION_ROWS));
-    let end = (start + MAX_SUGGESTION_ROWS).min(total);
+        .min(total.saturating_sub(CompletionPopup::max_rows()));
+    let end = (start + CompletionPopup::max_rows()).min(total);
     let rows = popup.candidates.get(start..end).unwrap_or(&[]);
     let selected_row = popup
         .selected

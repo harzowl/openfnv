@@ -2,8 +2,12 @@
 
 pub(crate) mod panel;
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
+use openfnv_core::Seconds;
 use openfnv_game::Session;
 
 use crate::SessionHost;
@@ -11,54 +15,26 @@ use crate::SessionHost;
 /// Background colour behind the F3 readout and F4 debug panel.
 pub(crate) const OVERLAY_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
-/// Category tabs in the F4 debug panel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DebugTab {
-    /// A linked settings page, indexed in the F4 panel's page list.
-    InGame {
-        /// Index into the debug panel pages.
-        index: usize,
-    },
+pub use openfnv_ui::debug::DebugTab;
+
+/// Bevy resource wrapping the debug overlay model owned by `openfnv-ui`.
+#[derive(Resource, Debug, Default)]
+pub(crate) struct DebugUi {
+    /// Shared overlay, panel and F3 readout state model.
+    model: openfnv_ui::debug::DebugUi,
 }
 
-impl Default for DebugTab {
-    fn default() -> Self {
-        Self::InGame { index: 0 }
+impl std::ops::Deref for DebugUi {
+    type Target = openfnv_ui::debug::DebugUi;
+
+    fn deref(&self) -> &Self::Target {
+        &self.model
     }
 }
 
-/// Diagnostic overlay and debug panel visibility plus one-second frame rate.
-#[derive(Resource)]
-pub(crate) struct DebugUi {
-    /// Whether F3 shows the performance and coordinate overlay.
-    pub(crate) overlay_visible: bool,
-
-    /// Whether F4 shows the debug settings panel.
-    pub(crate) panel_visible: bool,
-
-    /// Active category tab in the F4 debug panel.
-    pub(crate) active_tab: DebugTab,
-
-    /// Frames per second from the last completed one-second poll.
-    fps: f32,
-
-    /// Frames counted in the current poll interval.
-    fps_frames: u32,
-
-    /// Seconds elapsed in the current poll interval.
-    fps_elapsed: f32,
-}
-
-impl Default for DebugUi {
-    fn default() -> Self {
-        Self {
-            overlay_visible: false,
-            panel_visible: false,
-            active_tab: DebugTab::default(),
-            fps: 0.0,
-            fps_frames: 0,
-            fps_elapsed: 0.0,
-        }
+impl std::ops::DerefMut for DebugUi {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.model
     }
 }
 
@@ -99,11 +75,11 @@ pub(crate) fn setup(mut commands: Commands) {
 /// Toggles the F3 overlay and F4 debug panel.
 pub(crate) fn toggle(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<DebugUi>) {
     if keys.just_pressed(KeyCode::F3) {
-        ui.overlay_visible = !ui.overlay_visible;
+        ui.toggle_overlay();
     }
 
     if keys.just_pressed(KeyCode::F4) {
-        ui.panel_visible = !ui.panel_visible;
+        ui.toggle_panel();
     }
 }
 
@@ -115,7 +91,7 @@ pub(crate) fn update(
     mut roots: Query<(&mut Node, &mut Visibility), With<DebugOverlayRoot>>,
     mut text: Query<&mut Text, With<DebugText>>,
 ) {
-    update_fps(time.delta_secs(), &mut ui);
+    ui.update_fps(Seconds::new(time.delta_secs()));
 
     if let Ok((mut node, mut visibility)) = roots.single_mut() {
         crate::ui::set_visibility(ui.overlay_visible, &mut node, &mut visibility);
@@ -125,26 +101,58 @@ pub(crate) fn update(
         return;
     }
 
-    let Ok(mut text) = text.single_mut() else {
+    let key = readout_key(host.as_deref(), ui.fps());
+
+    if ui.readout_matches(key) {
         return;
-    };
-    text.0 = readout(host.as_deref(), ui.fps);
+    }
+
+    let next = readout(host.as_deref(), ui.fps());
+    ui.set_readout(key, next);
+
+    if let Ok(mut text) = text.single_mut() {
+        text.0.clear();
+        text.0.push_str(ui.readout_text());
+    }
 }
 
-/// Counts frames and refreshes the FPS value once per second.
-fn update_fps(delta: f32, ui: &mut DebugUi) {
-    if delta <= 0.0 {
-        return;
+/// Builds a cheap key for every value displayed by the F3 readout.
+fn readout_key(host: Option<&SessionHost>, fps: f32) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    fps.to_bits().hash(&mut hasher);
+
+    if let Some(host) = host {
+        host.input.sprint.hash(&mut hasher);
+
+        if let Some(pose) = host.pose() {
+            pose.cell.raw().hash(&mut hasher);
+            pose.transform.position.x.to_bits().hash(&mut hasher);
+            pose.transform.position.y.to_bits().hash(&mut hasher);
+            pose.transform.position.z.to_bits().hash(&mut hasher);
+            pose.transform.rotation.pitch.to_bits().hash(&mut hasher);
+            pose.transform.rotation.roll.to_bits().hash(&mut hasher);
+            pose.transform.rotation.yaw.to_bits().hash(&mut hasher);
+        }
+
+        if let Some(session) = host.session.as_ref() {
+            session.game_hour().hours().to_bits().hash(&mut hasher);
+            session.is_flying().hash(&mut hasher);
+            session.move_speed().to_bits().hash(&mut hasher);
+            session
+                .weather_frame()
+                .current
+                .map(|form| form.slot())
+                .hash(&mut hasher);
+            session
+                .weather_frame()
+                .previous
+                .map(|form| form.slot())
+                .hash(&mut hasher);
+            session.loaded_cell_count().hash(&mut hasher);
+        }
     }
 
-    ui.fps_frames = ui.fps_frames.saturating_add(1);
-    ui.fps_elapsed += delta;
-
-    if ui.fps_elapsed >= 1.0 {
-        ui.fps = ui.fps_frames as f32 / ui.fps_elapsed;
-        ui.fps_frames = 0;
-        ui.fps_elapsed = 0.0;
-    }
+    hasher.finish()
 }
 
 /// Formats the F3 readout from the current session state.
@@ -207,7 +215,11 @@ struct PlaceLabels {
 
 /// Resolves the F3 place and weather labels from the session world.
 fn place_labels(session: &Session, x: f32, y: f32) -> PlaceLabels {
-    let world = session.world();
+    session.with_world(|world| place_labels_in(world, session, x, y))
+}
+
+/// Resolves F3 place labels with an already-borrowed world snapshot.
+fn place_labels_in(world: &openfnv_world::World, session: &Session, x: f32, y: f32) -> PlaceLabels {
     let cell = world.cell(session.cell());
     let cell_name = cell
         .and_then(|cell| {

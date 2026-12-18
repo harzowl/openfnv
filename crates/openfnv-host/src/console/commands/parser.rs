@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 use openfnv_obscript::{CommandInfo, CommandParameterKind, command_table};
 
-use super::types::{ActorValueName, ArgumentValue, Axis, GlobalName, SET_SEPARATOR, set_syntax};
+use super::types::{ActorValueName, ArgumentValue, Axis, GlobalName, set_syntax};
 use crate::SessionHost;
 
 /// Player reference FormID used when a reference command omits its prefix.
@@ -163,9 +163,8 @@ fn resolve_owner(prefix: &str, host: &SessionHost) -> Result<FormId, String> {
         let Some(session) = host.session.as_ref() else {
             return Err(format!("Unknown reference: {prefix}"));
         };
-        let world = session.world();
 
-        if world.form(id).is_some() {
+        if session.with_world(|world| world.form(id).is_some()) {
             return Ok(id);
         }
     }
@@ -177,7 +176,7 @@ fn resolve_owner(prefix: &str, host: &SessionHost) -> Result<FormId, String> {
 fn parse_set(tokens: &[String]) -> Result<ParsedInput, String> {
     let usage = set_syntax();
 
-    if tokens.len() != 4 || !tokens[2].eq_ignore_ascii_case(SET_SEPARATOR) {
+    if tokens.len() != 4 || !tokens[2].eq_ignore_ascii_case(GlobalName::separator()) {
         return Err(format!("Usage: {usage}"));
     }
 

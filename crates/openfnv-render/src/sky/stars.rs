@@ -12,12 +12,10 @@ use openfnv_core::{Direction, Rgb};
 use openfnv_data::Climate;
 use openfnv_world::World;
 
-use crate::SessionHost;
 use crate::color::retail_color_scaled_alpha;
-use crate::render::{GameAssets, active_look};
+use crate::render::{GameAssets, SkyLookFrame};
 use crate::scene::assets::{mesh_from_vertices, to_bevy_direction};
 use crate::scene::world::load_scene;
-use crate::sky::SkyLook;
 use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_material, sky_texture};
 use crate::sky::sun::Timing;
 
@@ -168,16 +166,13 @@ pub(crate) struct StarsRoot;
 
 /// Updates the stars model, fade alpha, tint and rotation each frame.
 pub(crate) fn update_stars(
-    host: Option<Res<SessionHost>>,
+    sky_frame: Res<SkyLookFrame>,
     mut render: StarsRenderAssets,
     mut state: ResMut<StarsState>,
     sky: Query<Entity, With<SkyDome>>,
     mut roots: Query<(&mut Transform, &mut Visibility), With<StarsRoot>>,
 ) {
-    let Some(host) = host else {
-        return;
-    };
-    let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
+    let look = sky_frame.look_or_neutral();
     update_stars_look(
         &mut render,
         &mut state,

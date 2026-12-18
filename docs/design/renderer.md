@@ -59,7 +59,7 @@ The collider window adds enabled persistent references by position exactly like 
 
 ## Placed references
 
-`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` combines that transform with each NIF mesh's own world matrix, so child meshes keep their local offsets and rotate with the reference.
+`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` returns borrowed placements that combine that transform with each NIF mesh's own world matrix without cloning geometry, so child meshes keep their local offsets and rotate with the reference.
 
 A `SCOL` reference expands into its `STAT` parts; each part placement is composed with the reference transform before the NIF scene is placed. This is how a `REFR` turns a model in the mesh archive into a world-space mesh.
 

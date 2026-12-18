@@ -6,7 +6,7 @@ use openfnv_core::FormId;
 
 use super::{ObjectLodStream, TerrainLodStream};
 use crate::GameAssets;
-use crate::render::active_look;
+use crate::render::SkyLookFrame;
 use crate::scene::assets::image_from_dds_linear;
 use crate::sky::SkyLook;
 use crate::terrain_lod::material::{TerrainLodMaterial, TerrainLodUniform};
@@ -49,7 +49,7 @@ pub(crate) fn load_terrain_lod_noise(
 
         return;
     };
-    let Some(dds) = openfnv_formats_dds::Dds::from_bytes(bytes.to_vec()).ok() else {
+    let Some(dds) = openfnv_formats_dds::Dds::from_shared_bytes(bytes).ok() else {
         tracing::warn!(
             texture = LOD_NOISE_TEXTURE,
             "terrain lod noise texture invalid"
@@ -203,7 +203,7 @@ pub(crate) fn poll_terrain_lod(
         objects.set_target(response.key.worldspace, window.blocks);
         tracing::debug!(
             worldspace = response.key.worldspace.map_or(0, FormId::raw),
-            nodes = response.key.nodes.len(),
+            nodes = response.key.nodes,
             chunks,
             blocks,
             entering,
@@ -229,7 +229,7 @@ pub(crate) struct TerrainLodAssets<'w> {
 pub(crate) fn stream_terrain_lod(
     mut commands: Commands,
     time: Res<Time>,
-    host: Option<Res<crate::SessionHost>>,
+    sky_frame: Res<SkyLookFrame>,
     view: Res<TerrainLodViewState>,
     noise: Res<TerrainLodNoise>,
     mut stream: ResMut<TerrainLodStream>,
@@ -247,14 +247,11 @@ pub(crate) fn stream_terrain_lod(
     );
     stream.apply_target(&mut commands, view.settings.as_ref(), now);
 
-    let look = host
-        .as_deref()
-        .and_then(active_look)
-        .unwrap_or_else(SkyLook::neutral);
+    let look = sky_frame.look_or_neutral();
     stream.update_materials(
         &mut assets.materials,
         &view,
-        &look,
+        look,
         noise_handle.as_ref(),
         now,
     );

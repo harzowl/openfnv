@@ -1,6 +1,6 @@
 //! Cell entry placement matching the engine's centre-on-cell search.
 
-use openfnv_core::GameUnits;
+use openfnv_core::{FormId, GameUnits};
 use openfnv_data::{CellGrid, Position, Rotation, Transform};
 
 use crate::cell::{Cell, CellHandle, Spawn};
@@ -95,6 +95,24 @@ impl World {
         Some(Spawn { transform })
     }
 
+    /// Returns the far-side load-door FormIDs that entry spawn may follow.
+    ///
+    /// References are visited in the same usable order and cell/persistent
+    /// scope as [`Self::entry_spawn`]. Deleted and out-of-cell references are
+    /// skipped.
+    #[must_use]
+    pub fn entry_spawn_door_targets(&self, cell: CellHandle) -> Vec<FormId> {
+        let Some(cell) = self.cells.get(cell) else {
+            return Vec::new();
+        };
+        let grid = cell.grid();
+
+        self.spawn_references(cell, grid)
+            .into_iter()
+            .filter_map(|reference| reference.data().teleport.map(|link| link.door))
+            .collect()
+    }
+
     /// Scans a cell's references in cell list order for entry candidates.
     ///
     /// An exterior cell also includes persistent references whose position
@@ -103,24 +121,9 @@ impl World {
     fn scan_cell(&self, cell: &Cell, grid: Option<CellGrid>) -> Placement {
         let mut placement = Placement::default();
 
-        for handle in self.spawn_handles(cell, grid) {
-            let Some(reference) = self.references.get(handle) else {
-                continue;
-            };
-            let Some(form) = self.forms.get(reference.form()) else {
-                continue;
-            };
-
-            if form.flags() & DELETED_FORM_FLAG != 0 {
-                continue;
-            }
-
+        for reference in self.spawn_references(cell, grid) {
             let data = reference.data();
             let point = data.transform.position;
-
-            if !position_fits(grid, point) {
-                continue;
-            }
 
             self.record_marker(reference.base(), &mut placement, &data.transform);
             self.record_teleport(reference, grid, &mut placement);
@@ -138,6 +141,37 @@ impl World {
         }
 
         placement
+    }
+
+    /// Returns usable references in spawn scan order, excluding deleted forms
+    /// and positions outside the cell.
+    fn spawn_references(
+        &self,
+        cell: &Cell,
+        grid: Option<CellGrid>,
+    ) -> Vec<&crate::reference::Reference> {
+        let mut references = Vec::new();
+
+        for handle in self.spawn_handles(cell, grid) {
+            let Some(reference) = self.references.get(handle) else {
+                continue;
+            };
+            let Some(form) = self.forms.get(reference.form()) else {
+                continue;
+            };
+
+            if form.flags() & DELETED_FORM_FLAG != 0 {
+                continue;
+            }
+
+            if !position_fits(grid, reference.data().transform.position) {
+                continue;
+            }
+
+            references.push(reference);
+        }
+
+        references
     }
 
     /// Collects the cell's references plus persistent references at its grid,

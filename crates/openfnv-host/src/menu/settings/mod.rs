@@ -8,7 +8,9 @@ use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
 use crate::debug::DebugUi;
-use crate::in_game::{InGameControl, InGameControlKind, InGamePage, InGameSetting};
+use crate::in_game::{
+    InGameControl, InGameControlKind, InGamePage, InGameSetting, InGameSettingExt,
+};
 use crate::menu::{
     ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND, Page, StartMenu, control_color,
 };

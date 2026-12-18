@@ -61,14 +61,6 @@ pub(crate) enum MoonKind {
 }
 
 impl MoonKind {
-    /// Returns the setting and texture prefix for this moon.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Masser => "Masser",
-            Self::Secunda => "Secunda",
-        }
-    }
-
     /// Returns the executable defaults used when settings are absent.
     const fn defaults(self) -> MoonSettings {
         match self {
@@ -85,10 +77,10 @@ pub(crate) struct MoonLook {
     pub kind: MoonKind,
 
     /// Phase texture path, or `None` for the new-moon phase.
-    pub texture: Option<String>,
+    pub texture: Option<&'static str>,
 
     /// Shared shadow texture path.
-    pub shadow_texture: String,
+    pub shadow_texture: &'static str,
 
     /// Current orbital position in degrees, from `0..360`.
     pub position: f32,
@@ -189,7 +181,7 @@ fn resolve_one(
     MoonLook {
         kind,
         texture: phase_texture(kind, phase),
-        shadow_texture: MOON_SHADOW_TEXTURE.to_string(),
+        shadow_texture: MOON_SHADOW_TEXTURE,
         position,
         size: settings.size,
         alpha,
@@ -202,25 +194,37 @@ fn resolve_one(
 
 /// Reads moon settings from the loaded world with executable defaults.
 fn settings_for(world: &World, kind: MoonKind) -> MoonSettings {
-    let prefix = kind.name();
     let defaults = kind.defaults();
-    let float = |suffix: &str, fallback: f32| {
-        let name = format!("f{prefix}{suffix}");
-
-        world.game_setting_float(&name).unwrap_or(fallback)
+    let names = match kind {
+        MoonKind::Masser => (
+            "fMasserAngleFadeStart",
+            "fMasserAngleFadeEnd",
+            "fMasserAngleShadowEarlyFade",
+            "fMasserSpeed",
+            "fMasserZOffset",
+            "iMasserSize",
+        ),
+        MoonKind::Secunda => (
+            "fSecundaAngleFadeStart",
+            "fSecundaAngleFadeEnd",
+            "fSecundaAngleShadowEarlyFade",
+            "fSecundaSpeed",
+            "fSecundaZOffset",
+            "iSecundaSize",
+        ),
     };
-    let size_name = format!("i{prefix}Size");
+    let float = |name: &str, fallback: f32| world.game_setting_float(name).unwrap_or(fallback);
     let size = world
-        .game_setting_int(&size_name)
+        .game_setting_int(names.5)
         .filter(|value| *value > 0)
         .map_or(defaults.size, |value| value as f32);
 
     MoonSettings {
-        fade_start: float("AngleFadeStart", defaults.fade_start),
-        fade_end: float("AngleFadeEnd", defaults.fade_end),
-        shadow_early_fade: float("AngleShadowEarlyFade", defaults.shadow_early_fade),
-        speed: float("Speed", defaults.speed),
-        z_offset: float("ZOffset", defaults.z_offset),
+        fade_start: float(names.0, defaults.fade_start),
+        fade_end: float(names.1, defaults.fade_end),
+        shadow_early_fade: float(names.2, defaults.shadow_early_fade),
+        speed: float(names.3, defaults.speed),
+        z_offset: float(names.4, defaults.z_offset),
         size,
     }
 }
@@ -235,20 +239,25 @@ pub(crate) fn moon_phase(days_passed: u32, phase_days: u8) -> usize {
 
 /// Returns the phase texture path, or `None` for the new-moon phase.
 #[must_use]
-pub(crate) fn phase_texture(kind: MoonKind, phase: usize) -> Option<String> {
-    let moon = kind.name();
-    let suffix = match phase {
-        0 => "full",
-        1 => "three_wan",
-        2 => "half_wan",
-        3 => "one_wan",
-        4 => return None,
-        5 => "one_wax",
-        6 => "half_wax",
-        _ => "three_wax",
-    };
-
-    Some(format!("Textures\\Sky\\{moon}_{suffix}.dds"))
+pub(crate) fn phase_texture(kind: MoonKind, phase: usize) -> Option<&'static str> {
+    match (kind, phase) {
+        (MoonKind::Masser, 0) => Some("Textures\\Sky\\Masser_full.dds"),
+        (MoonKind::Masser, 1) => Some("Textures\\Sky\\Masser_three_wan.dds"),
+        (MoonKind::Masser, 2) => Some("Textures\\Sky\\Masser_half_wan.dds"),
+        (MoonKind::Masser, 3) => Some("Textures\\Sky\\Masser_one_wan.dds"),
+        (MoonKind::Masser, 4) => None,
+        (MoonKind::Masser, 5) => Some("Textures\\Sky\\Masser_one_wax.dds"),
+        (MoonKind::Masser, 6) => Some("Textures\\Sky\\Masser_half_wax.dds"),
+        (MoonKind::Masser, _) => Some("Textures\\Sky\\Masser_three_wax.dds"),
+        (MoonKind::Secunda, 0) => Some("Textures\\Sky\\Secunda_full.dds"),
+        (MoonKind::Secunda, 1) => Some("Textures\\Sky\\Secunda_three_wan.dds"),
+        (MoonKind::Secunda, 2) => Some("Textures\\Sky\\Secunda_half_wan.dds"),
+        (MoonKind::Secunda, 3) => Some("Textures\\Sky\\Secunda_one_wan.dds"),
+        (MoonKind::Secunda, 4) => None,
+        (MoonKind::Secunda, 5) => Some("Textures\\Sky\\Secunda_one_wax.dds"),
+        (MoonKind::Secunda, 6) => Some("Textures\\Sky\\Secunda_half_wax.dds"),
+        (MoonKind::Secunda, _) => Some("Textures\\Sky\\Secunda_three_wax.dds"),
+    }
 }
 
 /// Returns the orbital position in degrees for an hour and elapsed day count.

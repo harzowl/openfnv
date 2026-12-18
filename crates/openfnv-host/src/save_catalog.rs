@@ -131,9 +131,9 @@ impl SaveCatalog {
             return;
         }
 
-        if jobs.submit(path.clone(), path.clone()) {
-            self.requested = Some(path);
-        }
+        let request = path.clone();
+        let _generation = jobs.submit(path, request);
+        self.requested = Some(directory.to_path_buf());
     }
 
     /// Records a save written by this process before the next background scan.

@@ -5,7 +5,9 @@ use openfnv_data::{CollectionPlacement, Reference, Rotation, Transform};
 
 use openfnv_formats_nif::{Material, Mesh, Scene};
 
-use crate::{multiply, place_mesh, place_scene, placement_transform, reference_transform};
+use crate::{
+    PlacedMesh, multiply, place_mesh, place_scene, placement_transform, reference_transform,
+};
 
 fn reference(position: Position, rotation: [f32; 3], scale: f32) -> Reference {
     Reference {
@@ -133,7 +135,7 @@ fn mesh(translation: Position) -> Mesh {
     }
 }
 
-fn translation(mesh: &Mesh) -> Position {
+fn translation(mesh: &PlacedMesh<'_>) -> Position {
     Position::new(
         mesh.world.first_row.w,
         mesh.world.second_row.w,
@@ -142,13 +144,11 @@ fn translation(mesh: &Mesh) -> Position {
 }
 
 /// Places the unit-offset mesh with one reference pose.
-fn placed_at(position: Position, rotation: [f32; 3]) -> Mesh {
+fn placed_at(position: Position, rotation: [f32; 3]) -> PlacedMesh<'static> {
     let reference = reference(position, rotation, 1.0);
+    let source = Box::leak(Box::new(mesh(Position::new(1.0, 0.0, 0.0))));
 
-    place_mesh(
-        &mesh(Position::new(1.0, 0.0, 0.0)),
-        &reference_transform(&reference),
-    )
+    place_mesh(source, &reference_transform(&reference))
 }
 
 #[test]

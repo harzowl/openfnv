@@ -3,19 +3,19 @@
 use std::ops::Range;
 
 /// Counts Unicode scalar values in `text`.
-pub(crate) fn char_len(text: &str) -> usize {
+pub fn char_len(text: &str) -> usize {
     text.chars().count()
 }
 
 /// Converts a character index into a byte index clamped to the end of `text`.
-pub(crate) fn byte_offset(text: &str, char_index: usize) -> usize {
+pub fn byte_offset(text: &str, char_index: usize) -> usize {
     text.char_indices()
         .nth(char_index)
         .map_or(text.len(), |(offset, _)| offset)
 }
 
 /// Copies a half-open character range out of `text`.
-pub(crate) fn char_slice(text: &str, range: Range<usize>) -> String {
+pub fn char_slice(text: &str, range: Range<usize>) -> String {
     let start = byte_offset(text, range.start);
     let end = byte_offset(text, range.end);
 
@@ -23,7 +23,7 @@ pub(crate) fn char_slice(text: &str, range: Range<usize>) -> String {
 }
 
 /// Replaces a half-open character range and returns the resulting string.
-pub(crate) fn replace_chars(text: &str, range: Range<usize>, replacement: &str) -> String {
+pub fn replace_chars(text: &str, range: Range<usize>, replacement: &str) -> String {
     let mut result = String::with_capacity(text.len());
     let start = byte_offset(text, range.start);
     let end = byte_offset(text, range.end);
@@ -36,12 +36,12 @@ pub(crate) fn replace_chars(text: &str, range: Range<usize>, replacement: &str) 
 }
 
 /// Returns whether a character belongs to a console word for selection and shortcuts.
-pub(crate) fn is_word_char(character: char) -> bool {
+pub fn is_word_char(character: char) -> bool {
     character.is_alphanumeric() || matches!(character, '_' | '.' | '-' | '\\' | '/')
 }
 
 /// Finds the start of the word before `cursor`, skipping separators first.
-pub(crate) fn word_start_before(text: &str, cursor: usize) -> usize {
+pub fn word_start_before(text: &str, cursor: usize) -> usize {
     let chars: Vec<char> = text.chars().collect();
     let mut index = cursor.min(chars.len());
 
@@ -57,7 +57,7 @@ pub(crate) fn word_start_before(text: &str, cursor: usize) -> usize {
 }
 
 /// Finds the end of the word after `cursor`, skipping separators first.
-pub(crate) fn word_end_after(text: &str, cursor: usize) -> usize {
+pub fn word_end_after(text: &str, cursor: usize) -> usize {
     let chars: Vec<char> = text.chars().collect();
     let len = chars.len();
     let mut index = cursor.min(len);
@@ -74,7 +74,7 @@ pub(crate) fn word_end_after(text: &str, cursor: usize) -> usize {
 }
 
 /// Returns the inclusive cell bounds around `column` for double-click selection.
-pub(crate) fn word_bounds_at(text: &str, column: usize) -> Option<Range<usize>> {
+pub fn word_bounds_at(text: &str, column: usize) -> Option<Range<usize>> {
     let chars: Vec<char> = text.chars().collect();
 
     if chars.is_empty() {
