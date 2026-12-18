@@ -1,13 +1,31 @@
 //! Deterministic cell and reference indexes maintained by world mutations.
 
+use openfnv_core::FormId;
 use openfnv_data::CellGrid;
 
 use crate::cell::CellHandle;
-use crate::form::FormHandle;
+use crate::form::{Form, FormHandle};
 use crate::reference::ReferenceHandle;
 use crate::world::World;
 
 impl World {
+    /// `None` when no form uses the ID.
+    #[must_use]
+    pub fn form(&self, id: FormId) -> Option<FormHandle> {
+        self.by_form_id.get(&id).copied()
+    }
+
+    /// `None` for a stale handle.
+    #[must_use]
+    pub fn form_data(&self, form: FormHandle) -> Option<&Form> {
+        self.forms.get(form)
+    }
+
+    /// Iterates form headers in insertion order.
+    pub fn forms(&self) -> impl Iterator<Item = (FormHandle, &Form)> {
+        self.forms.iter()
+    }
+
     /// Adds a cell to the grid and worldspace window indexes when indexed.
     pub(super) fn index_cell(&mut self, cell: CellHandle) {
         let Some((space, grid)) = self.cell_index_parts(cell) else {

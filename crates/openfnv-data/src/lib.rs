@@ -38,7 +38,7 @@ pub use records::quest::Quest;
 pub use records::reference::{EnableParent, Reference, Teleport};
 pub use records::region::{Region, RegionPoint, RegionShape};
 pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};
-pub use records::settings::{GameSetting, GameSettingKind, GameSettingValue, Global};
+pub use records::settings::{GameSetting, GameSettingKind, GameSettingValue, Global, GlobalKind};
 pub use records::textures::{LandTexture, TextureSet};
 pub use records::weather::{Weather, WeatherSound};
 pub use records::weather_types::{

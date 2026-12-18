@@ -2,9 +2,9 @@
 
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{f32_value, text};
+use crate::bytes::{f32_value, flag, text};
 use crate::error::Result;
-use crate::signature::{DATA, EDID, FLTV};
+use crate::signature::{DATA, EDID, FLTV, FNAM};
 
 /// Value type selected by the first character of a game-setting editor ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,11 +272,57 @@ fn parse_bool_text(text: &str) -> bool {
     text.eq_ignore_ascii_case("true") || text.parse::<i32>().is_ok_and(|value| value != 0)
 }
 
+/// Scalar kind selected by a `GLOB` record's `FNAM` marker.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GlobalKind {
+    /// Signed short integer (`s`).
+    Short,
+
+    /// Signed long integer (`l`).
+    Long,
+
+    /// Single-precision float (`f`).
+    #[default]
+    Float,
+
+    /// Unsupported `FNAM` marker.
+    Other,
+}
+
+impl GlobalKind {
+    /// Maps the `FNAM` type byte to a global kind.
+    #[must_use]
+    pub const fn from_marker(marker: u8) -> Self {
+        match marker {
+            b's' => Self::Short,
+            b'l' => Self::Long,
+            b'f' => Self::Float,
+            _ => Self::Other,
+        }
+    }
+
+    /// Formats one live value as console `ShowVars` text for this kind.
+    ///
+    /// Returns `None` for unsupported global types.
+    #[must_use]
+    pub fn display_text(self, value: f32) -> Option<String> {
+        Some(match self {
+            Self::Short => ((value.trunc() as i32) as i16).to_string(),
+            Self::Long => (value.trunc() as i32).to_string(),
+            Self::Float => format!("{:.4}", f64::from(value)),
+            Self::Other => return None,
+        })
+    }
+}
+
 /// Fields decoded from a `GLOB` record.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Global {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
+
+    /// Scalar type marker from `FNAM`.
+    pub kind: GlobalKind,
 
     /// Value from `FLTV`.
     pub value: f32,
@@ -290,6 +336,7 @@ impl Global {
         for (signature, data) in fields {
             match signature {
                 EDID => global.editor_id = Some(text(signature, data)?),
+                FNAM => global.kind = GlobalKind::from_marker(flag(data)),
                 FLTV => global.value = f32_value(signature, data)?,
                 _ => {}
             }
