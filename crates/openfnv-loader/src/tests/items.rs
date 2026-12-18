@@ -7,6 +7,13 @@ use super::deferred::{header, record, tag};
 use super::id;
 use crate::Loader;
 
+fn script_record() -> Vec<u8> {
+    let mut script = tag(b"EDID", b"TestScript\0");
+    script.extend_from_slice(&tag(b"SCHR", &[0u8; 20]));
+
+    record(b"SCPT", 0x837, 0, script)
+}
+
 fn misc_record() -> Vec<u8> {
     let mut data = 15i32.to_le_bytes().to_vec();
     data.extend_from_slice(&2.5f32.to_le_bytes());
@@ -14,8 +21,17 @@ fn misc_record() -> Vec<u8> {
     let mut misc = tag(b"EDID", b"TestItem\0");
     misc.extend_from_slice(&tag(b"FULL", b"Test Item\0"));
     misc.extend_from_slice(&tag(b"DATA", &data));
+    misc.extend_from_slice(&tag(b"SCRI", &0x837u32.to_le_bytes()));
 
     record(b"MISC", 0x830, 0, misc)
+}
+
+fn door_record() -> Vec<u8> {
+    let mut door = tag(b"EDID", b"TestDoor\0");
+    door.extend_from_slice(&tag(b"MODL", b"door.nif\0"));
+    door.extend_from_slice(&tag(b"SCRI", &0x837u32.to_le_bytes()));
+
+    record(b"DOOR", 0x838, 0, door)
 }
 
 fn container_record() -> Vec<u8> {
@@ -57,6 +73,7 @@ fn armor_record() -> Vec<u8> {
     let mut armor = tag(b"EDID", b"TestArmor\0");
     armor.extend_from_slice(&tag(b"FULL", b"Test Armor\0"));
     armor.extend_from_slice(&tag(b"BIPL", &0x832u32.to_le_bytes()));
+    armor.extend_from_slice(&tag(b"SCRI", &0x837u32.to_le_bytes()));
 
     record(b"ARMO", 0x834, 0, armor)
 }
@@ -88,6 +105,7 @@ fn actor_record() -> Vec<u8> {
 
     let mut actor = tag(b"EDID", b"TestActor\0");
     actor.extend_from_slice(&tag(b"FULL", b"Test Actor\0"));
+    actor.extend_from_slice(&tag(b"SCRI", &0x837u32.to_le_bytes()));
     actor.extend_from_slice(&tag(b"ACBS", &acbs));
 
     record(b"NPC_", 0x836, 0, actor)
@@ -96,7 +114,9 @@ fn actor_record() -> Vec<u8> {
 fn item_plugin() -> Vec<u8> {
     [
         header(),
+        script_record(),
         misc_record(),
+        door_record(),
         container_record(),
         form_list_record(),
         addon_record(),
@@ -118,6 +138,12 @@ fn loads_items_containers_and_form_lists() {
     assert_eq!(item.name.as_deref(), Some("Test Item"));
     assert_eq!(item.value, 15);
     assert_eq!(item.weight, 2.5);
+    assert_eq!(item.script, Some(id(0x837)));
+
+    let door_form = world
+        .form(id(0x838))
+        .and_then(|form| world.static_data(form));
+    assert_eq!(door_form.and_then(|door| door.script), Some(id(0x837)));
 
     let container = world.item_by_form(id(0x831)).expect("container component");
     assert_eq!(container.contained_items.len(), 1);
@@ -130,6 +156,7 @@ fn loads_items_containers_and_form_lists() {
 
     let armor = world.item_by_form(id(0x834)).expect("armor");
     assert_eq!(armor.biped_model_list, Some(id(0x832)));
+    assert_eq!(armor.script, Some(id(0x837)));
 
     let addon = world.armor_addon_by_form(id(0x833)).expect("addon");
     assert_eq!(addon.name.as_deref(), Some("Test Addon"));
@@ -148,4 +175,5 @@ fn loads_items_containers_and_form_lists() {
     assert_eq!(actor.name.as_deref(), Some("Test Actor"));
     assert_eq!(actor.barter_gold, 300);
     assert_eq!(actor.level, 5);
+    assert_eq!(actor.script, Some(id(0x837)));
 }

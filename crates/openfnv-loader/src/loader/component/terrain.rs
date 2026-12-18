@@ -10,11 +10,12 @@ use crate::loader::{components, group};
 /// Decodes and stores a static, door or activator model component.
 pub(super) fn load_static(context: &mut ComponentLoad<'_>) -> Result<()> {
     let subrecords = context.subrecords()?;
-    let data = Static::decode(
+    let mut data = Static::decode(
         subrecords
             .iter()
             .map(|item| (item.signature(), item.data())),
     )?;
+    data.script = context.resolve_link(data.script)?;
     context.world.set_static(context.form, data)?;
 
     Ok(())

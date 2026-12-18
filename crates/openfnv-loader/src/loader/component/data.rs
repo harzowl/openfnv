@@ -43,6 +43,7 @@ pub(super) fn load_item(context: &mut ComponentLoad<'_>) -> Result<()> {
     }
 
     data.biped_model_list = context.resolve_link(data.biped_model_list)?;
+    data.script = context.resolve_link(data.script)?;
     context.world.set_item(context.form, data)?;
 
     Ok(())
@@ -106,11 +107,12 @@ pub(super) fn load_armor_addon(context: &mut ComponentLoad<'_>) -> Result<()> {
 /// Decodes `NPC_` or `CREA` actor data and stores it.
 pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
     let subrecords = context.subrecords()?;
-    let data = ActorBase::decode(
+    let mut data = ActorBase::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(|entry| (entry.signature(), entry.data())),
     )?;
+    data.script = context.resolve_link(data.script)?;
     context.world.set_actor_base(context.form, data)?;
 
     Ok(())
