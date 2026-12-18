@@ -56,7 +56,7 @@ Supported command handlers are:
 
 - `Help [search]` lists and filters the tables.
 - `set gamehour to <value>` sets the session clock.
-- `SetActorValue` / `SetAV` with `speedmult <value>` scales the player's ground speed.
+- Actor commands cover actor-value reads and edits (`GetActorValue`, `SetActorValue`, `ModActorValue`, `ForceActorValue`, `DamageActorValue`, `RestoreActorValue`, `GetBaseActorValue`, `GetPermanentActorValue`, `GetHealthPercentage`, `GetFatiguePercentage`, `ResetHealth`, `GetActorValueInfo`), level and player skill or attribute adjustments, identity checks, death state (`KillActor`, `KillAllActors`, `Resurrect`, essential flags, dead counts, time and cause), factions and reactions, disposition, perks, crime counts and actor flags. `SetActorValue` / `SetAV` with `speedmult <value>` also scales the player's ground speed. `ToggleGodMode` / `TGM` and `ToggleDemigodMode` toggle the player invulnerability state shared by scripted kills and damage; the console accepts the full actor-value label set for actor-value arguments.
 - `ToggleCollision` / `TCL` toggles free-flight collision.
 - `ForceWeather` / `fw <weather> [override]` forces a loaded weather form or editor ID immediately.
 - `SetWeather` / `sw <weather> [override]` selects the next weather form.
