@@ -38,6 +38,10 @@ pub(crate) struct ObjectBlockRequest {
 }
 
 /// Selects the distant-object blocks the retail terrain manager keeps.
+///
+/// Blocks are returned nearest-first so the worker prepares and the stream
+/// spawns the visible surroundings before distant horizon blocks. Ties keep the
+/// quadtree traversal order.
 #[must_use]
 pub(crate) fn select_object_blocks(
     settings: &DlodSettings,
@@ -49,17 +53,28 @@ pub(crate) fn select_object_blocks(
         return Vec::new();
     }
 
-    nodes_at(settings, settings.block_level)
+    let mut selected: Vec<(f32, ObjectBlockRequest)> = nodes_at(settings, settings.block_level)
         .into_iter()
         .filter_map(|node| {
             let distance = node.distance(x, y);
 
-            (distance < lod.block_load_distance).then_some(ObjectBlockRequest {
-                node,
-                high: distance >= lod.block_load_distance_low,
-            })
+            (distance < lod.block_load_distance).then_some((
+                distance,
+                ObjectBlockRequest {
+                    node,
+                    high: distance >= lod.block_load_distance_low,
+                },
+            ))
         })
-        .collect()
+        .collect();
+
+    selected.sort_by(|left, right| {
+        left.0
+            .total_cmp(&right.0)
+            .then_with(|| left.1.node.cmp(&right.1.node))
+    });
+
+    selected.into_iter().map(|(_, request)| request).collect()
 }
 
 /// Cache key combining the owning worldspace and one distant-object block.
