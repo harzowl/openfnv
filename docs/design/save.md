@@ -6,21 +6,22 @@
 
 An OpenFNV save is a small MessagePack payload with a fixed magic and wire version header. The save document, header, place and state types derive serde directly using named fields; field adapters in `serde_fields` handle domain types from `openfnv-core` and `openfnv-data` without adding serde to those crates. Additive fields can load from older saves with serde defaults. The current layout is:
 
-| Part     | Content                                                                                                  |
-| -------- | -------------------------------------------------------------------------------------------------------- |
-| Header   | 8-byte magic `OPENFNV\0` followed by a little-endian `u32` format version (`2`)                          |
-| Payload  | MessagePack map with `header`, `plugins` and `state` fields                                              |
-| Metadata | Save number, player name, location and `hhh.mm.ss` play time                                             |
-| State    | Place (interior cell or exterior worldspace/grid), feet position, reference rotation and changed globals |
-| Plugins  | Plugin names in load order                                                                               |
+| Part     | Content                                                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Header   | 8-byte magic `OPENFNV\0` followed by a little-endian `u32` format version (`2`)                                                   |
+| Payload  | MessagePack map with `header`, `plugins` and `state` fields                                                                       |
+| Metadata | Save number, player name, location and `hhh.mm.ss` play time                                                                      |
+| State    | Place (interior cell or exterior worldspace/grid), feet position, reference rotation, changed globals and dynamic inventory state |
+| Plugins  | Plugin names in load order                                                                                                        |
 
-The decoder rejects short input, bad magic, unsupported versions, files above 64 MiB, malformed MessagePack, trailing bytes and invalid state values such as non-finite positions, rotations or globals. The format is versioned; additive fields keep the same wire version, while breaking field changes bump it and require a migration.
+The decoder rejects short input, bad magic, unsupported versions, files above 64 MiB, malformed MessagePack, trailing bytes and invalid state values such as non-finite positions, rotations, globals or item conditions. The format is versioned; additive fields keep the same wire version, while breaking field changes bump it and require a migration. Empty inventory state is omitted when encoding so existing save bytes remain stable.
 
 `SaveDocument` combines a `Header`, plugin list and `SaveState`. `SaveState` stores only the state the session currently restores:
 
 - `Place::Interior` by cell FormID, or `Place::Exterior` by worldspace FormID and grid square.
 - The player's reference-space feet position and reference rotation.
 - Changed global values as FormID and `f32` pairs; the session writes `GameHour` and `GameDaysPassed`.
+- Dynamic inventory state: holder stacks with item, count, condition, equipped flag and optional owner/leveled-list source; item value overrides; reference barter gold, merchant container and minimal-use overrides; the player sold-stolen total and power-armor flag.
 
 `Header::new` fills the save number, player name, location and formatted play time. The session currently writes the placeholder name `Courier` until character creation supplies an identity; `TODO(#27)` tracks that work in the session save path.
 
@@ -42,4 +43,4 @@ The save and load pages paginate at eight rows per page with previous/next rows,
 
 ## Tests
 
-The codec tests round-trip header, state and plugins for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, reject bad magic, versions, headers, truncation, trailing bytes and invalid state values, decode every wire-version fixture, verify backup rotation, and run concurrent readers/writers against one save.
+The codec tests round-trip header, state, plugins and dynamic inventory state for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, reject bad magic, versions, headers, truncation, trailing bytes and invalid state values including non-finite item conditions, decode every wire-version fixture, verify backup rotation, and run concurrent readers/writers against one save. Session tests save and restore inventory stacks, equipped items, item values, barter gold, merchant containers, minimal-use flags, sold-stolen totals and the power-armor flag, and verify a default-inventory save clears runtime overrides.

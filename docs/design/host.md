@@ -72,7 +72,7 @@ Supported command handlers are:
 - `SaveIniFiles` snapshots the live settings view in memory so `RefreshINI` can restore it; it never writes retail INI files.
 - `Show` / `TST <value>` echoes `Value = <value>` with four decimal places.
 - `ShowVars` / `SV` lists loaded globals in insertion order with script overrides and type-formatted values, returning the header and entries from the global fallback; reference-script locals and container item locals are tracked with reference script attachments under #469 and will print before that fallback once those systems exist.
-- `ShowInventory` / `INV` prints the holder name, reference FormID and distinct item count followed by one line per stack with count, display name, FormID, weapon or armor condition and worn or non-playable suffixes; empty inventories print nothing.
+- `ShowInventory` / `INV` prints the holder name, reference FormID and distinct item count followed by one line per stack with count, display name, FormID, weapon or armor condition and worn or non-playable suffixes; items with a `BIPL` link also print the biped model form-list line and each child form line. Empty inventories print nothing.
 - `ToggleScripts` / `TSCR` toggles session script processing and echoes `Script processing enabled.` or `Script processing disabled.`.
 
 The game-setting and INI commands follow [ADR 0016](../adr/0016-own-settings-and-ini-provenance.md): GMST values come from loaded game data, while original INI names resolve to fields carrying matching `legacy_field` metadata in the live `RenderSettings` view. Floats echo with two decimals, booleans as `1` or `0`, and strings raw. `RefreshINI` and `SaveIniFiles` operate only on the in-memory settings snapshot and never read or write retail configuration files.
