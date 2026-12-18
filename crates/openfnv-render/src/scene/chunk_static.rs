@@ -4,15 +4,17 @@ use std::collections::{BTreeMap, HashMap};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, Position, TransformMatrix};
+use openfnv_data::{Landscape, Quadrant};
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Material;
 use openfnv_models::{ModelCache, cell_reference_placements, reference_placements};
-use openfnv_world::{CellHandle, ReferenceHandle, World};
+use openfnv_world::{Cell, CellHandle, ReferenceHandle, World};
 
+use crate::terrain::{DEFAULT_LAND_TEXTURE_PATH, QuadrantSource, TerrainBoundarySnapshot};
 use crate::{RenderMaterial, Vertex, multiply};
 
 use super::fade::ModelFade;
-use super::world::SceneMesh;
+use super::world::{SceneMesh, TerrainSurface};
 
 /// The default pipeline state for terrain and untextured meshes.
 pub(in crate::scene) fn default_material() -> RenderMaterial {
@@ -21,6 +23,10 @@ pub(in crate::scene) fn default_material() -> RenderMaterial {
 
 /// Resolves one landscape texture FormID to its diffuse archive path.
 pub(in crate::scene) fn terrain_texture_path(world: &World, texture: FormId) -> Option<String> {
+    if texture == FormId::from_raw(0) {
+        return Some(DEFAULT_LAND_TEXTURE_PATH.to_string());
+    }
+
     let form = world.form(texture)?;
     let land = world.land_texture(form)?;
     let set_form = world.form(land.texture_set?)?;
@@ -29,22 +35,115 @@ pub(in crate::scene) fn terrain_texture_path(world: &World, texture: FormId) -> 
     set.diffuse.clone()
 }
 
-/// Resolves a landscape texture through its texture set.
-pub(in crate::scene) fn terrain_texture(
+/// Captures the west and south neighbour quadrants that own shared terrain vertices.
+pub(in crate::scene) fn terrain_boundary_snapshot(
     world: &World,
-    assets: &AssetSource,
-    texture: FormId,
-    missing: &mut BTreeMap<String, usize>,
-) -> Option<Dds> {
-    let path = terrain_texture_path(world, texture)?;
-    let bytes = assets.read_texture(&path);
-    let dds = bytes.and_then(|bytes| Dds::from_shared_bytes(bytes).ok());
+    cell_data: &Cell,
+) -> TerrainBoundarySnapshot {
+    let (Some(space), Some(grid)) = (cell_data.worldspace(), cell_data.grid()) else {
+        return TerrainBoundarySnapshot::default();
+    };
+    let source = |offset_x: i32, offset_y: i32, quadrant: Quadrant| {
+        let handle = world.cell_in_grid(space, grid.x + offset_x, grid.y + offset_y)?;
+        let landscape = world.landscape(handle)?;
 
-    if dds.is_none() {
-        *missing.entry(path).or_default() += 1;
+        Some(QuadrantSource::from_landscape(landscape, quadrant))
+    };
+
+    TerrainBoundarySnapshot {
+        west_lower: source(-1, 0, Quadrant::BottomRight),
+        west_upper: source(-1, 0, Quadrant::TopRight),
+        south_left: source(0, -1, Quadrant::TopLeft),
+        south_right: source(0, -1, Quadrant::TopRight),
+        southwest: source(-1, -1, Quadrant::TopRight),
+    }
+}
+
+/// Resolves every base and alpha layer texture path needed by a cell's terrain.
+pub(in crate::scene) fn terrain_texture_paths(
+    world: &World,
+    landscape: &Landscape,
+    boundary: &TerrainBoundarySnapshot,
+) -> BTreeMap<FormId, String> {
+    let mut paths = BTreeMap::new();
+    paths.insert(FormId::from_raw(0), DEFAULT_LAND_TEXTURE_PATH.to_string());
+
+    for quadrant in Quadrant::ALL {
+        let source = QuadrantSource::from_landscape(landscape, quadrant);
+
+        add_source_texture_paths(world, &source, &mut paths);
     }
 
-    dds
+    for source in boundary.sources() {
+        add_source_texture_paths(world, source, &mut paths);
+    }
+
+    paths
+}
+
+/// Adds one quadrant source's resolved texture paths to a map.
+fn add_source_texture_paths(
+    world: &World,
+    source: &QuadrantSource,
+    paths: &mut BTreeMap<FormId, String>,
+) {
+    for texture in source.textures() {
+        if let Some(path) = terrain_texture_path(world, texture) {
+            paths.insert(texture, path);
+        }
+    }
+}
+
+/// Loads one quadrant's layer textures and builds its scene surface.
+pub(in crate::scene) fn terrain_surface(
+    layers: &[FormId],
+    weights: Vec<f32>,
+    texture_paths: &BTreeMap<FormId, String>,
+    assets: &AssetSource,
+    missing: &mut BTreeMap<String, usize>,
+    loaded: &mut BTreeMap<String, Option<usize>>,
+    textures: &mut Vec<Dds>,
+) -> TerrainSurface {
+    let mut layer_indices = Vec::with_capacity(layers.len());
+
+    for texture in layers {
+        let Some(path) = texture_paths.get(texture) else {
+            layer_indices.push(None);
+
+            continue;
+        };
+
+        if let Some(index) = loaded.get(path) {
+            if index.is_none() {
+                *missing.entry(path.clone()).or_default() += 1;
+            }
+
+            layer_indices.push(*index);
+
+            continue;
+        }
+
+        let index = assets
+            .read_texture(path)
+            .and_then(|bytes| Dds::from_shared_bytes(bytes).ok())
+            .map(|dds| {
+                textures.push(dds);
+
+                textures.len() - 1
+            });
+
+        if index.is_none() {
+            *missing.entry(path.clone()).or_default() += 1;
+        }
+
+        loaded.insert(path.clone(), index);
+        layer_indices.push(index);
+    }
+
+    TerrainSurface {
+        layers: layer_indices,
+        weights,
+    }
 }
 
 /// Statics collected before their textures are merged into the scene.
@@ -226,6 +325,7 @@ pub(in crate::scene) fn place_model(
             indices: source.geometry.indices.clone(),
             material,
             texture,
+            terrain: None,
         });
         result.fades.push(Some(fade));
     }
@@ -267,4 +367,19 @@ fn model_bound_radius(scene: &openfnv_formats_nif::Scene) -> f32 {
 /// Measures how much one affine row scales its axis.
 fn row_length(row: openfnv_core::TransformRow) -> f32 {
     (row.x * row.x + row.y * row.y + row.z * row.z).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_alpha_texture_uses_the_default_land_texture_path() {
+        let world = World::new();
+
+        assert_eq!(
+            terrain_texture_path(&world, FormId::from_raw(0)),
+            Some(DEFAULT_LAND_TEXTURE_PATH.to_string())
+        );
+    }
 }

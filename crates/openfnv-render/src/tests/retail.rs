@@ -117,7 +117,7 @@ pub(crate) fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::
 }
 
 /// Builds the Goodsprings scene with a fresh cache.
-fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
+pub(crate) fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
     let models = openfnv_models::ModelCache::default();
 
     WorldScene::build(

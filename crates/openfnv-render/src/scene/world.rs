@@ -9,9 +9,11 @@ use openfnv_formats_nif::{Nif, Scene};
 use openfnv_models::ModelCache;
 use openfnv_world::World;
 
-use crate::{RenderMaterial, Vertex, terrain_meshes};
+use crate::terrain::terrain_meshes_resolved;
+use crate::{RenderMaterial, Vertex};
 
-use super::chunk::{build_statics, default_material, terrain_texture};
+use super::chunk::{build_statics, default_material};
+use super::chunk_static::{terrain_boundary_snapshot, terrain_surface, terrain_texture_paths};
 
 /// One mesh ready for a host asset.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +29,19 @@ pub struct SceneMesh {
 
     /// Index into [`WorldScene::textures`], or none for an untextured mesh.
     pub texture: Option<usize>,
+
+    /// Blended landscape layer data when this mesh is a terrain quadrant.
+    pub terrain: Option<TerrainSurface>,
+}
+
+/// One terrain quadrant's blended texture layers and per-vertex weights.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainSurface {
+    /// Index into the containing scene's texture list for each palette layer.
+    pub layers: Vec<Option<usize>>,
+
+    /// Row-major per-vertex weights, one row per vertex and one column per layer.
+    pub weights: Vec<f32>,
 }
 
 /// One cell window's terrain and statics, ready for a host.
@@ -76,32 +91,52 @@ impl WorldScene {
         let cells = world.cells_around(cell_handle, radius);
         let mut scene = Self::default();
         let mut missing_textures = BTreeMap::new();
+        let mut terrain_textures = BTreeMap::new();
 
         for handle in &cells {
+            let Some(cell_data) = world.cell(*handle) else {
+                continue;
+            };
+            let Some(grid) = cell_data.grid() else {
+                continue;
+            };
             let Some(landscape) = world.landscape(*handle) else {
                 continue;
             };
-            let Some(grid) = world.cell(*handle).and_then(|cell| cell.grid()) else {
-                continue;
-            };
+            let boundary = terrain_boundary_snapshot(world, cell_data);
+            let texture_paths = terrain_texture_paths(world, landscape, &boundary);
 
-            for mesh in terrain_meshes(landscape, grid.x, grid.y) {
-                let texture = mesh
-                    .base_texture
-                    .and_then(|texture| {
-                        terrain_texture(world, assets, texture, &mut missing_textures)
-                    })
-                    .map(|dds| scene.push_texture(dds));
+            for mesh in
+                terrain_meshes_resolved(landscape, grid.x, grid.y, &texture_paths, Some(&boundary))
+            {
+                let crate::terrain::TerrainMesh {
+                    vertices,
+                    indices,
+                    layers,
+                    weights,
+                    ..
+                } = mesh;
+                let surface = terrain_surface(
+                    &layers,
+                    weights,
+                    &texture_paths,
+                    assets,
+                    &mut missing_textures,
+                    &mut terrain_textures,
+                    &mut scene.textures,
+                );
 
-                if texture.is_some() {
+                if surface.layers.iter().any(Option::is_some) {
                     scene.textured += 1;
                 }
 
+                let texture = surface.layers.first().copied().flatten();
                 scene.meshes.push(SceneMesh {
-                    vertices: mesh.vertices,
-                    indices: mesh.indices,
+                    vertices,
+                    indices,
                     material: default_material(),
                     texture,
+                    terrain: Some(surface),
                 });
                 scene.terrain += 1;
             }
@@ -155,13 +190,6 @@ impl WorldScene {
         );
 
         Some(scene)
-    }
-
-    /// Appends a texture source and returns the index stored in [`SceneMesh::texture`].
-    fn push_texture(&mut self, texture: Dds) -> usize {
-        self.textures.push(texture);
-
-        self.textures.len() - 1
     }
 }
 

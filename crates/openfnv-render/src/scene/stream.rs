@@ -15,9 +15,12 @@ use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
 use crate::scene::fade::update_scene_fades;
-use crate::scene::spawn::{SpawnOptions, SpawnedChunk, SpawningWindow, spawn_budget};
+use crate::scene::spawn::{
+    SpawnAssets, SpawnOptions, SpawnedChunk, SpawnedMaterial, SpawningWindow, spawn_budget,
+};
 use crate::scene::worker::{PreparedChunk, SceneService, start_session_worker};
 use crate::settings::RenderSettings;
+use crate::terrain::material::TerrainMaterial;
 
 /// Meshes spawned per frame for a chunk replacement.
 ///
@@ -33,6 +36,10 @@ const RETIRE_PER_FRAME: usize = 4;
 
 /// Maximum hidden chunks allowed to wait for budgeted retirement.
 const MAX_RETIRING_CHUNKS: usize = 64;
+
+mod access;
+mod assets;
+use assets::{retire_chunk_stream, spawn_chunk_stream};
 
 /// The scene streaming plugin.
 pub(crate) struct SceneStreamPlugin;
@@ -61,40 +68,6 @@ pub(crate) trait ChunkStreamResource:
 {
     /// Returns the underlying chunk stream.
     fn chunks_mut(&mut self) -> &mut ChunkStream;
-}
-
-/// Applies a few prepared meshes and textures for entering chunks.
-pub(crate) fn spawn_chunk_stream<R: ChunkStreamResource>(
-    mut commands: Commands,
-    settings: Res<RenderSettings>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<WorldMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut stream: ResMut<R>,
-) {
-    stream.chunks_mut().spawn(
-        &mut commands,
-        SpawnOptions {
-            transparency_coverage: settings.transparency_coverage(),
-            object_fade_multiplier: settings.lod().object_fade_multiplier,
-        },
-        &mut meshes,
-        &mut materials,
-        &mut images,
-    );
-}
-
-/// Releases hidden chunks a few assets at a time.
-pub(crate) fn retire_chunk_stream<R: ChunkStreamResource>(
-    mut commands: Commands,
-    mut stream: ResMut<R>,
-    mut materials: ResMut<Assets<WorldMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-) {
-    stream
-        .chunks_mut()
-        .retire(&mut commands, &mut materials, &mut images, &mut meshes);
 }
 
 /// Visible and in-flight chunks for one streamed scene window.
@@ -144,29 +117,60 @@ impl ChunkStream {
     }
 
     /// Applies a few prepared meshes and textures for entering chunks.
+    ///
+    /// Each finished chunk becomes visible immediately so the center cell
+    /// arrives first; leaving chunks stay visible until every entering chunk
+    /// has finished, then leave together.
     pub(crate) fn spawn(
         &mut self,
         commands: &mut Commands,
         options: SpawnOptions,
-        meshes: &mut Assets<Mesh>,
-        materials: &mut Assets<WorldMaterial>,
-        images: &mut Assets<Image>,
+        assets: SpawnAssets<'_>,
     ) {
         let budget = if self.current.is_empty() {
             INITIAL_SPAWN_PER_FRAME
         } else {
             SPAWN_PER_FRAME
         };
-        let finished = {
+        let (finished_chunks, finished) = {
             let Some(spawning) = self.spawning.as_mut() else {
                 return;
             };
-            spawn_budget(
-                commands, spawning, meshes, materials, images, budget, options,
-            );
+            spawn_budget(commands, spawning, assets, budget, options);
 
-            spawning.pending.is_empty() && spawning.active.is_none()
+            let finished_chunks = std::mem::take(&mut spawning.spawned);
+            let finished = spawning.pending.is_empty() && spawning.active.is_none();
+
+            (finished_chunks, finished)
         };
+
+        for chunk in finished_chunks {
+            if let ChunkKey::Cell { cell, .. } = chunk.key {
+                let replaced: Vec<ChunkKey> = self
+                    .current
+                    .keys()
+                    .copied()
+                    .filter(|key| {
+                        matches!(
+                            key,
+                            ChunkKey::Cell {
+                                cell: existing,
+                                ..
+                            } if *existing == cell
+                        ) && *key != chunk.key
+                    })
+                    .collect();
+
+                for key in replaced {
+                    if let Some(old) = self.current.remove(&key) {
+                        retire(commands, old, &mut self.retiring);
+                    }
+                }
+            }
+
+            commands.entity(chunk.root).insert(Visibility::Visible);
+            self.current.insert(chunk.key, chunk);
+        }
 
         if !finished {
             return;
@@ -183,6 +187,7 @@ impl ChunkStream {
         &mut self,
         commands: &mut Commands,
         materials: &mut Assets<WorldMaterial>,
+        terrain_materials: &mut Assets<TerrainMaterial>,
         images: &mut Assets<Image>,
         meshes: &mut Assets<Mesh>,
     ) {
@@ -190,7 +195,14 @@ impl ChunkStream {
 
         while self.retiring.len() > MAX_RETIRING_CHUNKS {
             let excess = self.retiring.remove(0);
-            release_chunk_now(commands, &excess, meshes, materials, images);
+            release_chunk_now(
+                commands,
+                &excess,
+                meshes,
+                materials,
+                terrain_materials,
+                images,
+            );
         }
 
         let Some(batch) = self.retiring.first_mut() else {
@@ -212,8 +224,8 @@ impl ChunkStream {
                 meshes.remove(handle.id());
             }
 
-            for handle in batch.materials.drain(..).take(RETIRE_PER_FRAME) {
-                materials.remove(handle.id());
+            for material in batch.materials.drain(..).take(RETIRE_PER_FRAME) {
+                remove_material(&material, materials, terrain_materials);
             }
 
             for handle in batch.images.drain(..).take(RETIRE_PER_FRAME) {
@@ -234,15 +246,9 @@ impl ChunkStream {
 
 /// Scene streaming state.
 #[derive(Resource, Default)]
-struct SceneStream {
+pub(crate) struct SceneStream {
     /// Visible and in-flight chunks for the active cell window.
     chunks: ChunkStream,
-}
-
-impl ChunkStreamResource for SceneStream {
-    fn chunks_mut(&mut self) -> &mut ChunkStream {
-        &mut self.chunks
-    }
 }
 
 /// Requests the cell window under the player.
@@ -304,7 +310,7 @@ fn poll_scene(
     }
 }
 
-/// Switches to a completed window, hiding leaving chunks and showing entering ones.
+/// Retires leaving chunks once every entering chunk has finished spawning.
 fn apply_window(
     commands: &mut Commands,
     done: SpawningWindow,
@@ -322,11 +328,6 @@ fn apply_window(
             retire(commands, chunk, retiring);
         }
     }
-
-    for chunk in done.spawned {
-        commands.entity(chunk.root).insert(Visibility::Visible);
-        current.insert(chunk.key, chunk);
-    }
 }
 
 /// Releases one excess hidden chunk immediately to keep the retire queue bounded.
@@ -335,6 +336,7 @@ fn release_chunk_now(
     chunk: &SpawnedChunk,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<WorldMaterial>,
+    terrain_materials: &mut Assets<TerrainMaterial>,
     images: &mut Assets<Image>,
 ) {
     for entity in &chunk.entities {
@@ -347,12 +349,28 @@ fn release_chunk_now(
         meshes.remove(handle.id());
     }
 
-    for handle in &chunk.materials {
-        materials.remove(handle.id());
+    for material in &chunk.materials {
+        remove_material(material, materials, terrain_materials);
     }
 
     for handle in &chunk.images {
         images.remove(handle.id());
+    }
+}
+
+/// Removes one spawned material from its owning asset collection.
+fn remove_material(
+    material: &SpawnedMaterial,
+    materials: &mut Assets<WorldMaterial>,
+    terrain_materials: &mut Assets<TerrainMaterial>,
+) {
+    match material {
+        SpawnedMaterial::World { handle } => {
+            materials.remove(handle.id());
+        }
+        SpawnedMaterial::Terrain { handle } => {
+            terrain_materials.remove(handle.id());
+        }
     }
 }
 

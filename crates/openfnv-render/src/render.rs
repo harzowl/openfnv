@@ -27,6 +27,7 @@ use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::exterior_fog::FogValues;
 use crate::sky::{Sky, SkyLook, resolve_sky_look};
+use crate::terrain::material::{TerrainMaterial, TerrainUniform};
 
 pub(crate) use crate::camera::PlayerCamera;
 
@@ -86,6 +87,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene::stream::SceneStreamPlugin)
+            .add_plugins(crate::terrain::material::TerrainMaterialPlugin)
             .add_plugins(crate::terrain_lod::TerrainLodPlugin)
             .add_systems(
                 Startup,
@@ -103,6 +105,7 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_camera,
                     update_weather_root,
                     update_weather,
+                    update_terrain_materials,
                     update_sky_dome,
                     update_precipitation,
                     crate::sky::stars::update_stars,
@@ -236,6 +239,25 @@ fn update_weather(
         &settings.settings().graphics,
         &settings.settings().debug,
     );
+}
+
+/// Applies the current sky lighting to every terrain material.
+fn update_terrain_materials(
+    sky_frame: Res<SkyLookFrame>,
+    mut materials: ResMut<Assets<TerrainMaterial>>,
+) {
+    let uniform = TerrainUniform::from_look(sky_frame.look_or_neutral());
+    let changed: Vec<_> = materials
+        .iter()
+        .filter(|(_, material)| material.uniform() != uniform)
+        .map(|(id, _)| id)
+        .collect();
+
+    for id in changed {
+        if let Some(mut material) = materials.get_mut(id) {
+            material.set_uniform(uniform);
+        }
+    }
 }
 
 /// Writes the resolved image-space grade and frame adaptation time to the camera.

@@ -5,14 +5,16 @@ use std::collections::BTreeMap;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_data::Landscape;
-use openfnv_formats_dds::Dds;
 use openfnv_models::{ModelCache, ModelPlacement, cell_reference_placements, reference_placements};
 use openfnv_world::{CellHandle, World};
 
-use crate::terrain_meshes;
+use crate::terrain::{TerrainBoundarySnapshot, terrain_meshes_resolved};
 
 use super::chunk::{ChunkKey, ChunkSource, SceneChunk, window_chunk_sources};
-use super::chunk_static::{Statics, default_material, place_model, terrain_texture_path};
+use super::chunk_static::{
+    Statics, default_material, place_model, terrain_boundary_snapshot, terrain_surface,
+    terrain_texture_paths,
+};
 use super::world::SceneMesh;
 
 /// Terrain data captured under the world read lock for one cell chunk.
@@ -26,8 +28,14 @@ pub(crate) struct TerrainSnapshot {
     /// Exterior cell grid Y.
     grid_y: i32,
 
-    /// Diffuse texture paths resolved from landscape base layers.
+    /// Diffuse texture paths resolved from own and boundary landscape layers.
     texture_paths: BTreeMap<FormId, String>,
+
+    /// Shared boundary owner quadrants captured alongside this cell.
+    boundary: TerrainBoundarySnapshot,
+
+    /// Cache digest of this cell's terrain layers and boundary owner data.
+    digest: u64,
 }
 
 /// World-derived inputs for one reusable scene chunk.
@@ -65,7 +73,7 @@ pub(crate) fn snapshot_window(
 /// Snapshots one cell or persistent-reference chunk.
 fn snapshot_chunk(world: &World, source: ChunkSource) -> Option<ChunkSnapshot> {
     match source {
-        ChunkSource::Cell { key, handle } => snapshot_cell_chunk(world, key, handle),
+        ChunkSource::Cell { cell, handle } => snapshot_cell_chunk(world, cell, handle),
         ChunkSource::Reference { key, handle } => {
             let reference = world.reference(handle)?;
             let mut placements = Vec::new();
@@ -81,9 +89,13 @@ fn snapshot_chunk(world: &World, source: ChunkSource) -> Option<ChunkSnapshot> {
 }
 
 /// Snapshots one cell's terrain and enabled reference placements.
-fn snapshot_cell_chunk(world: &World, key: ChunkKey, handle: CellHandle) -> Option<ChunkSnapshot> {
+fn snapshot_cell_chunk(world: &World, cell: FormId, handle: CellHandle) -> Option<ChunkSnapshot> {
     let cell_data = world.cell(handle)?;
     let terrain = snapshot_terrain(world, handle, cell_data);
+    let key = ChunkKey::Cell {
+        cell,
+        terrain: terrain.as_ref().map_or(0, |terrain| terrain.digest),
+    };
     let mut placements = Vec::new();
 
     if !cell_reference_placements(world, cell_data, &mut placements, &|| false) {
@@ -97,7 +109,7 @@ fn snapshot_cell_chunk(world: &World, key: ChunkKey, handle: CellHandle) -> Opti
     })
 }
 
-/// Captures one cell's landscape and resolved diffuse texture paths.
+/// Captures one cell's landscape, boundary owner data and texture paths.
 fn snapshot_terrain(
     world: &World,
     handle: CellHandle,
@@ -106,19 +118,17 @@ fn snapshot_terrain(
     let (Some(landscape), Some(grid)) = (world.landscape(handle), cell_data.grid()) else {
         return None;
     };
-    let mut texture_paths = BTreeMap::new();
-
-    for layer in &landscape.base_layers {
-        if let Some(path) = terrain_texture_path(world, layer.texture) {
-            texture_paths.insert(layer.texture, path);
-        }
-    }
+    let boundary = terrain_boundary_snapshot(world, cell_data);
+    let texture_paths = terrain_texture_paths(world, landscape, &boundary);
+    let digest = boundary.digest(landscape, grid.x, grid.y);
 
     Some(TerrainSnapshot {
         landscape: landscape.clone(),
         grid_x: grid.x,
         grid_y: grid.y,
         texture_paths,
+        boundary,
+        digest,
     })
 }
 
@@ -173,53 +183,53 @@ fn append_terrain_snapshot(
     assets: &AssetSource,
     cancelled: &dyn Fn() -> bool,
 ) -> Option<()> {
-    for mesh in terrain_meshes(&terrain.landscape, terrain.grid_x, terrain.grid_y) {
+    let mut loaded = BTreeMap::new();
+
+    for mesh in terrain_meshes_resolved(
+        &terrain.landscape,
+        terrain.grid_x,
+        terrain.grid_y,
+        &terrain.texture_paths,
+        Some(&terrain.boundary),
+    ) {
         if cancelled() {
             return None;
         }
 
-        let texture =
-            load_terrain_texture(chunk, &terrain.texture_paths, mesh.base_texture, assets);
-        let texture = texture.map(|dds| {
-            chunk.textures.push(dds);
+        let crate::terrain::TerrainMesh {
+            vertices,
+            indices,
+            layers,
+            weights,
+            ..
+        } = mesh;
+        let surface = terrain_surface(
+            &layers,
+            weights,
+            &terrain.texture_paths,
+            assets,
+            &mut chunk.missing_textures,
+            &mut loaded,
+            &mut chunk.textures,
+        );
 
-            chunk.textures.len() - 1
-        });
-
-        if texture.is_some() {
+        if surface.layers.iter().any(Option::is_some) {
             chunk.textured += 1;
         }
 
+        let texture = surface.layers.first().copied().flatten();
         chunk.meshes.push(SceneMesh {
-            vertices: mesh.vertices,
-            indices: mesh.indices,
+            vertices,
+            indices,
             material: default_material(),
             texture,
+            terrain: Some(surface),
         });
         chunk.fades.push(None);
         chunk.terrain += 1;
     }
 
     Some(())
-}
-
-/// Loads one terrain quadrant texture from its resolved archive path.
-fn load_terrain_texture(
-    chunk: &mut SceneChunk,
-    texture_paths: &BTreeMap<FormId, String>,
-    texture_id: Option<FormId>,
-    assets: &AssetSource,
-) -> Option<Dds> {
-    let path = texture_id.and_then(|id| texture_paths.get(&id))?;
-    let dds = assets
-        .read_texture(path)
-        .and_then(|bytes| Dds::from_shared_bytes(bytes).ok());
-
-    if dds.is_none() {
-        *chunk.missing_textures.entry(path.clone()).or_default() += 1;
-    }
-
-    dds
 }
 
 /// Appends one static extraction result into a chunk, rebasing texture indices.

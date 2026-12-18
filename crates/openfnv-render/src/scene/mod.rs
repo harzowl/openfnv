@@ -10,4 +10,4 @@ pub(crate) mod stream;
 pub(crate) mod worker;
 pub(crate) mod world;
 
-pub use world::{SceneMesh, WorldScene};
+pub use world::{SceneMesh, TerrainSurface, WorldScene};

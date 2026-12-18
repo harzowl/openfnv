@@ -32,7 +32,7 @@ pub use openfnv_models::{
 };
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use scene::assets::{image_from_bytes, image_from_shared_bytes};
-pub use scene::{SceneMesh, WorldScene};
+pub use scene::{SceneMesh, TerrainSurface, WorldScene};
 pub use session::SessionHost;
 pub use settings::RenderSettings;
 pub use sky::Sky;
