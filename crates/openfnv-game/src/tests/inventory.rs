@@ -57,7 +57,7 @@ fn add_reference(world: &mut World, cell: CellHandle, form: FormId, base: FormId
                 initially_disabled: false,
                 enable_parent: None,
                 teleport: None,
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("reference");

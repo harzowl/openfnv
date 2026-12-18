@@ -302,6 +302,12 @@ impl Cell {
     pub const fn has_water(&self) -> bool {
         self.named.flags & CELL_HAS_WATER_FLAG != 0
     }
+
+    /// Returns whether the cell's `DATA` flags mark it as a public place.
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        self.named.flags & 0x20 != 0
+    }
 }
 
 /// Reads the region form list from an `XCLR` payload.

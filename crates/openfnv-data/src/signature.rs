@@ -63,6 +63,9 @@ record_kinds! {
     /// `ACTI`; activates an object and uses the static model component.
     Activator => [ACTI],
 
+    /// `WATR`; water type records used by remapping commands.
+    Water => [WATR],
+
     /// `WTHR`; supplies the colour tables used by the world.
     Weather => [WTHR],
 
@@ -140,6 +143,9 @@ const MSTT: Signature = Signature::new(*b"MSTT");
 
 /// The activator record signature.
 const ACTI: Signature = Signature::new(*b"ACTI");
+
+/// The water type record signature.
+const WATR: Signature = Signature::new(*b"WATR");
 
 /// The script record signature.
 const SCPT: Signature = Signature::new(*b"SCPT");
@@ -315,6 +321,12 @@ pub(crate) const MODL: Signature = Signature::new(*b"MODL");
 /// A subrecord whose meaning depends on the record: a static-collection part
 /// base form or a weather cloud-speed table.
 pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
+
+/// Linked reference subrecord.
+pub(crate) const XLKR: Signature = Signature::new(*b"XLKR");
+
+/// Reference lock data subrecord.
+pub(crate) const XLOC: Signature = Signature::new(*b"XLOC");
 
 /// The weather colour group subrecord.
 pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");

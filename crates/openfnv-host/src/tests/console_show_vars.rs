@@ -83,7 +83,7 @@ fn place_ref(world: &mut World, cell_id: FormId, raw: u32, base: u32) {
         initially_disabled: false,
         enable_parent: None,
         teleport: None,
-        special_render_flags: 0,
+        ..Default::default()
     };
 
     world

@@ -265,7 +265,7 @@ fn seed_inventory_container(world: &mut World, cell_id: FormId) {
                 initially_disabled: false,
                 enable_parent: None,
                 teleport: None,
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("crate reference");

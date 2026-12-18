@@ -19,7 +19,7 @@ fn reference(base: FormId, x: f32, y: f32) -> ReferenceData {
         initially_disabled: false,
         enable_parent: None,
         teleport: None,
-        special_render_flags: 0,
+        ..Default::default()
     }
 }
 

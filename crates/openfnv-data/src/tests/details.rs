@@ -62,9 +62,57 @@ fn decodes_interior_lighting() {
 }
 
 #[test]
-fn classifies_doors_separately() {
+fn decodes_reference_links_open_default_and_lock_data() {
+    let base = 0x900u32.to_le_bytes();
+    let transform = [0.0f32; 6].map(f32::to_le_bytes).concat();
+    let linked = 0x801u32.to_le_bytes();
+    let mut xloc = vec![0u8; 20];
+    xloc[0] = 50;
+    xloc[4..8].copy_from_slice(&0x802u32.to_le_bytes());
+    xloc[8] = 1;
+    xloc[12..16].copy_from_slice(&2u32.to_le_bytes());
+
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([
+            (b"NAME", &base),
+            (b"DATA", &transform),
+            (b"XLKR", &linked),
+            (b"ONAM", &[]),
+            (b"XLOC", &xloc),
+        ]),
+    )
+    .expect("reference");
+
+    assert_eq!(reference.linked_ref, Some(FormId::from_raw(0x801)));
+    assert!(reference.open_by_default);
+
+    let lock = reference.lock.expect("lock");
+    assert_eq!(lock.level, 50);
+    assert_eq!(lock.key, Some(FormId::from_raw(0x802)));
+    assert!(lock.locked);
+    assert_eq!(lock.broken_stage, 2);
+    assert!(matches!(
+        Reference::decode(
+            RecordFlags::from_raw(0),
+            fields([
+                (b"NAME", &base),
+                (b"DATA", &transform),
+                (b"XLOC", &[0u8; 19])
+            ]),
+        ),
+        Err(DataError::WrongSize { expected: 20, .. })
+    ));
+}
+
+#[test]
+fn classifies_doors_and_water_separately() {
     assert_eq!(
         RecordKind::from_signature(sig(b"DOOR")),
         Some(RecordKind::Door)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"WATR")),
+        Some(RecordKind::Water)
     );
 }

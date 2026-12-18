@@ -113,7 +113,7 @@ fn add_door(world: &mut World, cell_id: FormId) -> FormId {
                     door: FormId::from_raw(0x803),
                     transform: Transform::default(),
                 }),
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("place door");
