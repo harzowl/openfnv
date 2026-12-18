@@ -271,18 +271,21 @@ impl Item {
     fn decode_dnam(&mut self, data: &[u8]) -> Result<()> {
         match self.kind {
             ItemKind::Armor => {
-                if data.len() < 8 {
+                if data.len() < 4 || (data.len() > 4 && data.len() < 8) {
                     return Err(DataError::WrongSize {
                         signature: DNAM,
                         size: data.len(),
-                        expected: 8,
+                        expected: if data.len() < 4 { 4 } else { 8 },
                     });
                 }
 
                 let rating = i16::from_le_bytes([data[0], data[1]]);
 
                 self.armor_rating = f32::from(rating) / 100.0;
-                self.armor_dt = f32_value(DNAM, data.get(4..8).unwrap_or_default())?;
+
+                if data.len() >= 8 {
+                    self.armor_dt = f32_value(DNAM, data.get(4..8).unwrap_or_default())?;
+                }
             }
             ItemKind::Weapon if data.len() >= 13 => {
                 self.non_playable = data[12] & 0x80 != 0;
