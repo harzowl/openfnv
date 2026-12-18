@@ -194,6 +194,7 @@ fn seed_references(world: &mut World) {
     let door = Static {
         editor_id: Some("TestDoor".to_string()),
         model: Some("door.nif".to_string()),
+        script: None,
     };
     let door_handle = world.form(DOOR_BASE).expect("door form");
     world.set_static(door_handle, door).expect("door");
@@ -318,6 +319,7 @@ fn seed_leveled_actor(world: &mut World) {
                 calc_level_min: 1,
                 calc_level_max: 10,
                 pc_level_mult: false,
+                script: None,
             },
         )
         .expect("actor base");

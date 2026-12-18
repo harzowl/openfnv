@@ -2,9 +2,9 @@
 
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::text;
+use crate::bytes::{text, u32_value as read_u32};
 use crate::error::{DataError, Result};
-use crate::signature::{ACBS, EDID, FULL};
+use crate::signature::{ACBS, EDID, FULL, SCRI};
 
 /// Configuration fields from `NPC_` and `CREA` actor base records.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -29,6 +29,9 @@ pub struct ActorBase {
 
     /// Whether the level field is a player-level multiplier.
     pub pc_level_mult: bool,
+
+    /// Attached script form from `SCRI`, when present.
+    pub script: Option<openfnv_core::FormId>,
 }
 
 impl ActorBase {
@@ -48,6 +51,7 @@ impl ActorBase {
         match field {
             EDID => self.editor_id = Some(text(field, data)?),
             FULL => self.name = Some(text(field, data)?),
+            SCRI => self.script = Some(openfnv_core::FormId::from_raw(read_u32(field, data)?)),
             ACBS => self.apply_configuration(data)?,
             _ => {}
         }

@@ -15,6 +15,7 @@ pub(crate) mod reference;
 pub(crate) mod region;
 pub(crate) mod script;
 pub(crate) mod settings;
+pub(crate) mod static_record;
 pub(crate) mod textures;
 pub(crate) mod weather;
 pub(crate) mod weather_types;
@@ -26,36 +27,9 @@ use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{
-    CNAM, DATA, EDID, FULL, INAM, MODL, NAMD, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR, XCLW,
+    CNAM, DATA, EDID, FULL, INAM, NAMD, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR, XCLW,
 };
 use crate::transform::Transform;
-
-/// A `STAT` model reference; doors and activators reuse the same fields.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Static {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
-
-    /// Model path from `MODL`.
-    pub model: Option<String>,
-}
-
-impl Static {
-    /// Decodes a `STAT` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
-        let mut value = Self::default();
-
-        for (signature, data) in fields {
-            match signature {
-                EDID => value.editor_id = Some(text(signature, data)?),
-                MODL => value.model = Some(text(signature, data)?),
-                _ => {}
-            }
-        }
-
-        Ok(value)
-    }
-}
 
 /// Editor ID, display name and flags shared by worldspaces and cells.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -482,3 +456,5 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
 
     Ok(value)
 }
+
+pub use static_record::Static;

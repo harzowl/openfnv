@@ -133,6 +133,7 @@ fn inventory_world() -> (World, FormId) {
             Static {
                 editor_id: Some("TestDoor".to_string()),
                 model: Some("door.nif".to_string()),
+                script: None,
             },
         )
         .expect("door");

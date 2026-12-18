@@ -4,7 +4,7 @@ use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use super::fields;
-use crate::{ActorBase, ArmorAddon, DataError, Item, ItemKind, LeveledItem, RecordKind};
+use crate::{ActorBase, ArmorAddon, DataError, Item, ItemKind, LeveledItem, RecordKind, Static};
 
 fn leveled_entry(level: i16, item: u32, count: i16) -> Vec<u8> {
     let mut data = level.to_le_bytes().to_vec();
@@ -95,6 +95,7 @@ fn decodes_armor_addons_and_actor_bases() {
     let actor = ActorBase::decode(fields([
         (b"EDID", b"TestNPC\0"),
         (b"FULL", b"Test NPC\0"),
+        (b"SCRI", &0x0100_0700u32.to_le_bytes()),
         (b"ACBS", &acbs),
     ]))
     .expect("actor base");
@@ -107,6 +108,7 @@ fn decodes_armor_addons_and_actor_bases() {
     assert_eq!(actor.calc_level_max, 5);
     assert_eq!(actor.effective_level(2), 3);
     assert_eq!(actor.effective_level(10), 5);
+    assert_eq!(actor.script, Some(FormId::from_raw(0x0100_0700)));
 
     let error = ActorBase::decode(fields([(b"ACBS", &[0u8; 15])])).expect_err("short acbs");
     assert!(matches!(error, DataError::WrongSize { expected: 16, .. }));
@@ -116,10 +118,22 @@ fn decodes_armor_addons_and_actor_bases() {
 fn decodes_item_biped_model_list_and_maps_new_record_kinds() {
     let item = Item::decode(
         ItemKind::Armor,
-        fields([(b"BIPL", &0x0100_0800u32.to_le_bytes())]),
+        fields([
+            (b"BIPL", &0x0100_0800u32.to_le_bytes()),
+            (b"SCRI", &0x0100_0801u32.to_le_bytes()),
+        ]),
     )
     .expect("armor biped list");
     assert_eq!(item.biped_model_list, Some(FormId::from_raw(0x0100_0800)));
+    assert_eq!(item.script, Some(FormId::from_raw(0x0100_0801)));
+
+    let model = Static::decode(fields([
+        (b"EDID", b"ScriptedDoor\0"),
+        (b"MODL", b"door.nif\0"),
+        (b"SCRI", &0x0100_0802u32.to_le_bytes()),
+    ]))
+    .expect("scripted static");
+    assert_eq!(model.script, Some(FormId::from_raw(0x0100_0802)));
 
     assert_eq!(
         RecordKind::from_signature(Signature::new(*b"LVLI")),

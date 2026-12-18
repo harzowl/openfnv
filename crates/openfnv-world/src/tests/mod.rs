@@ -1,5 +1,3 @@
-//! World state tests with synthetic forms.
-
 use openfnv_core::{FormId, Radians};
 use openfnv_data::{
     Cell as CellData, CellGrid, LandTexture, Landscape, Named, Position, RecordKind,
@@ -35,6 +33,7 @@ fn static_value() -> Static {
     Static {
         editor_id: Some("Rock".to_string()),
         model: Some("meshes\\rocks\\rock.nif".to_string()),
+        script: None,
     }
 }
 
