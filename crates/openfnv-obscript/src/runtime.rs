@@ -203,7 +203,7 @@ impl ScriptRuntime {
     }
 
     /// Runs due quest scripts for one frame in quest-list order.
-    pub fn update(&mut self, world: &World, delta: Seconds, view: &ScriptView) {
+    pub fn update(&mut self, world: &mut World, delta: Seconds, view: &ScriptView) {
         if !self.scripts_enabled {
             return;
         }
@@ -227,7 +227,7 @@ impl ScriptRuntime {
                 continue;
             }
 
-            let Some(script) = script_of(world, quest.script) else {
+            let Some(script) = script_of(world, quest.script).cloned() else {
                 continue;
             };
 
@@ -243,14 +243,14 @@ impl ScriptRuntime {
                 elapsed
             });
             let mut host = HostAdapter {
-                world,
+                world: &mut *world,
                 view,
                 shared,
                 seconds_passed: seconds,
                 processor_count: *processor_count,
             };
 
-            let result = vm::run_script(script, &mut quest.locals, &mut host);
+            let result = vm::run_script(&script, &mut quest.locals, &mut host);
 
             if quest.locals.take_dirty() {
                 shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
@@ -270,7 +270,7 @@ impl ScriptRuntime {
             }
         }
 
-        drain_post_frame(world, view, shared, *processor_count);
+        drain_post_frame(&*world, view, shared, *processor_count);
     }
 
     /// Returns a shared global override when a script wrote the global.

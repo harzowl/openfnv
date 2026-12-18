@@ -34,6 +34,7 @@ pub fn registered_script_commands() -> Vec<&'static str> {
 pub use error::ScriptError;
 pub use host::{
     ActiveActivator, InventoryHost, ScriptAngles, ScriptHost, ScriptView, TypedItemFilter,
+    WorldEditHost, WorldHost, WorldQueryHost,
 };
 pub use inventory::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
 pub use runtime::ScriptRuntime;

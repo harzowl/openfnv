@@ -44,7 +44,7 @@ pub(super) fn add_quest_script_with(
 #[test]
 fn rejected_quest_commands_are_left_out_of_runtime_instances() {
     let mut world = openfnv_world::World::default();
-    let bad = script_with_body(line(None, 0x1020, &0u16.to_le_bytes()), Vec::new());
+    let bad = script_with_body(line(None, 0x100d, &[]), Vec::new());
 
     add_quest_script(&mut world, bad);
 
@@ -149,8 +149,8 @@ fn quest_scripts_can_read_another_quests_locals() {
 
     let mut runtime = ScriptRuntime::new(&world);
     let view = view();
-    runtime.update(&world, Seconds::new(0.1), &view);
-    runtime.update(&world, Seconds::new(0.1), &view);
+    runtime.update(&mut world, Seconds::new(0.1), &view);
+    runtime.update(&mut world, Seconds::new(0.1), &view);
 
     assert_eq!(runtime.global_override(global), Some(3.0));
 }
@@ -199,7 +199,7 @@ pub(super) fn add_reference(
                 initially_disabled: disabled,
                 enable_parent: None,
                 teleport: None,
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("reference");
@@ -245,6 +245,8 @@ pub(super) fn view() -> ScriptView {
         day_of_week: 0,
         container: None,
         player_level: 1,
+        player_cell: Some(FormId::from_raw(0x900)),
+        frame_delta: 0.1,
     }
 }
 
@@ -343,7 +345,7 @@ fn set_quest_delay_stores_a_processing_delay_override() {
     add_quest_script_with(&mut world, 0x0100_0100, script, 0.1);
 
     let mut runtime = ScriptRuntime::new(&world);
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
 
     assert!(
         (runtime
@@ -371,11 +373,11 @@ fn toggle_script_processing_pauses_and_resumes_quest_runs() {
     assert!(runtime.script_processing_enabled());
     assert!(!runtime.toggle_script_processing());
 
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
     assert_eq!(runtime.reference_enabled_override(reference), None);
 
     assert!(runtime.toggle_script_processing());
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
     assert_eq!(runtime.reference_enabled_override(reference), Some(true));
 }
 
@@ -399,7 +401,7 @@ fn script_requests_global_time_multiplier_changes() {
     );
 
     let mut runtime = ScriptRuntime::new(&world);
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
 
     assert_eq!(
         runtime.take_time_multiplier_action(),
@@ -443,8 +445,8 @@ fn script_random_percent_uses_the_shared_generator() {
 
     let mut runtime = ScriptRuntime::new(&world);
     runtime.set_random_seed(1);
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
     assert_eq!(runtime.global_override(global), Some(80.0));
-    runtime.update(&world, Seconds::new(0.1), &view());
+    runtime.update(&mut world, Seconds::new(0.1), &view());
     assert_eq!(runtime.global_override(global), Some(50.0));
 }

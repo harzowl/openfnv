@@ -21,9 +21,9 @@ impl Session {
         );
         let rotation = player_rotation(self.rotation);
         let interior = self.worldspace.is_none();
-        let world = self
+        let mut world = self
             .world
-            .read()
+            .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let raining = self.weather.is_raining(&world);
         let snowing = self.weather.is_snowing(&world);
@@ -44,9 +44,11 @@ impl Session {
             day_of_week: self.days_passed % 7,
             container: None,
             player_level: 1,
+            player_cell: Some(self.cell_id),
+            frame_delta: delta.value(),
         };
 
-        self.script.update(&world, delta, &view);
+        self.script.update(&mut world, delta, &view);
         drop(world);
         self.apply_script_time_multiplier();
         self.apply_script_weather_actions();

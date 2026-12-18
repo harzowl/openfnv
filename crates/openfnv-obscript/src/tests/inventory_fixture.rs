@@ -100,7 +100,7 @@ fn add_reference(world: &mut World, form: FormId, base: FormId) {
                 initially_disabled: false,
                 enable_parent: None,
                 teleport: None,
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("reference");
@@ -393,7 +393,7 @@ impl Fixture {
     pub(super) fn call(&mut self, index: u16, owner: Option<FormId>, parts: &[Vec<u8>]) -> f64 {
         let data = arguments(parts);
         let mut host = HostAdapter {
-            world: &self.world,
+            world: &mut self.world,
             view: &self.view,
             shared: &mut self.shared,
             seconds_passed: 0.5,

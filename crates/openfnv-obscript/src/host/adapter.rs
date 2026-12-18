@@ -11,10 +11,10 @@ use super::{PLAYER_REFERENCE, ScriptAngles, ScriptHost, ScriptView};
 /// Degrees per radian used by `GetAngle` and `SetAngle`.
 const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
 
-/// Host implementation over one immutable session view and shared script state.
+/// Host implementation over one session view, mutable world and shared script state.
 pub(crate) struct HostAdapter<'a> {
-    /// World queried for forms and initial reference state.
-    pub(crate) world: &'a World,
+    /// World queried and edited by script commands.
+    pub(crate) world: &'a mut World,
 
     /// Player pose, interior mode and weather condition.
     pub(crate) view: &'a ScriptView,
@@ -31,7 +31,7 @@ pub(crate) struct HostAdapter<'a> {
 
 impl HostAdapter<'_> {
     /// Resolves a placed reference form to its world handle.
-    fn reference_of(
+    pub(crate) fn reference_of(
         &self,
         form: FormId,
     ) -> Option<(&openfnv_world::Reference, openfnv_world::ReferenceHandle)> {
@@ -42,14 +42,14 @@ impl HostAdapter<'_> {
     }
 
     /// Returns an error when a non-player form is not a placed reference.
-    fn require_reference(&self, form: FormId) -> Result<(), ScriptError> {
+    pub(crate) fn require_reference(&self, form: FormId) -> Result<(), ScriptError> {
         self.reference_of(form)
             .map(|_| ())
             .ok_or(ScriptError::MissingReference)
     }
 
     /// Returns the effective transform of a reference, including overrides.
-    fn effective_transform(&self, form: FormId) -> Option<Transform> {
+    pub(crate) fn effective_transform(&self, form: FormId) -> Option<Transform> {
         if form == PLAYER_REFERENCE {
             return Some(Transform::new(self.view.feet, self.view.rotation));
         }
@@ -69,7 +69,7 @@ impl HostAdapter<'_> {
     }
 
     /// Returns the base enabled state before pending action lists apply.
-    fn base_enabled(&self, form: FormId) -> Result<bool, ScriptError> {
+    pub(crate) fn base_enabled(&self, form: FormId) -> Result<bool, ScriptError> {
         if form == PLAYER_REFERENCE {
             return Ok(true);
         }

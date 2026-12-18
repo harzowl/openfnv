@@ -6,6 +6,8 @@ use openfnv_data::GameSettingValue;
 use crate::error::ScriptError;
 use crate::{InventoryHost, ScriptAngles, ScriptHost};
 
+mod world;
+
 pub(super) struct MockHost {
     pub(super) game_setting: Option<GameSettingValue>,
     pub(super) raining: bool,

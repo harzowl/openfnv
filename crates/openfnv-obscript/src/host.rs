@@ -7,9 +7,14 @@ use super::error::ScriptError;
 
 mod adapter;
 mod inventory;
+mod world;
+mod world_edit;
+mod world_query;
+mod world_support;
 
 pub(crate) use adapter::{HostAdapter, perform_move};
 pub(crate) use inventory::ensure_inventory;
+pub use world::{WorldEditHost, WorldHost, WorldQueryHost};
 
 /// Script-level form ID that names the player reference in compiled data.
 pub(super) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
@@ -78,6 +83,12 @@ pub struct ScriptView {
 
     /// Player level used by leveled-list inventory selection.
     pub player_level: u32,
+
+    /// Cell FormID currently containing the player, when loaded.
+    pub player_cell: Option<FormId>,
+
+    /// Frame delta in seconds used by per-second script animation commands.
+    pub frame_delta: f32,
 }
 
 /// Parameters for one typed inventory removal or transfer.
@@ -197,7 +208,7 @@ pub trait InventoryHost {
 }
 
 /// Command side of the script VM, implemented by the session host adapter.
-pub trait ScriptHost: InventoryHost {
+pub trait ScriptHost: InventoryHost + WorldHost {
     /// Returns whether the sky's rain condition holds.
     fn is_raining(&self) -> bool;
 

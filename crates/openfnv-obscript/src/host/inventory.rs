@@ -315,22 +315,24 @@ impl InventoryHost for HostAdapter<'_> {
         item: FormId,
         equipped: bool,
     ) -> Result<(), ScriptError> {
-        let world = self.world;
+        self.seed_inventory(owner)?;
+
+        let HostAdapter { world, shared, .. } = self;
         let item_data = world.item_by_form(item).cloned();
+        let inventory = shared.inventories.entry(owner).or_default();
 
-        self.inventory_mut(owner)?
-            .equip_with(item, equipped, |stack| {
-                let Some(data) = world.item_by_form(stack.item) else {
-                    return false;
-                };
-                let Some(item_data) = item_data.as_ref() else {
-                    return false;
-                };
+        inventory.equip_with(item, equipped, |stack| {
+            let Some(data) = world.item_by_form(stack.item) else {
+                return false;
+            };
+            let Some(item_data) = item_data.as_ref() else {
+                return false;
+            };
 
-                data.kind == item_data.kind
-                    && (item_data.kind == ItemKind::Weapon
-                        || data.biped_slots & item_data.biped_slots != 0)
-            });
+            data.kind == item_data.kind
+                && (item_data.kind == ItemKind::Weapon
+                    || data.biped_slots & item_data.biped_slots != 0)
+        });
 
         Ok(())
     }
