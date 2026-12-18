@@ -40,7 +40,7 @@ pub use records::parameter_data::{
     ImageSpaceQuad, ImageSpaceTriple,
 };
 pub use records::quest::Quest;
-pub use records::reference::{EnableParent, Reference, Teleport};
+pub use records::reference::{EnableParent, LockData, Reference, Teleport};
 pub use records::region::{Region, RegionPoint, RegionShape};
 pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};
 pub use records::settings::{GameSetting, GameSettingKind, GameSettingValue, Global, GlobalKind};

@@ -79,22 +79,14 @@ fn place_reference(world: &mut World, raw: u32, base: u32) -> FormId {
     let reference = world.form(form(raw)).expect("reference form");
     let base_handle = world.form(form(base)).expect("base form");
     let cell = world.cell_by_id(cell_id).expect("cell");
+    let data = ReferenceData {
+        base: form(base),
+        transform: Transform::new(openfnv_core::Position::ZERO, Rotation::ZERO),
+        scale: 1.0,
+        ..ReferenceData::default()
+    };
     world
-        .place_reference(
-            reference,
-            base_handle,
-            cell,
-            ReferenceData {
-                editor_id: None,
-                base: form(base),
-                transform: Transform::new(openfnv_core::Position::ZERO, Rotation::ZERO),
-                scale: 1.0,
-                initially_disabled: false,
-                enable_parent: None,
-                teleport: None,
-                special_render_flags: 0,
-            },
-        )
+        .place_reference(reference, base_handle, cell, data)
         .expect("place");
 
     form(raw)

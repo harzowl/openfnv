@@ -81,7 +81,7 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::TextureSet => terrain::load_texture_set(context)?,
         RecordKind::Script => script::load_script(context)?,
         RecordKind::Quest => script::load_quest(context)?,
-        RecordKind::Reference | RecordKind::Other => {}
+        RecordKind::Water | RecordKind::Reference | RecordKind::Other => {}
     }
 
     Ok(())

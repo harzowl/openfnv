@@ -6,7 +6,7 @@ use openfnv_formats_esm::{RecordFlags, Signature};
 use crate::bytes::{f32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, NAME, XESP, XSCL, XSRF, XTEL};
+use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XSCL, XSRF, XTEL};
 use crate::transform::Transform;
 use openfnv_core::{Position, Radians};
 
@@ -39,6 +39,49 @@ pub struct Reference {
 
     /// Raw special render flags from `XSRF`, defaulting to zero.
     pub special_render_flags: u32,
+
+    /// Linked reference form from `XLKR`, when present.
+    pub linked_ref: Option<FormId>,
+
+    /// Whether `ONAM` marks the reference as open by default.
+    pub open_by_default: bool,
+
+    /// Lock configuration from `XLOC`, when present.
+    pub lock: Option<LockData>,
+}
+
+/// Lock level, key form and initial lock flag from `XLOC`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LockData {
+    /// Lock difficulty level byte from the record.
+    pub level: u8,
+
+    /// Key form from `XLOC`, when non-zero.
+    pub key: Option<FormId>,
+
+    /// Whether the lock starts locked.
+    pub locked: bool,
+
+    /// Raw broken-lock progress word from `XLOC`; nonzero marks a broken lock.
+    pub broken_stage: u32,
+}
+
+impl Default for Reference {
+    fn default() -> Self {
+        Self {
+            editor_id: None,
+            base: FormId::from_raw(0),
+            transform: Transform::default(),
+            scale: 1.0,
+            initially_disabled: false,
+            enable_parent: None,
+            teleport: None,
+            special_render_flags: 0,
+            linked_ref: None,
+            open_by_default: false,
+            lock: None,
+        }
+    }
 }
 
 /// `XSRF` bit marking a region-imposter reference.
@@ -85,6 +128,9 @@ impl Reference {
         let mut enable_parent = None;
         let mut teleport = None;
         let mut special_render_flags = 0;
+        let mut linked_ref = None;
+        let mut open_by_default = false;
+        let mut lock = None;
 
         for (signature, data) in fields {
             match signature {
@@ -115,6 +161,26 @@ impl Reference {
                     enable_parent = Some(EnableParent {
                         parent: FormId::from_raw(u32_value(signature, &data[..4])?),
                         opposite: data[4] & ENABLE_PARENT_OPPOSITE != 0,
+                    });
+                }
+                XLKR => linked_ref = Some(FormId::from_raw(u32_value(signature, data)?)),
+                ONAM => open_by_default = true,
+                XLOC => {
+                    if data.len() < 20 {
+                        return Err(DataError::WrongSize {
+                            signature,
+                            size: data.len(),
+                            expected: 20,
+                        });
+                    }
+
+                    let key = u32_value(signature, &data[4..8])?;
+                    let broken = u32_value(signature, &data[12..16])?;
+                    lock = Some(LockData {
+                        level: data[0],
+                        key: (key != 0).then(|| FormId::from_raw(key)),
+                        locked: data[8] & 0x01 != 0,
+                        broken_stage: broken,
                     });
                 }
                 XTEL => {
@@ -155,6 +221,9 @@ impl Reference {
             enable_parent,
             teleport,
             special_render_flags,
+            linked_ref,
+            open_by_default,
+            lock,
         })
     }
 

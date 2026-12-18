@@ -196,7 +196,7 @@ fn add_rain_reference(world: &mut World, cell: CellHandle) {
                 initially_disabled: true,
                 enable_parent: None,
                 teleport: None,
-                special_render_flags: 0,
+                ..Default::default()
             },
         )
         .expect("reference");

@@ -311,7 +311,7 @@ mod tests {
             enable_parent: None,
             teleport: None,
             editor_id: Some("Ref".to_string()),
-            special_render_flags: 0,
+            ..Default::default()
         };
         world
             .place_reference(ref_form, stat, persistent, reference)

@@ -105,6 +105,8 @@ pub(crate) fn decode_reference(
         teleport.door = resolve(teleport.door)?;
     }
 
+    data.linked_ref = data.linked_ref.map(&mut resolve).transpose()?;
+
     Ok(Some(data))
 }
 
