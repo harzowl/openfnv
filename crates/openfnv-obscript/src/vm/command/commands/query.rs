@@ -102,6 +102,25 @@ impl ExecuteCommand for GetScale {
     }
 }
 
+/// Returns one loaded game-setting value by editor ID.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x100, name = "GetGameSetting")]
+struct GetGameSetting {
+    /// Editor ID of the setting to query.
+    #[arg(string)]
+    name: String,
+}
+
+impl ExecuteCommand for GetGameSetting {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(context
+            .host
+            .game_setting_value(&self.name)
+            .and_then(|value| value.script_number())
+            .unwrap_or(0.0))
+    }
+}
+
 /// Returns the elapsed script seconds value.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x00c, name = "GetSecondsPassed")]

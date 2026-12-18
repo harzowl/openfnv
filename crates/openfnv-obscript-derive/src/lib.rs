@@ -14,9 +14,9 @@ use proc_macro::TokenStream;
 /// Derives an ObScript command from a named-field struct.
 ///
 /// `#[command(index = 0x006, name = "GetPos", owner)]` supplies the metadata.
-/// Each field uses `#[arg(axis)]`, `#[arg(reference)]`, `#[arg(number)]` or
-/// `#[arg(integer)]`, optionally with `optional, default = ...`. The derive
-/// generates decoding and registers the command automatically.
+/// Each field uses `#[arg(axis)]`, `#[arg(reference)]`, `#[arg(string)]`,
+/// `#[arg(number)]` or `#[arg(integer)]`, optionally with `optional, default = ...`.
+/// The derive generates decoding and registers the command automatically.
 #[proc_macro_derive(ObscriptCommand, attributes(command, arg))]
 pub fn derive_obscript_command(input: TokenStream) -> TokenStream {
     let parsed = syn::parse_macro_input!(input as syn::DeriveInput);
