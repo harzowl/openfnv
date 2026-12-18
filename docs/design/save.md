@@ -22,6 +22,7 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 - The player's reference-space feet position and reference rotation.
 - Changed global values as FormID and `f32` pairs; the session writes `GameHour` and `GameDaysPassed`.
 - Dynamic inventory state: holder stacks with item, count, condition, equipped flag and optional owner/leveled-list source; item value overrides; reference barter gold, merchant container and minimal-use overrides; the player sold-stolen total and power-armor flag.
+- Per-reference and inventory-item script locals are runtime state that is not yet serialized; save-backed quest and script locals tracking lives under #35 and #174.
 
 `Header::new` fills the save number, player name, location and formatted play time. The session currently writes the placeholder name `Courier` until character creation supplies an identity; `TODO(#27)` tracks that work in the session save path.
 

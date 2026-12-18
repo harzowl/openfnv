@@ -71,7 +71,7 @@ Supported command handlers are:
 - `RefreshINI` restores the live settings view from the loaded configuration or the last `SaveIniFiles` snapshot.
 - `SaveIniFiles` snapshots the live settings view in memory so `RefreshINI` can restore it; it never writes retail INI files.
 - `Show` / `TST <value>` echoes `Value = <value>` with four decimal places.
-- `ShowVars` / `SV` lists loaded globals in insertion order with script overrides and type-formatted values, returning the header and entries from the global fallback; reference-script locals and container item locals are tracked with reference script attachments under #469 and will print before that fallback once those systems exist.
+- `ShowVars` / `SV` prints a reference's base-form script locals first, then scripted container item locals in inventory order. Reference-valued locals echo as eight-digit FormIDs, string-flag locals as decimals and other locals with four decimals; a script with no variables prints `No variables in script <name>`. When the target has no attached script and no scripted inventory items, it returns the loaded global header and entries in insertion order with script overrides and type-formatted values.
 - `ShowInventory` / `INV` prints the holder name, reference FormID and distinct item count followed by one line per stack with count, display name, FormID, weapon or armor condition and worn or non-playable suffixes; items with a `BIPL` link also print the biped model form-list line and each child form line. Empty inventories print nothing.
 - `ToggleScripts` / `TSCR` toggles session script processing and echoes `Script processing enabled.` or `Script processing disabled.`.
 

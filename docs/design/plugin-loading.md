@@ -14,7 +14,7 @@ The passes make file order irrelevant for references that point at forms later i
 
 ## Scripts and quests
 
-The loader decodes `SCPT` records through `Script::decode` and resolves every direct `SCRO` form reference through the load order; a later `QUST` script link in `SCRI` is resolved the same way. The decoded script and quest components are stored on their world forms and the script runtime screens quest scripts before scheduling them.
+The loader decodes `SCPT` records through `Script::decode` and resolves every direct `SCRO` form reference through the load order; quest links and scriptable base-form `SCRI` links (items, statics/doors/activators and `NPC_`/`CREA` actor bases) are resolved the same way. The decoded script, quest, item, static and actor-base components are stored on their world forms, and the script runtime screens quest scripts before scheduling them.
 
 ## Group context
 
