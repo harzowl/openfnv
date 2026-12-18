@@ -61,7 +61,10 @@ rather than `Visibility::Visible`, so hiding or retiring their chunk root hides
 every static in the chunk instead of leaving old geometry drawn over its
 replacement. Terrain meshes
 do not carry a model fade; they follow the loaded cell window and terrain LOD
-stream.
+stream. Region-imposter meshes skip the distance fade and stay hidden unless
+their reference is in the current cell's active region imposter set; an
+imposter visibility system fades them in and out over the same short handover
+times alongside the chunk fade system.
 
 ## Terrain LOD stream
 

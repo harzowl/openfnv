@@ -141,7 +141,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCCM` interior climate, `XCIM` image space, `XCLW` water height |
 | `IMGS` | `EDID`, `DNAM` base image-space parameters                                                                                                                |
 | `IMAD` | `EDID`, `DNAM` header, `IAD` parameter rows, `TNAM` tint keys, `NAM3` fade keys                                                                           |
-| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link                                        |
+| `REFR` | `EDID`, `NAME` base form, `DATA` position and pitch/roll/yaw, `XSCL` scale, `XESP` enable parent, `XTEL` door link, `XSRF` special render flags           |
 | `LAND` | `DATA` presence flags, `VHGT` heights, `VNML` normals, `VCLR` colours, `BTXT`/`ATXT`/`VTXT` layers                                                        |
 | `LTEX` | `EDID`, `TNAM` texture set                                                                                                                                |
 | `TXST` | `EDID`, `TX00` diffuse path, `TX01` normal path                                                                                                           |
@@ -189,6 +189,8 @@ A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the
 `BTXT` and `ATXT` are eight bytes: a form ID, a quadrant byte and, for `ATXT`, the layer number at offset 6. Layer numbers above five clamp to five. Each `ATXT` is followed by its `VTXT` payload, eight bytes per sparse weight: a vertex index in the quadrant's 17 by 17 grid, two reserved bytes and an `f32` opacity. An opacity above one is treated as a percentage and divided by 100 on load. A missing `BTXT` base for a quadrant and an `ATXT` form ID of zero select the engine default landscape diffuse texture `Landscape\DirtWasteland01.dds`. Quadrants are numbered south-west, south-east, north-west, north-east.
 
 A reference's `XESP` carries a parent reference FormID, a flags byte and three padding bytes. The reference follows its parent's enabled state, or takes the opposite state when bit 0 of the flags byte is set; an enable parent overrides the record header's initially-disabled flag. The record header flag `0x800` marks a reference as initially disabled when no enable parent applies. `Reference` stores both values so the renderer and collision builder see the same loaded state.
+
+`XSRF` is a 32-bit reference special-render flags word. Bit `0x2` marks a region imposter, a distant proxy shown only while its reference appears in the imposter list of an active region. A region imposter data entry is an `RDAT` of type 8 followed by `RDID`, a run of 4-byte reference FormIDs.
 
 A load door's `REFR` carries a 32-byte `XTEL`: the linked door FormID, the destination position, the destination rotation and a flag byte. The linked reference's parent cell is the destination cell, so interior cells need no landscape or grid.
 
