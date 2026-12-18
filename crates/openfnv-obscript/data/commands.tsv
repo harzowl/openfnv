@@ -1,7 +1,7 @@
 # scope	opcode	name	alias	description	requires_reference	docs_url	status	blocker	owner	parameter type_id, optional, label triples
 # Descriptions include concise fallback text where the retail table is blank.
-C	256	Show	TST	Show global scripts and variables.	0	https://geckwiki.com/index.php?search=Show	blocked	script		2	0	Float
-C	257	ShowVars	SV	Show variables on object. [player->sv]	1	https://geckwiki.com/index.php?search=ShowVars	blocked	script	
+C	256	Show	TST	Show global scripts and variables.	0	https://geckwiki.com/index.php?search=Show	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs	2	0	Float
+C	257	ShowVars	SV	Show variables on object. [player->sv]	1	https://geckwiki.com/index.php?search=ShowVars	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
 C	258	ShowQuestVars	SQV	Show quest variables. [svq QuestID]	0	https://geckwiki.com/index.php?search=ShowQuestVars	blocked	quests		14	0	Quest
 C	259	ShowQuests	SQ	List quests.	0	https://geckwiki.com/index.php?search=ShowQuests	blocked	quests	
 C	260	ToggleCombatStats	TCS	Toggle combat stats display.	0	https://geckwiki.com/index.php?search=ToggleCombatStats	blocked	combat	
@@ -59,7 +59,7 @@ C	311	ToggleTrees	TT	Turn trees on/off	0	https://geckwiki.com/index.php?search=T
 C	312	Verbose	VERBOSE	Toggle verbose combat/AI messages	0	https://geckwiki.com/index.php?search=Verbose	unused		
 C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	blocked	actors	
 C	314	RefreshShaders	RS	Reload HLSL shaders from disk	0	https://geckwiki.com/index.php?search=RefreshShaders	blocked	renderer	
-C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	blocked	script	
+C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
 C	316	ToggleConversations	TCONV	Toggle conversation stats	0	https://geckwiki.com/index.php?search=ToggleConversations	blocked	quests	
 C	317	ToggleFullHelp	TFH	Toggle Full Help	0	https://geckwiki.com/index.php?search=ToggleFullHelp	blocked	ui	
 C	318	ShowQuestLog	SQL	Show Quest Log	0	https://geckwiki.com/index.php?search=ShowQuestLog	blocked	quests		1	1	Integer

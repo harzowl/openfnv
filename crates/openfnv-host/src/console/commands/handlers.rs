@@ -2,6 +2,7 @@
 
 mod action;
 mod query;
+mod script;
 mod settings;
 
 use std::collections::HashMap;

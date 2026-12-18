@@ -7,7 +7,7 @@ use openfnv_render::RenderSettings;
 use openfnv_settings::{Antialiasing, Settings};
 
 /// Runs one console line and compares its status and emitted lines.
-fn assert_lines(
+pub(super) fn assert_lines(
     line: &str,
     host: &mut SessionHost,
     settings: Option<&mut RenderSettings>,
