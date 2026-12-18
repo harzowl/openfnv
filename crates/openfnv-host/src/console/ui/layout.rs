@@ -68,7 +68,6 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
             flex_direction: FlexDirection::Column,
             flex_shrink: 0.0,
             row_gap: Val::Px(2.0),
-            padding: UiRect::axes(Val::Px(POPUP_PADDING_X), Val::Px(4.0)),
             display: Display::None,
             ..Node::default()
         },
@@ -102,7 +101,7 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
                         Color::WHITE,
                         ConsoleTextKind::SuggestionList,
                     ),
-                    absolute_node(Val::Px(0.0), Val::Px(0.0)),
+                    absolute_node(Val::Px(POPUP_PADDING_X), Val::Px(0.0)),
                 ));
                 list.spawn((
                     console_text(

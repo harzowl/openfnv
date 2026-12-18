@@ -48,17 +48,27 @@ pub(crate) fn interact(
     let modifiers = Modifiers::read(&input.keys);
 
     if open {
-        let mut clipboard = input.clipboard.as_deref_mut();
-        keys::handle_keys(&input.keys, &mut console, &mut clipboard, modifiers);
-        pointer::handle_pointer(&mut input, &mut console, &mut interaction);
+        handle_open_input(&mut input, &mut console, modifiers, &mut interaction);
     } else {
         interaction.reset();
+
+        for _ in input.keyboard.read() {}
     }
+}
+
+/// Applies console editing, pointer and keyboard event handling while open.
+fn handle_open_input(
+    input: &mut ConsoleInput<'_, '_>,
+    console: &mut ConsoleState,
+    modifiers: Modifiers,
+    interaction: &mut ConsoleInteraction,
+) {
+    let mut clipboard = input.clipboard.as_deref_mut();
+    keys::handle_keys(&input.keys, console, &mut clipboard, modifiers);
+    pointer::handle_pointer(input, console, interaction);
 
     for event in input.keyboard.read() {
-        if open {
-            keys::handle_text_event(&mut console, event, modifiers.blocks_text());
-        }
+        keys::handle_keyboard_event(console, event, modifiers);
     }
 }
 

@@ -216,6 +216,6 @@ pub(super) fn geometry(
     PopupGeometry {
         left: gutter_width + column * cell_width,
         width,
-        description_left: layout.description_column as f32 * suggestion_cell,
+        description_left: POPUP_PADDING_X + layout.description_column as f32 * suggestion_cell,
     }
 }

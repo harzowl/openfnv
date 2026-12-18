@@ -120,7 +120,11 @@ fn console_help_uses_retail_table_entries_and_filters() {
         lines.first().map(String::as_str),
         Some("----CONSOLE COMMANDS--------------------")
     );
-    assert!(lines.iter().any(|line| line == "ToggleCollision (TCL)"));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line == "ToggleCollision (TCL) -> Toggle collision (no clipping).")
+    );
     assert!(lines.iter().any(|line| {
         line == "SetActorValue (SetAV) -> Set an actor value. [player.setav luck, 75]"
     }));
@@ -134,7 +138,11 @@ fn console_help_uses_retail_table_entries_and_filters() {
     assert!(filtered.iter().any(|line| {
         line == "ForceWeather (fw) -> Forces the active weather to the specified type, without transition."
     }));
-    assert!(!filtered.iter().any(|line| line == "ToggleCollision (TCL)"));
+    assert!(
+        !filtered
+            .iter()
+            .any(|line| line.starts_with("ToggleCollision (TCL)"))
+    );
     assert!(
         filtered
             .iter()

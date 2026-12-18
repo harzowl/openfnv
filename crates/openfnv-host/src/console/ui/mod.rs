@@ -46,8 +46,8 @@ const PANEL_PADDING_Y: f32 = 8.0;
 /// Accent translucent fill used for selected text and suggestion rows.
 const SELECTION_COLOR: Color = Color::srgba(0.78, 0.55, 0.12, 0.42);
 
-/// Translucent brighter overlay behind the borderless suggestion popup.
-const POPUP_BACKGROUND: Color = Color::srgba(1.0, 1.0, 1.0, 0.18);
+/// Dark translucent background behind the borderless suggestion popup.
+const POPUP_BACKGROUND: Color = Color::srgba(0.0, 0.0, 0.0, 0.78);
 
 /// Font size of suggestion popup candidate rows in logical pixels.
 pub(crate) const SUGGESTION_FONT_SIZE: f32 = CONSOLE_FONT_SIZE;
@@ -55,7 +55,7 @@ pub(crate) const SUGGESTION_FONT_SIZE: f32 = CONSOLE_FONT_SIZE;
 /// Dimmer color for suggestion popup command descriptions.
 pub(crate) const SUGGESTION_DESCRIPTION_COLOR: Color = Color::srgba(0.78, 0.78, 0.78, 0.88);
 
-/// Horizontal padding inside the suggestion popup in logical pixels.
+/// Horizontal text inset inside the suggestion popup in logical pixels.
 pub(super) const POPUP_PADDING_X: f32 = 8.0;
 
 /// Top accent border thickness in logical pixels when not hovered.
@@ -353,5 +353,54 @@ pub(super) fn set_display(node: &mut Node, visible: bool) {
 
     if node.display != display {
         node.display = display;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggestion_selection_fills_dark_popup_without_outer_padding() {
+        let mut app = crate::tests::app();
+        app.update();
+        crate::tests::press_key(&mut app, KeyCode::Backquote);
+        app.world_mut()
+            .resource_mut::<crate::console::ConsoleState>()
+            .insert_input("seta");
+        crate::tests::advance(&mut app, 1.0 / 60.0);
+
+        let mut popup_padding = None;
+        let mut highlight = None;
+        let mut background = None;
+        let mut query = app
+            .world_mut()
+            .query::<(&Node, &ConsoleNodeKind, Option<&BackgroundColor>)>();
+
+        for (node, kind, bg) in query.iter(app.world()) {
+            match kind {
+                ConsoleNodeKind::SuggestionPopup => {
+                    popup_padding = Some(node.padding);
+                    background = bg.map(|color| color.0);
+                }
+                ConsoleNodeKind::SuggestionHighlight => {
+                    highlight = Some((node.left, node.width));
+                }
+                _ => {}
+            }
+        }
+
+        assert_eq!(popup_padding, Some(UiRect::DEFAULT));
+        assert_eq!(highlight, Some((Val::Px(0.0), Val::Percent(100.0))));
+
+        let background = background.expect("popup background").to_srgba();
+
+        assert!(
+            background.red < 0.05
+                && background.green < 0.05
+                && background.blue < 0.05
+                && background.alpha > 0.5,
+            "{background:?}"
+        );
     }
 }
