@@ -35,11 +35,11 @@ const LOD_RETIRE_PER_FRAME: usize = 4;
 /// Maximum hidden chunks and retiring image batches kept waiting.
 const MAX_RETIRING_CHUNKS: usize = 64;
 
-/// Extra seconds retired chunk images remain alive after a parent is hidden.
+/// Extra seconds retired chunk images remain alive after their texture fade.
 ///
-/// A quarter's texture fade runs for `uTerrainTextureFadeTime` (one second)
-/// and the retired parent's images are still bound while that fade runs.
-const RETIRED_IMAGE_LINGER_SECONDS: f32 = 1.5;
+/// A quarter's texture fade runs for `uTerrainTextureFadeTime` and the retired
+/// parent's images are still bound while that fade runs.
+pub(super) const RETIRED_IMAGE_LINGER_PADDING_SECONDS: f32 = 0.5;
 
 /// One spawned distant-land chunk and its asset handles.
 struct SpawnedLodChunk {
@@ -261,7 +261,13 @@ impl TerrainLodStream {
     }
 
     /// Applies a fully spawned target window and starts quarter texture fades.
-    fn apply_target(&mut self, commands: &mut Commands, settings: Option<&DlodSettings>, now: f32) {
+    fn apply_target(
+        &mut self,
+        commands: &mut Commands,
+        settings: Option<&DlodSettings>,
+        now: f32,
+        keep_low_detail_terrain: bool,
+    ) {
         let Some(target) = self.target.take() else {
             return;
         };
@@ -337,7 +343,8 @@ impl TerrainLodStream {
                 continue;
             }
 
-            let keep_hidden = settings.is_some_and(|settings| node.level == settings.max_level);
+            let keep_hidden = keep_low_detail_terrain
+                && settings.is_some_and(|settings| node.level == settings.max_level);
 
             if keep_hidden {
                 if let Some(chunk) = self.spawned.get_mut(&node) {
@@ -391,6 +398,7 @@ impl TerrainLodStream {
         materials: &mut Assets<TerrainLodMaterial>,
         images: &mut Assets<Image>,
         now: f32,
+        image_linger_seconds: f32,
     ) {
         while self.retiring.len() > MAX_RETIRING_CHUNKS {
             let chunk = self.retiring.remove(0);
@@ -414,7 +422,7 @@ impl TerrainLodStream {
             if !chunk.images.is_empty() {
                 self.retiring_images.push(RetiringImages {
                     handles: chunk.images,
-                    release_at: now + RETIRED_IMAGE_LINGER_SECONDS,
+                    release_at: now + image_linger_seconds,
                 });
             }
         }
