@@ -6,6 +6,115 @@ use crate::bytes::{f32_value, text};
 use crate::error::Result;
 use crate::signature::{DATA, EDID, FLTV};
 
+/// Value type selected by the first character of a game-setting editor ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameSettingKind {
+    /// Boolean setting (`b`).
+    Bool,
+
+    /// Character setting (`c`).
+    Char,
+
+    /// Floating-point setting (`f`).
+    Float,
+
+    /// Short integer setting (`h`).
+    Short,
+
+    /// Signed integer setting (`i`).
+    Int,
+
+    /// Unsigned integer setting (`u`).
+    Unsigned,
+
+    /// String setting (`s` or `S`).
+    String,
+
+    /// Type prefix without a supported scalar representation.
+    Other,
+}
+
+impl GameSettingKind {
+    /// Classifies one editor ID by its retail type-prefix character.
+    #[must_use]
+    pub fn of(editor_id: &str) -> Self {
+        match editor_id.as_bytes().first().copied() {
+            Some(b'b') => Self::Bool,
+            Some(b'c') => Self::Char,
+            Some(b'f') => Self::Float,
+            Some(b'h') => Self::Short,
+            Some(b'i') => Self::Int,
+            Some(b'u') => Self::Unsigned,
+            Some(b's' | b'S') => Self::String,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Typed value stored in one game setting.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GameSettingValue {
+    /// Boolean setting decoded from a one- or four-byte payload.
+    Bool {
+        /// Current boolean state.
+        value: bool,
+    },
+
+    /// Signed integer setting decoded from a four-byte payload.
+    Int {
+        /// Current signed value.
+        value: i32,
+    },
+
+    /// Unsigned integer setting decoded from a four-byte payload.
+    Unsigned {
+        /// Current unsigned value.
+        value: u32,
+    },
+
+    /// Floating-point setting decoded from a four-byte payload.
+    Float {
+        /// Current float value.
+        value: f32,
+    },
+
+    /// UTF-8 setting text decoded up to the first NUL terminator.
+    String {
+        /// Current text payload.
+        value: String,
+    },
+}
+
+impl GameSettingValue {
+    /// Returns the numeric script result for types that `GetGameSetting` returns.
+    #[must_use]
+    pub fn script_number(&self) -> Option<f64> {
+        match self {
+            Self::Int { value } => Some(f64::from(*value)),
+            Self::Float { value } => Some(f64::from(*value)),
+            Self::Bool { .. } | Self::Unsigned { .. } | Self::String { .. } => None,
+        }
+    }
+
+    /// Formats the value for console echo output.
+    #[must_use]
+    pub fn display_text(&self) -> String {
+        match self {
+            Self::Bool { value } => {
+                if *value {
+                    "1".to_string()
+                } else {
+                    "0".to_string()
+                }
+            }
+            Self::Int { value } => value.to_string(),
+            Self::Unsigned { value } => value.to_string(),
+            Self::Float { value } => format!("{value:.2}"),
+            Self::String { value } => format!("'{value}'"),
+        }
+    }
+}
+
 /// Fields decoded from a `GMST` record.
 ///
 /// The payload is kept as stored bytes because the editor-ID prefix selects
@@ -35,6 +144,12 @@ impl GameSetting {
         Ok(setting)
     }
 
+    /// Returns the setting type selected by its editor-ID prefix.
+    #[must_use]
+    pub fn kind(&self) -> Option<GameSettingKind> {
+        self.editor_id.as_deref().map(GameSettingKind::of)
+    }
+
     /// Returns the stored value when the payload is a four-byte float.
     #[must_use]
     pub fn float(&self) -> Option<f32> {
@@ -50,6 +165,117 @@ impl GameSetting {
 
         Some(i32::from_le_bytes(bytes))
     }
+
+    /// Returns the stored string payload.
+    #[must_use]
+    pub fn string(&self) -> Option<String> {
+        (self.kind()? == GameSettingKind::String)
+            .then(|| crate::bytes::text_lossy(self.data.as_slice()))
+    }
+
+    /// Returns the stored boolean payload in its one- or four-byte forms.
+    #[must_use]
+    pub fn bool(&self) -> Option<bool> {
+        match self.data.as_slice() {
+            [value] => Some(*value != 0),
+            bytes => Some(i32::from_le_bytes(bytes.try_into().ok()?) != 0),
+        }
+    }
+
+    /// Decodes the stored payload according to its editor-ID prefix.
+    #[must_use]
+    pub fn value(&self) -> Option<GameSettingValue> {
+        Some(match self.kind()? {
+            GameSettingKind::Bool => GameSettingValue::Bool {
+                value: self.bool()?,
+            },
+            GameSettingKind::Char | GameSettingKind::Short | GameSettingKind::Int => {
+                GameSettingValue::Int { value: self.int()? }
+            }
+            GameSettingKind::Unsigned => {
+                let bytes: [u8; 4] = self.data.as_slice().try_into().ok()?;
+
+                GameSettingValue::Unsigned {
+                    value: u32::from_le_bytes(bytes),
+                }
+            }
+            GameSettingKind::Float => GameSettingValue::Float {
+                value: self.float()?,
+            },
+            GameSettingKind::String => GameSettingValue::String {
+                value: self.string()?,
+            },
+            GameSettingKind::Other => return None,
+        })
+    }
+
+    /// Writes one typed value when it matches the setting's editor-ID type.
+    pub fn set_value(&mut self, value: GameSettingValue) -> bool {
+        let raw = match (self.kind(), value) {
+            (Some(GameSettingKind::Bool), GameSettingValue::Bool { value }) => {
+                if self.data.len() == 1 {
+                    vec![u8::from(value)]
+                } else {
+                    i32::from(value).to_le_bytes().to_vec()
+                }
+            }
+            (
+                Some(GameSettingKind::Char | GameSettingKind::Short | GameSettingKind::Int),
+                GameSettingValue::Int { value },
+            ) => value.to_le_bytes().to_vec(),
+            (Some(GameSettingKind::Unsigned), GameSettingValue::Unsigned { value }) => {
+                value.to_le_bytes().to_vec()
+            }
+            (Some(GameSettingKind::Float), GameSettingValue::Float { value }) => {
+                value.to_le_bytes().to_vec()
+            }
+            (Some(GameSettingKind::String), GameSettingValue::String { value }) => {
+                value.into_bytes()
+            }
+            _ => return false,
+        };
+
+        self.data = raw;
+
+        true
+    }
+
+    /// Parses console text according to the setting's existing type and writes it.
+    ///
+    /// Returns the written value, or `None` for an unsupported setting type.
+    pub fn assign_text(&mut self, text: &str) -> Option<GameSettingValue> {
+        let value = match self.kind()? {
+            GameSettingKind::Bool => GameSettingValue::Bool {
+                value: parse_bool_text(text),
+            },
+            GameSettingKind::Char | GameSettingKind::Short | GameSettingKind::Int => {
+                GameSettingValue::Int {
+                    value: text.trim().parse().unwrap_or(0),
+                }
+            }
+            GameSettingKind::Unsigned => GameSettingValue::Unsigned {
+                value: text.trim().parse().unwrap_or(0),
+            },
+            GameSettingKind::Float => GameSettingValue::Float {
+                value: text.trim().parse().unwrap_or(0.0),
+            },
+            GameSettingKind::String => GameSettingValue::String {
+                value: text.to_string(),
+            },
+            GameSettingKind::Other => return None,
+        };
+
+        self.set_value(value.clone());
+
+        Some(value)
+    }
+}
+
+/// Parses retail bool assignment text, accepting non-zero integers and true/false.
+fn parse_bool_text(text: &str) -> bool {
+    let text = text.trim();
+
+    text.eq_ignore_ascii_case("true") || text.parse::<i32>().is_ok_and(|value| value != 0)
 }
 
 /// Fields decoded from a `GLOB` record.

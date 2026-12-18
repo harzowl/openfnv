@@ -214,6 +214,61 @@ fn decodes_an_integer_game_setting() {
 }
 
 #[test]
+fn classifies_and_assigns_typed_game_setting_values() {
+    use crate::{GameSettingKind, GameSettingValue};
+
+    let mut float = GameSetting::decode(fields([
+        (b"EDID", b"fSunXExtreme\0"),
+        (b"DATA", &800.0f32.to_le_bytes()),
+    ]))
+    .expect("float setting");
+    let mut int = GameSetting::decode(fields([
+        (b"EDID", b"iActivatePickLength\0"),
+        (b"DATA", &150i32.to_le_bytes()),
+    ]))
+    .expect("int setting");
+    let mut text = GameSetting::decode(fields([(b"EDID", b"sTestText\0"), (b"DATA", b"hello\0")]))
+        .expect("string setting");
+
+    assert_eq!(float.kind(), Some(GameSettingKind::Float));
+    assert_eq!(int.kind(), Some(GameSettingKind::Int));
+    assert_eq!(text.kind(), Some(GameSettingKind::String));
+    assert_eq!(
+        float.value(),
+        Some(GameSettingValue::Float { value: 800.0 })
+    );
+    assert_eq!(text.string().as_deref(), Some("hello"));
+    assert_eq!(
+        float.assign_text("123.5"),
+        Some(GameSettingValue::Float { value: 123.5 })
+    );
+    assert_eq!(float.float(), Some(123.5));
+    assert_eq!(
+        int.assign_text("77"),
+        Some(GameSettingValue::Int { value: 77 })
+    );
+    assert_eq!(int.int(), Some(77));
+    assert_eq!(
+        text.assign_text("updated"),
+        Some(GameSettingValue::String {
+            value: "updated".to_string()
+        })
+    );
+    assert_eq!(text.string().as_deref(), Some("updated"));
+    assert_eq!(
+        GameSettingValue::Float { value: 1.5 }.display_text(),
+        "1.50"
+    );
+    assert_eq!(
+        GameSettingValue::String {
+            value: "x".to_string()
+        }
+        .display_text(),
+        "'x'"
+    );
+}
+
+#[test]
 fn decodes_weather_image_space_slots() {
     let weather = Weather::decode(fields([
         (b"\0IAD", &0x800u32.to_le_bytes()),
