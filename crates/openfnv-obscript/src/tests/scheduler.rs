@@ -123,6 +123,7 @@ fn quest_scripts_can_read_another_quests_locals() {
             Global {
                 editor_id: Some("RemoteResult".to_string()),
                 value: 0.0,
+                ..Global::default()
             },
         )
         .expect("global");
@@ -240,6 +241,8 @@ pub(super) fn view() -> ScriptView {
         snowing: false,
         current_weather: None,
         weather_percent: 0.0,
+        game_time: openfnv_core::GameTime::from_hours(12.0),
+        day_of_week: 0,
     }
 }
 
@@ -350,4 +353,96 @@ fn set_quest_delay_stores_a_processing_delay_override() {
             .abs()
             < 1e-6
     );
+}
+
+#[test]
+fn toggle_script_processing_pauses_and_resumes_quest_runs() {
+    let mut world = openfnv_world::World::default();
+    let reference = add_reference(&mut world, 0x0a00, Position::ZERO, true);
+    let script = script_with_body(
+        enable_line(1, false),
+        vec![ScriptReference::Form { form: reference }],
+    );
+    add_quest_script_with(&mut world, 0x0100_0100, script, 0.1);
+
+    let mut runtime = ScriptRuntime::new(&world);
+    assert!(runtime.script_processing_enabled());
+    assert!(!runtime.toggle_script_processing());
+
+    runtime.update(&world, Seconds::new(0.1), &view());
+    assert_eq!(runtime.reference_enabled_override(reference), None);
+
+    assert!(runtime.toggle_script_processing());
+    runtime.update(&world, Seconds::new(0.1), &view());
+    assert_eq!(runtime.reference_enabled_override(reference), Some(true));
+}
+
+#[test]
+fn script_requests_global_time_multiplier_changes() {
+    let mut world = openfnv_world::World::default();
+    let body = line(None, 0x1186, &{
+        let mut data = Vec::new();
+        data.extend_from_slice(&2u16.to_le_bytes());
+        data.extend_from_slice(&z_number(0.5));
+        data.push(b'n');
+        data.extend_from_slice(&1i32.to_le_bytes());
+
+        data
+    });
+    add_quest_script_with(
+        &mut world,
+        0x0100_0100,
+        script_with_body(body, Vec::new()),
+        0.1,
+    );
+
+    let mut runtime = ScriptRuntime::new(&world);
+    runtime.update(&world, Seconds::new(0.1), &view());
+
+    assert_eq!(
+        runtime.take_time_multiplier_action(),
+        Some(crate::TimeMultiplierAction {
+            multiplier: 0.5,
+            ignore_audio: true,
+        })
+    );
+    assert_eq!(runtime.take_time_multiplier_action(), None);
+}
+
+#[test]
+fn script_random_percent_uses_the_shared_generator() {
+    let mut world = openfnv_world::World::default();
+    let global = FormId::from_raw(0x0321);
+    let global_form = world
+        .add_form(global, RecordKind::Global, 0)
+        .expect("global form");
+    world
+        .set_global(
+            global_form,
+            Global {
+                editor_id: Some("RandomResult".to_string()),
+                value: 0.0,
+                ..Global::default()
+            },
+        )
+        .expect("global");
+
+    let expression = [b' ', b'X', 0x4d, 0x10, 0, 0];
+    let mut data = vec![b'G'];
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&(expression.len() as u16).to_le_bytes());
+    data.extend_from_slice(&expression);
+
+    let script = script_with_body(
+        line(None, FlowOpcode::Set.index(), &data),
+        vec![ScriptReference::Form { form: global }],
+    );
+    add_quest_script_with(&mut world, 0x0100_0100, script, 0.1);
+
+    let mut runtime = ScriptRuntime::new(&world);
+    runtime.set_random_seed(1);
+    runtime.update(&world, Seconds::new(0.1), &view());
+    assert_eq!(runtime.global_override(global), Some(80.0));
+    runtime.update(&world, Seconds::new(0.1), &view());
+    assert_eq!(runtime.global_override(global), Some(50.0));
 }

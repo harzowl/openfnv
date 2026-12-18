@@ -223,7 +223,7 @@ S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	https://gec
 S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	5	0	Actor Value	1	0	Amount
 S	4112	ModActorValue	ModAV	Modify an actor value. [player.modav luck, -10]	1	https://geckwiki.com/index.php/ModActorValue	blocked	actors		5	0	Actor Value	1	0	Amount
 S	4113	SetAtStart			1	https://geckwiki.com/index.php/SetAtStart	blocked	world	
-S	4114	GetCurrentTime			0	https://geckwiki.com/index.php/GetCurrentTime	blocked	script	
+S	4114	GetCurrentTime		Get the current game hour.	0	https://geckwiki.com/index.php/GetCurrentTime	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
 S	4115	PlayGroup		IE: PlayGroup SEQNAME 1	1	https://geckwiki.com/index.php/PlayGroup	blocked	world		10	0	Animation Group	1	0	Flags
 S	4116	LoopGroup			1	https://geckwiki.com/index.php/LoopGroup	blocked	world		10	0	Animation Group	1	0	Integer	1	0	Flags
 S	4117	SkipAnim			1	https://geckwiki.com/index.php/SkipAnim	blocked	world	
@@ -279,10 +279,10 @@ S	4166	GetIsSex			1	https://geckwiki.com/index.php/GetIsSex	blocked	actors		18	0
 S	4167	GetInFaction			1	https://geckwiki.com/index.php/GetInFaction	blocked	actors		17	0	Faction
 S	4168	GetIsID			1	https://geckwiki.com/index.php/GetIsID	blocked	world		21	0	ObjectID
 S	4169	GetFactionRank			1	https://geckwiki.com/index.php/GetFactionRank	blocked	actors		17	0	Faction
-S	4170	GetGlobalValue			0	https://geckwiki.com/index.php/GetGlobalValue	blocked	script		19	0	Global
+S	4170	GetGlobalValue		Get a global variable's value.	0	https://geckwiki.com/index.php/GetGlobalValue	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs	19	0	Global
 S	4171	IsSnowing		Check whether it is snowing.	0	https://geckwiki.com/index.php/IsSnowing	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4172	GetDisposition			1	https://geckwiki.com/index.php/GetDisposition	blocked	actors		6	0	Actor
-S	4173	GetRandomPercent			0	https://geckwiki.com/index.php/GetRandomPercent	blocked	script	
+S	4173	GetRandomPercent		Get a random integer from 0 to 99.	0	https://geckwiki.com/index.php/GetRandomPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
 S	4174	StreamMusic			0	https://geckwiki.com/index.php/StreamMusic	blocked	audio		0	0	String
 S	4175	GetQuestVariable			0	https://geckwiki.com/index.php/GetQuestVariable	blocked	quests		14	0	Quest	22	0	Variable Name
 S	4176	GetLevel			1	https://geckwiki.com/index.php/GetLevel	blocked	actors	
@@ -375,7 +375,7 @@ S	4262	DropMe			1	https://geckwiki.com/index.php/DropMe	blocked	inventory
 S	4263	GetFactionReaction			0	https://geckwiki.com/index.php/GetFactionReaction	blocked	actors		17	0	Faction	17	0	Faction
 S	4264	SetFactionReaction			0	https://geckwiki.com/index.php/SetFactionReaction	blocked	actors		17	0	Faction	17	0	Faction	1	0	Value
 S	4265	ModFactionReaction			0	https://geckwiki.com/index.php/ModFactionReaction	blocked	actors		17	0	Faction	17	0	Faction	1	0	Value
-S	4266	GetDayOfWeek			0	https://geckwiki.com/index.php/GetDayOfWeek	blocked	script	
+S	4266	GetDayOfWeek		Get the current day of the week.	0	https://geckwiki.com/index.php/GetDayOfWeek	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs
 S	4267	IgnoreCrime			1	https://geckwiki.com/index.php/IgnoreCrime	blocked	actors		1	0	Integer
 S	4268	GetTalkedToPCParam			0	https://geckwiki.com/index.php/GetTalkedToPCParam	blocked	quests		6	0	Actor
 S	4269	RemoveAllItems			1	https://geckwiki.com/index.php/RemoveAllItems	blocked	inventory		26	1	Container	1	1	Ownership Added	1	1	No Message Flag
@@ -595,7 +595,7 @@ S	4482	RestoreActorValue	RestoreAV	Restore an actor value.	1	https://geckwiki.co
 S	4483	TriggerHUDShudder	hudsh	Trigger shudder effect on HUD.  Params=Intensity/Duration.	0	https://geckwiki.com/index.php/TriggerHUDShudder	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 S	4484	SetDisposition	SetDisp	Sets the dispostion with modifiers	1	https://geckwiki.com/index.php/SetDisposition	blocked	actors		6	0	Actor	1	0	Value
 S	4485	ShowComputersInterface	sci		0	https://geckwiki.com/index.php/ShowComputersInterface	blocked	ui	
-S	4486	SetGlobalTimeMultiplier	sgtm		0	https://geckwiki.com/index.php/SetGlobalTimeMultiplier	blocked	script		2	0	Float	1	1	Integer
+S	4486	SetGlobalTimeMultiplier	sgtm	Set the global time multiplier.	0	https://geckwiki.com/index.php/SetGlobalTimeMultiplier	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	1	1	Integer
 S	4487	GetHitLocation		What BGSBodyPart::LIMB_ENUM was hit. -1 = none, 0 = torso, ...	1	https://geckwiki.com/index.php/GetHitLocation	blocked	combat	
 S	4488	IsPC1stPerson	pc1st	Is the player playing in 1st person mode?	0	https://geckwiki.com/index.php/IsPC1stPerson	blocked	ui	
 S	4489	PurgeCellBuffers	pcb	Forcibly unloads all unattached cells in cell buffers.	0	https://geckwiki.com/index.php/PurgeCellBuffers	blocked	world	
@@ -745,12 +745,12 @@ S	4632	SetSPECIALPoints			0	https://geckwiki.com/index.php/SetSPECIALPoints	bloc
 S	4633	AddSPECIALPoints			0	https://geckwiki.com/index.php/AddSPECIALPoints	blocked	quests		1	0	Integer
 S	4634	SetTagSkills			0	https://geckwiki.com/index.php/SetTagSkills	blocked	quests		1	0	Integer	1	1	Integer
 S	4635	AddTagSkills			0	https://geckwiki.com/index.php/AddTagSkills	blocked	quests		1	0	Integer
-S	4636	Sin			0	https://geckwiki.com/index.php/Sin	blocked	script		2	0	Float	1	1	Int
-S	4637	Cos			0	https://geckwiki.com/index.php/Cos	blocked	script		2	0	Float	1	1	Int
-S	4638	Tan			0	https://geckwiki.com/index.php/Tan	blocked	script		2	0	Float	1	1	Int
-S	4639	Sqrt			0	https://geckwiki.com/index.php/Sqrt	blocked	script		2	0	Float
-S	4640	Log			0	https://geckwiki.com/index.php/Log	blocked	script		2	0	Float	2	1	Float
-S	4641	Abs			0	https://geckwiki.com/index.php/Abs	blocked	script		2	0	Float
+S	4636	Sin		Get the sine or arcsine of an angle.	0	https://geckwiki.com/index.php/Sin	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	1	1	Int
+S	4637	Cos		Get the cosine or arccosine of an angle.	0	https://geckwiki.com/index.php/Cos	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	1	1	Int
+S	4638	Tan		Get the tangent or arctangent of an angle.	0	https://geckwiki.com/index.php/Tan	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	1	1	Int
+S	4639	Sqrt		Get the square root of a value.	0	https://geckwiki.com/index.php/Sqrt	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float
+S	4640	Log		Get the logarithm of a value with an optional base.	0	https://geckwiki.com/index.php/Log	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float	2	1	Float
+S	4641	Abs		Get the absolute value of a number.	0	https://geckwiki.com/index.php/Abs	implemented		openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs	2	0	Float
 S	4642	GetQuestCompleted	GetQC		0	https://geckwiki.com/index.php/GetQuestCompleted	blocked	quests		14	0	Quest
 S	4643	ForceTerminalBack			0	https://geckwiki.com/index.php/ForceTerminalBack	blocked	ui	
 S	4644	PipBoyRadioOff			0	https://geckwiki.com/index.php/PipBoyRadioOff	blocked	audio	

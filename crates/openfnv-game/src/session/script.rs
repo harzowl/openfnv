@@ -1,6 +1,6 @@
 //! Session bridge that drives compiled quest scripts and lists active activators.
 
-use openfnv_core::{Position, Seconds};
+use openfnv_core::{GameTime, Position, Seconds};
 use openfnv_obscript::{ScriptView, WeatherAction};
 
 use crate::ActiveActivator;
@@ -40,11 +40,21 @@ impl Session {
             snowing,
             current_weather,
             weather_percent: frame.percent,
+            game_time: GameTime::from_hours(self.game_hour),
+            day_of_week: self.days_passed % 7,
         };
 
         self.script.update(&world, delta, &view);
         drop(world);
+        self.apply_script_time_multiplier();
         self.apply_script_weather_actions();
+    }
+
+    /// Applies the latest time multiplier requested by a script command.
+    fn apply_script_time_multiplier(&mut self) {
+        if let Some(action) = self.script.take_time_multiplier_action() {
+            self.set_global_time_multiplier(action.multiplier, action.ignore_audio);
+        }
     }
 
     /// Applies weather changes requested by script commands after the run.

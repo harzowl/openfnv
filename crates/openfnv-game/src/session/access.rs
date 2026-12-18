@@ -158,6 +158,44 @@ impl Session {
         self.days_passed
     }
 
+    /// Returns the global time multiplier requested by scripts.
+    #[must_use]
+    pub const fn global_time_multiplier(&self) -> f32 {
+        self.global_time_multiplier
+    }
+
+    /// Returns whether audio should ignore the global time multiplier.
+    #[must_use]
+    pub const fn audio_ignores_time_multiplier(&self) -> bool {
+        self.audio_ignore_time_multiplier
+    }
+
+    /// Sets the global time multiplier and audio ignore flag.
+    ///
+    /// Non-finite and negative multipliers are stored as given but freeze
+    /// simulation until replaced with a finite non-negative value.
+    pub fn set_global_time_multiplier(&mut self, multiplier: f32, ignore_audio: bool) {
+        self.global_time_multiplier = multiplier;
+        self.audio_ignore_time_multiplier = ignore_audio;
+    }
+
+    /// Returns whether quest script processing is enabled.
+    #[must_use]
+    pub fn script_processing_enabled(&self) -> bool {
+        self.script.script_processing_enabled()
+    }
+
+    /// Toggles quest script processing and returns the new state.
+    pub fn toggle_script_processing(&mut self) -> bool {
+        self.script.toggle_script_processing()
+    }
+
+    /// Returns a script-written global value when one exists.
+    #[must_use]
+    pub fn global_override(&self, form: FormId) -> Option<f32> {
+        self.script.global_override(form)
+    }
+
     /// Returns whether an imposter reference is in an active cell region list.
     #[must_use]
     pub fn is_imposter_active(&self, reference: FormId) -> bool {

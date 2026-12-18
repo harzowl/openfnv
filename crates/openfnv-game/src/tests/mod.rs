@@ -210,6 +210,28 @@ fn advances_days_when_the_clock_wraps() {
 }
 
 #[test]
+fn global_time_multiplier_scales_the_clock() {
+    let (world, id) = world();
+    let mut session = Session::new(world, id, 2).expect("session");
+    let start_hour = session.game_hour().hours();
+
+    session.set_global_time_multiplier(0.5, true);
+    assert!((session.global_time_multiplier() - 0.5).abs() < f32::EPSILON);
+    assert!(session.audio_ignores_time_multiplier());
+
+    session.step(Input::default(), Seconds::new(1.0));
+
+    let expected = start_hour + 15.0 / 3600.0;
+    assert!((session.game_hour().hours() - expected).abs() < 1e-4);
+
+    session.set_global_time_multiplier(0.0, false);
+
+    let frozen = session.game_hour().hours();
+    session.step(Input::default(), Seconds::new(1.0));
+    assert!((session.game_hour().hours() - frozen).abs() < 1e-6);
+}
+
+#[test]
 fn session_lands_and_walks() {
     let mut session = settled_session();
     let start = session.pose().expect("pose");

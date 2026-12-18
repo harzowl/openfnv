@@ -1,6 +1,6 @@
 //! Session-facing script host trait, view and reference/global state.
 
-use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
+use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Seconds};
 use openfnv_data::{GameSettingValue, Rotation, Transform};
 
 use super::error::ScriptError;
@@ -64,6 +64,12 @@ pub struct ScriptView {
 
     /// Share of the current weather in the active transition.
     pub weather_percent: f32,
+
+    /// Current game clock time for `GetCurrentTime`.
+    pub game_time: GameTime,
+
+    /// Current day of week for `GetDayOfWeek`, zero for Sunday.
+    pub day_of_week: u32,
 }
 
 /// Command side of the script VM, implemented by the session host adapter.
@@ -83,6 +89,15 @@ pub trait ScriptHost {
     /// Returns the time value for `GetSecondsPassed`.
     fn seconds_passed(&self) -> f64;
 
+    /// Returns the current game clock time.
+    fn game_time(&self) -> GameTime;
+
+    /// Returns the current day of week, zero for Sunday.
+    fn day_of_week(&self) -> u32;
+
+    /// Draws one random percentage from zero through ninety-nine.
+    fn random_percent(&mut self) -> u32;
+
     /// Reads a global variable by form ID.
     fn global_value(&self, form: FormId) -> Result<f64, ScriptError>;
 
@@ -91,6 +106,13 @@ pub trait ScriptHost {
 
     /// Writes a global variable float value.
     fn set_global(&mut self, form: FormId, value: f32) -> Result<(), ScriptError>;
+
+    /// Requests a global time multiplier and audio ignore flag.
+    fn set_time_multiplier(
+        &mut self,
+        multiplier: f32,
+        ignore_audio: bool,
+    ) -> Result<(), ScriptError>;
 
     /// Reads a local variable from another quest script.
     fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError>;

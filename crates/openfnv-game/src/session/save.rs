@@ -129,6 +129,7 @@ impl Session {
         }
 
         self.enter_imposter_cell(cell, feet);
+        self.set_global_time_multiplier(1.0, false);
 
         self.update_weather();
 

@@ -44,6 +44,29 @@ impl ExecuteCommand for Disable {
     }
 }
 
+/// Sets the global time multiplier and optional audio ignore flag.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x186, name = "SetGlobalTimeMultiplier")]
+struct SetGlobalTimeMultiplier {
+    /// New global time multiplier.
+    #[arg(number)]
+    multiplier: f64,
+
+    /// Optional non-zero flag keeping audio unaffected by the multiplier.
+    #[arg(integer, optional, default = 0)]
+    ignore_audio: i32,
+}
+
+impl ExecuteCommand for SetGlobalTimeMultiplier {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        context
+            .host
+            .set_time_multiplier(self.multiplier as f32, self.ignore_audio != 0)?;
+
+        Ok(0.0)
+    }
+}
+
 /// Sets a quest's script processing delay.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x1dc, name = "SetQuestDelay")]

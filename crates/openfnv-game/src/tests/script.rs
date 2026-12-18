@@ -159,6 +159,7 @@ fn add_script_global(world: &mut World) {
             Global {
                 editor_id: Some("Height".to_string()),
                 value: 5.0,
+                ..Global::default()
             },
         )
         .expect("global data");
@@ -389,4 +390,29 @@ fn session_applies_weather_requested_by_a_quest_script() {
             .map(|form| form.id())
     });
     assert_eq!(current, Some(dry));
+}
+
+#[test]
+fn session_applies_time_multiplier_requested_by_a_quest_script() {
+    let (mut world, cell_id) = script_world();
+    let mut data = 2u16.to_le_bytes().to_vec();
+    data.extend(number(0.5));
+    data.push(b'n');
+    data.extend_from_slice(&1i32.to_le_bytes());
+
+    let body = line(None, 0x1186, &data);
+    let script = compiled_quest_script("TestTimeScript", body, Vec::new());
+    install_test_script(&mut world, script);
+
+    let mut session = Session::new(world, cell_id, 0).expect("session");
+    session.step(Input::default(), Seconds::new(0.1));
+
+    assert!((session.global_time_multiplier() - 0.5).abs() < f32::EPSILON);
+    assert!(session.audio_ignores_time_multiplier());
+
+    let before = session.game_hour().hours();
+    session.step(Input::default(), Seconds::new(1.0));
+
+    let expected = before + 15.0 / 3600.0;
+    assert!((session.game_hour().hours() - expected).abs() < 1e-4);
 }

@@ -2,6 +2,7 @@
 
 mod commands;
 mod mock;
+mod primitives;
 mod scheduler;
 mod stress;
 
