@@ -5,6 +5,7 @@ mod inventory;
 mod math;
 mod query;
 mod transform;
+mod world;
 
 use crate::ScriptAngles;
 
@@ -21,4 +22,13 @@ pub(super) fn axis_value(axis: u8, values: ScriptAngles) -> f64 {
         b'Z' => values.z,
         _ => 0.0,
     }
+}
+
+/// Shared imports for command definition modules.
+pub(super) mod prelude {
+    pub(super) use openfnv_core::FormId;
+
+    pub(super) use crate::ObscriptCommand;
+    pub(super) use crate::error::ScriptError;
+    pub(super) use crate::vm::command::{CommandContext, ExecuteCommand};
 }

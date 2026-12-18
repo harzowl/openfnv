@@ -67,6 +67,9 @@ pub enum CommandBlocker {
 
     /// ObScript math, time, random and additional argument primitives.
     Script,
+
+    /// Attached reference and inventory item script execution.
+    Attachments,
 }
 
 impl CommandBlocker {
@@ -85,6 +88,7 @@ impl CommandBlocker {
             "world" => Ok(Self::World),
             "settings" => Ok(Self::Settings),
             "script" => Ok(Self::Script),
+            "attachments" => Ok(Self::Attachments),
             _ => Err(()),
         }
     }
@@ -105,6 +109,7 @@ impl CommandBlocker {
             Self::World => 420,
             Self::Settings => 421,
             Self::Script => 422,
+            Self::Attachments => 476,
         }
     }
 
@@ -124,6 +129,7 @@ impl CommandBlocker {
             Self::World => "world cells, forms and reference editing",
             Self::Settings => "game settings and INI command support",
             Self::Script => "ObScript math, time, random and argument primitives",
+            Self::Attachments => "attached reference and inventory item script execution",
         }
     }
 

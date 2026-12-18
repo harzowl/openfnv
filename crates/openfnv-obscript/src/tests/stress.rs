@@ -117,7 +117,7 @@ fn unchanged_quests_skip_local_copies_and_snapshot_publications() {
     let frames = 10usize;
 
     for _ in 0..frames {
-        runtime.update(&world, Seconds::new(0.1), &view);
+        runtime.update(&mut world, Seconds::new(0.1), &view);
     }
 
     assert_eq!(runtime.local_map_copies(), writers * frames);
@@ -168,7 +168,7 @@ fn many_pending_reference_actions_apply_after_the_run() {
     add_quest_script_with(&mut world, 0x1000_0100, script, 0.1);
 
     let mut script_runtime = ScriptRuntime::new(&world);
-    script_runtime.update(&world, Seconds::new(0.1), &view());
+    script_runtime.update(&mut world, Seconds::new(0.1), &view());
 
     for form in initially_disabled {
         assert_eq!(script_runtime.reference_enabled_override(form), Some(true));

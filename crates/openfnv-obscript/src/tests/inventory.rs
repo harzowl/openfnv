@@ -238,7 +238,7 @@ fn runtime_runs_compiled_inventory_script() {
     add_quest_script_with(&mut fixture.world, 0x0100_0100, script, 0.1);
 
     let mut runtime = ScriptRuntime::new(&fixture.world);
-    runtime.update(&fixture.world, Seconds::new(0.1), &view());
+    runtime.update(&mut fixture.world, Seconds::new(0.1), &view());
 
     let inventory = runtime.inventory(&fixture.world, PLAYER);
 

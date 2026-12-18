@@ -78,6 +78,9 @@ pub(crate) struct SharedState {
 
     /// Whether the player can use power armor.
     pub(crate) pc_can_use_power_armor: bool,
+
+    /// Last exterior door recorded by `SetLastExtDoorActivated`.
+    pub(crate) last_exterior_door: Option<FormId>,
 }
 
 /// One global time multiplier change requested by a script command.
@@ -202,6 +205,34 @@ pub(crate) struct ReferenceState {
 
     /// Door minimal-use flag set by `SetMinimalUse`.
     pub(crate) minimal_use: Option<bool>,
+
+    /// Open/close state override set by `SetOpenState` or `SetDefaultOpen`.
+    pub(crate) open_state: Option<u8>,
+
+    /// Default-open action flag override set by `SetDefaultOpen`.
+    pub(crate) default_open: Option<bool>,
+
+    /// Destruction state override set by `SetDestroyed` or `ClearDestruction`.
+    pub(crate) destroyed: Option<bool>,
+
+    /// Lock state override set by `Lock` or `UnLock`.
+    pub(crate) lock: Option<LockState>,
+
+    /// Health or condition percentage applied by a spawn command.
+    pub(crate) health: Option<f32>,
+}
+
+/// Runtime lock state for one reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LockState {
+    /// Raw lock level byte shown by `GetLockLevel`.
+    pub(crate) level: u8,
+
+    /// Whether the lock is currently locked.
+    pub(crate) locked: bool,
+
+    /// Raw broken-lock progress word.
+    pub(crate) broken_stage: u32,
 }
 
 /// One deferred `MoveTo` task.
