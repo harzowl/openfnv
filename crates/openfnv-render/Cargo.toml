@@ -35,5 +35,6 @@ openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
+openfnv-save = { version = "0.1.0", path = "../openfnv-save" }
 openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
 openfnv-world = { version = "0.1.0", path = "../openfnv-world" }

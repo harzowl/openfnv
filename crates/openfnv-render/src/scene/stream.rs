@@ -15,6 +15,7 @@ use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
 use crate::scene::fade::update_scene_fades;
+use crate::scene::imposter::update_scene_imposters;
 use crate::scene::spawn::{
     SpawnAssets, SpawnOptions, SpawnedChunk, SpawnedMaterial, SpawningWindow, spawn_budget,
 };
@@ -63,6 +64,7 @@ impl Plugin for SceneStreamPlugin {
                     spawn_chunk_stream::<SceneStream>,
                     update_chunk_stream_fades::<SceneStream>,
                     retire_chunk_stream::<SceneStream>,
+                    update_scene_imposters,
                     update_scene_fades,
                 )
                     .chain()
