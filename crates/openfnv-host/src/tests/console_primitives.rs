@@ -163,13 +163,45 @@ fn add_inventory_item(world: &mut World, raw: u32, value: openfnv_data::Item) {
     world.set_item(form, value).expect("item");
 }
 
+/// Adds the biped model form list and armor addon used by the console test.
+fn seed_biped_models(world: &mut World) {
+    let list_form = world
+        .add_form(FormId::from_raw(0x0100_09A0), RecordKind::FormList, 0)
+        .expect("list form");
+    world
+        .set_form_list(
+            list_form,
+            openfnv_data::FormList {
+                editor_id: Some("TestBipedList".to_string()),
+                forms: vec![FormId::from_raw(0x0100_09A1)],
+            },
+        )
+        .expect("form list");
+
+    let addon_form = world
+        .add_form(FormId::from_raw(0x0100_09A1), RecordKind::ArmorAddon, 0)
+        .expect("addon form");
+    world
+        .set_armor_addon(
+            addon_form,
+            openfnv_data::ArmorAddon {
+                editor_id: Some("TestAddon".to_string()),
+                name: Some("Test Addon".to_string()),
+            },
+        )
+        .expect("armor addon");
+}
+
 /// Adds the item forms and base container used by the console test.
 fn seed_inventory_items(world: &mut World) {
+    seed_biped_models(world);
+
     let mut pistol = inventory_item(openfnv_data::ItemKind::Weapon, "Pistol");
     pistol.value = 500;
     pistol.weight = 5.0;
     pistol.health = 100;
     pistol.non_playable = true;
+    pistol.biped_model_list = Some(FormId::from_raw(0x0100_09A0));
     add_inventory_item(world, 0x0100_0900, pistol);
 
     let mut armor = inventory_item(openfnv_data::ItemKind::Armor, "Leather Armor");
@@ -354,6 +386,8 @@ fn console_show_inventory_prints_player_and_container_lines() {
         &[
             "Crate (01000904) has 2 items:",
             "2 - Pistol (01000900) (75,75.00%) [CANNOT EQUIP]",
+            "  TestBipedList (010009A0)",
+            "    Test Addon (010009A1)",
             "3 - Test Item (01000902)",
         ],
     );

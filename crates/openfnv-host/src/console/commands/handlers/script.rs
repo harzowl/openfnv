@@ -73,7 +73,7 @@ fn toggle_scripts(_invocation: Invocation, context: ConsoleContext<'_>) -> Comma
 }
 
 /// Formats all inventory lines for one target into console output.
-fn inventory_lines(session: &openfnv_game::Session, owner: FormId) -> Vec<String> {
+fn inventory_lines(session: &mut openfnv_game::Session, owner: FormId) -> Vec<String> {
     let stacks = session.inventory(owner);
 
     if stacks.is_empty() {
@@ -89,9 +89,7 @@ fn inventory_lines(session: &openfnv_game::Session, owner: FormId) -> Vec<String
         )];
 
         for stack in &stacks {
-            if let Some(line) = item_line(world, stack) {
-                lines.push(line);
-            }
+            lines.extend(item_lines(world, stack));
         }
 
         lines
@@ -112,19 +110,25 @@ fn holder_name(world: &World, owner: FormId) -> String {
         .and_then(|handle| world.reference(handle));
     let base = reference.map_or(owner, |reference| reference.data().base);
 
-    if let Some(item) = world.item_by_form(base) {
-        if let Some(name) = nonempty(item.name.as_deref()) {
-            return name.to_string();
-        }
-
-        if let Some(id) = nonempty(item.editor_id.as_deref()) {
-            return id.to_string();
-        }
+    if let Some(name) = world.item_by_form(base).and_then(item_label) {
+        return name;
     }
 
     reference
-        .and_then(|reference| nonempty(reference.data().editor_id.as_deref()))
-        .map_or_else(|| "Unknown".to_string(), str::to_owned)
+        .and_then(|reference| preferred_name(None, reference.data().editor_id.as_deref()))
+        .unwrap_or_else(|| "Unknown".to_string())
+}
+
+/// Returns a preferred display name between a form's name and editor ID.
+fn preferred_name(name: Option<&str>, editor_id: Option<&str>) -> Option<String> {
+    nonempty(name)
+        .or_else(|| nonempty(editor_id))
+        .map(str::to_owned)
+}
+
+/// Returns an item's display name or editor ID when present.
+fn item_label(item: &Item) -> Option<String> {
+    preferred_name(item.name.as_deref(), item.editor_id.as_deref())
 }
 
 /// Returns the first non-empty string.
@@ -132,16 +136,29 @@ fn nonempty(value: Option<&str>) -> Option<&str> {
     value.filter(|value| !value.is_empty())
 }
 
-/// Formats one inventory stack, or `None` when its item form is missing.
-fn item_line(world: &World, stack: &InventoryStack) -> Option<String> {
-    let item = world.item_by_form(stack.item)?;
+/// Formats one inventory stack and its supplemental biped model list lines.
+fn item_lines(world: &World, stack: &InventoryStack) -> Vec<String> {
+    let Some(item) = world.item_by_form(stack.item) else {
+        return Vec::new();
+    };
+    let mut lines = vec![item_line(item, stack)];
+
+    if let Some(list) = item.biped_model_list {
+        append_biped_model_lines(world, list, &mut lines);
+    }
+
+    lines
+}
+
+/// Formats one item stack line from its loaded item record.
+fn item_line(item: &Item, stack: &InventoryStack) -> String {
     let name = nonempty(item.name.as_deref())
         .or_else(|| nonempty(item.editor_id.as_deref()))
         .unwrap_or("Unknown");
     let raw = stack.item.raw();
     let worn = if stack.equipped { " - Worn" } else { "" };
 
-    let line = match item.kind {
+    match item.kind {
         ItemKind::Weapon | ItemKind::Armor => {
             let suffix = if item.kind == ItemKind::Weapon && item.non_playable {
                 " [CANNOT EQUIP]"
@@ -152,9 +169,55 @@ fn item_line(world: &World, stack: &InventoryStack) -> Option<String> {
             conditioned_line(item, name, raw, stack, worn, suffix)
         }
         _ => format!("{} - {name} ({raw:08X}){worn}", stack.count),
-    };
+    }
+}
 
-    Some(line)
+/// Appends a `BIPL` form list line and each child form line.
+fn append_biped_model_lines(world: &World, form: FormId, lines: &mut Vec<String>) {
+    let Some(list) = world.form_list_by_form(form) else {
+        return;
+    };
+    let name = nonempty(list.editor_id.as_deref()).unwrap_or("Unknown");
+    lines.push(format!("  {name} ({:08X})", form.raw()));
+
+    for child in &list.forms {
+        lines.push(format!(
+            "    {} ({:08X})",
+            form_name(world, *child),
+            child.raw()
+        ));
+    }
+}
+
+/// Returns a display name for one form in a biped model list.
+fn form_name(world: &World, form: FormId) -> String {
+    let named = world
+        .item_by_form(form)
+        .and_then(item_label)
+        .or_else(|| {
+            let addon = world.armor_addon_by_form(form)?;
+
+            preferred_name(addon.name.as_deref(), addon.editor_id.as_deref())
+        })
+        .or_else(|| {
+            let list = world.form_list_by_form(form)?;
+
+            preferred_name(None, list.editor_id.as_deref())
+        })
+        .or_else(|| {
+            let actor = world.actor_base_by_form(form)?;
+
+            preferred_name(actor.name.as_deref(), actor.editor_id.as_deref())
+        })
+        .or_else(|| {
+            let static_data = world
+                .form(form)
+                .and_then(|handle| world.static_data(handle))?;
+
+            preferred_name(None, static_data.editor_id.as_deref())
+        });
+
+    named.unwrap_or_else(|| "Unknown".to_string())
 }
 
 /// Formats a weapon or armor line with condition and trailing flags.
@@ -195,7 +258,7 @@ inventory::submit! {
 
 /// Prints the inventory of the target reference.
 fn show_inventory(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
-    if let Some(session) = context.host.session.as_ref() {
+    if let Some(session) = context.host.session.as_mut() {
         let owner = invocation.owner.unwrap_or(PLAYER_REFERENCE);
 
         CommandResult::ok(inventory_lines(session, owner))
