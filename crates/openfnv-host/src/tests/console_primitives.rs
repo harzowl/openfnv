@@ -73,6 +73,41 @@ fn console_show_vars_lists_globals_in_insertion_order() {
 }
 
 #[test]
+fn console_show_vars_keeps_order_when_a_global_changes() {
+    let mut app = app_with_globals();
+    let mut host = app.world_mut().resource_mut::<SessionHost>();
+    let session = host.session.as_mut().expect("session");
+
+    session.with_world_mut(|world| {
+        let form = world
+            .global_form_by_editor_id("sShort")
+            .and_then(|id| world.form(id))
+            .expect("sShort form");
+        world
+            .set_global(
+                form,
+                Global {
+                    editor_id: Some("sShort".to_string()),
+                    kind: GlobalKind::Short,
+                    value: -13.7,
+                },
+            )
+            .expect("update");
+    });
+
+    let expected = [
+        "--- Global Variables -----------------------------",
+        "GameHour = 10.0000",
+        "GameDaysPassed = 0.0000",
+        "sShort = -13",
+        "lLong = 1234",
+        "fFloat = 2.5000",
+    ];
+
+    assert_lines("sv", &mut host, None, true, &expected);
+}
+
+#[test]
 fn console_toggle_scripts_flips_session_script_processing() {
     let mut app = app_with_globals();
     let mut host = app.world_mut().resource_mut::<SessionHost>();
