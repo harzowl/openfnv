@@ -4,7 +4,7 @@ This design follows [ADR 0014](../adr/0014-bevy-first-renderer.md), which supers
 
 ## Seams
 
-- `openfnv-render` is the Bevy renderer. It extracts the scene, turns it into Bevy `Mesh`, `Image`, `StandardMaterial` and entities, and owns the camera, lights, sky dome and render plugin.
+- `openfnv-render` is the Bevy renderer. It extracts the scene, turns it into Bevy `Mesh`, `Image`, `WorldMaterial` and `TerrainMaterial` assets and entities, and owns the camera, lights, sky dome and render plugin.
 - `openfnv-host` is the app host: window, input, schedules and the session plugin. It depends on `openfnv-render`.
 - Bevy owns the wgpu device, surface, pipelines and draw order. Raw wgpu is used only where Bevy has no equivalent, with the reason recorded at the call site.
 
@@ -30,7 +30,13 @@ The in-game Graphics settings page can change the sample count live; the camera 
 
 ## Terrain
 
-Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadrant, counter-clockwise triangles, world-space positions from the cell grid and 128-unit sample spacing, normals from `VNML` with an up fallback, cell-tiled UVs and the base texture form for each quadrant. A texture repeats every 256 units, 16 times across a cell, matching the original `4 / fLandTextureTilingMult` with the default multiplier of 2. `terrain_meshes` returns no meshes when the landscape has no heights.
+Landscape quadrants become four flat-index meshes: 17 by 17 vertices per quadrant, counter-clockwise triangles, world-space positions from the cell grid and 128-unit sample spacing, normals from `VNML` with an up fallback and cell-tiled UVs. A texture repeats every 256 units, 16 times across a cell, matching the original `4 / fLandTextureTilingMult` with the default multiplier of 2. `terrain_meshes` returns no meshes when the landscape has no heights.
+
+Each quadrant starts from its `BTXT` base texture and applies up to six `ATXT` alpha layers with their sparse `VTXT` weights. A quadrant without a `BTXT` base and an alpha layer whose texture form ID is zero both use the engine default `Landscape\DirtWasteland01.dds` path before merging. Duplicate texture paths merge their weights case-insensitively, alpha layers that duplicate the base are dropped, and the base weight is `clamp(1 - sum(alpha), 0, 1)`. When the alpha sum exceeds one the alpha weights are normalized to sum to one. The compacted palette is ordered base first, then the surviving alpha slots.
+
+Shared quadrant and cell vertices use the south-west tile as their canonical owner: the owner tile for a world grid vertex is `((x - 1).div_euclid(16), (y - 1).div_euclid(16))`, so the vertex takes that owner quadrant's merged layer weights. This keeps both meeting meshes identical across quadrant and cell boundaries. The scene chunk cache key includes a digest of the cell's terrain layers and west/south boundary owners, so a cell rebuilds when a boundary neighbour changes.
+
+`TerrainMaterial` blends up to sixteen diffuse layers with per-vertex weights carried as four `Float32x4` vertex attributes. It uses the mesh normal, vertex colour, active weather ambient and sunlight, and the cell or exterior fog formula, and draws opaque with no depth bias. The largest path union across the base game is fifteen layers; a modded quadrant above sixteen drops its least-used layers and logs a warning.
 
 Terrain LOD loads the worldspace's `LODSettings\<name>.DLODSettings` file from `Fallout - Misc.bsa`. The file supplies the minimum, maximum and root LOD levels, the root cell bounds and the object-block level.
 
@@ -51,7 +57,7 @@ The parsed scene cache spans cell rebuilds, so repeated references and models re
 
 Missing texture paths are counted in `WorldScene::missing_textures` and logged once per path. Untextured materials keep the white default; a lit material whose named base texture cannot be loaded uses the engine's built-in normal-map fallback colour (`#8080ff`, or `#8080ff40` when shader flag `0x80` selects the normal-gloss variant).
 
-The Bevy host builds `Mesh`, `Image` and `WorldMaterial` assets from the scene, spawns one entity per mesh and drops the previous cell's entities and assets when the session enters a new cell. An interior cell has no landscape, so the scene has no terrain. Its static lighting comes from the cell's `XCLL` ambient and directional colours and directional rotation, and its background from the fog colour.
+The Bevy host builds `Mesh`, `Image`, `WorldMaterial` and `TerrainMaterial` assets from the scene, spawns one entity per mesh and drops leaving chunks under the retire budget. An interior cell has no landscape, so the scene has no terrain. Its static lighting comes from the cell's `XCLL` ambient and directional colours and directional rotation, and its background from the fog colour.
 
 The `XCLL` fog near and far distances and falloff exponent drive distance fog in `WorldMaterial`. The retail validity rules replace an out-of-range far distance with 163840 and a missing far/near pair with 17 percent of far. A cell without `XCLL` keeps the neutral ambient, directional and black-fog fallback. The exterior sky dome is hidden inside interior cells, leaving the cell fog as the clear colour.
 
@@ -184,7 +190,7 @@ One exterior cell with static architecture, props, terrain LOD and distant objec
 
 `builds_the_goodsprings_scene_when_available` loads `FalloutNV.esm` when `OPENFNV_GAME_DATA_DIR` is set, finds the Goodsprings cell and its landscape, resolves each quadrant's base texture through `LTEX`/`TXST` and the retail texture archives, walks the cell's static references, reads each model from `Fallout - Meshes.bsa`, places the NIF scene by the reference transform and binds the mesh's diffuse texture.
 
-It asserts terrain quadrants, more than ten static meshes, at least one static texture and valid texture indices. The test runs without a GPU. Visual comparison stays diagnostic.
+It asserts terrain quadrants, more than ten static meshes, at least one static texture and valid texture indices. `goodsprings_terrain_blends_layers_when_available` checks that Goodsprings terrain surfaces have one to sixteen layers, weight rows sum to one, every texture index is valid and at least one quadrant has blended weights between zero and one. The tests run without a GPU. Visual comparison stays diagnostic.
 
 ## Diagnostics
 

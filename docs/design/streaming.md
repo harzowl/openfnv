@@ -24,20 +24,28 @@ coalescing are exposed through `ModelCacheMetrics` rather than public constants.
 ## Scene worker
 
 `SceneService` owns one worker and a bounded cache of prepared chunks. Each
-chunk is keyed by cell FormID or persistent-reference FormID and
-contains the prepared meshes and decoded textures for that unit. A window is a
-deterministic list of cell chunks followed by persistent references that fall
-outside the loaded cell lists. The worker snapshots the world-derived window
-under a short read lock, then decodes NIF/DDS assets and prepares materials
-without holding the shared world lock.
+cell chunk is keyed by its cell FormID and a digest of its terrain layers and
+shared west/south boundary owner data, while persistent-reference chunks are
+keyed by reference FormID. A terrain neighbour entering or changing in the
+window changes the affected cells' digest and rebuilds those chunks. A window is a
+deterministic center-out list of cell chunks (nearest grid distance first, ties
+in world order) followed by persistent references that fall outside the loaded
+cell lists, also ordered from the centre outward. The worker snapshots the
+world-derived window under a short read lock, then decodes NIF/DDS assets and
+prepares materials without holding the shared world lock. Because the list is
+center-out, both worker preparation and main-thread spawning reach the cell
+under the player first after fast traversal.
 
 The main thread keeps unchanged chunks visible and spawns only entering chunks.
-Unchanged chunks keep their existing entities and assets, so moving a cell or
-changing the exterior radius does not rebuild or duplicate the rest of the
-window. The old visible chunks stay on screen until every entering chunk has
-spawned; then leaving chunks are hidden and released under the retire budget.
-Retire queues are bounded; excess hidden chunks are released immediately rather
-than growing without bound.
+Terrain quadrants spawn `TerrainMaterial` entities with their layer textures;
+static meshes keep `WorldMaterial`. Unchanged chunks keep their existing
+entities and assets, so moving a cell or changing the exterior radius does not
+rebuild or duplicate the rest of the window. Entering chunks become visible as
+they finish in center-out order, so the cell under the player appears without
+waiting for the rest of the window. Leaving chunks stay on screen until every
+entering chunk has spawned; then they are hidden and released under the retire
+budget. Retire queues are bounded; excess hidden chunks are released immediately
+rather than growing without bound.
 
 Each placed model mesh carries its model-local bound radius and placement origin.
 The per-frame fade system applies the `BSFadeNode` distances from `lod`: small
@@ -112,7 +120,13 @@ dropping a service cancels queued and running work and joins its worker thread.
 Deferred cell windows use the same bounded worker pattern on a named
 `openfnv-deferred-cells` thread; the frame thread only queues requests, polls
 completed results and compares a payload revision to invalidate scene or
-collision windows. Scene and collision requests wait while the active deferred
+collision windows. Exterior windows also materialise the west, south and
+south-west neighbours of every cell in the window, so terrain boundary owners
+needed by the rendered cells are available before scene chunks are keyed;
+crossing a cell boundary does not change a visible chunk's boundary digest and
+rebuild nearby objects. Deferred payload decoding checks cancellation between
+records so a superseded cell window stops promptly instead of delaying the
+latest request. Scene and collision requests wait while the active deferred
 window is still loading, so cell transitions and load doors never swap in an
 empty window. Script preloading is limited to start-game-enabled quest scripts,
 while startup also materialises the far-side cells of load doors that entry
