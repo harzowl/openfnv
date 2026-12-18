@@ -227,7 +227,7 @@ impl ScriptHost for MockHost {
 }
 
 impl InventoryHost for MockHost {
-    fn item_count(&self, _owner: FormId, _item: FormId) -> Result<i32, ScriptError> {
+    fn item_count(&mut self, _owner: FormId, _item: FormId) -> Result<i32, ScriptError> {
         Ok(0)
     }
 
@@ -279,7 +279,7 @@ impl InventoryHost for MockHost {
         Ok(())
     }
 
-    fn inventory_count(&self, _owner: FormId) -> Result<i32, ScriptError> {
+    fn inventory_count(&mut self, _owner: FormId) -> Result<i32, ScriptError> {
         Ok(0)
     }
 
@@ -292,7 +292,7 @@ impl InventoryHost for MockHost {
         Ok(())
     }
 
-    fn is_equipped(&self, _owner: FormId, _item: FormId) -> Result<bool, ScriptError> {
+    fn is_equipped(&mut self, _owner: FormId, _item: FormId) -> Result<bool, ScriptError> {
         Ok(false)
     }
 
@@ -336,15 +336,15 @@ impl InventoryHost for MockHost {
         None
     }
 
-    fn armor_rating(&self, _owner: FormId) -> Result<f64, ScriptError> {
+    fn armor_rating(&mut self, _owner: FormId) -> Result<f64, ScriptError> {
         Ok(0.0)
     }
 
-    fn armor_rating_upper_body(&self, _owner: FormId) -> Result<f64, ScriptError> {
+    fn armor_rating_upper_body(&mut self, _owner: FormId) -> Result<f64, ScriptError> {
         Ok(0.0)
     }
 
-    fn clothing_value(&self, _owner: FormId) -> Result<f64, ScriptError> {
+    fn clothing_value(&mut self, _owner: FormId) -> Result<f64, ScriptError> {
         Ok(0.0)
     }
 }

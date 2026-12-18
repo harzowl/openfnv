@@ -7,11 +7,13 @@ use super::super::error::ScriptError;
 use super::super::host::{InventoryHost, TypedItemFilter};
 use super::super::inventory::{InventoryStack, InventoryState};
 use super::{HostAdapter, PLAYER_REFERENCE};
-use forms::{DEFAULT_CLOTHING_ARMOR_SCALE, item_forms, setting_float, shared_inventory};
+use forms::{DEFAULT_CLOTHING_ARMOR_SCALE, barter_value, item_forms, setting_float};
+use leveled::LeveledContext;
 
 mod forms;
+mod leveled;
 
-pub(crate) use forms::{base_inventory, inventory_snapshot};
+pub(crate) use forms::ensure_inventory;
 
 impl HostAdapter<'_> {
     /// Rejects forms that are not the player or a placed reference.
@@ -31,13 +33,31 @@ impl HostAdapter<'_> {
         Ok(())
     }
 
+    /// Ensures one holder has a seeded runtime inventory.
+    fn seed_inventory(&mut self, form: FormId) -> Result<(), ScriptError> {
+        self.require_holder(form)?;
+        ensure_inventory(self.world, self.shared, form, self.view.player_level.max(1));
+
+        Ok(())
+    }
+
+    /// Returns a clone of one holder's seeded runtime inventory.
+    fn inventory_state(&mut self, form: FormId) -> Result<InventoryState, ScriptError> {
+        self.seed_inventory(form)?;
+
+        Ok(self
+            .shared
+            .inventories
+            .get(&form)
+            .cloned()
+            .unwrap_or_default())
+    }
+
     /// Returns mutable runtime inventory, seeding from the base container once.
     fn inventory_mut(&mut self, form: FormId) -> Result<&mut InventoryState, ScriptError> {
-        self.require_holder(form)?;
+        self.seed_inventory(form)?;
 
-        let base = base_inventory(self.world, form);
-
-        Ok(self.shared.inventories.entry(form).or_insert(base))
+        Ok(self.shared.inventories.entry(form).or_default())
     }
 
     /// Adds transferred stacks to a target inventory.
@@ -86,18 +106,14 @@ impl HostAdapter<'_> {
         item_forms(self.world, list).contains(&item)
     }
 
-    /// Returns a reference's effective barter gold, defaulting to zero.
-    fn barter_value(&self, form: FormId) -> i32 {
-        self.shared
-            .references
-            .get(&form)
-            .and_then(|state| state.barter_gold)
-            .unwrap_or(0)
-    }
-
     /// Returns the equipped armor stacks for a reference.
-    fn equipped_armor(&self, owner: FormId) -> Vec<(Item, InventoryStack)> {
-        inventory_snapshot(self.world, self.shared, owner)
+    fn equipped_armor(
+        &mut self,
+        owner: FormId,
+    ) -> Result<Vec<(Item, InventoryStack)>, ScriptError> {
+        let stacks = self.inventory_state(owner)?.stacks().to_vec();
+
+        Ok(stacks
             .into_iter()
             .filter(|stack| stack.equipped && stack.count > 0)
             .filter_map(|stack| {
@@ -105,26 +121,69 @@ impl HostAdapter<'_> {
 
                 (item.kind == ItemKind::Armor).then_some((item, stack))
             })
-            .collect()
+            .collect())
     }
 
-    /// Returns item forms added by one argument, expanding form lists.
-    fn add_item_forms(&self, item: FormId) -> Vec<FormId> {
-        item_forms(self.world, item)
+    /// Builds stacks for one AddItem argument, resolving leveled lists.
+    fn resolve_added_stacks(
+        &mut self,
+        item: FormId,
+        count: i32,
+        condition: Option<f32>,
+    ) -> Vec<InventoryStack> {
+        let level = self.view.player_level.max(1);
+        let health = condition.map(|value| value.clamp(0.0, 1.0));
+        let forms = item_forms(self.world, item);
+        let mut stacks = Vec::new();
+
+        for form in forms {
+            if self.world.leveled_item_by_form(form).is_some() {
+                let resolved = LeveledContext {
+                    world: self.world,
+                    globals: &self.shared.globals,
+                    random: &mut self.shared.random,
+                }
+                .resolve(form, level, count, form);
+
+                for mut stack in resolved {
+                    if let Some(health) = health {
+                        stack.condition = health;
+                    }
+
+                    stacks.push(stack);
+                }
+            } else if self.world.item_by_form(form).is_some() {
+                stacks.push(InventoryStack {
+                    item: form,
+                    count,
+                    condition: health.unwrap_or(1.0),
+                    equipped: false,
+                    owner: None,
+                    leveled_item: None,
+                });
+            }
+        }
+
+        stacks
     }
 }
 
 impl InventoryHost for HostAdapter<'_> {
-    fn item_count(&self, owner: FormId, item: FormId) -> Result<i32, ScriptError> {
-        self.require_holder(owner)?;
+    fn item_count(&mut self, owner: FormId, item: FormId) -> Result<i32, ScriptError> {
+        let inventory = self.inventory_state(owner)?;
+        let forms = item_forms(self.world, item);
+        let mut total = 0i32;
 
-        let forms = self.add_item_forms(item);
-        let inventory = shared_inventory(self.world, self.shared, owner);
+        for form in forms {
+            let count = if self.world.leveled_item_by_form(form).is_some() {
+                inventory.source_count(form)
+            } else {
+                inventory.item_count(form)
+            };
+            total = total.saturating_add(count);
+        }
 
-        Ok(forms
-            .iter()
-            .map(|form| inventory.item_count(*form))
-            .fold(0i32, i32::saturating_add))
+        Ok(total)
     }
 
     fn add_item(
@@ -134,41 +193,43 @@ impl InventoryHost for HostAdapter<'_> {
         count: i32,
         condition: Option<f32>,
     ) -> Result<(), ScriptError> {
-        self.require_holder(owner)?;
+        self.seed_inventory(owner)?;
 
         if count <= 0 {
             return Ok(());
         }
 
-        let forms = self.add_item_forms(item);
-        let condition = condition.map_or(1.0, |value| value.clamp(0.0, 1.0));
+        let stacks = self.resolve_added_stacks(item, count, condition);
         let inventory = self.inventory_mut(owner)?;
 
-        for form in forms {
-            inventory.add(InventoryStack {
-                item: form,
-                count,
-                condition,
-                equipped: false,
-                owner: None,
-            });
+        for stack in stacks {
+            inventory.add(stack);
         }
 
         Ok(())
     }
 
     fn remove_item(&mut self, owner: FormId, item: FormId, count: i32) -> Result<i32, ScriptError> {
-        let forms = self.add_item_forms(item);
+        let forms = item_forms(self.world, item);
 
         if forms.is_empty() || count <= 0 {
             return Ok(0);
         }
 
+        let leveled: Vec<bool> = forms
+            .iter()
+            .map(|form| self.world.leveled_item_by_form(*form).is_some())
+            .collect();
         let inventory = self.inventory_mut(owner)?;
         let mut removed = 0i32;
 
-        for form in forms {
-            removed = removed.saturating_add(inventory.remove(form, count));
+        for (form, is_leveled) in forms.into_iter().zip(leveled) {
+            let amount = if is_leveled {
+                inventory.remove_by_source(form, count)
+            } else {
+                inventory.remove(form, count)
+            };
+            removed = removed.saturating_add(amount);
         }
 
         Ok(removed)
@@ -195,11 +256,12 @@ impl InventoryHost for HostAdapter<'_> {
         target: FormId,
         retain_ownership: bool,
     ) -> Result<(), ScriptError> {
-        self.require_holder(owner)?;
-
-        let stacks = inventory_snapshot(self.world, self.shared, owner)
-            .into_iter()
+        let stacks = self
+            .inventory_state(owner)?
+            .stacks()
+            .iter()
             .filter(|stack| stack.count > 0)
+            .cloned()
             .collect();
 
         self.move_stacks(target, stacks, retain_ownership)
@@ -230,16 +292,14 @@ impl InventoryHost for HostAdapter<'_> {
     }
 
     fn reset_inventory(&mut self, owner: FormId) -> Result<(), ScriptError> {
-        self.require_holder(owner)?;
+        self.seed_inventory(owner)?;
         self.shared.inventories.remove(&owner);
 
         Ok(())
     }
 
-    fn inventory_count(&self, owner: FormId) -> Result<i32, ScriptError> {
-        self.require_holder(owner)?;
-
-        let count = shared_inventory(self.world, self.shared, owner).stack_count();
+    fn inventory_count(&mut self, owner: FormId) -> Result<i32, ScriptError> {
+        let count = self.inventory_state(owner)?.stack_count();
 
         Ok(i32::try_from(count).unwrap_or(i32::MAX))
     }
@@ -270,10 +330,8 @@ impl InventoryHost for HostAdapter<'_> {
         Ok(())
     }
 
-    fn is_equipped(&self, owner: FormId, item: FormId) -> Result<bool, ScriptError> {
-        self.require_holder(owner)?;
-
-        Ok(shared_inventory(self.world, self.shared, owner).is_equipped(item))
+    fn is_equipped(&mut self, owner: FormId, item: FormId) -> Result<bool, ScriptError> {
+        Ok(self.inventory_state(owner)?.is_equipped(item))
     }
 
     fn set_item_value(&mut self, item_ref: FormId, value: i32) -> Result<(), ScriptError> {
@@ -303,7 +361,7 @@ impl InventoryHost for HostAdapter<'_> {
     fn barter_gold(&self, form: FormId) -> Result<i32, ScriptError> {
         self.require_holder(form)?;
 
-        Ok(self.barter_value(form))
+        Ok(barter_value(self.world, self.shared, form))
     }
 
     fn set_barter_gold(&mut self, form: FormId, value: i32) -> Result<(), ScriptError> {
@@ -314,7 +372,7 @@ impl InventoryHost for HostAdapter<'_> {
     }
 
     fn mod_barter_gold(&mut self, form: FormId, delta: i32) -> Result<(), ScriptError> {
-        let current = self.barter_value(form);
+        let current = barter_value(self.world, self.shared, form);
 
         self.set_barter_gold(form, current.wrapping_add(delta))
     }
@@ -382,29 +440,23 @@ impl InventoryHost for HostAdapter<'_> {
         self.view.container
     }
 
-    fn armor_rating(&self, owner: FormId) -> Result<f64, ScriptError> {
-        self.require_holder(owner)?;
-
+    fn armor_rating(&mut self, owner: FormId) -> Result<f64, ScriptError> {
         Ok(self
-            .equipped_armor(owner)
+            .equipped_armor(owner)?
             .into_iter()
             .map(|(item, stack)| f64::from(item.armor_rating) * f64::from(stack.condition.max(0.0)))
             .sum())
     }
 
-    fn armor_rating_upper_body(&self, owner: FormId) -> Result<f64, ScriptError> {
-        self.require_holder(owner)?;
-
+    fn armor_rating_upper_body(&mut self, owner: FormId) -> Result<f64, ScriptError> {
         Ok(self
-            .equipped_armor(owner)
+            .equipped_armor(owner)?
             .into_iter()
             .find(|(item, _)| item.biped_slots & 0x0000_0004 != 0)
             .map_or(0.0, |(item, _)| if item.heavy_armor { 2.0 } else { 1.0 }))
     }
 
-    fn clothing_value(&self, owner: FormId) -> Result<f64, ScriptError> {
-        self.require_holder(owner)?;
-
+    fn clothing_value(&mut self, owner: FormId) -> Result<f64, ScriptError> {
         let scale = f64::from(setting_float(
             self.world,
             "fClothingArmorScale",
@@ -412,7 +464,7 @@ impl InventoryHost for HostAdapter<'_> {
         ));
         let base = f64::from(setting_float(self.world, "fClothingArmorBase", 0.0));
         let value: f64 = self
-            .equipped_armor(owner)
+            .equipped_armor(owner)?
             .into_iter()
             .map(|(item, _)| f64::from(item.weight) * scale + base)
             .sum();

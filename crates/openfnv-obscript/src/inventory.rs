@@ -1,7 +1,6 @@
 //! Runtime inventory stacks and container state.
 
 use openfnv_core::FormId;
-use openfnv_data::ContainerEntry;
 
 /// One stack of an item held by a reference.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,10 +19,13 @@ pub struct InventoryStack {
 
     /// Original owner form retained across some transfers.
     pub owner: Option<FormId>,
+
+    /// Originating leveled item list when resolved from an `LVLI`.
+    pub leveled_item: Option<FormId>,
 }
 
 impl InventoryStack {
-    /// Builds one stack with full health and no owner.
+    /// Builds one stack with full health and no owner or leveled source.
     #[must_use]
     pub const fn new(item: FormId, count: i32) -> Self {
         Self {
@@ -32,8 +34,41 @@ impl InventoryStack {
             condition: 1.0,
             equipped: false,
             owner: None,
+            leveled_item: None,
         }
     }
+}
+
+/// Saved inventory-related fields for one reference override.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReferenceInventorySnapshot {
+    /// Barter gold override set by scripts.
+    pub barter_gold: Option<i32>,
+
+    /// Merchant container reference override.
+    pub merchant_container: Option<FormId>,
+
+    /// Door minimal-use flag override.
+    pub minimal_use: Option<bool>,
+}
+
+/// Serializable snapshot of dynamic inventory state owned by a script runtime.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InventorySnapshot {
+    /// Runtime inventory stacks keyed by holder form.
+    pub inventories: Vec<(FormId, Vec<InventoryStack>)>,
+
+    /// Item base value overrides keyed by item form.
+    pub item_values: Vec<(FormId, i32)>,
+
+    /// Inventory-specific reference overrides keyed by reference form.
+    pub references: Vec<(FormId, ReferenceInventorySnapshot)>,
+
+    /// Cumulative value of stolen goods sold by the player.
+    pub amount_sold_stolen: i32,
+
+    /// Whether the player can use power armor.
+    pub pc_can_use_power_armor: bool,
 }
 
 /// Mutable inventory owned by one reference.
@@ -44,20 +79,8 @@ pub(crate) struct InventoryState {
 }
 
 impl InventoryState {
-    /// Seeds runtime inventory from a container's base entries.
-    pub(crate) fn from_entries(entries: &[ContainerEntry]) -> Self {
-        let stacks = entries
-            .iter()
-            .filter(|entry| entry.count > 0)
-            .map(|entry| InventoryStack {
-                item: entry.item,
-                count: entry.count,
-                condition: entry.condition.unwrap_or(1.0),
-                equipped: false,
-                owner: entry.owner,
-            })
-            .collect();
-
+    /// Builds an inventory from already resolved stacks.
+    pub(crate) fn from_stacks(stacks: Vec<InventoryStack>) -> Self {
         Self { stacks }
     }
 
@@ -74,7 +97,15 @@ impl InventoryState {
             .fold(0i32, |total, stack| total.saturating_add(stack.count))
     }
 
-    /// Adds one stack, merging matching condition and ownership.
+    /// Sums all stack counts resolved from one leveled list form.
+    pub(crate) fn source_count(&self, source: FormId) -> i32 {
+        self.stacks
+            .iter()
+            .filter(|stack| stack.leveled_item == Some(source) && stack.count > 0)
+            .fold(0i32, |total, stack| total.saturating_add(stack.count))
+    }
+
+    /// Adds one stack, merging matching condition, ownership and leveled source.
     pub(crate) fn add(&mut self, stack: InventoryStack) {
         if stack.count <= 0 {
             return;
@@ -83,6 +114,7 @@ impl InventoryState {
         if let Some(existing) = self.stacks.iter_mut().find(|existing| {
             existing.item == stack.item
                 && existing.owner == stack.owner
+                && existing.leveled_item == stack.leveled_item
                 && existing.condition.to_bits() == stack.condition.to_bits()
         }) {
             existing.count = existing.count.saturating_add(stack.count);
@@ -93,8 +125,22 @@ impl InventoryState {
         self.stacks.push(stack);
     }
 
-    /// Removes up to `count` items and returns the removed quantity.
+    /// Removes up to `count` items by base item form.
     pub(crate) fn remove(&mut self, item: FormId, count: i32) -> i32 {
+        self.remove_matching(count, |stack| stack.item == item)
+    }
+
+    /// Removes up to `count` stacks that were resolved from one leveled list.
+    pub(crate) fn remove_by_source(&mut self, source: FormId, count: i32) -> i32 {
+        self.remove_matching(count, |stack| stack.leveled_item == Some(source))
+    }
+
+    /// Removes up to `count` items accepted by a predicate.
+    fn remove_matching(
+        &mut self,
+        count: i32,
+        mut matches: impl FnMut(&InventoryStack) -> bool,
+    ) -> i32 {
         if count <= 0 {
             return 0;
         }
@@ -103,7 +149,7 @@ impl InventoryState {
         let mut removed = 0;
 
         for stack in &mut self.stacks {
-            if stack.item != item || stack.count <= 0 || remaining <= 0 {
+            if stack.count <= 0 || remaining <= 0 || !matches(stack) {
                 continue;
             }
 

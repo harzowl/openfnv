@@ -2,8 +2,8 @@
 
 use openfnv_core::{FormId, Seconds};
 use openfnv_data::{
-    Item, ItemKind, Position, Quest, RecordKind, Reference as ReferenceData, Rotation, Script,
-    ScriptReference, Static, Transform,
+    ContainerEntry, Item, ItemKind, LeveledItem, LeveledItemEntry, Position, Quest, RecordKind,
+    Reference as ReferenceData, Rotation, Script, ScriptReference, Static, Transform,
 };
 use openfnv_test_support::script::{arguments, integer_arg, line, ref_arg};
 use openfnv_world::{CellHandle, World};
@@ -19,6 +19,7 @@ const CONTAINER_BASE: FormId = FormId::from_raw(0x0100_0820);
 const CONTAINER: FormId = FormId::from_raw(0x0100_0830);
 const DOOR_BASE: FormId = FormId::from_raw(0x0100_0840);
 const DOOR: FormId = FormId::from_raw(0x0100_0850);
+const LEVELED_ITEM: FormId = FormId::from_raw(0x0100_0860);
 
 fn item(kind: ItemKind, name: &str) -> Item {
     Item {
@@ -65,6 +66,8 @@ fn add_reference(world: &mut World, cell: CellHandle, form: FormId, base: FormId
 fn inventory_script() -> Script {
     let body = [
         line(Some(1), 0x1002, &arguments(&[ref_arg(2), integer_arg(2)])),
+        line(Some(1), 0x1002, &arguments(&[ref_arg(3), integer_arg(1)])),
+        line(Some(1), 0x10ee, &arguments(&[ref_arg(3)])),
         line(Some(3), 0x1155, &arguments(&[integer_arg(999)])),
         line(None, 0x1229, &arguments(&[integer_arg(1)])),
         line(None, 0x10bf, &arguments(&[integer_arg(50)])),
@@ -84,16 +87,42 @@ fn inventory_script() -> Script {
     compiled_quest_script("InventoryScript", body, references)
 }
 
-fn inventory_session() -> Session {
+fn inventory_world() -> (World, FormId) {
     let (mut world, cell_id) = world();
     let cell = world.cell_by_id(cell_id).expect("cell");
     add_item(&mut world, ITEM, item(ItemKind::Miscellaneous, "Test Item"));
     add_item(&mut world, ARMOR, item(ItemKind::Armor, "Test Armor"));
-    add_item(
-        &mut world,
-        CONTAINER_BASE,
-        item(ItemKind::Container, "Crate"),
-    );
+
+    let leveled_form = world
+        .add_form(LEVELED_ITEM, RecordKind::LeveledItem, 0)
+        .expect("leveled form");
+    world
+        .set_leveled_item(
+            leveled_form,
+            LeveledItem {
+                editor_id: Some("TestLeveled".to_string()),
+                entries: vec![LeveledItemEntry {
+                    level: 1,
+                    item: ITEM,
+                    count: 2,
+                    owner: None,
+                    extra: 0,
+                    condition: None,
+                }],
+                ..LeveledItem::default()
+            },
+        )
+        .expect("leveled item");
+
+    let mut container = item(ItemKind::Container, "Crate");
+    container.contained_items = vec![ContainerEntry {
+        item: LEVELED_ITEM,
+        count: 1,
+        owner: None,
+        extra: 0,
+        condition: Some(0.5),
+    }];
+    add_item(&mut world, CONTAINER_BASE, container);
 
     let door_form = world
         .add_form(DOOR_BASE, RecordKind::Door, 0)
@@ -110,6 +139,11 @@ fn inventory_session() -> Session {
     add_reference(&mut world, cell, CONTAINER, CONTAINER_BASE);
     add_reference(&mut world, cell, DOOR, DOOR_BASE);
 
+    (world, cell_id)
+}
+
+fn inventory_session() -> Session {
+    let (mut world, cell_id) = inventory_world();
     let script_form = world
         .add_form(FormId::from_raw(0x0100_0900), RecordKind::Script, 0)
         .expect("script form");
@@ -139,18 +173,44 @@ fn inventory_session() -> Session {
     session
 }
 
-#[test]
-fn session_exposes_script_inventory_and_item_state() {
-    let session = inventory_session();
+fn assert_inventory_state(session: &mut Session) {
     let stacks = session.inventory(PLAYER);
+    assert_eq!(stacks.len(), 2);
 
-    assert_eq!(stacks.len(), 1);
-    assert_eq!(stacks[0].item, ITEM);
-    assert_eq!(stacks[0].count, 2);
+    let item_stack = stacks
+        .iter()
+        .find(|stack| stack.item == ITEM)
+        .expect("item stack");
+    assert_eq!(item_stack.count, 2);
+
+    let armor = stacks
+        .iter()
+        .find(|stack| stack.item == ARMOR)
+        .expect("armor stack");
+    assert!(armor.equipped);
     assert_eq!(session.item_value(ARMOR), Some(999));
     assert!(session.pc_can_use_power_armor());
     assert_eq!(session.amount_sold_stolen(), 50);
     assert_eq!(session.barter_gold(PLAYER), Some(75));
     assert_eq!(session.merchant_container(PLAYER), Some(CONTAINER));
     assert_eq!(session.minimal_use(DOOR), Some(true));
+}
+
+#[test]
+fn session_exposes_script_inventory_and_item_state() {
+    let mut session = inventory_session();
+    assert_inventory_state(&mut session);
+}
+
+#[test]
+fn session_inventory_resolves_base_container_leveled_items() {
+    let (world, cell_id) = inventory_world();
+    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let stacks = session.inventory(CONTAINER);
+
+    assert_eq!(stacks.len(), 1);
+    assert_eq!(stacks[0].item, ITEM);
+    assert_eq!(stacks[0].count, 2);
+    assert_eq!(stacks[0].leveled_item, Some(LEVELED_ITEM));
+    assert!((stacks[0].condition - 0.5).abs() < 1e-6);
 }
