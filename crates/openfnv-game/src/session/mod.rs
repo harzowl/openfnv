@@ -19,6 +19,7 @@ use character::character_config;
 
 mod access;
 mod activation;
+mod actors;
 mod cells;
 mod character;
 mod fly;
