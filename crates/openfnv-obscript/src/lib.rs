@@ -16,6 +16,7 @@ mod inventory;
 mod random;
 mod runtime;
 mod state;
+mod variables;
 mod vm;
 
 pub use openfnv_obscript_derive::ObscriptCommand;
@@ -37,6 +38,7 @@ pub use host::{
 pub use inventory::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
 pub use runtime::ScriptRuntime;
 pub use state::{TimeMultiplierAction, WeatherAction};
+pub use variables::{ScriptLocalsView, ScriptVariableKind, ScriptVariableValue, ShowVarsSnapshot};
 
 #[cfg(test)]
 mod tests;

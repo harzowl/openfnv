@@ -142,6 +142,7 @@ impl LeveledContext<'_> {
             equipped: false,
             owner: selection.entry.owner,
             leveled_item: Some(source),
+            script_locals: None,
         });
     }
 

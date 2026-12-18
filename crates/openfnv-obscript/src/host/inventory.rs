@@ -160,8 +160,13 @@ impl HostAdapter<'_> {
                     equipped: false,
                     owner: None,
                     leveled_item: None,
+                    script_locals: None,
                 });
             }
+        }
+
+        for stack in &mut stacks {
+            stack.ensure_script_locals(self.world);
         }
 
         stacks

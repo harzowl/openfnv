@@ -95,8 +95,13 @@ pub(crate) fn seed_base_inventory(
                 equipped: false,
                 owner: entry.owner,
                 leveled_item: None,
+                script_locals: None,
             });
         }
+    }
+
+    for stack in &mut stacks {
+        stack.ensure_script_locals(world);
     }
 
     InventoryState::from_stacks(stacks)

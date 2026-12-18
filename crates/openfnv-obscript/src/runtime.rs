@@ -14,6 +14,7 @@ use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
 mod inventory;
+mod variables;
 
 /// Original default for `fQuestScriptDelayTime`, in seconds.
 const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;

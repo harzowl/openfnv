@@ -1,7 +1,7 @@
 //! Session bridge that drives compiled quest scripts and lists active activators.
 
 use openfnv_core::{GameTime, Position, Seconds};
-use openfnv_obscript::{ScriptView, WeatherAction};
+use openfnv_obscript::{ScriptView, ShowVarsSnapshot, WeatherAction};
 
 use crate::ActiveActivator;
 
@@ -85,6 +85,16 @@ impl Session {
     /// Updates the default quest script delay from settings.
     pub fn set_quest_script_delay(&mut self, seconds: Seconds) {
         self.script.set_default_delay(seconds);
+    }
+
+    /// Returns the reference and item script locals shown by `ShowVars`.
+    pub fn show_vars(&mut self, owner: openfnv_core::FormId) -> ShowVarsSnapshot {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        self.script.show_vars(&world, owner)
     }
 
     /// Returns activator references enabled by scripts for precipitation rendering.

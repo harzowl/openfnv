@@ -10,7 +10,7 @@ use openfnv_data::Script;
 /// The value map is shared with the published remote-locals snapshot and is
 /// copied on the first write after a run publishes it. Unchanged runs share
 /// the map with the snapshot and skip republishing.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Locals {
     /// Variable values keyed by variable ID; missing IDs read as zero.
     ///
