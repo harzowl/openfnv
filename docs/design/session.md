@@ -21,7 +21,7 @@ Crossing a grid border updates the cell; `reset_static_collision` drops the old 
 5. Step physics with the same quantum.
 6. On a use request, activate the load door under the view.
 7. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
-8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather and transition percentage; weather commands requested by scripts are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
+8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather, transition percentage, player cell and frame delta; weather commands requested by scripts are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
 
 The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position, and scripts run against the updated cell and weather.
 
@@ -39,7 +39,7 @@ The pick reads `iActivatePickLength` and `fActivatePickSphereRadius` from the ga
 
 The session resolves `XTEL` to the linked reference, switches to the destination cell, teleports the capsule and converts the reference rotation into the player look basis: yaw and pitch are mirrored and roll is zero. Gamebryo reference yaw turns clockwise from +Y and its pitch points down, while the player look basis turns counter-clockwise and its pitch points up.
 
-The session holds the character at the destination until the prepared collision world swaps in, so the player cannot fall through an unloaded interior floor. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain.
+The session holds the character at the destination until the prepared collision world swaps in, so the player cannot fall through an unloaded interior floor. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain. Console cell travel uses the same arrival path with the destination cell's entry pose, resolving interior cells or worldspaces by editor ID/name and exterior cells by grid coordinates.
 
 The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
 

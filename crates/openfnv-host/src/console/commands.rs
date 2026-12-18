@@ -27,6 +27,9 @@ pub(crate) struct CommandResult {
 
     /// Whether the command mutated the live settings view.
     pub(crate) settings_changed: bool,
+
+    /// Whether the command requested closing the console overlay.
+    pub(crate) close_console: bool,
 }
 
 impl CommandResult {
@@ -37,6 +40,7 @@ impl CommandResult {
             success: true,
             toast: None,
             settings_changed: false,
+            close_console: false,
         }
     }
 
@@ -52,12 +56,20 @@ impl CommandResult {
             success: false,
             toast: None,
             settings_changed: false,
+            close_console: false,
         }
     }
 
     /// Marks that this command mutated the live settings view.
     pub(crate) fn with_settings_change(mut self) -> Self {
         self.settings_changed = true;
+
+        self
+    }
+
+    /// Marks that this command requested closing the console overlay.
+    pub(crate) fn with_close_console(mut self) -> Self {
+        self.close_console = true;
 
         self
     }

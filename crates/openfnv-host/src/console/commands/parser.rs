@@ -90,7 +90,9 @@ pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput,
         None => None,
     };
     let owner = if command.requires_reference {
-        explicit_owner.or(Some(PLAYER_REFERENCE))
+        explicit_owner
+            .or_else(|| default_owner(host))
+            .or(Some(PLAYER_REFERENCE))
     } else {
         explicit_owner
     };
@@ -132,6 +134,21 @@ fn push_token(tokens: &mut Vec<String>, current: &mut String) {
     if !current.is_empty() {
         tokens.push(std::mem::take(current));
     }
+}
+
+/// Returns the console-selected reference when it is still loaded.
+fn default_owner(host: &SessionHost) -> Option<FormId> {
+    let selected = host.selected_reference()?;
+
+    if selected == PLAYER_REFERENCE {
+        return Some(selected);
+    }
+
+    let session = host.session.as_ref()?;
+
+    session
+        .with_world(|world| world.has_reference(selected))
+        .then_some(selected)
 }
 
 /// Splits a leading `reference.` or `reference->` prefix from a command token.

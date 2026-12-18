@@ -9,6 +9,119 @@ use super::access::player_rotation;
 use super::{Session, terrain};
 
 impl Session {
+    /// Centers the player on an interior cell or worldspace by editor ID or name.
+    pub fn center_on_cell(&mut self, name: &str) -> bool {
+        let cell = self.with_world_cell(|world| {
+            if let Some(cell) = world.interior_cell_by_editor_id(name) {
+                return Some(cell);
+            }
+
+            world.worldspace_by_editor_id(name).and_then(|space| {
+                world
+                    .cell_in_grid(space, 0, 0)
+                    .or_else(|| world.first_worldspace_cell(space))
+            })
+        });
+
+        cell.is_some_and(|cell| self.center_on_cell_handle(cell))
+    }
+
+    /// Centers the player on an exterior grid cell in the current or first worldspace.
+    pub fn center_on_exterior(&mut self, x: i32, y: i32) -> bool {
+        let current = self.worldspace;
+        let cell = self.with_world_cell(|world| {
+            let space = current.or_else(|| world.first_worldspace());
+
+            space.and_then(|space| world.cell_in_grid(space, x, y))
+        });
+
+        cell.is_some_and(|cell| self.center_on_cell_handle(cell))
+    }
+
+    /// Centers the player on an exterior grid cell in a named worldspace.
+    pub fn center_on_world(&mut self, worldspace: openfnv_core::FormId, x: i32, y: i32) -> bool {
+        let cell = self.with_world_cell(|world| {
+            world.form(worldspace).and_then(|space| {
+                world
+                    .form_data(space)
+                    .filter(|form| form.kind() == openfnv_data::RecordKind::Worldspace)
+                    .and_then(|_| world.cell_in_grid(space, x, y))
+            })
+        });
+
+        cell.is_some_and(|cell| self.center_on_cell_handle(cell))
+    }
+
+    /// Runs one read-locked cell lookup against the shared world.
+    fn with_world_cell(
+        &self,
+        lookup: impl FnOnce(&openfnv_world::World) -> Option<CellHandle>,
+    ) -> Option<CellHandle> {
+        let world = self
+            .world
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        lookup(&world)
+    }
+
+    /// Teleports the player to a cell's entry pose and updates streaming state.
+    fn center_on_cell_handle(&mut self, cell: CellHandle) -> bool {
+        let info = {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(value) = world.cell(cell) else {
+                return false;
+            };
+            let Some(form) = world.form_data(value.form()) else {
+                return false;
+            };
+            let Some(spawn) = world.entry_spawn(cell) else {
+                return false;
+            };
+
+            (form.id(), value.worldspace(), spawn.transform)
+        };
+
+        if let Err(error) = self.ensure_window(cell) {
+            tracing::warn!(%error, "cell travel window could not be requested");
+        }
+
+        self.arrive_in_cell(cell, info.0, info.1, info.2);
+
+        true
+    }
+
+    /// Applies one teleport pose, cell identity, weather and imposter state.
+    fn arrive_in_cell(
+        &mut self,
+        cell: CellHandle,
+        cell_id: FormId,
+        worldspace: Option<openfnv_world::FormHandle>,
+        transform: openfnv_data::Transform,
+    ) {
+        let position = Position::new(
+            transform.position.x,
+            transform.position.y,
+            transform.position.z + self.character.center_height(),
+        );
+
+        self.physics
+            .teleport_character(&mut self.character, position);
+        self.cell = cell;
+        self.cell_id = cell_id;
+        self.worldspace = worldspace;
+        self.rotation = player_rotation(transform.rotation);
+        self.physics_pending = true;
+
+        let target = transform.position;
+        self.enter_weather_cell(cell, target);
+        self.enter_imposter_cell(cell, target);
+        self.update_weather();
+    }
+
     /// Enters a cell's weather region against the shared world.
     fn enter_weather_cell(&mut self, cell: CellHandle, target: Position) {
         let world = self
@@ -112,24 +225,7 @@ impl Session {
             (form.id(), worldspace)
         };
 
-        let position = Position::new(
-            teleport.transform.position.x,
-            teleport.transform.position.y,
-            teleport.transform.position.z + self.character.center_height(),
-        );
-
-        self.physics
-            .teleport_character(&mut self.character, position);
-        self.cell = cell;
-        self.cell_id = cell_id;
-        self.worldspace = worldspace;
-        self.rotation = player_rotation(teleport.transform.rotation);
-        self.physics_pending = true;
-
-        let target = teleport.transform.position;
-        self.enter_weather_cell(cell, target);
-        self.enter_imposter_cell(cell, target);
-        self.update_weather();
+        self.arrive_in_cell(cell, cell_id, worldspace, teleport.transform);
 
         true
     }
