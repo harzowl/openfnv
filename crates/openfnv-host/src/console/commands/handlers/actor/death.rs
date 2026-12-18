@@ -57,13 +57,8 @@ handler!(get_dead_count, "GetDeadCount", |invocation, context| {
 });
 
 handler!(kill_actor, "KillActor", |invocation, context| {
-    let Ok(owner) = owner_arg(&invocation) else {
-        return CommandResult::error("Unsupported reference.");
-    };
-    let killer = match optional_reference(&context, &invocation) {
-        Ok(killer) => killer,
-        Err(result) => return result,
-    };
+    let owner = required!(owner_arg(&invocation));
+    let killer = required!(optional_reference(&context, &invocation));
 
     run_unit(&mut context, |host| host.kill_actor(owner, killer))
 });
@@ -78,6 +73,30 @@ handler!(get_time_dead, "GetTimeDead", |invocation, context| {
     let target = owner_or_player(&invocation);
 
     query_float(&mut context, "GetTimeDead", |host| host.time_dead(target))
+});
+
+handler!(is_killer, "IsKiller", |invocation, context| {
+    let target = owner_or_player(&invocation);
+    let killer = required!(form_arg(&context, &invocation, 0));
+
+    query_flag(&mut context, "IsKiller", |host| {
+        host.is_killer(target, killer)
+    })
+});
+
+handler!(is_killer_object, "IsKillerObject", |invocation, context| {
+    let target = owner_or_player(&invocation);
+    let list = required!(form_arg(&context, &invocation, 0));
+
+    query_flag(&mut context, "IsKillerObject", |host| {
+        host.killer_in_list(target, list)
+    })
+});
+
+handler!(kill_all_actors, "KillAllActors", |invocation, context| {
+    let killer = required!(optional_reference(&context, &invocation));
+
+    run_unit(&mut context, |host| host.kill_all_actors(killer))
 });
 
 handler!(
