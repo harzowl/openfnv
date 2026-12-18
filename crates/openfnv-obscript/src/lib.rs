@@ -12,6 +12,7 @@ mod command_status;
 mod command_table;
 mod error;
 mod host;
+mod inventory;
 mod random;
 mod runtime;
 mod state;
@@ -30,7 +31,10 @@ pub fn registered_script_commands() -> Vec<&'static str> {
 }
 
 pub use error::ScriptError;
-pub use host::{ActiveActivator, ScriptAngles, ScriptHost, ScriptView};
+pub use host::{
+    ActiveActivator, InventoryHost, ScriptAngles, ScriptHost, ScriptView, TypedItemFilter,
+};
+pub use inventory::InventoryStack;
 pub use runtime::ScriptRuntime;
 pub use state::{TimeMultiplierAction, WeatherAction};
 

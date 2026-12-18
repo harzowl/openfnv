@@ -42,6 +42,7 @@ impl Session {
             weather_percent: frame.percent,
             game_time: GameTime::from_hours(self.game_hour),
             day_of_week: self.days_passed % 7,
+            container: None,
         };
 
         self.script.update(&world, delta, &view);

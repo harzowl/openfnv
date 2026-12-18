@@ -46,7 +46,7 @@ fn form_ref(raw: u32) -> ScriptReference {
     }
 }
 
-fn compiled_quest_script(
+pub(super) fn compiled_quest_script(
     editor_id: &str,
     body: Vec<u8>,
     references: Vec<ScriptReference>,

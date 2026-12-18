@@ -243,6 +243,7 @@ pub(super) fn view() -> ScriptView {
         weather_percent: 0.0,
         game_time: openfnv_core::GameTime::from_hours(12.0),
         day_of_week: 0,
+        container: None,
     }
 }
 

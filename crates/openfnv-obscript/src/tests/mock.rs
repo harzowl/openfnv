@@ -4,7 +4,7 @@ use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Secon
 use openfnv_data::GameSettingValue;
 
 use crate::error::ScriptError;
-use crate::{ScriptAngles, ScriptHost};
+use crate::{InventoryHost, ScriptAngles, ScriptHost};
 
 pub(super) struct MockHost {
     pub(super) game_setting: Option<GameSettingValue>,
@@ -223,6 +223,129 @@ impl ScriptHost for MockHost {
         self.enabled = Some((enabled, fade));
 
         Ok(())
+    }
+}
+
+impl InventoryHost for MockHost {
+    fn item_count(&self, _owner: FormId, _item: FormId) -> Result<i32, ScriptError> {
+        Ok(0)
+    }
+
+    fn add_item(
+        &mut self,
+        _owner: FormId,
+        _item: FormId,
+        _count: i32,
+        _health: Option<f32>,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn remove_item(
+        &mut self,
+        _owner: FormId,
+        _item: FormId,
+        _count: i32,
+    ) -> Result<i32, ScriptError> {
+        Ok(0)
+    }
+
+    fn remove_all_items(
+        &mut self,
+        _owner: FormId,
+        _target: Option<FormId>,
+        _retain_ownership: bool,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn duplicate_all_items(
+        &mut self,
+        _owner: FormId,
+        _target: FormId,
+        _retain_ownership: bool,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn remove_all_typed_items(
+        &mut self,
+        _filter: crate::TypedItemFilter,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn reset_inventory(&mut self, _owner: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn inventory_count(&self, _owner: FormId) -> Result<i32, ScriptError> {
+        Ok(0)
+    }
+
+    fn equip_item(
+        &mut self,
+        _owner: FormId,
+        _item: FormId,
+        _equipped: bool,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn is_equipped(&self, _owner: FormId, _item: FormId) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    fn set_item_value(&mut self, _item_ref: FormId, _value: i32) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn barter_gold(&self, _form: FormId) -> Result<i32, ScriptError> {
+        Ok(0)
+    }
+
+    fn set_barter_gold(&mut self, _form: FormId, _value: i32) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn mod_barter_gold(&mut self, _form: FormId, _delta: i32) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn amount_sold_stolen(&self) -> i32 {
+        0
+    }
+
+    fn mod_amount_sold_stolen(&mut self, _delta: i32) {}
+
+    fn set_pc_can_use_power_armor(&mut self, _enabled: bool) {}
+
+    fn set_merchant_container(
+        &mut self,
+        _form: FormId,
+        _container: Option<FormId>,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn set_minimal_use(&mut self, _form: FormId, _minimal: bool) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn script_container(&self) -> Option<FormId> {
+        None
+    }
+
+    fn armor_rating(&self, _owner: FormId) -> Result<f64, ScriptError> {
+        Ok(0.0)
+    }
+
+    fn armor_rating_upper_body(&self, _owner: FormId) -> Result<f64, ScriptError> {
+        Ok(0.0)
+    }
+
+    fn clothing_value(&self, _owner: FormId) -> Result<f64, ScriptError> {
+        Ok(0.0)
     }
 }
 

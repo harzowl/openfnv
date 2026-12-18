@@ -1,27 +1,10 @@
 //! Time, random, global and math primitive command tests.
 
 use openfnv_core::GameTime;
-use openfnv_test_support::script::{ref_arg, z_number};
+use openfnv_test_support::script::{arguments as params, integer_arg, ref_arg, z_number};
 
 use super::{call_command, command_fixture};
 use crate::vm::bytecode::FIRST_FUNCTION;
-
-fn params(parts: &[Vec<u8>]) -> Vec<u8> {
-    let mut out = (parts.len() as u16).to_le_bytes().to_vec();
-
-    for part in parts {
-        out.extend_from_slice(part);
-    }
-
-    out
-}
-
-fn integer_arg(value: i32) -> Vec<u8> {
-    let mut out = vec![b'n'];
-    out.extend_from_slice(&value.to_le_bytes());
-
-    out
-}
 
 fn assert_close(actual: f64, expected: f64) {
     assert!(

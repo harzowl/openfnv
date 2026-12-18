@@ -1,0 +1,263 @@
+//! Inventory, equipment and container commands.
+
+use openfnv_core::FormId;
+
+use crate::ObscriptCommand;
+use crate::error::ScriptError;
+use crate::vm::command::{CommandContext, ExecuteCommand};
+
+/// Form ID of the caps item returned by `GetGold`.
+const GOLD_ITEM: FormId = FormId::from_raw(0x0000_000f);
+
+/// Optional referenced-object argument defaulting to no form.
+const NO_FORM: FormId = FormId::from_raw(0);
+
+mod equipment;
+mod state;
+
+/// Adds one or more items to the owning reference.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x002, name = "AddItem", owner)]
+struct AddItem {
+    /// Item base form to add.
+    #[arg(reference)]
+    item: FormId,
+
+    /// Positive stack count added in one transaction.
+    #[arg(integer)]
+    count: i32,
+
+    /// Optional non-zero silent flag.
+    #[arg(integer, optional, default = 0)]
+    silent: i32,
+}
+
+impl ExecuteCommand for AddItem {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let owner = context.owner()?;
+        let _ = self.silent;
+        context.host.add_item(owner, self.item, self.count, None)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Adds one or more items at a condition percentage.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x1bc, name = "AddItemHealthPercent", owner)]
+struct AddItemHealthPercent {
+    /// Item form added with the requested condition.
+    #[arg(reference)]
+    item_base: FormId,
+
+    /// Positive stack count receiving the supplied condition.
+    #[arg(integer)]
+    quantity: i32,
+
+    /// Condition fraction, where one is full health.
+    #[arg(number)]
+    condition: f64,
+
+    /// Optional non-zero silent flag.
+    #[arg(integer, optional, default = 0)]
+    silent_flag: i32,
+}
+
+impl ExecuteCommand for AddItemHealthPercent {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let owner = context.owner()?;
+        let health = Some(self.condition as f32);
+        let _ = self.silent_flag;
+        context
+            .host
+            .add_item(owner, self.item_base, self.quantity, health)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Returns the total count of one item held by the owning reference.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x02f, name = "GetItemCount", owner)]
+struct GetItemCount {
+    /// Item base form to count.
+    #[arg(reference)]
+    item: FormId,
+}
+
+impl ExecuteCommand for GetItemCount {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let owner = context.owner()?;
+
+        Ok(f64::from(context.host.item_count(owner, self.item)?))
+    }
+}
+
+/// Returns the owning reference's caps count.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x030, name = "GetGold", owner)]
+struct GetGold {}
+
+impl ExecuteCommand for GetGold {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let count = context.host.item_count(context.owner()?, GOLD_ITEM)?;
+
+        Ok(f64::from(count))
+    }
+}
+
+/// Removes items from the owning reference.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x052, name = "RemoveItem", owner)]
+struct RemoveItem {
+    /// Item base form to remove.
+    #[arg(reference)]
+    removed_item: FormId,
+
+    /// Maximum stack count removed from available items.
+    #[arg(integer)]
+    amount: i32,
+
+    /// Optional non-zero silent flag.
+    #[arg(integer, optional, default = 0)]
+    quiet_flag: i32,
+}
+
+impl ExecuteCommand for RemoveItem {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let _ = self.quiet_flag;
+        let removed = context
+            .host
+            .remove_item(context.owner()?, self.removed_item, self.amount)?;
+        let _ = removed;
+
+        Ok(0.0)
+    }
+}
+
+/// Moves or clears all items in the owning reference inventory.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x0ad, name = "RemoveAllItems", owner)]
+struct RemoveAllItems {
+    /// Optional destination container reference.
+    #[arg(reference, optional, default = NO_FORM)]
+    target: FormId,
+
+    /// Optional non-zero flag retaining item ownership.
+    #[arg(integer, optional, default = 0)]
+    retain_ownership: i32,
+
+    /// Optional non-zero flag suppressing messages.
+    #[arg(integer, optional, default = 0)]
+    no_message: i32,
+}
+
+impl ExecuteCommand for RemoveAllItems {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let owner = context.owner()?;
+        let target = (self.target != NO_FORM).then_some(self.target);
+        let _ = self.no_message;
+        context
+            .host
+            .remove_all_items(owner, target, self.retain_ownership != 0)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Copies every item in the owning inventory to another container.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x14b, name = "DuplicateAllItems", owner)]
+struct DuplicateAllItems {
+    /// Optional destination container reference.
+    #[arg(reference, optional, default = NO_FORM)]
+    destination: FormId,
+
+    /// Optional non-zero flag retaining item ownership.
+    #[arg(integer, optional, default = 0)]
+    keep_ownership: i32,
+}
+
+impl ExecuteCommand for DuplicateAllItems {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        if self.destination == NO_FORM {
+            return Ok(0.0);
+        }
+
+        let owner = context.owner()?;
+        context
+            .host
+            .duplicate_all_items(owner, self.destination, self.keep_ownership != 0)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Moves or clears items matching one form type, or all types.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x249, name = "RemoveAllTypedItems", owner)]
+struct RemoveAllTypedItems {
+    /// Optional destination container reference.
+    #[arg(reference, optional, default = NO_FORM)]
+    transfer_to: FormId,
+
+    /// Optional non-zero flag retaining item ownership.
+    #[arg(integer, optional, default = 0)]
+    keep_owner: i32,
+
+    /// Optional non-zero flag suppressing messages.
+    #[arg(integer, optional, default = 0)]
+    quiet: i32,
+
+    /// Optional engine form type, minus one for all types.
+    #[arg(integer, optional, default = -1)]
+    form_type: i32,
+
+    /// Optional holdout form list whose items stay in place.
+    #[arg(reference, optional, default = NO_FORM)]
+    holdout: FormId,
+}
+
+impl ExecuteCommand for RemoveAllTypedItems {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let filter = crate::host::TypedItemFilter {
+            owner: context.owner()?,
+            target: (self.transfer_to != NO_FORM).then_some(self.transfer_to),
+            retain_ownership: self.keep_owner != 0,
+            item_type: self.form_type,
+            exception: (self.holdout != NO_FORM).then_some(self.holdout),
+        };
+        let _ = self.quiet;
+        context.host.remove_all_typed_items(filter)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Restores the owning reference inventory to its base container state.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x1ed, name = "ResetInventory", owner)]
+struct ResetInventory {}
+
+impl ExecuteCommand for ResetInventory {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        context.host.reset_inventory(context.owner()?)?;
+
+        Ok(0.0)
+    }
+}
+
+/// Returns the number of distinct item stacks in the owning container.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x27a, name = "GetContainerInventoryCount")]
+struct GetContainerInventoryCount {}
+
+impl ExecuteCommand for GetContainerInventoryCount {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        let Some(owner) = context.owner else {
+            return Ok(0.0);
+        };
+
+        Ok(f64::from(context.host.inventory_count(owner).unwrap_or(0)))
+    }
+}
