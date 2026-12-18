@@ -1,8 +1,8 @@
 //! Generated in-game settings page and control models.
 
-use openfnv_config::{FieldMeta, InGameOverride, SectionMeta, UiControl, UiFormat, title_case};
+use agent_config::{FieldMeta, SectionMeta, UiControl, UiFormat, UiOverride, title_case};
 
-/// In-game pages built from config sections linked with `in_game`.
+/// In-game pages built from config sections linked with `in_ui`.
 #[derive(Debug, Clone, Default)]
 pub struct InGameSettings {
     /// Pages in first-seen declaration order.
@@ -101,7 +101,7 @@ impl InGameSettings {
 /// One category page in the in-game settings panel.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InGamePage {
-    /// Display title, from a section's `in_game` page name.
+    /// Display title, from a section's `in_ui` page name.
     pub title: String,
 
     /// Controls in field declaration order.
@@ -175,10 +175,10 @@ pub struct InGameSetting {
 /// Returns the page for a field after applying its override.
 #[must_use]
 pub fn field_page(section: &SectionMeta, field: &FieldMeta) -> Option<&'static str> {
-    match field.in_game {
-        Some(InGameOverride::Hide) => None,
-        Some(InGameOverride::Page { page }) => Some(page),
-        None => section.in_game,
+    match field.in_ui {
+        Some(UiOverride::Hide) => None,
+        Some(UiOverride::Page { page }) => Some(page),
+        None => section.in_ui,
     }
 }
 

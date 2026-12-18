@@ -11,11 +11,11 @@ how the framework works; it does not repeat that inventory.
 
 ## One definition
 
-A settings type derives `OpenFnvConfig` and declares each field once:
+A settings type derives `AgentConfig` and declares each field once:
 
 ```rust
 /// Every engine setting for the game executable.
-#[derive(OpenFnvConfig)]
+#[derive(AgentConfig)]
 #[config(prefix = "OPENFNV", file = "openfnv.toml", title = "OpenFNV")]
 pub struct Settings {
     /// Filesystem paths used by OpenFNV.
@@ -24,7 +24,7 @@ pub struct Settings {
 }
 
 /// Filesystem paths used by OpenFNV.
-#[derive(OpenFnvConfig)]
+#[derive(AgentConfig)]
 pub struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     #[config(cli, env, required)]
@@ -39,7 +39,7 @@ The default surface is TOML plus `--set`. A field opts into more:
 - `#[config(env)]`: `OPENFNV_<FIELD>` environment alias;
 - `#[config(short)]`: short option derived from the field name;
 - `#[config(no_config)]`: removes TOML and `--set`; needs `cli` or `env`;
-- `#[config(ini_field = "fSomeSettingFromINI")]`: records the original game
+- `#[config(legacy_field = "fSomeSettingFromINI")]`: records the original game
   setting name shown in the generated reference; it does not read retail INI
   files or change parsing or precedence;
 - `#[config(conflict = ["other_field", ...])]`: marks boolean sibling fields in
@@ -66,22 +66,22 @@ suffix is upper-snake, a TOML key is the field name and a `--set` path is
 ## In-game settings links
 
 A section can link its fields into an in-game settings page with
-`#[config(section, in_game = "Graphics")]`. Each linked field declares its UI
+`#[config(section, in_ui = "Graphics")]`. Each linked field declares its UI
 element with `ui = "toggle"`, `ui = "options"` or `ui = "slider"`; slider fields
 also declare `min`, `max` and `step`, and may declare `format = "clock"` for
 `hh:mm` display. A section can set the default `ui` (and slider range), and each
 field can override it.
 
-Field-level `in_game` overrides refine the section link:
+Field-level `in_ui` overrides refine the section link:
 
 - omitted: inherit the section's page;
-- `in_game = false`: hide the field even when its section is linked;
-- `in_game = "Display"`: move the field to another page;
-- `in_game = "Graphics"`: link a field from a section with no default page.
+- `in_ui = false`: hide the field even when its section is linked;
+- `in_ui = "Display"`: move the field to another page;
+- `in_ui = "Graphics"`: link a field from a section with no default page.
 
 ```rust
 /// Graphics options matching the retail display settings.
-#[config(section, in_game = "Graphics", ui = "toggle")]
+#[config(section, in_ui = "Graphics", ui = "toggle")]
 pub graphics: Graphics,
 
 /// Multisample anti-aliasing mode.
@@ -89,7 +89,7 @@ pub graphics: Graphics,
 pub antialiasing: Antialiasing,
 
 /// Internal counter hidden from in-game settings.
-#[config(default = 0, in_game = false)]
+#[config(default = 0, in_ui = false)]
 pub capture_counter: u32,
 
 /// Slider override with explicit bounds.
@@ -110,12 +110,12 @@ The resolved in-game pages are generated from the same schema metadata, so
 moving or hiding a field never needs a separate UI list.
 
 Value labels live on the enum variant with `#[value(label = "2x")]` and become
-part of `FieldMeta.values`; `OpenFnvValueEnum` also generates `Display` and
+part of `FieldMeta.values`; `AgentValueEnum` also generates `Display` and
 `FromStr` from the same variant list. UI code reads the label metadata and
 parses through the enum instead of building its own spelling table.
 
 The config derive also generates `Default` from the declared config defaults and
-schema-path accessors (`in_game_value`/`set_in_game_value`) for linked boolean
+schema-path accessors (`in_ui_value`/`set_in_ui_value`) for linked boolean
 and value-enum fields. App startup moves the loaded `Settings` into a runtime
 resource without naming its fields, and in-game controls store only the section
 and field keys. Removing a field removes its config surface, metadata, default
@@ -200,7 +200,7 @@ hand-written page. Link to `docs/configuration.md` instead. That is the rule in
 ```sh
 cargo run -p xtask -- config-doc
 cargo test -p openfnv-settings
-cargo test -p openfnv-config
+cargo test -p agent-config
 ```
 
 Example:

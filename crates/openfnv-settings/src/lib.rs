@@ -23,8 +23,8 @@
 
 use std::path::PathBuf;
 
-pub use openfnv_config::{ConfigError, InGameValue};
-use openfnv_config::{OpenFnvConfig, OpenFnvValueEnum};
+use agent_config::{AgentConfig, AgentValueEnum};
+pub use agent_config::{ConfigError, UiValue};
 
 mod lod;
 
@@ -36,8 +36,13 @@ pub use lod::Lod;
 /// ```no_run
 /// println!("{}", openfnv_settings::Settings::markdown());
 /// ```
-#[derive(Debug, OpenFnvConfig)]
-#[config(prefix = "OPENFNV", file = "openfnv.toml", title = "OpenFNV")]
+#[derive(Debug, AgentConfig)]
+#[config(
+    prefix = "OPENFNV",
+    file = "openfnv.toml",
+    title = "OpenFNV",
+    app = "openfnv"
+)]
 pub struct Settings {
     /// Filesystem paths used by OpenFNV.
     #[config(section)]
@@ -56,11 +61,11 @@ pub struct Settings {
     pub gameplay: Gameplay,
 
     /// Monitor and window presentation options.
-    #[config(section, in_game = "Display")]
+    #[config(section, in_ui = "Display")]
     pub display: Display,
 
     /// Graphics features for the 3D scene.
-    #[config(section, in_game = "Graphics")]
+    #[config(section, in_ui = "Graphics")]
     pub graphics: Graphics,
 
     /// Draw distances, fades and level-of-detail thresholds.
@@ -69,7 +74,7 @@ pub struct Settings {
 }
 
 /// Filesystem paths used by OpenFNV.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     ///
@@ -92,14 +97,14 @@ pub struct Paths {
     #[config(
         cli,
         env,
-        default = openfnv_config::default_data_dir(),
+        default = agent_config::default_data_dir("openfnv"),
         default_text = "platform data directory"
     )]
     pub data_dir: PathBuf,
 }
 
 /// Diagnostic output and tracing.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Diagnostics {
     /// Which trace event groups to record.
     ///
@@ -130,7 +135,7 @@ pub struct Diagnostics {
 }
 
 /// Temporary debug session controls.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Debug {
     /// Character movement speed in game units per second.
     ///
@@ -195,18 +200,18 @@ pub struct Debug {
 }
 
 /// Gameplay timing and simulation settings.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Gameplay {
     /// Default delay between quest script updates in seconds.
     ///
     /// Quests with their own non-zero script delay keep that delay. This
     /// setting supplies the default and the startup stagger scale.
-    #[config(default = 5.0, ini_field = "fQuestScriptDelayTime")]
+    #[config(default = 5.0, legacy_field = "fQuestScriptDelayTime")]
     pub quest_script_delay: f32,
 }
 
 /// Monitor and window presentation options.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Display {
     /// Whether frame presentation waits for vertical synchronization.
     ///
@@ -218,12 +223,12 @@ pub struct Display {
     /// [display]
     /// vsync = true
     /// ```
-    #[config(default = true, ui = "toggle", ini_field = "iPresentInterval")]
+    #[config(default = true, ui = "toggle", legacy_field = "iPresentInterval")]
     pub vsync: bool,
 }
 
 /// Graphics features for the 3D scene.
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 pub struct Graphics {
     /// Multisample anti-aliasing mode for the 3D scene.
     ///
@@ -239,7 +244,7 @@ pub struct Graphics {
         value_enum,
         default = Antialiasing::Off,
         ui = "options",
-        ini_field = "iMultiSample"
+        legacy_field = "iMultiSample"
     )]
     pub antialiasing: Antialiasing,
 
@@ -283,7 +288,7 @@ pub struct Graphics {
     /// [graphics]
     /// grids_to_load = 5
     /// ```
-    #[config(default = 5, in_game = false, ini_field = "uGridsToLoad")]
+    #[config(default = 5, in_ui = false, legacy_field = "uGridsToLoad")]
     pub grids_to_load: u32,
 
     /// Whether weather precipitation models are rendered.
@@ -297,7 +302,7 @@ pub struct Graphics {
     /// [graphics]
     /// precipitation = false
     /// ```
-    #[config(default = true, ui = "toggle", ini_field = "bPrecipitation")]
+    #[config(default = true, ui = "toggle", legacy_field = "bPrecipitation")]
     pub precipitation: bool,
 }
 
@@ -328,7 +333,7 @@ impl Graphics {
 }
 
 /// Multisample anti-aliasing sample count; TOML uses the kebab-case names.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, OpenFnvValueEnum)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, AgentValueEnum)]
 pub enum Antialiasing {
     /// No multisampling.
     #[default]
@@ -362,7 +367,7 @@ impl Antialiasing {
 }
 
 /// Groups of trace events the layer may record; TOML uses the kebab-case names.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, OpenFnvValueEnum)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, AgentValueEnum)]
 pub enum TraceTargets {
     /// Tracing is disabled.
     #[default]

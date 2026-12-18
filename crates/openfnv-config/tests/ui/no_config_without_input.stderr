@@ -1,7 +1,0 @@
-error: #[config(no_config)] needs #[config(cli)] or #[config(env)]
- --> tests/ui/no_config_without_input.rs:5:5
-  |
-5 | /     /// Runtime-only value.
-6 | |     #[config(no_config, required)]
-7 | |     value: usize,
-  | |________________^

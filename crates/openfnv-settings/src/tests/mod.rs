@@ -1,10 +1,10 @@
 //! Settings schema tests.
 
-use openfnv_config::clap::ColorChoice;
+use agent_config::clap::ColorChoice;
 
 use super::*;
 
-fn settings_field(section_key: &str, field_key: &str) -> &'static openfnv_config::FieldMeta {
+fn settings_field(section_key: &str, field_key: &str) -> &'static agent_config::FieldMeta {
     let section = Settings::SECTIONS
         .iter()
         .find(|section| section.key == section_key)
@@ -27,30 +27,30 @@ fn help_snapshot_is_plain_and_stable() {
     assert_eq!(help, include_str!("../../tests/help.snapshot"));
 }
 
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 #[config(prefix = "OPENFNV", file = "override-test.toml", title = "Override")]
 struct OverrideSettings {
     /// Graphics section linked to the Graphics page.
-    #[config(section, in_game = "Graphics", ui = "toggle")]
+    #[config(section, in_ui = "Graphics", ui = "toggle")]
     graphics: OverrideGraphics,
 
     /// Display section linked to the Display page.
-    #[config(section, in_game = "Display")]
+    #[config(section, in_ui = "Display")]
     display: OverrideDisplay,
 }
 
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 struct OverrideGraphics {
     /// Inherits the section page and widget.
     #[config(default = true)]
     inherited: bool,
 
     /// Hidden from the in-game page.
-    #[config(default = true, in_game = false)]
+    #[config(default = true, in_ui = false)]
     hidden: bool,
 
     /// Moved to the Display in-game page.
-    #[config(default = true, in_game = "Display")]
+    #[config(default = true, in_ui = "Display")]
     moved: bool,
 
     /// Overrides the section widget with a slider.
@@ -58,7 +58,7 @@ struct OverrideGraphics {
     brightness: f32,
 }
 
-#[derive(Debug, OpenFnvConfig)]
+#[derive(Debug, AgentConfig)]
 struct OverrideDisplay {
     /// Display section field inheriting its page.
     #[config(default = true)]
@@ -84,8 +84,8 @@ fn ui_overrides_and_slider_metadata_are_preserved() {
         .iter()
         .find(|section| section.key == "graphics")
         .expect("graphics section");
-    assert_eq!(graphics.in_game, Some("Graphics"));
-    assert_eq!(graphics.ui, Some(openfnv_config::UiControl::Toggle));
+    assert_eq!(graphics.in_ui, Some("Graphics"));
+    assert_eq!(graphics.ui, Some(agent_config::UiControl::Toggle));
 
     let field = |key: &str| {
         graphics
@@ -94,23 +94,20 @@ fn ui_overrides_and_slider_metadata_are_preserved() {
             .find(|field| field.key == key)
             .expect("field")
     };
-    assert!(field("inherited").in_game.is_none());
+    assert!(field("inherited").in_ui.is_none());
     assert!(field("inherited").ui.is_none());
+    assert_eq!(field("hidden").in_ui, Some(agent_config::UiOverride::Hide));
     assert_eq!(
-        field("hidden").in_game,
-        Some(openfnv_config::InGameOverride::Hide)
-    );
-    assert_eq!(
-        field("moved").in_game,
-        Some(openfnv_config::InGameOverride::Page { page: "Display" })
+        field("moved").in_ui,
+        Some(agent_config::UiOverride::Page { page: "Display" })
     );
     assert_eq!(
         field("brightness").ui,
-        Some(openfnv_config::UiControl::Slider)
+        Some(agent_config::UiControl::Slider)
     );
     assert_eq!(
         field("brightness").range,
-        Some(openfnv_config::UiRange {
+        Some(agent_config::UiRange {
             min: 0.0,
             max: 1.0,
             step: 0.1
@@ -145,25 +142,25 @@ fn graphics_links_to_the_in_game_page() {
         .iter()
         .find(|section| section.key == "graphics")
         .expect("graphics section");
-    assert_eq!(graphics.in_game, Some("Graphics"));
+    assert_eq!(graphics.in_ui, Some("Graphics"));
     assert!(graphics.fields.iter().any(|field| {
-        field.key == "antialiasing" && field.ui == Some(openfnv_config::UiControl::Options)
+        field.key == "antialiasing" && field.ui == Some(agent_config::UiControl::Options)
     }));
     assert!(graphics.fields.iter().any(|field| {
         field.key == "bloom"
-            && field.ui == Some(openfnv_config::UiControl::Toggle)
+            && field.ui == Some(agent_config::UiControl::Toggle)
             && field.conflicts == ["auto_exposure"]
     }));
     assert!(graphics.fields.iter().any(|field| {
         field.key == "auto_exposure"
-            && field.ui == Some(openfnv_config::UiControl::Toggle)
+            && field.ui == Some(agent_config::UiControl::Toggle)
             && field.conflicts == ["bloom"]
     }));
     assert!(
         Settings::SECTIONS
             .iter()
             .find(|section| section.key == "paths")
-            .is_some_and(|section| section.in_game.is_none())
+            .is_some_and(|section| section.in_ui.is_none())
     );
 
     let debug = Settings::SECTIONS
@@ -171,17 +168,17 @@ fn graphics_links_to_the_in_game_page() {
         .find(|section| section.key == "debug")
         .expect("debug section");
     assert!(debug.fields.iter().any(|field| {
-        field.key == "game_hour" && field.format == Some(openfnv_config::UiFormat::Clock)
+        field.key == "game_hour" && field.format == Some(agent_config::UiFormat::Clock)
     }));
-    assert!(debug.in_game.is_none());
+    assert!(debug.in_ui.is_none());
 
     let display = Settings::SECTIONS
         .iter()
         .find(|section| section.key == "display")
         .expect("display section");
-    assert_eq!(display.in_game, Some("Display"));
+    assert_eq!(display.in_ui, Some("Display"));
     assert!(display.fields.iter().any(|field| {
-        field.key == "vsync" && field.ui == Some(openfnv_config::UiControl::Toggle)
+        field.key == "vsync" && field.ui == Some(agent_config::UiControl::Toggle)
     }));
 }
 
@@ -204,8 +201,8 @@ fn grids_to_load_is_config_only_and_records_the_original_key() {
 
     assert!(field.config);
     assert_eq!(field.default, Some("5"));
-    assert_eq!(field.ini_field, Some("uGridsToLoad"));
-    assert_eq!(field.in_game, Some(openfnv_config::InGameOverride::Hide));
+    assert_eq!(field.legacy_field, Some("uGridsToLoad"));
+    assert_eq!(field.in_ui, Some(agent_config::UiOverride::Hide));
     assert_eq!(field.long, None);
     assert_eq!(field.env, None);
 }
@@ -218,18 +215,14 @@ fn precipitation_defaults_on_and_records_the_original_key() {
     assert!(settings.graphics.precipitation);
     assert!(field.config);
     assert_eq!(field.default, Some("true"));
-    assert_eq!(field.ini_field, Some("bPrecipitation"));
-    assert_eq!(field.ui, Some(openfnv_config::UiControl::Toggle));
-    assert_eq!(field.in_game, None);
+    assert_eq!(field.legacy_field, Some("bPrecipitation"));
+    assert_eq!(field.ui, Some(agent_config::UiControl::Toggle));
+    assert_eq!(field.in_ui, None);
     assert_eq!(
-        settings.in_game_value("graphics", "precipitation"),
-        Some(InGameValue::Bool { value: true })
+        settings.in_ui_value("graphics", "precipitation"),
+        Some(UiValue::Bool { value: true })
     );
-    assert!(settings.set_in_game_value(
-        "graphics",
-        "precipitation",
-        InGameValue::Bool { value: false }
-    ));
+    assert!(settings.set_in_ui_value("graphics", "precipitation", UiValue::Bool { value: false }));
     assert!(!settings.graphics.precipitation);
 }
 
@@ -258,49 +251,41 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
     assert!(!settings.debug.flying);
 
     assert_eq!(
-        settings.in_game_value("display", "vsync"),
-        Some(InGameValue::Bool { value: true })
+        settings.in_ui_value("display", "vsync"),
+        Some(UiValue::Bool { value: true })
     );
-    assert!(settings.set_in_game_value("display", "vsync", InGameValue::Bool { value: false }));
+    assert!(settings.set_in_ui_value("display", "vsync", UiValue::Bool { value: false }));
     assert!(!settings.display.vsync);
 
     assert_eq!(
-        settings.in_game_value("graphics", "antialiasing"),
-        Some(InGameValue::Text {
+        settings.in_ui_value("graphics", "antialiasing"),
+        Some(UiValue::Text {
             value: "off".to_string()
         })
     );
-    assert!(settings.set_in_game_value(
+    assert!(settings.set_in_ui_value(
         "graphics",
         "antialiasing",
-        InGameValue::Text {
+        UiValue::Text {
             value: "msaa8".to_string()
         }
     ));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa8);
-    assert!(!settings.set_in_game_value(
+    assert!(!settings.set_in_ui_value(
         "graphics",
         "antialiasing",
-        InGameValue::Text {
+        UiValue::Text {
             value: "bogus".to_string()
         }
     ));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa8);
-    assert!(settings.set_in_game_value("graphics", "bloom", InGameValue::Bool { value: true }));
+    assert!(settings.set_in_ui_value("graphics", "bloom", UiValue::Bool { value: true }));
     assert!(settings.graphics.bloom);
     assert!(!settings.graphics.auto_exposure);
-    assert!(settings.set_in_game_value(
-        "graphics",
-        "auto_exposure",
-        InGameValue::Bool { value: true }
-    ));
+    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: true }));
     assert!(settings.graphics.auto_exposure);
     assert!(!settings.graphics.bloom);
-    assert!(settings.set_in_game_value(
-        "graphics",
-        "auto_exposure",
-        InGameValue::Bool { value: false }
-    ));
+    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: false }));
     assert!(!settings.graphics.auto_exposure);
 }
 
@@ -318,13 +303,13 @@ fn debug_hdr_overrides_start_off_with_schema_sliders() {
     assert!((settings.debug.hdr_max_exposure - 2.0).abs() < f32::EPSILON);
 
     let toggle = settings_field("debug", "hdr_override");
-    assert_eq!(toggle.ui, Some(openfnv_config::UiControl::Toggle));
+    assert_eq!(toggle.ui, Some(agent_config::UiControl::Toggle));
 
     let slider = settings_field("debug", "hdr_target_luminance");
-    assert_eq!(slider.ui, Some(openfnv_config::UiControl::Slider));
+    assert_eq!(slider.ui, Some(agent_config::UiControl::Slider));
     assert_eq!(
         slider.range,
-        Some(openfnv_config::UiRange {
+        Some(agent_config::UiRange {
             min: 0.1,
             max: 4.0,
             step: 0.05,
@@ -335,22 +320,22 @@ fn debug_hdr_overrides_start_off_with_schema_sliders() {
 #[test]
 fn linked_in_game_settings_reset_and_enable_rules() {
     let mut settings = Settings::default();
-    let enable = InGameValue::Bool { value: true };
-    assert!(settings.set_in_game_value("graphics", "bloom", enable));
+    let enable = UiValue::Bool { value: true };
+    assert!(settings.set_in_ui_value("graphics", "bloom", enable));
     assert!(settings.graphics.bloom);
     assert!(!settings.graphics.auto_exposure);
-    assert!(settings.reset_in_game_value("graphics", "bloom"));
+    assert!(settings.reset_in_ui_value("graphics", "bloom"));
     assert!(!settings.graphics.bloom);
 
-    assert!(settings.set_in_game_value(
+    assert!(settings.set_in_ui_value(
         "graphics",
         "antialiasing",
-        InGameValue::Text {
+        UiValue::Text {
             value: "msaa2".to_string()
         }
     ));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa2);
-    assert!(settings.reset_in_game_value("graphics", "antialiasing"));
+    assert!(settings.reset_in_ui_value("graphics", "antialiasing"));
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
 }
 
@@ -360,7 +345,7 @@ fn enum_metadata_carries_the_ui_label() {
     let labels = field
         .values
         .iter()
-        .map(openfnv_config::ValueMeta::display_label)
+        .map(agent_config::ValueMeta::display_label)
         .collect::<Vec<_>>();
     assert_eq!(labels, ["Off", "2x", "4x", "8x"]);
 }
@@ -384,7 +369,7 @@ fn quest_script_delay_is_config_only_and_records_the_original_key() {
     assert!((settings.gameplay.quest_script_delay - 5.0).abs() < f32::EPSILON);
     assert!(field.config);
     assert_eq!(field.default, Some("5"));
-    assert_eq!(field.ini_field, Some("fQuestScriptDelayTime"));
+    assert_eq!(field.legacy_field, Some("fQuestScriptDelayTime"));
     assert_eq!(field.long, None);
     assert_eq!(field.env, None);
 }

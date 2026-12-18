@@ -4,8 +4,6 @@ members = [
   "apps/openfnv",
   "crates/openfnv",
   "crates/openfnv-host",
-  "crates/openfnv-config",
-  "crates/openfnv-config-derive",
   "crates/openfnv-core",
   "crates/openfnv-data",
   "crates/openfnv-game",
@@ -36,8 +34,6 @@ repository = "https://github.com/harzowl/openfnv"
 
 [workspace.dependencies]
 bon = "3.10.3"
-clap = { version = "4.5", features = ["derive", "env", "string"] }
-etcetera = "0.11"
 flate2 = { version = "1.1.11", default-features = false, features = [
   "rust_backend",
 ] }
@@ -48,8 +44,6 @@ syn = { version = "3.0.10", features = ["full", "visit"] }
 rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
 rmp-serde = "1.3"
 serde = { version = "1", features = ["derive"] }
-strsim = "0.11"
-toml = "0.8"
 tempfile = "3"
 thiserror = "2.0.21"
 tracing = "0.1"

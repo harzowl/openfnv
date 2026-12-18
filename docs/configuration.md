@@ -4,7 +4,7 @@
 
 OpenFNV reads its settings from `openfnv.toml` in the platform config directory.
 The default is `<config-dir>/openfnv/openfnv.toml`; a missing default file is ignored.
-OpenFNV does not read or write the retail game INI files.
+The schema rejects unknown keys by dotted path.
 
 ## Precedence
 
@@ -103,8 +103,8 @@ Temporary debug session controls.
 - TOML: `debug.move_speed`
 - Override: `--set debug.move_speed=<VALUE>`
 - Default: 308
-- In-game control: `slider`
-- In-game range: 50 to 1000 (step 0.5)
+- In-app control: `slider`
+- In-app range: 50 to 1000 (step 0.5)
 
 Character movement speed in game units per second.
 
@@ -116,9 +116,9 @@ controller's normal ground speed.
 - TOML: `debug.game_hour`
 - Override: `--set debug.game_hour=<VALUE>`
 - Default: 10
-- In-game control: `slider`
-- In-game range: 0 to 24 (step 0.25)
-- In-game format: `clock`
+- In-app control: `slider`
+- In-app range: 0 to 24 (step 0.25)
+- In-app format: `clock`
 
 Game hour displayed and edited by the time slider.
 
@@ -130,7 +130,7 @@ so the slider follows time of day.
 - TOML: `debug.flying`
 - Override: `--set debug.flying=<VALUE>`
 - Default: false
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether debug flight is enabled for the player.
 
@@ -139,7 +139,7 @@ Whether debug flight is enabled for the player.
 - TOML: `debug.hdr_override`
 - Override: `--set debug.hdr_override=<VALUE>`
 - Default: false
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether the debug HDR sliders override the resolved image-space HDR values.
 
@@ -148,8 +148,8 @@ Whether the debug HDR sliders override the resolved image-space HDR values.
 - TOML: `debug.hdr_target_luminance`
 - Override: `--set debug.hdr_target_luminance=<VALUE>`
 - Default: 1.2
-- In-game control: `slider`
-- In-game range: 0.1 to 4 (step 0.05)
+- In-app control: `slider`
+- In-app range: 0.1 to 4 (step 0.05)
 
 Override for the HDR target luminance.
 
@@ -158,8 +158,8 @@ Override for the HDR target luminance.
 - TOML: `debug.hdr_upper_luminance_clamp`
 - Override: `--set debug.hdr_upper_luminance_clamp=<VALUE>`
 - Default: 1
-- In-game control: `slider`
-- In-game range: 0.1 to 3 (step 0.05)
+- In-app control: `slider`
+- In-app range: 0.1 to 3 (step 0.05)
 
 Override for the HDR upper luminance clamp.
 
@@ -168,8 +168,8 @@ Override for the HDR upper luminance clamp.
 - TOML: `debug.hdr_eye_adapt_speed`
 - Override: `--set debug.hdr_eye_adapt_speed=<VALUE>`
 - Default: 0.9
-- In-game control: `slider`
-- In-game range: 0 to 1 (step 0.01)
+- In-app control: `slider`
+- In-app range: 0 to 1 (step 0.01)
 
 Override for the HDR eye-adaptation speed exponent.
 
@@ -178,8 +178,8 @@ Override for the HDR eye-adaptation speed exponent.
 - TOML: `debug.hdr_bright_clamp`
 - Override: `--set debug.hdr_bright_clamp=<VALUE>`
 - Default: 0.6
-- In-game control: `slider`
-- In-game range: 0 to 2 (step 0.01)
+- In-app control: `slider`
+- In-app range: 0 to 2 (step 0.01)
 
 Override for the HDR bright-pass clamp.
 
@@ -188,8 +188,8 @@ Override for the HDR bright-pass clamp.
 - TOML: `debug.hdr_bright_scale`
 - Override: `--set debug.hdr_bright_scale=<VALUE>`
 - Default: 2
-- In-game control: `slider`
-- In-game range: 0 to 6 (step 0.05)
+- In-app control: `slider`
+- In-app range: 0 to 6 (step 0.05)
 
 Override for the HDR bright-pass scale.
 
@@ -198,8 +198,8 @@ Override for the HDR bright-pass scale.
 - TOML: `debug.hdr_blur_radius`
 - Override: `--set debug.hdr_blur_radius=<VALUE>`
 - Default: 7
-- In-game control: `slider`
-- In-game range: 0 to 7 (step 0.5)
+- In-app control: `slider`
+- In-app range: 0 to 7 (step 0.5)
 
 Override for the HDR bloom blur radius.
 
@@ -208,8 +208,8 @@ Override for the HDR bloom blur radius.
 - TOML: `debug.hdr_min_exposure`
 - Override: `--set debug.hdr_min_exposure=<VALUE>`
 - Default: 0.5
-- In-game control: `slider`
-- In-game range: 0.1 to 2 (step 0.05)
+- In-app control: `slider`
+- In-app range: 0.1 to 2 (step 0.05)
 
 Override for the minimum HDR exposure multiplier.
 
@@ -218,8 +218,8 @@ Override for the minimum HDR exposure multiplier.
 - TOML: `debug.hdr_max_exposure`
 - Override: `--set debug.hdr_max_exposure=<VALUE>`
 - Default: 2
-- In-game control: `slider`
-- In-game range: 1 to 8 (step 0.05)
+- In-app control: `slider`
+- In-app range: 1 to 8 (step 0.05)
 
 Override for the maximum HDR exposure multiplier.
 
@@ -229,7 +229,7 @@ Gameplay timing and simulation settings.
 
 ### `gameplay.quest_script_delay`
 
-- Original INI: `fQuestScriptDelayTime`
+- Legacy field: `fQuestScriptDelayTime`
 - TOML: `gameplay.quest_script_delay`
 - Override: `--set gameplay.quest_script_delay=<VALUE>`
 - Default: 5
@@ -243,15 +243,15 @@ setting supplies the default and the startup stagger scale.
 
 Monitor and window presentation options.
 
-In-game page: `Display`.
+In-app page: `Display`.
 
 ### `display.vsync`
 
-- Original INI: `iPresentInterval`
+- Legacy field: `iPresentInterval`
 - TOML: `display.vsync`
 - Override: `--set display.vsync=<VALUE>`
 - Default: true
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether frame presentation waits for vertical synchronization.
 
@@ -268,15 +268,15 @@ vsync = true
 
 Graphics features for the 3D scene.
 
-In-game page: `Graphics`.
+In-app page: `Graphics`.
 
 ### `graphics.antialiasing`
 
-- Original INI: `iMultiSample`
+- Legacy field: `iMultiSample`
 - TOML: `graphics.antialiasing`
 - Override: `--set graphics.antialiasing=<VALUE>`
 - Default: off
-- In-game control: `options`
+- In-app control: `options`
 
 Multisample anti-aliasing mode for the 3D scene.
 
@@ -302,7 +302,7 @@ Possible values:
 - Override: `--set graphics.bloom=<VALUE>`
 - Default: false
 - Conflicts: `auto_exposure`
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether the standalone bloom mode runs.
 
@@ -322,7 +322,7 @@ auto_exposure = false
 - Override: `--set graphics.auto_exposure=<VALUE>`
 - Default: true
 - Conflicts: `bloom`
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether the engine's HDR image-space auto exposure mode runs.
 
@@ -340,11 +340,11 @@ bloom = false
 
 ### `graphics.grids_to_load`
 
-- Original INI: `uGridsToLoad`
+- Legacy field: `uGridsToLoad`
 - TOML: `graphics.grids_to_load`
 - Override: `--set graphics.grids_to_load=<VALUE>`
 - Default: 5
-- In-game: hidden
+- In-app: hidden
 
 Number of exterior cells loaded along each side of the player cell.
 
@@ -359,11 +359,11 @@ grids_to_load = 5
 
 ### `graphics.precipitation`
 
-- Original INI: `bPrecipitation`
+- Legacy field: `bPrecipitation`
 - TOML: `graphics.precipitation`
 - Override: `--set graphics.precipitation=<VALUE>`
 - Default: true
-- In-game control: `toggle`
+- In-app control: `toggle`
 
 Whether weather precipitation models are rendered.
 
@@ -383,7 +383,7 @@ Draw distances, fades and level-of-detail thresholds.
 
 ### `lod.split_distance_multiplier`
 
-- Original INI: `fSplitDistanceMult`
+- Legacy field: `fSplitDistanceMult`
 - TOML: `lod.split_distance_multiplier`
 - Override: `--set lod.split_distance_multiplier=<VALUE>`
 - Default: 1.5
@@ -396,7 +396,7 @@ radius times this value. The retail VeryHigh profile sets
 
 ### `lod.morph_start_distance_multiplier`
 
-- Original INI: `fMorphStartDistanceMult`
+- Legacy field: `fMorphStartDistanceMult`
 - TOML: `lod.morph_start_distance_multiplier`
 - Override: `--set lod.morph_start_distance_multiplier=<VALUE>`
 - Default: 0.7
@@ -408,7 +408,7 @@ value. The retail engine defaults `fMorphStartDistanceMult` to 0.7.
 
 ### `lod.morph_end_distance_multiplier`
 
-- Original INI: `fMorphEndDistanceMult`
+- Legacy field: `fMorphEndDistanceMult`
 - TOML: `lod.morph_end_distance_multiplier`
 - Override: `--set lod.morph_end_distance_multiplier=<VALUE>`
 - Default: 0.65
@@ -420,7 +420,7 @@ value. The retail engine defaults `fMorphEndDistanceMult` to 0.65.
 
 ### `lod.object_fade_multiplier`
 
-- Original INI: `fLODFadeOutMultObjects`
+- Legacy field: `fLODFadeOutMultObjects`
 - TOML: `lod.object_fade_multiplier`
 - Override: `--set lod.object_fade_multiplier=<VALUE>`
 - Default: 15
@@ -433,7 +433,7 @@ bound-radius range by this value before testing its fade distance.
 
 ### `lod.item_fade_multiplier`
 
-- Original INI: `fLODFadeOutMultItems`
+- Legacy field: `fLODFadeOutMultItems`
 - TOML: `lod.item_fade_multiplier`
 - Override: `--set lod.item_fade_multiplier=<VALUE>`
 - Default: 15
@@ -445,7 +445,7 @@ Matches the retail VeryHigh profile's `fLODFadeOutMultItems` of 15.
 
 ### `lod.actor_fade_multiplier`
 
-- Original INI: `fLODFadeOutMultActors`
+- Legacy field: `fLODFadeOutMultActors`
 - TOML: `lod.actor_fade_multiplier`
 - Override: `--set lod.actor_fade_multiplier=<VALUE>`
 - Default: 15
@@ -457,7 +457,7 @@ Matches the retail VeryHigh profile's `fLODFadeOutMultActors` of 15.
 
 ### `lod.bound_radius_multiplier`
 
-- Original INI: `fLODBoundRadiusMult`
+- Legacy field: `fLODBoundRadiusMult`
 - TOML: `lod.bound_radius_multiplier`
 - Override: `--set lod.bound_radius_multiplier=<VALUE>`
 - Default: 10
@@ -469,7 +469,7 @@ The retail model loader scales a model's world-bound radius by
 
 ### `lod.fade_out_percent`
 
-- Original INI: `fLODFadeOutPercent`
+- Legacy field: `fLODFadeOutPercent`
 - TOML: `lod.fade_out_percent`
 - Override: `--set lod.fade_out_percent=<VALUE>`
 - Default: 0.6
@@ -481,7 +481,7 @@ times `fLODFadeOutPercent`, 0.6, and the far distance to the range.
 
 ### `lod.minimum_near_distance`
 
-- Original INI: `iFadeNodeMinNearDistance`
+- Legacy field: `iFadeNodeMinNearDistance`
 - TOML: `lod.minimum_near_distance`
 - Override: `--set lod.minimum_near_distance=<VALUE>`
 - Default: 500
@@ -493,7 +493,7 @@ smaller near distances, with a far distance of at least twice it.
 
 ### `lod.fade_in_threshold`
 
-- Original INI: `fFadeInThreshold`
+- Legacy field: `fFadeInThreshold`
 - TOML: `lod.fade_in_threshold`
 - Override: `--set lod.fade_in_threshold=<VALUE>`
 - Default: 0.7
@@ -504,7 +504,7 @@ Fade target above which a node starts fading in.
 
 ### `lod.fade_out_threshold`
 
-- Original INI: `fFadeOutThreshold`
+- Legacy field: `fFadeOutThreshold`
 - TOML: `lod.fade_out_threshold`
 - Override: `--set lod.fade_out_threshold=<VALUE>`
 - Default: 0.3
@@ -515,7 +515,7 @@ Fade target below which a node starts fading out.
 
 ### `lod.fade_in_seconds`
 
-- Original INI: `fFadeInTime`
+- Legacy field: `fFadeInTime`
 - TOML: `lod.fade_in_seconds`
 - Override: `--set lod.fade_in_seconds=<VALUE>`
 - Default: 1.2
@@ -527,7 +527,7 @@ INI misspells the key as `fFadeInTimet`, so the engine default applies.
 
 ### `lod.fade_out_seconds`
 
-- Original INI: `fFadeOutTime`
+- Legacy field: `fFadeOutTime`
 - TOML: `lod.fade_out_seconds`
 - Override: `--set lod.fade_out_seconds=<VALUE>`
 - Default: 2
@@ -538,7 +538,7 @@ Seconds a large faded object takes to fade out completely.
 
 ### `lod.fade_distance_multiplier`
 
-- Original INI: `fDistanceMultiplier`
+- Legacy field: `fDistanceMultiplier`
 - TOML: `lod.fade_distance_multiplier`
 - Override: `--set lod.fade_distance_multiplier=<VALUE>`
 - Default: 1
@@ -549,7 +549,7 @@ Scale applied to near and far fade distances.
 
 ### `lod.block_load_distance`
 
-- Original INI: `fBlockLoadDistance`
+- Legacy field: `fBlockLoadDistance`
 - TOML: `lod.block_load_distance`
 - Override: `--set lod.block_load_distance=<VALUE>`
 - Default: 125000
@@ -560,7 +560,7 @@ Distance within which distant object LOD blocks are kept.
 
 ### `lod.block_load_distance_low`
 
-- Original INI: `fBlockLoadDistanceLow`
+- Legacy field: `fBlockLoadDistanceLow`
 - TOML: `lod.block_load_distance_low`
 - Override: `--set lod.block_load_distance_low=<VALUE>`
 - Default: 50000
@@ -572,7 +572,7 @@ farther blocks use the high model out to `block_load_distance`.
 
 ### `lod.tree_load_distance`
 
-- Original INI: `fTreeLoadDistance`
+- Legacy field: `fTreeLoadDistance`
 - TOML: `lod.tree_load_distance`
 - Override: `--set lod.tree_load_distance=<VALUE>`
 - Default: 40000
@@ -584,7 +584,7 @@ to 40000; `Fallout_default.ini` lists 25000 as its fallback.
 
 ### `lod.grass_start_fade_distance`
 
-- Original INI: `fGrassStartFadeDistance`
+- Legacy field: `fGrassStartFadeDistance`
 - TOML: `lod.grass_start_fade_distance`
 - Override: `--set lod.grass_start_fade_distance=<VALUE>`
 - Default: 7000
@@ -596,7 +596,7 @@ to 7000.
 
 ### `lod.grass_fade_range`
 
-- Original INI: `fGrassFadeRange`
+- Legacy field: `fGrassFadeRange`
 - TOML: `lod.grass_fade_range`
 - Override: `--set lod.grass_fade_range=<VALUE>`
 - Default: 1000

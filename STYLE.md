@@ -75,8 +75,8 @@ Follow shared [generated reference](docs/agent-rules/rules/general/docs.md#gener
 Settings and writable files follow [ADR 0016](docs/adr/0016-own-settings-and-ini-provenance.md), [ADR 0015](docs/adr/0015-engine-settings-generation.md) and the [settings guide](docs/settings.md).
 
 - OpenFNV owns every setting in its generated schema, including options whose originals live in retail INI files. It never reads or writes retail INI files at runtime.
-- Record an original game setting name with `#[config(ini_field = "...")]` for documentation. The attribute does not affect parsing or precedence.
-- OpenFNV's settings live in `crates/openfnv-settings` and use `openfnv-config`. The default surface is TOML plus `--set`; `cli` and `env` are explicit opt-ins. Do not read settings with `std::env::var` or add a second loader.
+- Record an original game setting name with `#[config(legacy_field = "...")]` for documentation. The attribute does not affect parsing or precedence.
+- OpenFNV's settings live in `crates/openfnv-settings` and use `agent-config`. The default surface is TOML plus `--set`; `cli` and `env` are explicit opt-ins. Do not read settings with `std::env::var` or add a second loader.
 - Resolve OpenFNV's own config, data and cache directories with `etcetera`. The settings file lives under the platform config directory; logs, saves and traces live under the data directory.
 - User-data writes are atomic. Do not write retail INI files.
 

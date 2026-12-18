@@ -6,9 +6,9 @@ use bevy::ui::RelativeCursorPosition;
 
 use crate::in_game::{InGameControl, InGameSetting};
 use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND};
-use openfnv_config::UiFormat;
+use agent_config::UiFormat;
 use openfnv_render::RenderSettings;
-use openfnv_settings::InGameValue;
+use openfnv_settings::UiValue;
 
 /// Height of a slider track in logical pixels.
 const SLIDER_HEIGHT: f32 = 18.0;
@@ -243,11 +243,7 @@ pub(crate) fn interact(
     let fraction = (normalized.x + 0.5).clamp(0.0, 1.0);
     let value = value_from_fraction(fraction, track.min, track.max, track.step);
 
-    settings.set_in_game_value(
-        setting.section,
-        setting.field,
-        InGameValue::Number { value },
-    );
+    settings.set_in_ui_value(setting.section, setting.field, UiValue::Number { value });
 }
 
 /// Query over hovered slider track backgrounds.
@@ -313,8 +309,8 @@ pub(crate) fn update<F: QueryFilter>(
     fills: &mut Query<(&InGameSliderFill, &mut Node), F>,
 ) {
     for (marker, mut text) in texts {
-        let Some(InGameValue::Number { value }) =
-            settings.in_game_value(marker.setting.section, marker.setting.field)
+        let Some(UiValue::Number { value }) =
+            settings.in_ui_value(marker.setting.section, marker.setting.field)
         else {
             continue;
         };
@@ -326,8 +322,8 @@ pub(crate) fn update<F: QueryFilter>(
     }
 
     for (marker, mut node) in fills {
-        let Some(InGameValue::Number { value }) =
-            settings.in_game_value(marker.setting.section, marker.setting.field)
+        let Some(UiValue::Number { value }) =
+            settings.in_ui_value(marker.setting.section, marker.setting.field)
         else {
             continue;
         };
