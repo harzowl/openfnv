@@ -175,6 +175,8 @@ impl Session {
     /// Non-finite and negative multipliers are stored as given but freeze
     /// simulation until replaced with a finite non-negative value.
     pub fn set_global_time_multiplier(&mut self, multiplier: f32, ignore_audio: bool) {
+        // TODO(#413): reset the multiplier when the dialogue menu opens.
+        // TODO(#414): reset the multiplier when the VATS menu closes.
         self.global_time_multiplier = multiplier;
         self.audio_ignore_time_multiplier = ignore_audio;
     }

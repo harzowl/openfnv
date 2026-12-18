@@ -151,7 +151,7 @@ pub struct Session {
     global_time_multiplier: f32,
 
     /// Whether audio playback ignores the global time multiplier.
-    // TODO(#467): pass this flag to an audio backend once one exists.
+    // TODO(#418): pass this flag to an audio backend once one exists.
     audio_ignore_time_multiplier: bool,
 
     /// Climate, region and forced weather selection with transition state.

@@ -17,7 +17,7 @@
 The public `ScriptHost` trait is the command side of the VM. The crate's host adapter implements it over the world and the session view:
 
 - `GetSecondsPassed` returns the accumulated delay buffer or frame delta for the run. `GetCurrentTime` returns the fractional game hour and `GetDayOfWeek` returns the elapsed-day count modulo seven with Sunday as zero.
-- `GetRandomPercent` draws a value from zero through ninety-nine from the shared Mersenne Twister stream. The stream follows the engine's seed expansion and twist; it starts from a deterministic seed until clock seeding is tracked in #467.
+- `GetRandomPercent` draws a value from zero through ninety-nine from the shared Mersenne Twister stream. The stream follows the engine's seed expansion and twist, and seeds once from the host millisecond clock on the first non-zero draw; tests inject a fixed seed.
 - `GetGameSetting` (`GetGS`) reads one loaded game setting by editor ID through the length-prefixed string operand encoding, returning integer and float values and defaulting missing, string and other non-numeric settings to `0.0`.
 - `GetGlobalValue` reads a global form and returns `-1.0` when the form is missing or is not a global. `Sin`, `Cos` and `Tan` take degrees and an optional non-zero arc flag that selects the inverse function in degrees; `Sqrt`, `Log` and `Abs` compute float math with `Log` defaulting to base e and returning `0.0` for base one.
 - `SetGlobalTimeMultiplier` requests a new global time multiplier and optional audio ignore flag for the session to apply after the run.
@@ -29,7 +29,7 @@ The public `ScriptHost` trait is the command side of the VM. The crate's host ad
 - `SetQuestDelay` writes a quest processing delay override that applies to that quest on the next schedule update and after its next clean run.
 - `GetSelf` returns the owning reference form. Global reads and writes update the shared global override table.
 - Remote script variable reads resolve another quest's locals through the shared quest-local snapshot.
-- The session applies the global time multiplier to the game clock, fixed-step physics, flight and script delta, and resets it to `1.0` when a save loads. The audio ignore flag is retained for the audio backend tracked in #418, and `GetRandomPercent` clock seeding plus any remaining timer reset points are tracked in #467.
+- The session applies the global time multiplier to the game clock, fixed-step physics, flight and script delta, and resets it to `1.0` when a save loads. The audio ignore flag is retained for the audio backend tracked in #418; dialogue and VATS reset points belong to the systems tracked in #413 and #414.
 
 `ActiveActivator` carries a script-enabled `ACTI` reference form, model path, world transform and scale. A scripted rain script enables and moves its near and far activator references; the session exposes them to the renderer, which binds roots by reference form and model, caches hidden roots across disables and model swaps, and updates placement relative to the player eye without restarting particle simulations.
 
@@ -45,4 +45,4 @@ A quest delay comes from `QUST DATA` when non-zero; otherwise the runtime uses t
 
 ## Tests
 
-Unit tests cover bytecode tokenization, expression arithmetic and error cases, `If`/`Else` skips, reference commands, string command operands, game-setting queries, time/random/math primitives, command support screening, script processing toggles, deferred enable/disable lists, queued move ordering, quest delay overrides and quest scheduler instances. Session tests cover a synthetic rain quest, weather actions, script-requested time multiplier changes and, when `OPENFNV_GAME_DATA_DIR` is set, the add-on rain script's normal and upward-pitched activator models.
+Unit tests cover bytecode tokenization, expression arithmetic and error cases, `If`/`Else` skips, reference commands, string command operands, game-setting queries, time/random/math primitives, first-use random seeding, command support screening, script processing toggles, deferred enable/disable lists, queued move ordering, quest delay overrides and quest scheduler instances. Session tests cover a synthetic rain quest, weather actions, script-requested time multiplier changes and, when `OPENFNV_GAME_DATA_DIR` is set, the add-on rain script's normal and upward-pitched activator models.
