@@ -41,7 +41,7 @@ fn settings_bytes(settings: DlodSettings) -> Vec<u8> {
 }
 
 /// Returns WastelandNV's retail DLOD settings values.
-fn wasteland_settings() -> DlodSettings {
+pub(super) fn wasteland_settings() -> DlodSettings {
     DlodSettings {
         min_level: 4,
         max_level: 32,
@@ -136,7 +136,7 @@ fn builds_retail_lod_asset_paths() {
 }
 
 /// Returns the retail view at the Goodsprings cell centre.
-fn goodsprings_view() -> LodView {
+pub(super) fn goodsprings_view() -> LodView {
     LodView {
         x: -71680.0,
         y: 2048.0,
@@ -271,12 +271,51 @@ fn square_distance_is_compared_as_a_distance_not_a_square() {
 
 #[test]
 fn high_detail_range_matches_the_recorded_loaded_window() {
-    let high_detail = high_detail_uniform(goodsprings_view());
+    let high_detail = high_detail_uniform(
+        goodsprings_view(),
+        openfnv_settings::Lod::default().land_drop_amount,
+    );
 
     assert_eq!(high_detail.x, -71680.0);
     assert_eq!(high_detail.y, 2048.0);
     assert_eq!(high_detail.z, 10225.0);
     assert_eq!(high_detail.w, 230.0);
+
+    let lowered = high_detail_uniform(goodsprings_view(), 180.0);
+    assert_eq!(lowered.w, 180.0);
+}
+
+#[test]
+fn object_lod_toggles_control_block_selection() {
+    let settings = wasteland_settings();
+    let lod = openfnv_settings::Lod::default();
+    let spawn = (-73162.9, 1312.4);
+
+    assert!(!super::objects::select_object_blocks(&settings, &lod, spawn.0, spawn.1).is_empty());
+    assert!(
+        super::objects::select_object_blocks(
+            &settings,
+            &openfnv_settings::Lod {
+                use_distant_object_blocks: false,
+                ..lod
+            },
+            spawn.0,
+            spawn.1,
+        )
+        .is_empty()
+    );
+    assert!(
+        super::objects::select_object_blocks(
+            &settings,
+            &openfnv_settings::Lod {
+                display_lod_buildings: false,
+                ..lod
+            },
+            spawn.0,
+            spawn.1,
+        )
+        .is_empty()
+    );
 }
 
 #[test]

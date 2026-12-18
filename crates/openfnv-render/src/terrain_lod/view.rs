@@ -49,6 +49,15 @@ pub(super) struct LodSelectionKey {
 
     /// Distant-object high-model threshold bits.
     block_low_bits: u32,
+
+    /// Whether terrain LOD land is displayed.
+    display_lod_land: bool,
+
+    /// Whether distant object blocks are displayed.
+    display_lod_buildings: bool,
+
+    /// Whether distant object blocks are enabled.
+    use_distant_object_blocks: bool,
 }
 
 /// Latest terrain LOD quadtree view and cached worldspace settings.
@@ -217,6 +226,18 @@ fn selection_key(
         morph_end_bits: lod.morph_end_distance_multiplier.to_bits(),
         block_load_bits: lod.block_load_distance.to_bits(),
         block_low_bits: lod.block_load_distance_low.to_bits(),
+        display_lod_land: lod.display_lod_land,
+        display_lod_buildings: lod.display_lod_buildings,
+        use_distant_object_blocks: lod.use_distant_object_blocks,
+    }
+}
+
+/// Selects terrain leaf nodes unless terrain LOD display is disabled.
+fn selected_nodes(settings: &DlodSettings, view: LodView, lod: &Lod) -> Vec<LodNodeKey> {
+    if lod.display_lod_land {
+        select_nodes(settings, view)
+    } else {
+        Vec::new()
     }
 }
 
@@ -266,7 +287,7 @@ fn select_lod_request(
     lod: &Lod,
 ) -> Option<TerrainLodRequest> {
     let settings = state.settings.as_ref()?;
-    let nodes = select_nodes(settings, view);
+    let nodes = selected_nodes(settings, view, lod);
     let blocks = select_object_blocks(settings, lod, view.x, view.y);
     let same_selection = state
         .selection_key
@@ -313,5 +334,48 @@ mod tests {
         assert!(same_blocks(&left, &right));
         assert!(!same_blocks(&left, &[block(0, false)]));
         assert!(!same_blocks(&left, &[block(0, true), block(4, true)]));
+    }
+
+    #[test]
+    fn lod_display_toggles_change_the_selection_inputs() {
+        let lod = Lod::default();
+        let settings = crate::terrain_lod::tests::wasteland_settings();
+        let view = crate::terrain_lod::tests::goodsprings_view();
+        let key = |lod| {
+            selection_key(
+                FormId::from_raw(0x800),
+                openfnv_core::Position::new(view.x, view.y, 0.0),
+                view.cell_x,
+                view.cell_y,
+                view.grid_size,
+                lod,
+            )
+        };
+        let base = key(lod);
+
+        assert_eq!(
+            selected_nodes(&settings, view, &lod),
+            select_nodes(&settings, view)
+        );
+
+        let hidden = Lod {
+            display_lod_land: false,
+            ..lod
+        };
+        assert!(selected_nodes(&settings, view, &hidden).is_empty());
+
+        for changed in [
+            hidden,
+            Lod {
+                display_lod_buildings: false,
+                ..lod
+            },
+            Lod {
+                use_distant_object_blocks: false,
+                ..lod
+            },
+        ] {
+            assert_ne!(base, key(changed));
+        }
     }
 }

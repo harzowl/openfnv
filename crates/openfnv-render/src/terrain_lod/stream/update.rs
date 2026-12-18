@@ -4,15 +4,16 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_core::FormId;
 
-use super::{ObjectLodStream, TerrainLodStream};
+use openfnv_settings::Lod;
+
+use super::{ObjectLodStream, RETIRED_IMAGE_LINGER_PADDING_SECONDS, TerrainLodStream};
 use crate::GameAssets;
 use crate::render::SkyLookFrame;
 use crate::scene::assets::image_from_dds_linear;
+use crate::settings::RenderSettings;
 use crate::sky::SkyLook;
 use crate::terrain_lod::material::{TerrainLodMaterial, TerrainLodUniform};
-use crate::terrain_lod::settings::{
-    HIGH_DETAIL_INSET, LOD_LAND_DROP_AMOUNT, LOD_NOISE_TEXTURE, TEXTURE_FADE_MILLIS,
-};
+use crate::terrain_lod::settings::{HIGH_DETAIL_INSET, LOD_NOISE_TEXTURE};
 use crate::terrain_lod::tree::{LodView, morph_factor};
 use crate::terrain_lod::{TerrainLodService, TerrainLodViewState};
 
@@ -72,6 +73,7 @@ impl TerrainLodStream {
         look: &SkyLook,
         noise: Option<&Handle<Image>>,
         now: f32,
+        lod: &Lod,
     ) {
         if self.applied_noise.as_ref() != noise {
             for chunk in self.spawned.values() {
@@ -93,8 +95,8 @@ impl TerrainLodStream {
         let sunlight = Vec4::new(sunlight.red, sunlight.green, sunlight.blue, 0.0);
         let light_direction = look.sun_look.light;
         let sun_direction = Vec4::new(light_direction.x, light_direction.y, light_direction.z, 0.0);
-        let high_detail = high_detail_uniform(view.view);
-        let fade_seconds = (TEXTURE_FADE_MILLIS / 1000.0).max(f32::EPSILON);
+        let high_detail = high_detail_uniform(view.view, lod.land_drop_amount);
+        let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 
         for chunk in self.spawned.values_mut() {
             let morph = view.settings.as_ref().map_or(1.0, |settings| {
@@ -160,7 +162,7 @@ impl TerrainLodStream {
 }
 
 /// Computes the retail `HighDetailRange` uniform for the loaded cell window.
-pub(crate) fn high_detail_uniform(view: LodView) -> Vec4 {
+pub(crate) fn high_detail_uniform(view: LodView, land_drop_amount: f32) -> Vec4 {
     let cell_x = f64::from(view.cell_x) + 0.5;
     let cell_y = f64::from(view.cell_y) + 0.5;
     let cell_size = f64::from(openfnv_data::CellGrid::world_size().value());
@@ -168,7 +170,7 @@ pub(crate) fn high_detail_uniform(view: LodView) -> Vec4 {
     let center_y = (cell_y * cell_size) as f32;
     let half = (f64::from(view.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;
 
-    Vec4::new(center_x, center_y, half.max(0.0), LOD_LAND_DROP_AMOUNT)
+    Vec4::new(center_x, center_y, half.max(0.0), land_drop_amount)
 }
 
 /// Polls completed terrain LOD windows and installs the latest target.
@@ -232,11 +234,18 @@ pub(crate) fn stream_terrain_lod(
     sky_frame: Res<SkyLookFrame>,
     view: Res<TerrainLodViewState>,
     noise: Res<TerrainLodNoise>,
+    settings: Option<Res<RenderSettings>>,
     mut stream: ResMut<TerrainLodStream>,
     mut assets: TerrainLodAssets,
 ) {
     let now = time.elapsed_secs();
     let noise_handle = noise.handle.clone();
+    let lod = settings
+        .as_deref()
+        .map(RenderSettings::lod)
+        .copied()
+        .unwrap_or_default();
+    let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 
     stream.spawn_pending(
         &mut commands,
@@ -245,7 +254,12 @@ pub(crate) fn stream_terrain_lod(
         &mut assets.images,
         noise_handle.clone(),
     );
-    stream.apply_target(&mut commands, view.settings.as_ref(), now);
+    stream.apply_target(
+        &mut commands,
+        view.settings.as_ref(),
+        now,
+        lod.keep_low_detail_terrain,
+    );
 
     let look = sky_frame.look_or_neutral();
     stream.update_materials(
@@ -254,6 +268,7 @@ pub(crate) fn stream_terrain_lod(
         look,
         noise_handle.as_ref(),
         now,
+        &lod,
     );
     stream.retire_pending(
         &mut commands,
@@ -261,5 +276,6 @@ pub(crate) fn stream_terrain_lod(
         &mut assets.materials,
         &mut assets.images,
         now,
+        fade_seconds + RETIRED_IMAGE_LINGER_PADDING_SECONDS,
     );
 }

@@ -49,7 +49,7 @@ pub(crate) fn select_object_blocks(
     x: f32,
     y: f32,
 ) -> Vec<ObjectBlockRequest> {
-    if settings.block_level == 0 {
+    if settings.block_level == 0 || !lod.use_distant_object_blocks || !lod.display_lod_buildings {
         return Vec::new();
     }
 

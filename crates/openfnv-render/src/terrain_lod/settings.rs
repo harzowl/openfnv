@@ -32,15 +32,6 @@ pub(crate) const MORPH_START_DISTANCE_MULT: f32 = 0.7;
 /// shipped INI files.
 pub(crate) const MORPH_END_DISTANCE_MULT: f32 = 0.65;
 
-/// Default terrain LOD texture fade time in milliseconds (`uTerrainTextureFadeTime`).
-pub(crate) const TEXTURE_FADE_MILLIS: f32 = 1000.0;
-
-/// Default terrain LOD vertex drop inside the loaded high-detail range.
-///
-/// `fLODLandDropAmount` is 230.0 in Fallout_default.ini and arrives in the
-/// distant-land shader as `GeomorphParams.y`.
-pub(crate) const LOD_LAND_DROP_AMOUNT: f32 = 230.0;
-
 /// How far inside the loaded cell range the high-detail drop stops, in world
 /// units.
 ///
