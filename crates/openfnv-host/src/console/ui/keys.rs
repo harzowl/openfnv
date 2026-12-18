@@ -7,6 +7,20 @@ use bevy::input::keyboard::{KeyCode, KeyboardInput};
 
 use crate::console::ConsoleState;
 
+/// Editing and navigation keys that accept OS-generated repeat events.
+const REPEATABLE_EDIT_KEYS: [KeyCode; 10] = [
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+    KeyCode::ArrowUp,
+    KeyCode::ArrowDown,
+    KeyCode::Home,
+    KeyCode::End,
+    KeyCode::PageUp,
+    KeyCode::PageDown,
+    KeyCode::Backspace,
+    KeyCode::Delete,
+];
+
 /// Modifier keys read from the frame keyboard state.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Modifiers {
@@ -53,8 +67,7 @@ pub(crate) fn handle_keys(
     modifiers: Modifiers,
 ) {
     handle_shortcuts(keys, console, clipboard, modifiers);
-    handle_motion(keys, console, modifiers);
-    handle_deletion(keys, console, modifiers);
+    handle_editing_keys(keys, console, modifiers);
 }
 
 /// Applies copy, cut, paste, select-all and Tab completion shortcuts.
@@ -96,67 +109,73 @@ fn handle_shortcuts(
     }
 }
 
-/// Applies cursor movement, history navigation and scrollback page keys.
-fn handle_motion(keys: &ButtonInput<KeyCode>, console: &mut ConsoleState, modifiers: Modifiers) {
-    if keys.just_pressed(KeyCode::ArrowLeft) {
-        console.move_input_horizontal(true, modifiers.shift, modifiers.word());
-    }
-
-    if keys.just_pressed(KeyCode::ArrowRight) {
-        console.move_input_horizontal(false, modifiers.shift, modifiers.word());
-    }
-
-    if keys.just_pressed(KeyCode::ArrowUp) {
-        if modifiers.control {
-            console.scroll_output_up(1);
-        } else {
-            console.history_up();
+/// Applies newly pressed editing keys.
+fn handle_editing_keys(
+    keys: &ButtonInput<KeyCode>,
+    console: &mut ConsoleState,
+    modifiers: Modifiers,
+) {
+    for key in REPEATABLE_EDIT_KEYS {
+        if keys.just_pressed(key) {
+            apply_edit_key(key, console, modifiers);
         }
-    }
-
-    if keys.just_pressed(KeyCode::ArrowDown) {
-        if modifiers.control {
-            console.scroll_output_down(1);
-        } else {
-            console.history_down();
-        }
-    }
-
-    if keys.just_pressed(KeyCode::Home) {
-        console.move_input_boundary(false, modifiers.shift);
-    }
-
-    if keys.just_pressed(KeyCode::End) {
-        console.move_input_boundary(true, modifiers.shift);
-    }
-
-    if keys.just_pressed(KeyCode::PageUp) {
-        console.scroll_output_page_up();
-    }
-
-    if keys.just_pressed(KeyCode::PageDown) {
-        console.scroll_output_page_down();
     }
 }
 
-/// Applies character, word and selection deletion keys.
-fn handle_deletion(keys: &ButtonInput<KeyCode>, console: &mut ConsoleState, modifiers: Modifiers) {
-    if keys.just_pressed(KeyCode::Backspace) {
-        if modifiers.word() {
-            console.delete_input_word_back();
-        } else {
-            console.pop_input();
+/// Applies one deletion, cursor motion or history navigation key action.
+fn apply_edit_key(key: KeyCode, console: &mut ConsoleState, modifiers: Modifiers) {
+    match key {
+        KeyCode::ArrowLeft => {
+            console.move_input_horizontal(true, modifiers.shift, modifiers.word());
         }
-    }
-
-    let plain_delete = !(modifiers.shift && !modifiers.control);
-
-    if keys.just_pressed(KeyCode::Delete) && plain_delete {
-        if modifiers.word() {
-            console.delete_input_word_forward();
-        } else {
-            console.delete_input_forward();
+        KeyCode::ArrowRight => {
+            console.move_input_horizontal(false, modifiers.shift, modifiers.word());
         }
+        KeyCode::ArrowUp => {
+            if modifiers.control {
+                console.scroll_output_up(1);
+            } else {
+                console.history_up();
+            }
+        }
+        KeyCode::ArrowDown => {
+            if modifiers.control {
+                console.scroll_output_down(1);
+            } else {
+                console.history_down();
+            }
+        }
+        KeyCode::Home => {
+            console.move_input_boundary(false, modifiers.shift);
+        }
+        KeyCode::End => {
+            console.move_input_boundary(true, modifiers.shift);
+        }
+        KeyCode::PageUp => {
+            console.scroll_output_page_up();
+        }
+        KeyCode::PageDown => {
+            console.scroll_output_page_down();
+        }
+        KeyCode::Backspace => {
+            if modifiers.word() {
+                console.delete_input_word_back();
+            } else {
+                console.pop_input();
+            }
+        }
+        KeyCode::Delete => {
+            if modifiers.shift && !modifiers.control {
+                return;
+            }
+
+            if modifiers.word() {
+                console.delete_input_word_forward();
+            } else {
+                console.delete_input_forward();
+            }
+        }
+        _ => {}
     }
 }
 
@@ -195,21 +214,56 @@ fn paste_clipboard(console: &mut ConsoleState, clipboard: Option<&mut Clipboard>
     }
 }
 
-/// Inserts one printable keyboard event into the console input.
-pub(crate) fn handle_text_event(console: &mut ConsoleState, event: &KeyboardInput, blocked: bool) {
-    if blocked || event.state != ButtonState::Pressed || is_non_text_key(event.key_code) {
+/// Handles one keyboard event for text insertion and OS-driven key repeat.
+pub(crate) fn handle_keyboard_event(
+    console: &mut ConsoleState,
+    event: &KeyboardInput,
+    modifiers: Modifiers,
+) {
+    if event.state != ButtonState::Pressed {
         return;
     }
 
-    let Some(text) = event.text.as_deref() else {
-        return;
-    };
+    if event.repeat {
+        handle_repeat_event(console, event, modifiers);
 
-    if text.is_empty() || text.chars().all(char::is_control) {
         return;
     }
 
-    console.insert_input(text);
+    if !modifiers.blocks_text() {
+        insert_event_text(console, event);
+    }
+}
+
+/// Applies one OS-generated repeated key event for repeatable keys.
+fn handle_repeat_event(console: &mut ConsoleState, event: &KeyboardInput, modifiers: Modifiers) {
+    if REPEATABLE_EDIT_KEYS.contains(&event.key_code) {
+        apply_edit_key(event.key_code, console, modifiers);
+
+        return;
+    }
+
+    if !modifiers.blocks_text() {
+        insert_event_text(console, event);
+    }
+}
+
+/// Inserts printable text from one keyboard event when it is a text key.
+fn insert_event_text(console: &mut ConsoleState, event: &KeyboardInput) {
+    if is_non_text_key(event.key_code) {
+        return;
+    }
+
+    if let Some(text) = printable_text(event) {
+        console.insert_input(text);
+    }
+}
+
+/// Returns printable text produced by one keyboard event.
+fn printable_text(event: &KeyboardInput) -> Option<&str> {
+    let text = event.text.as_deref()?;
+
+    (!text.is_empty() && !text.chars().all(char::is_control)).then_some(text)
 }
 
 /// Returns whether a key code is a control or navigation key that must not insert text.

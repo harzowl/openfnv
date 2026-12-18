@@ -28,7 +28,7 @@ fn typing_in_the_console_opens_with_tilde_and_runs_commands() {
         console
             .lines()
             .iter()
-            .any(|line| line == "ToggleCollision (TCL)"),
+            .any(|line| line == "ToggleCollision (TCL) -> Toggle collision (no clipping)."),
         "{:?}",
         console.lines()
     );

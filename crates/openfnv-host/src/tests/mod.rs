@@ -449,6 +449,7 @@ fn prepares_collision_off_thread() {
 mod console;
 mod console_commands;
 mod console_features;
+mod console_repeat;
 mod debug;
 mod debug_panel;
 mod menu;
