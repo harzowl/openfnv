@@ -331,8 +331,8 @@ fn extracts_the_retail_goodsprings_water_tower_from_its_object_block() {
     let block = prepared_object_block(&assets, &mut cache, root_id, &name, request);
 
     assert!(!block.is_empty());
-    assert!(block.material.is_some());
-    assert!(block.image.is_some());
+    assert_eq!(block.materials.len(), 1);
+    assert!(block.materials[0].image.is_some());
     assert_eq!(block.segments.len(), 16);
 
     let tower = block

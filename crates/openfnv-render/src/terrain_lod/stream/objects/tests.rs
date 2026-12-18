@@ -1,6 +1,8 @@
 use super::*;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
-use crate::terrain_lod::objects::{PreparedObjectBlock, PreparedObjectSegment};
+use crate::terrain_lod::objects::{
+    PreparedObjectBlock, PreparedObjectMaterial, PreparedObjectSegment,
+};
 use crate::terrain_lod::tree::LodNodeKey;
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
@@ -66,6 +68,29 @@ fn key(x: i16, high: bool) -> ObjectBlockKey {
     }
 }
 
+/// Builds one default prepared material.
+fn material() -> PreparedObjectMaterial {
+    PreparedObjectMaterial {
+        material: WorldMaterial::new(
+            StandardMaterial::default(),
+            WorldAlphaPolicy {
+                blend: false,
+                alpha_test: None,
+                coverage: CoverageMode::Off,
+            },
+        ),
+        image: None,
+    }
+}
+
+/// Builds an empty test mesh for one prepared segment.
+fn mesh() -> Mesh {
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+}
+
 /// Builds one prepared block with segments covering the given cells.
 fn block(key: ObjectBlockKey, cells: &[Option<(i32, i32)>]) -> Arc<PreparedObjectBlock> {
     Arc::new(PreparedObjectBlock {
@@ -74,22 +99,32 @@ fn block(key: ObjectBlockKey, cells: &[Option<(i32, i32)>]) -> Arc<PreparedObjec
             .iter()
             .map(|cell| PreparedObjectSegment {
                 cell: *cell,
-                mesh: Mesh::new(
-                    PrimitiveTopology::TriangleList,
-                    RenderAssetUsages::default(),
-                ),
+                material: 0,
+                mesh: mesh(),
             })
             .collect(),
-        material: Some(WorldMaterial::new(
-            StandardMaterial::default(),
-            WorldAlphaPolicy {
-                blend: false,
-                alpha_test: None,
-                coverage: CoverageMode::Off,
-            },
-        )),
-        image: None,
+        materials: vec![material()],
     })
+}
+
+/// Submits a new target block list and runs one update.
+fn set_target(app: &mut App, blocks: Vec<Arc<PreparedObjectBlock>>) {
+    app.world_mut().resource_mut::<Driver>().target = Some(blocks);
+    app.update();
+}
+
+/// Advances the app clock by a number of tenths of a second.
+fn tick(app: &mut App, tenths: u64) {
+    let step = std::time::Duration::from_millis(tenths * 100);
+    app.world_mut().resource_mut::<Time>().advance_by(step);
+}
+
+/// Builds a test app holding one block covering the supplied cells.
+fn block_app(block_key: ObjectBlockKey, cells: &[Option<(i32, i32)>]) -> App {
+    let mut app = test_app();
+    set_target(&mut app, vec![block(block_key, cells)]);
+
+    app
 }
 
 /// Reads one block's segment visibility from the app.
@@ -106,8 +141,7 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
     let new = key(0, true);
     let extra = key(4, true);
 
-    app.world_mut().resource_mut::<Driver>().target = Some(vec![block(old, &[Some((0, 0))])]);
-    app.update();
+    set_target(&mut app, vec![block(old, &[Some((0, 0))])]);
     assert!(
         app.world()
             .resource::<ObjectLodStream>()
@@ -115,11 +149,10 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
             .contains_key(&old)
     );
 
-    app.world_mut().resource_mut::<Driver>().target = Some(vec![
-        block(new, &[Some((0, 0))]),
-        block(extra, &[Some((1, 0))]),
-    ]);
-    app.update();
+    set_target(
+        &mut app,
+        vec![block(new, &[Some((0, 0))]), block(extra, &[Some((1, 0))])],
+    );
 
     {
         let stream = app.world().resource::<ObjectLodStream>();
@@ -140,12 +173,8 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
 
 #[test]
 fn hides_segments_only_for_cells_reported_loaded() {
-    let mut app = test_app();
     let block_key = key(0, false);
-
-    app.world_mut().resource_mut::<Driver>().target =
-        Some(vec![block(block_key, &[Some((0, 0)), Some((1, 0))])]);
-    app.update();
+    let mut app = block_app(block_key, &[Some((0, 0)), Some((1, 0))]);
 
     let cases = [
         (None, Some(vec![(Some((0, 0)), true), (Some((1, 0)), true)])),
@@ -167,18 +196,60 @@ fn hides_segments_only_for_cells_reported_loaded() {
 }
 
 #[test]
-fn fades_blocks_in_and_out_before_release() {
+fn spawns_and_fades_every_material_in_a_block() {
     let mut app = test_app();
     let block_key = key(0, false);
-    let time = |app: &mut App, seconds: f32| {
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(std::time::Duration::from_secs_f32(seconds));
+    let multi = Arc::new(PreparedObjectBlock {
+        key: block_key,
+        segments: vec![
+            PreparedObjectSegment {
+                cell: Some((0, 0)),
+                material: 0,
+                mesh: mesh(),
+            },
+            PreparedObjectSegment {
+                cell: Some((1, 0)),
+                material: 1,
+                mesh: mesh(),
+            },
+        ],
+        materials: vec![material(), material()],
+    });
+
+    set_target(&mut app, vec![multi]);
+    tick(&mut app, 1);
+    app.update();
+
+    let stream = app.world().resource::<ObjectLodStream>();
+    let handles = {
+        let materials = app
+            .world()
+            .resource::<Assets<WorldMaterial>>()
+            .iter()
+            .map(|(id, material)| (id, material.fade_alpha()))
+            .collect::<Vec<_>>();
+
+        assert_eq!(stream.block_material_count(block_key), 2);
+        assert!(stream.block_material(block_key).is_some());
+
+        materials
     };
 
-    app.world_mut().resource_mut::<Driver>().target = Some(vec![block(block_key, &[Some((0, 0))])]);
-    app.update();
-    time(&mut app, 0.1);
+    assert_eq!(handles.len(), 2);
+    assert!(
+        handles
+            .iter()
+            .all(|(_, alpha)| *alpha > 0.0 && *alpha < 1.0),
+        "{handles:?}"
+    );
+}
+
+#[test]
+fn fades_blocks_in_and_out_before_release() {
+    let block_key = key(0, false);
+    let mut app = block_app(block_key, &[Some((0, 0))]);
+
+    tick(&mut app, 1);
     app.update();
 
     let alpha = app
@@ -189,7 +260,7 @@ fn fades_blocks_in_and_out_before_release() {
     assert!(alpha > 0.0 && alpha < 1.0, "block fade-in alpha {alpha}");
 
     app.world_mut().resource_mut::<Driver>().target = Some(Vec::new());
-    time(&mut app, 0.1);
+    tick(&mut app, 1);
     app.update();
 
     let stream = app.world().resource::<ObjectLodStream>();
@@ -197,7 +268,7 @@ fn fades_blocks_in_and_out_before_release() {
     assert_eq!(stream.retiring_len(), 1, "block released before fade-out");
 
     for _ in 0..20 {
-        time(&mut app, 0.1);
+        tick(&mut app, 1);
         app.update();
     }
 

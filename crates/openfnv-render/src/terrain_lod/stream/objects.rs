@@ -10,11 +10,11 @@ use bevy::prelude::*;
 use openfnv_core::FormId;
 
 use super::super::objects::{ObjectBlockKey, PreparedObjectBlock};
-use super::spawn_hidden_mesh;
 use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::fade::AlphaFade;
 use crate::settings::RenderSettings;
+use assets::{release_object_block, spawn_prepared_block};
 use cells::loaded_cells;
 
 /// Distant-object blocks spawned per frame after the first window.
@@ -49,11 +49,11 @@ struct SpawnedObjectBlock {
     /// Segment mesh handles.
     meshes: Vec<Handle<Mesh>>,
 
-    /// Shared block material.
-    material: Handle<WorldMaterial>,
+    /// Shared shape materials in prepared-material order.
+    materials: Vec<Handle<WorldMaterial>>,
 
-    /// Shared building-atlas image.
-    image: Option<Handle<Image>>,
+    /// Shape atlas images in prepared-material order.
+    images: Vec<Option<Handle<Image>>>,
 
     /// Short fade state for appearing or leaving the block window.
     fade: AlphaFade,
@@ -67,11 +67,11 @@ struct RetiredObjectBlock {
     /// Mesh handles to release.
     meshes: Vec<Handle<Mesh>>,
 
-    /// Material handle to release.
-    material: Handle<WorldMaterial>,
+    /// Material handles to release.
+    materials: Vec<Handle<WorldMaterial>>,
 
-    /// Atlas image handle to release.
-    image: Option<Handle<Image>>,
+    /// Atlas image handles to release.
+    images: Vec<Option<Handle<Image>>>,
 
     /// Fade state while the block leaves the visible window.
     fade: AlphaFade,
@@ -83,8 +83,8 @@ impl SpawnedObjectBlock {
         RetiredObjectBlock {
             segments: self.segments,
             meshes: self.meshes,
-            material: self.material,
-            image: self.image,
+            materials: self.materials,
+            images: self.images,
             fade: self.fade,
         }
     }
@@ -93,29 +93,6 @@ impl SpawnedObjectBlock {
 /// Segment-cell visibility tuples returned by the test accessor.
 #[cfg(test)]
 type ObjectBlockSegments = Vec<(Option<(i32, i32)>, bool)>;
-
-/// Despawns one hidden block and removes every asset it owns.
-fn release_object_block(
-    commands: &mut Commands,
-    block: RetiredObjectBlock,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<WorldMaterial>,
-    images: &mut Assets<Image>,
-) {
-    for segment in block.segments {
-        commands.entity(segment.entity).despawn();
-    }
-
-    for handle in block.meshes {
-        meshes.remove(handle.id());
-    }
-
-    materials.remove(block.material.id());
-
-    if let Some(handle) = block.image {
-        images.remove(handle.id());
-    }
-}
 
 /// Active, staged, pending and retiring distant-object blocks.
 #[derive(Resource, Default)]
@@ -257,45 +234,13 @@ impl ObjectLodStream {
                 continue;
             }
 
-            let Some(mut material) = block.material.clone() else {
+            if block.materials.is_empty() {
                 continue;
-            };
-            let image = block.image.as_ref().map(|image| images.add(image.clone()));
-
-            if let Some(image) = image.as_ref() {
-                material.base_mut().base_color_texture = Some(image.clone());
-                material.set_base_color(Color::WHITE);
             }
 
-            material.set_coverage_enabled(coverage);
-            material.set_fade_alpha(0.0);
-
-            let material_handle = materials.add(material);
-            let mut segments = Vec::with_capacity(block.segments.len());
-            let mut segment_meshes = Vec::with_capacity(block.segments.len());
-
-            for segment in &block.segments {
-                let mesh_handle = meshes.add(segment.mesh.clone());
-                let entity =
-                    spawn_hidden_mesh(commands, mesh_handle.clone(), material_handle.clone());
-                segments.push(SpawnedObjectSegment {
-                    entity,
-                    cell: segment.cell,
-                    visible: false,
-                });
-                segment_meshes.push(mesh_handle);
-            }
-
-            self.staged.insert(
-                block.key,
-                SpawnedObjectBlock {
-                    segments,
-                    meshes: segment_meshes,
-                    material: material_handle,
-                    image,
-                    fade: AlphaFade::hidden(),
-                },
-            );
+            let spawned_block =
+                spawn_prepared_block(commands, meshes, materials, images, &block, coverage);
+            self.staged.insert(block.key, spawned_block);
             spawned += 1;
         }
 
@@ -413,7 +358,17 @@ impl ObjectLodStream {
     /// Returns whether a block key still owns a shared material handle.
     #[cfg(test)]
     pub(crate) fn block_material(&self, key: ObjectBlockKey) -> Option<Handle<WorldMaterial>> {
-        self.current.get(&key).map(|block| block.material.clone())
+        self.current
+            .get(&key)
+            .and_then(|block| block.materials.first().cloned())
+    }
+
+    /// Returns how many materials one current block owns for tests.
+    #[cfg(test)]
+    pub(crate) fn block_material_count(&self, key: ObjectBlockKey) -> usize {
+        self.current
+            .get(&key)
+            .map_or(0, |block| block.materials.len())
     }
 }
 
@@ -462,6 +417,7 @@ pub(crate) fn stream_object_lod(
     );
 }
 
+mod assets;
 mod cells;
 mod fade;
 
