@@ -1,6 +1,7 @@
 //! Console actor, actor-value, faction and death-state tests.
 
 mod death;
+mod identity;
 mod social;
 mod values;
 

@@ -22,6 +22,23 @@ fn console_essential_and_death_commands() {
 }
 
 #[test]
+fn console_killer_queries_and_kill_all_commands() {
+    with_actor(|host| {
+        select_actor(host);
+        ok_empty(host, "kill player");
+        ok_line(host, "iskiller player", "IsKiller = 1");
+        ok_line(host, "iskiller 01000904", "IsKiller = 0");
+        ok_line(host, "iskillerobject TestFaction", "IsKillerObject = 0");
+    });
+
+    with_actor(|host| {
+        select_actor(host);
+        ok_empty(host, "killallactors");
+        ok_line(host, "getdead", "GetDead = 1");
+    });
+}
+
+#[test]
 fn console_god_mode_blocks_scripted_death() {
     with_actor(|host| {
         ok_line(host, "tgm", "God mode enabled.");

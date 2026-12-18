@@ -145,6 +145,48 @@ handler!(
     }
 );
 
+handler!(mod_pc_skill, "ModPCSkill", |invocation, context| {
+    pc_value_edit(&mut context, &invocation, ActorValue::is_skill, |amount| {
+        amount as f32
+    })
+});
+
+handler!(mod_pc_attribute, "ModPCAttribute", |invocation, context| {
+    pc_value_edit(
+        &mut context,
+        &invocation,
+        ActorValue::is_attribute,
+        |amount| amount as f32,
+    )
+});
+
+handler!(advance_pc_skill, "AdvancePCSkill", |invocation, context| {
+    pc_value_edit(&mut context, &invocation, ActorValue::is_skill, |amount| {
+        f32::from(amount as i16)
+    })
+});
+
+/// Applies a filtered player skill or attribute edit from invocation arguments.
+fn pc_value_edit(
+    context: &mut ConsoleContext<'_>,
+    invocation: &Invocation,
+    accepts: impl FnOnce(ActorValue) -> bool,
+    scale: impl FnOnce(i32) -> f32,
+) -> CommandResult {
+    let value = required!(required_actor_value(invocation));
+    let amount = required!(number_arg(invocation, 1)) as i32;
+
+    if !accepts(value) {
+        return done();
+    }
+
+    let delta = scale(amount);
+
+    run_unit(context, |host| {
+        host.mod_actor_value(PLAYER_REFERENCE, value, delta)
+    })
+}
+
 /// Parses the value and target then runs one actor value query.
 fn query_actor_value(
     context: &mut ConsoleContext<'_>,

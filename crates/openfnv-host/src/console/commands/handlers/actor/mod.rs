@@ -6,6 +6,7 @@ mod macros;
 mod death;
 mod faction_flags;
 mod factions;
+mod identity;
 mod social;
 mod values;
 
@@ -46,6 +47,21 @@ fn number_arg(invocation: &Invocation, index: usize) -> Result<f64, CommandResul
     invocation
         .number(index)
         .ok_or_else(|| CommandResult::failed(invocation.usage()))
+}
+
+/// Extracts one required integer argument from numeric or text storage.
+fn integer_arg(invocation: &Invocation, index: usize) -> Result<i32, CommandResult> {
+    let value = invocation
+        .number(index)
+        .or_else(|| {
+            invocation
+                .text(index)
+                .and_then(|token| token.parse::<f64>().ok())
+        })
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| CommandResult::failed(invocation.usage()))?;
+
+    Ok(value as i32)
 }
 
 /// Extracts one required text argument.

@@ -39,6 +39,18 @@ fn console_reference_level_commands() {
 }
 
 #[test]
+fn console_player_skill_and_attribute_commands() {
+    with_actor(|host| {
+        ok_empty(host, "modpcskill guns 10");
+        ok_line(host, "player.getav guns", "guns = 10.00");
+        ok_empty(host, "modpcattribute luck 2");
+        ok_line(host, "player.getav luck", "luck = 2.00");
+        ok_empty(host, "advancepcskill science 5");
+        ok_line(host, "player.getav science", "science = 5.00");
+    });
+}
+
+#[test]
 fn console_actor_value_info_reports_layers() {
     with_actor(|host| {
         select_actor(host);
