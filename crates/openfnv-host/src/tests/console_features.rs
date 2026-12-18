@@ -136,13 +136,13 @@ fn console_completion_popup_is_per_argument() {
 
     console.clear_input();
     console.insert_input("setav ");
-    assert_eq!(
-        console
-            .completion_popup()
-            .expect("argument popup")
-            .candidates,
-        ["speedmult"]
-    );
+
+    let candidates = console
+        .completion_popup()
+        .expect("argument popup")
+        .candidates;
+    assert!(candidates.len() > 1);
+    assert!(candidates.iter().any(|value| value == "speedmult"));
 }
 
 #[test]

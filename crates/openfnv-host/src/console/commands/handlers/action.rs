@@ -3,9 +3,9 @@
 use openfnv_core::{FormId, GameTime};
 
 use super::super::CommandResult;
-use super::super::parser::{Invocation, PLAYER_REFERENCE};
+use super::super::parser::Invocation;
 use super::super::save;
-use super::super::types::{ActorValueName, GlobalName};
+use super::super::types::GlobalName;
 use super::ConsoleContext;
 use super::resolve_form_query;
 use crate::SessionHost;
@@ -43,42 +43,6 @@ inventory::submit! {
     crate::console::commands::handlers::HandlerRegistration::new(
         "ToggleCollision",
         toggle_collision,
-    )
-}
-
-/// Sets a player actor value.
-fn set_actor_value(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
-    if invocation.owner != Some(PLAYER_REFERENCE) {
-        return CommandResult::error(unsupported_reference(invocation.owner));
-    }
-
-    let Some(attribute) = invocation.actor_value(0) else {
-        return CommandResult::failed(invocation.usage());
-    };
-    let Some(amount) = invocation.number(1) else {
-        return CommandResult::failed(invocation.usage());
-    };
-    let amount = amount as f32;
-
-    if !amount.is_finite() || amount <= 0.0 {
-        return CommandResult::error("Invalid numeric value.");
-    }
-
-    match attribute {
-        ActorValueName::SpeedMult => {
-            if let Some(session) = context.host.session.as_mut() {
-                session.set_speed_multiplier(amount);
-            }
-
-            CommandResult::done()
-        }
-    }
-}
-
-inventory::submit! {
-    crate::console::commands::handlers::HandlerRegistration::new(
-        "SetActorValue",
-        set_actor_value,
     )
 }
 
@@ -174,14 +138,6 @@ fn load_game(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResu
 
 inventory::submit! {
     crate::console::commands::handlers::HandlerRegistration::new("LoadGame", load_game)
-}
-
-/// Formats an error for commands that only implement the player reference.
-fn unsupported_reference(owner: Option<FormId>) -> String {
-    match owner {
-        Some(form) => format!("Unsupported reference: {:08X}", form.raw()),
-        None => "Unsupported reference.".to_string(),
-    }
 }
 
 /// Resolves the first invocation argument to a loaded weather form.

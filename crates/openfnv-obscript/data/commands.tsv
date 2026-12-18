@@ -57,7 +57,7 @@ C	309	BetaComment	BC	Add comment to [General] 'sBetaCommentFile' file.\n  NOTE: 
 C	310	ToggleCellNode	TCN	Toggle 3D for a Cell child node: 0-Actor, 1-Marker, 2-Land, 3-Water, 4-Static, 5-Active	0	https://geckwiki.com/index.php?search=ToggleCellNode	blocked	renderer		1	0	Integer
 C	311	ToggleTrees	TT	Turn trees on/off	0	https://geckwiki.com/index.php?search=ToggleTrees	blocked	renderer	
 C	312	Verbose	VERBOSE	Toggle verbose combat/AI messages	0	https://geckwiki.com/index.php?search=Verbose	unused		
-C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs
+C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	implemented		openfnv-host/src/console/commands/handlers/actor/death.rs;openfnv-host/src/tests/console_actors/mod.rs
 C	314	RefreshShaders	RS	Reload HLSL shaders from disk	0	https://geckwiki.com/index.php?search=RefreshShaders	blocked	renderer	
 C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
 C	316	ToggleConversations	TCONV	Toggle conversation stats	0	https://geckwiki.com/index.php?search=ToggleConversations	blocked	quests	
@@ -177,7 +177,7 @@ C	429	ClearScreenBlood	csb	Clear screen blood	0	https://geckwiki.com/index.php?s
 C	430	ScreenBloodTest	tsbTEST	Toggle screen blood debugging	0	https://geckwiki.com/index.php?search=ScreenBloodTest	blocked	renderer	
 C	431	ResetDialogueFlags	rdf	Debug resets SayOnce, TalkedToPc, etc.	0	https://geckwiki.com/index.php?search=ResetDialogueFlags	blocked	quests	
 C	432	ResetAllTerminals	rat	Debug resets all hacked/locked terminals.	0	https://geckwiki.com/index.php?search=ResetAllTerminals	blocked	ui	
-C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	5	0	Actor Value
+C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	implemented		openfnv-host/src/console/commands/handlers/actor/values.rs;openfnv-host/src/tests/console_actors/mod.rs	5	0	Actor Value
 C	434	CloseAllMenus	cam	Closes all open menus	0	https://geckwiki.com/index.php?search=CloseAllMenus	blocked	ui	
 C	435	ToggleBoundVisGeom	tbvg	Toggles bound visualization for a ref	0	https://geckwiki.com/index.php?search=ToggleBoundVisGeom	blocked	renderer	
 C	436	DebugMilesPS3	dm3	Enumerates Miles samples and streams	0	https://geckwiki.com/index.php?search=DebugMilesPS3	unused		
@@ -220,7 +220,7 @@ S	4107	GetStartingAngle		Returns one original rotation axis of the reference in 
 S	4108	GetSecondsPassed		Get seconds passed since the last script.	0	https://geckwiki.com/index.php/GetSecondsPassed	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4109	Activate			1	https://geckwiki.com/index.php/Activate	blocked	attachments		4	1	ObjectReferenceID	1	1	Integer
 S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	https://geckwiki.com/index.php/GetActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value
-S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
+S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-host/src/tests/console_actors/mod.rs	5	0	Actor Value	1	0	Amount
 S	4112	ModActorValue	ModAV	Modify an actor value. [player.modav luck, -10]	1	https://geckwiki.com/index.php/ModActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value	1	0	Amount
 S	4113	SetAtStart		Restores the reference to its starting position and rotation.	1	https://geckwiki.com/index.php/SetAtStart	implemented		openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4114	GetCurrentTime		Get the current game hour.	0	https://geckwiki.com/index.php/GetCurrentTime	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs

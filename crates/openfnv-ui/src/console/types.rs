@@ -91,39 +91,7 @@ impl GlobalName {
     }
 }
 
-/// Supported actor values accepted by `getav` and `setav`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActorValueName {
-    /// Ground speed multiplier actor value.
-    SpeedMult,
-}
-
-impl ActorValueName {
-    /// All supported actor values in completion order.
-    pub const ALL: [Self; 1] = [Self::SpeedMult];
-
-    /// Returns every accepted actor-value label in completion order.
-    pub fn labels() -> Vec<String> {
-        Self::ALL
-            .into_iter()
-            .map(|actor_value| actor_value.label().to_string())
-            .collect()
-    }
-
-    /// Parses an actor-value label case-insensitively.
-    pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|actor_value| actor_value.label().eq_ignore_ascii_case(text))
-    }
-
-    /// Returns the canonical lowercase actor-value label.
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::SpeedMult => "speedmult",
-        }
-    }
-}
+pub use openfnv_obscript::ActorValue as ActorValueName;
 
 /// Returns the usage form of a `set` assignment statement.
 pub fn set_syntax() -> String {

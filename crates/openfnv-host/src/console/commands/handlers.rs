@@ -1,6 +1,7 @@
 //! Registered console command handlers and table-name dispatch.
 
 mod action;
+mod actor;
 mod query;
 mod script;
 mod settings;

@@ -100,11 +100,8 @@ fn console_parser_uses_table_metadata_aliases_and_reference_prefixes() {
     let unknown_ref = execute_line("deadbeef.getpos x", &mut host, None);
     assert_eq!(unknown_ref, ["Unknown reference: deadbeef"]);
 
-    let unimplemented = execute_line("tgm", &mut host, None);
-    assert_eq!(
-        unimplemented,
-        ["Command \"ToggleGodMode\" is not implemented."]
-    );
+    let unimplemented = execute_line("PlayGroup Test 1", &mut host, None);
+    assert_eq!(unimplemented, ["Command \"PlayGroup\" is not implemented."]);
 
     let save_usage = execute_line("save", &mut host, Some(&data));
     assert_eq!(save_usage, ["Usage: SaveGame <String> [<Integer>]"]);
@@ -235,7 +232,7 @@ fn console_commands_report_success_and_failure_status() {
     assert!(
         !crate::console::commands::execute_line_result("nonesuch", &mut host, None, None).success
     );
-    assert!(!crate::console::commands::execute_line_result("tgm", &mut host, None, None).success);
+    assert!(crate::console::commands::execute_line_result("tgm", &mut host, None, None).success);
     assert!(
         !crate::console::commands::execute_line_result("fw Missing", &mut host, None, None).success
     );
