@@ -14,11 +14,11 @@ impl ObjectLodStream {
         materials: &mut Assets<WorldMaterial>,
     ) {
         for block in self.current.values_mut() {
-            advance_block_fade(&mut block.fade, &block.material, delta_seconds, materials);
+            advance_block_fade(&mut block.fade, &block.materials, delta_seconds, materials);
         }
 
         for block in &mut self.retiring {
-            advance_block_fade(&mut block.fade, &block.material, delta_seconds, materials);
+            advance_block_fade(&mut block.fade, &block.materials, delta_seconds, materials);
         }
     }
 
@@ -35,10 +35,10 @@ impl ObjectLodStream {
     }
 }
 
-/// Advances one block's fade and writes its material alpha when changed.
+/// Advances one block's fade and writes its material alphas when changed.
 fn advance_block_fade(
     fade: &mut AlphaFade,
-    material: &Handle<WorldMaterial>,
+    material_handles: &[Handle<WorldMaterial>],
     delta_seconds: f32,
     materials: &mut Assets<WorldMaterial>,
 ) {
@@ -50,7 +50,9 @@ fn advance_block_fade(
         return;
     };
 
-    if let Some(mut asset) = materials.get_mut(material.id()) {
-        asset.set_fade_alpha(alpha);
+    for handle in material_handles {
+        if let Some(mut asset) = materials.get_mut(handle.id()) {
+            asset.set_fade_alpha(alpha);
+        }
     }
 }

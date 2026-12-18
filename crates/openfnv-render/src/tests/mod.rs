@@ -29,7 +29,7 @@ use openfnv_formats_nif::{
 
 use crate::{BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex};
 
-fn geometry() -> GeometryData {
+pub(crate) fn geometry() -> GeometryData {
     GeometryData {
         positions: Vec::new(),
         normals: Vec::new(),

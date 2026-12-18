@@ -90,11 +90,23 @@ pub(crate) struct ObjectBlockKey {
     pub(crate) high: bool,
 }
 
+/// One prepared material and building atlas for a distant-object shape.
+pub(crate) struct PreparedObjectMaterial {
+    /// Shared material for the shape's segments.
+    pub(crate) material: WorldMaterial,
+
+    /// Shared building-atlas texture for the shape.
+    pub(crate) image: Option<Image>,
+}
+
 /// One prepared segment of a distant-object block.
 pub(crate) struct PreparedObjectSegment {
     /// Cell whose loaded statics replace this segment, or `None` for an
     /// unsegmented mesh.
     pub(crate) cell: Option<(i32, i32)>,
+
+    /// Index into the block's prepared materials.
+    pub(crate) material: usize,
 
     /// Bevy mesh for this segment's triangles.
     pub(crate) mesh: Mesh,
@@ -105,20 +117,17 @@ pub(crate) struct PreparedObjectBlock {
     /// Stable block identity.
     pub(crate) key: ObjectBlockKey,
 
-    /// Prepared geometry segments.
+    /// Prepared geometry segments in drawable shape order.
     pub(crate) segments: Vec<PreparedObjectSegment>,
 
-    /// Shared material for every segment of the block.
-    pub(crate) material: Option<WorldMaterial>,
-
-    /// Shared building-atlas texture for the block.
-    pub(crate) image: Option<Image>,
+    /// Prepared materials indexed by [`PreparedObjectSegment::material`].
+    pub(crate) materials: Vec<PreparedObjectMaterial>,
 }
 
 impl PreparedObjectBlock {
     /// Returns whether the block produced no drawable geometry.
     pub(crate) fn is_empty(&self) -> bool {
-        self.segments.is_empty()
+        self.segments.is_empty() || self.materials.is_empty()
     }
 }
 
@@ -155,12 +164,11 @@ fn empty_object_block(key: ObjectBlockKey) -> PreparedObjectBlock {
     PreparedObjectBlock {
         key,
         segments: Vec::new(),
-        material: None,
-        image: None,
+        materials: Vec::new(),
     }
 }
 
-/// Loads one distant-object block NIF and splits it into cell segments.
+/// Loads one distant-object block NIF and prepares every drawable shape.
 fn load_object_block(
     assets: &AssetSource,
     key: ObjectBlockKey,
@@ -169,29 +177,39 @@ fn load_object_block(
     let Some((_nif, scene)) = load_lod_scene(assets, model_path, "object") else {
         return empty_object_block(key);
     };
-    let mesh = scene
-        .meshes
-        .iter()
-        .find(|mesh| !mesh.geometry.indices.is_empty());
+    let mut segments = Vec::new();
+    let mut materials = Vec::new();
 
-    let Some(mesh) = mesh else {
+    for mesh in &scene.meshes {
+        if mesh.geometry.indices.is_empty() {
+            continue;
+        }
+
+        let material = materials.len();
+        let shape_segments = object_segments(mesh, key, material);
+
+        if shape_segments.is_empty() {
+            continue;
+        }
+
+        let (surface, image) = object_material(assets, mesh, model_path);
+        segments.extend(shape_segments);
+        materials.push(PreparedObjectMaterial {
+            material: surface,
+            image,
+        });
+    }
+
+    if segments.is_empty() {
         tracing::warn!(model = model_path, "object lod nif has no geometry");
 
         return empty_object_block(key);
-    };
-    let segments = object_segments(mesh, key);
-
-    if segments.is_empty() {
-        return empty_object_block(key);
     }
-
-    let (material, image) = object_material(assets, mesh, model_path);
 
     PreparedObjectBlock {
         key,
         segments,
-        material: Some(material),
-        image,
+        materials,
     }
 }
 
@@ -199,6 +217,7 @@ fn load_object_block(
 fn object_segments(
     mesh: &openfnv_formats_nif::Mesh,
     key: ObjectBlockKey,
+    material: usize,
 ) -> Vec<PreparedObjectSegment> {
     let vertices = Vertex::from_mesh(mesh);
 
@@ -207,13 +226,15 @@ fn object_segments(
     }
 
     if mesh.segments.is_empty() {
-        return prepare_segment(&vertices, &mesh.geometry.indices, None)
+        return prepare_segment(&vertices, &mesh.geometry.indices, None, material)
             .into_iter()
             .collect();
     }
 
     let mut segments = Vec::new();
 
+    // Retail block NIFs store zero flags on every segment and rebuild the
+    // runtime enable state from loaded cells, so file flags do not gate draws.
     for (index, source) in mesh.segments.iter().enumerate() {
         let Some(start) = (source.first_triangle as usize).checked_mul(3) else {
             continue;
@@ -229,7 +250,7 @@ fn object_segments(
         };
         let cell = Some(segment_cell(key.node, index));
 
-        if let Some(segment) = prepare_segment(&vertices, indices, cell) {
+        if let Some(segment) = prepare_segment(&vertices, indices, cell, material) {
             segments.push(segment);
         }
     }
@@ -289,6 +310,7 @@ fn prepare_segment(
     vertices: &[Vertex],
     indices: &[u32],
     cell: Option<(i32, i32)>,
+    material: usize,
 ) -> Option<PreparedObjectSegment> {
     if indices.is_empty() {
         return None;
@@ -315,7 +337,11 @@ fn prepare_segment(
 
     let mesh = mesh_from_vertices(&used, &local_indices, |color| color)?;
 
-    Some(PreparedObjectSegment { cell, mesh })
+    Some(PreparedObjectSegment {
+        cell,
+        material,
+        mesh,
+    })
 }
 
 /// Reads one building-atlas texture through the archives.
@@ -344,4 +370,85 @@ fn load_object_texture(assets: &AssetSource, path: &str, model_path: &str) -> Op
     };
 
     image_from_dds(&dds)
+}
+
+#[cfg(test)]
+mod tests {
+    use openfnv_core::{Position, TransformMatrix};
+    use openfnv_formats_nif::{Material, Mesh, Segment};
+
+    use super::*;
+
+    /// Builds one synthetic object mesh with the supplied segment table.
+    fn test_mesh(segments: Vec<Segment>) -> Mesh {
+        let mut geometry = crate::tests::geometry();
+        geometry.positions = vec![
+            Position::new(0.0, 0.0, 0.0),
+            Position::new(1.0, 0.0, 0.0),
+            Position::new(0.0, 1.0, 0.0),
+            Position::new(1.0, 1.0, 0.0),
+        ];
+        geometry.indices = vec![0, 1, 2, 1, 3, 2];
+        geometry.bound_radius = 1.0;
+
+        Mesh {
+            name: None,
+            world: TransformMatrix::IDENTITY,
+            geometry,
+            material: Material::default(),
+            segments,
+        }
+    }
+
+    #[test]
+    fn segments_keep_material_and_cell_mapping_even_with_zero_flags() {
+        let key = ObjectBlockKey {
+            worldspace: FormId::from_raw(0x800),
+            node: LodNodeKey {
+                level: 4,
+                x: -16,
+                y: 0,
+            },
+            high: false,
+        };
+        let segments = object_segments(
+            &test_mesh(vec![
+                Segment {
+                    flags: 0,
+                    first_triangle: 0,
+                    triangles: 1,
+                },
+                Segment {
+                    flags: 0,
+                    first_triangle: 1,
+                    triangles: 1,
+                },
+            ]),
+            key,
+            3,
+        );
+
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments[0].cell, Some((-16, 0)));
+        assert_eq!(segments[1].cell, Some((-16, 1)));
+        assert!(segments.iter().all(|segment| segment.material == 3));
+    }
+
+    #[test]
+    fn unsegmented_shapes_use_the_shape_material_and_no_cell() {
+        let key = ObjectBlockKey {
+            worldspace: FormId::from_raw(0x800),
+            node: LodNodeKey {
+                level: 4,
+                x: 0,
+                y: 0,
+            },
+            high: false,
+        };
+        let segments = object_segments(&test_mesh(Vec::new()), key, 2);
+
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0].cell, None);
+        assert_eq!(segments[0].material, 2);
+    }
 }
