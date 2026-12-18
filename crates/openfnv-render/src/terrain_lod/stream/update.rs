@@ -214,7 +214,7 @@ pub(crate) fn poll_terrain_lod(
     }
 }
 
-/// Mesh, material and image assets touched while streaming terrain LOD.
+/// Mesh, material, image and live settings touched while streaming terrain LOD.
 #[derive(SystemParam)]
 pub(crate) struct TerrainLodAssets<'w> {
     /// Terrain meshes.
@@ -225,6 +225,9 @@ pub(crate) struct TerrainLodAssets<'w> {
 
     /// Terrain LOD textures.
     pub(crate) images: ResMut<'w, Assets<Image>>,
+
+    /// Live renderer settings supplying terrain LOD toggles and tuning.
+    pub(crate) settings: Option<Res<'w, RenderSettings>>,
 }
 
 /// Spawns, morphs, fades and retires terrain LOD chunks each frame.
@@ -234,13 +237,13 @@ pub(crate) fn stream_terrain_lod(
     sky_frame: Res<SkyLookFrame>,
     view: Res<TerrainLodViewState>,
     noise: Res<TerrainLodNoise>,
-    settings: Option<Res<RenderSettings>>,
     mut stream: ResMut<TerrainLodStream>,
     mut assets: TerrainLodAssets,
 ) {
     let now = time.elapsed_secs();
     let noise_handle = noise.handle.clone();
-    let lod = settings
+    let lod = assets
+        .settings
         .as_deref()
         .map(RenderSettings::lod)
         .copied()
