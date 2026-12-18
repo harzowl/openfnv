@@ -1,17 +1,6 @@
 //! Retail distant-land material and shader specialization.
 
-use core::marker::PhantomData;
-
-use bevy::asset::{load_internal_asset, uuid::Uuid};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
-use bevy::prelude::*;
-use bevy::render::mesh::{MeshVertexAttribute, MeshVertexBufferLayoutRef, VertexFormat};
-use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
-};
-use bevy::shader::{Shader, ShaderRef};
-
-use crate::sky::material::sky_material_impl;
+use crate::sky::material::*;
 
 /// The compiled distant-land vertex and fragment shader.
 const TERRAIN_LOD_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
@@ -133,22 +122,6 @@ impl TerrainLodMaterial {
     }
 }
 
-/// Specializes the distant-land vertex layout and pipeline state.
-fn terrain_lod_specialize(
-    _pipeline: &MaterialPipeline,
-    descriptor: &mut RenderPipelineDescriptor,
-    layout: &MeshVertexBufferLayoutRef,
-    _key: MaterialPipelineKey<TerrainLodMaterial>,
-) -> Result<(), SpecializedMeshPipelineError> {
-    descriptor.vertex.buffers = vec![layout.0.get_layout(&[
-        Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
-        Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
-        ATTRIBUTE_MORPH_HEIGHT.at_shader_location(3),
-    ])?];
-
-    Ok(())
-}
-
 /// Selects opaque terrain drawing.
 fn terrain_lod_alpha(_material: &TerrainLodMaterial) -> AlphaMode {
     AlphaMode::Opaque
@@ -159,13 +132,17 @@ fn terrain_lod_bias(_material: &TerrainLodMaterial) -> f32 {
     0.0
 }
 
-sky_material_impl!(
+sky_material_layout_impl!(
     TerrainLodMaterial,
     TERRAIN_LOD_SHADER_HANDLE.into(),
     TERRAIN_LOD_SHADER_HANDLE,
     terrain_lod_alpha,
     terrain_lod_bias,
-    terrain_lod_specialize
+    [
+        Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+        Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
+        ATTRIBUTE_MORPH_HEIGHT.at_shader_location(3),
+    ]
 );
 
 /// Registers the distant-land material and its shader.
@@ -173,13 +150,12 @@ pub(crate) struct TerrainLodMaterialPlugin;
 
 impl Plugin for TerrainLodMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
+        register_material_plugin!(
             app,
+            TerrainLodMaterial,
             TERRAIN_LOD_SHADER_HANDLE,
-            "land.wesl",
-            Shader::from_wesl
+            "land.wesl"
         );
-        app.add_plugins(MaterialPlugin::<TerrainLodMaterial>::default());
     }
 }
 
