@@ -257,6 +257,12 @@ impl DeferredCells {
     }
 
     /// Collects the unloaded cells needed by one window around `center`.
+    ///
+    /// Exterior windows also include the west, south and south-west neighbour
+    /// cells of every window cell so terrain layer blending can read boundary
+    /// owners before a cell chunk is built. Without those neighbours, crossing
+    /// into new cells would change an already-visible cell's boundary digest
+    /// and rebuild nearby chunks.
     pub(super) fn wanted_cells(
         &self,
         world: &World,
@@ -266,12 +272,34 @@ impl DeferredCells {
         let mut wanted = HashSet::new();
 
         for handle in world.cells_around(center, radius) {
-            if let Some(id) = world
-                .cell(handle)
-                .and_then(|cell| world.form_data(cell.form()))
-                .map(openfnv_world::Form::id)
-            {
-                wanted.insert(id);
+            let Some(cell) = world.cell(handle) else {
+                continue;
+            };
+            let Some(id) = world.form_data(cell.form()).map(openfnv_world::Form::id) else {
+                continue;
+            };
+
+            wanted.insert(id);
+
+            let (Some(worldspace), Some(grid)) = (cell.worldspace(), cell.grid()) else {
+                continue;
+            };
+
+            for (offset_x, offset_y) in [(-1, 0), (0, -1), (-1, -1)] {
+                let Some(neighbor) =
+                    world.cell_in_grid(worldspace, grid.x + offset_x, grid.y + offset_y)
+                else {
+                    continue;
+                };
+                let Some(neighbor_id) = world
+                    .cell(neighbor)
+                    .and_then(|cell| world.form_data(cell.form()))
+                    .map(openfnv_world::Form::id)
+                else {
+                    continue;
+                };
+
+                wanted.insert(neighbor_id);
             }
         }
 
