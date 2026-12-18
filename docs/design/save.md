@@ -1,6 +1,6 @@
 # Save
 
-`openfnv-save` owns OpenFNV's own versioned save format and its file and directory helpers. It is exposed as `openfnv::save`. The host pause menu and developer console write `.ofsave` files under `<data-dir>/saves` and load them back through the session. OpenFNV does not read or write retail Fallout: New Vegas `.fos` saves.
+`openfnv-save` owns OpenFNV's own versioned save format and its file and directory helpers. It is exposed as `openfnv::save`. The host pause menu and developer console write `.ofsave` files under `<data-dir>/saves` and load them back through the session. The debug F5/F9 keys write and load `<data-dir>/saves/quicksave.ofsave` with the same format and queue save/load toasts. OpenFNV does not read or write retail Fallout: New Vegas `.fos` saves.
 
 ## Format
 
