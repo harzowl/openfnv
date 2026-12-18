@@ -418,6 +418,77 @@ Parent-radius end distance for terrain LOD geomorphing.
 Geomorphing remains at one closer than the parent's radius times this
 value. The retail engine defaults `fMorphEndDistanceMult` to 0.65.
 
+### `lod.display_lod_land`
+
+- Legacy field: `bDisplayLODLand`
+- TOML: `lod.display_lod_land`
+- Override: `--set lod.display_lod_land=<VALUE>`
+- Default: true
+
+Whether distant terrain LOD geometry is displayed.
+
+`bDisplayLODLand` is 1 in Fallout_default.ini. Turning it off retires
+terrain LOD chunks while leaving distant object blocks under their own
+controls.
+
+### `lod.display_lod_buildings`
+
+- Legacy field: `bDisplayLODBuildings`
+- TOML: `lod.display_lod_buildings`
+- Override: `--set lod.display_lod_buildings=<VALUE>`
+- Default: true
+
+Whether distant object block geometry is displayed.
+
+`bDisplayLODBuildings` is 1 in the effective Fallout_default.ini
+`[LOD]` section and disables distant object blocks when cleared.
+
+### `lod.use_distant_object_blocks`
+
+- Legacy field: `bUseDistantObjectBlocks`
+- TOML: `lod.use_distant_object_blocks`
+- Override: `--set lod.use_distant_object_blocks=<VALUE>`
+- Default: true
+
+Whether distant object blocks are loaded instead of ordinary object LOD.
+
+`bUseDistantObjectBlocks` is 1 in Fallout_default.ini `[TerrainManager]`
+and gates the merged level-4 distant-object block stream.
+
+### `lod.land_drop_amount`
+
+- Legacy field: `fLODLandDropAmount`
+- TOML: `lod.land_drop_amount`
+- Override: `--set lod.land_drop_amount=<VALUE>`
+- Default: 230
+
+Vertical drop in world units applied to terrain LOD inside the detail range.
+
+`fLODLandDropAmount` is 230 in Fallout_default.ini and arrives in the
+distant-land shader as `GeomorphParams.y`.
+
+### `lod.terrain_texture_fade_millis`
+
+- Legacy field: `uTerrainTextureFadeTime`
+- TOML: `lod.terrain_texture_fade_millis`
+- Override: `--set lod.terrain_texture_fade_millis=<VALUE>`
+- Default: 1000
+
+Milliseconds a terrain LOD quarter takes to fade from its parent's maps.
+
+The retail engine default for `uTerrainTextureFadeTime` is 1000 ms.
+
+### `lod.keep_low_detail_terrain`
+
+- Legacy field: `bKeepLowDetailTerrain`
+- TOML: `lod.keep_low_detail_terrain`
+- Override: `--set lod.keep_low_detail_terrain=<VALUE>`
+- Default: true
+
+Whether low-detail terrain nodes retained outside the active window stay resident.
+
+The retail engine default for `bKeepLowDetailTerrain` is enabled.
+
 ### `lod.object_fade_multiplier`
 
 - Legacy field: `fLODFadeOutMultObjects`
