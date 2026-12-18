@@ -9,6 +9,9 @@ use crate::world::World;
 pub enum GameSettingChange {
     /// The setting existed and was updated with this typed value.
     Updated {
+        /// Canonical editor ID stored on the matched setting.
+        editor_id: String,
+
         /// Typed replacement written into the record.
         value: GameSettingValue,
     },
@@ -55,8 +58,12 @@ impl World {
             return GameSettingChange::NotFound;
         };
 
+        let Some(editor_id) = setting.editor_id.clone() else {
+            return GameSettingChange::Unsupported;
+        };
+
         match setting.assign_text(text) {
-            Some(value) => GameSettingChange::Updated { value },
+            Some(value) => GameSettingChange::Updated { editor_id, value },
             None => GameSettingChange::Unsupported,
         }
     }
