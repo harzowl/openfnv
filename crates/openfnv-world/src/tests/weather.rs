@@ -37,7 +37,7 @@ fn selects_the_first_weather_with_positive_weight() {
             zero,
             Global {
                 editor_id: Some("VNight".to_string()),
-                value: 0.0,
+                ..Global::default()
             },
         )
         .expect("global");
@@ -259,6 +259,7 @@ fn weighted_selection_follows_chance_and_global_weights() {
             Global {
                 editor_id: Some("Chance".to_string()),
                 value: 300.0,
+                ..Global::default()
             },
         )
         .expect("global");

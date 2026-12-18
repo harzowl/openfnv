@@ -36,6 +36,7 @@ pub(crate) fn flat_cell() -> (World, FormId) {
                 Global {
                     editor_id: Some(name.to_string()),
                     value,
+                    ..Global::default()
                 },
             )
             .expect("global data");

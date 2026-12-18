@@ -87,6 +87,7 @@ fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
             openfnv_data::Global {
                 editor_id: Some("GameHour".to_string()),
                 value: 10.0,
+                ..openfnv_data::Global::default()
             },
         )
         .expect("global");
@@ -103,6 +104,7 @@ fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
             openfnv_data::Global {
                 editor_id: Some("Renamed".to_string()),
                 value: 12.0,
+                ..openfnv_data::Global::default()
             },
         )
         .expect("rename");
@@ -126,6 +128,43 @@ fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
         .expect("weather");
     assert_eq!(world.weather_by_editor_id("clear"), Some(id(0x820)));
     assert_eq!(world.weather_by_editor_id("missing"), None);
+}
+
+#[test]
+fn global_records_keep_first_insertion_order_across_updates() {
+    let mut world = World::new();
+    let first = add(&mut world, 0x810, RecordKind::Global);
+    let second = add(&mut world, 0x811, RecordKind::Global);
+
+    for (form, name, value) in [(second, "Second", 2.0), (first, "First", 1.0)] {
+        world
+            .set_global(
+                form,
+                openfnv_data::Global {
+                    editor_id: Some(name.to_string()),
+                    value,
+                    ..openfnv_data::Global::default()
+                },
+            )
+            .expect("global");
+    }
+
+    world
+        .set_global(
+            first,
+            openfnv_data::Global {
+                editor_id: Some("FirstRenamed".to_string()),
+                value: 3.0,
+                ..openfnv_data::Global::default()
+            },
+        )
+        .expect("update");
+
+    let names: Vec<&str> = world
+        .global_records()
+        .filter_map(|(_, global)| global.editor_id.as_deref())
+        .collect();
+    assert_eq!(names, ["Second", "FirstRenamed"]);
 }
 
 #[test]

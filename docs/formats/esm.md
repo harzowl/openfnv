@@ -137,7 +137,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `WRLD` | `EDID`, `FULL`, `DATA` flags, `CNAM` climate, `INAM` image space, `WNAM` parent, `PNAM` parent flags, `NAMD` default land and water heights               |
 | `WTHR` | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM`          |
 | `CLMT` | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                                |
-| `GLOB` | `EDID`, `FLTV` value                                                                                                                                      |
+| `GLOB` | `EDID`, `FNAM` type marker, `FLTV` value                                                                                                                  |
 | `CELL` | `EDID`, `FULL`, `DATA` flags, `XCLC` grid, `XCLL` interior lighting, `XCLR` region list, `XCCM` interior climate, `XCIM` image space, `XCLW` water height |
 | `IMGS` | `EDID`, `DNAM` base image-space parameters                                                                                                                |
 | `IMAD` | `EDID`, `DNAM` header, `IAD` parameter rows, `TNAM` tint keys, `NAM3` fade keys                                                                           |
@@ -180,7 +180,7 @@ A `QUST` record carries `EDID`, `FULL`, an `SCRI` script form and a `DATA` block
 
 A worldspace's `CNAM` names its climate. `FalloutNV.esm` gives `WastelandNV` the `NVDefaultClimate` climate, whose first entry is `NVWastelandClearNight` gated by the zero-valued `VNig` global, so the first eligible weather is `NVWastelandClear`.
 
-`GLOB` records store their value in `FLTV`. The climate picker reads that value as the entry weight, and the session reads `TimeScale` from the same table (30 game minutes per real minute in retail).
+`GLOB` records store a one-byte `FNAM` type marker (`s` short, `l` long, `f` float) and their value in `FLTV`. The climate picker reads that value as the entry weight, the session reads `TimeScale` from the same table (30 game minutes per real minute in retail), and `ShowVars` uses the type marker to format global listings.
 
 `HeightGrid::sample` interpolates bilinearly inside the cell, clamping at the outer samples and rejecting points outside `0..4096`. This is the height used by spawn fallbacks and terrain physics.
 

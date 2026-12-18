@@ -7,7 +7,9 @@ use openfnv_core::Seconds;
 
 use super::fields;
 use super::list::weather_list;
-use crate::{Cell, Climate, ClimateWeather, CloudLayerSpeeds, GameSetting, Global, Weather};
+use crate::{
+    Cell, Climate, ClimateWeather, CloudLayerSpeeds, GameSetting, Global, GlobalKind, Weather,
+};
 
 fn channels(color: ByteRgba) -> [u8; 4] {
     [color.red, color.green, color.blue, color.alpha]
@@ -181,12 +183,32 @@ fn decodes_climate_weathers_timing_and_textures() {
 fn decodes_a_game_global() {
     let global = Global::decode(fields([
         (b"EDID", b"VNig\0"),
+        (b"FNAM", b"f"),
         (b"FLTV", &0.0f32.to_le_bytes()),
     ]))
     .expect("global");
 
     assert_eq!(global.editor_id.as_deref(), Some("VNig"));
+    assert_eq!(global.kind, GlobalKind::Float);
     assert_eq!(global.value, 0.0);
+}
+
+#[test]
+fn decodes_global_kinds_and_formats_listing_text() {
+    for (marker, kind) in [(b's', GlobalKind::Short), (b'l', GlobalKind::Long)] {
+        let global = Global::decode(fields([(b"FNAM", &[marker])])).expect("global");
+        assert_eq!(global.kind, kind);
+    }
+
+    let short = GlobalKind::from_marker(b's');
+    let long = GlobalKind::from_marker(b'l');
+    let float = GlobalKind::from_marker(b'f');
+
+    assert_eq!(short.display_text(-12.9).as_deref(), Some("-12"));
+    assert_eq!(long.display_text(1234.7).as_deref(), Some("1234"));
+    assert_eq!(float.display_text(2.5).as_deref(), Some("2.5000"));
+    assert_eq!(GlobalKind::from_marker(b'?'), GlobalKind::Other);
+    assert_eq!(GlobalKind::Other.display_text(1.0), None);
 }
 
 #[test]

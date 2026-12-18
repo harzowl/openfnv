@@ -116,6 +116,10 @@ impl World {
         let key = value.editor_id.clone();
         let previous = self.globals.insert(form, value);
 
+        if previous.is_none() {
+            self.global_order.push(form);
+        }
+
         if let Some(old_key) = previous.and_then(|global| global.editor_id)
             && key.as_deref() != Some(old_key.as_str())
             && self.globals_by_editor_id.get(&old_key) == Some(&form)
@@ -134,6 +138,13 @@ impl World {
     #[must_use]
     pub fn global_data(&self, form: FormHandle) -> Option<&Global> {
         self.globals.get(&form)
+    }
+
+    /// Iterates global forms in first-component insertion order.
+    pub fn global_records(&self) -> impl Iterator<Item = (FormHandle, &Global)> {
+        self.global_order
+            .iter()
+            .filter_map(|handle| self.global_data(*handle).map(|global| (*handle, global)))
     }
 
     /// Returns a global by its editor ID using the editor-ID index.

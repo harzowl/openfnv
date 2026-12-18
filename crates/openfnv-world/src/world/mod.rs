@@ -45,6 +45,9 @@ pub struct World {
     /// Global forms indexed by their case-sensitive editor ID.
     globals_by_editor_id: HashMap<String, FormHandle>,
 
+    /// Global forms in first-component insertion order.
+    global_order: Vec<FormHandle>,
+
     /// Weather forms indexed by their case-insensitive editor ID.
     weathers_by_editor_id: HashMap<String, FormHandle>,
 
@@ -131,23 +134,6 @@ impl World {
         self.by_form_id.insert(id, handle);
 
         Ok(handle)
-    }
-
-    /// `None` when no form uses the ID.
-    #[must_use]
-    pub fn form(&self, id: FormId) -> Option<FormHandle> {
-        self.by_form_id.get(&id).copied()
-    }
-
-    /// `None` for a stale handle.
-    #[must_use]
-    pub fn form_data(&self, form: FormHandle) -> Option<&Form> {
-        self.forms.get(form)
-    }
-
-    /// Iterates form headers in insertion order.
-    pub fn forms(&self) -> impl Iterator<Item = (FormHandle, &Form)> {
-        self.forms.iter()
     }
 
     /// Accepts `STAT`, `MSTT`, `DOOR` and `ACTI` forms; rejects every other kind.
