@@ -41,16 +41,25 @@ Terrain quadrants spawn `TerrainMaterial` entities with their layer textures;
 static meshes keep `WorldMaterial`. Unchanged chunks keep their existing
 entities and assets, so moving a cell or changing the exterior radius does not
 rebuild or duplicate the rest of the window. Entering chunks become visible as
-they finish in center-out order, so the cell under the player appears without
-waiting for the rest of the window. Leaving chunks stay on screen until every
-entering chunk has spawned; then they are hidden and released under the retire
-budget. Retire queues are bounded; excess hidden chunks are released immediately
-rather than growing without bound.
+they finish in center-out order and fade their building/object materials in over
+0.35 seconds while the object LOD underlay stays visible; the cell is only
+treated as full-detail once its chunk fade reaches full alpha, so the LOD
+segment hides on the same frame. Leaving chunks stay on screen until every
+entering chunk has spawned, then fade out over 0.5 seconds over the object LOD
+underlay before they are hidden and released under the retire budget. Terrain
+meshes keep their existing immediate visibility; the handover fade applies to
+building and object materials. Retire queues are bounded; excess hidden chunks
+are released immediately rather than growing without bound.
 
 Each placed model mesh carries its model-local bound radius and placement origin.
-The per-frame fade system applies the `BSFadeNode` distances from `lod`: small
-bounds snap with hysteresis and larger bounds fade material alpha over the
-configured fade times, toggling entity visibility at zero alpha. Terrain meshes
+The per-frame fade system applies the `BSFadeNode` distances from `lod`: a newly
+spawned node snaps directly to visible or hidden on its first update, matching
+the retail fade-node snap, while later distance changes fade small bounds with
+hysteresis or larger bounds over the configured fade times, toggling entity
+visibility at zero alpha. Visible faded children stay `Visibility::Inherited`
+rather than `Visibility::Visible`, so hiding or retiring their chunk root hides
+every static in the chunk instead of leaving old geometry drawn over its
+replacement. Terrain meshes
 do not carry a model fade; they follow the loaded cell window and terrain LOD
 stream.
 
@@ -64,7 +73,7 @@ The main thread keeps the current LOD window visible until every entering node o
 
 ## Distant object block stream
 
-The same terrain LOD worker selects the distant-object blocks around the player: every level-4 node of the worldspace quadtree within `lod.block_load_distance`, using its ordinary model inside `lod.block_load_distance_low` and its `.high` model beyond it. Prepared blocks are cached by worldspace, node and model level in a bounded cache and streamed independently of terrain leaves. Each `BSSegmentedTriShape` segment becomes its own mesh entity; the main thread updates their visibility as the player's loaded cell square moves, hiding segments over loaded full-detail cells, and retires leaving blocks and their assets under a small frame budget. Missing blocks and blocks without a high model are cached as empty and skipped.
+The same terrain LOD worker selects the distant-object blocks around the player: every level-4 node of the worldspace quadtree within `lod.block_load_distance`, using its ordinary model inside `lod.block_load_distance_low` and its `.high` model beyond it to match retail visibility and cost. Selection is nearest-first so nearby surroundings prepare and spawn before horizon blocks. Prepared blocks are cached by worldspace, node and model level in a bounded cache and streamed independently of terrain leaves. Each `BSSegmentedTriShape` segment becomes its own mesh entity; the main thread hides segments only for cells whose full-detail scene chunk is fully opaque, rather than as soon as the cell enters the loaded window or starts fading in, and updates that visibility after the scene stream applies its chunks so LOD stays beneath full detail without holes or overlap. Block materials fade in over 0.35 seconds when a block appears and fade out over 0.5 seconds before its assets are released, including ordinary/`.high` swaps and range exits; the visible set still swaps only after the new target finishes spawning. Missing blocks and blocks without a high model are cached as empty and skipped.
 
 ## Scene budgets
 
