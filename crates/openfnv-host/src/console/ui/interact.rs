@@ -116,4 +116,8 @@ fn submit(
     }
 
     console.scroll_output_to_bottom();
+
+    if output.close_console {
+        console.close();
+    }
 }

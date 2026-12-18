@@ -4,11 +4,14 @@ mod action;
 mod query;
 mod script;
 mod settings;
+mod world;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use openfnv_core::FormId;
 use openfnv_render::RenderSettings;
+use openfnv_world::World;
 
 use super::CommandResult;
 use super::parser::Invocation;
@@ -109,6 +112,36 @@ pub(super) fn execute(
         // TODO(#405): add handlers for the remaining retail command table entries.
         None => CommandResult::error(format!("Command \"{name}\" is not implemented.")),
     }
+}
+
+/// Builds the standard usage failure for one parsed invocation.
+pub(super) fn usage_error(invocation: &super::parser::Invocation) -> CommandResult {
+    CommandResult::failed(invocation.usage())
+}
+
+/// Resolves a console form query by hexadecimal FormID or editor-ID lookup.
+pub(super) fn resolve_form_query(
+    session: &openfnv_game::Session,
+    query: &str,
+    known: impl Fn(&World, FormId) -> bool,
+    by_name: impl Fn(&World, &str) -> Option<FormId>,
+) -> Option<FormId> {
+    let hex = query
+        .strip_prefix("0x")
+        .or_else(|| query.strip_prefix("0X"))
+        .unwrap_or(query);
+
+    session.with_world(|world| {
+        if let Ok(raw) = u32::from_str_radix(hex, 16) {
+            let id = FormId::from_raw(raw);
+
+            if known(world, id) {
+                return Some(id);
+            }
+        }
+
+        by_name(world, query)
+    })
 }
 
 /// Returns every registered handler name for registry tests.

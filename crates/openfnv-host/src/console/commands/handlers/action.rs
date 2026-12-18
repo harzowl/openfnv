@@ -7,6 +7,7 @@ use super::super::parser::{Invocation, PLAYER_REFERENCE};
 use super::super::save;
 use super::super::types::{ActorValueName, GlobalName};
 use super::ConsoleContext;
+use super::resolve_form_query;
 use crate::SessionHost;
 
 /// Sets the session clock from a `set gamehour to <value>` statement.
@@ -200,24 +201,15 @@ fn weather_target(invocation: &Invocation, host: &SessionHost) -> Result<FormId,
 
 /// Resolves a weather form by hexadecimal FormID or editor ID.
 fn resolve_weather(session: &openfnv_game::Session, query: &str) -> Option<FormId> {
-    let hex = query
-        .strip_prefix("0x")
-        .or_else(|| query.strip_prefix("0X"))
-        .unwrap_or(query);
-
-    session.with_world(|world| {
-        if let Ok(raw) = u32::from_str_radix(hex, 16) {
-            let id = FormId::from_raw(raw);
-            let known = world
+    resolve_form_query(
+        session,
+        query,
+        |world, id| {
+            world
                 .form(id)
                 .and_then(|form| world.weather_data(form))
-                .is_some();
-
-            if known {
-                return Some(id);
-            }
-        }
-
-        world.weather_by_editor_id(query)
-    })
+                .is_some()
+        },
+        |world, name| world.weather_by_editor_id(name),
+    )
 }

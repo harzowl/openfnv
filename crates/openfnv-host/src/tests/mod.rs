@@ -64,14 +64,17 @@ pub(crate) fn flat_cell() -> (World, FormId) {
 
     let cell = world.cell_by_id(id).expect("cell");
 
-    let payload = vec![0u8; 1096];
-
-    let landscape =
-        Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape");
-
+    let landscape = flat_landscape();
     world.set_landscape(cell, landscape).expect("landscape");
 
     (world, id)
+}
+
+/// Decodes a flat synthetic landscape height grid.
+pub(crate) fn flat_landscape() -> Landscape {
+    let payload = vec![0u8; 1096];
+
+    Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape")
 }
 
 pub(crate) fn test_session() -> Session {
@@ -454,6 +457,7 @@ mod console_primitives;
 mod console_repeat;
 mod console_settings;
 mod console_show_vars;
+mod console_world;
 mod debug;
 mod debug_panel;
 mod menu;

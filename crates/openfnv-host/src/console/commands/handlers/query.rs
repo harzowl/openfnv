@@ -1,7 +1,7 @@
 //! Read-only console handlers backed by the player pose.
 
-use openfnv_core::Radians;
-use openfnv_data::Rotation;
+use openfnv_core::{FormId, Radians};
+use openfnv_data::{Rotation, Transform};
 
 use super::super::CommandResult;
 use super::super::parser::{Invocation, PLAYER_REFERENCE};
@@ -42,14 +42,13 @@ fn query_axis(
     host: &SessionHost,
     component: PoseComponent,
 ) -> CommandResult {
-    if invocation.owner != Some(PLAYER_REFERENCE) {
-        return CommandResult::error("Unsupported reference.");
-    }
-
     let Some(axis) = invocation.axis(0) else {
         return CommandResult::failed(invocation.usage());
     };
-    let Some((position, angles)) = pose_axes(host) else {
+    let Some(owner) = invocation.owner else {
+        return CommandResult::error("Unsupported reference.");
+    };
+    let Some((position, angles)) = owner_axes(host, owner) else {
         return CommandResult::done();
     };
     let values = match component {
@@ -62,6 +61,18 @@ fn query_axis(
         axis.label(),
         values[axis.index()]
     )])
+}
+
+/// Returns one reference's feet position and reference angle degrees.
+fn owner_axes(host: &SessionHost, owner: FormId) -> Option<([f32; 3], [f32; 3])> {
+    if owner == PLAYER_REFERENCE {
+        return pose_axes(host);
+    }
+
+    let session = host.session.as_ref()?;
+    let transform = session.with_world(|world| world.reference_transform(owner))?;
+
+    Some(transform_axes(transform))
 }
 
 /// Returns the player's reference feet position and reference angle degrees.
@@ -81,4 +92,19 @@ fn pose_axes(host: &SessionHost) -> Option<([f32; 3], [f32; 3])> {
     ];
 
     Some((feet, angles))
+}
+
+/// Converts one stored reference transform to console axes.
+fn transform_axes(transform: Transform) -> ([f32; 3], [f32; 3]) {
+    let position = transform.position;
+    let rotation = transform.rotation;
+
+    (
+        [position.x, position.y, position.z],
+        [
+            rotation.pitch.to_degrees(),
+            rotation.roll.to_degrees(),
+            rotation.yaw.to_degrees(),
+        ],
+    )
 }
