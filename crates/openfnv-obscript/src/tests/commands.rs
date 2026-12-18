@@ -56,6 +56,23 @@ fn command_table_audit_is_complete() {
 }
 
 #[test]
+fn console_and_implemented_commands_have_descriptions() {
+    use crate::{CommandScope, CommandStatus};
+
+    let table = crate::command_table();
+
+    for command in table.commands() {
+        if command.scope == CommandScope::Console || command.status == CommandStatus::Implemented {
+            assert!(
+                !command.description.trim().is_empty(),
+                "missing description for {}",
+                command.name
+            );
+        }
+    }
+}
+
+#[test]
 fn registered_script_commands_are_implemented_table_entries() {
     use crate::CommandStatus;
 
