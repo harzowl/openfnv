@@ -1,5 +1,8 @@
 //! The runtime world: form headers, components, cells and references.
 
+pub(crate) mod editing;
+pub(crate) mod editor_queries;
+pub(crate) mod form_type;
 pub(crate) mod image_space;
 pub(crate) mod index;
 pub(crate) mod items;
@@ -117,6 +120,12 @@ pub struct World {
 
     /// Reference arena; each cell keeps its own ordered subset.
     pub(crate) references: Arena<Reference>,
+
+    /// Next raw FormID allocated for runtime-spawned references.
+    runtime_form_cursor: u32,
+
+    /// Runtime water-type remaps keyed by the original water form.
+    water_remaps: HashMap<FormId, FormId>,
 }
 
 impl World {

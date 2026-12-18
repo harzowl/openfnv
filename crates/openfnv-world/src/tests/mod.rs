@@ -1,14 +1,14 @@
 use openfnv_core::{FormId, Radians};
 use openfnv_data::{
     Cell as CellData, CellGrid, LandTexture, Landscape, Named, Position, RecordKind,
-    Reference as ReferenceData, Rotation, Static, StaticCollection, TextureSet, Transform,
-    Worldspace,
+    Reference as ReferenceData, Rotation, Static, TextureSet, Transform, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 
 use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 
 mod cells;
+mod editing;
 mod image_space;
 mod index;
 mod items;
@@ -61,7 +61,7 @@ fn reference_value(base: FormId) -> ReferenceData {
         initially_disabled: false,
         enable_parent: None,
         teleport: None,
-        special_render_flags: 0,
+        ..Default::default()
     }
 }
 
@@ -451,19 +451,3 @@ fn stores_landscape_textures_and_texture_sets() {
 }
 
 mod spawn;
-
-#[test]
-fn stores_static_collections() {
-    let mut world = World::new();
-    let form = add(&mut world, 0xa40, RecordKind::StaticCollection);
-    let collection = StaticCollection {
-        editor_id: Some("Fence".to_string()),
-        parts: Vec::new(),
-    };
-
-    world
-        .set_static_collection(form, collection.clone())
-        .expect("collection");
-
-    assert_eq!(world.static_collection_data(form), Some(&collection));
-}
