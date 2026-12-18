@@ -20,4 +20,5 @@ pub use error::{Result, WorldError};
 pub use form::{Form, FormHandle};
 pub use reference::{Reference, ReferenceHandle};
 pub use world::World;
+pub use world::settings::GameSettingChange;
 pub use world::weather::state::{SkyMode, WeatherFrame, WeatherState};

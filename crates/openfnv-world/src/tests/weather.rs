@@ -169,6 +169,65 @@ fn finds_a_float_game_setting_by_editor_id() {
 }
 
 #[test]
+fn assigns_typed_game_setting_values_and_reports_missing_settings() {
+    use crate::GameSettingChange;
+    use openfnv_data::GameSettingValue;
+
+    let mut world = World::new();
+    let float = add(&mut world, 0x806, RecordKind::GameSetting);
+    world
+        .set_game_setting(
+            float,
+            GameSetting {
+                editor_id: Some("fTestSpeed".to_string()),
+                data: 1.0f32.to_le_bytes().to_vec(),
+            },
+        )
+        .expect("float");
+
+    let text = add(&mut world, 0x807, RecordKind::GameSetting);
+    world
+        .set_game_setting(
+            text,
+            GameSetting {
+                editor_id: Some("sTestText".to_string()),
+                data: b"before\0".to_vec(),
+            },
+        )
+        .expect("string");
+
+    assert_eq!(
+        world.assign_game_setting("ftestspeed", "2.5"),
+        GameSettingChange::Updated {
+            value: GameSettingValue::Float { value: 2.5 }
+        }
+    );
+    assert_eq!(world.game_setting_float("fTestSpeed"), Some(2.5));
+    assert_eq!(
+        world.game_setting_value("fTestSpeed"),
+        Some(GameSettingValue::Float { value: 2.5 })
+    );
+    assert_eq!(
+        world.assign_game_setting("sTestText", "after"),
+        GameSettingChange::Updated {
+            value: GameSettingValue::String {
+                value: "after".to_string()
+            }
+        }
+    );
+    assert_eq!(
+        world.game_setting_value("sTestText"),
+        Some(GameSettingValue::String {
+            value: "after".to_string()
+        })
+    );
+    assert_eq!(
+        world.assign_game_setting("fMissing", "1"),
+        GameSettingChange::NotFound
+    );
+}
+
+#[test]
 fn finds_an_integer_game_setting_by_editor_id() {
     let mut world = World::new();
     let setting = add(&mut world, 0x805, RecordKind::GameSetting);
