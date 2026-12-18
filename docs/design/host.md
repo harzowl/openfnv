@@ -7,20 +7,22 @@
 `OpenFnvSessionPlugin` initialises `SessionHost`, `StartMenu`, `ConsoleState`, keyboard and mouse input, mouse motion and scroll, then chains the update systems:
 
 1. `debug::toggle` handles the F3 diagnostic overlay and F4 debug panel toggles.
-2. `menu::interact::interact` handles Escape, menu navigation, clicks and the chosen action.
-3. `console::interact` handles the console toggle, editing keys, clipboard shortcuts, mouse selection, resizing and scrolling.
-4. `debug::panel::interact_tabs`, `debug::panel::scroll`, `menu::settings::interact` and `debug::panel::cycle::interact_weather_cycle` handle the F4 panel tabs, scrolling, weather cycle and the shared linked settings controls.
-5. `session_settings::apply` pushes changed schema-linked runtime settings into the session.
-6. `step_session` samples gameplay input and advances `Session::step`; while a menu or console is open it clears input and leaves the session paused, and while the F4 panel is open it disables mouse look.
-7. `session_settings::store_clock` writes the clock back into `debug.game_hour` without flagging a change.
-8. `refresh_collision` requests a static-world rebuild for the current cell and radius.
-9. `apply_collision` swaps in the prepared physics world when it matches the session cell.
+2. `screenshot_on_f12` saves an F12 screenshot to the data directory and queues its toast.
+3. `quick_save_on_f5_f9` saves the debug quicksave on F5 and loads it on F9, queueing a toast for each outcome.
+4. `menu::interact::interact` handles Escape, menu navigation, clicks and the chosen action.
+5. `console::interact` handles the console toggle, editing keys, clipboard shortcuts, mouse selection, resizing and scrolling.
+6. `debug::panel::interact_tabs`, `debug::panel::scroll`, `menu::settings::interact` and `debug::panel::cycle::interact_weather_cycle` handle the F4 panel tabs, scrolling, weather cycle and the shared linked settings controls.
+7. `session_settings::apply` pushes changed schema-linked runtime settings into the session.
+8. `step_session` samples gameplay input and advances `Session::step`; while a menu or console is open it clears input and leaves the session paused, and while the F4 panel is open it disables mouse look.
+9. `session_settings::store_clock` writes the clock back into `debug.game_hour` without flagging a change.
+10. `refresh_collision` requests a static-world rebuild for the current cell and radius.
+11. `apply_collision` swaps in the prepared physics world when it matches the session cell.
 
-The visual chain then updates the StartMenu, F4 panel visibility and tabs, generated settings controls and hover state, console overlay, F3 diagnostic readout and reticle before `update_cursor` releases or locks the pointer. Startup spawns the hidden menu, console, F3 readout and F4 debug panel, loads the retail reticle textures and starts the collision worker.
+The visual chain then updates the StartMenu, F4 panel visibility and tabs, generated settings controls and hover state, console overlay, F3 diagnostic readout, reticle and toast column before `update_cursor` releases or locks the pointer. Startup spawns the hidden menu, console, F3 readout, F4 debug panel and toast column, loads the retail reticle textures and starts the collision worker.
 
 ## Session host
 
-`SessionHost` holds the optional session and the current frame input. `SessionHost::new` wraps a loaded session; `pose` returns the current cell and pose for the camera. A host without a session is inert, which keeps menu and load screens out of the session code. `DataDirectory` holds the configured OpenFNV data directory; `saves_directory` returns its `saves` child for the save menu and console.
+`SessionHost` holds the optional session and the current frame input. `SessionHost::new` wraps a loaded session; `pose` returns the current cell and pose for the camera. A host without a session is inert, which keeps menu and load screens out of the session code. `DataDirectory` holds the configured OpenFNV data directory; `saves_directory` returns its `saves` child for the save menu, console and debug quicksave, and `screenshot_directory` returns its `screenshots` child for F12 captures.
 
 ## UI state and rendering
 
@@ -30,7 +32,7 @@ Data-driven UI state lives in `openfnv-ui`; the Bevy host only adapts input, lay
 
 ## Controls
 
-WASD moves, the mouse looks, Space jumps, E uses the reference under the reticle, and Shift is a temporary debug sprint that also boosts flight while flying. Escape opens or backs out of the pause menu, and `~` toggles the developer console. F3 toggles the top-left diagnostic readout of once-per-second FPS, place and weather labels, pose, clock, flight, move speed and sprint state without taking cursor or gameplay input.
+WASD moves, the mouse looks, Space jumps, E uses the reference under the reticle, and Shift is a temporary debug sprint that also boosts flight while flying. Escape opens or backs out of the pause menu, `~` toggles the developer console, F12 saves a screenshot with a top-right toast, and the debug F5/F9 keys save and load `<data-dir>/saves/quicksave.ofsave` with top-right toasts. F3 toggles the top-left diagnostic readout of once-per-second FPS, place and weather labels, pose, clock, flight, move speed and sprint state without taking cursor or gameplay input.
 
 F4 toggles a centred debug panel with Debug, Display and Graphics tabs. The Debug page exposes move speed, game hour, flight, the HDR override toggle and HDR sliders plus a Cycle Weather button; Display changes vsync live, and Graphics changes anti-aliasing live. Opening F4 releases the cursor and pauses mouse look while movement keys still map; closing it locks the cursor again. The console and pause menu own input while open: both clear gameplay input, pause the session and release the cursor with `CursorGrabMode::None`. Gameplay hides and locks the cursor again.
 
@@ -40,7 +42,7 @@ Linked controls store the schema section and field keys and read or write the lo
 
 The debug settings stay out of the pause menu. `session_settings::apply` pushes the move speed, game hour and flight fields into the session, and the renderer reads the HDR override fields for the image-space pass. See the generated [configuration reference](../configuration.md).
 
-The Save page writes an OpenFNV `.ofsave` save into the normal data-directory save folder with a scrubbed file name; an existing row overwrites its file. Load restores the saved place, feet pose, clock globals and play time and closes the menu. Failures stay on the menu status line and are logged without stopping execution. The same format and save directory back the console's `save` and `load` commands. OpenFNV does not read or write retail `.fos` saves.
+The Save page writes an OpenFNV `.ofsave` save into the normal data-directory save folder with a scrubbed file name; an existing row overwrites its file. Load restores the saved place, feet pose, clock globals and play time and closes the menu. Successful and failed saves and loads queue top-right toasts; failures also stay on the menu status line and are logged without stopping execution. The same format and save directory back the console's `save` and `load` commands and the F5/F9 debug quicksave pair. OpenFNV does not read or write retail `.fos` saves.
 
 ## Console
 
