@@ -200,7 +200,7 @@ pub(crate) fn poll_terrain_lod(
         let chunks = window.chunks.len();
         let blocks = window.blocks.len();
         let entering = stream.set_target(&mut commands, response.key.worldspace, window.chunks);
-        objects.set_target(response.key.worldspace, window.blocks);
+        objects.set_target(&mut commands, response.key.worldspace, window.blocks);
         tracing::debug!(
             worldspace = response.key.worldspace.map_or(0, FormId::raw),
             nodes = response.key.nodes,

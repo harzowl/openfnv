@@ -35,9 +35,18 @@ fn goodsprings_lod() -> Option<(
 
 /// Opens a headless terrain LOD app at the Goodsprings spawn pose.
 fn goodsprings_app() -> Option<(App, FormId)> {
+    goodsprings_app_with_scene(false)
+}
+
+/// Opens a headless terrain LOD app with or without an empty scene stream resource.
+pub(super) fn goodsprings_app_with_scene(init_scene: bool) -> Option<(App, FormId)> {
     let (world, assets, root_id, _name, _settings) = goodsprings_lod()?;
     let session = Session::new(world, FormId::from_raw(0x000d_aebb), 2).expect("session");
     let mut app = super::lod_plugin_app();
+
+    if init_scene {
+        app.init_resource::<crate::scene::stream::SceneStream>();
+    }
 
     app.insert_resource(SessionHost::new(session))
         .insert_resource(GameAssets::new(assets));
@@ -351,7 +360,7 @@ fn extracts_the_retail_goodsprings_water_tower_from_its_object_block() {
 }
 
 /// Returns the key of the level-4 block holding the Goodsprings water tower.
-fn tower_block_key(root_id: FormId) -> ObjectBlockKey {
+pub(super) fn tower_block_key(root_id: FormId) -> ObjectBlockKey {
     ObjectBlockKey {
         worldspace: root_id,
         node: LodNodeKey {
@@ -364,7 +373,7 @@ fn tower_block_key(root_id: FormId) -> ObjectBlockKey {
 }
 
 /// Waits until the tower block is spawned and its tower segment is visible.
-fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
+pub(super) fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
     wait_for_app(
         app,
         |app| {
@@ -378,13 +387,7 @@ fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
                     .find(|(cell, _)| *cell == Some((-16, 3)))
                     .copied()
                     .expect("tower segment");
-                let loaded = segments
-                    .iter()
-                    .find(|(cell, _)| *cell == Some((-16, 0)))
-                    .copied()
-                    .expect("loaded cell segment");
 
-                assert!(!loaded.1, "loaded cell segment should be hidden");
                 assert!(stream.spawned_blocks().contains(&key));
                 assert!(stream.block_material(key).is_some());
                 assert!(stream.segment_count() >= 16);

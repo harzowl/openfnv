@@ -65,3 +65,15 @@ pub(crate) fn retire_chunk_stream<R: ChunkStreamResource>(
         &mut meshes,
     );
 }
+
+/// Advances full-detail chunk handover fades and finishes faded-out chunks.
+pub(crate) fn update_chunk_stream_fades<R: ChunkStreamResource>(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut materials: ResMut<Assets<WorldMaterial>>,
+    mut stream: ResMut<R>,
+) {
+    stream
+        .chunks_mut()
+        .update_fades(&mut commands, time.delta_secs(), &mut materials);
+}

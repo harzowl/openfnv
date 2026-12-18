@@ -1,5 +1,6 @@
 //! Terrain LOD settings, quadtree, streaming and extraction tests.
 
+mod object_masking;
 mod retail;
 
 use std::collections::BTreeMap;

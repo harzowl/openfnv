@@ -22,6 +22,133 @@ const MAX_FADE_STEP: f32 = 0.1;
 /// Scale used when a model has a non-positive fade multiplier.
 const UNSCALED_DISTANCE: f32 = 0.2;
 
+/// Seconds for a building or object chunk/block to fade in on handover.
+pub(crate) const HANDOVER_FADE_IN_SECONDS: f32 = 0.35;
+
+/// Seconds for a building or object chunk/block to fade out on handover.
+pub(crate) const HANDOVER_FADE_OUT_SECONDS: f32 = 0.5;
+
+/// Quantized alpha steps written to materials so fading does not rewrite every frame.
+const MATERIAL_ALPHA_STEPS: f32 = 32.0;
+
+/// Linear timed alpha transition shared by chunk, block and imposter handovers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct AlphaFade {
+    /// Normalized opacity written to the material alpha, in `0..=1`.
+    alpha: f32,
+
+    /// Target alpha in `0..=1`.
+    target: f32,
+
+    /// Whether an alpha change is still in progress.
+    active: bool,
+
+    /// Quantized step last handed to materials.
+    written_step: u8,
+}
+
+impl AlphaFade {
+    /// Starts completely hidden and idle.
+    #[must_use]
+    pub(crate) const fn hidden() -> Self {
+        Self {
+            alpha: 0.0,
+            target: 0.0,
+            active: false,
+            written_step: 0,
+        }
+    }
+
+    /// Starts fully opaque and idle.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn opaque() -> Self {
+        Self {
+            alpha: 1.0,
+            target: 1.0,
+            active: false,
+            written_step: MATERIAL_ALPHA_STEPS as u8,
+        }
+    }
+
+    /// Returns a quantized material alpha when it differs from the last write.
+    pub(crate) fn take_material_alpha(&mut self) -> Option<f32> {
+        let step = (self.alpha * MATERIAL_ALPHA_STEPS).round() as u8;
+
+        if step == self.written_step {
+            return None;
+        }
+
+        self.written_step = step;
+
+        Some(f32::from(step) / MATERIAL_ALPHA_STEPS)
+    }
+
+    /// Returns normalized opacity in `0..=1`.
+    #[must_use]
+    pub(crate) const fn alpha(self) -> f32 {
+        self.alpha
+    }
+
+    /// Returns whether a transition is still running.
+    #[must_use]
+    pub(crate) const fn is_active(self) -> bool {
+        self.active
+    }
+
+    /// Returns whether a fade-out has reached zero.
+    #[must_use]
+    pub(crate) const fn is_hidden(self) -> bool {
+        self.alpha <= f32::EPSILON && !self.active
+    }
+
+    /// Changes the target when it differs from the current target.
+    pub(crate) fn set_target(&mut self, target: f32) {
+        let target = target.clamp(0.0, 1.0);
+
+        if (self.target - target).abs() <= f32::EPSILON {
+            return;
+        }
+
+        self.target = target;
+        self.active = (self.alpha - target).abs() > f32::EPSILON;
+    }
+
+    /// Advances the transition and returns whether alpha changed.
+    pub(crate) fn advance(&mut self, delta_seconds: f32) -> bool {
+        if !self.active {
+            return false;
+        }
+
+        let delta = delta_seconds.max(0.0);
+
+        if delta <= 0.0 {
+            return false;
+        }
+
+        let before = self.alpha;
+        let seconds = if self.target > self.alpha {
+            HANDOVER_FADE_IN_SECONDS
+        } else {
+            HANDOVER_FADE_OUT_SECONDS
+        };
+        let step = delta / seconds;
+
+        if self.target > self.alpha {
+            self.alpha = (self.alpha + step).min(self.target);
+        } else {
+            self.alpha = (self.alpha - step).max(self.target);
+        }
+
+        if (self.alpha - self.target).abs() <= f32::EPSILON {
+            self.alpha = self.target;
+            self.active = false;
+        }
+
+        (self.alpha - before).abs() > f32::EPSILON
+    }
+}
+
 /// One model's world position and local bound radius for fade calculation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ModelFade {
@@ -50,6 +177,9 @@ pub(crate) struct SceneFade {
     /// Whether the node has reached full fade-in.
     pub(crate) faded_in: bool,
 
+    /// Whether the node has received its first visibility update.
+    pub(crate) initialized: bool,
+
     /// Alpha last written to the entity's material.
     pub(crate) applied_alpha: f32,
 
@@ -59,6 +189,9 @@ pub(crate) struct SceneFade {
 
 impl SceneFade {
     /// Starts a fade node unhidden only after its first visibility test.
+    ///
+    /// The first update snaps directly to visible or hidden like a newly seen
+    /// retail `BSFadeNode`; only later distance changes fade over time.
     #[must_use]
     pub(crate) fn new(model: ModelFade, multiplier: f32) -> Self {
         Self {
@@ -67,6 +200,7 @@ impl SceneFade {
             multiplier,
             current: 0.0,
             faded_in: false,
+            initialized: false,
             applied_alpha: 1.0,
             visible: false,
         }
@@ -131,6 +265,17 @@ pub(crate) fn target_fade(
     1.0 - (scaled - near) / (far - near)
 }
 
+/// Returns whether a snapped fade node is visible with threshold hysteresis.
+fn snaps_visible(target: f32, faded_in: bool, lod: &Lod) -> bool {
+    target > lod.fade_in_threshold || (faded_in && target > lod.fade_out_threshold)
+}
+
+/// Writes one snapped visibility into a fade node.
+fn snap_fade(fade: &mut SceneFade, visible: bool) {
+    fade.current = if visible { 1.0 } else { 0.0 };
+    fade.faded_in = visible;
+}
+
 /// Advances one node's fade state for a frame delta.
 pub(crate) fn advance_fade(
     fade: &mut SceneFade,
@@ -148,11 +293,15 @@ pub(crate) fn advance_fade(
         lod,
     );
 
+    if !fade.initialized {
+        fade.initialized = true;
+        snap_fade(fade, snaps_visible(target, fade.faded_in, lod));
+
+        return;
+    }
+
     if fade.radius < SNAP_RADIUS {
-        let visible =
-            target > lod.fade_in_threshold || (fade.faded_in && target > lod.fade_out_threshold);
-        fade.current = if visible { 1.0 } else { 0.0 };
-        fade.faded_in = visible;
+        snap_fade(fade, snaps_visible(target, fade.faded_in, lod));
 
         return;
     }
@@ -213,12 +362,21 @@ pub(crate) fn update_scene_fades(
         let visible = fade.current > 0.0;
 
         if visible != fade.visible {
-            *visibility = if visible {
-                Visibility::Visible
-            } else {
-                Visibility::Hidden
-            };
+            *visibility = fade_visibility(visible);
             fade.visible = visible;
         }
+    }
+}
+
+/// Maps fade visibility to the child component value.
+///
+/// Visible fade children must stay `Inherited` so hiding their chunk root also
+/// hides them; `Visibility::Visible` would bypass the root and leave retired
+/// chunks' statics drawn while their replacement loads.
+pub(crate) fn fade_visibility(visible: bool) -> Visibility {
+    if visible {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
     }
 }
