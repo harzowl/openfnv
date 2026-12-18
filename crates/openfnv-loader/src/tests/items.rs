@@ -99,7 +99,7 @@ fn leveled_record() -> Vec<u8> {
 }
 
 fn actor_record() -> Vec<u8> {
-    let mut acbs = vec![0u8; 16];
+    let mut acbs = vec![0u8; 24];
     acbs[6..8].copy_from_slice(&300u16.to_le_bytes());
     acbs[8..10].copy_from_slice(&5i16.to_le_bytes());
 
@@ -127,12 +127,19 @@ fn item_plugin() -> Vec<u8> {
     .concat()
 }
 
-#[test]
-fn loads_items_containers_and_form_lists() {
-    let (_directory, path) = openfnv_test_support::write_temp("items.esp", &item_plugin());
+fn load_plugin(name: &str, bytes: &[u8]) -> World {
+    let (_directory, path) = openfnv_test_support::write_temp(name, bytes);
     let set = PluginSet::open([path]).expect("plugin set");
     let mut world = World::new();
+
     Loader::load_set(&set, &mut world).expect("load");
+
+    world
+}
+
+#[test]
+fn loads_items_containers_and_form_lists() {
+    let world = load_plugin("items.esp", &item_plugin());
 
     let item = world.item_by_form(id(0x830)).expect("item component");
     assert_eq!(item.name.as_deref(), Some("Test Item"));
@@ -176,4 +183,182 @@ fn loads_items_containers_and_form_lists() {
     assert_eq!(actor.barter_gold, 300);
     assert_eq!(actor.level, 5);
     assert_eq!(actor.script, Some(id(0x837)));
+}
+
+fn actor_full_record() -> Vec<u8> {
+    let mut acbs = vec![0u8; 24];
+    acbs[0..4].copy_from_slice(&0x0000_0083u32.to_le_bytes());
+    acbs[4..6].copy_from_slice(&95u16.to_le_bytes());
+    acbs[6..8].copy_from_slice(&175u16.to_le_bytes());
+    acbs[8..10].copy_from_slice(&7i16.to_le_bytes());
+    acbs[10..12].copy_from_slice(&1u16.to_le_bytes());
+    acbs[12..14].copy_from_slice(&20u16.to_le_bytes());
+    acbs[14..16].copy_from_slice(&105u16.to_le_bytes());
+    acbs[16..20].copy_from_slice(&12.5f32.to_le_bytes());
+    acbs[20..22].copy_from_slice(&4i16.to_le_bytes());
+    acbs[22..24].copy_from_slice(&1u16.to_le_bytes());
+
+    let mut data = 180i32.to_le_bytes().to_vec();
+    data.extend_from_slice(&[6, 5, 4, 3, 2, 1, 7]);
+
+    let mut dnam = vec![20u8; 14];
+    dnam.extend_from_slice(&[5u8; 14]);
+
+    let mut snam = 0x839u32.to_le_bytes().to_vec();
+    snam.extend_from_slice(&[2, 0, 0, 0]);
+
+    let mut actor = tag(b"EDID", b"FullActor\0");
+    actor.extend_from_slice(&tag(b"FULL", b"Full Actor\0"));
+    actor.extend_from_slice(&tag(b"ACBS", &acbs));
+    actor.extend_from_slice(&tag(b"DATA", &data));
+    actor.extend_from_slice(&tag(b"DNAM", &dnam));
+    actor.extend_from_slice(&tag(b"SNAM", &snam));
+    actor.extend_from_slice(&tag(b"VTCK", &0x83du32.to_le_bytes()));
+    actor.extend_from_slice(&tag(b"RNAM", &0x83au32.to_le_bytes()));
+    actor.extend_from_slice(&tag(b"CNAM", &0x83bu32.to_le_bytes()));
+    actor.extend_from_slice(&tag(b"INAM", &0x83fu32.to_le_bytes()));
+    actor.extend_from_slice(&tag(b"TPLT", &0x836u32.to_le_bytes()));
+
+    record(b"NPC_", 0x836, 0, actor)
+}
+
+fn faction_record() -> Vec<u8> {
+    let mut xnam = 0x839u32.to_le_bytes().to_vec();
+    xnam.extend_from_slice(&3i32.to_le_bytes());
+    xnam.extend_from_slice(&3u32.to_le_bytes());
+
+    let mut faction = tag(b"EDID", b"FullFaction\0");
+    faction.extend_from_slice(&tag(b"FULL", b"Full Faction\0"));
+    faction.extend_from_slice(&tag(b"DATA", &[0x03, 0, 0, 0]));
+    faction.extend_from_slice(&tag(b"XNAM", &xnam));
+    faction.extend_from_slice(&tag(b"RNAM", &0i32.to_le_bytes()));
+    faction.extend_from_slice(&tag(b"MNAM", b"Rank\0"));
+    faction.extend_from_slice(&tag(b"FNAM", b"RankFemale\0"));
+
+    record(b"FACT", 0x839, 0, faction)
+}
+
+fn race_record() -> Vec<u8> {
+    let mut data = vec![0u8; 36];
+    data[32..36].copy_from_slice(&0x01u32.to_le_bytes());
+
+    let mut voices = 0x83du32.to_le_bytes().to_vec();
+    voices.extend_from_slice(&0x83du32.to_le_bytes());
+
+    let mut race = tag(b"EDID", b"FullRace\0");
+    race.extend_from_slice(&tag(b"FULL", b"Full Race\0"));
+    race.extend_from_slice(&tag(b"DATA", &data));
+    race.extend_from_slice(&tag(b"VTCK", &voices));
+
+    record(b"RACE", 0x83a, 0, race)
+}
+
+fn class_record() -> Vec<u8> {
+    let mut data = 32u32.to_le_bytes().to_vec();
+    data.extend_from_slice(&41u32.to_le_bytes());
+    data.extend_from_slice(&44u32.to_le_bytes());
+    data.extend_from_slice(&39u32.to_le_bytes());
+    data.extend_from_slice(&0u32.to_le_bytes());
+    data.extend_from_slice(&0u32.to_le_bytes());
+    data.extend_from_slice(&[0u8; 2]);
+
+    let mut class = tag(b"EDID", b"FullClass\0");
+    class.extend_from_slice(&tag(b"DATA", &data));
+    class.extend_from_slice(&tag(b"ATTR", &[5, 6, 7, 8, 9, 10, 11]));
+
+    record(b"CLAS", 0x83b, 0, class)
+}
+
+fn perk_record() -> Vec<u8> {
+    let mut perk = tag(b"EDID", b"FullPerk\0");
+    perk.extend_from_slice(&tag(b"FULL", b"Full Perk\0"));
+    perk.extend_from_slice(&tag(b"DATA", &[0, 1, 2, 1, 0]));
+
+    record(b"PERK", 0x83c, 0, perk)
+}
+
+fn voice_record() -> Vec<u8> {
+    let mut voice = tag(b"EDID", b"FullVoice\0");
+    voice.extend_from_slice(&tag(b"DNAM", &[0x01]));
+
+    record(b"VTYP", 0x83d, 0, voice)
+}
+
+fn death_item_record() -> Vec<u8> {
+    let mut list = tag(b"EDID", b"DeathItems\0");
+    list.extend_from_slice(&tag(b"LNAM", &0x83fu32.to_le_bytes()));
+
+    record(b"LVLI", 0x83f, 0, list)
+}
+
+fn actor_plugin() -> Vec<u8> {
+    [
+        header(),
+        actor_full_record(),
+        faction_record(),
+        race_record(),
+        class_record(),
+        perk_record(),
+        voice_record(),
+        death_item_record(),
+    ]
+    .concat()
+}
+
+#[test]
+fn loads_actor_components_and_resolves_actor_links() {
+    let plugin = actor_plugin();
+    let world = load_plugin("actors.esp", &plugin);
+    let actor = world.actor_base_by_form(id(0x836)).expect("actor");
+
+    assert!(actor.is_female());
+    assert!(actor.is_essential());
+    assert!(!actor.respawns());
+    assert!(actor.pc_level_mult);
+    assert_eq!(actor.fatigue, 95);
+    assert_eq!(actor.barter_gold, 175);
+    assert_eq!(actor.base_health, 180);
+    assert_eq!(actor.attributes.strength, 6);
+    assert_eq!(actor.skills[0].base(), 25);
+    assert_eq!(actor.faction_rank(id(0x839)), Some(2));
+    assert_eq!(actor.voice_type, Some(id(0x83d)));
+    assert_eq!(actor.race, Some(id(0x83a)));
+    assert_eq!(actor.class, Some(id(0x83b)));
+    assert_eq!(actor.death_item, Some(id(0x83f)));
+    assert_eq!(actor.template, Some(id(0x836)));
+    assert!((actor.karma - 12.5).abs() < 1e-6);
+    assert_eq!(actor.disposition, 4);
+}
+
+#[test]
+fn loads_actor_related_records_and_form_types() {
+    let plugin = actor_plugin();
+    let world = load_plugin("actor-related.esp", &plugin);
+    let faction = world.faction_by_form(id(0x839)).expect("faction");
+
+    assert!(faction.is_hidden());
+    assert!(faction.is_evil());
+    assert_eq!(faction.relations[0].faction, id(0x839));
+    assert_eq!(faction.relations[0].modifier, 3);
+    assert_eq!(
+        faction.relations[0].fight_reaction,
+        openfnv_data::FactionReaction::Friend
+    );
+    assert_eq!(faction.rank_title(0, false), Some("Rank"));
+
+    let race = world.race_by_form(id(0x83a)).expect("race");
+    assert!(race.is_playable());
+    assert_eq!(race.male_voice, Some(id(0x83d)));
+
+    let class = world.class_by_form(id(0x83b)).expect("class");
+    assert_eq!(class.tag_skills.len(), 4);
+    assert_eq!(class.attributes.luck, 11);
+
+    assert_eq!(
+        world.perk_by_form(id(0x83c)).map(|perk| perk.max_rank()),
+        Some(2)
+    );
+    assert!(world.voice_type_by_form(id(0x83d)).is_some());
+    assert_eq!(world.form_type_id(id(0x839)), Some(8));
+    assert_eq!(world.form_type_signature(id(0x83c)), Some("PERK"));
 }
