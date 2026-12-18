@@ -1,7 +1,9 @@
 //! Concrete forms decoded from the first-cell record types.
 
 pub(crate) mod climate;
+pub(crate) mod form_list;
 pub(crate) mod image_space;
+pub(crate) mod item;
 pub(crate) mod landscape;
 pub(crate) mod parameter_data;
 pub(crate) mod quest;

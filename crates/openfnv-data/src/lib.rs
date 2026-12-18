@@ -22,10 +22,12 @@ pub use openfnv_core::{
     Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
 };
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
+pub use records::form_list::FormList;
 pub use records::image_space::{
     ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceModifier,
     ImageSpaceTrackRow,
 };
+pub use records::item::{ContainerEntry, Item, ItemKind};
 pub use records::landscape::{
     AlphaLayer, BaseLayer, ColorGrid, HeightGrid, Landscape, LandscapeFlags, NormalGrid, Quadrant,
     VertexWeight,

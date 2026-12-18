@@ -67,6 +67,8 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::Climate => weather::load_climate(context)?,
         RecordKind::Region => weather::load_region(context)?,
         RecordKind::Global => data::load_global(context)?,
+        RecordKind::FormList => data::load_form_list(context)?,
+        RecordKind::Item => data::load_item(context)?,
         RecordKind::GameSetting => data::load_game_setting(context)?,
         RecordKind::ImageSpaceModifier => data::load_image_space_modifier(context)?,
         RecordKind::ImageSpace => data::load_image_space(context)?,
