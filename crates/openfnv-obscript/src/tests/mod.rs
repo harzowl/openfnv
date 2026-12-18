@@ -1,6 +1,8 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
 mod commands;
+mod inventory;
+mod inventory_fixture;
 mod mock;
 mod primitives;
 mod scheduler;

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use openfnv_core::{FormId, Offset};
 use openfnv_data::Transform;
 
+use crate::inventory::InventoryState;
 use crate::random::RandomGenerator;
 use crate::vm::locals::Locals;
 
@@ -62,6 +63,18 @@ pub(crate) struct SharedState {
 
     /// Shared random stream used by `GetRandomPercent`.
     pub(crate) random: RandomGenerator,
+
+    /// Runtime inventory overrides keyed by holder form.
+    pub(crate) inventories: BTreeMap<FormId, InventoryState>,
+
+    /// Base item value overrides keyed by item form.
+    pub(crate) item_values: BTreeMap<FormId, i32>,
+
+    /// Total value of stolen goods sold by the player.
+    pub(crate) amount_sold_stolen: i32,
+
+    /// Whether the player can use power armor.
+    pub(crate) pc_can_use_power_armor: bool,
 }
 
 /// One global time multiplier change requested by a script command.
@@ -177,6 +190,15 @@ pub(crate) struct ReferenceState {
 
     /// Replacement uniform scale set by `SetScale`.
     pub(crate) scale: Option<f32>,
+
+    /// Actor barter gold override set by `SetBarterGold` or `ModBarterGold`.
+    pub(crate) barter_gold: Option<i32>,
+
+    /// Assigned merchant container reference.
+    pub(crate) merchant_container: Option<FormId>,
+
+    /// Door minimal-use flag set by `SetMinimalUse`.
+    pub(crate) minimal_use: Option<bool>,
 }
 
 /// One deferred `MoveTo` task.

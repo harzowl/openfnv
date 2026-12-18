@@ -28,6 +28,28 @@ pub fn condition(skip: i16, expression: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Encodes a packed command argument list with its leading count word.
+#[must_use]
+pub fn arguments(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(parts.len() as u16).to_le_bytes());
+
+    for part in parts {
+        out.extend_from_slice(part);
+    }
+
+    out
+}
+
+/// Encodes one integer command operand.
+#[must_use]
+pub fn integer_arg(value: i32) -> Vec<u8> {
+    let mut out = vec![b'n'];
+    out.extend_from_slice(&value.to_le_bytes());
+
+    out
+}
+
 /// Encodes one floating-point command operand.
 #[must_use]
 pub fn z_number(value: f64) -> Vec<u8> {

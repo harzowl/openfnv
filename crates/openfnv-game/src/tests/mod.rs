@@ -5,6 +5,7 @@ mod budgets;
 mod character;
 mod debug;
 mod fly;
+mod inventory;
 mod physics;
 mod save;
 mod script;

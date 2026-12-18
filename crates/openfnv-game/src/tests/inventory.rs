@@ -1,0 +1,156 @@
+//! Session inventory observable state tests.
+
+use openfnv_core::{FormId, Seconds};
+use openfnv_data::{
+    Item, ItemKind, Position, Quest, RecordKind, Reference as ReferenceData, Rotation, Script,
+    ScriptReference, Static, Transform,
+};
+use openfnv_test_support::script::{arguments, integer_arg, line, ref_arg};
+use openfnv_world::{CellHandle, World};
+
+use super::script::compiled_quest_script;
+use super::world;
+use crate::{Input, Session};
+
+const PLAYER: FormId = FormId::from_raw(0x0000_0014);
+const ITEM: FormId = FormId::from_raw(0x0100_0800);
+const ARMOR: FormId = FormId::from_raw(0x0100_0810);
+const CONTAINER_BASE: FormId = FormId::from_raw(0x0100_0820);
+const CONTAINER: FormId = FormId::from_raw(0x0100_0830);
+const DOOR_BASE: FormId = FormId::from_raw(0x0100_0840);
+const DOOR: FormId = FormId::from_raw(0x0100_0850);
+
+fn item(kind: ItemKind, name: &str) -> Item {
+    Item {
+        editor_id: Some(name.replace(' ', "")),
+        name: Some(name.to_string()),
+        kind,
+        value: 10,
+        weight: 1.0,
+        ..Item::default()
+    }
+}
+
+fn add_item(world: &mut World, form: FormId, value: Item) {
+    let handle = world
+        .add_form(form, RecordKind::Item, 0)
+        .expect("item form");
+    world.set_item(handle, value).expect("item");
+}
+
+fn add_reference(world: &mut World, cell: CellHandle, form: FormId, base: FormId) {
+    let reference = world
+        .add_form(form, RecordKind::Reference, 0)
+        .expect("reference form");
+    let base_handle = world.form(base).expect("base form");
+    world
+        .place_reference(
+            reference,
+            base_handle,
+            cell,
+            ReferenceData {
+                base,
+                transform: Transform::new(Position::ZERO, Rotation::ZERO),
+                scale: 1.0,
+                editor_id: Some("TestReference".to_string()),
+                initially_disabled: false,
+                enable_parent: None,
+                teleport: None,
+                special_render_flags: 0,
+            },
+        )
+        .expect("reference");
+}
+
+fn inventory_script() -> Script {
+    let body = [
+        line(Some(1), 0x1002, &arguments(&[ref_arg(2), integer_arg(2)])),
+        line(Some(3), 0x1155, &arguments(&[integer_arg(999)])),
+        line(None, 0x1229, &arguments(&[integer_arg(1)])),
+        line(None, 0x10bf, &arguments(&[integer_arg(50)])),
+        line(Some(1), 0x1107, &arguments(&[integer_arg(75)])),
+        line(Some(1), 0x11b7, &arguments(&[ref_arg(4)])),
+        line(Some(5), 0x1228, &arguments(&[integer_arg(1)])),
+    ]
+    .concat();
+    let references = vec![
+        ScriptReference::Form { form: PLAYER },
+        ScriptReference::Form { form: ITEM },
+        ScriptReference::Form { form: ARMOR },
+        ScriptReference::Form { form: CONTAINER },
+        ScriptReference::Form { form: DOOR },
+    ];
+
+    compiled_quest_script("InventoryScript", body, references)
+}
+
+fn inventory_session() -> Session {
+    let (mut world, cell_id) = world();
+    let cell = world.cell_by_id(cell_id).expect("cell");
+    add_item(&mut world, ITEM, item(ItemKind::Miscellaneous, "Test Item"));
+    add_item(&mut world, ARMOR, item(ItemKind::Armor, "Test Armor"));
+    add_item(
+        &mut world,
+        CONTAINER_BASE,
+        item(ItemKind::Container, "Crate"),
+    );
+
+    let door_form = world
+        .add_form(DOOR_BASE, RecordKind::Door, 0)
+        .expect("door form");
+    world
+        .set_static(
+            door_form,
+            Static {
+                editor_id: Some("TestDoor".to_string()),
+                model: Some("door.nif".to_string()),
+            },
+        )
+        .expect("door");
+    add_reference(&mut world, cell, CONTAINER, CONTAINER_BASE);
+    add_reference(&mut world, cell, DOOR, DOOR_BASE);
+
+    let script_form = world
+        .add_form(FormId::from_raw(0x0100_0900), RecordKind::Script, 0)
+        .expect("script form");
+    world
+        .set_script(script_form, inventory_script())
+        .expect("script");
+
+    let quest_form = world
+        .add_form(FormId::from_raw(0x0100_0901), RecordKind::Quest, 0)
+        .expect("quest form");
+    world
+        .set_quest(
+            quest_form,
+            Quest {
+                editor_id: Some("InventoryQuest".to_string()),
+                script: Some(FormId::from_raw(0x0100_0900)),
+                flags: 1,
+                script_delay: 0.1,
+                ..Quest::default()
+            },
+        )
+        .expect("quest");
+
+    let mut session = Session::new(world, cell_id, 2).expect("session");
+    session.step(Input::default(), Seconds::new(0.016));
+
+    session
+}
+
+#[test]
+fn session_exposes_script_inventory_and_item_state() {
+    let session = inventory_session();
+    let stacks = session.inventory(PLAYER);
+
+    assert_eq!(stacks.len(), 1);
+    assert_eq!(stacks[0].item, ITEM);
+    assert_eq!(stacks[0].count, 2);
+    assert_eq!(session.item_value(ARMOR), Some(999));
+    assert!(session.pc_can_use_power_armor());
+    assert_eq!(session.amount_sold_stolen(), 50);
+    assert_eq!(session.barter_gold(PLAYER), Some(75));
+    assert_eq!(session.merchant_container(PLAYER), Some(CONTAINER));
+    assert_eq!(session.minimal_use(DOOR), Some(true));
+}

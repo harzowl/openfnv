@@ -22,6 +22,7 @@ mod activation;
 mod cells;
 mod character;
 mod fly;
+mod inventory;
 mod physics;
 mod save;
 mod script;
