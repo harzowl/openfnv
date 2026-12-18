@@ -1,11 +1,11 @@
 //! World-backed script host adapter and reference operations.
 
-use openfnv_core::{Degrees, FormId, GameUnits, Offset, Radians, Seconds};
+use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Radians, Seconds};
 use openfnv_data::{GameSettingValue, Position, Rotation, Transform};
 use openfnv_world::World;
 
 use super::super::error::ScriptError;
-use super::super::state::{QueuedMove, SharedState, WeatherAction};
+use super::super::state::{QueuedMove, SharedState, TimeMultiplierAction, WeatherAction};
 use super::{PLAYER_REFERENCE, ScriptAngles, ScriptHost, ScriptView};
 
 /// Degrees per radian used by `GetAngle` and `SetAngle`.
@@ -200,6 +200,18 @@ impl ScriptHost for HostAdapter<'_> {
         self.seconds_passed
     }
 
+    fn game_time(&self) -> GameTime {
+        self.view.game_time
+    }
+
+    fn day_of_week(&self) -> u32 {
+        self.view.day_of_week
+    }
+
+    fn random_percent(&mut self) -> u32 {
+        self.shared.random.unsigned_below(100)
+    }
+
     fn global_value(&self, form: FormId) -> Result<f64, ScriptError> {
         if let Some(value) = self.shared.globals.get(&form) {
             return Ok(f64::from(*value));
@@ -244,6 +256,19 @@ impl ScriptHost for HostAdapter<'_> {
         }
 
         self.shared.globals.insert(form, value);
+
+        Ok(())
+    }
+
+    fn set_time_multiplier(
+        &mut self,
+        multiplier: f32,
+        ignore_audio: bool,
+    ) -> Result<(), ScriptError> {
+        self.shared.time_multiplier = Some(TimeMultiplierAction {
+            multiplier,
+            ignore_audio,
+        });
 
         Ok(())
     }

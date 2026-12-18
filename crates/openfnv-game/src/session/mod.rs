@@ -147,6 +147,13 @@ pub struct Session {
     /// Game hours per real second from `TimeScale`.
     hours_per_second: f32,
 
+    /// Global script time multiplier applied to simulation and scripts.
+    global_time_multiplier: f32,
+
+    /// Whether audio playback ignores the global time multiplier.
+    // TODO(#467): pass this flag to an audio backend once one exists.
+    audio_ignore_time_multiplier: bool,
+
     /// Climate, region and forced weather selection with transition state.
     weather: WeatherState,
 
@@ -306,6 +313,8 @@ impl Session {
             game_hour: DEFAULT_GAME_HOUR,
             days_passed: 0,
             hours_per_second: time_scale / 3600.0,
+            global_time_multiplier: 1.0,
+            audio_ignore_time_multiplier: false,
             weather,
             active_imposters: HashSet::new(),
             script,
@@ -394,12 +403,13 @@ impl Session {
         self.apply_look(input.look);
 
         let elapsed = delta.value();
+        let scaled_elapsed = elapsed * self.simulation_time_multiplier();
 
         if elapsed.is_finite() && elapsed > 0.0 {
             self.play_time_seconds += f64::from(elapsed);
         }
 
-        let advanced = self.game_hour + elapsed * self.hours_per_second;
+        let advanced = self.game_hour + scaled_elapsed * self.hours_per_second;
 
         let days = (advanced / 24.0).floor();
 
@@ -416,12 +426,12 @@ impl Session {
                 &mut self.character,
                 self.rotation,
                 input,
-                elapsed,
+                scaled_elapsed,
             );
             self.jump_requested = false;
             self.update_cell();
             self.update_weather();
-            self.update_scripts(delta);
+            self.update_scripts(Seconds::new(scaled_elapsed));
 
             return;
         }
@@ -432,12 +442,12 @@ impl Session {
         if self.physics_pending {
             self.update_cell();
             self.update_weather();
-            self.update_scripts(delta);
+            self.update_scripts(Seconds::new(scaled_elapsed));
 
             return;
         }
 
-        let plan = self.clock.advance(delta);
+        let plan = self.clock.advance(Seconds::new(scaled_elapsed));
 
         let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
 
@@ -466,6 +476,15 @@ impl Session {
 
         self.update_cell();
         self.update_weather();
-        self.update_scripts(delta);
+        self.update_scripts(Seconds::new(scaled_elapsed));
+    }
+
+    /// Returns the non-negative time multiplier used for simulation steps.
+    fn simulation_time_multiplier(&self) -> f32 {
+        if self.global_time_multiplier.is_finite() {
+            self.global_time_multiplier.max(0.0)
+        } else {
+            0.0
+        }
     }
 }

@@ -1,6 +1,7 @@
 //! Typed ObScript command definitions grouped by behavior.
 
 mod action;
+mod math;
 mod query;
 mod transform;
 

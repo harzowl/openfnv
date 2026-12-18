@@ -8,7 +8,7 @@ use openfnv_data::{RecordKind, Script, ScriptReference};
 use openfnv_world::World;
 
 use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView, perform_move};
-use super::state::{SharedState, WeatherAction};
+use super::state::{SharedState, TimeMultiplierAction, WeatherAction};
 use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
@@ -59,6 +59,9 @@ pub struct ScriptRuntime {
 
     /// Logical processor count selecting the queued script task path.
     processor_count: u32,
+
+    /// Whether quest script processing is enabled.
+    scripts_enabled: bool,
 }
 
 impl ScriptRuntime {
@@ -122,6 +125,7 @@ impl ScriptRuntime {
             quests,
             shared,
             processor_count,
+            scripts_enabled: true,
         }
     }
 
@@ -129,6 +133,30 @@ impl ScriptRuntime {
     #[cfg(test)]
     pub(crate) fn set_processor_count(&mut self, count: u32) {
         self.processor_count = count.max(1);
+    }
+
+    /// Overrides the random seed used by script draws in tests.
+    #[cfg(test)]
+    pub(crate) fn set_random_seed(&mut self, seed: u32) {
+        self.shared.random = crate::random::RandomGenerator::with_seed(seed);
+    }
+
+    /// Returns whether quest script processing is enabled.
+    #[must_use]
+    pub const fn script_processing_enabled(&self) -> bool {
+        self.scripts_enabled
+    }
+
+    /// Toggles quest script processing and returns the new state.
+    pub fn toggle_script_processing(&mut self) -> bool {
+        self.scripts_enabled = !self.scripts_enabled;
+
+        self.scripts_enabled
+    }
+
+    /// Drains the latest time multiplier action for the session to apply.
+    pub fn take_time_multiplier_action(&mut self) -> Option<TimeMultiplierAction> {
+        self.shared.time_multiplier.take()
     }
 
     /// Drains weather changes requested by scripts for the session to apply.
@@ -173,11 +201,16 @@ impl ScriptRuntime {
 
     /// Runs due quest scripts for one frame in quest-list order.
     pub fn update(&mut self, world: &World, delta: Seconds, view: &ScriptView) {
+        if !self.scripts_enabled {
+            return;
+        }
+
         let elapsed = delta.value().max(0.0);
         let Self {
             quests,
             shared,
             processor_count,
+            ..
         } = self;
 
         for quest in quests.iter_mut() {
@@ -237,9 +270,9 @@ impl ScriptRuntime {
         drain_post_frame(world, view, shared, *processor_count);
     }
 
-    /// Returns a shared global override for tests.
-    #[cfg(test)]
-    pub(crate) fn global_override(&self, form: FormId) -> Option<f32> {
+    /// Returns a shared global override when a script wrote the global.
+    #[must_use]
+    pub fn global_override(&self, form: FormId) -> Option<f32> {
         self.shared.globals.get(&form).copied()
     }
 

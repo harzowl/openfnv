@@ -1,6 +1,6 @@
 //! Test script host recording command side effects.
 
-use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
+use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Seconds};
 use openfnv_data::GameSettingValue;
 
 use crate::error::ScriptError;
@@ -10,7 +10,10 @@ pub(super) struct MockHost {
     pub(super) game_setting: Option<GameSettingValue>,
     pub(super) raining: bool,
     pub(super) seconds: f64,
-    pub(super) global: f64,
+    pub(super) game_time: GameTime,
+    pub(super) day_of_week: u32,
+    pub(super) random_percent: u32,
+    pub(super) global: Option<f64>,
     pub(super) remote: f64,
     pub(super) position: Position,
     pub(super) angles: ScriptAngles,
@@ -20,6 +23,7 @@ pub(super) struct MockHost {
     pub(super) moved: Option<(FormId, FormId, Offset)>,
     pub(super) queued: bool,
     pub(super) quest_delay: Option<(FormId, f32)>,
+    pub(super) time_multiplier: Option<(f32, bool)>,
     pub(super) weather: Option<FormId>,
     pub(super) set_weather: Option<(FormId, bool)>,
     pub(super) force_weather: Option<(FormId, bool)>,
@@ -32,7 +36,10 @@ impl Default for MockHost {
             game_setting: None,
             raining: false,
             seconds: 0.5,
-            global: 0.25,
+            game_time: GameTime::from_hours(12.0),
+            day_of_week: 0,
+            random_percent: 42,
+            global: Some(0.25),
             remote: 2.5,
             position: Position::new(1.0, 2.0, 3.0),
             angles: ScriptAngles {
@@ -46,6 +53,7 @@ impl Default for MockHost {
             moved: None,
             queued: false,
             quest_delay: None,
+            time_multiplier: None,
             weather: None,
             set_weather: None,
             force_weather: None,
@@ -75,12 +83,24 @@ impl ScriptHost for MockHost {
         self.seconds
     }
 
+    fn game_time(&self) -> GameTime {
+        self.game_time
+    }
+
+    fn day_of_week(&self) -> u32 {
+        self.day_of_week
+    }
+
+    fn random_percent(&mut self) -> u32 {
+        self.random_percent
+    }
+
     fn is_in_interior(&self, _form: FormId) -> Result<bool, ScriptError> {
         Ok(false)
     }
 
     fn global_value(&self, _form: FormId) -> Result<f64, ScriptError> {
-        Ok(self.global)
+        self.global.ok_or(ScriptError::MissingReference)
     }
 
     fn game_setting_value(&self, _editor_id: &str) -> Option<GameSettingValue> {
@@ -88,7 +108,17 @@ impl ScriptHost for MockHost {
     }
 
     fn set_global(&mut self, _form: FormId, value: f32) -> Result<(), ScriptError> {
-        self.global = f64::from(value);
+        self.global = Some(f64::from(value));
+
+        Ok(())
+    }
+
+    fn set_time_multiplier(
+        &mut self,
+        multiplier: f32,
+        ignore_audio: bool,
+    ) -> Result<(), ScriptError> {
+        self.time_multiplier = Some((multiplier, ignore_audio));
 
         Ok(())
     }

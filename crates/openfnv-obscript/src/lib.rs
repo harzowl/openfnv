@@ -12,6 +12,7 @@ mod command_status;
 mod command_table;
 mod error;
 mod host;
+mod random;
 mod runtime;
 mod state;
 mod vm;
@@ -31,7 +32,7 @@ pub fn registered_script_commands() -> Vec<&'static str> {
 pub use error::ScriptError;
 pub use host::{ActiveActivator, ScriptAngles, ScriptHost, ScriptView};
 pub use runtime::ScriptRuntime;
-pub use state::WeatherAction;
+pub use state::{TimeMultiplierAction, WeatherAction};
 
 #[cfg(test)]
 mod tests;

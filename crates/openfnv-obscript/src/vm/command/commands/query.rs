@@ -132,6 +132,59 @@ impl ExecuteCommand for GetSecondsPassed {
     }
 }
 
+/// Returns the current game hour as a fractional value.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x012, name = "GetCurrentTime")]
+struct GetCurrentTime {}
+
+impl ExecuteCommand for GetCurrentTime {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(f64::from(context.host.game_time().hours()))
+    }
+}
+
+/// Returns one global variable value, or minus one when missing.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x04a, name = "GetGlobalValue")]
+struct GetGlobalValue {
+    /// Form ID resolved from the referenced-object table; non-global or
+    /// missing forms return minus one.
+    #[arg(reference)]
+    global: FormId,
+}
+
+impl ExecuteCommand for GetGlobalValue {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        match context.host.global_value(self.global) {
+            Ok(value) => Ok(value),
+            Err(ScriptError::MissingReference) => Ok(-1.0),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// Returns a random integer from zero through ninety-nine.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x04d, name = "GetRandomPercent")]
+struct GetRandomPercent {}
+
+impl ExecuteCommand for GetRandomPercent {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(f64::from(context.host.random_percent()))
+    }
+}
+
+/// Returns the current day of week, with Sunday as zero.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x0aa, name = "GetDayOfWeek")]
+struct GetDayOfWeek {}
+
+impl ExecuteCommand for GetDayOfWeek {
+    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(f64::from(context.host.day_of_week()))
+    }
+}
+
 /// Returns whether rain is currently active.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x03e, name = "IsRaining")]

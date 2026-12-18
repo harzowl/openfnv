@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use openfnv_core::{FormId, Offset};
 use openfnv_data::Transform;
 
+use crate::random::RandomGenerator;
 use crate::vm::locals::Locals;
 
 /// Spare tombstones tolerated in one pending list before compacting.
@@ -55,6 +56,22 @@ pub(crate) struct SharedState {
 
     /// Weather changes requested by scripts in call order.
     pub(crate) weather_actions: Vec<WeatherAction>,
+
+    /// Latest time multiplier requested by a script.
+    pub(crate) time_multiplier: Option<TimeMultiplierAction>,
+
+    /// Shared random stream used by `GetRandomPercent`.
+    pub(crate) random: RandomGenerator,
+}
+
+/// One global time multiplier change requested by a script command.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TimeMultiplierAction {
+    /// New global time multiplier.
+    pub multiplier: f32,
+
+    /// Whether audio playback ignores the multiplier.
+    pub ignore_audio: bool,
 }
 
 /// Pending reference action list that drains newest first.
