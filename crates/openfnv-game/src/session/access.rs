@@ -198,6 +198,19 @@ impl Session {
         f(&world)
     }
 
+    /// Runs a mutating closure with the runtime world under a short write lock.
+    ///
+    /// The guard never escapes the closure, so callers cannot hold the world
+    /// lock across parsing, asset preparation or other expensive work.
+    pub fn with_world_mut<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
+        let mut world = self
+            .world
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        f(&mut world)
+    }
+
     /// Returns a handle that a background scene or collision builder can own.
     #[must_use]
     pub fn world_handle(&self) -> std::sync::Arc<std::sync::RwLock<World>> {
