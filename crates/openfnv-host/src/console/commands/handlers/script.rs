@@ -25,14 +25,19 @@ inventory::submit! {
     crate::console::commands::handlers::HandlerRegistration::new("Show", show)
 }
 
-/// Prints script variables or the loaded global-variable listing.
-fn show_vars(_invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
-    let Some(session) = context.host.session.as_ref() else {
+/// Prints reference and item script locals, or the global-variable listing.
+fn show_vars(invocation: Invocation, ctx: ConsoleContext<'_>) -> CommandResult {
+    let Some(game) = ctx.host.session.as_mut() else {
         return CommandResult::done();
     };
+    let owner = invocation.owner.unwrap_or(PLAYER_REFERENCE);
+    let locals = game.show_vars(owner);
 
-    // TODO(#469): print reference and container item script locals before globals.
-    let globals: Vec<(FormId, Option<String>, GlobalKind, f32)> = session.with_world(|world| {
+    if locals.has_scripts() {
+        return CommandResult::ok(locals.lines());
+    }
+
+    let globals: Vec<(FormId, Option<String>, GlobalKind, f32)> = game.with_world(|world| {
         world
             .global_records()
             .filter_map(|(handle, global)| {
@@ -49,7 +54,7 @@ fn show_vars(_invocation: Invocation, context: ConsoleContext<'_>) -> CommandRes
     }
 
     for (form, name, kind, value) in globals {
-        let value = session.global_override(form).unwrap_or(value);
+        let value = game.global_override(form).unwrap_or(value);
         let Some(text) = kind.display_text(value) else {
             continue;
         };

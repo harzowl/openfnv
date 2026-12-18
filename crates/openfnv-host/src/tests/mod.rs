@@ -453,6 +453,7 @@ mod console_features;
 mod console_primitives;
 mod console_repeat;
 mod console_settings;
+mod console_show_vars;
 mod debug;
 mod debug_panel;
 mod menu;
