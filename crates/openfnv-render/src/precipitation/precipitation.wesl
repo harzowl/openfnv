@@ -184,9 +184,9 @@ fn apply_distance_fog(color: vec4<f32>, world_position: vec3<f32>) -> vec4<f32> 
     }
     let distance = length(world_position - view_bindings::view.world_position.xyz);
     let span = max(fog.be.y - fog.be.x, 1e-4);
-    let amount = pow(
-        clamp((distance - fog.be.x) / span, 0.0, 1.0),
+    let clarity = pow(
+        clamp((fog.be.y - distance) / span, 0.0, 1.0),
         max(fog.directional_light_exponent, 0.0),
     );
-    return vec4<f32>(mix(color.rgb, fog.base_color.rgb, amount), color.a);
+    return vec4<f32>(mix(color.rgb, fog.base_color.rgb, 1.0 - clarity), color.a);
 }

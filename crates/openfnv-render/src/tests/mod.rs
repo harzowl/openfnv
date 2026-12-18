@@ -1,6 +1,7 @@
 //! Render-state, transform and terrain tests.
 
 mod fade;
+mod fog;
 mod image_space;
 mod image_space_hdr;
 mod image_space_persistence;
