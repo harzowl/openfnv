@@ -1,0 +1,47 @@
+# Repository-local labels approved explicitly by a maintainer.
+# Only type:* and scope:* labels may be added here; shared labels are owned by agent-rules.
+
+[[extra]]
+name = "type:parity"
+description = "Parity gap with the original game"
+color = "a2eeef"
+
+[[extra]]
+name = "scope:assets"
+description = "Scope: assets"
+color = "6c757d"
+
+[[extra]]
+name = "scope:cli"
+description = "Scope: cli"
+color = "6c757d"
+
+[[extra]]
+name = "scope:engine"
+description = "Scope: engine"
+color = "6c757d"
+
+[[extra]]
+name = "scope:formats"
+description = "Scope: formats"
+color = "6c757d"
+
+[[extra]]
+name = "scope:game"
+description = "Scope: game"
+color = "6c757d"
+
+[[extra]]
+name = "scope:input"
+description = "Scope: input"
+color = "6c757d"
+
+[[extra]]
+name = "scope:physics"
+description = "Scope: physics"
+color = "6c757d"
+
+[[extra]]
+name = "scope:render"
+description = "Scope: render"
+color = "6c757d"
