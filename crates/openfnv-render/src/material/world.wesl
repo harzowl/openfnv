@@ -205,11 +205,13 @@ fn fragment(
 }
 
 @if(DISTANCE_FOG)
-/// Applies the retail `XCLL` fog formula when the interior flag is set.
+/// Applies the retail distance fog formula when the fog flag is set.
 ///
-/// The camera fog uniform carries the fog colour, near and far distance and
-/// the falloff exponent; its base-colour alpha stays clear so Bevy's built-in
-/// linear fog is a no-op.
+/// The engine packs fog parameters as `(far, far - near, power)` and raises
+/// the remaining clarity `(far - distance) / (far - near)` to the power
+/// before blending toward the fog colour. The camera fog uniform carries the
+/// fog colour, near and far distance and falloff exponent; its base-colour
+/// alpha stays clear so Bevy's built-in linear fog is a no-op.
 fn apply_interior_fog(color: vec4<f32>, world_position: vec3<f32>) -> vec4<f32> {
     let fog = view_bindings::fog;
     if (fog.directional_light_color.a <= 0.0) {
@@ -217,11 +219,11 @@ fn apply_interior_fog(color: vec4<f32>, world_position: vec3<f32>) -> vec4<f32> 
     }
     let distance = length(world_position - view_bindings::view.world_position.xyz);
     let span = max(fog.be.y - fog.be.x, 1e-4);
-    let amount = pow(
-        clamp((distance - fog.be.x) / span, 0.0, 1.0),
+    let clarity = pow(
+        clamp((fog.be.y - distance) / span, 0.0, 1.0),
         max(fog.directional_light_exponent, 0.0),
     );
-    return vec4<f32>(mix(color.rgb, fog.base_color.rgb, amount), color.a);
+    return vec4<f32>(mix(color.rgb, fog.base_color.rgb, 1.0 - clarity), color.a);
 }
 
 @if(WORLD_ALPHA_TEST)
