@@ -38,7 +38,13 @@ const VTXT_ENTRY: usize = 8;
 const ATXT_LAYER: usize = 6;
 
 /// The highest alpha layer the original engine addresses.
-const MAX_ALPHA_LAYER: i16 = 5;
+const MAX_ALPHA_LAYER: u16 = 5;
+
+/// Opacity threshold above which a stored alpha weight is treated as a percentage.
+const PERCENT_WEIGHT_THRESHOLD: f32 = 1.0;
+
+/// Divisor applied to percentage-encoded alpha weights on load.
+const PERCENT_WEIGHT_DIVISOR: f32 = 100.0;
 
 /// The presence bits in the `LAND` data field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -279,10 +285,13 @@ fn base_layer(data: &[u8]) -> Result<BaseLayer> {
 fn alpha_layer(data: &[u8]) -> Result<AlphaLayer> {
     check_size(ATXT, data, 8)?;
 
+    let layer = u16::from_le_bytes([data[ATXT_LAYER], data[ATXT_LAYER + 1]]).min(MAX_ALPHA_LAYER);
+    let layer = i16::try_from(layer).unwrap_or_default();
+
     Ok(AlphaLayer {
         texture: FormId::from_raw(u32_value(ATXT, &data[..4])?),
         quadrant: Quadrant::from_raw(data[4])?,
-        layer: i16::from_le_bytes([data[ATXT_LAYER], data[ATXT_LAYER + 1]]).min(MAX_ALPHA_LAYER),
+        layer,
         weights: Vec::new(),
     })
 }
@@ -308,10 +317,13 @@ fn append_weights(layer: Option<&mut AlphaLayer>, data: &[u8]) -> Result<()> {
             return Err(DataError::InvalidWeight { vertex });
         }
 
-        layer.weights.push(VertexWeight {
-            vertex,
-            opacity: f32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]),
-        });
+        let mut opacity = f32::from_le_bytes([entry[4], entry[5], entry[6], entry[7]]);
+
+        if opacity > PERCENT_WEIGHT_THRESHOLD {
+            opacity /= PERCENT_WEIGHT_DIVISOR;
+        }
+
+        layer.weights.push(VertexWeight { vertex, opacity });
     }
 
     Ok(())

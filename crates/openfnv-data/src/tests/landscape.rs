@@ -36,6 +36,14 @@ fn color_payload() -> Vec<u8> {
     data
 }
 
+fn alpha_payload(form: u32, quadrant: u8, layer: [u8; 2]) -> Vec<u8> {
+    let mut data = form.to_le_bytes().to_vec();
+
+    data.extend_from_slice(&[quadrant, 9, layer[0], layer[1]]);
+
+    data
+}
+
 #[test]
 fn reconstructs_heights_with_row_resets_and_scale() {
     let mut deltas = [0i8; 1089];
@@ -73,9 +81,7 @@ fn decodes_normals_and_colours() {
 
 #[test]
 fn decodes_base_and_alpha_layers() {
-    let mut alpha = Vec::new();
-    alpha.extend_from_slice(&0x5678u32.to_le_bytes());
-    alpha.extend_from_slice(&[3, 9, 4, 0]);
+    let alpha = alpha_payload(0x5678, 3, [4, 0]);
 
     let mut weights = Vec::new();
     weights.extend_from_slice(&0u16.to_le_bytes());
@@ -112,13 +118,36 @@ fn decodes_base_and_alpha_layers() {
 
 #[test]
 fn clamps_alpha_layers_above_the_engine_limit() {
-    let mut alpha = Vec::new();
-    alpha.extend_from_slice(&0u32.to_le_bytes());
-    alpha.extend_from_slice(&[0, 9, 9, 0]);
-
+    let alpha = alpha_payload(0, 0, [9, 0]);
     let landscape = Landscape::decode([field(b"ATXT", &alpha)]).expect("landscape");
 
     assert_eq!(landscape.alpha_layers[0].layer, 5);
+
+    let high = alpha_payload(0, 0, [0xff, 0xff]);
+
+    let landscape = Landscape::decode([field(b"ATXT", &high)]).expect("landscape");
+
+    assert_eq!(landscape.alpha_layers[0].layer, 5);
+}
+
+#[test]
+fn converts_percent_encoded_vertex_weights_on_load() {
+    let alpha = alpha_payload(0, 0, [0, 0]);
+    let mut weights = Vec::new();
+
+    for (vertex, opacity) in [(0u16, 1.0f32), (1, 50.0), (2, 0.25)] {
+        weights.extend_from_slice(&vertex.to_le_bytes());
+        weights.extend_from_slice(&0u16.to_le_bytes());
+        weights.extend_from_slice(&opacity.to_le_bytes());
+    }
+
+    let landscape =
+        Landscape::decode([field(b"ATXT", &alpha), field(b"VTXT", &weights)]).expect("landscape");
+    let weights = &landscape.alpha_layers[0].weights;
+
+    assert_eq!(weights[0].opacity, 1.0);
+    assert!((weights[1].opacity - 0.5).abs() < f32::EPSILON);
+    assert!((weights[2].opacity - 0.25).abs() < f32::EPSILON);
 }
 
 #[test]
@@ -131,11 +160,9 @@ fn rejects_invalid_quadrants_and_weights() {
 
     assert!(matches!(error, DataError::InvalidQuadrant { quadrant: 4 }));
 
-    let mut alpha = Vec::new();
-    alpha.extend_from_slice(&0u32.to_le_bytes());
-    alpha.extend_from_slice(&[0, 9, 0, 0]);
-
+    let alpha = alpha_payload(0, 0, [0, 0]);
     let mut weights = Vec::new();
+
     weights.extend_from_slice(&289u16.to_le_bytes());
     weights.extend_from_slice(&0u16.to_le_bytes());
     weights.extend_from_slice(&1.0f32.to_le_bytes());
