@@ -1,9 +1,11 @@
 //! Shared imports and trait defaults for sky materials.
 
+pub(crate) use core::marker::PhantomData;
+
 pub(crate) use bevy::asset::{load_internal_asset, uuid::Uuid};
 pub(crate) use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 pub(crate) use bevy::prelude::*;
-pub(crate) use bevy::render::mesh::MeshVertexBufferLayoutRef;
+pub(crate) use bevy::render::mesh::{MeshVertexAttribute, MeshVertexBufferLayoutRef, VertexFormat};
 pub(crate) use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
 };
@@ -54,3 +56,54 @@ macro_rules! sky_material_impl {
 }
 
 pub(crate) use sky_material_impl;
+
+/// Specializes a vertex layout from an explicit list of shader attributes.
+pub(crate) fn specialize_layout(
+    descriptor: &mut RenderPipelineDescriptor,
+    layout: &MeshVertexBufferLayoutRef,
+    attributes: &[bevy::render::mesh::VertexAttributeDescriptor],
+) -> Result<(), SpecializedMeshPipelineError> {
+    descriptor.vertex.buffers = vec![layout.0.get_layout(attributes)?];
+
+    Ok(())
+}
+
+/// Implements a sky material whose specialization uses a fixed attribute list.
+macro_rules! sky_material_layout_impl {
+    ($material:ty, $vertex:expr, $shader:ident, $alpha:ident, $bias:ident, [$($attribute:expr),+ $(,)?]) => {
+        fn specialize_vertex_layout(
+            _pipeline: &MaterialPipeline,
+            descriptor: &mut RenderPipelineDescriptor,
+            layout: &MeshVertexBufferLayoutRef,
+            _key: MaterialPipelineKey<$material>,
+        ) -> Result<(), SpecializedMeshPipelineError> {
+            $crate::sky::material::specialize_layout(descriptor, layout, &[$($attribute),+])
+        }
+
+        sky_material_impl!(
+            $material,
+            $vertex,
+            $shader,
+            $alpha,
+            $bias,
+            specialize_vertex_layout
+        );
+    };
+}
+
+pub(crate) use sky_material_layout_impl;
+
+/// Registers one internal material shader and its material pipeline plugin.
+macro_rules! register_material_plugin {
+    ($app:ident, $material:ty, $handle:ident, $path:literal) => {{
+        bevy::asset::load_internal_asset!(
+            $app,
+            $handle,
+            $path,
+            $crate::sky::material::Shader::from_wesl
+        );
+        $app.add_plugins($crate::sky::material::MaterialPlugin::<$material>::default());
+    }};
+}
+
+pub(crate) use register_material_plugin;
