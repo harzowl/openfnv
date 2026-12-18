@@ -71,6 +71,11 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::LeveledItem => data::load_leveled_item(context)?,
         RecordKind::ArmorAddon => data::load_armor_addon(context)?,
         RecordKind::ActorBase => data::load_actor_base(context)?,
+        RecordKind::Faction
+        | RecordKind::Race
+        | RecordKind::Class
+        | RecordKind::Perk
+        | RecordKind::VoiceType => {}
         RecordKind::Item => data::load_item(context)?,
         RecordKind::GameSetting => data::load_game_setting(context)?,
         RecordKind::ImageSpaceModifier => data::load_image_space_modifier(context)?,

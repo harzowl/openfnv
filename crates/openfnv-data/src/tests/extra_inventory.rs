@@ -85,7 +85,7 @@ fn decodes_armor_addons_and_actor_bases() {
     assert_eq!(addon.editor_id.as_deref(), Some("TestAddon"));
     assert_eq!(addon.name.as_deref(), Some("Test Addon"));
 
-    let mut acbs = vec![0u8; 16];
+    let mut acbs = vec![0u8; 24];
     acbs[0..4].copy_from_slice(&0x0000_0080u32.to_le_bytes());
     acbs[6..8].copy_from_slice(&420u16.to_le_bytes());
     acbs[8..10].copy_from_slice(&1500i16.to_le_bytes());
@@ -111,7 +111,7 @@ fn decodes_armor_addons_and_actor_bases() {
     assert_eq!(actor.script, Some(FormId::from_raw(0x0100_0700)));
 
     let error = ActorBase::decode(fields([(b"ACBS", &[0u8; 15])])).expect_err("short acbs");
-    assert!(matches!(error, DataError::WrongSize { expected: 16, .. }));
+    assert!(matches!(error, DataError::WrongSize { expected: 24, .. }));
 }
 
 #[test]
@@ -150,5 +150,194 @@ fn decodes_item_biped_model_list_and_maps_new_record_kinds() {
     assert_eq!(
         RecordKind::from_signature(Signature::new(*b"CREA")),
         Some(RecordKind::ActorBase)
+    );
+}
+
+fn full_actor_base() -> ActorBase {
+    let mut acbs = vec![0u8; 24];
+    acbs[0..4].copy_from_slice(&0x0000_009b_u32.to_le_bytes());
+    acbs[4..6].copy_from_slice(&90u16.to_le_bytes());
+    acbs[6..8].copy_from_slice(&125u16.to_le_bytes());
+    acbs[8..10].copy_from_slice(&12i16.to_le_bytes());
+    acbs[10..12].copy_from_slice(&2u16.to_le_bytes());
+    acbs[12..14].copy_from_slice(&20u16.to_le_bytes());
+    acbs[14..16].copy_from_slice(&110u16.to_le_bytes());
+    acbs[16..20].copy_from_slice(&(-25.0f32).to_le_bytes());
+    acbs[20..22].copy_from_slice(&15i16.to_le_bytes());
+    acbs[22..24].copy_from_slice(&0x0003u16.to_le_bytes());
+
+    let mut data = 321i32.to_le_bytes().to_vec();
+    data.extend_from_slice(&[6, 5, 4, 3, 2, 1, 7]);
+
+    let mut dnam = (0u8..14).collect::<Vec<u8>>();
+    dnam.extend((0u8..14).map(|value| value + 1));
+
+    let mut snam = 0x0100_0900u32.to_le_bytes().to_vec();
+    snam.extend_from_slice(&[2, 0, 0, 0]);
+
+    ActorBase::decode(fields([
+        (b"ACBS", &acbs),
+        (b"DATA", &data),
+        (b"DNAM", &dnam),
+        (b"SNAM", &snam),
+        (b"VTCK", &0x0100_0901u32.to_le_bytes()),
+        (b"INAM", &0x0100_0902u32.to_le_bytes()),
+        (b"TPLT", &0x0100_0903u32.to_le_bytes()),
+        (b"RNAM", &0x0100_0904u32.to_le_bytes()),
+        (b"CNAM", &0x0100_0905u32.to_le_bytes()),
+    ]))
+    .expect("actor")
+}
+
+#[test]
+fn decodes_actor_base_fields_and_creature_data() {
+    let actor = full_actor_base();
+
+    assert!(actor.is_female());
+    assert!(actor.is_essential());
+    assert!(actor.respawns());
+    assert!(actor.auto_calculates_stats());
+    assert_eq!(actor.fatigue, 90);
+    assert_eq!(actor.speed_multiplier, 110);
+    assert!((actor.karma + 25.0).abs() < 1e-6);
+    assert_eq!(actor.disposition, 15);
+    assert_eq!(actor.template_flags, 3);
+    assert_eq!(actor.base_health, 321);
+    assert_eq!(actor.max_health(), 321);
+    assert_eq!(actor.attributes.strength, 6);
+    assert_eq!(actor.attributes.luck, 7);
+    assert_eq!(actor.skills.len(), 14);
+    assert_eq!(actor.skills[0].base(), 1);
+    assert_eq!(actor.skills[13].base(), 27);
+    assert_eq!(actor.faction_rank(FormId::from_raw(0x0100_0900)), Some(2));
+    assert_eq!(actor.voice_type, Some(FormId::from_raw(0x0100_0901)));
+    assert_eq!(actor.race, Some(FormId::from_raw(0x0100_0904)));
+    assert_eq!(actor.class, Some(FormId::from_raw(0x0100_0905)));
+    assert_eq!(actor.base_actor_value(crate::ActorValue::Luck), 7.0);
+    assert_eq!(actor.base_actor_value(crate::ActorValue::Barter), 1.0);
+    assert_eq!(actor.base_actor_value(crate::ActorValue::Health), 321.0);
+
+    let mut creature_data = vec![6, 0, 0, 0];
+    creature_data.extend_from_slice(&77i16.to_le_bytes());
+    creature_data.extend_from_slice(&[0, 0, 0, 0]);
+    creature_data.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7]);
+
+    let creature = ActorBase::decode_for_signature(
+        Signature::new(*b"CREA"),
+        fields([(b"DATA", &creature_data)]),
+    )
+    .expect("creature");
+
+    assert_eq!(creature.creature_type, Some(6));
+    assert_eq!(creature.base_health, 77);
+    assert_eq!(creature.attributes.charisma, 4);
+}
+
+#[test]
+fn decodes_faction_and_race_records() {
+    let mut xnam = 0x0100_0a00u32.to_le_bytes().to_vec();
+    xnam.extend_from_slice(&(-4i32).to_le_bytes());
+    xnam.extend_from_slice(&2u32.to_le_bytes());
+
+    let faction = crate::Faction::decode(fields([
+        (b"EDID", b"TestFaction\0"),
+        (b"FULL", b"Test Faction\0"),
+        (b"DATA", &[0x03, 0, 0, 0]),
+        (b"XNAM", &xnam),
+        (b"RNAM", &0i32.to_le_bytes()),
+        (b"MNAM", b"Member\0"),
+        (b"FNAM", b"Member Female\0"),
+        (b"INAM", b"insignia.dds\0"),
+    ]))
+    .expect("faction");
+
+    assert!(faction.is_hidden());
+    assert!(faction.is_evil());
+    assert_eq!(faction.relations.len(), 1);
+    assert_eq!(faction.relations[0].modifier, -4);
+    assert_eq!(
+        faction.relations[0].fight_reaction,
+        crate::FactionReaction::Ally
+    );
+    assert_eq!(faction.rank_title(0, false), Some("Member"));
+    assert_eq!(faction.rank_title(0, true), Some("Member Female"));
+
+    let mut race_data = vec![0u8; 36];
+    race_data[32..36].copy_from_slice(&0x05u32.to_le_bytes());
+
+    let mut voices = 0x0100_0b00u32.to_le_bytes().to_vec();
+    voices.extend_from_slice(&0x0100_0b01u32.to_le_bytes());
+
+    let race = crate::Race::decode(fields([
+        (b"EDID", b"TestRace\0"),
+        (b"FULL", b"Test Race\0"),
+        (b"DATA", &race_data),
+        (b"VTCK", &voices),
+    ]))
+    .expect("race");
+
+    assert!(race.is_playable());
+    assert!(race.is_child());
+    assert_eq!(race.male_voice, Some(FormId::from_raw(0x0100_0b00)));
+    assert_eq!(race.female_voice, Some(FormId::from_raw(0x0100_0b01)));
+}
+
+#[test]
+fn decodes_class_perk_and_voice_records() {
+    let mut class_data = 32u32.to_le_bytes().to_vec();
+    class_data.extend_from_slice(&41u32.to_le_bytes());
+    class_data.extend_from_slice(&0u32.to_le_bytes());
+    class_data.extend_from_slice(&44u32.to_le_bytes());
+    class_data.extend_from_slice(&2u32.to_le_bytes());
+    class_data.extend_from_slice(&4u32.to_le_bytes());
+    class_data.extend_from_slice(&40u8.to_le_bytes());
+    class_data.extend_from_slice(&[100u8, 0]);
+
+    let class = crate::Class::decode(fields([
+        (b"EDID", b"TestClass\0"),
+        (b"DATA", &class_data),
+        (b"ATTR", &[7, 6, 5, 4, 3, 2, 1]),
+    ]))
+    .expect("class");
+
+    assert_eq!(
+        class.tag_skills,
+        vec![
+            crate::ActorValue::Barter,
+            crate::ActorValue::Guns,
+            crate::ActorValue::Survival
+        ]
+    );
+    assert!(class.is_guard());
+    assert_eq!(class.services, 4);
+    assert_eq!(class.teaches, 40);
+    assert_eq!(class.max_training, 100);
+    assert_eq!(class.attributes.agility, 2);
+
+    let perk = crate::Perk::decode(fields([
+        (b"EDID", b"TestPerk\0"),
+        (b"FULL", b"Test Perk\0"),
+        (b"DATA", &[1, 4, 3, 1, 0]),
+    ]))
+    .expect("perk");
+
+    assert!(perk.is_trait);
+    assert_eq!(perk.min_level, 4);
+    assert_eq!(perk.max_rank(), 3);
+    assert!(perk.is_playable);
+    assert!(!perk.is_hidden);
+
+    let voice = crate::VoiceType::decode(fields([(b"EDID", b"TestVoice\0"), (b"DNAM", &[0x03])]))
+        .expect("voice");
+
+    assert!(voice.allows_default_dialog);
+    assert!(voice.is_female);
+    assert_eq!(
+        RecordKind::from_signature(Signature::new(*b"FACT")),
+        Some(RecordKind::Faction)
+    );
+    assert_eq!(
+        RecordKind::from_signature(Signature::new(*b"VTYP")),
+        Some(RecordKind::VoiceType)
     );
 }
