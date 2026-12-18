@@ -22,6 +22,38 @@ impl World {
         self.scripts.get(&form)
     }
 
+    /// Returns a script component by resolved FormID.
+    #[must_use]
+    pub fn script_by_form(&self, form: FormId) -> Option<&Script> {
+        self.form(form).and_then(|handle| self.script_data(handle))
+    }
+
+    /// Returns the script form attached to a scriptable base form.
+    #[must_use]
+    pub fn script_attachment(&self, form: FormId) -> Option<FormId> {
+        let handle = self.form(form)?;
+
+        if let Some(item) = self.item_data(handle) {
+            return item.script;
+        }
+
+        if let Some(static_data) = self.static_data(handle) {
+            return static_data.script;
+        }
+
+        self.actor_base_by_form(form).and_then(|actor| actor.script)
+    }
+
+    /// Returns the script attached to a placed reference through its base form.
+    #[must_use]
+    pub fn reference_script(&self, form: FormId) -> Option<FormId> {
+        let handle = self.form(form)?;
+        let reference = self.reference_by_form(handle)?;
+        let base = self.reference(reference)?.data().base;
+
+        self.script_attachment(base)
+    }
+
     /// Requires a `QUST` form.
     pub fn set_quest(&mut self, form: FormHandle, value: Quest) -> Result<()> {
         self.require_kind(form, RecordKind::Quest)?;

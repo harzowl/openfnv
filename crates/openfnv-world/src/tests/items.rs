@@ -3,10 +3,10 @@
 use openfnv_core::FormId;
 use openfnv_data::{
     ActorBase, ArmorAddon, ContainerEntry, FormList, Item, ItemKind, LeveledItem, LeveledItemEntry,
-    RecordKind,
+    RecordKind, Script, Static,
 };
 
-use super::{add, id};
+use super::{add, id, reference_value, world_with_cell};
 use crate::{World, WorldError};
 
 fn item(kind: ItemKind, value: i32) -> Item {
@@ -130,4 +130,63 @@ fn stores_leveled_lists_armor_addons_and_actor_bases() {
         .set_actor_base(actor_form, actor.clone())
         .expect("actor base");
     assert_eq!(world.actor_base_by_form(id(0x822)), Some(&actor));
+}
+
+#[test]
+fn resolves_script_attachments_on_items_statics_actors_and_references() {
+    let (mut world, stat, _, cell) = world_with_cell();
+    let script_form = add(&mut world, 0x810, RecordKind::Script);
+    let script = Script {
+        editor_id: Some("AttachedScript".to_string()),
+        ..Script::default()
+    };
+    world.set_script(script_form, script).expect("script");
+    world
+        .set_static(
+            stat,
+            Static {
+                editor_id: Some("ScriptedBase".to_string()),
+                model: None,
+                script: Some(id(0x810)),
+            },
+        )
+        .expect("static");
+    assert_eq!(world.script_attachment(id(0x800)), Some(id(0x810)));
+    assert_eq!(
+        world
+            .script_by_form(id(0x810))
+            .and_then(|script| script.editor_id.as_deref()),
+        Some("AttachedScript")
+    );
+
+    let item_form = add(&mut world, 0x811, RecordKind::Item);
+    world
+        .set_item(
+            item_form,
+            Item {
+                kind: ItemKind::Miscellaneous,
+                script: Some(id(0x810)),
+                ..Item::default()
+            },
+        )
+        .expect("item");
+    assert_eq!(world.script_attachment(id(0x811)), Some(id(0x810)));
+
+    let actor_form = add(&mut world, 0x812, RecordKind::ActorBase);
+    world
+        .set_actor_base(
+            actor_form,
+            ActorBase {
+                script: Some(id(0x810)),
+                ..ActorBase::default()
+            },
+        )
+        .expect("actor base");
+    assert_eq!(world.script_attachment(id(0x812)), Some(id(0x810)));
+
+    let reference_form = add(&mut world, 0x801, RecordKind::Reference);
+    world
+        .place_reference(reference_form, stat, cell, reference_value(id(0x800)))
+        .expect("reference");
+    assert_eq!(world.reference_script(id(0x801)), Some(id(0x810)));
 }
