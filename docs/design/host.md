@@ -70,6 +70,9 @@ Supported command handlers are:
 - `GetINISetting` / `GetINI <setting:category>` reads the live schema field recorded under that original INI name and echoes `INISetting <name> >> <value>`.
 - `RefreshINI` restores the live settings view from the loaded configuration or the last `SaveIniFiles` snapshot.
 - `SaveIniFiles` snapshots the live settings view in memory so `RefreshINI` can restore it; it never writes retail INI files.
+- `Show` / `TST <value>` echoes `Value = <value>` with four decimal places.
+- `ShowVars` / `SV` lists loaded globals in insertion order with script overrides and type-formatted values, returning the header and entries from the global fallback; reference-script and container item locals remain tracked in #467.
+- `ToggleScripts` / `TSCR` toggles session script processing and echoes `Script processing enabled.` or `Script processing disabled.`.
 
 The game-setting and INI commands follow [ADR 0016](../adr/0016-own-settings-and-ini-provenance.md): GMST values come from loaded game data, while original INI names resolve to fields carrying matching `legacy_field` metadata in the live `RenderSettings` view. Floats echo with two decimals, booleans as `1` or `0`, and strings raw. `RefreshINI` and `SaveIniFiles` operate only on the in-memory settings snapshot and never read or write retail configuration files.
 
