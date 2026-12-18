@@ -236,6 +236,23 @@ fn clear_missing_settings(
     had_selection.then(TerrainLodRequest::default)
 }
 
+/// Compares block selections regardless of nearest-first ordering.
+fn same_blocks(
+    left: &[super::objects::ObjectBlockRequest],
+    right: &[super::objects::ObjectBlockRequest],
+) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+
+    let mut left = left.to_vec();
+    let mut right = right.to_vec();
+    left.sort_by_key(|block| (block.node, block.high));
+    right.sort_by_key(|block| (block.node, block.high));
+
+    left == right
+}
+
 /// Selects nodes and blocks for a changed view and stores them as current state.
 ///
 /// Returns `None` when the selected nodes and blocks are unchanged, so moving
@@ -255,7 +272,7 @@ fn select_lod_request(
         .selection_key
         .is_some_and(|previous| previous.root_id == root_id)
         && state.nodes == nodes
-        && state.blocks == blocks;
+        && same_blocks(&state.blocks, &blocks);
     state.view = view;
     state.selection_key = Some(key);
 
@@ -272,4 +289,29 @@ fn select_lod_request(
         nodes,
         blocks,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::terrain_lod::objects::ObjectBlockRequest;
+    use crate::terrain_lod::tree::LodNodeKey;
+
+    /// Builds one object block selection request.
+    fn block(x: i16, high: bool) -> ObjectBlockRequest {
+        ObjectBlockRequest {
+            node: LodNodeKey { level: 4, x, y: 0 },
+            high,
+        }
+    }
+
+    #[test]
+    fn same_blocks_ignores_nearest_first_reordering() {
+        let left = [block(0, false), block(4, true)];
+        let right = [block(4, true), block(0, false)];
+
+        assert!(same_blocks(&left, &right));
+        assert!(!same_blocks(&left, &[block(0, false)]));
+        assert!(!same_blocks(&left, &[block(0, true), block(4, true)]));
+    }
 }
