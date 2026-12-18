@@ -9,11 +9,9 @@ use super::Session;
 use super::access::player_rotation;
 
 impl Session {
-    /// Runs the due quest scripts for one host frame.
-    pub(super) fn update_scripts(&mut self, delta: Seconds) {
-        let Some(position) = self.physics.character_position(&self.character) else {
-            return;
-        };
+    /// Builds the read-only script view for the current session frame.
+    pub(super) fn script_view(&self) -> Option<ScriptView> {
+        let position = self.physics.character_position(&self.character)?;
         let feet = Position::new(
             position.x,
             position.y,
@@ -21,9 +19,9 @@ impl Session {
         );
         let rotation = player_rotation(self.rotation);
         let interior = self.worldspace.is_none();
-        let mut world = self
+        let world = self
             .world
-            .write()
+            .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let raining = self.weather.is_raining(&world);
         let snowing = self.weather.is_snowing(&world);
@@ -32,7 +30,8 @@ impl Session {
             .current
             .and_then(|handle| world.form_data(handle))
             .map(|form| form.id());
-        let view = ScriptView {
+
+        Some(ScriptView {
             feet,
             rotation,
             interior,
@@ -45,11 +44,35 @@ impl Session {
             container: None,
             player_level: 1,
             player_cell: Some(self.cell_id),
-            frame_delta: delta.value(),
+            frame_delta: 0.0,
+        })
+    }
+
+    /// Runs the due quest scripts for one host frame.
+    pub(super) fn update_scripts(&mut self, delta: Seconds) {
+        let Some(mut view) = self.script_view() else {
+            return;
         };
+        view.frame_delta = delta.value();
+
+        let mut world = self
+            .world
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         self.script.update(&mut world, delta, &view);
+
+        let speed_override = self.script.actor_explicit_value(
+            &world,
+            openfnv_core::FormId::from_raw(0x14),
+            openfnv_data::ActorValue::SpeedMult,
+        );
         drop(world);
+
+        if let Some(value) = speed_override.filter(|value| value.is_finite() && *value > 0.0) {
+            self.set_speed_multiplier(value);
+        }
+
         self.apply_script_time_multiplier();
         self.apply_script_weather_actions();
     }
