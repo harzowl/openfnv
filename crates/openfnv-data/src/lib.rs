@@ -21,6 +21,8 @@ pub use openfnv_core::{
     Acceleration, ByteRgba, Degrees, Direction, Extents, GameTime, GameUnits, GameUnitsPerSecond,
     Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
 };
+pub use records::actor_base::ActorBase;
+pub use records::armor_addon::ArmorAddon;
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
 pub use records::form_list::FormList;
 pub use records::image_space::{
@@ -32,6 +34,7 @@ pub use records::landscape::{
     AlphaLayer, BaseLayer, ColorGrid, HeightGrid, Landscape, LandscapeFlags, NormalGrid, Quadrant,
     VertexWeight,
 };
+pub use records::leveled_item::{LeveledItem, LeveledItemEntry};
 pub use records::parameter_data::{
     ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceParameters,
     ImageSpaceQuad, ImageSpaceTriple,

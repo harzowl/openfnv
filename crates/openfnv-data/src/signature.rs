@@ -78,6 +78,15 @@ record_kinds! {
     /// `FLST`; ordered form lists used by inventory commands.
     FormList => [FLST],
 
+    /// `LVLI`; leveled item selection lists.
+    LeveledItem => [LVLI],
+
+    /// `ARMA`; armor addon display names for biped model lists.
+    ArmorAddon => [ARMA],
+
+    /// `NPC_` or `CREA`; actor base configuration including barter gold.
+    ActorBase => [NPC_, CREA],
+
     /// Inventory item and container records sharing one item component.
     Item => [
         ARMO, BOOK, CONT, INGR, MISC, WEAP, AMMO, KEYM, ALCH, NOTE, IMOD, CMNY, CCRD, LIGH, CHIP,
@@ -158,6 +167,18 @@ const GLOB: Signature = Signature::new(*b"GLOB");
 
 /// The form-list record signature.
 const FLST: Signature = Signature::new(*b"FLST");
+
+/// The leveled-item record signature.
+const LVLI: Signature = Signature::new(*b"LVLI");
+
+/// The armor-addon record signature.
+const ARMA: Signature = Signature::new(*b"ARMA");
+
+/// The non-player-character base record signature.
+const NPC_: Signature = Signature::new(*b"NPC_");
+
+/// The creature base record signature.
+const CREA: Signature = Signature::new(*b"CREA");
 
 /// Armor item record signature.
 pub(crate) const ARMO: Signature = Signature::new(*b"ARMO");
@@ -415,3 +436,21 @@ pub(crate) const CNTO: Signature = Signature::new(*b"CNTO");
 
 /// Container item extra data subrecord.
 pub(crate) const COED: Signature = Signature::new(*b"COED");
+
+/// Biped model form-list link subrecord.
+pub(crate) const BIPL: Signature = Signature::new(*b"BIPL");
+
+/// Leveled-list chance-none subrecord.
+pub(crate) const LVLD: Signature = Signature::new(*b"LVLD");
+
+/// Leveled-list flags subrecord.
+pub(crate) const LVLF: Signature = Signature::new(*b"LVLF");
+
+/// Leveled-list chance global form subrecord.
+pub(crate) const LVLG: Signature = Signature::new(*b"LVLG");
+
+/// Leveled-list entry subrecord.
+pub(crate) const LVLO: Signature = Signature::new(*b"LVLO");
+
+/// Actor base configuration subrecord.
+pub(crate) const ACBS: Signature = Signature::new(*b"ACBS");
