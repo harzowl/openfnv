@@ -54,7 +54,7 @@ pub(crate) struct TerrainLodRequest {
     /// Selected leaf nodes in deterministic traversal order.
     nodes: Vec<LodNodeKey>,
 
-    /// Selected distant-object blocks in deterministic traversal order.
+    /// Selected distant-object blocks in nearest-first deterministic order.
     blocks: Vec<ObjectBlockRequest>,
 }
 
@@ -162,7 +162,8 @@ impl Plugin for TerrainLodPlugin {
                     stream_terrain_lod,
                     stream_object_lod,
                 )
-                    .chain(),
+                    .chain()
+                    .after(crate::scene::stream::SceneStreamSet),
             );
     }
 }

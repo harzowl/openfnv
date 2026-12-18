@@ -8,7 +8,7 @@ use openfnv_core::ByteRgba;
 
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
-use crate::scene::fade::SceneFade;
+use crate::scene::fade::{AlphaFade, SceneFade};
 use crate::scene::worker::{PreparedChunk, PreparedMaterial, PreparedMesh};
 use crate::terrain::material::{TerrainMaterial, TerrainUniform};
 
@@ -46,6 +46,9 @@ pub(crate) struct SpawnedChunk {
 
     /// Decoded texture assets owned by this chunk.
     pub(crate) images: Vec<Handle<Image>>,
+
+    /// Full-detail building/object handover fade.
+    pub(crate) fade: AlphaFade,
 }
 
 /// One chunk currently being spawned under the main-thread budget.
@@ -190,6 +193,7 @@ fn start_chunk(
             meshes: Vec::new(),
             materials: Vec::new(),
             images: image_handles,
+            fade: AlphaFade::hidden(),
         },
         images: mapped,
         next_mesh: 0,
@@ -298,6 +302,7 @@ fn spawn_world_mesh(
     }
 
     material.set_coverage_enabled(options.transparency_coverage);
+    material.set_chunk_fade_alpha(0.0);
 
     let handle = materials.add(material);
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());

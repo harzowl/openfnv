@@ -103,6 +103,9 @@ pub(crate) struct WorldMaterial {
 
     /// Per-node fade multiplier applied to the material alpha.
     fade_alpha: f32,
+
+    /// Per-chunk handover fade multiplier applied to the material alpha.
+    chunk_fade_alpha: f32,
 }
 
 impl WorldMaterial {
@@ -119,6 +122,7 @@ impl WorldMaterial {
             coverage: CoverageMode::Off,
             base_alpha,
             fade_alpha: 1.0,
+            chunk_fade_alpha: 1.0,
         }
     }
 
@@ -152,10 +156,10 @@ impl WorldMaterial {
     /// Replaces the base colour while retaining its original alpha for fades.
     pub(crate) fn set_base_color(&mut self, color: Color) {
         self.base_alpha = color.alpha();
-        self.base.base_color = color.with_alpha(self.base_alpha * self.fade_alpha);
+        self.apply_fade_alpha();
     }
 
-    /// Scales the material's output alpha for a BSFadeNode fade.
+    /// Scales the material's output alpha for a BSFadeNode or object LOD fade.
     pub(crate) fn set_fade_alpha(&mut self, alpha: f32) {
         let alpha = alpha.clamp(0.0, 1.0);
 
@@ -164,7 +168,26 @@ impl WorldMaterial {
         }
 
         self.fade_alpha = alpha;
-        self.base.base_color = self.base.base_color.with_alpha(self.base_alpha * alpha);
+        self.apply_fade_alpha();
+    }
+
+    /// Scales the material's output alpha for a full-detail chunk handover.
+    pub(crate) fn set_chunk_fade_alpha(&mut self, alpha: f32) {
+        let alpha = alpha.clamp(0.0, 1.0);
+
+        if (self.chunk_fade_alpha - alpha).abs() <= f32::EPSILON {
+            return;
+        }
+
+        self.chunk_fade_alpha = alpha;
+        self.apply_fade_alpha();
+    }
+
+    /// Writes the combined fade alpha into the base colour.
+    fn apply_fade_alpha(&mut self) {
+        let alpha = self.base_alpha * self.fade_alpha * self.chunk_fade_alpha;
+
+        self.base.base_color = self.base.base_color.with_alpha(alpha);
     }
 
     /// Returns the fade multiplier applied to the material alpha.
@@ -172,6 +195,13 @@ impl WorldMaterial {
     #[must_use]
     pub(crate) fn fade_alpha(&self) -> f32 {
         self.fade_alpha
+    }
+
+    /// Returns the chunk handover multiplier applied to the material alpha.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn chunk_fade_alpha(&self) -> f32 {
+        self.chunk_fade_alpha
     }
 
     /// Returns the coverage mode selected by the renderer settings.
@@ -188,7 +218,7 @@ impl WorldMaterial {
 
     /// Returns whether this material is drawn through the alpha blend path.
     fn blends(&self) -> bool {
-        self.blend || self.fade_alpha < 1.0
+        self.blend || self.fade_alpha < 1.0 || self.chunk_fade_alpha < 1.0
     }
 
     /// Returns the key bits that drive shader branches for this material.

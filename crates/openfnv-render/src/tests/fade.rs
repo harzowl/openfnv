@@ -3,7 +3,10 @@
 use openfnv_core::Position;
 use openfnv_settings::Lod;
 
-use crate::scene::fade::{ModelFade, SceneFade, advance_fade, fade_range, target_fade};
+use crate::scene::fade::{
+    AlphaFade, HANDOVER_FADE_IN_SECONDS, HANDOVER_FADE_OUT_SECONDS, ModelFade, SceneFade,
+    advance_fade, fade_range, fade_visibility, target_fade,
+};
 
 /// Returns settings with simple unit multipliers for distance tests.
 fn unit_lod() -> Lod {
@@ -75,7 +78,7 @@ fn small_models_snap_with_retail_hysteresis() {
 }
 
 #[test]
-fn large_models_fade_over_the_retail_fade_times() {
+fn large_models_snap_on_first_sight_and_fade_on_later_changes() {
     let lod = Lod {
         object_fade_multiplier: 15.0,
         ..unit_lod()
@@ -92,13 +95,6 @@ fn large_models_fade_over_the_retail_fade_times() {
     let far = Position::new(16_000.0, 0.0, 0.0);
 
     advance_fade(&mut fade, near, 5, &lod, 0.25);
-    assert!((fade.current - 0.1).abs() < 1e-6);
-    assert!(!fade.faded_in);
-
-    for _ in 0..9 {
-        advance_fade(&mut fade, near, 5, &lod, 0.25);
-    }
-
     assert_eq!((fade.current, fade.faded_in), (1.0, true));
 
     advance_fade(&mut fade, far, 5, &lod, 0.25);
@@ -110,6 +106,32 @@ fn large_models_fade_over_the_retail_fade_times() {
     }
 
     assert_eq!((fade.current, fade.faded_in), (0.0, false));
+
+    advance_fade(&mut fade, near, 5, &lod, 0.25);
+    assert!((fade.current - 0.1).abs() < 1e-6);
+    assert!(!fade.faded_in);
+
+    for _ in 0..9 {
+        advance_fade(&mut fade, near, 5, &lod, 0.25);
+    }
+
+    assert_eq!((fade.current, fade.faded_in), (1.0, true));
+}
+
+#[test]
+fn newly_spawned_large_model_is_fully_visible_on_first_frame() {
+    let lod = Lod::default();
+    let mut fade = SceneFade::new(
+        ModelFade {
+            center: Position::ZERO,
+            radius: 1000.0,
+        },
+        lod.object_fade_multiplier,
+    );
+
+    advance_fade(&mut fade, Position::ZERO, 5, &lod, 1.0 / 60.0);
+
+    assert_eq!((fade.current, fade.faded_in), (1.0, true));
 }
 
 #[test]
@@ -135,8 +157,44 @@ fn world_material_fade_scales_alpha_and_switches_to_blend() {
     assert_eq!(material.fade_alpha(), 0.5);
     assert_eq!(material.base().base_color.alpha(), 0.5);
 
+    material.set_chunk_fade_alpha(0.5);
+
+    assert_eq!(material.chunk_fade_alpha(), 0.5);
+    assert_eq!(material.base().base_color.alpha(), 0.25);
+
+    material.set_chunk_fade_alpha(1.0);
+    assert_eq!(material.base().base_color.alpha(), 0.5);
+
     material.set_fade_alpha(1.0);
 
     assert_eq!(material.alpha_mode(), AlphaMode::Opaque);
     assert_eq!(material.base().base_color.alpha(), 1.0);
+}
+
+#[test]
+fn fade_visibility_inherits_the_chunk_root() {
+    use bevy::prelude::Visibility;
+
+    assert_eq!(fade_visibility(true), Visibility::Inherited);
+    assert_eq!(fade_visibility(false), Visibility::Hidden);
+}
+
+#[test]
+fn handover_alpha_fades_in_and_out_over_short_durations() {
+    let mut fade = AlphaFade::hidden();
+
+    fade.set_target(1.0);
+    assert!(fade.advance(0.1));
+    assert!((fade.alpha() - 0.1 / HANDOVER_FADE_IN_SECONDS).abs() < 1e-5);
+    assert!(fade.advance(10.0));
+    assert_eq!(fade.alpha(), 1.0);
+    assert!(!fade.is_active());
+    assert!(!fade.advance(10.0));
+
+    fade.set_target(0.0);
+    assert!(fade.advance(0.1));
+    assert!((fade.alpha() - (1.0 - 0.1 / HANDOVER_FADE_OUT_SECONDS)).abs() < 1e-5);
+    assert!(fade.advance(10.0));
+    assert_eq!(fade.alpha(), 0.0);
+    assert!(fade.is_hidden());
 }

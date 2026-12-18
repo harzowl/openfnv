@@ -39,7 +39,14 @@ const MAX_RETIRING_CHUNKS: usize = 64;
 
 mod access;
 mod assets;
-use assets::{retire_chunk_stream, spawn_chunk_stream};
+mod fade;
+
+use assets::{retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
+use fade::start_fade_out;
+
+/// System set covering request, spawn, retire and fade updates for scene chunks.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct SceneStreamSet;
 
 /// The scene streaming plugin.
 pub(crate) struct SceneStreamPlugin;
@@ -54,10 +61,12 @@ impl Plugin for SceneStreamPlugin {
                     request_scene,
                     poll_scene,
                     spawn_chunk_stream::<SceneStream>,
+                    update_chunk_stream_fades::<SceneStream>,
                     retire_chunk_stream::<SceneStream>,
                     update_scene_fades,
                 )
-                    .chain(),
+                    .chain()
+                    .in_set(SceneStreamSet),
             );
     }
 }
@@ -78,6 +87,9 @@ pub(crate) struct ChunkStream {
 
     /// Desired window being spawned incrementally.
     spawning: Option<SpawningWindow>,
+
+    /// Leaving chunks fading out while the LOD underlay stays visible.
+    fading: Vec<SpawnedChunk>,
 
     /// Chunks hidden and waiting for budgeted release.
     retiring: Vec<SpawnedChunk>,
@@ -144,7 +156,7 @@ impl ChunkStream {
             (finished_chunks, finished)
         };
 
-        for chunk in finished_chunks {
+        for mut chunk in finished_chunks {
             if let ChunkKey::Cell { cell, .. } = chunk.key {
                 let replaced: Vec<ChunkKey> = self
                     .current
@@ -163,11 +175,12 @@ impl ChunkStream {
 
                 for key in replaced {
                     if let Some(old) = self.current.remove(&key) {
-                        retire(commands, old, &mut self.retiring);
+                        start_fade_out(old, &mut self.fading);
                     }
                 }
             }
 
+            chunk.fade.set_target(1.0);
             commands.entity(chunk.root).insert(Visibility::Visible);
             self.current.insert(chunk.key, chunk);
         }
@@ -179,7 +192,7 @@ impl ChunkStream {
         let Some(done) = self.spawning.take() else {
             return;
         };
-        apply_window(commands, done, &mut self.current, &mut self.retiring);
+        apply_window(done, &mut self.current, &mut self.fading);
     }
 
     /// Releases hidden chunks a few assets at a time.
@@ -251,6 +264,50 @@ pub(crate) struct SceneStream {
     chunks: ChunkStream,
 }
 
+impl SceneStream {
+    /// Returns cell FormIDs whose full-detail chunks are fully faded in.
+    pub(crate) fn visible_cell_forms(&self) -> impl Iterator<Item = openfnv_core::FormId> + '_ {
+        self.chunks
+            .current
+            .iter()
+            .filter_map(|(key, chunk)| match key {
+                ChunkKey::Cell { cell, .. } if chunk.fade.alpha() >= 1.0 => Some(*cell),
+                ChunkKey::Cell { .. } | ChunkKey::Reference { .. } => None,
+            })
+    }
+
+    /// Inserts one visible placeholder chunk in tests.
+    #[cfg(test)]
+    pub(crate) fn insert_chunk_for_test(&mut self, key: ChunkKey) {
+        self.chunks.current.insert(
+            key,
+            SpawnedChunk {
+                key,
+                root: Entity::PLACEHOLDER,
+                entities: Vec::new(),
+                meshes: Vec::new(),
+                materials: Vec::new(),
+                images: Vec::new(),
+                fade: crate::scene::fade::AlphaFade::opaque(),
+            },
+        );
+    }
+
+    /// Marks one exterior cell as having a visible scene chunk in tests.
+    #[cfg(test)]
+    pub(crate) fn insert_visible_cell_for_test(&mut self, cell: openfnv_core::FormId) {
+        self.insert_chunk_for_test(ChunkKey::Cell { cell, terrain: 0 });
+    }
+
+    /// Removes one test cell from the visible scene chunks.
+    #[cfg(test)]
+    pub(crate) fn remove_visible_cell_for_test(&mut self, cell: openfnv_core::FormId) {
+        self.chunks.current.retain(
+            |key, _| !matches!(key, ChunkKey::Cell { cell: existing, .. } if *existing == cell),
+        );
+    }
+}
+
 /// Requests the cell window under the player.
 fn request_scene(
     host: Option<Res<SessionHost>>,
@@ -312,10 +369,9 @@ fn poll_scene(
 
 /// Retires leaving chunks once every entering chunk has finished spawning.
 fn apply_window(
-    commands: &mut Commands,
     done: SpawningWindow,
     current: &mut HashMap<ChunkKey, SpawnedChunk>,
-    retiring: &mut Vec<SpawnedChunk>,
+    fading: &mut Vec<SpawnedChunk>,
 ) {
     let leaving: Vec<ChunkKey> = current
         .keys()
@@ -325,7 +381,7 @@ fn apply_window(
 
     for key in leaving {
         if let Some(chunk) = current.remove(&key) {
-            retire(commands, chunk, retiring);
+            start_fade_out(chunk, fading);
         }
     }
 }
@@ -394,3 +450,6 @@ fn retire(commands: &mut Commands, chunk: SpawnedChunk, retiring: &mut Vec<Spawn
     commands.entity(chunk.root).insert(Visibility::Hidden);
     retiring.push(chunk);
 }
+
+#[cfg(test)]
+mod tests;
