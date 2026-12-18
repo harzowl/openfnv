@@ -9,6 +9,9 @@ use openfnv_settings::{Settings, UiValue};
 pub struct RenderSettings {
     /// The complete loaded settings tree; fields stay in one schema.
     settings: Settings,
+
+    /// Loaded or last-saved configuration restored by `RefreshINI`.
+    saved: Settings,
 }
 
 impl Default for RenderSettings {
@@ -21,7 +24,19 @@ impl RenderSettings {
     /// Wraps loaded engine settings as the renderer's live resource.
     #[must_use]
     pub fn new(settings: Settings) -> Self {
-        Self { settings }
+        let saved = settings.clone();
+
+        Self { settings, saved }
+    }
+
+    /// Restores the live settings from the loaded or last-saved configuration.
+    pub fn refresh_settings(&mut self) {
+        self.settings = self.saved.clone();
+    }
+
+    /// Records the current live settings as the configuration restored by refresh.
+    pub fn save_settings(&mut self) {
+        self.saved = self.settings.clone();
     }
 
     /// Returns the loaded settings tree.

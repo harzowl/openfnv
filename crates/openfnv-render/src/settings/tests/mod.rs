@@ -41,6 +41,24 @@ fn transparency_coverage_follows_msaa() {
 }
 
 #[test]
+fn refresh_restores_the_loaded_or_last_saved_settings_view() {
+    let mut loaded = Settings::default();
+    loaded.gameplay.quest_script_delay = 8.0;
+
+    let mut render = RenderSettings::new(loaded);
+    render.settings_mut().gameplay.quest_script_delay = 12.0;
+
+    render.refresh_settings();
+    assert!((render.settings().gameplay.quest_script_delay - 8.0).abs() < f32::EPSILON);
+
+    render.settings_mut().debug.move_speed = 420.0;
+    render.save_settings();
+    render.settings_mut().debug.move_speed = 500.0;
+    render.refresh_settings();
+    assert!((render.settings().debug.move_speed - 420.0).abs() < f32::EPSILON);
+}
+
+#[test]
 fn in_ui_values_round_trip_through_the_loaded_settings() {
     let mut render = RenderSettings::default();
     assert_eq!(
