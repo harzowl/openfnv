@@ -25,6 +25,7 @@ mod fly;
 mod inventory;
 mod physics;
 mod save;
+mod save_inventory;
 mod script;
 mod terrain;
 mod water;

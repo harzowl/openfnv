@@ -33,6 +33,7 @@ pub(super) fn save_document(
             place,
             transform,
             globals: Vec::new(),
+            inventory: Default::default(),
         },
     }
 }

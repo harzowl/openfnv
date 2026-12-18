@@ -24,6 +24,33 @@ pub(crate) mod form_id {
     }
 }
 
+/// Serializes an optional `FormId` as a raw number or null.
+pub(crate) mod option_form_id {
+    use openfnv_core::FormId;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the raw FormID or null.
+    pub(crate) fn serialize<S>(value: &Option<FormId>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match value {
+            Some(form) => serializer.serialize_some(&form.raw()),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    /// Reads an optional raw FormID.
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Option<FormId>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = Option::<u32>::deserialize(deserializer)?;
+
+        Ok(raw.map(FormId::from_raw))
+    }
+}
+
 /// Serializes a `CellGrid` as named grid fields.
 pub(crate) mod cell_grid {
     use openfnv_data::CellGrid;

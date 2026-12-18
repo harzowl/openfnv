@@ -203,6 +203,38 @@ fn session_exposes_script_inventory_and_item_state() {
 }
 
 #[test]
+fn session_saves_and_restores_inventory_equipment_and_barter_state() {
+    let session = inventory_session();
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("inventory.ofsave");
+    session.save(&path).expect("save");
+
+    let (world, cell_id) = inventory_world();
+    let mut loaded = Session::new(world, cell_id, 2).expect("empty session");
+    loaded.load(&path).expect("load");
+    assert_inventory_state(&mut loaded);
+}
+
+#[test]
+fn loading_a_default_inventory_save_clears_runtime_overrides() {
+    let mut session = inventory_session();
+    let directory = tempfile::tempdir().expect("temp dir");
+    let path = directory.path().join("empty-inventory.ofsave");
+    let mut document = session.save_document(2).expect("document");
+    document.state.inventory = Default::default();
+    openfnv_save::write_document(&path, &document).expect("write");
+
+    session.load(&path).expect("load");
+    assert!(session.inventory(PLAYER).is_empty());
+    assert_eq!(session.item_value(ARMOR), Some(10));
+    assert!(!session.pc_can_use_power_armor());
+    assert_eq!(session.amount_sold_stolen(), 0);
+    assert_eq!(session.barter_gold(PLAYER), None);
+    assert_eq!(session.merchant_container(PLAYER), None);
+    assert_eq!(session.minimal_use(DOOR), None);
+}
+
+#[test]
 fn session_inventory_resolves_base_container_leveled_items() {
     let (world, cell_id) = inventory_world();
     let mut session = Session::new(world, cell_id, 2).expect("session");

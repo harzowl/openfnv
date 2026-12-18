@@ -10,6 +10,7 @@ use crate::error::{Result, SessionError};
 
 use super::Session;
 use super::access::player_rotation;
+use super::save_inventory::{restore_inventory, save_inventory};
 
 /// Default player name until character creation supplies one.
 // TODO(#27): take the player name and identity from the character UI.
@@ -119,6 +120,8 @@ impl Session {
         }
 
         self.apply_globals(&loaded.state.globals);
+        self.script
+            .restore_inventory_snapshot(&restore_inventory(&loaded.state.inventory));
 
         {
             let world = self
@@ -189,6 +192,7 @@ impl Session {
             place,
             transform: Transform::new(feet, rotation),
             globals,
+            inventory: save_inventory(&self.script.inventory_snapshot()),
         })
     }
 

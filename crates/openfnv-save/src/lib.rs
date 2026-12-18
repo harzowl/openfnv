@@ -25,4 +25,7 @@ pub use naming::{
     SaveEntry, backup_path, file_name, list_saves, next_save_number, saves_directory,
     scrubbed_name, sort_saves,
 };
-pub use state::{ChangedGlobal, LoadedSave, Place, SaveDocument, SaveState, State};
+pub use state::{
+    ChangedGlobal, LoadedSave, Place, SaveDocument, SaveInventoryState, SaveState, SavedInventory,
+    SavedInventoryStack, SavedItemValue, SavedReferenceInventory, State,
+};

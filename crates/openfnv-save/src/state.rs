@@ -40,6 +40,110 @@ pub struct ChangedGlobal {
     pub value: f32,
 }
 
+/// One saved inventory stack on a holder reference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedInventoryStack {
+    /// Base item form.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub item: FormId,
+
+    /// Stack count.
+    pub count: i32,
+
+    /// Condition fraction.
+    pub condition: f32,
+
+    /// Whether the stack was equipped.
+    pub equipped: bool,
+
+    /// Optional owner form attached to the stack.
+    #[serde(with = "crate::serde_fields::option_form_id")]
+    pub owner: Option<FormId>,
+
+    /// Optional leveled item list source.
+    #[serde(with = "crate::serde_fields::option_form_id")]
+    pub leveled_item: Option<FormId>,
+}
+
+/// Saved runtime inventory for one holder form.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedInventory {
+    /// FormID of the reference owning this inventory.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub holder: FormId,
+
+    /// Saved stacks in order.
+    #[serde(default)]
+    pub stacks: Vec<SavedInventoryStack>,
+}
+
+/// Saved item base value override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedItemValue {
+    /// Item base form.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub item: FormId,
+
+    /// Overridden base value.
+    pub value: i32,
+}
+
+/// Saved inventory-related reference overrides.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedReferenceInventory {
+    /// FormID of the reference holding the override.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub form: FormId,
+
+    /// Barter gold override, when set.
+    #[serde(default)]
+    pub barter_gold: Option<i32>,
+
+    /// Merchant container override, when set.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub merchant_container: Option<FormId>,
+
+    /// Door minimal-use override, when set.
+    #[serde(default)]
+    pub minimal_use: Option<bool>,
+}
+
+/// Dynamic inventory, equipment and barter state stored in a save.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SaveInventoryState {
+    /// Runtime inventories keyed by holder form.
+    #[serde(default)]
+    pub inventories: Vec<SavedInventory>,
+
+    /// Item base value overrides.
+    #[serde(default)]
+    pub item_values: Vec<SavedItemValue>,
+
+    /// Inventory-specific reference overrides.
+    #[serde(default)]
+    pub references: Vec<SavedReferenceInventory>,
+
+    /// Cumulative value of stolen goods sold by the player.
+    #[serde(default)]
+    pub amount_sold_stolen: i32,
+
+    /// Whether the player can use power armor.
+    #[serde(default)]
+    pub pc_can_use_power_armor: bool,
+}
+
+impl SaveInventoryState {
+    /// Returns whether every inventory field is at its default value.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.inventories.is_empty()
+            && self.item_values.is_empty()
+            && self.references.is_empty()
+            && self.amount_sold_stolen == 0
+            && !self.pc_can_use_power_armor
+    }
+}
+
 /// Reference-space state restored from a save.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
@@ -52,6 +156,10 @@ pub struct SaveState {
 
     /// Changed global values referenced by FormID.
     pub globals: Vec<ChangedGlobal>,
+
+    /// Dynamic inventory, equipment and barter state.
+    #[serde(default, skip_serializing_if = "SaveInventoryState::is_empty")]
+    pub inventory: SaveInventoryState,
 }
 
 /// Legacy name kept for callers that describe the restored state.

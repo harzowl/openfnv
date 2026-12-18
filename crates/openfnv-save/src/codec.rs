@@ -249,5 +249,15 @@ pub(crate) fn validate_document(document: &SaveDocument) -> Result<()> {
         }
     }
 
+    for inventory in &document.state.inventory.inventories {
+        for stack in &inventory.stacks {
+            if !stack.condition.is_finite() {
+                return Err(SaveError::malformed(
+                    "save contains a non-finite item condition",
+                ));
+            }
+        }
+    }
+
     Ok(())
 }
