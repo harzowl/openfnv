@@ -108,3 +108,20 @@ fn kills_all_actors_and_respects_invulnerability() {
 
     let _ = (CREATURE_BASE, NPC_A);
 }
+
+#[test]
+fn invulnerable_player_survives_lethal_actor_value_damage() {
+    let mut fixture = fixture();
+
+    fixture.eval(0x24c, A);
+    fixture.call(
+        0x181,
+        Some(PLAYER),
+        &[value_arg(ActorValue::Health), z_number(9999.0)],
+    );
+    assert_eq!(fixture.eval(0x02e, PLAYER), 0.0);
+
+    fixture.eval(0x24c, A);
+    fixture.eval(0x08c, PLAYER);
+    assert_eq!(fixture.eval(0x02e, PLAYER), 0.0);
+}
