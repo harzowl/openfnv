@@ -1,0 +1,133 @@
+//! Engine form-type codes and four-character record signatures.
+
+use openfnv_core::FormId;
+use openfnv_data::RecordKind;
+
+use crate::world::World;
+
+impl World {
+    /// Returns the engine form-type code for one loaded form.
+    #[must_use]
+    pub fn form_type_id(&self, form: FormId) -> Option<u32> {
+        let handle = self.form(form)?;
+
+        self.form_type_for_handle(handle)
+    }
+
+    /// Returns the four-character record signature for one loaded form.
+    #[must_use]
+    pub fn form_type_signature(&self, form: FormId) -> Option<&'static str> {
+        let handle = self.form(form)?;
+        let value = self.form_data(handle)?;
+
+        if value.kind() == RecordKind::Item {
+            let bytes = self
+                .item_data(handle)
+                .map(|item| *item.kind.signature().as_bytes())?;
+
+            return signature_text(&bytes);
+        }
+
+        Some(record_signature(value.kind()))
+    }
+
+    /// Returns the form-type code for one form handle.
+    pub(crate) fn form_type_for_handle(&self, handle: crate::form::FormHandle) -> Option<u32> {
+        let value = self.form_data(handle)?;
+
+        if value.kind() == RecordKind::Item {
+            return Some(
+                self.item_data(handle)
+                    .map_or(31, |item| item.kind.form_type()),
+            );
+        }
+
+        Some(record_form_type(value.kind()))
+    }
+}
+
+/// Maps a decoded record kind to its New Vegas form-type code.
+const fn record_form_type(kind: RecordKind) -> u32 {
+    match kind {
+        RecordKind::Static => 32,
+        RecordKind::StaticCollection => 33,
+        RecordKind::Door => 28,
+        RecordKind::Activator => 21,
+        RecordKind::Water => 78,
+        RecordKind::Weather => 53,
+        RecordKind::Climate => 54,
+        RecordKind::Region => 55,
+        RecordKind::Global => 6,
+        RecordKind::FormList => 85,
+        RecordKind::LeveledItem => 52,
+        RecordKind::ArmorAddon => 96,
+        RecordKind::ActorBase => 42,
+        RecordKind::Item => 31,
+        RecordKind::GameSetting => 3,
+        RecordKind::ImageSpaceModifier => 84,
+        RecordKind::ImageSpace => 83,
+        RecordKind::Worldspace => 65,
+        RecordKind::Cell => 57,
+        RecordKind::Reference => 58,
+        RecordKind::Landscape => 66,
+        RecordKind::LandTexture => 18,
+        RecordKind::TextureSet => 4,
+        RecordKind::Script => 17,
+        RecordKind::Quest => 71,
+        RecordKind::Other => 0,
+    }
+}
+
+/// Returns the four-character signature for a record kind.
+const fn record_signature(kind: RecordKind) -> &'static str {
+    match kind {
+        RecordKind::Static => "STAT",
+        RecordKind::StaticCollection => "SCOL",
+        RecordKind::Door => "DOOR",
+        RecordKind::Activator => "ACTI",
+        RecordKind::Water => "WATR",
+        RecordKind::Weather => "WTHR",
+        RecordKind::Climate => "CLMT",
+        RecordKind::Region => "REGN",
+        RecordKind::Global => "GLOB",
+        RecordKind::FormList => "FLST",
+        RecordKind::LeveledItem => "LVLI",
+        RecordKind::ArmorAddon => "ARMA",
+        RecordKind::ActorBase => "NPC_",
+        RecordKind::Item => "MISC",
+        RecordKind::GameSetting => "GMST",
+        RecordKind::ImageSpaceModifier => "IMAD",
+        RecordKind::ImageSpace => "IMGS",
+        RecordKind::Worldspace => "WRLD",
+        RecordKind::Cell => "CELL",
+        RecordKind::Reference => "REFR",
+        RecordKind::Landscape => "LAND",
+        RecordKind::LandTexture => "LTEX",
+        RecordKind::TextureSet => "TXST",
+        RecordKind::Script => "SCPT",
+        RecordKind::Quest => "QUST",
+        RecordKind::Other => "NONE",
+    }
+}
+
+/// Returns the static record name for a known item-body signature.
+fn signature_text(bytes: &[u8; 4]) -> Option<&'static str> {
+    Some(match bytes {
+        b"ARMO" => "ARMO",
+        b"BOOK" => "BOOK",
+        b"CONT" => "CONT",
+        b"INGR" => "INGR",
+        b"MISC" => "MISC",
+        b"WEAP" => "WEAP",
+        b"AMMO" => "AMMO",
+        b"KEYM" => "KEYM",
+        b"ALCH" => "ALCH",
+        b"NOTE" => "NOTE",
+        b"IMOD" => "IMOD",
+        b"CMNY" => "CMNY",
+        b"CCRD" => "CCRD",
+        b"LIGH" => "LIGH",
+        b"CHIP" => "CHIP",
+        _ => return None,
+    })
+}

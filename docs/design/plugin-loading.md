@@ -27,7 +27,7 @@ Labels are file-local FormIDs and are resolved through the same load order as re
 
 ## Enable state
 
-`REFR` decodes `XESP` into an enable-state parent and copies the record header's `0x800` flag into the reference's initially-disabled state. The loader resolves the parent FormID through the load order like the base form. Overrides replace those fields with each reference record.
+`REFR` decodes `XESP` into an enable-state parent, copies the record header's `0x800` flag into the reference's initially-disabled state, decodes `XLKR` linked references, `ONAM` open-by-default flags and `XLOC` lock data, and resolves the parent and linked-reference FormIDs through the load order like the base form. Overrides replace those fields with each reference record. `WATR` records keep a `RecordKind::Water` header without a component decoder so water remap commands can validate loaded forms.
 
 ## Spawn
 
