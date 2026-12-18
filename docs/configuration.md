@@ -73,11 +73,11 @@ openfnv --trace frame
 
 Possible values:
 
-- `off` — Tracing is disabled.
-- `all` — Record every OpenFNV span and frame.
-- `cpu` — Record CPU-side spans and frames.
-- `gpu` — Record only render spans and frames.
-- `frame` — Record only frame durations.
+- `off` - Tracing is disabled.
+- `all` - Record every OpenFNV span and frame.
+- `cpu` - Record CPU-side spans and frames.
+- `gpu` - Record only render spans and frames.
+- `frame` - Record only frame durations.
 
 ### `--trace-out <TRACE_OUT>`
 
@@ -291,10 +291,10 @@ antialiasing = "off"
 
 Possible values:
 
-- `off` — No multisampling.
-- `msaa2` — Two-sample MSAA.
-- `msaa4` — Four-sample MSAA.
-- `msaa8` — Eight-sample MSAA.
+- `off` - No multisampling.
+- `msaa2` - Two-sample MSAA.
+- `msaa4` - Four-sample MSAA.
+- `msaa8` - Eight-sample MSAA.
 
 ### `graphics.bloom`
 
