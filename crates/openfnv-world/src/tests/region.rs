@@ -36,6 +36,7 @@ fn weather_region(
         }],
         weather_override,
         weather_priority,
+        imposter_refs: Vec::new(),
     }
 }
 
@@ -47,6 +48,13 @@ fn cell_with_regions(world: &mut World, space: FormHandle, regions: Vec<u32>) ->
     world
         .add_cell(cell_form, cell_data, Some(space))
         .expect("cell")
+}
+
+fn world_with_space() -> (World, FormHandle) {
+    let mut world = World::new();
+    let space = add(&mut world, 0x800, RecordKind::Worldspace);
+
+    (world, space)
 }
 
 fn selected_cell_region(world: &mut World, space: FormHandle, regions: Vec<u32>) -> Option<String> {
@@ -132,8 +140,7 @@ fn cell_region_selection_keeps_the_last_listed_tie() {
 
 #[test]
 fn region_selection_does_not_use_regions_outside_the_cell_list() {
-    let mut world = World::new();
-    let space = add(&mut world, 0x800, RecordKind::Worldspace);
+    let (mut world, space) = world_with_space();
     let listed = add(&mut world, 0x810, RecordKind::Region);
     let unlisted = add(&mut world, 0x811, RecordKind::Region);
     world
@@ -153,6 +160,32 @@ fn region_selection_does_not_use_regions_outside_the_cell_list() {
 
     assert_eq!(in_cell, Some("Region820"));
     assert_eq!(geometric, Some("Region820"));
+}
+
+#[test]
+fn active_regions_supply_imposter_references_from_the_cell_list() {
+    let (mut world, space) = world_with_space();
+    let listed = add(&mut world, 0x820, RecordKind::Region);
+    let unlisted = add(&mut world, 0x821, RecordKind::Region);
+    let other_space = add(&mut world, 0x822, RecordKind::Region);
+    let mut listed_data = weather_region(0x800, 0x830, false, 50);
+    listed_data.imposter_refs = vec![id(0xa00), id(0xa01)];
+    world.set_region(listed, listed_data).expect("listed");
+
+    let mut unlisted_data = weather_region(0x800, 0x831, false, 50);
+    unlisted_data.imposter_refs = vec![id(0xa02)];
+    world.set_region(unlisted, unlisted_data).expect("unlisted");
+
+    let mut other_data = weather_region(0x801, 0x832, false, 50);
+    other_data.imposter_refs = vec![id(0xa03)];
+    world.set_region(other_space, other_data).expect("other");
+
+    let cell = cell_with_regions(&mut world, space, vec![0x820, 0x822]);
+    let active = world.cell_imposter_refs_at(cell, space, Position::new(5.0, 5.0, 0.0));
+    let outside = world.cell_imposter_refs_at(cell, space, Position::new(20.0, 5.0, 0.0));
+
+    assert_eq!(active, [id(0xa00), id(0xa01)]);
+    assert!(outside.is_empty());
 }
 
 #[test]

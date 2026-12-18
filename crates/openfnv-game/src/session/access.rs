@@ -2,7 +2,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use openfnv_core::{GameTime, PlanarDirection, Position, Radians, Triangle};
+use openfnv_core::{FormId, GameTime, PlanarDirection, Position, Radians, Triangle};
 use openfnv_data::{Rotation, Transform};
 use openfnv_world::{CellHandle, World};
 
@@ -156,6 +156,12 @@ impl Session {
     #[must_use]
     pub const fn days_passed(&self) -> u32 {
         self.days_passed
+    }
+
+    /// Returns whether an imposter reference is in an active cell region list.
+    #[must_use]
+    pub fn is_imposter_active(&self, reference: FormId) -> bool {
+        self.active_imposters.contains(&reference)
     }
 
     /// Returns the current cell, which follows the player across the exterior grid.

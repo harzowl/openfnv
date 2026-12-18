@@ -12,6 +12,9 @@ pub struct ModelPlacement {
     /// FormID of the placed reference that owns the model.
     pub owner: FormId,
 
+    /// Whether the owning reference has the special render imposter flag.
+    pub imposter: bool,
+
     /// Archive model path resolved from the static or collection part.
     pub model: String,
 
@@ -33,13 +36,14 @@ pub fn reference_placements(
     let Some(owner) = world.form_data(reference.form()).map(|value| value.id()) else {
         return;
     };
+    let imposter = reference.data().is_imposter();
 
     match form.kind() {
         RecordKind::Static | RecordKind::Door => {
-            push_static_placement(world, reference, owner, out);
+            push_static_placement(world, reference, owner, imposter, out);
         }
         RecordKind::StaticCollection => {
-            collection_placements(world, reference, owner, out);
+            collection_placements(world, reference, owner, imposter, out);
         }
         _ => {}
     }
@@ -50,6 +54,7 @@ fn push_static_placement(
     world: &World,
     reference: &openfnv_world::Reference,
     owner: FormId,
+    imposter: bool,
     out: &mut Vec<ModelPlacement>,
 ) {
     let Some(model) = static_model(world, reference.base()) else {
@@ -58,6 +63,7 @@ fn push_static_placement(
 
     out.push(ModelPlacement {
         owner,
+        imposter,
         model: model.to_string(),
         transform: reference_transform(reference.data()),
     });
@@ -94,6 +100,7 @@ fn collection_placements(
     world: &World,
     reference: &openfnv_world::Reference,
     owner: FormId,
+    imposter: bool,
     out: &mut Vec<ModelPlacement>,
 ) {
     let Some(collection) = world.static_collection_data(reference.base()) else {
@@ -112,6 +119,7 @@ fn collection_placements(
         for placement in &part.placements {
             out.push(ModelPlacement {
                 owner,
+                imposter,
                 model: model.to_string(),
                 transform: multiply(&base, &placement_transform(placement)),
             });
