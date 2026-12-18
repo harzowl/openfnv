@@ -4098,6 +4098,7 @@ dependencies = [
  "openfnv-game",
  "openfnv-loader",
  "openfnv-models",
+ "openfnv-save",
  "openfnv-settings",
  "openfnv-test-support",
  "openfnv-world",

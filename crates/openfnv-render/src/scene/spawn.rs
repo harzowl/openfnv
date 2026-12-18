@@ -9,6 +9,7 @@ use openfnv_core::ByteRgba;
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
 use crate::scene::fade::{AlphaFade, SceneFade};
+use crate::scene::imposter::SceneImposter;
 use crate::scene::worker::{PreparedChunk, PreparedMaterial, PreparedMesh};
 use crate::terrain::material::{TerrainMaterial, TerrainUniform};
 
@@ -119,6 +120,9 @@ struct WorldMeshSpawn<'a> {
 
     /// Solid fallback colour when a named texture does not resolve.
     fallback_color: Option<ByteRgba>,
+
+    /// Whether the mesh is a region imposter starting hidden.
+    imposter: bool,
 }
 
 /// Consumes the frame's mesh budget across entering chunks.
@@ -233,6 +237,7 @@ fn spawn_prepared_meshes(
                     material: material.as_ref(),
                     texture: *texture,
                     fallback_color: *fallback_color,
+                    imposter: prepared.imposter.is_some(),
                 },
                 assets.materials,
                 options,
@@ -254,7 +259,7 @@ fn spawn_prepared_meshes(
     }
 }
 
-/// Records one spawned mesh and applies any model fade data.
+/// Records one spawned mesh and applies any model fade or imposter data.
 fn finish_spawned_mesh(
     commands: &mut Commands,
     spawning: &mut SpawningChunk,
@@ -264,7 +269,11 @@ fn finish_spawned_mesh(
     material: SpawnedMaterial,
     options: SpawnOptions,
 ) {
-    if let Some(fade) = prepared.fade {
+    if let Some(reference) = prepared.imposter {
+        commands
+            .entity(entity)
+            .insert((SceneImposter::new(reference), Visibility::Hidden));
+    } else if let Some(fade) = prepared.fade {
         commands.entity(entity).insert((
             SceneFade::new(fade, options.object_fade_multiplier),
             Visibility::Hidden,
@@ -303,6 +312,10 @@ fn spawn_world_mesh(
 
     material.set_coverage_enabled(options.transparency_coverage);
     material.set_chunk_fade_alpha(0.0);
+
+    if spawn.imposter {
+        material.set_fade_alpha(0.0);
+    }
 
     let handle = materials.add(material);
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());

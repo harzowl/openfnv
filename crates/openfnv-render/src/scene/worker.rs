@@ -63,6 +63,9 @@ pub(crate) struct PreparedMesh {
 
     /// Retail fade descriptor for placed models.
     pub fade: Option<ModelFade>,
+
+    /// Owning reference FormID for a region-imposter mesh.
+    pub imposter: Option<openfnv_core::FormId>,
 }
 
 /// One reusable scene chunk prepared off the main thread.
@@ -379,7 +382,9 @@ pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<P
 
     let mut meshes = VecDeque::with_capacity(scene.meshes.len());
 
-    for (scene_mesh, fade) in scene.meshes.iter().zip(&scene.fades) {
+    for ((scene_mesh, fade), imposter) in
+        scene.meshes.iter().zip(&scene.fades).zip(&scene.imposters)
+    {
         if cancel.is_cancelled() {
             return None;
         }
@@ -407,6 +412,7 @@ pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<P
             mesh,
             material,
             fade: *fade,
+            imposter: *imposter,
         });
     }
 

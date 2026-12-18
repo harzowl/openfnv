@@ -9,6 +9,7 @@ mod precipitation;
 mod precipitation_retail;
 mod precipitation_visibility;
 pub(crate) mod retail;
+mod retail_imposter;
 mod retail_worker;
 mod sky;
 mod sky_units;

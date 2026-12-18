@@ -60,8 +60,11 @@ pub(crate) struct SceneChunk {
     /// Terrain first within the chunk, then placed statics.
     pub(crate) meshes: Vec<SceneMesh>,
 
-    /// Model fade data parallel to `meshes`; `None` for terrain.
+    /// Model fade data parallel to `meshes`; `None` for terrain and imposters.
     pub(crate) fades: Vec<Option<ModelFade>>,
+
+    /// Owning imposter reference FormID parallel to `meshes`.
+    pub(crate) imposters: Vec<Option<FormId>>,
 
     /// Texture sources indexed by [`SceneMesh::texture`].
     pub(crate) textures: Vec<Dds>,
@@ -86,6 +89,7 @@ impl SceneChunk {
             key,
             meshes: Vec::new(),
             fades: Vec::new(),
+            imposters: Vec::new(),
             textures: Vec::new(),
             terrain: 0,
             textured: 0,
@@ -307,6 +311,7 @@ mod tests {
             enable_parent: None,
             teleport: None,
             editor_id: Some("Ref".to_string()),
+            special_render_flags: 0,
         };
         world
             .place_reference(ref_form, stat, persistent, reference)

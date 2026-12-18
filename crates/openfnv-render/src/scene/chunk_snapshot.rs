@@ -158,13 +158,7 @@ pub(crate) fn build_chunk_snapshot(
             return None;
         }
 
-        place_model(
-            assets,
-            models,
-            &placement.model,
-            &placement.transform,
-            &mut statics,
-        );
+        place_model(assets, models, placement, &mut statics);
     }
 
     append_statics(&mut chunk, statics);
@@ -226,6 +220,7 @@ fn append_terrain_snapshot(
             terrain: Some(surface),
         });
         chunk.fades.push(None);
+        chunk.imposters.push(None);
         chunk.terrain += 1;
     }
 
@@ -238,6 +233,7 @@ fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
     let texture_count = statics.textures.len();
     let mut meshes = statics.meshes;
     let mut fades = statics.fades;
+    let mut imposters = statics.imposters;
     let mut textures = statics.textures;
     let missing = statics.missing_textures;
 
@@ -255,6 +251,8 @@ fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
     }
 
     chunk.fades.append(&mut fades);
+    chunk.imposters.append(&mut imposters);
     debug_assert_eq!(chunk.meshes.len(), chunk.fades.len());
+    debug_assert_eq!(chunk.meshes.len(), chunk.imposters.len());
     debug_assert_eq!(chunk.textures.len(), offset + texture_count);
 }

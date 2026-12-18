@@ -3,11 +3,11 @@
 use std::collections::{BTreeMap, HashMap};
 
 use openfnv_assets::AssetSource;
-use openfnv_core::{FormId, Position, TransformMatrix};
+use openfnv_core::{FormId, Position};
 use openfnv_data::{Landscape, Quadrant};
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Material;
-use openfnv_models::{ModelCache, cell_reference_placements, reference_placements};
+use openfnv_models::{ModelCache, ModelPlacement, cell_reference_placements, reference_placements};
 use openfnv_world::{Cell, CellHandle, ReferenceHandle, World};
 
 use crate::terrain::{DEFAULT_LAND_TEXTURE_PATH, QuadrantSource, TerrainBoundarySnapshot};
@@ -152,8 +152,11 @@ pub(in crate::scene) struct Statics {
     /// Scene meshes in terrain-first order; see `SceneMesh`.
     pub(in crate::scene) meshes: Vec<SceneMesh>,
 
-    /// Model fade data parallel to `meshes`; `None` for terrain.
+    /// Model fade data parallel to `meshes`; `None` for terrain and imposters.
     pub(in crate::scene) fades: Vec<Option<ModelFade>>,
+
+    /// Owning imposter reference FormID parallel to `meshes`.
+    pub(in crate::scene) imposters: Vec<Option<FormId>>,
 
     /// Texture sources, in first-use order.
     pub(in crate::scene) textures: Vec<Dds>,
@@ -230,13 +233,7 @@ pub(in crate::scene) fn build_statics(
         }
 
         for placement in &placements {
-            place_model(
-                assets,
-                models,
-                &placement.model,
-                &placement.transform,
-                &mut result,
-            );
+            place_model(assets, models, placement, &mut result);
         }
     }
 
@@ -271,13 +268,7 @@ fn add_reference_placements(
     reference_placements(world, reference, placements);
 
     for placement in placements.iter() {
-        place_model(
-            assets,
-            models,
-            &placement.model,
-            &placement.transform,
-            result,
-        );
+        place_model(assets, models, placement, result);
     }
 }
 
@@ -285,11 +276,10 @@ fn add_reference_placements(
 pub(in crate::scene) fn place_model(
     assets: &AssetSource,
     models: &ModelCache,
-    model: &str,
-    transform: &TransformMatrix,
+    placement: &ModelPlacement,
     result: &mut Statics,
 ) {
-    let Some(parsed) = models.model(assets, model) else {
+    let Some(parsed) = models.model(assets, &placement.model) else {
         result.skipped += 1;
 
         return;
@@ -301,12 +291,12 @@ pub(in crate::scene) fn place_model(
     };
 
     let fade = ModelFade {
-        center: transform.transform_point(Position::ZERO),
+        center: placement.transform.transform_point(Position::ZERO),
         radius: model_bound_radius(scene),
     };
 
     for source in &scene.meshes {
-        let world = multiply(transform, &source.world);
+        let world = multiply(&placement.transform, &source.world);
         let material = RenderMaterial::from_nif(&source.material);
         let path = source
             .material
@@ -327,7 +317,10 @@ pub(in crate::scene) fn place_model(
             texture,
             terrain: None,
         });
-        result.fades.push(Some(fade));
+        result.fades.push((!placement.imposter).then_some(fade));
+        result
+            .imposters
+            .push(placement.imposter.then_some(placement.owner));
     }
 }
 
