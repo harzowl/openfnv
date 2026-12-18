@@ -20,6 +20,9 @@ pub(crate) struct CommandResult {
 
     /// Whether the command completed without a failure message.
     pub(crate) success: bool,
+
+    /// Optional toast queued by host-facing commands.
+    pub(crate) toast: Option<String>,
 }
 
 impl CommandResult {
@@ -28,6 +31,7 @@ impl CommandResult {
         Self {
             lines,
             success: true,
+            toast: None,
         }
     }
 
@@ -41,12 +45,20 @@ impl CommandResult {
         Self {
             lines,
             success: false,
+            toast: None,
         }
     }
 
     /// Builds a failed result with one error line.
     pub(crate) fn error(message: impl Into<String>) -> Self {
         Self::failed(vec![message.into()])
+    }
+
+    /// Attaches one top-right toast message to this result.
+    pub(crate) fn with_toast(mut self, message: impl Into<String>) -> Self {
+        self.toast = Some(message.into());
+
+        self
     }
 }
 

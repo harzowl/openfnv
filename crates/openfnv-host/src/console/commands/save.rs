@@ -14,43 +14,37 @@ pub(super) fn run_save(
     data: Option<&DataDirectory>,
 ) -> CommandResult {
     let Some(data) = data else {
-        return CommandResult::error("Save failed.");
+        return CommandResult::error("Save failed.").with_toast("Save failed.");
     };
-    let Some(session) = host.session.as_ref() else {
+
+    if host.session.is_none() {
         return CommandResult::done();
-    };
+    }
+
     let directory = data.saves_directory();
     let entries = match list_saves(&directory) {
         Ok(entries) => entries,
         Err(error) => {
             tracing::warn!(%error, "could not list saves");
 
-            return CommandResult::error("Save failed.");
+            return CommandResult::error("Save failed.").with_toast("Save failed.");
         }
     };
     let number = next_save_number(&entries);
-    let document = match session.save_document(number) {
+    let document = match crate::save::build_document(host, number) {
         Ok(document) => document,
-        Err(error) => {
-            tracing::warn!(%error, "could not build save");
-
-            return CommandResult::error("Save failed.");
-        }
+        Err(()) => return CommandResult::error("Save failed.").with_toast("Save failed."),
     };
     let path = match name {
         Some(name) => named_save_path(&directory, name),
         None => directory.join(openfnv_save::file_name(&document.header)),
     };
 
-    if let Err(error) = openfnv_save::write_document(&path, &document) {
-        tracing::warn!(%error, "save failed");
-
-        return CommandResult::error("Save failed.");
+    if crate::save::write_document(&path, &document).is_err() {
+        return CommandResult::error("Save failed.").with_toast("Save failed.");
     }
 
-    tracing::info!(save = number, "game saved");
-
-    CommandResult::done()
+    CommandResult::done().with_toast(crate::save::saved_toast(&path))
 }
 
 /// Builds one named save path inside the save directory.
@@ -74,26 +68,23 @@ pub(super) fn run_load(
     data: Option<&DataDirectory>,
 ) -> CommandResult {
     let Some(data) = data else {
-        return CommandResult::error("Load failed.");
+        return CommandResult::error("Load failed.").with_toast("Load failed.");
     };
     let directory = data.saves_directory();
     let path = match resolve_load_path(&directory, name) {
         Ok(path) => path,
-        Err(error) => return CommandResult::error(error),
+        Err(error) => return CommandResult::error(error).with_toast("Load failed."),
     };
-    let Some(session) = host.session.as_mut() else {
+
+    if host.session.is_none() {
         return CommandResult::done();
-    };
-
-    if let Err(error) = session.load(&path) {
-        tracing::warn!(%error, "load failed");
-
-        return CommandResult::error("Load failed.");
     }
 
-    tracing::info!(path = ?path.file_name(), "game loaded");
+    if crate::save::load_save(host, &path).is_err() {
+        return CommandResult::error("Load failed.").with_toast("Load failed.");
+    }
 
-    CommandResult::done()
+    CommandResult::done().with_toast(crate::save::loaded_toast(&path))
 }
 
 /// Resolves a named save path or the newest readable save.

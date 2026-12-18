@@ -29,4 +29,10 @@ impl DataDirectory {
     pub fn saves_directory(&self) -> PathBuf {
         openfnv_save::saves_directory(&self.path)
     }
+
+    /// Returns the directory for F12 screenshots.
+    #[must_use]
+    pub fn screenshot_directory(&self) -> PathBuf {
+        self.path.join("screenshots")
+    }
 }

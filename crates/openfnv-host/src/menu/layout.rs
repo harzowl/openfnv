@@ -193,6 +193,8 @@ fn spawn_help_page(panel: &mut ChildSpawnerCommands<'_>) {
             "Space - jump",
             "E - use",
             "~ - console",
+            "F5 - quicksave",
+            "F9 - quickload",
             "Esc - pause menu",
         ];
 

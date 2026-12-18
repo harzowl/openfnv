@@ -1,6 +1,7 @@
 //! Shared UI styling helpers and HUD elements.
 
 pub(crate) mod reticle;
+pub(crate) mod toast;
 
 use bevy::prelude::*;
 

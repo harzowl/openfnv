@@ -1,5 +1,6 @@
 //! Start menu, save and load tests.
 
+use super::quick_save::assert_top_right_toast;
 use super::*;
 use crate::menu::layout::MenuButton;
 
@@ -123,7 +124,7 @@ fn menu_root_visibility(app: &mut App) -> Visibility {
 
 #[test]
 fn menu_saves_a_new_numbered_save_and_loads_it() {
-    let (mut app, _directory, data) = save_app();
+    let (mut app, _directory, data) = ready_save_app();
     let saves = data.saves_directory();
     let saved = pose(&app);
 
@@ -143,17 +144,10 @@ fn menu_saves_a_new_numbered_save_and_loads_it() {
     assert_eq!(header.save_number, 1);
     assert_eq!(header.location, "HostTest");
 
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::KeyW);
+    let root = marked_entity::<crate::ui::toast::ToastRoot>(&mut app);
+    assert_top_right_toast(&mut app, root, "Game saved: Save 1");
 
-    for _ in 0..30 {
-        advance(&mut app, 1.0 / 60.0);
-    }
-
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .release(KeyCode::KeyW);
+    walk_forward(&mut app, 30);
     assert!((pose(&app).transform.position.y - saved.transform.position.y).abs() > 20.0);
 
     press_keys(
@@ -176,6 +170,7 @@ fn menu_saves_a_new_numbered_save_and_loads_it() {
         "{restored:?} vs {saved:?}"
     );
     assert!(!app.world().resource::<StartMenu>().is_open());
+    assert_top_right_toast(&mut app, root, "Game loaded: Save 1");
 }
 
 #[test]
