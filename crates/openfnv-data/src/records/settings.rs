@@ -95,24 +95,6 @@ impl GameSettingValue {
             Self::Bool { .. } | Self::Unsigned { .. } | Self::String { .. } => None,
         }
     }
-
-    /// Formats the value for console echo output.
-    #[must_use]
-    pub fn display_text(&self) -> String {
-        match self {
-            Self::Bool { value } => {
-                if *value {
-                    "1".to_string()
-                } else {
-                    "0".to_string()
-                }
-            }
-            Self::Int { value } => value.to_string(),
-            Self::Unsigned { value } => value.to_string(),
-            Self::Float { value } => format!("{value:.2}"),
-            Self::String { value } => format!("'{value}'"),
-        }
-    }
 }
 
 /// Fields decoded from a `GMST` record.

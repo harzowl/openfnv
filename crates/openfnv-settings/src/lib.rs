@@ -26,8 +26,10 @@ use std::path::PathBuf;
 use agent_config::{AgentConfig, AgentValueEnum};
 pub use agent_config::{ConfigError, UiValue};
 
+mod legacy;
 mod lod;
 
+pub use legacy::{LegacySettingChange, LegacySettingValue};
 use lod::__OpenFnvLodFile;
 pub use lod::Lod;
 
@@ -36,7 +38,7 @@ pub use lod::Lod;
 /// ```no_run
 /// println!("{}", openfnv_settings::Settings::markdown());
 /// ```
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 #[config(
     prefix = "OPENFNV",
     file = "openfnv.toml",
@@ -74,7 +76,7 @@ pub struct Settings {
 }
 
 /// Filesystem paths used by OpenFNV.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     ///
@@ -104,7 +106,7 @@ pub struct Paths {
 }
 
 /// Diagnostic output and tracing.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Diagnostics {
     /// Which trace event groups to record.
     ///
@@ -135,7 +137,7 @@ pub struct Diagnostics {
 }
 
 /// Temporary debug session controls.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Debug {
     /// Character movement speed in game units per second.
     ///
@@ -200,7 +202,7 @@ pub struct Debug {
 }
 
 /// Gameplay timing and simulation settings.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Gameplay {
     /// Default delay between quest script updates in seconds.
     ///
@@ -211,7 +213,7 @@ pub struct Gameplay {
 }
 
 /// Monitor and window presentation options.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Display {
     /// Whether frame presentation waits for vertical synchronization.
     ///
@@ -228,7 +230,7 @@ pub struct Display {
 }
 
 /// Graphics features for the 3D scene.
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, Clone, AgentConfig)]
 pub struct Graphics {
     /// Multisample anti-aliasing mode for the 3D scene.
     ///
