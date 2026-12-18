@@ -6,9 +6,10 @@ use openfnv_core::{FormId, Position, Radians};
 use openfnv_data::{CellGrid, Rotation, Transform};
 
 use crate::{
-    ChangedGlobal, Header, Place, SaveDocument, SaveError, SaveState, backup_path, file_name,
-    format_play_time, list_saves, parse_play_time, read_metadata, read_save, saves_directory,
-    scrubbed_name, write_document,
+    ChangedGlobal, Header, Place, SaveDocument, SaveError, SaveInventoryState, SaveState,
+    SavedInventory, SavedInventoryStack, SavedItemValue, SavedReferenceInventory, backup_path,
+    file_name, format_play_time, list_saves, parse_play_time, read_metadata, read_save,
+    saves_directory, scrubbed_name, write_document,
 };
 
 /// Test transform shared by the document fixtures.
@@ -29,6 +30,7 @@ fn exterior_document() -> SaveDocument {
             grid: CellGrid { x: -18, y: 0 },
         },
         transform: sample_transform(),
+        inventory: sample_inventory(),
         globals: vec![
             ChangedGlobal {
                 form: FormId::from_raw(0x38),
@@ -45,6 +47,35 @@ fn exterior_document() -> SaveDocument {
         header,
         plugins,
         state,
+    }
+}
+
+/// Builds sample dynamic inventory state for the document fixture.
+fn sample_inventory() -> SaveInventoryState {
+    SaveInventoryState {
+        inventories: vec![SavedInventory {
+            holder: FormId::from_raw(0x0000_0014),
+            stacks: vec![SavedInventoryStack {
+                item: FormId::from_raw(0x0100_0800),
+                count: 2,
+                condition: 0.75,
+                equipped: true,
+                owner: Some(FormId::from_raw(0x0100_0801)),
+                leveled_item: Some(FormId::from_raw(0x0100_0802)),
+            }],
+        }],
+        item_values: vec![SavedItemValue {
+            item: FormId::from_raw(0x0100_0800),
+            value: 999,
+        }],
+        references: vec![SavedReferenceInventory {
+            form: FormId::from_raw(0x0100_0803),
+            barter_gold: Some(75),
+            merchant_container: Some(FormId::from_raw(0x0100_0804)),
+            minimal_use: Some(true),
+        }],
+        amount_sold_stolen: 50,
+        pc_can_use_power_armor: true,
     }
 }
 
@@ -225,6 +256,17 @@ fn rejects_truncated_trailing_and_invalid_state_data() {
     let mut document = exterior_document();
 
     document.header.play_time = "bad".to_string();
+    assert!(matches!(
+        document.to_bytes(),
+        Err(SaveError::Malformed { .. })
+    ));
+}
+
+#[test]
+fn rejects_non_finite_inventory_condition() {
+    let mut document = exterior_document();
+    document.state.inventory.inventories[0].stacks[0].condition = f32::NAN;
+
     assert!(matches!(
         document.to_bytes(),
         Err(SaveError::Malformed { .. })

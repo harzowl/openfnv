@@ -72,6 +72,7 @@ fn freeside_save(world: &openfnv_world::World) -> Option<LoadedSave> {
         place,
         transform,
         globals: Vec::new(),
+        inventory: Default::default(),
     };
 
     Some(LoadedSave {

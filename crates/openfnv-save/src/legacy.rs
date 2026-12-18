@@ -5,7 +5,7 @@ use openfnv_data::{CellGrid, Position, Rotation, Transform};
 
 use crate::error::{Result, SaveError};
 use crate::header::Header;
-use crate::state::{ChangedGlobal, Place, SaveDocument, SaveState};
+use crate::state::{ChangedGlobal, Place, SaveDocument, SaveInventoryState, SaveState};
 
 /// Magic used by the earlier hand-rolled OpenFNV wire versions.
 pub(crate) const LEGACY_MAGIC: &[u8; 6] = b"OFNVSV";
@@ -106,6 +106,7 @@ fn decode_v1(bytes: &[u8]) -> Result<SaveDocument> {
             place: Place::Interior { cell },
             transform: Transform::new(position, rotation),
             globals: Vec::new(),
+            inventory: SaveInventoryState::default(),
         },
     };
 
@@ -149,6 +150,7 @@ fn decode_v2(bytes: &[u8]) -> Result<SaveDocument> {
             place,
             transform,
             globals,
+            inventory: SaveInventoryState::default(),
         },
     };
 
