@@ -1,6 +1,9 @@
 //! Global, game-setting, item and image-space component handlers.
 
-use openfnv_data::{FormList, GameSetting, Global, ImageSpace, ImageSpaceModifier, Item, ItemKind};
+use openfnv_data::{
+    ActorBase, ArmorAddon, FormList, GameSetting, Global, ImageSpace, ImageSpaceModifier, Item,
+    ItemKind, LeveledItem,
+};
 
 use crate::error::Result;
 use crate::loader::component::ComponentLoad;
@@ -39,6 +42,7 @@ pub(super) fn load_item(context: &mut ComponentLoad<'_>) -> Result<()> {
         }
     }
 
+    data.biped_model_list = context.resolve_link(data.biped_model_list)?;
     context.world.set_item(context.form, data)?;
 
     Ok(())
@@ -58,6 +62,56 @@ pub(super) fn load_form_list(context: &mut ComponentLoad<'_>) -> Result<()> {
     }
 
     context.world.set_form_list(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a leveled item list and resolves its entry and global links.
+pub(super) fn load_leveled_item(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = LeveledItem::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    data.chance_global = context.resolve_link(data.chance_global)?;
+
+    for candidate in &mut data.entries {
+        candidate.item = context.resolve(candidate.item)?;
+
+        if let Some(owner_form) = candidate.owner {
+            candidate.owner = Some(context.resolve(owner_form)?);
+        }
+    }
+
+    context.world.set_leveled_item(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes an armor addon display record.
+pub(super) fn load_armor_addon(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = ArmorAddon::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+    context.world.set_armor_addon(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes `NPC_` or `CREA` actor data and stores it.
+pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = ActorBase::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+    context.world.set_actor_base(context.form, data)?;
 
     Ok(())
 }
