@@ -85,6 +85,7 @@ fn decode_expression(field: &Field) -> TokenStream {
         ArgKind::String => quote!(args.next_string()?),
         ArgKind::Number => quote!(args.next_number(script, locals, host)?),
         ArgKind::Integer => quote!(args.next_integer(script, locals, host)?),
+        ArgKind::ActorValue => quote!(args.next_actor_value()?),
     };
 
     if !field.optional {

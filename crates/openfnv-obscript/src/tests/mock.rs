@@ -4,7 +4,10 @@ use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Secon
 use openfnv_data::GameSettingValue;
 
 use crate::error::ScriptError;
-use crate::{InventoryHost, ScriptAngles, ScriptHost};
+use crate::{
+    ActorFactionEditHost, ActorFactionQueryHost, ActorQueryHost, ActorStateEditHost,
+    ActorValueEditHost, InventoryHost, ScriptAngles, ScriptHost,
+};
 
 mod world;
 
@@ -371,3 +374,13 @@ impl MockHost {
         }
     }
 }
+
+impl ActorQueryHost for MockHost {}
+
+impl ActorFactionQueryHost for MockHost {}
+
+impl ActorValueEditHost for MockHost {}
+
+impl ActorStateEditHost for MockHost {}
+
+impl ActorFactionEditHost for MockHost {}

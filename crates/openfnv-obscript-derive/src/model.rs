@@ -55,6 +55,9 @@ pub(crate) enum ArgKind {
 
     /// One numeric operand truncated to `i32`.
     Integer,
+
+    /// One raw two-byte actor-value index operand.
+    ActorValue,
 }
 
 /// Parses and validates one command struct.
@@ -192,7 +195,7 @@ fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
     let kind = kind.ok_or_else(|| {
         syn::Error::new(
             ident.span(),
-            "field needs #[arg(axis|reference|string|number|integer)]",
+            "field needs #[arg(axis|reference|string|number|integer|actor_value)]",
         )
     })?;
 
@@ -232,6 +235,8 @@ fn parse_arg_attr(
         Some(ArgKind::Number)
     } else if meta.path.is_ident("integer") {
         Some(ArgKind::Integer)
+    } else if meta.path.is_ident("actor_value") {
+        Some(ArgKind::ActorValue)
     } else {
         None
     };
@@ -256,5 +261,7 @@ fn parse_arg_attr(
         return Ok(());
     }
 
-    Err(meta.error("expected axis, reference, string, number, integer, optional or default"))
+    Err(meta.error(
+        "expected axis, reference, string, number, integer, actor_value, optional or default",
+    ))
 }

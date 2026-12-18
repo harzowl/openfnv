@@ -1,5 +1,6 @@
 //! Unit tests for script bytecode, expressions, commands and support screening.
 
+mod actor_commands;
 mod commands;
 mod inventory;
 mod inventory_fixture;

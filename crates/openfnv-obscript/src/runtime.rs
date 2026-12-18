@@ -13,6 +13,7 @@ use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
+mod actors;
 mod inventory;
 mod variables;
 

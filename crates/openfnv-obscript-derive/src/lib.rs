@@ -15,6 +15,7 @@ use proc_macro::TokenStream;
 ///
 /// `#[command(index = 0x006, name = "GetPos", owner)]` supplies the metadata.
 /// Each field uses `#[arg(axis)]`, `#[arg(reference)]`, `#[arg(string)]`,
+/// `#[arg(actor_value)]`,
 /// `#[arg(number)]` or `#[arg(integer)]`, optionally with `optional, default = ...`.
 /// The derive generates decoding and registers the command automatically.
 #[proc_macro_derive(ObscriptCommand, attributes(command, arg))]

@@ -1,7 +1,7 @@
 //! Packed argument reader used by derived ObScript commands.
 
 use openfnv_core::FormId;
-use openfnv_data::Script;
+use openfnv_data::{ActorValue, Script};
 
 use super::super::bytecode::Cursor;
 use super::super::double_to_int;
@@ -99,6 +99,15 @@ impl<'a> ArgumentReader<'a> {
         let index = self.cursor.u16()?;
 
         reference::resolve(script, locals, index)
+    }
+
+    /// Reads one raw two-byte actor-value index operand.
+    pub(crate) fn next_actor_value(&mut self) -> Result<ActorValue, ScriptError> {
+        self.take_next()?;
+
+        let raw = i32::from(self.cursor.i16()?);
+
+        ActorValue::from_index(raw).ok_or(ScriptError::BadArguments)
     }
 
     /// Reads one numeric operand and evaluates it to `f64`.

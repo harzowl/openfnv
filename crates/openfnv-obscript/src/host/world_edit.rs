@@ -1,9 +1,11 @@
 //! World edit implementation for the script host adapter.
 
 use openfnv_core::FormId;
+use openfnv_data::ActorValue;
 
 use super::super::error::ScriptError;
 use super::super::state::LockState;
+use super::actor_support;
 use super::world_support::{SPAWN_RING_STEP, require_target, spawn_position};
 use super::{HostAdapter, InventoryHost, PLAYER_REFERENCE, WorldEditHost};
 
@@ -68,7 +70,7 @@ impl WorldEditHost for HostAdapter<'_> {
         next.locked = true;
         self.shared.references.entry(form).or_default().lock = Some(next);
 
-        // TODO(#411): propagate as-owner public state to connected cells.
+        // TODO(#479): propagate as-owner public state to connected cells.
         let _ = as_owner;
 
         Ok(())
@@ -83,7 +85,7 @@ impl WorldEditHost for HostAdapter<'_> {
             self.shared.references.entry(form).or_default().lock = Some(lock);
         }
 
-        // TODO(#411): propagate as-owner public state to connected cells.
+        // TODO(#479): propagate as-owner public state to connected cells.
         let _ = as_owner;
 
         Ok(())
@@ -129,8 +131,8 @@ impl WorldEditHost for HostAdapter<'_> {
             last = id;
 
             if let Some(health) = health {
-                // TODO(#411): apply spawned health to actor damage state.
                 self.shared.references.entry(id).or_default().health = Some(health);
+                apply_spawn_health(self, id, health);
             }
         }
 
@@ -208,4 +210,26 @@ impl WorldEditHost for HostAdapter<'_> {
 
         Ok(())
     }
+}
+
+/// Applies a spawn health percentage to one spawned actor's damage layer.
+fn apply_spawn_health(host: &mut HostAdapter<'_>, form: FormId, health: f32) {
+    if !host.world.reference_is_actor(form) || !health.is_finite() {
+        return;
+    }
+
+    let maximum = actor_support::maximum_value(host.world, host.shared, form, ActorValue::Health);
+
+    if maximum <= 0.0 {
+        return;
+    }
+
+    let ratio = (health / 100.0).clamp(0.0, 1.0);
+    let damage = maximum * (1.0 - ratio);
+    host.shared
+        .actors
+        .entry(form)
+        .or_default()
+        .layers(ActorValue::Health)
+        .damage = damage;
 }

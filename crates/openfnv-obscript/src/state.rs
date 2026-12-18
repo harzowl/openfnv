@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use openfnv_core::{FormId, Offset};
 use openfnv_data::Transform;
 
+use crate::actor_state::{ActorState, FactionRuntimeState};
 use crate::inventory::InventoryState;
 use crate::random::RandomGenerator;
 use crate::vm::locals::Locals;
@@ -81,6 +82,18 @@ pub(crate) struct SharedState {
 
     /// Last exterior door recorded by `SetLastExtDoorActivated`.
     pub(crate) last_exterior_door: Option<FormId>,
+
+    /// Runtime actor values, factions, perks, dispositions and death state.
+    pub(crate) actors: BTreeMap<FormId, ActorState>,
+
+    /// Runtime faction-reaction modifier overrides keyed by faction then target.
+    pub(crate) faction_reactions: BTreeMap<FormId, BTreeMap<FormId, i32>>,
+
+    /// Runtime faction fight-reaction overrides keyed by faction then target.
+    pub(crate) faction_fight_reactions: BTreeMap<FormId, BTreeMap<FormId, i32>>,
+
+    /// Runtime faction flags and crime counts keyed by faction form.
+    pub(crate) faction_states: BTreeMap<FormId, FactionRuntimeState>,
 }
 
 /// One global time multiplier change requested by a script command.
