@@ -155,7 +155,7 @@ C	407	SetCombatActionCost	scc	Sets the cost on a combat action	0	https://geckwik
 C	408	ToggleCombatDebug	tcd	Toggles combat debug info	0	https://geckwiki.com/index.php?search=ToggleCombatDebug	unused			0	1	String
 C	409	ForceGroupStrategy	fgs	Forces a combat group strategy	1	https://geckwiki.com/index.php?search=ForceGroupStrategy	blocked	ai		0	1	String
 C	410	TogglePathingInfoFunction	TPI	Toggle pathing information.	0	https://geckwiki.com/index.php?search=TogglePathingInfoFunction	unused		
-C	411	ShowInventory	inv	Shows reference inventory	1	https://geckwiki.com/index.php?search=ShowInventory	blocked	inventory	
+C	411	ShowInventory	inv	Shows reference inventory	1	https://geckwiki.com/index.php?search=ShowInventory	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
 C	412	ResetPerformanceTimers	rpt	Resets the performance timers	0	https://geckwiki.com/index.php?search=ResetPerformanceTimers	unused		
 C	413	ToggleDebugDecal	TDD	Toggle debug displays for decal creation : 0-Wireframe, 1-Solid, 2-Occlusion Query, 3-Transform	0	https://geckwiki.com/index.php?search=ToggleDebugDecal	blocked	renderer		1	0	Integer
 C	414	ToggleDecalRendering	TDR	Toggle decal rendering	0	https://geckwiki.com/index.php?search=ToggleDecalRendering	blocked	renderer	
