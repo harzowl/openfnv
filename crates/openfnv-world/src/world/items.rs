@@ -1,9 +1,9 @@
-//! Inventory, form-list, leveled-list and actor-base components on the world.
+//! Inventory, form-list and leveled-list components on the world.
 
 use std::collections::HashMap;
 
 use openfnv_core::FormId;
-use openfnv_data::{ActorBase, ArmorAddon, FormList, Item, LeveledItem, RecordKind};
+use openfnv_data::{ArmorAddon, FormList, Item, LeveledItem, RecordKind};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -23,9 +23,6 @@ pub(crate) struct InventoryComponents {
 
     /// Armor addon display records, keyed by form.
     pub(crate) armor_addons: HashMap<FormHandle, ArmorAddon>,
-
-    /// Actor base records, keyed by form.
-    pub(crate) actor_bases: HashMap<FormHandle, ActorBase>,
 }
 
 impl World {
@@ -100,21 +97,5 @@ impl World {
         let handle = self.form(form)?;
 
         self.inventory.armor_addons.get(&handle)
-    }
-
-    /// Stores actor configuration decoded from an `NPC_` or `CREA` record.
-    pub fn set_actor_base(&mut self, form: FormHandle, value: ActorBase) -> Result<()> {
-        self.require_kind(form, RecordKind::ActorBase)?;
-        self.inventory.actor_bases.insert(form, value);
-
-        Ok(())
-    }
-
-    /// Returns an actor base record by resolved FormID.
-    #[must_use]
-    pub fn actor_base_by_form(&self, form: FormId) -> Option<&ActorBase> {
-        let handle = self.form(form)?;
-
-        self.inventory.actor_bases.get(&handle)
     }
 }

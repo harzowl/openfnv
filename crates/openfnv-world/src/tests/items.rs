@@ -190,3 +190,159 @@ fn resolves_script_attachments_on_items_statics_actors_and_references() {
         .expect("reference");
     assert_eq!(world.reference_script(id(0x801)), Some(id(0x810)));
 }
+
+#[test]
+fn stores_actor_base_and_faction_components() {
+    use openfnv_data::{ActorValue, Faction, FactionRank, FactionReaction, FactionRelation};
+
+    let (mut world, _) = actor_world();
+    let stored = world.actor_base_by_form(id(0x840)).expect("actor");
+    let actor = stored.clone();
+    assert_eq!(stored, &actor);
+    assert_eq!(actor.base_actor_value(ActorValue::Guns), 35.0);
+    assert_eq!(actor.faction_rank(id(0x841)), Some(2));
+    assert!(world.set_actor_base_essential(id(0x840), true));
+    assert!(
+        world
+            .actor_base_by_form(id(0x840))
+            .expect("actor")
+            .is_essential()
+    );
+    assert!(!world.set_actor_base_essential(id(0x842), true));
+
+    let faction_form = add(&mut world, 0x841, RecordKind::Faction);
+    let faction = Faction {
+        editor_id: Some("Faction".to_string()),
+        flags: 0x02,
+        relations: vec![FactionRelation {
+            faction: id(0x840),
+            modifier: 3,
+            fight_reaction: FactionReaction::Friend,
+        }],
+        ranks: vec![FactionRank::default()],
+        ..Faction::default()
+    };
+    world
+        .set_faction(faction_form, faction.clone())
+        .expect("faction");
+    assert_eq!(world.faction_by_form(id(0x841)), Some(&faction));
+    assert!(world.is_faction(id(0x841)));
+    assert_eq!(
+        world
+            .faction_record_relation(id(0x841), id(0x840))
+            .map(|relation| relation.modifier),
+        Some(3)
+    );
+}
+
+#[test]
+fn stores_race_class_perk_and_voice_components() {
+    use openfnv_data::{ActorValue, Class, Perk, Race, VoiceType};
+
+    let (mut world, _, _, _) = world_with_cell();
+    let race_form = add(&mut world, 0x842, RecordKind::Race);
+    let race = Race {
+        editor_id: Some("Race".to_string()),
+        flags: 0x01,
+        ..Race::default()
+    };
+    world.set_race(race_form, race.clone()).expect("race");
+    assert_eq!(world.race_by_form(id(0x842)), Some(&race));
+    assert!(world.is_race(id(0x842)));
+
+    let class_form = add(&mut world, 0x843, RecordKind::Class);
+    let class = Class {
+        editor_id: Some("Class".to_string()),
+        tag_skills: vec![ActorValue::Guns],
+        ..Class::default()
+    };
+    world.set_class(class_form, class.clone()).expect("class");
+    assert_eq!(world.class_by_form(id(0x843)), Some(&class));
+    assert!(world.is_class(id(0x843)));
+
+    let perk_form = add(&mut world, 0x845, RecordKind::Perk);
+    let perk = Perk {
+        editor_id: Some("Perk".to_string()),
+        ranks: 2,
+        ..Perk::default()
+    };
+    world.set_perk(perk_form, perk.clone()).expect("perk");
+    assert_eq!(world.perk_by_form(id(0x845)), Some(&perk));
+
+    let voice_form = add(&mut world, 0x844, RecordKind::VoiceType);
+    let voice = VoiceType {
+        editor_id: Some("Voice".to_string()),
+        is_female: true,
+        ..VoiceType::default()
+    };
+    world.set_voice_type(voice_form, voice).expect("voice type");
+    assert!(world.voice_type_by_form(id(0x844)).is_some());
+}
+
+#[test]
+fn resolves_reference_actor_queries_and_form_type_ids() {
+    let (mut world, cell) = actor_world();
+    add(&mut world, 0x841, RecordKind::Faction);
+    add(&mut world, 0x842, RecordKind::Race);
+    add(&mut world, 0x843, RecordKind::Class);
+    add(&mut world, 0x844, RecordKind::VoiceType);
+    add(&mut world, 0x845, RecordKind::Perk);
+
+    let reference_form = add(&mut world, 0x846, RecordKind::Reference);
+    let base_handle = world.form(id(0x840)).expect("base handle");
+    world
+        .place_reference(
+            reference_form,
+            base_handle,
+            cell,
+            reference_value(id(0x840)),
+        )
+        .expect("reference");
+    assert_eq!(world.reference_actor_base(id(0x846)), Some(id(0x840)));
+    assert!(world.reference_is_actor(id(0x846)));
+    assert_eq!(
+        world
+            .reference_actor(id(0x846))
+            .map(|actor| actor.editor_id.as_deref()),
+        Some(Some("ActorBase"))
+    );
+    assert_eq!(world.form_type_id(id(0x841)), Some(8));
+    assert_eq!(world.form_type_signature(id(0x841)), Some("FACT"));
+    assert_eq!(world.form_type_signature(id(0x842)), Some("RACE"));
+    assert_eq!(world.form_type_signature(id(0x843)), Some("CLAS"));
+    assert_eq!(world.form_type_signature(id(0x845)), Some("PERK"));
+    assert_eq!(world.form_type_signature(id(0x844)), Some("VTYP"));
+}
+
+fn actor_world() -> (World, crate::CellHandle) {
+    let (mut world, _, _, cell) = world_with_cell();
+    let base_form = add(&mut world, 0x840, RecordKind::ActorBase);
+    let actor = actor_base(id(0x841), id(0x842), id(0x843), id(0x844));
+
+    world.set_actor_base(base_form, actor).expect("actor base");
+
+    (world, cell)
+}
+
+fn actor_base(faction: FormId, race: FormId, class: FormId, voice: FormId) -> ActorBase {
+    use openfnv_data::{ActorAttributes, ActorFaction, ActorSkill, ActorValue};
+
+    ActorBase {
+        editor_id: Some("ActorBase".to_string()),
+        base_health: 120,
+        attributes: ActorAttributes {
+            luck: 7,
+            ..ActorAttributes::default()
+        },
+        skills: vec![ActorSkill {
+            skill: ActorValue::Guns,
+            value: 30,
+            offset: 5,
+        }],
+        factions: vec![ActorFaction { faction, rank: 2 }],
+        race: Some(race),
+        class: Some(class),
+        voice_type: Some(voice),
+        ..ActorBase::default()
+    }
+}
