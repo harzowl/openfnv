@@ -5,8 +5,12 @@ use openfnv_core::{Direction, Offset, Position, Rgba};
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
-use crate::scene::world::SceneMesh;
+use crate::scene::world::{SceneMesh, TerrainSurface};
 use crate::state::{BlendMode, Compare, CullMode, ShaderModel};
+use crate::terrain::material::{
+    ATTRIBUTE_TERRAIN_WEIGHTS_0, ATTRIBUTE_TERRAIN_WEIGHTS_1, ATTRIBUTE_TERRAIN_WEIGHTS_2,
+    ATTRIBUTE_TERRAIN_WEIGHTS_3,
+};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
@@ -19,7 +23,59 @@ use openfnv_formats_dds::{Dds, PixelFormat};
 ///
 /// Returns `None` when the mesh has no vertices or no triangles.
 pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
-    mesh_from_vertices(&scene.vertices, &scene.indices, |color| color)
+    let mut mesh = mesh_from_vertices(&scene.vertices, &scene.indices, |color| color)?;
+
+    if let Some(terrain) = &scene.terrain {
+        let vertex_count = scene.vertices.len();
+
+        mesh.insert_attribute(
+            ATTRIBUTE_TERRAIN_WEIGHTS_0,
+            terrain_weight_channel(terrain, vertex_count, 0),
+        );
+        mesh.insert_attribute(
+            ATTRIBUTE_TERRAIN_WEIGHTS_1,
+            terrain_weight_channel(terrain, vertex_count, 4),
+        );
+        mesh.insert_attribute(
+            ATTRIBUTE_TERRAIN_WEIGHTS_2,
+            terrain_weight_channel(terrain, vertex_count, 8),
+        );
+        mesh.insert_attribute(
+            ATTRIBUTE_TERRAIN_WEIGHTS_3,
+            terrain_weight_channel(terrain, vertex_count, 12),
+        );
+    }
+
+    Some(mesh)
+}
+
+/// Packs one four-layer terrain weight channel for every vertex.
+fn terrain_weight_channel(
+    terrain: &TerrainSurface,
+    vertex_count: usize,
+    offset: usize,
+) -> Vec<[f32; 4]> {
+    let layer_count = terrain.layers.len();
+
+    (0..vertex_count)
+        .map(|vertex| {
+            let mut values = [0.0f32; 4];
+
+            for (component, value) in values.iter_mut().enumerate() {
+                let layer = offset + component;
+
+                if layer < layer_count {
+                    *value = terrain
+                        .weights
+                        .get(vertex * layer_count + layer)
+                        .copied()
+                        .unwrap_or(0.0);
+                }
+            }
+
+            values
+        })
+        .collect()
 }
 
 /// Builds one Bevy mesh from world-space vertices and triangle indices.

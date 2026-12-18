@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::retail::{GOODSPRINGS, default_radius, goodsprings_world};
+use crate::scene::worker::PreparedMaterial;
 
 #[test]
 fn prepares_a_scene_off_thread() {
@@ -33,10 +34,35 @@ fn prepares_a_scene_off_thread() {
                 "no prepared meshes"
             );
 
+            assert_prepared_terrain(&window);
+
             return;
         }
 
         assert!(Instant::now() < deadline, "scene worker timed out");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Checks prepared terrain materials reference valid decoded images.
+fn assert_prepared_terrain(window: &crate::scene::worker::SceneWindow) {
+    let mut blended = false;
+
+    for chunk in &window.chunks {
+        for mesh in &chunk.meshes {
+            let PreparedMaterial::Terrain { layers } = &mesh.material else {
+                continue;
+            };
+
+            assert!(!layers.is_empty());
+
+            for index in layers.iter().flatten() {
+                assert!(*index < chunk.images.len());
+            }
+
+            blended |= layers.len() > 1;
+        }
+    }
+
+    assert!(blended, "no prepared terrain quadrant blended layers");
 }

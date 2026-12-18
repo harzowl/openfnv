@@ -30,20 +30,36 @@ use crate::scene::fade::ModelFade;
 /// Maximum prepared chunks retained by one scene worker.
 const MAX_CACHED_CHUNKS: usize = 512;
 
+/// Prepared material inputs for one mesh before image upload.
+#[derive(Clone)]
+pub(crate) enum PreparedMaterial {
+    /// A static or untextured world material.
+    World {
+        /// Material with no texture handle yet.
+        material: Box<WorldMaterial>,
+
+        /// Texture index into the prepared chunk image list.
+        texture: Option<usize>,
+
+        /// Solid fallback colour when a named texture does not resolve.
+        fallback_color: Option<ByteRgba>,
+    },
+
+    /// A blended terrain material naming its layer image indices.
+    Terrain {
+        /// Image index in the prepared chunk image list for each layer.
+        layers: Vec<Option<usize>>,
+    },
+}
+
 /// One mesh prepared for the main thread.
 #[derive(Clone)]
 pub(crate) struct PreparedMesh {
     /// Bevy mesh data.
     pub mesh: Mesh,
 
-    /// Material with no texture handle yet.
-    pub material: WorldMaterial,
-
-    /// Texture index into the prepared chunk image list.
-    pub texture: Option<usize>,
-
-    /// Solid fallback colour when a named texture does not resolve.
-    pub fallback_color: Option<ByteRgba>,
+    /// Material inputs resolved during chunk preparation.
+    pub material: PreparedMaterial,
 
     /// Retail fade descriptor for placed models.
     pub fade: Option<ModelFade>,
@@ -372,14 +388,24 @@ pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<P
             continue;
         };
 
+        let material = if let Some(terrain) = &scene_mesh.terrain {
+            PreparedMaterial::Terrain {
+                layers: terrain.layers.clone(),
+            }
+        } else {
+            PreparedMaterial::World {
+                material: Box::new(material_from_scene(scene_mesh, &[])),
+                texture: scene_mesh.texture,
+                fallback_color: scene_mesh
+                    .material
+                    .has_texture_path()
+                    .then_some(scene_mesh.material.missing_texture_color),
+            }
+        };
+
         meshes.push_back(PreparedMesh {
             mesh,
-            material: material_from_scene(scene_mesh, &[]),
-            texture: scene_mesh.texture,
-            fallback_color: scene_mesh
-                .material
-                .has_texture_path()
-                .then_some(scene_mesh.material.missing_texture_color),
+            material,
             fade: *fade,
         });
     }
@@ -411,6 +437,7 @@ mod cache_tests {
         let mut cache = ChunkCache::<ChunkKey, PreparedChunk>::default();
         let first = ChunkKey::Cell {
             cell: FormId::from_raw(0x1000),
+            terrain: 0,
         };
         let first_chunk = empty_chunk(first);
 
@@ -422,6 +449,7 @@ mod cache_tests {
         for index in 0..MAX_CACHED_CHUNKS {
             let key = ChunkKey::Cell {
                 cell: FormId::from_raw(0x2000 + index as u32),
+                terrain: 0,
             };
             cache.insert(key, empty_chunk(key));
         }

@@ -262,6 +262,7 @@ fn object_material(
         indices: Vec::new(),
         material: render_material,
         texture: image.as_ref().map(|_| 0),
+        terrain: None,
     };
     let material = material_from_scene(&scene_mesh, &[]);
 

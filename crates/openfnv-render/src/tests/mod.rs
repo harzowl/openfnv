@@ -14,6 +14,7 @@ mod sky;
 mod sky_units;
 mod systems;
 mod terrain;
+mod terrain_retail;
 mod texture_fallback;
 mod transform;
 
@@ -161,6 +162,7 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
         indices: Vec::new(),
         material,
         texture: None,
+        terrain: None,
     };
     let mut converted = crate::scene::assets::material_from_scene(&scene, &[]);
 
@@ -221,6 +223,7 @@ fn coverage_material_uses_bevy_alpha_to_coverage_pipeline() {
             indices: Vec::new(),
             material: alpha_material(0x0200 | (function << 10), 128),
             texture: None,
+            terrain: None,
         };
 
         crate::scene::assets::material_from_scene(&scene, &[])

@@ -1,9 +1,17 @@
-//! Landscape quadrant meshes.
+//! Landscape quadrant meshes and blended layer weights.
+
+use std::collections::BTreeMap;
 
 use openfnv_core::{Direction, FormId, Position, Rgba, TextureCoordinate};
 use openfnv_data::{CellGrid, ColorGrid, HeightGrid, Landscape, NormalGrid, Quadrant};
 
 use crate::vertex::Vertex;
+
+mod layers;
+pub(crate) mod material;
+
+use layers::resolve_cell_layers;
+pub(crate) use layers::{QuadrantSource, TerrainBoundarySnapshot};
 
 /// Landscape texture repeats across one cell edge.
 ///
@@ -11,10 +19,13 @@ use crate::vertex::Vertex;
 /// multiplier of 2 gives 16 repeats across a 4096-unit cell.
 const LANDSCAPE_TILES_PER_CELL: f32 = 16.0;
 
-/// One quadrant's renderable geometry.
+/// Diffuse path used by an `ATXT` layer whose texture form ID is zero.
+pub(crate) const DEFAULT_LAND_TEXTURE_PATH: &str = "Landscape\\DirtWasteland01.dds";
+
+/// One quadrant's renderable geometry and blended texture layers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainMesh {
-    /// World-space vertices with position, normal and quadrant UVs.
+    /// World-space vertices with position, normal, quadrant UVs and colour.
     pub vertices: Vec<Vertex>,
 
     /// Triangle indices into `vertices`.
@@ -23,8 +34,25 @@ pub struct TerrainMesh {
     /// The quadrant this mesh covers.
     pub quadrant: Quadrant,
 
-    /// The quadrant's base texture, when the record names one.
-    pub base_texture: Option<FormId>,
+    /// Texture form IDs in palette order.
+    pub layers: Vec<FormId>,
+
+    /// Row-major per-vertex weights, one row per vertex and one column per layer.
+    pub weights: Vec<f32>,
+}
+
+impl TerrainMesh {
+    /// Returns one vertex's weight for one layer.
+    #[must_use]
+    pub fn weight(&self, vertex: usize, layer: usize) -> Option<f32> {
+        let layer_count = self.layers.len();
+
+        if vertex >= self.vertices.len() || layer >= layer_count {
+            return None;
+        }
+
+        self.weights.get(vertex * layer_count + layer).copied()
+    }
 }
 
 /// Builds one mesh per quadrant for a landscape in an exterior cell.
@@ -33,28 +61,37 @@ pub struct TerrainMesh {
 /// empty list when the landscape has no heights.
 #[must_use]
 pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<TerrainMesh> {
+    terrain_meshes_resolved(landscape, grid_x, grid_y, &BTreeMap::new(), None)
+}
+
+/// Builds terrain quadrants with resolved textures and shared boundary owners.
+#[must_use]
+pub(crate) fn terrain_meshes_resolved(
+    landscape: &Landscape,
+    grid_x: i32,
+    grid_y: i32,
+    texture_paths: &BTreeMap<FormId, String>,
+    boundary: Option<&TerrainBoundarySnapshot>,
+) -> Vec<TerrainMesh> {
     let Some(heights) = landscape.heights.as_ref() else {
         return Vec::new();
     };
     let cell_size = CellGrid::world_size().value();
     let origin = Position::new(grid_x as f32 * cell_size, grid_y as f32 * cell_size, 0.0);
+    let stacks = resolve_cell_layers(landscape, grid_x, grid_y, texture_paths, boundary);
 
     Quadrant::ALL
         .into_iter()
-        .map(|quadrant| {
-            let base_texture = landscape
-                .base_layers
-                .iter()
-                .find(|layer| layer.quadrant == quadrant)
-                .map(|layer| layer.texture);
-
+        .zip(stacks)
+        .map(|(quadrant, stack)| {
             build_quadrant(
                 heights,
                 landscape.normals.as_ref(),
                 landscape.colors.as_ref(),
                 origin,
                 quadrant,
-                base_texture,
+                stack.layers,
+                stack.weights,
             )
         })
         .collect()
@@ -67,7 +104,8 @@ fn build_quadrant(
     colors: Option<&ColorGrid>,
     origin: Position,
     quadrant: Quadrant,
-    base_texture: Option<FormId>,
+    layers: Vec<FormId>,
+    weights: Vec<f32>,
 ) -> TerrainMesh {
     let (start_column, start_row) = quadrant.start();
     let cell_size = CellGrid::world_size().value();
@@ -101,11 +139,14 @@ fn build_quadrant(
         }
     }
 
+    debug_assert_eq!(weights.len(), vertices.len() * layers.len());
+
     TerrainMesh {
         vertices,
         indices: quad_indices(),
         quadrant,
-        base_texture,
+        layers,
+        weights,
     }
 }
 

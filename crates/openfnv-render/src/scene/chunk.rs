@@ -7,7 +7,7 @@ use openfnv_formats_dds::Dds;
 use openfnv_world::{CellHandle, ReferenceHandle, World};
 
 pub(crate) use super::chunk_snapshot::{ChunkSnapshot, build_chunk_snapshot, snapshot_window};
-pub(in crate::scene) use super::chunk_static::{build_statics, default_material, terrain_texture};
+pub(in crate::scene) use super::chunk_static::{build_statics, default_material};
 use super::fade::ModelFade;
 use super::world::SceneMesh;
 
@@ -18,6 +18,9 @@ pub(crate) enum ChunkKey {
     Cell {
         /// FormID of the cell that owns the terrain and statics.
         cell: FormId,
+
+        /// Digest of the cell's terrain layers and shared boundary owner data.
+        terrain: u64,
     },
 
     /// One persistent reference outside the loaded cell window.
@@ -32,8 +35,8 @@ pub(crate) enum ChunkKey {
 pub(crate) enum ChunkSource {
     /// A cell with its terrain and ordered references.
     Cell {
-        /// Stable key for reuse across windows.
-        key: ChunkKey,
+        /// FormID of the cell that owns the terrain and statics.
+        cell: FormId,
 
         /// World handle of the cell.
         handle: CellHandle,
@@ -47,16 +50,6 @@ pub(crate) enum ChunkSource {
         /// World handle of the placed reference.
         handle: ReferenceHandle,
     },
-}
-
-impl ChunkSource {
-    /// Returns the stable cache key for this chunk source.
-    #[cfg(test)]
-    pub(crate) fn key(self) -> ChunkKey {
-        match self {
-            Self::Cell { key, .. } | Self::Reference { key, .. } => key,
-        }
-    }
 }
 
 /// Extracted scene data for one reusable cell or persistent-reference chunk.
@@ -102,10 +95,13 @@ impl SceneChunk {
     }
 }
 
-/// Lists the chunks needed by one window in deterministic window order.
+/// Lists the chunks needed by one window in center-out deterministic order.
 ///
-/// Cell chunks keep worldspace window order, followed by persistent references
-/// that fall inside the window but belong outside its cells.
+/// Cell chunks are ordered from the centre cell outward by squared grid
+/// distance, followed by persistent references that fall inside the window but
+/// belong outside its cells, also ordered from the centre outward. The worker
+/// prepares and the stream spawns chunks in this order so the cell under the
+/// player arrives before distant cells in the same window.
 #[must_use]
 pub(crate) fn window_chunk_sources(
     world: &World,
@@ -113,12 +109,64 @@ pub(crate) fn window_chunk_sources(
     radius: i32,
 ) -> Option<Vec<ChunkSource>> {
     let center = world.cell_by_id(cell)?;
-    let cells = world.cells_around(center, radius);
-    let mut in_cells = HashSet::new();
-    let mut sources = Vec::new();
+    let center_grid = world.cell(center).and_then(openfnv_world::Cell::grid);
+    let (mut sources, in_cells) = ordered_cell_sources(world, center, radius, center_grid);
 
-    for handle in &cells {
-        let Some(cell) = world.cell(*handle) else {
+    sources.extend(ordered_reference_sources(
+        world,
+        center,
+        radius,
+        center_grid,
+        &in_cells,
+    ));
+
+    Some(sources)
+}
+
+/// Returns squared grid distance between two cell coordinates.
+fn grid_distance(origin: openfnv_data::CellGrid, grid: openfnv_data::CellGrid) -> i64 {
+    let dx = i64::from(grid.x) - i64::from(origin.x);
+    let dy = i64::from(grid.y) - i64::from(origin.y);
+
+    dx * dx + dy * dy
+}
+
+/// Sorts items from the center cell outward using their grid coordinate.
+fn sort_center_out<T>(
+    items: Vec<T>,
+    center_grid: openfnv_data::CellGrid,
+    grid_of: impl Fn(&T) -> Option<openfnv_data::CellGrid>,
+) -> Vec<T> {
+    let mut ordered: Vec<(usize, T)> = items.into_iter().enumerate().collect();
+
+    ordered.sort_by_key(|(order, item)| {
+        let distance = grid_of(item).map_or(i64::MAX, |grid| grid_distance(center_grid, grid));
+
+        (distance, *order)
+    });
+
+    ordered.into_iter().map(|(_, item)| item).collect()
+}
+
+/// Orders a window's cell chunks from the center cell outward.
+fn ordered_cell_sources(
+    world: &World,
+    center: openfnv_world::CellHandle,
+    radius: i32,
+    center_grid: Option<openfnv_data::CellGrid>,
+) -> (Vec<ChunkSource>, HashSet<openfnv_world::ReferenceHandle>) {
+    let cells = world.cells_around(center, radius);
+    let ordered = match center_grid {
+        Some(center_grid) => sort_center_out(cells, center_grid, |handle| {
+            world.cell(*handle).and_then(openfnv_world::Cell::grid)
+        }),
+        None => cells,
+    };
+    let mut sources = Vec::new();
+    let mut in_cells = HashSet::new();
+
+    for handle in ordered {
+        let Some(cell) = world.cell(handle) else {
             continue;
         };
 
@@ -128,13 +176,33 @@ pub(crate) fn window_chunk_sources(
             continue;
         };
 
-        sources.push(ChunkSource::Cell {
-            key: ChunkKey::Cell { cell: form },
-            handle: *handle,
-        });
+        sources.push(ChunkSource::Cell { cell: form, handle });
     }
 
-    for handle in world.references_in_window(center, radius) {
+    (sources, in_cells)
+}
+
+/// Orders persistent references outside loaded cell lists from the center outward.
+fn ordered_reference_sources(
+    world: &World,
+    center: openfnv_world::CellHandle,
+    radius: i32,
+    center_grid: Option<openfnv_data::CellGrid>,
+    in_cells: &HashSet<openfnv_world::ReferenceHandle>,
+) -> Vec<ChunkSource> {
+    let references = world.references_in_window(center, radius);
+    let ordered = match center_grid {
+        Some(center_grid) => sort_center_out(references, center_grid, |handle| {
+            world
+                .reference(*handle)
+                .map(|reference| reference.data().transform.position)
+                .map(openfnv_data::CellGrid::containing)
+        }),
+        None => references,
+    };
+    let mut sources = Vec::new();
+
+    for handle in ordered {
         if in_cells.contains(&handle) {
             continue;
         }
@@ -155,22 +223,22 @@ pub(crate) fn window_chunk_sources(
         });
     }
 
-    Some(sources)
+    sources
 }
 
 #[cfg(test)]
 mod tests {
     use openfnv_core::Radians;
     use openfnv_data::{
-        Cell as CellData, CellGrid, Named, Position, RecordKind, Reference as ReferenceData,
-        Rotation, Transform, Worldspace,
+        BaseLayer, Cell as CellData, CellGrid, Landscape, Named, Position, Quadrant, RecordKind,
+        Reference as ReferenceData, Rotation, Transform, Worldspace,
     };
     use openfnv_world::World;
 
     use super::*;
 
-    /// Builds two adjacent exterior cells in one worldspace.
-    fn cell_world() -> (World, openfnv_world::FormHandle) {
+    /// Builds an empty world with one worldspace.
+    fn world_with_space() -> (World, openfnv_world::FormHandle) {
         let mut world = World::new();
         let space = world
             .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
@@ -185,21 +253,31 @@ mod tests {
             )
             .expect("space data");
 
-        for (raw, x) in [(0x900, 0), (0x901, 1)] {
-            let form = world
-                .add_form(FormId::from_raw(raw), RecordKind::Cell, 0)
-                .expect("cell");
-            world
-                .add_cell(
-                    form,
-                    CellData {
-                        grid: Some(CellGrid { x, y: 0 }),
-                        ..CellData::default()
-                    },
-                    Some(space),
-                )
-                .expect("cell data");
-        }
+        (world, space)
+    }
+
+    /// Adds one exterior cell at a grid coordinate.
+    fn add_cell(world: &mut World, space: openfnv_world::FormHandle, raw: u32, x: i32, y: i32) {
+        let form = world
+            .add_form(FormId::from_raw(raw), RecordKind::Cell, 0)
+            .expect("cell");
+        world
+            .add_cell(
+                form,
+                CellData {
+                    grid: Some(CellGrid { x, y }),
+                    ..CellData::default()
+                },
+                Some(space),
+            )
+            .expect("cell data");
+    }
+
+    /// Builds two adjacent exterior cells in one worldspace.
+    fn cell_world() -> (World, openfnv_world::FormHandle) {
+        let (mut world, space) = world_with_space();
+        add_cell(&mut world, space, 0x900, 0, 0);
+        add_cell(&mut world, space, 0x901, 1, 0);
 
         (world, space)
     }
@@ -236,24 +314,84 @@ mod tests {
     }
 
     #[test]
+    fn cell_chunk_digest_tracks_boundary_owner_layers() {
+        let (mut world, _space) = cell_world();
+        let west = world
+            .cell_by_id(FormId::from_raw(0x900))
+            .expect("west cell");
+        let east = world
+            .cell_by_id(FormId::from_raw(0x901))
+            .expect("east cell");
+        world
+            .set_landscape(east, Landscape::default())
+            .expect("east landscape");
+
+        let key = |world: &World| {
+            snapshot_window(world, FormId::from_raw(0x901), 0)
+                .expect("snapshot")
+                .first()
+                .map(|snapshot| snapshot.key)
+        };
+        let without_west = key(&world);
+        world
+            .set_landscape(
+                west,
+                Landscape {
+                    base_layers: vec![BaseLayer {
+                        texture: FormId::from_raw(0x100),
+                        quadrant: Quadrant::BottomRight,
+                    }],
+                    ..Landscape::default()
+                },
+            )
+            .expect("west landscape");
+
+        let with_west = key(&world);
+        world
+            .set_landscape(
+                west,
+                Landscape {
+                    base_layers: vec![BaseLayer {
+                        texture: FormId::from_raw(0x200),
+                        quadrant: Quadrant::BottomRight,
+                    }],
+                    ..Landscape::default()
+                },
+            )
+            .expect("changed west landscape");
+
+        let changed_west = key(&world);
+
+        assert_ne!(without_west, with_west);
+        assert_ne!(with_west, changed_west);
+    }
+
+    #[test]
     fn window_chunk_sources_keep_cell_and_persistent_order() {
         let (mut world, space) = cell_world();
         add_persistent_reference(&mut world, space);
 
         let sources = window_chunk_sources(&world, FormId::from_raw(0x900), 1).expect("sources");
-        let keys: Vec<ChunkKey> = sources.iter().map(|source| source.key()).collect();
+        let keys: Vec<ChunkKey> = snapshot_window(&world, FormId::from_raw(0x900), 1)
+            .expect("snapshots")
+            .into_iter()
+            .map(|snapshot| snapshot.key)
+            .collect();
 
+        assert_eq!(sources.len(), 3);
         assert_eq!(keys.len(), 3);
         assert_eq!(
             keys[0],
             ChunkKey::Cell {
-                cell: FormId::from_raw(0x900)
+                cell: FormId::from_raw(0x900),
+                terrain: 0,
             }
         );
         assert_eq!(
             keys[1],
             ChunkKey::Cell {
-                cell: FormId::from_raw(0x901)
+                cell: FormId::from_raw(0x901),
+                terrain: 0,
             }
         );
         assert_eq!(
@@ -263,5 +401,29 @@ mod tests {
             }
         );
         assert!(world.cell_in_grid(space, 0, 0).is_some());
+    }
+
+    #[test]
+    fn window_chunk_sources_order_cells_center_out() {
+        let (mut world, space) = world_with_space();
+
+        for (raw, x, y) in [(0x905, 2, 0), (0x904, -1, 1), (0x903, 1, 0), (0x902, 0, 0)] {
+            add_cell(&mut world, space, raw, x, y);
+        }
+
+        let keys: Vec<ChunkKey> = snapshot_window(&world, FormId::from_raw(0x902), 2)
+            .expect("snapshots")
+            .into_iter()
+            .map(|snapshot| snapshot.key)
+            .collect();
+        let cells: Vec<u32> = keys
+            .into_iter()
+            .filter_map(|key| match key {
+                ChunkKey::Cell { cell, .. } => Some(cell.raw()),
+                ChunkKey::Reference { .. } => None,
+            })
+            .collect();
+
+        assert_eq!(cells, vec![0x902, 0x903, 0x904, 0x905]);
     }
 }

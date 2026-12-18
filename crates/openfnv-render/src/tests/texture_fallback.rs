@@ -50,6 +50,7 @@ fn missing_texture_fallback_uses_the_engine_default_maps() {
         indices: Vec::new(),
         material: lit,
         texture: None,
+        terrain: None,
     };
     let converted = crate::scene::assets::material_from_scene(&scene, &[]);
 

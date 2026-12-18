@@ -4,11 +4,28 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use bevy::prelude::*;
+use openfnv_core::ByteRgba;
 
 use crate::material::world::WorldMaterial;
 use crate::scene::chunk::ChunkKey;
 use crate::scene::fade::SceneFade;
-use crate::scene::worker::PreparedChunk;
+use crate::scene::worker::{PreparedChunk, PreparedMaterial, PreparedMesh};
+use crate::terrain::material::{TerrainMaterial, TerrainUniform};
+
+/// One material asset owned by a spawned chunk.
+pub(crate) enum SpawnedMaterial {
+    /// A static or untextured world material.
+    World {
+        /// Material asset handle.
+        handle: Handle<WorldMaterial>,
+    },
+
+    /// A blended terrain material.
+    Terrain {
+        /// Material asset handle.
+        handle: Handle<TerrainMaterial>,
+    },
+}
 
 /// Entities and assets owned by one spawned scene chunk.
 pub(crate) struct SpawnedChunk {
@@ -25,7 +42,7 @@ pub(crate) struct SpawnedChunk {
     pub(crate) meshes: Vec<Handle<Mesh>>,
 
     /// Material assets owned by this chunk.
-    pub(crate) materials: Vec<Handle<WorldMaterial>>,
+    pub(crate) materials: Vec<SpawnedMaterial>,
 
     /// Decoded texture assets owned by this chunk.
     pub(crate) images: Vec<Handle<Image>>,
@@ -69,15 +86,43 @@ pub(crate) struct SpawnOptions {
 
     /// Category multiplier for placed model fades.
     pub(crate) object_fade_multiplier: f32,
+
+    /// Lighting inputs applied to new terrain materials.
+    pub(crate) terrain_uniform: TerrainUniform,
+}
+
+/// Asset stores touched while spawning prepared scene meshes.
+pub(crate) struct SpawnAssets<'a> {
+    /// Mesh asset store.
+    pub(crate) meshes: &'a mut Assets<Mesh>,
+
+    /// World material asset store.
+    pub(crate) materials: &'a mut Assets<WorldMaterial>,
+
+    /// Terrain material asset store.
+    pub(crate) terrain_materials: &'a mut Assets<TerrainMaterial>,
+
+    /// Texture image asset store.
+    pub(crate) images: &'a mut Assets<Image>,
+}
+
+/// World material inputs captured before spawning a prepared mesh.
+struct WorldMeshSpawn<'a> {
+    /// Static or untextured world material.
+    material: &'a WorldMaterial,
+
+    /// Texture index into the chunk image list.
+    texture: Option<usize>,
+
+    /// Solid fallback colour when a named texture does not resolve.
+    fallback_color: Option<ByteRgba>,
 }
 
 /// Consumes the frame's mesh budget across entering chunks.
 pub(crate) fn spawn_budget(
     commands: &mut Commands,
     spawning: &mut SpawningWindow,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<WorldMaterial>,
-    images: &mut Assets<Image>,
+    mut assets: SpawnAssets<'_>,
     budget: usize,
     options: SpawnOptions,
 ) {
@@ -90,13 +135,14 @@ pub(crate) fn spawn_budget(
                 break;
             };
 
-            spawning.active = Some(start_chunk(commands, chunk, images));
+            spawning.active = Some(start_chunk(commands, chunk, &mut *assets.images));
         }
 
         let Some(active) = spawning.active.as_mut() else {
             break;
         };
-        spawn_prepared_meshes(commands, active, meshes, materials, &mut remaining, options);
+
+        spawn_prepared_meshes(commands, active, &mut assets, &mut remaining, options);
 
         if active.next_mesh >= active.chunk.meshes.len() {
             finish_chunk(spawning);
@@ -155,56 +201,143 @@ fn start_chunk(
 fn spawn_prepared_meshes(
     commands: &mut Commands,
     spawning: &mut SpawningChunk,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<WorldMaterial>,
+    assets: &mut SpawnAssets<'_>,
     remaining: &mut usize,
     options: SpawnOptions,
 ) {
     while *remaining > 0 {
-        let Some(prepared) = spawning.chunk.meshes.get(spawning.next_mesh) else {
+        let chunk = Arc::clone(&spawning.chunk);
+        let Some(prepared) = chunk.meshes.get(spawning.next_mesh) else {
             break;
         };
         spawning.next_mesh += 1;
         *remaining -= 1;
 
-        let mesh = meshes.add(prepared.mesh.clone());
-        let mut material = prepared.material.clone();
-        let texture = prepared
-            .texture
-            .and_then(|index| spawning.images.get(index)?.clone());
-        material.base_mut().base_color_texture = texture.clone();
+        let mesh = assets.meshes.add(prepared.mesh.clone());
+        let root = spawning.handles.root;
+        let (entity, material) = match &prepared.material {
+            PreparedMaterial::World {
+                material,
+                texture,
+                fallback_color,
+            } => spawn_world_mesh(
+                commands,
+                root,
+                &spawning.images,
+                mesh.clone(),
+                WorldMeshSpawn {
+                    material: material.as_ref(),
+                    texture: *texture,
+                    fallback_color: *fallback_color,
+                },
+                assets.materials,
+                options,
+            ),
+            PreparedMaterial::Terrain { layers } => spawn_terrain_mesh(
+                commands,
+                root,
+                &spawning.images,
+                mesh.clone(),
+                layers,
+                assets.terrain_materials,
+                options.terrain_uniform,
+            ),
+        };
 
-        if texture.is_some() {
-            material.set_base_color(Color::WHITE);
-        } else if let Some(color) = prepared.fallback_color {
-            material.set_base_color(Color::srgba_u8(
-                color.red,
-                color.green,
-                color.blue,
-                color.alpha,
-            ));
-        }
-
-        material.set_coverage_enabled(options.transparency_coverage);
-
-        let material = materials.add(material);
-        let mut entity = commands.spawn((
-            Mesh3d(mesh.clone()),
-            MeshMaterial3d(material.clone()),
-            Transform::IDENTITY,
-            ChildOf(spawning.handles.root),
-        ));
-
-        if let Some(fade) = prepared.fade {
-            entity.insert((
-                SceneFade::new(fade, options.object_fade_multiplier),
-                Visibility::Hidden,
-            ));
-        }
-
-        let entity = entity.id();
-        spawning.handles.entities.push(entity);
-        spawning.handles.meshes.push(mesh);
-        spawning.handles.materials.push(material);
+        finish_spawned_mesh(
+            commands, spawning, prepared, entity, mesh, material, options,
+        );
     }
+}
+
+/// Records one spawned mesh and applies any model fade data.
+fn finish_spawned_mesh(
+    commands: &mut Commands,
+    spawning: &mut SpawningChunk,
+    prepared: &PreparedMesh,
+    entity: Entity,
+    mesh: Handle<Mesh>,
+    material: SpawnedMaterial,
+    options: SpawnOptions,
+) {
+    if let Some(fade) = prepared.fade {
+        commands.entity(entity).insert((
+            SceneFade::new(fade, options.object_fade_multiplier),
+            Visibility::Hidden,
+        ));
+    }
+
+    spawning.handles.entities.push(entity);
+    spawning.handles.meshes.push(mesh);
+    spawning.handles.materials.push(material);
+}
+
+/// Spawns one world-material mesh entity and its material asset.
+fn spawn_world_mesh(
+    commands: &mut Commands,
+    root: Entity,
+    images: &[Option<Handle<Image>>],
+    mesh: Handle<Mesh>,
+    spawn: WorldMeshSpawn<'_>,
+    materials: &mut Assets<WorldMaterial>,
+    options: SpawnOptions,
+) -> (Entity, SpawnedMaterial) {
+    let mut material = spawn.material.clone();
+    let texture = spawn.texture.and_then(|index| images.get(index)?.clone());
+    material.base_mut().base_color_texture = texture.clone();
+
+    if texture.is_some() {
+        material.set_base_color(Color::WHITE);
+    } else if let Some(color) = spawn.fallback_color {
+        material.set_base_color(Color::srgba_u8(
+            color.red,
+            color.green,
+            color.blue,
+            color.alpha,
+        ));
+    }
+
+    material.set_coverage_enabled(options.transparency_coverage);
+
+    let handle = materials.add(material);
+    let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
+
+    (entity, SpawnedMaterial::World { handle })
+}
+
+/// Spawns one terrain-material mesh entity and its material asset.
+fn spawn_terrain_mesh(
+    commands: &mut Commands,
+    root: Entity,
+    images: &[Option<Handle<Image>>],
+    mesh: Handle<Mesh>,
+    layers: &[Option<usize>],
+    materials: &mut Assets<TerrainMaterial>,
+    uniform: TerrainUniform,
+) -> (Entity, SpawnedMaterial) {
+    let handles: Vec<Option<Handle<Image>>> = layers
+        .iter()
+        .map(|index| index.and_then(|index| images.get(index)?.clone()))
+        .collect();
+    let handle = materials.add(TerrainMaterial::with_uniform(&handles, uniform));
+    let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
+
+    (entity, SpawnedMaterial::Terrain { handle })
+}
+
+/// Spawns one child mesh entity under a hidden chunk root.
+fn spawn_chunk_entity<M: bevy::pbr::Material>(
+    commands: &mut Commands,
+    root: Entity,
+    mesh: Handle<Mesh>,
+    material: Handle<M>,
+) -> Entity {
+    let components = (
+        Mesh3d(mesh),
+        MeshMaterial3d(material),
+        Transform::IDENTITY,
+        ChildOf(root),
+    );
+
+    commands.spawn(components).id()
 }
