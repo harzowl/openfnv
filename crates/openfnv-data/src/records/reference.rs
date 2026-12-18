@@ -166,16 +166,20 @@ impl Reference {
                 XLKR => linked_ref = Some(FormId::from_raw(u32_value(signature, data)?)),
                 ONAM => open_by_default = true,
                 XLOC => {
-                    if data.len() < 20 {
+                    if data.len() < 9 {
                         return Err(DataError::WrongSize {
                             signature,
                             size: data.len(),
-                            expected: 20,
+                            expected: 9,
                         });
                     }
 
                     let key = u32_value(signature, &data[4..8])?;
-                    let broken = u32_value(signature, &data[12..16])?;
+                    let broken = if data.len() >= 16 {
+                        u32_value(signature, &data[12..16])?
+                    } else {
+                        0
+                    };
                     lock = Some(LockData {
                         level: data[0],
                         key: (key != 0).then(|| FormId::from_raw(key)),

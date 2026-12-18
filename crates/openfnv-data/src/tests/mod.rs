@@ -54,10 +54,10 @@ fn decodes_a_static() {
 }
 
 #[test]
-fn rejects_invalid_static_text() {
-    let error = Static::decode(fields([(b"EDID", b"\xff\0")])).expect_err("invalid text");
+fn decodes_windows_1252_static_text() {
+    let stat = Static::decode(fields([(b"EDID", b"Caf\xe9 \x92Rock\x92\0")])).expect("text");
 
-    assert!(matches!(error, DataError::InvalidText { .. }));
+    assert_eq!(stat.editor_id.as_deref(), Some("Café ’Rock’"));
 }
 
 #[test]

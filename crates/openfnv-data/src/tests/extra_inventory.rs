@@ -224,13 +224,14 @@ fn decodes_actor_base_fields_and_creature_data() {
 
     let creature = ActorBase::decode_for_signature(
         Signature::new(*b"CREA"),
-        fields([(b"DATA", &creature_data)]),
+        fields([(b"DATA", &creature_data), (b"RNAM", &[3])]),
     )
     .expect("creature");
 
     assert_eq!(creature.creature_type, Some(6));
     assert_eq!(creature.base_health, 77);
     assert_eq!(creature.attributes.charisma, 4);
+    assert_eq!(creature.attack_reach, Some(3));
 }
 
 #[test]
@@ -318,6 +319,8 @@ fn decodes_class_perk_and_voice_records() {
         (b"EDID", b"TestPerk\0"),
         (b"FULL", b"Test Perk\0"),
         (b"DATA", &[1, 4, 3, 1, 0]),
+        (b"PRKE", &[0, 0, 0]),
+        (b"DATA", &[0, 0, 0]),
     ]))
     .expect("perk");
 
@@ -326,6 +329,16 @@ fn decodes_class_perk_and_voice_records() {
     assert_eq!(perk.max_rank(), 3);
     assert!(perk.is_playable);
     assert!(!perk.is_hidden);
+}
+
+#[test]
+fn decodes_compact_perk_and_voice_records() {
+    let compact_perk = crate::Perk::decode(fields([(b"DATA", &[1, 2, 4, 1])])).expect("compact");
+    assert!(compact_perk.is_trait);
+    assert_eq!(compact_perk.min_level, 2);
+    assert_eq!(compact_perk.ranks, 4);
+    assert!(compact_perk.is_playable);
+    assert!(!compact_perk.is_hidden);
 
     let voice = crate::VoiceType::decode(fields([(b"EDID", b"TestVoice\0"), (b"DNAM", &[0x03])]))
         .expect("voice");

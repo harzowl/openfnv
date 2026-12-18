@@ -117,7 +117,7 @@ impl Item {
                 self.biped_model_list = Some(FormId::from_raw(u32_value(subrecord, payload)?));
             }
             SCRI => self.script = Some(FormId::from_raw(u32_value(subrecord, payload)?)),
-            ENIT => self.value = i32_value(subrecord, payload)?,
+            ENIT => self.decode_enit_value(payload)?,
             DAT2 => self.decode_ammo_extra(payload)?,
             CNTO => self.decode_container_item(subrecord, payload)?,
             COED => self.decode_container_extra(subrecord, payload)?,
@@ -233,19 +233,35 @@ impl Item {
         Ok(())
     }
 
+    /// Reads the leading value from an inventory `ENIT` payload.
+    fn decode_enit_value(&mut self, data: &[u8]) -> Result<()> {
+        if data.len() < 4 {
+            return Err(DataError::WrongSize {
+                signature: ENIT,
+                size: data.len(),
+                expected: 4,
+            });
+        }
+
+        self.value = i32_value(ENIT, data.get(..4).unwrap_or_default())?;
+
+        Ok(())
+    }
+
     /// Reads container flags and weight from its `DATA` payload.
     fn decode_container_data(&mut self, data: &[u8]) -> Result<()> {
-        if data.len() < 8 {
+        if data.len() < 5 {
             return Err(DataError::WrongSize {
                 signature: DATA,
                 size: data.len(),
-                expected: 8,
+                expected: 5,
             });
         }
 
         self.respawns = data[0] & 0x02 != 0;
 
-        self.weight = f32_value(DATA, data.get(4..8).unwrap_or_default())?;
+        let weight = if data.len() >= 8 { 4 } else { 1 };
+        self.weight = f32_value(DATA, data.get(weight..weight + 4).unwrap_or_default())?;
 
         Ok(())
     }

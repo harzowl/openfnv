@@ -201,6 +201,9 @@ pub struct ActorBase {
     /// Creature family byte from `CREA` `DATA`, absent for `NPC_`.
     pub creature_type: Option<u8>,
 
+    /// Attack reach byte from `CREA` `RNAM`, absent for `NPC_`.
+    pub attack_reach: Option<u8>,
+
     /// Attached script form from `SCRI`, when present.
     pub script: Option<FormId>,
 }
@@ -250,6 +253,7 @@ impl ActorBase {
             VTCK => self.voice_type = Some(link(field, data)?),
             INAM => self.death_item = Some(link(field, data)?),
             TPLT => self.template = Some(link(field, data)?),
+            RNAM if creature => self.attack_reach = data.first().copied(),
             RNAM => self.race = Some(link(field, data)?),
             CNAM => self.class = Some(link(field, data)?),
             _ => {}
