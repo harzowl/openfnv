@@ -31,15 +31,15 @@ struct CommandSpec {
 
     /// Canonical name followed by retail aliases accepted on input.
     names: Vec<String>,
+
+    /// Popup description, falling back to a readable command name when blank.
+    description: String,
 }
 
 impl CommandSpec {
-    /// Returns the retail description for this command or an empty program keyword note.
+    /// Returns the popup description for this command.
     fn description(&self) -> &str {
-        match self.source {
-            CommandSource::Table { command } => &command.description,
-            CommandSource::Set => "",
-        }
+        &self.description
     }
 }
 
@@ -147,6 +147,7 @@ fn build_catalog() -> Vec<CommandSpec> {
         specs.push(CommandSpec {
             source: CommandSource::Set,
             names: vec![keyword.name.clone()],
+            description: "Set a global or quest variable.".to_string(),
         });
     }
 
@@ -161,13 +162,60 @@ fn build_catalog() -> Vec<CommandSpec> {
             names.push(command.alias.clone());
         }
 
+        let description = if command.description.is_empty() {
+            humanize_command_name(&command.name)
+        } else {
+            command.description.clone()
+        };
+
         specs.push(CommandSpec {
             source: CommandSource::Table { command },
             names,
+            description,
         });
     }
 
     specs
+}
+
+/// Builds a readable fallback sentence from a command name with no description.
+fn humanize_command_name(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut words = String::new();
+
+    for (index, character) in chars.iter().copied().enumerate() {
+        if character == '_' {
+            words.push(' ');
+
+            continue;
+        }
+
+        if index > 0 && character.is_uppercase() {
+            let previous = chars[index - 1];
+            let next = chars.get(index + 1).copied();
+
+            if previous.is_lowercase()
+                || previous.is_ascii_digit()
+                || next.is_some_and(char::is_lowercase)
+            {
+                words.push(' ');
+            }
+        }
+
+        words.push(character.to_ascii_lowercase());
+    }
+
+    let mut sentence = String::with_capacity(words.len() + 2);
+    let mut chars = words.chars();
+
+    if let Some(first) = chars.next() {
+        sentence.extend(first.to_uppercase());
+        sentence.extend(chars);
+    }
+
+    sentence.push('.');
+
+    sentence
 }
 
 /// Returns the hint and candidates for the token containing or preceding `cursor`.
@@ -401,6 +449,38 @@ fn starts_with_ignore_case(candidate: &str, prefix: &str) -> bool {
 
         if !actual.eq_ignore_ascii_case(&expected) && actual != expected {
             return false;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_hints_describe_every_candidate() {
+        let get = hint_for("get", 3).expect("get hint");
+
+        assert!(
+            get.descriptions
+                .iter()
+                .all(|description| !description.is_empty())
+        );
+
+        let tc = hint_for("tc", 2).expect("tc hint");
+
+        assert!(
+            tc.candidates
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case("tcs"))
+        );
+
+        for (candidate, description) in tc.candidates.iter().zip(&tc.descriptions) {
+            assert!(!description.is_empty(), "{candidate}");
+
+            if candidate.eq_ignore_ascii_case("tcl") {
+                assert_eq!(description, "Toggle collision (no clipping).");
+            }
         }
     }
 }

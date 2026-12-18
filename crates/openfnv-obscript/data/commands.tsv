@@ -1,24 +1,25 @@
 # scope	opcode	name	alias	description	requires_reference	docs_url	status	blocker	owner	parameter type_id, optional, label triples
+# Descriptions include concise fallback text where the retail table is blank.
 C	256	Show	TST	Show global scripts and variables.	0	https://geckwiki.com/index.php?search=Show	blocked	script		2	0	Float
 C	257	ShowVars	SV	Show variables on object. [player->sv]	1	https://geckwiki.com/index.php?search=ShowVars	blocked	script	
 C	258	ShowQuestVars	SQV	Show quest variables. [svq QuestID]	0	https://geckwiki.com/index.php?search=ShowQuestVars	blocked	quests		14	0	Quest
 C	259	ShowQuests	SQ	List quests.	0	https://geckwiki.com/index.php?search=ShowQuests	blocked	quests	
-C	260	ToggleCombatStats	TCS		0	https://geckwiki.com/index.php?search=ToggleCombatStats	blocked	combat	
+C	260	ToggleCombatStats	TCS	Toggle combat stats display.	0	https://geckwiki.com/index.php?search=ToggleCombatStats	blocked	combat	
 C	261	ToggleSafeZone	TSZ	Display the television 85%% safe zone.	0	https://geckwiki.com/index.php?search=ToggleSafeZone	blocked	ui	
-C	262	ToggleAI	TAI		0	https://geckwiki.com/index.php?search=ToggleAI	blocked	ai		6	1	Actor
+C	262	ToggleAI	TAI	Toggle AI processing.	0	https://geckwiki.com/index.php?search=ToggleAI	blocked	ai		6	1	Actor
 C	263	ToggleCollisionGeometry	TCG	Show collision geometry.	0	https://geckwiki.com/index.php?search=ToggleCollisionGeometry	blocked	renderer	
 C	264	ToggleMaterialGeometry	TMG	Show material geometry.	0	https://geckwiki.com/index.php?search=ToggleMaterialGeometry	blocked	renderer	
 C	265	ToggleBorders	TB	Show border lines for each cell.	0	https://geckwiki.com/index.php?search=ToggleBorders	blocked	renderer	
-C	266	ToggleSky	TS		0	https://geckwiki.com/index.php?search=ToggleSky	blocked	renderer	
-C	267	ToggleLeaves	TLV		0	https://geckwiki.com/index.php?search=ToggleLeaves	blocked	renderer	
+C	266	ToggleSky	TS	Toggle sky rendering.	0	https://geckwiki.com/index.php?search=ToggleSky	blocked	renderer	
+C	267	ToggleLeaves	TLV	Toggle leaf rendering.	0	https://geckwiki.com/index.php?search=ToggleLeaves	blocked	renderer	
 C	268	ToggleWireframe	TWF	Show the world as wireframe.	0	https://geckwiki.com/index.php?search=ToggleWireframe	blocked	renderer	
-C	269	ToggleCollision	TCL		0	https://geckwiki.com/index.php?search=ToggleCollision	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs
+C	269	ToggleCollision	TCL	Toggle collision (no clipping).	0	https://geckwiki.com/index.php?search=ToggleCollision	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs
 C	270	ToggleDebugText	TDT	Show debug numbers on the screen.	0	https://geckwiki.com/index.php?search=ToggleDebugText	blocked	renderer	
 C	271	ToggleMenus	TM	Hide all the menus. Used for taking screen shots.	0	https://geckwiki.com/index.php?search=ToggleMenus	blocked	ui	
-C	272	TogglePrimitives	TPR		0	https://geckwiki.com/index.php?search=TogglePrimitives	blocked	renderer	
+C	272	TogglePrimitives	TPR	Toggle primitive rendering.	0	https://geckwiki.com/index.php?search=TogglePrimitives	blocked	renderer	
 C	273	ShowScenegraph	SSG	Create a window with the full game scene graph or the scene graph of the selected reference.	0	https://geckwiki.com/index.php?search=ShowScenegraph	blocked	renderer	
 C	274	ShowScenegraph	SFSG	Create a window with the full game scene graph, open to the node corresponding to the selected reference (if any).	0	https://geckwiki.com/index.php?search=ShowScenegraph	blocked	renderer	
-C	275	ToggleMagicStats	TMS		0	https://geckwiki.com/index.php?search=ToggleMagicStats	blocked	renderer	
+C	275	ToggleMagicStats	TMS	Toggle magic stats display.	0	https://geckwiki.com/index.php?search=ToggleMagicStats	blocked	renderer	
 C	276	ShowAnim	SA	Show Animation and Actor status.	1	https://geckwiki.com/index.php?search=ShowAnim	blocked	actors	
 C	277	Show1stPerson	S1ST	Show the 1st person Model from the 3rd person camera. If in 3rd person mode it will show both.	0	https://geckwiki.com/index.php?search=Show1stPerson	blocked	ui	
 C	278	Help		Show this help.	0	https://geckwiki.com/index.php?search=Help	implemented		openfnv-host/src/console/commands/help.rs;openfnv-host/src/tests/console_commands.rs	0	1	String	1	1	Integer
@@ -26,32 +27,32 @@ C	279	ToggleNavMesh	TNM	Toggle blocked display.	0	https://geckwiki.com/index.php
 C	280	TogglePathLine	TPL	Toggle path display.	0	https://geckwiki.com/index.php?search=TogglePathLine	blocked	ai		0	1	String
 C	281	PickRefByID	PRID	Select a reference by id for the console.	0	https://geckwiki.com/index.php?search=PickRefByID	blocked	world		4	0	ObjectReferenceID
 C	282	SetLightingPasses	SLP	4 (0/1) values. amb|diff|tex|spec ex: 1010	0	https://geckwiki.com/index.php?search=SetLightingPasses	blocked	renderer		0	0	String
-C	283	ToggleLODLand	TLL		0	https://geckwiki.com/index.php?search=ToggleLODLand	blocked	renderer		0	1	String
-C	284	SetLODObjectDistance	SLOD		0	https://geckwiki.com/index.php?search=SetLODObjectDistance	blocked	renderer		2	0	Float	2	0	Float
-C	285	SetTerminalMenuPos	STMP		0	https://geckwiki.com/index.php?search=SetTerminalMenuPos	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
+C	283	ToggleLODLand	TLL	Toggle distant LOD terrain.	0	https://geckwiki.com/index.php?search=ToggleLODLand	blocked	renderer		0	1	String
+C	284	SetLODObjectDistance	SLOD	Set object LOD distance.	0	https://geckwiki.com/index.php?search=SetLODObjectDistance	blocked	renderer		2	0	Float	2	0	Float
+C	285	SetTerminalMenuPos	STMP	Set terminal menu position.	0	https://geckwiki.com/index.php?search=SetTerminalMenuPos	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	286	MovePipboyKnob	MPK	move pipboy knob	0	https://geckwiki.com/index.php?search=MovePipboyKnob	blocked	ui		1	0	Integer	2	0	Float
 C	287	HighlightBodyPart	HBP	highlight body part	1	https://geckwiki.com/index.php?search=HighlightBodyPart	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	288	HighlightAdditionalReference	HAR	highlight a reference	1	https://geckwiki.com/index.php?search=HighlightAdditionalReference	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	289	DeactivateAllHighlights	DAH	remove all VATS highlights	1	https://geckwiki.com/index.php?search=DeactivateAllHighlights	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
-C	290	ToggleGrassUpdate	TGU		0	https://geckwiki.com/index.php?search=ToggleGrassUpdate	blocked	renderer	
-C	291	CenterOnCell	COC		0	https://geckwiki.com/index.php?search=CenterOnCell	blocked	world		0	0	String
-C	292	SetGameSetting	SetGS		0	https://geckwiki.com/index.php?search=SetGameSetting	blocked	settings		0	0	String	0	0	String
+C	290	ToggleGrassUpdate	TGU	Toggle grass updates.	0	https://geckwiki.com/index.php?search=ToggleGrassUpdate	blocked	renderer	
+C	291	CenterOnCell	COC	Teleport to the named cell.	0	https://geckwiki.com/index.php?search=CenterOnCell	blocked	world		0	0	String
+C	292	SetGameSetting	SetGS	Set a game setting value.	0	https://geckwiki.com/index.php?search=SetGameSetting	blocked	settings		0	0	String	0	0	String
 C	293	SetINISetting	SetINI	"setting:category" value	0	https://geckwiki.com/index.php?search=SetINISetting	blocked	settings		0	0	String	0	0	String
 C	294	GetINISetting	GetINI	"setting:category"	0	https://geckwiki.com/index.php?search=GetINISetting	blocked	settings		0	0	String
-C	295	CenterOnExterior	COE		0	https://geckwiki.com/index.php?search=CenterOnExterior	blocked	world		1	0	Integer	1	0	Integer
-C	296	CalcPathToPoint	P2P		1	https://geckwiki.com/index.php?search=CalcPathToPoint	blocked	ai	
+C	295	CenterOnExterior	COE	Teleport to exterior cell coordinates.	0	https://geckwiki.com/index.php?search=CenterOnExterior	blocked	world		1	0	Integer	1	0	Integer
+C	296	CalcPathToPoint	P2P	Calculate a path to a point.	1	https://geckwiki.com/index.php?search=CalcPathToPoint	blocked	ai	
 C	297	CalcLowPathToPoint	LP2P	ignore locks, allow disabled doors, ignore min use	1	https://geckwiki.com/index.php?search=CalcLowPathToPoint	blocked	ai		1	0	Integer	1	0	Integer	1	0	Integer
 C	298	SetFog		2 floats, start and end depths	0	https://geckwiki.com/index.php?search=SetFog	blocked	renderer		1	0	Integer	1	0	Integer
 C	299	SetClipDist		float, new clip distance	0	https://geckwiki.com/index.php?search=SetClipDist	blocked	renderer		2	0	Float
-C	300	ToggleShadowVolumes	TSV		0	https://geckwiki.com/index.php?search=ToggleShadowVolumes	blocked	renderer	
-C	301	SetImageSpaceGlow	SISG		0	https://geckwiki.com/index.php?search=SetImageSpaceGlow	blocked	renderer		1	0	Integer	2	0	Float	2	0	Float	2	0	Float
-C	302	ToggleDetection	TDETECT		0	https://geckwiki.com/index.php?search=ToggleDetection	blocked	ai	
-C	303	ToggleHighProcess	THIGHPROCESS		0	https://geckwiki.com/index.php?search=ToggleHighProcess	blocked	ai	
-C	304	ToggleLowProcess	TLOWPROCESS		0	https://geckwiki.com/index.php?search=ToggleLowProcess	blocked	ai	
-C	305	ToggleMiddleLowProcess	TMLOWPROCESS		0	https://geckwiki.com/index.php?search=ToggleMiddleLowProcess	blocked	ai	
-C	306	ToggleMiddleHighProcess	TMHIGHPROCESS		0	https://geckwiki.com/index.php?search=ToggleMiddleHighProcess	blocked	ai	
-C	307	ToggleAiSchedules	TAIS		0	https://geckwiki.com/index.php?search=ToggleAiSchedules	blocked	ai	
-C	308	SpeakSound			1	https://geckwiki.com/index.php?search=SpeakSound	blocked	audio		0	0	Filename	1	1	Emotion	1	1	EmotionValue
+C	300	ToggleShadowVolumes	TSV	Toggle shadow volumes.	0	https://geckwiki.com/index.php?search=ToggleShadowVolumes	blocked	renderer	
+C	301	SetImageSpaceGlow	SISG	Set image space glow parameters.	0	https://geckwiki.com/index.php?search=SetImageSpaceGlow	blocked	renderer		1	0	Integer	2	0	Float	2	0	Float	2	0	Float
+C	302	ToggleDetection	TDETECT	Toggle AI player detection.	0	https://geckwiki.com/index.php?search=ToggleDetection	blocked	ai	
+C	303	ToggleHighProcess	THIGHPROCESS	Toggle high process AI.	0	https://geckwiki.com/index.php?search=ToggleHighProcess	blocked	ai	
+C	304	ToggleLowProcess	TLOWPROCESS	Toggle low process AI.	0	https://geckwiki.com/index.php?search=ToggleLowProcess	blocked	ai	
+C	305	ToggleMiddleLowProcess	TMLOWPROCESS	Toggle middle-low process AI.	0	https://geckwiki.com/index.php?search=ToggleMiddleLowProcess	blocked	ai	
+C	306	ToggleMiddleHighProcess	TMHIGHPROCESS	Toggle middle-high process AI.	0	https://geckwiki.com/index.php?search=ToggleMiddleHighProcess	blocked	ai	
+C	307	ToggleAiSchedules	TAIS	Toggle AI schedules.	0	https://geckwiki.com/index.php?search=ToggleAiSchedules	blocked	ai	
+C	308	SpeakSound		Play a spoken sound.	1	https://geckwiki.com/index.php?search=SpeakSound	blocked	audio		0	0	Filename	1	1	Emotion	1	1	EmotionValue
 C	309	BetaComment	BC	Add comment to [General] 'sBetaCommentFile' file.\n  NOTE: select object first.\n  [bc "This rock is too high."]	0	https://geckwiki.com/index.php?search=BetaComment	unused			0	0	String
 C	310	ToggleCellNode	TCN	Toggle 3D for a Cell child node: 0-Actor, 1-Marker, 2-Land, 3-Water, 4-Static, 5-Active	0	https://geckwiki.com/index.php?search=ToggleCellNode	blocked	world		1	0	Integer
 C	311	ToggleTrees	TT	Turn trees on/off	0	https://geckwiki.com/index.php?search=ToggleTrees	blocked	renderer	
@@ -67,11 +68,11 @@ C	320	DumpTexturePalette	DTP	Dump texture palette contents to file\n param is so
 C	321	DumpModelMap	DMM	Dump model map contents to file	0	https://geckwiki.com/index.php?search=DumpModelMap	blocked	ui		0	1	String
 C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	https://geckwiki.com/index.php?search=CenterOnWorld	blocked	world		27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
 C	323	ToggleGrass	TG	Toggle grass display.	0	https://geckwiki.com/index.php?search=ToggleGrass	blocked	renderer	
-C	324	AddFaceAnimNote	AFAN		1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	actors		0	0	String
+C	324	AddFaceAnimNote	AFAN	Add a face animation note.	1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	actors		0	0	String
 C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	blocked	settings	
 C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0	https://geckwiki.com/index.php?search=ToggleEmotions	blocked	actors	
-C	327	AddDecal			0	https://geckwiki.com/index.php?search=AddDecal	blocked	renderer	
-C	328	TestCode			0	https://geckwiki.com/index.php?search=TestCode	unused			2	1	Float
+C	327	AddDecal		Add a decal.	0	https://geckwiki.com/index.php?search=AddDecal	blocked	renderer	
+C	328	TestCode		Run engine test code.	0	https://geckwiki.com/index.php?search=TestCode	unused			2	1	Float
 C	329	PlayerSpellBook	psb	Add all spells to player.	0	https://geckwiki.com/index.php?search=PlayerSpellBook	blocked	combat	
 C	330	PrintAiList	pai	Printed Ai Lists.	0	https://geckwiki.com/index.php?search=PrintAiList	blocked	ai	
 C	331	ShowQuestTargets	SQT	Show current quest targets	0	https://geckwiki.com/index.php?search=ShowQuestTargets	blocked	quests	
@@ -114,7 +115,7 @@ C	367	ToggleLiteBrite	tlb	Toggles lite brite render mode.	0	https://geckwiki.com
 C	368	RunMemoryPass	rmp	Runs a cleanup memory pass	0	https://geckwiki.com/index.php?search=RunMemoryPass	unused			1	0	Integer
 C	369	ResetMemContexts	rmc	Reset Max Mem Contexts	0	https://geckwiki.com/index.php?search=ResetMemContexts	unused		
 C	370	ToggleWaterSystem	TWS	Toggles the water system	0	https://geckwiki.com/index.php?search=ToggleWaterSystem	blocked	renderer	
-C	371	ToggleWaterRadius	TWR		0	https://geckwiki.com/index.php?search=ToggleWaterRadius	blocked	renderer	
+C	371	ToggleWaterRadius	TWR	Toggle water radius rendering.	0	https://geckwiki.com/index.php?search=ToggleWaterRadius	blocked	renderer	
 C	372	ShowWhoDetectsPlayer	SWDP	 Show who detects the player	0	https://geckwiki.com/index.php?search=ShowWhoDetectsPlayer	blocked	ai	
 C	373	ToggleCombatAI	tcai	Toggles ALL Combat AI	0	https://geckwiki.com/index.php?search=ToggleCombatAI	blocked	ai	
 C	374	ToggleFlyCam	tfc	Toggles the Free Fly camera (UFO cam).	0	https://geckwiki.com/index.php?search=ToggleFlyCam	blocked	physics		1	1	Integer
@@ -132,14 +133,14 @@ C	385	OutputLocalMapPictures	OLMP	Writes out the current local map.	0	https://ge
 C	386	SetGamma	sg	Sets new gamma ramp.	0	https://geckwiki.com/index.php?search=SetGamma	blocked	renderer		2	0	Float
 C	387	WasteMemory	wm	Allocates some memory (in MB).	0	https://geckwiki.com/index.php?search=WasteMemory	unused			2	0	Float
 C	388	ClearAdaptedLight	cal	Clears the HDR adapted light texture	0	https://geckwiki.com/index.php?search=ClearAdaptedLight	blocked	renderer	
-C	389	ToggleCastShadows	tsh		0	https://geckwiki.com/index.php?search=ToggleCastShadows	blocked	renderer		1	0	Integer
+C	389	ToggleCastShadows	tsh	Toggle shadow casting.	0	https://geckwiki.com/index.php?search=ToggleCastShadows	blocked	renderer		1	0	Integer
 C	390	SetHudGlowConstants	shgc	Set parameters for HUD glow.	0	https://geckwiki.com/index.php?search=SetHudGlowConstants	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
-C	391	CloseFile			0	https://geckwiki.com/index.php?search=CloseFile	unused			0	0	String
+C	391	CloseFile		Close the current log file.	0	https://geckwiki.com/index.php?search=CloseFile	unused			0	0	String
 C	392	SetTreeMipmapBias	stmb	Set mipmap LOD bias values for tree billboards.	0	https://geckwiki.com/index.php?search=SetTreeMipmapBias	blocked	renderer		2	1	Float	2	1	Float
-C	393	SendSherlockDebugText	ssdt		0	https://geckwiki.com/index.php?search=SendSherlockDebugText	unused			0	1	String
+C	393	SendSherlockDebugText	ssdt	Send Sherlock debug text.	0	https://geckwiki.com/index.php?search=SendSherlockDebugText	unused			0	1	String
 C	394	DumpMenuPackingInfo	dpmi	Dump menu packing information	0	https://geckwiki.com/index.php?search=DumpMenuPackingInfo	unused		
-C	395	DamageWeapon			1	https://geckwiki.com/index.php?search=DamageWeapon	blocked	combat		2	0	Float
-C	396	GetWeaponHealth			1	https://geckwiki.com/index.php?search=GetWeaponHealth	blocked	combat	
+C	395	DamageWeapon		Damage the equipped weapon.	1	https://geckwiki.com/index.php?search=DamageWeapon	blocked	combat		2	0	Float
+C	396	GetWeaponHealth		Get equipped weapon health.	1	https://geckwiki.com/index.php?search=GetWeaponHealth	blocked	combat	
 C	397	OutputMemStats	omsfw	Output Mem Stats info to a file	0	https://geckwiki.com/index.php?search=OutputMemStats	unused			0	1	String
 C	398	PlayExplosion		Plays explosion seq in selected obj	0	https://geckwiki.com/index.php?search=PlayExplosion	blocked	combat	
 C	399	SetMaxAniso		Sets Depth of Field focal distance	0	https://geckwiki.com/index.php?search=SetMaxAniso	blocked	renderer		2	0	Float
@@ -163,7 +164,7 @@ C	416	SetUFOCamSpeedMult	sucsm	Set speed mult for UFO cam.	0	https://geckwiki.co
 C	417	DeleteReference	zap	Deletes the specified object ref	1	https://geckwiki.com/index.php?search=DeleteReference	blocked	world	
 C	418	ToggleTestLight	TTL	Toggle test light (radius, magnitude).	0	https://geckwiki.com/index.php?search=ToggleTestLight	blocked	renderer		2	1	Float	2	1	Float
 C	419	PlaceLocationMarker	plm	PlaceLocationMarker x y z (optional name) (optional color )	0	https://geckwiki.com/index.php?search=PlaceLocationMarker	blocked	world		2	0	X	2	0	Y	2	0	Z	0	1	Name	1	1	Color
-C	420	ClearLocationMarkers	clm		0	https://geckwiki.com/index.php?search=ClearLocationMarkers	blocked	world	
+C	420	ClearLocationMarkers	clm	Clear location markers.	0	https://geckwiki.com/index.php?search=ClearLocationMarkers	blocked	world	
 C	421	ToggleMultiboundCheck	mbc	Toggle all Multibound check functionality	0	https://geckwiki.com/index.php?search=ToggleMultiboundCheck	blocked	renderer	
 C	422	ToggleGrabIK	tgik	Toggles Grab IK system	0	https://geckwiki.com/index.php?search=ToggleGrabIK	blocked	physics	
 C	423	ToggleLookIK	tlik	Toggles Look IK system	0	https://geckwiki.com/index.php?search=ToggleLookIK	blocked	physics	
@@ -201,22 +202,22 @@ C	454	SetEmitterParticleMax		Sets the maximum number of particles emitted by a n
 C	455	SetMPSParticleMax		Sets the maximum number of particles emitted by master particle system emitter set	0	https://geckwiki.com/index.php?search=SetMPSParticleMax	blocked	renderer		1	0	Integer
 C	456	SetTaskThreadSleep		Sets the task thread sleep value (-1 to disable).	0	https://geckwiki.com/index.php?search=SetTaskThreadSleep	unused			1	0	Integer
 C	457	SetTaskThreadUpdateSleep		Sets the task thread update sleep value (-1 to disable).	0	https://geckwiki.com/index.php?search=SetTaskThreadUpdateSleep	unused			1	0	Integer
-C	458	EvalActorTextures	EAT		0	https://geckwiki.com/index.php?search=EvalActorTextures	blocked	actors	
+C	458	EvalActorTextures	EAT	Evaluate actor textures.	0	https://geckwiki.com/index.php?search=EvalActorTextures	blocked	actors	
 C	459	EnableWeaponMod		Mods the current weapon with the slot	1	https://geckwiki.com/index.php?search=EnableWeaponMod	blocked	inventory		21	0	Weapon	1	1	Mod Slot
 C	460	ToggleProjectileDebug	TP	Show debug lines/shapes for projectiles.	0	https://geckwiki.com/index.php?search=ToggleProjectileDebug	blocked	combat	
 S	4096	UnusedFunction0			1	https://geckwiki.com/index.php/UnusedFunction0	unused		
-S	4097	GetDistance			1	https://geckwiki.com/index.php/GetDistance	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID
+S	4097	GetDistance		Get the distance between two references.	1	https://geckwiki.com/index.php/GetDistance	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID
 S	4098	AddItem			1	https://geckwiki.com/index.php/AddItem	blocked	inventory		50	0	ObjectID	1	0	Count	1	1	Flag
 S	4099	SetEssential			0	https://geckwiki.com/index.php/SetEssential	blocked	actors		25	0	Actor Base	1	1	Integer
 S	4100	Rotate			1	https://geckwiki.com/index.php/Rotate	blocked	world		8	0	Axis	1	0	Speed
 S	4101	GetLocked			1	https://geckwiki.com/index.php/GetLocked	blocked	world	
-S	4102	GetPos			1	https://geckwiki.com/index.php/GetPos	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis
-S	4103	SetPos			1	https://geckwiki.com/index.php/SetPos	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis	2	0	Float
-S	4104	GetAngle			1	https://geckwiki.com/index.php/GetAngle	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis
-S	4105	SetAngle			1	https://geckwiki.com/index.php/SetAngle	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis	2	0	Float
+S	4102	GetPos		Get a reference's position on an axis.	1	https://geckwiki.com/index.php/GetPos	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis
+S	4103	SetPos		Set a reference's position on an axis.	1	https://geckwiki.com/index.php/SetPos	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis	2	0	Float
+S	4104	GetAngle		Get a reference's angle on an axis.	1	https://geckwiki.com/index.php/GetAngle	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis
+S	4105	SetAngle		Set a reference's angle on an axis.	1	https://geckwiki.com/index.php/SetAngle	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	8	0	Axis	2	0	Float
 S	4106	GetStartingPos			1	https://geckwiki.com/index.php/GetStartingPos	blocked	world		8	0	Axis
 S	4107	GetStartingAngle			1	https://geckwiki.com/index.php/GetStartingAngle	blocked	world		8	0	Axis
-S	4108	GetSecondsPassed			0	https://geckwiki.com/index.php/GetSecondsPassed	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4108	GetSecondsPassed		Get seconds passed since the last script.	0	https://geckwiki.com/index.php/GetSecondsPassed	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4109	Activate			1	https://geckwiki.com/index.php/Activate	blocked	world		4	1	ObjectReferenceID	1	1	Integer
 S	4110	GetActorValue	GetAV	Get an actor value. [player.getav luck]	1	https://geckwiki.com/index.php/GetActorValue	blocked	actors		5	0	Actor Value
 S	4111	SetActorValue	SetAV	Set an actor value. [player.setav luck, 75]	1	https://geckwiki.com/index.php/SetActorValue	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	5	0	Actor Value	1	0	Amount
@@ -228,7 +229,7 @@ S	4116	LoopGroup			1	https://geckwiki.com/index.php/LoopGroup	blocked	world		10	
 S	4117	SkipAnim			1	https://geckwiki.com/index.php/SkipAnim	blocked	world	
 S	4118	StartCombat			1	https://geckwiki.com/index.php/StartCombat	blocked	combat		6	0	Actor
 S	4119	StopCombat			1	https://geckwiki.com/index.php/StopCombat	blocked	combat	
-S	4120	GetScale			1	https://geckwiki.com/index.php/GetScale	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4120	GetScale		Get a reference's scale.	1	https://geckwiki.com/index.php/GetScale	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4121	IsMoving		Is the actor moving?	1	https://geckwiki.com/index.php/IsMoving	blocked	physics	
 S	4122	IsTurning		Is the actor turning?	1	https://geckwiki.com/index.php/IsTurning	blocked	physics	
 S	4123	GetLineOfSight	GetLOS		1	https://geckwiki.com/index.php/GetLineOfSight	blocked	world		4	0	ObjectReferenceID
@@ -237,9 +238,9 @@ S	4125	RemoveSpell			1	https://geckwiki.com/index.php/RemoveSpell	blocked	combat
 S	4126	Cast			1	https://geckwiki.com/index.php/Cast	blocked	combat		11	0	Magic Item	4	0	ObjectReferenceID
 S	4127	GetButtonPressed			0	https://geckwiki.com/index.php/GetButtonPressed	blocked	ui	
 S	4128	GetInSameCell			1	https://geckwiki.com/index.php/GetInSameCell	blocked	world		4	0	ObjectReferenceID
-S	4129	Enable			1	https://geckwiki.com/index.php/Enable	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs	1	1	Integer
-S	4130	Disable			1	https://geckwiki.com/index.php/Disable	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs	1	1	Integer
-S	4131	GetDisabled			1	https://geckwiki.com/index.php/GetDisabled	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4129	Enable		Enable a reference.	1	https://geckwiki.com/index.php/Enable	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs	1	1	Integer
+S	4130	Disable		Disable a reference.	1	https://geckwiki.com/index.php/Disable	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs	1	1	Integer
+S	4131	GetDisabled		Check whether a reference is disabled.	1	https://geckwiki.com/index.php/GetDisabled	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4132	MenuMode			0	https://geckwiki.com/index.php/MenuMode	blocked	ui		1	1	Integer
 S	4133	PlaceAtMe			1	https://geckwiki.com/index.php/PlaceAtMe	blocked	inventory		21	0	ObjectID	1	1	Count	1	1	Distance	1	1	Direction
 S	4134	PlaySound		Play a 2D sound. (Optional: 1 to indicate a system sound, 0 otherwise.	0	https://geckwiki.com/index.php/PlaySound	blocked	audio		12	0	Sound	1	1	Integer
@@ -266,7 +267,7 @@ S	4154	GetStage			0	https://geckwiki.com/index.php/GetStage	blocked	quests		14	0
 S	4155	GetStageDone			0	https://geckwiki.com/index.php/GetStageDone	blocked	quests		14	0	Quest	23	0	Stage
 S	4156	GetFactionRankDifference			1	https://geckwiki.com/index.php/GetFactionRankDifference	blocked	actors		17	0	Faction	6	0	Actor
 S	4157	GetAlarmed			1	https://geckwiki.com/index.php/GetAlarmed	blocked	ai	
-S	4158	IsRaining			0	https://geckwiki.com/index.php/IsRaining	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4158	IsRaining		Check whether it is raining.	0	https://geckwiki.com/index.php/IsRaining	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4159	GetAttacked			1	https://geckwiki.com/index.php/GetAttacked	blocked	actors	
 S	4160	GetIsCreature			1	https://geckwiki.com/index.php/GetIsCreature	blocked	actors	
 S	4161	GetLockLevel			1	https://geckwiki.com/index.php/GetLockLevel	blocked	world	
@@ -279,7 +280,7 @@ S	4167	GetInFaction			1	https://geckwiki.com/index.php/GetInFaction	blocked	acto
 S	4168	GetIsID			1	https://geckwiki.com/index.php/GetIsID	blocked	world		21	0	ObjectID
 S	4169	GetFactionRank			1	https://geckwiki.com/index.php/GetFactionRank	blocked	actors		17	0	Faction
 S	4170	GetGlobalValue			0	https://geckwiki.com/index.php/GetGlobalValue	blocked	script		19	0	Global
-S	4171	IsSnowing			0	https://geckwiki.com/index.php/IsSnowing	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4171	IsSnowing		Check whether it is snowing.	0	https://geckwiki.com/index.php/IsSnowing	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4172	GetDisposition			1	https://geckwiki.com/index.php/GetDisposition	blocked	actors		6	0	Actor
 S	4173	GetRandomPercent			0	https://geckwiki.com/index.php/GetRandomPercent	blocked	script	
 S	4174	StreamMusic			0	https://geckwiki.com/index.php/StreamMusic	blocked	audio		0	0	String
@@ -352,8 +353,8 @@ S	4240	GetTrespassWarningLevel			1	https://geckwiki.com/index.php/GetTrespassWar
 S	4241	IsTrespassing			1	https://geckwiki.com/index.php/IsTrespassing	blocked	ai	
 S	4242	IsInMyOwnedCell			1	https://geckwiki.com/index.php/IsInMyOwnedCell	blocked	world	
 S	4243	GetWindSpeed			0	https://geckwiki.com/index.php/GetWindSpeed	blocked	world	
-S	4244	GetCurrentWeatherPercent	getweatherpct		0	https://geckwiki.com/index.php/GetCurrentWeatherPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
-S	4245	GetIsCurrentWeather	getweather		0	https://geckwiki.com/index.php/GetIsCurrentWeather	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	33	0	Weather ID
+S	4244	GetCurrentWeatherPercent	getweatherpct	Get the current weather transition percent.	0	https://geckwiki.com/index.php/GetCurrentWeatherPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4245	GetIsCurrentWeather	getweather	Check the active weather form.	0	https://geckwiki.com/index.php/GetIsCurrentWeather	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	33	0	Weather ID
 S	4246	IsContinuingPackagePCNear			1	https://geckwiki.com/index.php/IsContinuingPackagePCNear	blocked	ai	
 S	4247	AddScriptPackage			1	https://geckwiki.com/index.php/AddScriptPackage	blocked	ai		29	0	Package
 S	4248	RemoveScriptPackage			1	https://geckwiki.com/index.php/RemoveScriptPackage	blocked	ai	
@@ -362,7 +363,7 @@ S	4250	HasFlames			1	https://geckwiki.com/index.php/HasFlames	blocked	actors
 S	4251	AddFlames			1	https://geckwiki.com/index.php/AddFlames	blocked	actors	
 S	4252	RemoveFlames			1	https://geckwiki.com/index.php/RemoveFlames	blocked	actors	
 S	4253	GetOpenState			1	https://geckwiki.com/index.php/GetOpenState	blocked	world	
-S	4254	MoveToMarker	MoveTo		1	https://geckwiki.com/index.php/MoveToMarker	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
+S	4254	MoveToMarker	MoveTo	Move the reference to a marker.	1	https://geckwiki.com/index.php/MoveToMarker	implemented		openfnv-obscript/src/vm/command/commands/transform.rs;openfnv-obscript/src/tests/mod.rs	4	0	ObjectReferenceID	2	1	Float	2	1	Float	2	1	Float
 S	4255	GetSitting			1	https://geckwiki.com/index.php/GetSitting	blocked	ai	
 S	4256	GetFurnitureMarkerID			1	https://geckwiki.com/index.php/GetFurnitureMarkerID	blocked	ai	
 S	4257	GetIsCurrentPackage			1	https://geckwiki.com/index.php/GetIsCurrentPackage	blocked	ai		29	0	Package
@@ -410,7 +411,7 @@ S	4298	UnusedFunction22			1	https://geckwiki.com/index.php/UnusedFunction22	unus
 S	4299	GetDestroyed			1	https://geckwiki.com/index.php/GetDestroyed	blocked	world	
 S	4300	SetDestroyed			1	https://geckwiki.com/index.php/SetDestroyed	blocked	world		1	0	Integer
 S	4301	GetActionRef	getAR		1	https://geckwiki.com/index.php/GetActionRef	blocked	world	
-S	4302	GetSelf	this		1	https://geckwiki.com/index.php/GetSelf	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4302	GetSelf	this	Get the calling reference.	1	https://geckwiki.com/index.php/GetSelf	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4303	GetContainer			1	https://geckwiki.com/index.php/GetContainer	blocked	inventory	
 S	4304	GetForceRun			1	https://geckwiki.com/index.php/GetForceRun	blocked	ai	
 S	4305	SetForceRun			1	https://geckwiki.com/index.php/SetForceRun	blocked	ai		1	0	Integer
@@ -504,7 +505,7 @@ S	4392	IsAnimPlaying			1	https://geckwiki.com/index.php/IsAnimPlaying	blocked	wo
 S	4393	SetActorAlpha	SAA		1	https://geckwiki.com/index.php/SetActorAlpha	blocked	actors		2	0	Float
 S	4394	EnableLinkedPathPoints			1	https://geckwiki.com/index.php/EnableLinkedPathPoints	blocked	ai	
 S	4395	DisableLinkedPathPoints			1	https://geckwiki.com/index.php/DisableLinkedPathPoints	blocked	ai	
-S	4396	IsInInterior			1	https://geckwiki.com/index.php/IsInInterior	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
+S	4396	IsInInterior		Check whether in an interior cell.	1	https://geckwiki.com/index.php/IsInInterior	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4397	ForceWeather	fw	Forces the active weather to the specified type, without transition.	0	https://geckwiki.com/index.php/ForceWeather	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs	33	0	Weather ID	1	1	Integer
 S	4398	ToggleActorsAI			1	https://geckwiki.com/index.php/ToggleActorsAI	blocked	ai	
 S	4399	IsActorsAIOff			1	https://geckwiki.com/index.php/IsActorsAIOff	blocked	ai	
@@ -548,7 +549,7 @@ S	4436	SetActorRefraction	sar		1	https://geckwiki.com/index.php/SetActorRefracti
 S	4437	SetItemValue			1	https://geckwiki.com/index.php/SetItemValue	blocked	inventory		1	0	Integer
 S	4438	SetRigidBodyMass			0	https://geckwiki.com/index.php/SetRigidBodyMass	blocked	physics		2	0	Float
 S	4439	ShowViewerStrings	svs		1	https://geckwiki.com/index.php/ShowViewerStrings	blocked	ui	
-S	4440	ReleaseWeatherOverride	rwo		0	https://geckwiki.com/index.php/ReleaseWeatherOverride	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs
+S	4440	ReleaseWeatherOverride	rwo	Release the pinned weather override.	0	https://geckwiki.com/index.php/ReleaseWeatherOverride	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs
 S	4441	SetAllReachable			0	https://geckwiki.com/index.php/SetAllReachable	blocked	world		1	0	Integer
 S	4442	SetAllVisible			0	https://geckwiki.com/index.php/SetAllVisible	blocked	world		1	0	Integer
 S	4443	SetNoAvoidance			0	https://geckwiki.com/index.php/SetNoAvoidance	blocked	world		1	0	Integer
@@ -680,7 +681,7 @@ S	4568	ClearDestruction			1	https://geckwiki.com/index.php/ClearDestruction	bloc
 S	4569	CastImmediateOnSelf	cios		1	https://geckwiki.com/index.php/CastImmediateOnSelf	blocked	combat		11	0	Magic Item
 S	4570	GetIsAlignment			1	https://geckwiki.com/index.php/GetIsAlignment	blocked	actors		51	0	Alignment
 S	4571	ResetQuest			0	https://geckwiki.com/index.php/ResetQuest	blocked	quests		14	0	Quest
-S	4572	SetQuestDelay			0	https://geckwiki.com/index.php/SetQuestDelay	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/scheduler.rs	14	0	Quest	2	0	Float
+S	4572	SetQuestDelay		Set a quest's script delay.	0	https://geckwiki.com/index.php/SetQuestDelay	implemented		openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/scheduler.rs	14	0	Quest	2	0	Float
 S	4573	ForceActiveQuest			0	https://geckwiki.com/index.php/ForceActiveQuest	blocked	quests		14	0	Quest
 S	4574	GetThreatRatio			1	https://geckwiki.com/index.php/GetThreatRatio	blocked	ai		6	0	Actor
 S	4575	MatchFaceGeometry			1	https://geckwiki.com/index.php/MatchFaceGeometry	blocked	actors		6	0	Actor	1	0	Value
@@ -849,7 +850,7 @@ K	17	End			0	https://geckwiki.com/index.php?search=End	parser
 K	18	Short	int		0	https://geckwiki.com/index.php?search=Short	parser		
 K	19	Long			0	https://geckwiki.com/index.php?search=Long	parser		
 K	20	Float			0	https://geckwiki.com/index.php?search=Float	parser		
-K	21	Set			0	https://geckwiki.com/index.php?search=Set	parser		
+K	21	Set		Set a global or quest variable.	0	https://geckwiki.com/index.php?search=Set	parser		
 K	22	If			0	https://geckwiki.com/index.php?search=If	parser		
 K	23	Else			0	https://geckwiki.com/index.php?search=Else	parser		
 K	24	ElseIf			0	https://geckwiki.com/index.php?search=ElseIf	parser		
