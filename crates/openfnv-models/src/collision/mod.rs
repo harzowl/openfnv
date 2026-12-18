@@ -5,16 +5,34 @@ pub(crate) mod shapes;
 
 pub use cache::{CollisionCache, CollisionCacheMetrics};
 
-use std::sync::Arc;
-
 use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, Position, TransformMatrix, Triangle};
-use openfnv_data::{RecordKind, StaticCollectionPart};
 use openfnv_world::{CellHandle, World};
 
-use crate::cache::{Model, ModelCache};
+use crate::cache::ModelCache;
 use crate::collision::shapes::{LocalShape, transform_vertices};
-use crate::transform::{multiply, placement_transform, reference_transform};
+use crate::placement::{ModelPlacement, cell_reference_placements, reference_placements};
+use crate::transform::multiply;
+
+/// One cell or persistent-reference chunk in a collision window snapshot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CollisionChunkSnapshot {
+    /// Cell FormID when this chunk covers a cell's references.
+    pub cell: Option<FormId>,
+
+    /// Persistent reference FormID for an outside-cell chunk.
+    pub reference: Option<FormId>,
+
+    /// Model placements in reference and collection order.
+    pub placements: Vec<ModelPlacement>,
+}
+
+/// World-derived collision inputs captured under a short read lock.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CollisionWindowSnapshot {
+    /// Cell chunks in window order followed by persistent-reference chunks.
+    pub chunks: Vec<CollisionChunkSnapshot>,
+}
 
 /// World-space collision geometry for one placed reference.
 #[derive(Debug, Clone, PartialEq)]
@@ -131,6 +149,124 @@ pub fn static_colliders_around_cancellable(
     chunks.colliders_in_window(world, cell, radius, assets, cache, &cancelled)
 }
 
+/// Captures the placements needed by a cell window without loading any model.
+///
+/// Callers take a short read lock, copy this snapshot, then extract collision
+/// geometry and parse models outside the lock.
+#[must_use]
+pub fn snapshot_colliders_in_window(
+    world: &World,
+    center: CellHandle,
+    radius: i32,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<CollisionWindowSnapshot> {
+    world.cell(center)?;
+
+    let mut in_cells = std::collections::HashSet::new();
+    let mut chunks = Vec::new();
+
+    for handle in world.cells_around(center, radius) {
+        chunks.push(snapshot_cell(world, handle, &mut in_cells, cancelled)?);
+    }
+
+    for reference_handle in world.references_in_window(center, radius) {
+        if in_cells.contains(&reference_handle) {
+            continue;
+        }
+
+        if let Some(chunk) = snapshot_reference(world, reference_handle, cancelled) {
+            chunks.push(chunk);
+        }
+    }
+
+    Some(CollisionWindowSnapshot { chunks })
+}
+
+/// Snapshots one cell's enabled reference placements.
+fn snapshot_cell(
+    world: &World,
+    handle: CellHandle,
+    in_cells: &mut std::collections::HashSet<openfnv_world::ReferenceHandle>,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<CollisionChunkSnapshot> {
+    if cancelled() {
+        return None;
+    }
+
+    let cell = world.cell(handle)?;
+    let cell_form = world.form_data(cell.form()).map(openfnv_world::Form::id)?;
+    let mut placements = Vec::new();
+
+    in_cells.extend(cell.references().iter().copied());
+
+    if !cell_reference_placements(world, cell, &mut placements, cancelled) {
+        return None;
+    }
+
+    Some(CollisionChunkSnapshot {
+        cell: Some(cell_form),
+        reference: None,
+        placements,
+    })
+}
+
+/// Snapshots one persistent reference outside the window cell lists.
+fn snapshot_reference(
+    world: &World,
+    handle: openfnv_world::ReferenceHandle,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<CollisionChunkSnapshot> {
+    if cancelled() {
+        return None;
+    }
+
+    let reference = world.reference(handle)?;
+    let form = world
+        .form_data(reference.form())
+        .map(openfnv_world::Form::id)?;
+    let mut placements = Vec::new();
+    reference_placements(world, reference, &mut placements);
+
+    Some(CollisionChunkSnapshot {
+        cell: None,
+        reference: Some(form),
+        placements,
+    })
+}
+
+/// Builds collision geometry for already-captured placements outside the lock.
+pub fn colliders_from_placements(
+    placements: &[ModelPlacement],
+    assets: &AssetSource,
+    cache: &ModelCache,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<Vec<StaticCollider>> {
+    let mut result = Vec::new();
+
+    for placement in placements {
+        if cancelled() {
+            return None;
+        }
+
+        let Some(model) = cache.model(assets, &placement.model) else {
+            continue;
+        };
+        let Some(local_colliders) = model.colliders() else {
+            continue;
+        };
+
+        for (local, shape) in local_colliders {
+            result.push(place_shape(
+                placement.owner,
+                shape,
+                &multiply(&placement.transform, local),
+            ));
+        }
+    }
+
+    Some(result)
+}
+
 /// Builds the world-space colliders of one static reference.
 ///
 /// Other record kinds and references without a model contribute nothing.
@@ -140,124 +276,10 @@ pub fn colliders_for_reference(
     assets: &AssetSource,
     cache: &ModelCache,
 ) -> Vec<StaticCollider> {
-    let Some(form) = world.form_data(reference.base()) else {
-        return Vec::new();
-    };
-    let Some(owner) = world.form_data(reference.form()).map(|value| value.id()) else {
-        return Vec::new();
-    };
+    let mut placements = Vec::new();
+    reference_placements(world, reference, &mut placements);
 
-    match form.kind() {
-        RecordKind::Static | RecordKind::Door => {
-            reference_colliders(owner, world, reference, assets, cache)
-        }
-        RecordKind::StaticCollection => {
-            collection_colliders(owner, reference, world, assets, cache)
-        }
-        _ => Vec::new(),
-    }
-}
-
-/// Combines the model's body transforms with the reference's world pose.
-fn reference_colliders(
-    owner: FormId,
-    world: &World,
-    reference: &openfnv_world::Reference,
-    assets: &AssetSource,
-    cache: &ModelCache,
-) -> Vec<StaticCollider> {
-    with_model_colliders(world, reference.base(), assets, cache, |colliders| {
-        let transform = reference_transform(reference.data());
-
-        colliders
-            .iter()
-            .map(|(local, shape)| place_shape(owner, shape, &multiply(&transform, local)))
-            .collect()
-    })
-    .unwrap_or_default()
-}
-
-/// Places every part of a static collection under the collection reference.
-fn collection_colliders(
-    owner: FormId,
-    reference: &openfnv_world::Reference,
-    world: &World,
-    assets: &AssetSource,
-    cache: &ModelCache,
-) -> Vec<StaticCollider> {
-    let Some(collection) = world.static_collection_data(reference.base()) else {
-        return Vec::new();
-    };
-    let base = reference_transform(reference.data());
-    let mut result = Vec::new();
-
-    for part in &collection.parts {
-        result.extend(part_colliders(owner, part, &base, world, assets, cache));
-    }
-
-    result
-}
-
-/// Places each part placement under a transform shared by the part's colliders.
-fn part_colliders(
-    owner: FormId,
-    part: &StaticCollectionPart,
-    base: &TransformMatrix,
-    world: &World,
-    assets: &AssetSource,
-    cache: &ModelCache,
-) -> Vec<StaticCollider> {
-    let Some(form) = world.form(part.base) else {
-        return Vec::new();
-    };
-
-    with_model_colliders(world, form, assets, cache, |colliders| {
-        let mut result = Vec::new();
-
-        for placement in &part.placements {
-            let transform = multiply(base, &placement_transform(placement));
-
-            for (local, shape) in colliders {
-                result.push(place_shape(owner, shape, &multiply(&transform, local)));
-            }
-        }
-
-        result
-    })
-    .unwrap_or_default()
-}
-
-/// Returns a static form's model path, or `None` when it has no static component.
-fn static_model(world: &World, form: openfnv_world::FormHandle) -> Option<&str> {
-    world
-        .static_data(form)
-        .and_then(|stat| stat.model.as_deref())
-}
-
-/// Resolves a static form's model path and returns the shared parsed model.
-fn form_model(
-    world: &World,
-    form: openfnv_world::FormHandle,
-    assets: &AssetSource,
-    cache: &ModelCache,
-) -> Option<Arc<Model>> {
-    let model = static_model(world, form)?;
-
-    cache.model(assets, model)
-}
-
-/// Runs a callback over one form's cached collision shapes.
-fn with_model_colliders<R>(
-    world: &World,
-    form: openfnv_world::FormHandle,
-    assets: &AssetSource,
-    cache: &ModelCache,
-    apply: impl FnOnce(&shapes::LocalColliders) -> R,
-) -> Option<R> {
-    let model = form_model(world, form, assets, cache)?;
-    let colliders = model.colliders()?;
-
-    Some(apply(colliders))
+    colliders_from_placements(&placements, assets, cache, &|| false).unwrap_or_default()
 }
 
 /// Transforms one local shape into world space under its owning reference.

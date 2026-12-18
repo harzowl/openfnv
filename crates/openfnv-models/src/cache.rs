@@ -3,6 +3,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use std::sync::Condvar;
+
 use openfnv_assets::AssetSource;
 use openfnv_formats_nif::{Nif, Scene};
 
@@ -28,6 +30,9 @@ pub struct ModelCacheMetrics {
 
     /// Entries evicted to stay within the bound.
     pub evictions: u64,
+
+    /// Lookups that waited for another caller's in-flight load.
+    pub coalesced: u64,
 }
 
 /// Parsed scene and collision geometry for one model path.
@@ -77,55 +82,116 @@ struct ModelCacheState {
 
     /// Oldest entries evicted to stay within the bound.
     evictions: u64,
+
+    /// Lookups that waited for another caller's in-flight load.
+    coalesced: u64,
+
+    /// In-flight loads keyed by model path.
+    loading: HashMap<String, Arc<ModelFlight>>,
+}
+
+/// One in-flight model load shared by concurrent callers for the same path.
+#[derive(Default)]
+struct ModelFlight {
+    /// Completed result; outer `None` means not ready, inner `None` a miss.
+    result: Mutex<Option<Option<Arc<Model>>>>,
+
+    /// Wakes followers when the result is stored.
+    ready: Condvar,
+}
+
+impl ModelFlight {
+    /// Publishes the loaded model and wakes followers.
+    fn complete(&self, value: &Option<Arc<Model>>) {
+        let mut result = self
+            .result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *result = Some(value.clone());
+        self.ready.notify_all();
+    }
+
+    /// Waits for the leader and returns the shared model result.
+    fn wait(&self) -> Option<Arc<Model>> {
+        let result = self
+            .result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let done = self
+            .ready
+            .wait_while(result, |value| value.is_none())
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        done.as_ref().and_then(Clone::clone)
+    }
 }
 
 impl ModelCache {
-    /// Looks up a cached model while recording hit or miss counters.
-    fn lookup(&self, path: &str) -> Option<Option<Arc<Model>>> {
-        let mut state = self.lock();
-        let hit = state.models.get(path).cloned();
-
-        if let Some(value) = &hit {
-            state.hits = state.hits.saturating_add(1);
-
-            return Some(value.clone());
-        }
-
-        state.misses = state.misses.saturating_add(1);
-
-        None
-    }
-
     /// Returns the parsed model, loading and caching it on the first request.
     ///
     /// Failed archive reads and failed NIF parses are cached as misses so
     /// repeated cell rebuilds do not reopen the archive for the same path.
+    /// Concurrent callers for one path share a single parse.
     #[must_use]
     pub fn model(&self, assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
-        if let Some(hit) = self.lookup(path) {
-            return hit;
+        enum Lookup {
+            Hit(Option<Arc<Model>>),
+            Follower(Arc<ModelFlight>),
+            Leader(Arc<ModelFlight>),
         }
 
-        let loaded = load_model(assets, path);
-        let mut state = self.lock();
+        let lookup = {
+            let mut state = self.lock();
 
-        if let Some(existing) = state.models.get(path) {
-            return existing.clone();
+            if let Some(hit) = state.models.get(path).cloned() {
+                state.hits = state.hits.saturating_add(1);
+
+                Lookup::Hit(hit)
+            } else if let Some(flight) = state.loading.get(path).cloned() {
+                state.coalesced = state.coalesced.saturating_add(1);
+
+                Lookup::Follower(flight)
+            } else {
+                let flight = Arc::new(ModelFlight::default());
+                state.loading.insert(path.to_string(), Arc::clone(&flight));
+                state.misses = state.misses.saturating_add(1);
+
+                Lookup::Leader(flight)
+            }
+        };
+
+        match lookup {
+            Lookup::Hit(value) => value,
+            Lookup::Follower(flight) => flight.wait(),
+            Lookup::Leader(flight) => {
+                let loaded = load_model(assets, path);
+                let mut state = self.lock();
+
+                if let Some(existing) = state.models.get(path).cloned() {
+                    state.loading.remove(path);
+                    flight.complete(&existing);
+
+                    return existing;
+                }
+
+                state.models.insert(path.to_string(), loaded.clone());
+                state.order.retain(|entry| entry != path);
+                state.order.push_back(path.to_string());
+
+                while state.models.len() > MAX_CACHED_MODELS {
+                    let Some(oldest) = state.order.pop_front() else {
+                        break;
+                    };
+                    state.models.remove(&oldest);
+                    state.evictions = state.evictions.saturating_add(1);
+                }
+
+                state.loading.remove(path);
+                flight.complete(&loaded);
+
+                loaded
+            }
         }
-
-        state.models.insert(path.to_string(), loaded.clone());
-        state.order.retain(|entry| entry != path);
-        state.order.push_back(path.to_string());
-
-        while state.models.len() > MAX_CACHED_MODELS {
-            let Some(oldest) = state.order.pop_front() else {
-                break;
-            };
-            state.models.remove(&oldest);
-            state.evictions = state.evictions.saturating_add(1);
-        }
-
-        loaded
     }
 
     /// Returns the model-cache bounds, residency and hit counters.
@@ -139,6 +205,7 @@ impl ModelCache {
             hits: state.hits,
             misses: state.misses,
             evictions: state.evictions,
+            coalesced: state.coalesced,
         }
     }
 

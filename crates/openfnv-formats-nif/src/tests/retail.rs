@@ -321,13 +321,7 @@ fn parses_segments_of_a_retail_distant_object_block() {
     else {
         return;
     };
-    let shape = nif
-        .blocks()
-        .iter()
-        .copied()
-        .find(|block| nif.block_type(*block) == Some("BSSegmentedTriShape"))
-        .expect("segmented shape");
-    let segments = nif.segments(shape);
+    let segments = segmented_shape_segments(&nif);
     let scene = nif.build_scene().expect("scene");
     let mesh = scene
         .meshes
@@ -352,4 +346,36 @@ fn parses_segments_of_a_retail_distant_object_block() {
             pair[0].first_triangle + pair[0].triangles
         );
     }
+}
+
+/// Returns the parsed segment table of a block's first segmented shape.
+fn segmented_shape_segments(nif: &Nif) -> Vec<crate::Segment> {
+    let shape = nif
+        .blocks()
+        .iter()
+        .copied()
+        .find(|block| nif.block_type(*block) == Some("BSSegmentedTriShape"))
+        .expect("segmented shape");
+
+    nif.segments(shape)
+}
+
+#[test]
+fn parses_segmented_object_block_with_empty_cell_slots() {
+    let Some(nif) =
+        retail_nif(r"meshes\landscape\lod\wastelandnv\blocks\wastelandnv.level4.x4.y-28.nif")
+    else {
+        return;
+    };
+    let segments = segmented_shape_segments(&nif);
+
+    assert_eq!(segments.len(), 16);
+    assert_eq!(segments[2].triangles, 0);
+    assert_eq!(
+        segments
+            .iter()
+            .map(|segment| segment.triangles)
+            .sum::<u32>(),
+        7140
+    );
 }

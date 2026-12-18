@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, SaveError};
 
+/// Maximum bytes allowed in one header text field.
+///
+/// The save metadata reader reads a bounded prefix, so header strings must stay
+/// within a documented bound.
+const MAX_HEADER_TEXT_BYTES: usize = 1024;
+
 /// Save metadata shown in the pause menu and written to the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Header {
@@ -45,6 +51,12 @@ impl Header {
 
         if self.save_number == 0 {
             return Err(SaveError::malformed("save number must be positive"));
+        }
+
+        if self.player_name.len() > MAX_HEADER_TEXT_BYTES
+            || self.location.len() > MAX_HEADER_TEXT_BYTES
+        {
+            return Err(SaveError::malformed("header text exceeds the size limit"));
         }
 
         Ok(())

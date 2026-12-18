@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
 
 mod policy;
 mod types;
@@ -51,13 +52,13 @@ impl CancelToken {
 /// Request envelope stored in the single pending slot.
 struct Pending<Re, K> {
     /// Caller-defined key echoed in the response.
-    key: K,
+    key: Arc<K>,
 
     /// Generation assigned to the request.
     generation: u64,
 
-    /// Request payload.
-    request: Re,
+    /// Request payload shared between the queue and retry state.
+    request: Arc<Re>,
 
     /// Cancellation flag shared with the worker.
     cancel: CancelToken,
@@ -75,7 +76,10 @@ struct Mailbox<Re, K> {
 impl<Re, K> Mailbox<Re, K> {
     /// Waits for the next pending request or returns `None` when closed.
     fn receive(&self) -> Option<Pending<Re, K>> {
-        let mut state = self.state.lock().ok()?;
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         loop {
             if let Some(pending) = state.pending.take() {
@@ -86,7 +90,10 @@ impl<Re, K> Mailbox<Re, K> {
                 return None;
             }
 
-            state = self.wake.wait(state).ok()?;
+            state = self
+                .wake
+                .wait(state)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
     }
 }
@@ -112,9 +119,10 @@ struct Responses<Re> {
 impl<Re> Responses<Re> {
     /// Pushes one response, dropping the oldest entry when full.
     fn push(&self, response: Re) {
-        let Ok(mut queue) = self.queue.lock() else {
-            return;
-        };
+        let mut queue = self
+            .queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         while queue.len() >= self.capacity {
             queue.pop_front();
@@ -125,14 +133,17 @@ impl<Re> Responses<Re> {
 
     /// Removes the oldest queued response without blocking.
     fn pop(&self) -> Option<Re> {
-        self.queue.lock().ok()?.pop_front()
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pop_front()
     }
 }
 
 /// Shared worker and caller state for one bounded job service.
 pub struct JobService<K, Re, T, E> {
     /// Caller-defined key of the latest accepted request.
-    key: Option<K>,
+    key: Option<Arc<K>>,
 
     /// Last key accepted through [`Self::submit_if_changed`].
     accepted_key: Option<K>,
@@ -140,8 +151,8 @@ pub struct JobService<K, Re, T, E> {
     /// Generation of the latest accepted request.
     generation: u64,
 
-    /// Request payload kept so a failed job can be retried.
-    last_request: Option<Re>,
+    /// Request payload kept so a failed job can be retried without cloning it.
+    last_request: Option<Arc<Re>>,
 
     /// Retry attempts already scheduled for the latest generation.
     retries: u32,
@@ -166,13 +177,16 @@ pub struct JobService<K, Re, T, E> {
 
     /// Most recent failure message, when a retry or failure occurred.
     last_error: Option<String>,
+
+    /// Worker thread joined when the service is dropped.
+    worker: Option<JoinHandle<()>>,
 }
 
 #[bon::bon]
 impl<K, Re, T, E> JobService<K, Re, T, E>
 where
-    K: Clone + PartialEq + Send + 'static,
-    Re: Clone + Send + 'static,
+    K: Clone + PartialEq + Send + Sync + 'static,
+    Re: Send + Sync + 'static,
     T: Send + 'static,
     E: fmt::Display + Send + 'static,
 {
@@ -207,7 +221,7 @@ where
         let worker_responses = Arc::clone(&responses);
         let worker_running = Arc::clone(&running);
 
-        std::thread::Builder::new()
+        let worker = std::thread::Builder::new()
             .name(thread_name.into())
             .spawn(move || {
                 worker_loop(
@@ -231,52 +245,62 @@ where
             running,
             phase: JobPhase::Idle,
             last_error: None,
+            worker: Some(worker),
         })
     }
 
     /// Accepts one request, superseding any pending or running job.
     ///
-    /// Returns whether the request was accepted; direct submission always
-    /// allocates a new generation so a scan can refresh the same key.
-    pub fn submit(&mut self, key: K, request: Re) -> bool {
+    /// Returns the new generation assigned to the accepted request. Direct
+    /// submission always allocates a new generation so a scan can refresh the
+    /// same key.
+    pub fn submit(&mut self, key: K, request: Re) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.retries = 0;
         self.last_error = None;
 
-        self.enqueue(key, request, self.generation);
+        let generation = self.generation;
+        self.enqueue(Arc::new(key), Arc::new(request), generation);
 
-        true
+        generation
     }
 
     /// Accepts a request only when its key differs from the last accepted key.
     ///
-    /// Scene and collision windows use this to suppress repeated per-frame
-    /// updates for the same cell and radius until a new key arrives.
-    pub fn submit_if_changed(&mut self, key: K, request: Re) -> bool {
+    /// Returns the new generation when accepted, or `None` when the key was
+    /// unchanged. Scene and collision windows use this to suppress repeated
+    /// per-frame updates for the same cell and radius until a new key arrives.
+    pub fn submit_if_changed(&mut self, key: K, request: Re) -> Option<u64> {
         if self.accepted_key.as_ref() == Some(&key) {
-            return false;
+            return None;
         }
 
         self.accepted_key = Some(key.clone());
 
-        self.submit(key, request)
+        Some(self.submit(key, request))
     }
 
     /// Queues one attempt and cancels the previous attempt.
-    fn enqueue(&mut self, key: K, request: Re, generation: u64) {
+    fn enqueue(&mut self, key: Arc<K>, request: Arc<Re>, generation: u64) {
         if let Some(previous) = self.current_cancel.take() {
             previous.cancel();
         }
 
         let cancel = CancelToken::new();
         let pending = Pending {
-            key: key.clone(),
+            key: Arc::clone(&key),
             generation,
-            request: request.clone(),
+            request: Arc::clone(&request),
             cancel: cancel.clone(),
         };
 
-        if let Ok(mut state) = self.mailbox.state.lock() {
+        {
+            let mut state = self
+                .mailbox
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
             if let Some(previous) = state.pending.take() {
                 previous.cancel.cancel();
             }
@@ -370,12 +394,19 @@ where
 }
 
 impl<K, Re, T, E> Drop for JobService<K, Re, T, E> {
+    /// Cancels queued and running work, closes the mailbox and joins the worker.
     fn drop(&mut self) {
         if let Some(cancel) = self.current_cancel.take() {
             cancel.cancel();
         }
 
-        if let Ok(mut state) = self.mailbox.state.lock() {
+        {
+            let mut state = self
+                .mailbox
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
             if let Some(pending) = state.pending.take() {
                 pending.cancel.cancel();
             }
@@ -384,6 +415,10 @@ impl<K, Re, T, E> Drop for JobService<K, Re, T, E> {
         }
 
         self.mailbox.wake.notify_all();
+
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
     }
 }
 
@@ -394,8 +429,8 @@ fn worker_loop<K, Re, T, E, F>(
     running: &AtomicBool,
     worker: &mut F,
 ) where
-    K: Send + 'static,
-    Re: Send + 'static,
+    K: Clone + Send + Sync + 'static,
+    Re: Send + Sync + 'static,
     T: Send + 'static,
     E: Send + 'static,
     F: FnMut(&Re, &CancelToken) -> JobOutcome<T, E>,
@@ -407,7 +442,7 @@ fn worker_loop<K, Re, T, E, F>(
 
         running.store(true, Ordering::Release);
 
-        let outcome = worker(&pending.request, &pending.cancel);
+        let outcome = worker(pending.request.as_ref(), &pending.cancel);
         running.store(false, Ordering::Release);
 
         if pending.cancel.is_cancelled() {
@@ -420,8 +455,9 @@ fn worker_loop<K, Re, T, E, F>(
             JobOutcome::Cancelled => continue,
         };
 
+        let key = Arc::try_unwrap(pending.key).unwrap_or_else(|key| (*key).clone());
         responses.push(JobResponse {
-            key: pending.key,
+            key,
             generation: pending.generation,
             result,
         });

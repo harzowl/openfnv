@@ -7,6 +7,7 @@ mod objects;
 mod settings;
 mod stream;
 mod tree;
+mod view;
 
 use std::sync::Arc;
 
@@ -16,27 +17,33 @@ use openfnv_core::{
     CancelToken, FormId, JobOutcome, JobPolicy, JobResponse, JobService, WindowError,
 };
 use openfnv_models::ModelCache;
-use openfnv_settings::Lod;
-use openfnv_world::World;
-
-use crate::settings::RenderSettings;
-use crate::{GameAssets, SessionHost};
+pub(crate) use view::TerrainLodViewState;
+use view::request_terrain_lod;
 
 use extract::{LodChunkCache, PreparedLodChunk, prepared_lod_node};
 use material::TerrainLodMaterialPlugin;
-use objects::{
-    ObjectBlockCache, ObjectBlockRequest, PreparedObjectBlock, prepared_object_block,
-    select_object_blocks,
-};
-use settings::{DlodSettings, lod_worldspace};
+use objects::{ObjectBlockCache, ObjectBlockRequest, PreparedObjectBlock, prepared_object_block};
 use stream::{
     ObjectLodStream, TerrainLodNoise, TerrainLodStream, load_terrain_lod_noise, poll_terrain_lod,
     stream_object_lod, stream_terrain_lod,
 };
-use tree::{LodNodeKey, LodView, select_nodes};
+use tree::LodNodeKey;
+
+/// Cheap metadata echoed with one terrain LOD response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct TerrainLodKey {
+    /// Root worldspace FormID, or `None` for an empty view.
+    pub(crate) worldspace: Option<FormId>,
+
+    /// Number of selected leaf nodes.
+    pub(crate) nodes: usize,
+
+    /// Number of selected distant-object blocks.
+    pub(crate) blocks: usize,
+}
 
 /// One requested terrain LOD quadtree view.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, PartialEq, Eq, Default)]
 pub(crate) struct TerrainLodRequest {
     /// Root worldspace FormID, or `None` for interiors and missing settings.
     worldspace: Option<FormId>,
@@ -64,7 +71,7 @@ pub(crate) struct TerrainLodWindow {
 #[derive(Resource)]
 pub(crate) struct TerrainLodService {
     /// Bounded latest-request-wins job state.
-    jobs: JobService<TerrainLodRequest, TerrainLodRequest, TerrainLodWindow, WindowError>,
+    jobs: JobService<TerrainLodKey, TerrainLodRequest, TerrainLodWindow, WindowError>,
 }
 
 #[bon::bon]
@@ -101,9 +108,14 @@ impl TerrainLodService {
         Ok(Self { jobs })
     }
 
-    /// Submits one view unless the selected node set is unchanged.
+    /// Submits one view without cloning its node and block lists.
     fn request(&mut self, request: TerrainLodRequest) {
-        self.jobs.submit_if_changed(request.clone(), request);
+        let key = TerrainLodKey {
+            worldspace: request.worldspace,
+            nodes: request.nodes.len(),
+            blocks: request.blocks.len(),
+        };
+        let _generation = self.jobs.submit(key, request);
     }
 
     /// Returns the latest accepted request generation.
@@ -112,7 +124,7 @@ impl TerrainLodService {
     }
 
     /// Polls one current-generation result.
-    fn poll(&mut self) -> Option<JobResponse<TerrainLodRequest, TerrainLodWindow, WindowError>> {
+    fn poll(&mut self) -> Option<JobResponse<TerrainLodKey, TerrainLodWindow, WindowError>> {
         self.jobs.poll()
     }
 }
@@ -123,28 +135,6 @@ impl crate::scene::worker::SessionWorker for TerrainLodService {
     fn start(handles: crate::scene::worker::SessionHandles) -> std::io::Result<Self> {
         Self::builder().handles(handles).build()
     }
-}
-
-/// Latest terrain LOD quadtree view and cached worldspace settings.
-#[derive(Resource, Default)]
-pub(crate) struct TerrainLodViewState {
-    /// Worldspace owning the loaded LOD settings.
-    worldspace: Option<FormId>,
-
-    /// Worldspace editor ID for asset path building.
-    worldspace_name: String,
-
-    /// Parsed settings, or `None` when this worldspace has no LOD file.
-    settings: Option<DlodSettings>,
-
-    /// View inputs used by the quadtree and material updates.
-    view: LodView,
-
-    /// Selected leaf nodes for the current view.
-    nodes: Vec<LodNodeKey>,
-
-    /// Selected distant-object blocks for the current view.
-    blocks: Vec<ObjectBlockRequest>,
 }
 
 /// Install worldspace terrain LOD loading and streaming.
@@ -174,138 +164,6 @@ impl Plugin for TerrainLodPlugin {
                 )
                     .chain(),
             );
-    }
-}
-
-/// Selects and requests the retail LOD quadtree around the player.
-fn request_terrain_lod(
-    host: Option<Res<SessionHost>>,
-    assets: Option<Res<GameAssets>>,
-    render_settings: Option<Res<RenderSettings>>,
-    mut view_state: ResMut<TerrainLodViewState>,
-    service: Option<ResMut<TerrainLodService>>,
-) {
-    let (grid_size, lod) = render_settings
-        .as_deref()
-        .map_or((5, Lod::default()), |settings| {
-            (settings.cell_radius() * 2 + 1, *settings.lod())
-        });
-    let request = match (host, assets) {
-        (Some(host), Some(assets)) => host
-            .session
-            .as_ref()
-            .zip(host.pose())
-            .map(|(session, pose)| {
-                let world = session.world();
-
-                update_lod_view(
-                    &world,
-                    &assets.source,
-                    &mut view_state,
-                    session.cell(),
-                    pose.transform.position,
-                    grid_size,
-                    lod,
-                )
-            })
-            .unwrap_or_else(|| {
-                *view_state = TerrainLodViewState::default();
-
-                TerrainLodRequest::default()
-            }),
-        _ => {
-            *view_state = TerrainLodViewState::default();
-
-            TerrainLodRequest::default()
-        }
-    };
-
-    if let Some(mut service) = service {
-        service.request(request);
-    }
-}
-
-/// Resets the cached view and returns an empty request.
-fn clear_lod_view(state: &mut TerrainLodViewState) -> TerrainLodRequest {
-    *state = TerrainLodViewState::default();
-
-    TerrainLodRequest::default()
-}
-
-/// Resolves the root LOD worldspace, its editor ID and the current cell.
-fn lod_cell_context(
-    world: &World,
-    cell: openfnv_world::CellHandle,
-) -> Option<(FormId, String, i32, i32)> {
-    let cell_data = world.cell(cell)?;
-    let worldspace = cell_data.worldspace()?;
-    let grid = cell_data.grid()?;
-    let root = lod_worldspace(world, worldspace);
-    let root_id = world.form_data(root).map(openfnv_world::Form::id)?;
-    let name = world
-        .worldspace_data(root)
-        .and_then(|data| data.named.editor_id.clone())?;
-
-    Some((root_id, name, grid.x, grid.y))
-}
-
-/// Loads worldspace settings when the owning root worldspace changes.
-fn load_lod_settings(
-    state: &mut TerrainLodViewState,
-    assets: &AssetSource,
-    root_id: FormId,
-    worldspace_name: &str,
-) {
-    if state.worldspace == Some(root_id) {
-        return;
-    }
-
-    state.worldspace = Some(root_id);
-    state.worldspace_name = worldspace_name.to_string();
-    state.settings = DlodSettings::load(assets, worldspace_name);
-}
-
-/// Builds one LOD request from the worldspace and player position.
-fn update_lod_view(
-    world: &World,
-    assets: &AssetSource,
-    state: &mut TerrainLodViewState,
-    cell: openfnv_world::CellHandle,
-    position: openfnv_core::Position,
-    grid_size: i32,
-    lod: Lod,
-) -> TerrainLodRequest {
-    let Some((root_id, worldspace_name, cell_x, cell_y)) = lod_cell_context(world, cell) else {
-        return clear_lod_view(state);
-    };
-    load_lod_settings(state, assets, root_id, &worldspace_name);
-
-    let Some(settings) = state.settings.as_ref() else {
-        state.nodes.clear();
-
-        return TerrainLodRequest::default();
-    };
-    let view = LodView {
-        x: position.x,
-        y: position.y,
-        cell_x,
-        cell_y,
-        grid_size,
-        split_distance_mult: lod.split_distance_multiplier,
-        morph_start_distance_mult: lod.morph_start_distance_multiplier,
-        morph_end_distance_mult: lod.morph_end_distance_multiplier,
-    };
-    let nodes = select_nodes(settings, view);
-    let blocks = select_object_blocks(settings, &lod, position.x, position.y);
-    state.view = view;
-    state.nodes = nodes.clone();
-    state.blocks = blocks.clone();
-
-    TerrainLodRequest {
-        worldspace: Some(root_id),
-        worldspace_name,
-        nodes,
-        blocks,
     }
 }
 

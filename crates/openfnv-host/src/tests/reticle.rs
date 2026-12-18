@@ -150,7 +150,7 @@ fn retail_reticle_textures_decode_when_available() {
     for path in [texture_path(false), texture_path(true)] {
         let bytes = assets.read_texture(path).expect("reticle texture");
 
-        let image = openfnv_render::image_from_bytes(&bytes).expect("decode reticle texture");
+        let image = openfnv_render::image_from_shared_bytes(bytes).expect("decode reticle texture");
         assert_eq!(
             (
                 image.texture_descriptor.size.width,

@@ -7,6 +7,7 @@ pub(crate) mod cloud_dome;
 pub(crate) mod color;
 pub(crate) mod dome;
 pub(crate) mod exterior_fog;
+pub(crate) mod frame;
 pub(crate) mod interior;
 pub(crate) mod material;
 pub(crate) mod moons;
@@ -25,6 +26,7 @@ use crate::sky::color::{
     DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, cloud_layer,
     finish_color,
 };
+pub(crate) use frame::{SkyLookFrame, resolve_sky_look};
 
 use crate::sky::exterior_fog::{ExteriorFog, FogValues};
 use crate::sky::interior::InteriorFog;

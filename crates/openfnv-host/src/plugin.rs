@@ -201,7 +201,19 @@ fn refresh_collision(
         return;
     };
 
-    service.request(pose.cell, render_settings.cell_radius());
+    let Some(session) = host.session.as_ref() else {
+        return;
+    };
+
+    if session.cell_window_pending() {
+        return;
+    }
+
+    service.request_revision(
+        pose.cell,
+        render_settings.cell_radius(),
+        session.cell_payload_revision(),
+    );
 }
 
 /// Swaps in a prepared static world when it matches the current cell.

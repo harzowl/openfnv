@@ -1,13 +1,15 @@
 //! Per-cell and per-reference collision extraction cache.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_world::{CellHandle, World};
 
-use super::StaticCollider;
-use super::colliders_for_reference;
+use super::{
+    CollisionWindowSnapshot, StaticCollider, colliders_from_placements,
+    snapshot_colliders_in_window,
+};
 use crate::cache::ModelCache;
 
 /// Maximum per-cell and per-reference collider chunks kept by one cache.
@@ -81,70 +83,38 @@ impl CollisionCache {
         models: &ModelCache,
         cancelled: &dyn Fn() -> bool,
     ) -> Option<Vec<StaticCollider>> {
-        let context = CollectContext {
-            world,
-            assets,
-            models,
-            cancelled,
-        };
-        let cells = world.cells_around(center, radius);
-        let mut in_cells = HashSet::new();
+        let snapshot = snapshot_colliders_in_window(world, center, radius, cancelled)?;
+
+        self.colliders_from_snapshot(&snapshot, assets, models, cancelled)
+    }
+
+    /// Builds a window's colliders from a world snapshot captured under a short lock.
+    pub fn colliders_from_snapshot(
+        &mut self,
+        snapshot: &CollisionWindowSnapshot,
+        assets: &AssetSource,
+        models: &ModelCache,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Option<Vec<StaticCollider>> {
         let mut result = Vec::new();
 
-        self.collect_cells(&context, &cells, &mut in_cells, &mut result)?;
-
-        for reference_handle in world.references_in_window(center, radius) {
+        for chunk in &snapshot.chunks {
             if cancelled() {
                 return None;
             }
 
-            if in_cells.contains(&reference_handle) {
-                continue;
-            }
-
-            let Some(reference) = world.reference(reference_handle) else {
-                continue;
+            let key = match (chunk.cell, chunk.reference) {
+                (Some(cell), None) => ColliderKey::Cell { cell },
+                (None, Some(reference)) => ColliderKey::Reference { reference },
+                _ => continue,
             };
-            let form = world
-                .form_data(reference.form())
-                .map(openfnv_world::Form::id)?;
-            let key = ColliderKey::Reference { reference: form };
             let colliders = self.chunk(key, || {
-                Some(colliders_for_reference(world, reference, assets, models))
+                colliders_from_placements(&chunk.placements, assets, models, cancelled)
             })?;
-
             result.extend(colliders);
         }
 
         Some(result)
-    }
-
-    /// Collects colliders for every cell in one window in cell order.
-    fn collect_cells(
-        &mut self,
-        context: &CollectContext<'_>,
-        cells: &[CellHandle],
-        in_cells: &mut HashSet<openfnv_world::ReferenceHandle>,
-        result: &mut Vec<StaticCollider>,
-    ) -> Option<()> {
-        for handle in cells {
-            if (context.cancelled)() {
-                return None;
-            }
-
-            let cell = context.world.cell(*handle)?;
-            let form = context
-                .world
-                .form_data(cell.form())
-                .map(openfnv_world::Form::id)?;
-            let key = ColliderKey::Cell { cell: form };
-            let colliders = self.chunk(key, || cell_chunk(context, cell))?;
-
-            in_cells.extend(cell.references().iter().copied());
-            result.extend(colliders);
-        }
-
-        Some(())
     }
 
     /// Returns one cached chunk or builds and stores it when absent.
@@ -195,52 +165,6 @@ impl CollisionCache {
         self.order.retain(|entry| *entry != key);
         self.order.push_back(key);
     }
-}
-
-/// Shared inputs for collecting one window's colliders.
-struct CollectContext<'a> {
-    /// World snapshot read during extraction.
-    world: &'a World,
-
-    /// Game archives used for model reads.
-    assets: &'a AssetSource,
-
-    /// Shared parsed model cache.
-    models: &'a ModelCache,
-
-    /// Cooperative cancellation predicate checked between units.
-    cancelled: &'a dyn Fn() -> bool,
-}
-
-/// Builds one cell's enabled static colliders with a cancellation check.
-fn cell_chunk(
-    context: &CollectContext<'_>,
-    cell: &openfnv_world::Cell,
-) -> Option<Vec<StaticCollider>> {
-    let mut list = Vec::new();
-
-    for reference_handle in cell.references().iter().copied() {
-        if (context.cancelled)() {
-            return None;
-        }
-
-        let Some(reference) = context.world.reference(reference_handle) else {
-            continue;
-        };
-
-        if !context.world.reference_enabled(reference_handle) {
-            continue;
-        }
-
-        list.extend(colliders_for_reference(
-            context.world,
-            reference,
-            context.assets,
-            context.models,
-        ));
-    }
-
-    Some(list)
 }
 
 #[cfg(test)]

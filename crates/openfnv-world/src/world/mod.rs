@@ -32,8 +32,8 @@ pub struct World {
     /// Resolved FormID to form header.
     by_form_id: HashMap<FormId, FormHandle>,
 
-    /// Exterior grid coordinate to the first cell inserted there.
-    grid_cells: HashMap<(Option<FormHandle>, i32, i32), CellHandle>,
+    /// Exterior grid coordinate to cells inserted there in load order.
+    grid_cells: HashMap<(Option<FormHandle>, i32, i32), Vec<CellHandle>>,
 
     /// Cells grouped by worldspace in insertion order for window queries.
     worldspace_cells: HashMap<Option<FormHandle>, Vec<CellHandle>>,
@@ -46,6 +46,9 @@ pub struct World {
 
     /// Weather forms indexed by their case-insensitive editor ID.
     weathers_by_editor_id: HashMap<String, FormHandle>,
+
+    /// Weather forms in first-component insertion order.
+    weather_order: Vec<FormHandle>,
 
     /// Region forms in first-component insertion order.
     region_order: Vec<FormHandle>,

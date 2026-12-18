@@ -11,7 +11,9 @@ impl World {
     /// has no cell there.
     #[must_use]
     pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
-        self.grid_cells.get(&(Some(worldspace), x, y)).copied()
+        self.grid_cells
+            .get(&(Some(worldspace), x, y))
+            .and_then(|cells| cells.first().copied())
     }
 
     /// Returns the center cell and its exterior neighbours within a radius.
@@ -27,20 +29,18 @@ impl World {
             return vec![center];
         };
         let worldspace = center_cell.worldspace();
+        let radius = radius.max(0);
         let mut cells = Vec::new();
 
-        for handle in self.worldspace_cells.get(&worldspace).into_iter().flatten() {
-            let Some(cell) = self.cells.get(*handle) else {
-                continue;
-            };
-            let Some(candidate) = cell.grid() else {
-                continue;
-            };
-            let inside =
-                (candidate.x - grid.x).abs() <= radius && (candidate.y - grid.y).abs() <= radius;
-
-            if inside {
-                cells.push(*handle);
+        for x in grid.x.saturating_sub(radius)..=grid.x.saturating_add(radius) {
+            for y in grid.y.saturating_sub(radius)..=grid.y.saturating_add(radius) {
+                if let Some(bucket) = self.grid_cells.get(&(worldspace, x, y)) {
+                    for handle in bucket {
+                        if self.cells.get(*handle).is_some() {
+                            cells.push(*handle);
+                        }
+                    }
+                }
             }
         }
 
@@ -102,53 +102,104 @@ impl World {
     ///
     /// It follows `XESP` enable-state parents and inverts at each link that
     /// asks for the opposite state. A missing or cyclic parent is ignored and
-    /// the reference falls back to its own initially-disabled flag.
+    /// the reference falls back to its own initially-disabled flag. The walk
+    /// uses constant memory so relationship checks do not allocate per
+    /// reference.
     #[must_use]
     pub fn reference_enabled(&self, reference: ReferenceHandle) -> bool {
-        let mut path = Vec::new();
+        if self.references.get(reference).is_none() {
+            return false;
+        }
+
+        let Some(meeting) = self.enable_parent_meeting(reference) else {
+            return self.enabled_without_cycle(reference);
+        };
+
+        let mut entry = reference;
+        let mut hare = meeting;
+
+        while entry != hare {
+            let Some(next_entry) = self.enable_parent_handle(entry) else {
+                return self.enabled_without_cycle(reference);
+            };
+            let Some(next_hare) = self.enable_parent_handle(hare) else {
+                return self.enabled_without_cycle(reference);
+            };
+
+            entry = next_entry;
+            hare = next_hare;
+        }
+
+        let mut flips = false;
         let mut current = reference;
 
-        loop {
-            if let Some(index) = path.iter().position(|(node, _)| *node == current) {
-                return self.enabled_after_path(current, &path[..index]);
-            }
-
+        while current != entry {
             let Some(value) = self.references.get(current) else {
                 return false;
             };
             let Some(parent) = value.data().enable_parent else {
-                return self.enabled_after_path(current, &path);
-            };
-            let Some(handle) = self
-                .form(parent.parent)
-                .and_then(|form| self.reference_by_form(form))
-            else {
-                return self.enabled_after_path(current, &path);
+                return self.enabled_without_cycle(reference);
             };
 
-            path.push((current, parent.opposite));
-            current = handle;
+            flips ^= parent.opposite;
+
+            let Some(next) = self.enable_parent_handle(current) else {
+                return self.enabled_without_cycle(reference);
+            };
+            current = next;
+        }
+
+        let Some(entry_value) = self.references.get(entry) else {
+            return false;
+        };
+
+        !entry_value.data().initially_disabled ^ flips
+    }
+
+    /// Returns the repeated reference when an enable-parent chain contains a
+    /// cycle, or `None` when the chain ends at a root or missing parent.
+    fn enable_parent_meeting(&self, start: ReferenceHandle) -> Option<ReferenceHandle> {
+        let mut slow = start;
+        let mut fast = start;
+
+        loop {
+            slow = self.enable_parent_handle(slow)?;
+            fast = self.enable_parent_handle(self.enable_parent_handle(fast)?)?;
+
+            if slow == fast {
+                return Some(slow);
+            }
         }
     }
 
-    /// Resolves the end of an enable-parent chain back to its child.
-    fn enabled_after_path(
-        &self,
-        reference: ReferenceHandle,
-        path: &[(ReferenceHandle, bool)],
-    ) -> bool {
-        let Some(value) = self.references.get(reference) else {
-            return false;
-        };
-        let mut enabled = !value.data().initially_disabled;
+    /// Walks a cycle-free enable-parent chain and applies its opposite links.
+    fn enabled_without_cycle(&self, start: ReferenceHandle) -> bool {
+        let mut current = start;
+        let mut flips = false;
 
-        for (_, opposite) in path.iter().rev() {
-            if *opposite {
-                enabled = !enabled;
-            }
+        loop {
+            let Some(value) = self.references.get(current) else {
+                return false;
+            };
+            let Some(parent) = value.data().enable_parent else {
+                return !value.data().initially_disabled ^ flips;
+            };
+            let Some(next) = self.enable_parent_handle(current) else {
+                return !value.data().initially_disabled ^ flips;
+            };
+
+            flips ^= parent.opposite;
+            current = next;
         }
+    }
 
-        enabled
+    /// Resolves one valid `XESP` parent handle, or `None` when the chain ends.
+    fn enable_parent_handle(&self, reference: ReferenceHandle) -> Option<ReferenceHandle> {
+        let value = self.references.get(reference)?;
+        let parent = value.data().enable_parent?;
+        let form = self.form(parent.parent)?;
+
+        self.reference_by_form(form)
     }
 }
 

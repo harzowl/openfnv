@@ -4,7 +4,7 @@ use super::CONSOLE_HISTORY_SIZE;
 
 /// Recent submitted commands, browser position and unsent draft.
 #[derive(Debug, Default)]
-pub(crate) struct CommandHistory {
+pub struct CommandHistory {
     /// Unique submitted commands from oldest to newest.
     entries: Vec<String>,
 
@@ -17,7 +17,7 @@ pub(crate) struct CommandHistory {
 
 impl CommandHistory {
     /// Records a command once, moving an existing duplicate to the newest slot.
-    pub(crate) fn record(&mut self, line: String) {
+    pub fn record(&mut self, line: String) {
         if let Some(position) = self.entries.iter().position(|entry| entry == &line) {
             self.entries.remove(position);
         }
@@ -32,7 +32,7 @@ impl CommandHistory {
     }
 
     /// Returns the previous entry while preserving the unsent draft on first Up.
-    pub(crate) fn previous(&mut self, current: &str) -> Option<String> {
+    pub fn previous(&mut self, current: &str) -> Option<String> {
         let len = self.entries.len();
 
         if len == 0 {
@@ -56,7 +56,7 @@ impl CommandHistory {
     }
 
     /// Returns the next entry, restoring the draft after the newest entry.
-    pub(crate) fn next(&mut self) -> Option<String> {
+    pub fn next(&mut self) -> Option<String> {
         let index = self.index?;
 
         if let Some(line) = self.entries.get(index + 1) {
@@ -72,7 +72,7 @@ impl CommandHistory {
     }
 
     /// Leaves history browsing so the next edit starts from the live input.
-    pub(crate) fn reset_cursor(&mut self) {
+    pub fn reset_cursor(&mut self) {
         self.index = None;
     }
 }

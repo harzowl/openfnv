@@ -3,7 +3,7 @@
 use crate::error::{EsmError, Result};
 use crate::record::bytes::{cstring, f32_le, signature, slice, u16_le, u32_le, u64_le};
 use crate::record::signature::{RecordFlags, Signature};
-use crate::record::subrecord::{Subrecord, Subrecords};
+use crate::record::subrecord::{SubrecordRef, Subrecords};
 
 /// The common header length for records and groups.
 pub(crate) const HEADER_SIZE: usize = 24;
@@ -163,7 +163,7 @@ struct HeaderFields {
 
 impl HeaderFields {
     /// Applies one header subrecord to the collected fields.
-    fn apply(&mut self, subrecord: &Subrecord) -> Result<()> {
+    fn apply(&mut self, subrecord: &SubrecordRef<'_>) -> Result<()> {
         match subrecord.signature() {
             Signature::HEDR => {
                 let data = subrecord.data();

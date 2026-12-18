@@ -22,13 +22,6 @@ const HEADER_LEN: usize = MAGIC.len() + 4;
 /// Largest accepted save file.
 const MAX_SAVE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Save list metadata read without decoding the full state.
-#[derive(Debug, Deserialize)]
-struct HeaderEnvelope {
-    /// Save metadata from the document map.
-    header: Header,
-}
-
 /// Encodes one complete save document.
 pub(crate) fn encode_document(document: &SaveDocument) -> Result<Vec<u8>> {
     validate_document(document)?;
@@ -83,19 +76,106 @@ pub(crate) fn decode_document(bytes: &[u8]) -> Result<SaveDocument> {
     }
 }
 
-/// Decodes only the header fields for save lists and legacy metadata.
-pub(crate) fn decode_header_bytes(bytes: &[u8]) -> Result<Header> {
+/// Decodes only the header fields from a bounded prefix of a save file.
+///
+/// `file_len` is the full on-disk length, so size limits still apply even
+/// though only the prefix is read.
+pub(crate) fn decode_header_prefix(bytes: &[u8], file_len: u64) -> Result<Header> {
+    if file_len > MAX_SAVE_BYTES as u64 {
+        return Err(SaveError::TooLarge {
+            size: usize::try_from(file_len).unwrap_or(usize::MAX),
+        });
+    }
+
     match format(bytes)? {
-        Format::Current => {
-            let envelope: HeaderEnvelope = decode_named(payload(bytes)?)?;
-            let header = envelope.header;
-
-            header.validate()?;
-
-            Ok(header)
-        }
+        Format::Current => decode_header_payload(payload(bytes)?),
         Format::Legacy => crate::legacy::decode_header(bytes),
     }
+}
+
+/// Decodes the first map entry (`header`) from a MessagePack save payload.
+///
+/// Serde's map accessor consumes the whole document map, so the metadata path
+/// reads the leading map header and header value directly from the bounded
+/// prefix and stops before the plugin and state payloads.
+fn decode_header_payload(payload: &[u8]) -> Result<Header> {
+    let mut bytes = payload;
+    let entries = read_map_len(&mut bytes)?;
+
+    if entries == 0 {
+        return Err(SaveError::malformed("save map has no header field"));
+    }
+
+    let key = read_str(&mut bytes)?;
+
+    if key != "header" {
+        return Err(SaveError::malformed(
+            "save metadata must start with the header field",
+        ));
+    }
+
+    let mut remaining = bytes;
+    let mut deserializer = rmp_serde::Deserializer::new(&mut remaining);
+    let header = Header::deserialize(&mut deserializer)
+        .map_err(|error| SaveError::malformed(format!("decode failed: {error}")))?;
+
+    header.validate()?;
+
+    Ok(header)
+}
+
+/// Reads one MessagePack map header and advances past it.
+fn read_map_len(bytes: &mut &[u8]) -> Result<usize> {
+    let marker = take_byte(bytes)?;
+
+    match marker {
+        0x80..=0x8f => Ok(usize::from(marker & 0x0f)),
+        0xde => Ok(usize::from(u16::from_be_bytes(take_array(bytes)?))),
+        0xdf => usize::try_from(u32::from_be_bytes(take_array(bytes)?))
+            .map_err(|_| SaveError::malformed("save map length does not fit this platform")),
+        _ => Err(SaveError::malformed("save payload is not a map")),
+    }
+}
+
+/// Reads one MessagePack string and returns its UTF-8 text.
+fn read_str<'a>(bytes: &mut &'a [u8]) -> Result<&'a str> {
+    let marker = take_byte(bytes)?;
+    let len = match marker {
+        0xa0..=0xbf => usize::from(marker & 0x1f),
+        0xd9 => usize::from(take_byte(bytes)?),
+        0xda => usize::from(u16::from_be_bytes(take_array(bytes)?)),
+        0xdb => usize::try_from(u32::from_be_bytes(take_array(bytes)?))
+            .map_err(|_| SaveError::malformed("save string length does not fit this platform"))?,
+        _ => return Err(SaveError::malformed("save map key is not a string")),
+    };
+    let (value, rest) = bytes
+        .split_at_checked(len)
+        .ok_or_else(|| SaveError::malformed("save map key is truncated"))?;
+    *bytes = rest;
+
+    std::str::from_utf8(value).map_err(|_| SaveError::malformed("save map key is not UTF-8"))
+}
+
+/// Takes one byte from the bounded save prefix.
+fn take_byte(bytes: &mut &[u8]) -> Result<u8> {
+    let (first, rest) = bytes
+        .split_first()
+        .ok_or_else(|| SaveError::malformed("save metadata is truncated"))?;
+    *bytes = rest;
+
+    Ok(*first)
+}
+
+/// Takes a fixed big-endian integer array from the bounded save prefix.
+fn take_array<const N: usize>(bytes: &mut &[u8]) -> Result<[u8; N]> {
+    let (value, rest) = bytes
+        .split_at_checked(N)
+        .ok_or_else(|| SaveError::malformed("save metadata is truncated"))?;
+    *bytes = rest;
+
+    value
+        .try_into()
+        .map_err(|_| SaveError::malformed("save metadata is truncated"))
 }
 
 /// Decodes one named MessagePack payload and rejects trailing bytes.

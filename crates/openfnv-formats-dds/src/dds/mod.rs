@@ -3,6 +3,7 @@
 pub(crate) mod format;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::dds::format::PixelFormat;
 use crate::error::{DdsError, Result};
@@ -64,8 +65,8 @@ pub struct Dds {
     /// Each level's offset and stored size inside `data`.
     levels: Vec<MipLevel>,
 
-    /// Bytes after the header, retained in full.
-    data: Vec<u8>,
+    /// Shared DDS file bytes, including the fixed header.
+    data: Arc<[u8]>,
 }
 
 impl Dds {
@@ -84,6 +85,11 @@ impl Dds {
     /// Splits the header from the payload and checks that the payload covers
     /// every computed mip level.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self> {
+        Self::from_shared_bytes(Arc::from(bytes))
+    }
+
+    /// Parses a DDS from shared bytes without copying the payload.
+    pub fn from_shared_bytes(bytes: Arc<[u8]>) -> Result<Self> {
         let header = Header::parse(&bytes)?;
         let payload = bytes
             .get(HEADER_SIZE..)
@@ -104,7 +110,7 @@ impl Dds {
             mipmap_count: header.mipmap_count,
             format: header.format,
             levels,
-            data: payload.to_vec(),
+            data: bytes,
         })
     }
 
@@ -149,7 +155,7 @@ impl Dds {
     /// Bytes after the header; trailing bytes past the declared mips are kept.
     #[must_use]
     pub fn data(&self) -> &[u8] {
-        &self.data
+        &self.data[HEADER_SIZE..]
     }
 }
 

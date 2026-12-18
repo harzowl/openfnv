@@ -77,8 +77,9 @@ python3 tools/trace_report.py <trace> --frames
 python3 tools/trace_report.py <trace> --span build_world_scene
 ```
 
-The report prints frame percentiles, stalls, the longest spans and aggregate
-hot spots.
+The report prints frame percentiles, stalls, the longest spans, aggregate hot
+spots, recorded span fields and the latest instant metric events; recorded
+`args.fields` values such as cache residency counters are never discarded.
 
 | Span                              | Covers                                                    |
 | --------------------------------- | --------------------------------------------------------- |

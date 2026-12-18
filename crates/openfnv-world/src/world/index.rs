@@ -17,7 +17,8 @@ impl World {
         if let Some(grid) = grid {
             self.grid_cells
                 .entry((space, grid.x, grid.y))
-                .or_insert(cell);
+                .or_default()
+                .push(cell);
         }
 
         self.worldspace_cells.entry(space).or_default().push(cell);
@@ -25,15 +26,21 @@ impl World {
 
     /// Removes a cell from the grid and worldspace window indexes.
     pub(super) fn unindex_cell(&mut self, cell: CellHandle) {
-        let Some((space, grid)) = self.cell_index_parts(cell) else {
+        let Some(parts) = self.cell_index_parts(cell) else {
             return;
         };
+        let (space, grid) = parts;
 
-        let indexed_grid =
-            grid.filter(|grid| self.grid_cells.get(&(space, grid.x, grid.y)) == Some(&cell));
+        if let Some(grid) = grid {
+            let key = (space, grid.x, grid.y);
 
-        if let Some(grid) = indexed_grid {
-            self.grid_cells.remove(&(space, grid.x, grid.y));
+            if let Some(cells) = self.grid_cells.get_mut(&key) {
+                cells.retain(|entry| *entry != cell);
+
+                if cells.is_empty() {
+                    self.grid_cells.remove(&key);
+                }
+            }
         }
 
         let list = self.worldspace_cells.entry(space).or_default();

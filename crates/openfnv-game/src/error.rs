@@ -58,6 +58,14 @@ pub enum SessionError {
         #[from]
         source: openfnv_loader::LoadError,
     },
+
+    /// The deferred cell worker could not start.
+    #[error("cannot start deferred cell worker: {source}")]
+    CellWorker {
+        /// Operating-system thread creation failure.
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 /// Every fallible session operation returns this.

@@ -31,6 +31,9 @@ const INITIAL_SPAWN_PER_FRAME: usize = 64;
 /// Assets retired per frame.
 const RETIRE_PER_FRAME: usize = 4;
 
+/// Maximum hidden chunks allowed to wait for budgeted retirement.
+const MAX_RETIRING_CHUNKS: usize = 64;
+
 /// The scene streaming plugin.
 pub(crate) struct SceneStreamPlugin;
 
@@ -183,10 +186,16 @@ impl ChunkStream {
         images: &mut Assets<Image>,
         meshes: &mut Assets<Mesh>,
     ) {
+        let _span = tracing::trace_span!("retire_scene").entered();
+
+        while self.retiring.len() > MAX_RETIRING_CHUNKS {
+            let excess = self.retiring.remove(0);
+            release_chunk_now(commands, &excess, meshes, materials, images);
+        }
+
         let Some(batch) = self.retiring.first_mut() else {
             return;
         };
-        let _span = tracing::trace_span!("retire_scene").entered();
         let mut retired = 0;
 
         while retired < RETIRE_PER_FRAME {
@@ -244,8 +253,14 @@ fn request_scene(
 ) {
     if let (Some(host), Some(settings), Some(mut service)) = (host, settings, service)
         && let Some(cell) = host.pose().map(|pose| pose.cell)
+        && let Some(session) = host.session.as_ref()
+        && !session.cell_window_pending()
     {
-        service.request(cell, settings.cell_radius());
+        service.request_revision(
+            cell,
+            settings.cell_radius(),
+            session.cell_payload_revision(),
+        );
     }
 }
 
@@ -311,6 +326,33 @@ fn apply_window(
     for chunk in done.spawned {
         commands.entity(chunk.root).insert(Visibility::Visible);
         current.insert(chunk.key, chunk);
+    }
+}
+
+/// Releases one excess hidden chunk immediately to keep the retire queue bounded.
+fn release_chunk_now(
+    commands: &mut Commands,
+    chunk: &SpawnedChunk,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<WorldMaterial>,
+    images: &mut Assets<Image>,
+) {
+    for entity in &chunk.entities {
+        commands.entity(*entity).despawn();
+    }
+
+    commands.entity(chunk.root).despawn();
+
+    for handle in &chunk.meshes {
+        meshes.remove(handle.id());
+    }
+
+    for handle in &chunk.materials {
+        materials.remove(handle.id());
+    }
+
+    for handle in &chunk.images {
+        images.remove(handle.id());
     }
 }
 

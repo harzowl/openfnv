@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 
 use openfnv_obscript::{CommandInfo, CommandParameterKind, CommandScope, command_table};
 
-use super::commands::types::{ActorValueName, Axis, GlobalName, SET_SEPARATOR};
 use super::text::{char_len, char_slice};
+use super::types::{ActorValueName, Axis, GlobalName};
 
 /// Maximum candidate rows shown in the suggestion popup at once.
 pub(crate) const MAX_SUGGESTION_ROWS: usize = 8;
@@ -45,42 +45,42 @@ impl CommandSpec {
 
 /// One computed candidate list for the token under the cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct CompletionHint {
+pub struct CompletionHint {
     /// Candidate replacements for the current token, in display order.
-    pub(crate) candidates: Vec<String>,
+    pub candidates: Vec<String>,
 
     /// Command descriptions aligned with the candidate list.
-    pub(crate) descriptions: Vec<String>,
+    pub descriptions: Vec<String>,
 
     /// Character range replaced when accepting a candidate.
-    pub(crate) range: Range<usize>,
+    pub range: Range<usize>,
 
     /// Whether the replaced token is the command name rather than an argument.
-    pub(crate) command_token: bool,
+    pub command_token: bool,
 }
 
 /// Suggestion popup content shown above the command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct CompletionPopup {
+pub struct CompletionPopup {
     /// Candidate rows in display order.
-    pub(crate) candidates: Vec<String>,
+    pub candidates: Vec<String>,
 
     /// Descriptions aligned with the candidate rows.
-    pub(crate) descriptions: Vec<String>,
+    pub descriptions: Vec<String>,
 
     /// Currently highlighted candidate row.
-    pub(crate) selected: usize,
+    pub selected: usize,
 
     /// Character index where the hinted argument token begins.
-    pub(crate) anchor: usize,
+    pub anchor: usize,
 
     /// First candidate index visible in the popup window.
-    pub(crate) window_start: usize,
+    pub window_start: usize,
 }
 
 impl CompletionHint {
     /// Converts a fresh hint into popup content with its first row selected.
-    pub(crate) fn popup(self) -> CompletionPopup {
+    pub fn popup(self) -> CompletionPopup {
         CompletionPopup {
             candidates: self.candidates,
             descriptions: self.descriptions,
@@ -91,28 +91,36 @@ impl CompletionHint {
     }
 }
 
+impl CompletionPopup {
+    /// Returns the maximum candidate rows shown in the popup at once.
+    #[must_use]
+    pub const fn max_rows() -> usize {
+        MAX_SUGGESTION_ROWS
+    }
+}
+
 /// Active Tab-completion cycle over one token.
 #[derive(Debug, Clone)]
-pub(crate) struct CompletionCycle {
+pub struct CompletionCycle {
     /// First character of the token being replaced.
-    pub(crate) start: usize,
+    pub start: usize,
 
     /// Character index just past the currently inserted candidate.
-    pub(crate) end: usize,
+    pub end: usize,
 
     /// Candidates collected when the cycle started.
-    pub(crate) candidates: Vec<String>,
+    pub candidates: Vec<String>,
 
     /// Descriptions aligned with the collected candidates.
-    pub(crate) descriptions: Vec<String>,
+    pub descriptions: Vec<String>,
 
     /// Candidate currently inserted into the token.
-    pub(crate) index: usize,
+    pub index: usize,
 }
 
 impl CompletionCycle {
     /// Converts the active cycle into popup content with its current selection.
-    pub(crate) fn popup(&self) -> CompletionPopup {
+    pub fn popup(&self) -> CompletionPopup {
         CompletionPopup {
             candidates: self.candidates.clone(),
             descriptions: self.descriptions.clone(),
@@ -163,7 +171,7 @@ fn build_catalog() -> Vec<CommandSpec> {
 }
 
 /// Returns the hint and candidates for the token containing or preceding `cursor`.
-pub(crate) fn hint_for(input: &str, cursor: usize) -> Option<CompletionHint> {
+pub fn hint_for(input: &str, cursor: usize) -> Option<CompletionHint> {
     if input.trim().is_empty() {
         return None;
     }
@@ -305,7 +313,7 @@ fn parameter_candidates(kind: CommandParameterKind) -> Vec<String> {
 fn set_argument_candidates(argument_index: usize) -> Vec<String> {
     match argument_index {
         0 => GlobalName::labels(),
-        1 => vec![SET_SEPARATOR.to_string()],
+        1 => vec![GlobalName::separator().to_string()],
         _ => Vec::new(),
     }
 }

@@ -8,12 +8,12 @@ use super::text::{char_len, char_slice};
 
 impl ConsoleState {
     /// Returns the current hint and completion candidates for the token at the caret.
-    pub(crate) fn completion_hint(&self) -> Option<CompletionHint> {
+    pub fn completion_hint(&self) -> Option<CompletionHint> {
         completion::hint_for(self.input.text(), self.input.cursor())
     }
 
     /// Returns the suggestion popup content for the token at the caret.
-    pub(crate) fn completion_popup(&self) -> Option<CompletionPopup> {
+    pub fn completion_popup(&self) -> Option<CompletionPopup> {
         let mut popup = if let Some(cycle) = &self.completion {
             cycle.popup()
         } else {
@@ -39,17 +39,17 @@ impl ConsoleState {
     }
 
     /// Returns the popup-only revision used to trigger redraws on hover or scroll.
-    pub(crate) const fn popup_revision(&self) -> u64 {
+    pub const fn popup_revision(&self) -> u64 {
         self.popup_revision
     }
 
     /// Accepts the next Tab-completion candidate, cycling on repeated presses.
-    pub(crate) fn complete(&mut self) -> bool {
+    pub fn complete(&mut self) -> bool {
         self.cycle_completion(true)
     }
 
     /// Accepts the previous completion candidate for Shift+Tab reverse cycling.
-    pub(crate) fn complete_backwards(&mut self) -> bool {
+    pub fn complete_backwards(&mut self) -> bool {
         self.cycle_completion(false)
     }
 
@@ -65,7 +65,7 @@ impl ConsoleState {
     }
 
     /// Highlights the candidate row under the mouse inside the visible window.
-    pub(crate) fn hover_completion_row(&mut self, row: usize) {
+    pub fn hover_completion_row(&mut self, row: usize) {
         let Some(popup) = self.completion_popup() else {
             self.clear_completion_hover();
 
@@ -88,14 +88,14 @@ impl ConsoleState {
     }
 
     /// Restores keyboard selection when the pointer leaves the suggestion popup.
-    pub(crate) fn clear_completion_hover(&mut self) {
+    pub fn clear_completion_hover(&mut self) {
         if self.completion_hover.take().is_some() {
             self.bump_popup_revision();
         }
     }
 
     /// Accepts the clicked candidate and appends a space for the next argument.
-    pub(crate) fn click_completion_row(&mut self, row: usize) -> bool {
+    pub fn click_completion_row(&mut self, row: usize) -> bool {
         let Some(popup) = self.completion_popup() else {
             return false;
         };
@@ -123,7 +123,7 @@ impl ConsoleState {
     }
 
     /// Scrolls the visible suggestion window by a signed row delta.
-    pub(crate) fn scroll_completion(&mut self, rows: isize) -> bool {
+    pub fn scroll_completion(&mut self, rows: isize) -> bool {
         let Some(popup) = self.completion_popup() else {
             return false;
         };

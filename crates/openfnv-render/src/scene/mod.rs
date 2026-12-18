@@ -2,6 +2,7 @@
 
 pub(crate) mod assets;
 pub(crate) mod chunk;
+pub(crate) mod chunk_snapshot;
 pub(crate) mod chunk_static;
 pub(crate) mod fade;
 pub(crate) mod spawn;

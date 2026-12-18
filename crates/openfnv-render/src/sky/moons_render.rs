@@ -3,8 +3,7 @@
 use std::collections::HashMap;
 
 use crate::color::retail_color_alpha;
-use crate::render::active_look;
-use crate::sky::SkyLook;
+use crate::render::SkyLookFrame;
 use crate::sky::billboard::{SkyBillboardMaterial, SkyBlendMode};
 use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_texture};
 use crate::sky::moons::MoonLook;
@@ -48,7 +47,7 @@ struct MoonVisual {
     shadow_material: Handle<SkyBillboardMaterial>,
 
     /// Phase texture path currently bound.
-    phase_texture: Option<String>,
+    phase_texture: Option<&'static str>,
 
     /// Whether the shared shadow texture decoded.
     shadow_ready: bool,
@@ -99,16 +98,13 @@ pub(crate) struct MoonViews<'w, 's> {
 
 /// Updates moon meshes, phase textures, positions, colours and visibility.
 pub(crate) fn update_moons(
-    host: Option<Res<crate::SessionHost>>,
+    sky_frame: Res<SkyLookFrame>,
     mut render: StarsRenderAssets,
     mut state: ResMut<MoonsState>,
     sky: Query<Entity, With<SkyDome>>,
     mut views: MoonViews,
 ) {
-    let Some(host) = host else {
-        return;
-    };
-    let look = active_look(&host).unwrap_or_else(SkyLook::neutral);
+    let look = sky_frame.look_or_neutral();
     let sky_root = sky.single().ok();
 
     for secunda in [false, true] {
@@ -123,7 +119,7 @@ pub(crate) fn update_moons(
             sky_root,
             moon_look,
             secunda,
-            &look,
+            look,
             &mut views,
         );
     }
@@ -136,7 +132,7 @@ fn update_one_moon(
     sky_root: Option<Entity>,
     moon_look: &Option<MoonLook>,
     secunda: bool,
-    sky: &SkyLook,
+    sky: &crate::sky::SkyLook,
     views: &mut MoonViews,
 ) {
     let Some(moon_look) = moon_look else {
@@ -166,7 +162,7 @@ fn apply_moon_look(
     source: &AssetSource,
     secunda: bool,
     look: &MoonLook,
-    sky: &SkyLook,
+    sky: &crate::sky::SkyLook,
     views: &mut MoonViews,
 ) {
     let MoonsState {
@@ -193,11 +189,10 @@ fn apply_textures(
     look: &MoonLook,
 ) {
     if visual.phase_texture != look.texture {
-        let texture = match look.texture.as_deref() {
-            Some(path) => sky_texture(source, &mut render.images, textures, path),
-            None => None,
-        };
-        visual.phase_texture.clone_from(&look.texture);
+        let texture = look
+            .texture
+            .and_then(|path| sky_texture(source, &mut render.images, textures, path));
+        visual.phase_texture = look.texture;
 
         if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
             material.base_color_texture = texture;
@@ -205,7 +200,7 @@ fn apply_textures(
     }
 
     if !visual.shadow_ready {
-        let texture = sky_texture(source, &mut render.images, textures, &look.shadow_texture);
+        let texture = sky_texture(source, &mut render.images, textures, look.shadow_texture);
         visual.shadow_ready = texture.is_some();
 
         if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
@@ -218,7 +213,7 @@ fn apply_textures(
 fn color_materials(
     render: &mut StarsRenderAssets,
     visual: &MoonVisual,
-    sky: &SkyLook,
+    sky: &crate::sky::SkyLook,
     look: &MoonLook,
 ) {
     let brightness = sky.image_space.sky_brightness;
@@ -388,7 +383,7 @@ fn spawn_materials(
         source,
         &mut render.images,
         &mut state.textures,
-        &look.shadow_texture,
+        look.shadow_texture,
     );
 
     if let Some(texture) = &shadow_texture

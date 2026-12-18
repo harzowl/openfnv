@@ -8,17 +8,20 @@
 
 mod cache;
 pub mod collision;
+mod placement;
 pub mod transform;
 
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
-    ColliderShape, CollisionCache, CollisionCacheMetrics, StaticCollider, colliders_for_reference,
-    static_colliders, static_colliders_around, static_colliders_around_cached,
-    static_colliders_around_cancellable,
+    ColliderShape, CollisionCache, CollisionCacheMetrics, CollisionChunkSnapshot,
+    CollisionWindowSnapshot, StaticCollider, colliders_for_reference, colliders_from_placements,
+    snapshot_colliders_in_window, static_colliders, static_colliders_around,
+    static_colliders_around_cached, static_colliders_around_cancellable,
 };
+pub use placement::{ModelPlacement, cell_reference_placements, reference_placements};
 pub use transform::{
-    multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
+    PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
     pose_rotation, reference_transform,
 };
 
@@ -76,11 +79,15 @@ pub fn trace_window_cache_metrics(
         asset_hits = assets.hits,
         asset_misses = assets.misses,
         asset_evictions = assets.evictions,
+        asset_coalesced = assets.coalesced,
+        asset_missing = assets.missing,
+        asset_read_errors = assets.read_errors,
         model_entries = models.entries,
         model_max_entries = models.max_entries,
         model_hits = models.hits,
         model_misses = models.misses,
         model_evictions = models.evictions,
+        model_coalesced = models.coalesced,
         "cache residency"
     );
 }

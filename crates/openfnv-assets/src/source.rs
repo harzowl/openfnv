@@ -1,164 +1,13 @@
 //! The game directory and its archives.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use openfnv_formats_bsa::{Archive, ArchivePath};
 
+use crate::cache::{AssetCacheMetrics, BoundedCache, Lookup, LookupOutcome};
 use crate::error::{AssetError, Result};
-
-/// Maximum entries retained in the shared byte cache.
-const MAX_CACHE_ENTRIES: usize = 512;
-
-/// Maximum total bytes retained in the shared byte cache.
-const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
-
-/// Namespace used for cache keys so model and archive lookups do not alias.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Lookup {
-    /// A path searched in the mesh archive first.
-    Model,
-
-    /// A path searched in the texture and add-on archives.
-    Archive,
-}
-
-/// Which archive search path produced a cache key.
-type CacheKey = (Lookup, ArchivePath);
-
-/// Result of one cache lookup.
-type CachedBytes = Option<Arc<[u8]>>;
-
-/// Bounded LRU-style cache of archive bytes and misses shared by readers.
-#[derive(Default)]
-struct BoundedCache {
-    /// Cache state protected for concurrent scene, collision and host reads.
-    state: Mutex<CacheState>,
-}
-
-/// Cache entries and their least-recently-inserted ordering.
-#[derive(Default)]
-struct CacheState {
-    /// Cached hits and misses keyed by lookup kind and normalised path.
-    entries: HashMap<CacheKey, CachedBytes>,
-
-    /// Insertion order used to evict the oldest entry first.
-    order: VecDeque<CacheKey>,
-
-    /// Sum of cached hit payload lengths.
-    bytes: usize,
-
-    /// Lookups served from the cache.
-    hits: u64,
-
-    /// Lookups that had to load or miss.
-    misses: u64,
-
-    /// Oldest entries removed to stay within the entry or byte bound.
-    evictions: u64,
-}
-
-/// Snapshot of the shared archive byte cache bounds and counters.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AssetCacheMetrics {
-    /// Entries currently retained, including cached misses.
-    pub entries: usize,
-
-    /// Total payload bytes currently retained.
-    pub bytes: usize,
-
-    /// Configured maximum cached entries.
-    pub max_entries: usize,
-
-    /// Configured maximum cached bytes.
-    pub max_bytes: usize,
-
-    /// Lookups served from the cache.
-    pub hits: u64,
-
-    /// Lookups that had to read the archive or record a miss.
-    pub misses: u64,
-
-    /// Entries evicted to stay within the bounds.
-    pub evictions: u64,
-}
-
-impl BoundedCache {
-    /// Returns a cached result, or loads and stores it within both bounds.
-    fn get_or_load(
-        &self,
-        key: CacheKey,
-        load: impl FnOnce() -> Option<Vec<u8>>,
-    ) -> Option<Arc<[u8]>> {
-        if let Ok(mut state) = self.state.lock() {
-            let hit = state.entries.get(&key).cloned();
-
-            if let Some(hit) = hit {
-                state.hits = state.hits.saturating_add(1);
-
-                return hit;
-            }
-
-            state.misses = state.misses.saturating_add(1);
-        }
-
-        let value = load().map(Arc::<[u8]>::from);
-
-        let Ok(mut state) = self.state.lock() else {
-            return value;
-        };
-
-        if let Some(existing) = state.entries.get(&key) {
-            return existing.clone();
-        }
-
-        let bytes = value.as_ref().map_or(0, |value| value.len());
-
-        if bytes <= MAX_CACHE_BYTES {
-            state.entries.insert(key.clone(), value.clone());
-            state.order.retain(|entry| entry != &key);
-            state.order.push_back(key);
-            state.bytes = state.bytes.saturating_add(bytes);
-
-            while state.entries.len() > MAX_CACHE_ENTRIES || state.bytes > MAX_CACHE_BYTES {
-                let Some(oldest) = state.order.pop_front() else {
-                    break;
-                };
-                let Some(removed) = state.entries.remove(&oldest) else {
-                    continue;
-                };
-                state.bytes = state
-                    .bytes
-                    .saturating_sub(removed.as_ref().map_or(0, |value| value.len()));
-                state.evictions = state.evictions.saturating_add(1);
-            }
-        }
-
-        value
-    }
-
-    /// Captures the cache bounds and resident counters.
-    fn metrics(&self) -> AssetCacheMetrics {
-        let Ok(state) = self.state.lock() else {
-            return AssetCacheMetrics {
-                max_entries: MAX_CACHE_ENTRIES,
-                max_bytes: MAX_CACHE_BYTES,
-                ..AssetCacheMetrics::default()
-            };
-        };
-
-        AssetCacheMetrics {
-            entries: state.entries.len(),
-            bytes: state.bytes,
-            max_entries: MAX_CACHE_ENTRIES,
-            max_bytes: MAX_CACHE_BYTES,
-            hits: state.hits,
-            misses: state.misses,
-            evictions: state.evictions,
-        }
-    }
-}
 
 /// The archive that holds models.
 const MESHES: &str = "Fallout - Meshes.bsa";
@@ -312,10 +161,11 @@ impl AssetSource {
         let key = (Lookup::Model, normalized.clone());
 
         self.cache.get_or_load(key, || {
-            self.meshes
-                .read(&normalized)
-                .ok()
-                .or_else(|| self.read_addon(&normalized))
+            let mut errors = 0;
+            let bytes = read_archive_part(&self.meshes, &normalized, &mut errors)
+                .or_else(|| self.read_addon(&normalized, &mut errors));
+
+            LookupOutcome { bytes, errors }
         })
     }
 
@@ -342,24 +192,40 @@ impl AssetSource {
     fn read_archive_cached(&self, path: ArchivePath) -> Option<Arc<[u8]>> {
         let key = (Lookup::Archive, path.clone());
 
-        self.cache.get_or_load(key, || self.read_archive(&path))
+        self.cache.get_or_load(key, || {
+            let mut errors = 0;
+            let bytes = self.read_archive(&path, &mut errors);
+
+            LookupOutcome { bytes, errors }
+        })
     }
 
     /// Reads a texture from either base texture archive, then add-ons.
-    fn read_archive(&self, path: &ArchivePath) -> Option<Vec<u8>> {
-        self.textures
-            .read(path)
-            .ok()
-            .or_else(|| self.secondary_textures.read(path).ok())
-            .or_else(|| self.misc.read(path).ok())
-            .or_else(|| self.read_addon(path))
+    fn read_archive(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
+        read_archive_part(&self.textures, path, errors)
+            .or_else(|| read_archive_part(&self.secondary_textures, path, errors))
+            .or_else(|| read_archive_part(&self.misc, path, errors))
+            .or_else(|| self.read_addon(path, errors))
     }
 
     /// Reads a path from the add-on main archives in name order.
-    fn read_addon(&self, path: &ArchivePath) -> Option<Vec<u8>> {
+    fn read_addon(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
         self.addons
             .iter()
-            .find_map(|archive| archive.read(path).ok())
+            .find_map(|archive| read_archive_part(archive, path, errors))
+    }
+}
+
+/// Reads one archive path, classifying missing entries separately from errors.
+fn read_archive_part(archive: &Archive, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
+    match archive.read(path) {
+        Ok(bytes) => Some(bytes),
+        Err(openfnv_formats_bsa::BsaError::NotFound { .. }) => None,
+        Err(_) => {
+            *errors = errors.saturating_add(1);
+
+            None
+        }
     }
 }
 

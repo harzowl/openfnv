@@ -61,7 +61,7 @@ Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) r
 
 ## Host and UI
 
-Data-driven UI state belongs in `openfnv-ui`; the Bevy host only adapts input, layout and rendering. Menus, save and load lists, settings pages, console scrollback, input and completion models, and debug panel models belong in `openfnv-ui`. Per-frame UI systems compare revisions and cache formatted labels and readouts, including debug overlays. See the [host design](docs/design/host.md#ui-state-and-rendering).
+Data-driven UI state lives in `openfnv-ui`; the Bevy host only adapts input, layout and rendering. Menu page and pagination models, save and load lists, settings page and control models, console input, history, scrollback and completion models, and debug panel models live in `openfnv-ui`. Per-frame UI systems compare revisions and cache formatted labels and readouts, including debug overlays. See the [host design](docs/design/host.md#ui-state-and-rendering).
 
 ## Generated references
 

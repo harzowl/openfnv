@@ -55,18 +55,17 @@ fn append_settings(lines: &mut Vec<String>, host: &SessionHost, query: &str) {
     let Some(session) = host.session.as_ref() else {
         return;
     };
-    let world = session.world();
     let lowered = query.to_ascii_lowercase();
-    let mut names: Vec<&str> = world
-        .game_settings()
-        .filter_map(|setting| setting.editor_id.as_deref())
-        .filter(|name| name.to_ascii_lowercase().contains(&lowered))
-        .collect();
+    let mut names: Vec<String> = session.with_world(|world| {
+        world
+            .game_settings()
+            .filter_map(|setting| setting.editor_id.as_deref())
+            .filter(|name| name.to_ascii_lowercase().contains(&lowered))
+            .map(str::to_string)
+            .collect()
+    });
 
     names.sort_unstable();
     names.dedup();
-
-    for name in names {
-        lines.push(name.to_string());
-    }
+    lines.extend(names);
 }

@@ -8,15 +8,18 @@ budgets. The spans in [diagnostics](diagnostics.md) expose both sides.
 
 `AssetSource` opens every archive once and keeps its file handles open under a
 lock. Reads return shared `Arc<[u8]>` buffers from a bounded cache, so repeated
-cells do not reopen or re-decompress the same asset. `AssetSource::cache_metrics`
-reports the configured bounds and current residency.
+cells do not reopen or re-decompress the same asset. Concurrent reads for one key
+share a single in-flight load, and non-`NotFound` archive errors are counted
+separately from misses. `AssetSource::cache_metrics` reports the configured
+bounds, residency, coalescing, misses and read errors.
 
 Model parsing and static collision extraction live in `openfnv-models`, below
 the Bevy renderer. A shared bounded `ModelCache` parses each NIF once into its
 render scene and local collision shapes; scene and collision workers receive the
-same `Arc<ModelCache>`. `openfnv-render` re-exports the shared placement and
-collider types instead of owning a second parser or cache. The cache's limit and
-residency are exposed through `ModelCacheMetrics` rather than public constants.
+same `Arc<ModelCache>`. Concurrent requests for one model path share a single
+parse. `openfnv-render` re-exports the shared placement and collider types
+instead of owning a second parser or cache. The cache's limit, residency and
+coalescing are exposed through `ModelCacheMetrics` rather than public constants.
 
 ## Scene worker
 
@@ -24,13 +27,17 @@ residency are exposed through `ModelCacheMetrics` rather than public constants.
 chunk is keyed by cell FormID or persistent-reference FormID and
 contains the prepared meshes and decoded textures for that unit. A window is a
 deterministic list of cell chunks followed by persistent references that fall
-outside the loaded cell lists.
+outside the loaded cell lists. The worker snapshots the world-derived window
+under a short read lock, then decodes NIF/DDS assets and prepares materials
+without holding the shared world lock.
 
 The main thread keeps unchanged chunks visible and spawns only entering chunks.
 Unchanged chunks keep their existing entities and assets, so moving a cell or
 changing the exterior radius does not rebuild or duplicate the rest of the
 window. The old visible chunks stay on screen until every entering chunk has
 spawned; then leaving chunks are hidden and released under the retire budget.
+Retire queues are bounded; excess hidden chunks are released immediately rather
+than growing without bound.
 
 Each placed model mesh carries its model-local bound radius and placement origin.
 The per-frame fade system applies the `BSFadeNode` distances from `lod`: small
@@ -41,7 +48,7 @@ stream.
 
 ## Terrain LOD stream
 
-The terrain LOD worker selects the retail quadtree for the active exterior worldspace from its `.DLODSettings` file and the player position, then prepares only the selected retail LOD NIFs, morph heights and diffuse, normal and noise textures. Selected nodes are keyed by worldspace, level and cell coordinates in a second bounded cache of prepared chunks; its configured limit is reported by the cache metrics.
+The terrain LOD worker selects the retail quadtree for the active exterior worldspace from its `.DLODSettings` file and the player position, then prepares only the selected retail LOD NIFs, morph heights and diffuse, normal and noise textures. Selected nodes are keyed by worldspace, level and cell coordinates in a second bounded cache of prepared chunks; its configured limit is reported by the cache metrics. The main thread compares a cheap view key, recomputes the selection only when position, window, settings or worldspace inputs change, and submits work only when the selected nodes or blocks change. `DlodSettings` parsing bounds levels and quadtree traversal caps selected-node and recursion work.
 
 The main thread keeps the current LOD window visible until every entering node of the next window has spawned under the frame budget, then switches the visible set together. Quarters replacing a previously visible parent start a one-second fade from their corner of the parent's diffuse and normal maps to their own textures; parent texture images stay resident until that fade finishes. Already loaded coarsest-level chunks remain hidden while split. Unchanged nodes keep their entities and assets, and leaving nodes hide and retire incrementally. Interiors and worldspaces without a `.DLODSettings` file request an empty view so the previous LOD chunks retire.
 
@@ -63,10 +70,12 @@ them only with a trace that shows the flush is not stalling.
 ## Collision worker
 
 `CollisionService` shares the same model cache and owns a bounded per-cell
-`CollisionCache`. It extracts world-space colliders only
-for cells or persistent references not already cached, then builds a complete
+`CollisionCache`. It snapshots terrain heights and static model placements under
+a short world read lock, then extracts world-space colliders only for cells or
+persistent references not already cached outside the lock, and builds a complete
 `PhysicsWorld` from cached shapes, terrain, and enabled persistent references
-such as load doors. On completion the session swaps the world in one frame and
+such as load doors. Rejected Rapier terrain and static shapes are counted and
+logged. On completion the session swaps the world in one frame and
 re-adds the character at its current centre. The old world stays in use until
 the new one is ready. A load-door teleport holds the character at the
 destination until the swap, so it cannot fall through an unloaded interior
@@ -96,7 +105,18 @@ preparations instead of completing stale windows.
 
 Failures use the typed `WindowError` and follow the service policy's retry
 limit while the generation is still current. The service reports `JobPhase`,
-generation, retry count and the latest error through `status()`.
+generation, retry count and the latest error through `status()`. Direct
+`submit` returns the assigned generation and `submit_if_changed` returns it only
+when accepted; request payloads are shared rather than cloned for retries, and
+dropping a service cancels queued and running work and joins its worker thread.
+Deferred cell windows use the same bounded worker pattern on a named
+`openfnv-deferred-cells` thread; the frame thread only queues requests, polls
+completed results and compares a payload revision to invalidate scene or
+collision windows. Scene and collision requests wait while the active deferred
+window is still loading, so cell transitions and load doors never swap in an
+empty window. Script preloading is limited to start-game-enabled quest scripts,
+while startup also materialises the far-side cells of load doors that entry
+spawn may follow so the spawn pose matches the eager world.
 
 ## Request rules
 
@@ -121,12 +141,15 @@ misses and evictions. Scene and collision builds emit one `cache residency`
 trace event with `chunk_entries`, `chunk_max_entries`, `chunk_hits`,
 `chunk_misses`, `chunk_evictions`, `asset_entries`, `asset_bytes`,
 `asset_max_entries`, `asset_max_bytes`, `asset_hits`, `asset_misses`,
-`asset_evictions`, `model_entries`, `model_max_entries`, `model_hits`,
-`model_misses` and `model_evictions`. The trace layer also keeps later
-`span.record` field updates.
+`asset_evictions`, `asset_coalesced`, `asset_missing`, `asset_read_errors`,
+`model_entries`, `model_max_entries`, `model_hits`, `model_misses`,
+`model_evictions` and `model_coalesced`. The trace layer also keeps later
+`span.record` field updates, and `tools/trace_report.py` prints recorded span
+fields and the latest instant metric events.
 
-`load_cell_payload` records `cells`, `loaded_cells` and `pending_records` so a
-trace shows both lazy loader work and resident cell payload count. The unit
-budget tests cover startup, cell switching and average frame-step time on
-synthetic grids; retail runs remain optional and are measured with
-`tools/trace_report.py`.
+`decode_cell_payload` and `apply_cell_payload` record record, reference and
+landscape work so a trace shows lazy loader decoding and applied payload counts;
+`loaded_cell_count` and `pending_cell_records` report resident and queued work.
+The unit budget tests assert deterministic work counts alongside generous
+wall-clock ceilings on synthetic grids; retail runs remain optional and are
+measured with `tools/trace_report.py`.

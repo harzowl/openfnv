@@ -313,7 +313,7 @@ fn load_object_texture(assets: &AssetSource, path: &str, model_path: &str) -> Op
 
         return None;
     };
-    let dds = match Dds::from_bytes(bytes.to_vec()) {
+    let dds = match Dds::from_shared_bytes(bytes) {
         Ok(dds) => dds,
         Err(error) => {
             tracing::warn!(

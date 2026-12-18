@@ -10,8 +10,8 @@ use crate::menu::layout::{
     MenuButton, MenuPageRoot, MenuRoot, MenuStatusText, SaveListKind, SaveListRoot, spawn_list_row,
 };
 use crate::menu::{
-    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, MAX_SAVES, PANEL_BACKGROUND,
-    StartMenu, entry_place, entry_prefix,
+    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, PANEL_BACKGROUND, StartMenu,
+    entry_place, entry_prefix,
 };
 use crate::ui::set_visibility;
 
@@ -125,9 +125,10 @@ fn spawn_save_rows(parent: &mut ChildSpawnerCommands<'_>, kind: SaveListKind, me
 /// Builds the new-save row followed by the current page of save entries.
 fn spawn_save_page_rows(parent: &mut ChildSpawnerCommands<'_>, menu: &StartMenu) {
     let count = menu.user_save_count();
-    let label = format!("[NEW SAVE] {count}/{MAX_SAVES} saves used.");
+    let max_saves = StartMenu::max_saves();
+    let label = format!("[NEW SAVE] {count}/{max_saves} saves used.");
 
-    spawn_list_row(parent, &label, Action::NewSave, count < MAX_SAVES);
+    spawn_list_row(parent, &label, Action::NewSave, count < max_saves);
 
     let page = menu.save_page_state();
     spawn_entry_rows(parent, menu, page.range(), |index| Action::OverwriteSave {

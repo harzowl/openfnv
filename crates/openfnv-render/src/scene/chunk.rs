@@ -2,15 +2,11 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_formats_dds::Dds;
-use openfnv_models::ModelCache;
 use openfnv_world::{CellHandle, ReferenceHandle, World};
 
-use crate::terrain_meshes;
-
-use super::chunk_static::{StaticContext, Statics, add_reference};
+pub(crate) use super::chunk_snapshot::{ChunkSnapshot, build_chunk_snapshot, snapshot_window};
 pub(in crate::scene) use super::chunk_static::{build_statics, default_material, terrain_texture};
 use super::fade::ModelFade;
 use super::world::SceneMesh;
@@ -55,6 +51,7 @@ pub(crate) enum ChunkSource {
 
 impl ChunkSource {
     /// Returns the stable cache key for this chunk source.
+    #[cfg(test)]
     pub(crate) fn key(self) -> ChunkKey {
         match self {
             Self::Cell { key, .. } | Self::Reference { key, .. } => key,
@@ -86,12 +83,12 @@ pub(crate) struct SceneChunk {
     pub(crate) skipped: usize,
 
     /// Missing texture paths and draw counts for diagnostics.
-    missing_textures: BTreeMap<String, usize>,
+    pub(crate) missing_textures: BTreeMap<String, usize>,
 }
 
 impl SceneChunk {
     /// Starts an empty chunk with its stable key.
-    fn new(key: ChunkKey) -> Self {
+    pub(crate) fn new(key: ChunkKey) -> Self {
         Self {
             key,
             meshes: Vec::new(),
@@ -159,164 +156,6 @@ pub(crate) fn window_chunk_sources(
     }
 
     Some(sources)
-}
-
-/// Extracts one chunk from world state, returning `None` when cancelled.
-///
-/// The caller only supplies handles from [`window_chunk_sources`], so a missing
-/// handle or a cancellation check both stop without reporting a partial chunk.
-pub(crate) fn build_chunk(
-    world: &World,
-    assets: &AssetSource,
-    models: &ModelCache,
-    source: ChunkSource,
-    cancelled: &dyn Fn() -> bool,
-) -> Option<SceneChunk> {
-    if cancelled() {
-        return None;
-    }
-
-    let mut chunk = SceneChunk::new(source.key());
-    let context = StaticContext {
-        world,
-        assets,
-        models,
-    };
-
-    match source {
-        ChunkSource::Cell { handle, .. } => {
-            build_cell_chunk(&context, &mut chunk, handle, cancelled)?
-        }
-        ChunkSource::Reference { handle, .. } => {
-            build_reference_chunk(&context, &mut chunk, handle, cancelled)?;
-        }
-    }
-
-    for (path, count) in &chunk.missing_textures {
-        tracing::warn!(texture = path, count, "missing texture fallback");
-    }
-
-    Some(chunk)
-}
-
-/// Adds one cell's terrain and enabled statics to a chunk.
-fn build_cell_chunk(
-    context: &StaticContext<'_>,
-    chunk: &mut SceneChunk,
-    handle: CellHandle,
-    cancelled: &dyn Fn() -> bool,
-) -> Option<()> {
-    let cell = context.world.cell(handle)?;
-
-    if let (Some(landscape), Some(grid)) = (context.world.landscape(handle), cell.grid()) {
-        for mesh in terrain_meshes(landscape, grid.x, grid.y) {
-            if cancelled() {
-                return None;
-            }
-
-            add_terrain_mesh(context, chunk, mesh);
-        }
-    }
-
-    let mut statics = Statics::default();
-
-    for reference_handle in cell.references() {
-        if cancelled() {
-            return None;
-        }
-
-        if !context.world.reference_enabled(*reference_handle) {
-            continue;
-        }
-
-        let Some(reference) = context.world.reference(*reference_handle) else {
-            continue;
-        };
-
-        add_reference(context, reference, &mut statics);
-    }
-
-    append_statics(chunk, statics);
-
-    Some(())
-}
-
-/// Adds one persistent reference outside the window cell lists to a chunk.
-fn build_reference_chunk(
-    context: &StaticContext<'_>,
-    chunk: &mut SceneChunk,
-    handle: ReferenceHandle,
-    cancelled: &dyn Fn() -> bool,
-) -> Option<()> {
-    if cancelled() {
-        return None;
-    }
-
-    let reference = context.world.reference(handle)?;
-    let mut statics = Statics::default();
-    add_reference(context, reference, &mut statics);
-    append_statics(chunk, statics);
-
-    Some(())
-}
-
-/// Appends one terrain mesh and its resolved texture to a chunk.
-fn add_terrain_mesh(context: &StaticContext<'_>, chunk: &mut SceneChunk, mesh: crate::TerrainMesh) {
-    let texture = mesh
-        .base_texture
-        .and_then(|texture| {
-            terrain_texture(
-                context.world,
-                context.assets,
-                texture,
-                &mut chunk.missing_textures,
-            )
-        })
-        .map(|dds| {
-            chunk.textures.push(dds);
-
-            chunk.textures.len() - 1
-        });
-
-    if texture.is_some() {
-        chunk.textured += 1;
-    }
-
-    chunk.meshes.push(SceneMesh {
-        vertices: mesh.vertices,
-        indices: mesh.indices,
-        material: default_material(),
-        texture,
-    });
-    chunk.fades.push(None);
-    chunk.terrain += 1;
-}
-
-/// Appends one static extraction result into a chunk, rebasing texture indices.
-fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
-    let offset = chunk.textures.len();
-    let texture_count = statics.textures.len();
-    let mut meshes = statics.meshes;
-    let mut fades = statics.fades;
-    let mut textures = statics.textures;
-    let missing = statics.missing_textures;
-
-    chunk.textures.append(&mut textures);
-    chunk.textured += statics.textured;
-    chunk.skipped += statics.skipped;
-
-    for (path, count) in missing {
-        *chunk.missing_textures.entry(path).or_default() += count;
-    }
-
-    for mut mesh in meshes.drain(..) {
-        mesh.texture = mesh.texture.map(|index| offset + index);
-        chunk.meshes.push(mesh);
-    }
-
-    chunk.fades.append(&mut fades);
-    debug_assert_eq!(chunk.meshes.len(), chunk.fades.len());
-    debug_assert_eq!(chunk.textures.len(), offset + texture_count);
 }
 
 #[cfg(test)]

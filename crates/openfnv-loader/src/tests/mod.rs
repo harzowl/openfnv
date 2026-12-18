@@ -9,6 +9,7 @@ use crate::loader::group;
 use crate::{LoadStats, Loader};
 
 mod deferred;
+mod deferred_spawn;
 
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)

@@ -8,6 +8,12 @@ use super::tree::LodNodeKey;
 /// Bytes in one `.DLODSettings` file.
 const DLOD_SETTINGS_BYTES: usize = 24;
 
+/// Largest terrain LOD level accepted from a settings file.
+///
+/// Retail files top out at a 128-cell root; capping the level bounds the
+/// quadtree depth and derived work on malformed files.
+pub(crate) const MAX_LOD_LEVEL: u32 = 128;
+
 /// Parent worldspace flag bit for inheriting terrain LOD.
 const PARENT_LOD_FLAG: u16 = 1 << 1;
 
@@ -92,7 +98,13 @@ impl DlodSettings {
         let max_y = i16::from_le_bytes(bytes[18..20].try_into().ok()?);
         let block_level = u32::from_le_bytes(bytes[20..24].try_into().ok()?);
 
-        if min_level == 0 || max_level < min_level || root_level < max_level {
+        if min_level == 0
+            || max_level < min_level
+            || root_level < max_level
+            || max_level > MAX_LOD_LEVEL
+            || root_level > MAX_LOD_LEVEL
+            || block_level > MAX_LOD_LEVEL
+        {
             return None;
         }
 

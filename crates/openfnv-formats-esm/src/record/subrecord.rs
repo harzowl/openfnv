@@ -1,5 +1,8 @@
 //! Subrecord headers, payloads and `XXXX` extended sizes.
 
+use std::ops::Range;
+use std::sync::Arc;
+
 use crate::error::{EsmError, Result};
 use crate::record::bytes::{self, signature, slice};
 use crate::record::signature::Signature;
@@ -10,20 +13,39 @@ const HEADER_LENGTH: usize = 6;
 /// The four-byte size carried by an `XXXX` subrecord.
 const EXTENDED_SIZE_LENGTH: usize = 4;
 
-/// One subrecord with an owned payload.
+/// One subrecord whose payload is a range in shared record bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subrecord {
     /// Four-character type such as `EDID` or `DATA`.
     signature: Signature,
 
-    /// Owned payload with the six-byte header removed.
-    data: Vec<u8>,
+    /// Shared backing bytes shared by every subrecord of one record.
+    bytes: Arc<[u8]>,
+
+    /// Payload byte range in `bytes`, with the six-byte header removed.
+    range: Range<usize>,
 
     /// Absolute offset of the subrecord header.
     offset: usize,
 }
 
 impl Subrecord {
+    /// Builds one shared payload range from a parsed subrecord view.
+    pub(crate) fn from_ref(
+        bytes: &Arc<[u8]>,
+        slice_start: usize,
+        value: &SubrecordRef<'_>,
+    ) -> Self {
+        let start = slice_start + value.start;
+
+        Self {
+            signature: value.signature,
+            bytes: Arc::clone(bytes),
+            range: start..start + value.data.len(),
+            offset: value.offset,
+        }
+    }
+
     /// The type of this payload; an `XXXX` prefix is not reported separately.
     #[must_use]
     pub const fn signature(&self) -> Signature {
@@ -34,12 +56,45 @@ impl Subrecord {
     /// included here.
     #[must_use]
     pub fn data(&self) -> &[u8] {
-        &self.data
+        &self.bytes[self.range.start..self.range.end]
     }
 
     /// Absolute offset of the subrecord header, used in error messages.
     #[must_use]
     pub const fn offset(&self) -> usize {
+        self.offset
+    }
+}
+
+/// One borrowed subrecord view produced by [`Subrecords`].
+pub(crate) struct SubrecordRef<'a> {
+    /// Four-character type such as `EDID` or `DATA`.
+    signature: Signature,
+
+    /// Borrowed payload bytes.
+    data: &'a [u8],
+
+    /// Relative start of the payload in the cursor slice.
+    start: usize,
+
+    /// Absolute offset of the subrecord header.
+    offset: usize,
+}
+
+impl SubrecordRef<'_> {
+    /// The type of this payload; an `XXXX` prefix is not reported separately.
+    pub(crate) const fn signature(&self) -> Signature {
+        self.signature
+    }
+
+    /// Payload bytes; an `XXXX` size word is consumed by the cursor, not
+    /// included here.
+    pub(crate) fn data(&self) -> &[u8] {
+        self.data
+    }
+
+    /// Absolute offset of the subrecord header, used in error messages.
+    pub(crate) const fn offset(&self) -> usize {
         self.offset
     }
 }
@@ -68,7 +123,7 @@ impl<'a> Subrecords<'a> {
     }
 
     /// Reads the next subrecord, resolving an `XXXX` extended size when present.
-    pub(crate) fn next(&mut self) -> Result<Option<Subrecord>> {
+    pub(crate) fn next(&mut self) -> Result<Option<SubrecordRef<'a>>> {
         if self.position == self.data.len() {
             return Ok(None);
         }
@@ -89,9 +144,10 @@ impl<'a> Subrecords<'a> {
 
         let data = self.take(data_start, usize::from(declared), header_offset, signature)?;
 
-        Ok(Some(Subrecord {
+        Ok(Some(SubrecordRef {
             signature,
-            data: data.to_vec(),
+            data,
+            start: data_start,
             offset: header_offset,
         }))
     }
@@ -102,7 +158,7 @@ impl<'a> Subrecords<'a> {
         header_offset: usize,
         declared: u16,
         data_start: usize,
-    ) -> Result<Option<Subrecord>> {
+    ) -> Result<Option<SubrecordRef<'a>>> {
         if usize::from(declared) != EXTENDED_SIZE_LENGTH {
             return Err(EsmError::InvalidExtendedSize {
                 offset: header_offset,
@@ -120,9 +176,10 @@ impl<'a> Subrecords<'a> {
         })?;
         let data = self.take(target_data, length, target_offset, target_signature)?;
 
-        Ok(Some(Subrecord {
+        Ok(Some(SubrecordRef {
             signature: target_signature,
-            data: data.to_vec(),
+            data,
+            start: target_data,
             offset: target_offset,
         }))
     }

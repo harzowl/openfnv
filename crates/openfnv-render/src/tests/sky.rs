@@ -98,22 +98,15 @@ fn resolves_goodsprings_default_masser_and_moon_textures() {
     assert!(look.moons_look.secunda.is_none());
     assert_eq!(masser.size, 85.0);
     assert_eq!(masser.phase, 0);
-    assert_eq!(
-        masser.texture.as_deref(),
-        Some("Textures\\Sky\\Masser_full.dds")
-    );
+    assert_eq!(masser.texture, Some("Textures\\Sky\\Masser_full.dds"));
     assert_eq!(masser.alpha, 1.0);
     assert_eq!(masser.shadow_alpha, 1.0);
-    assert!(
-        assets
-            .read_archive_path(masser.shadow_texture.as_str())
-            .is_some()
-    );
+    assert!(assets.read_archive_path(masser.shadow_texture).is_some());
 
     for phase in [0, 1, 2, 3, 5, 6, 7] {
         let path = crate::sky::moons::phase_texture(crate::sky::moons::MoonKind::Masser, phase)
             .expect("phase texture");
-        assert!(assets.read_archive_path(&path).is_some(), "missing {path}");
+        assert!(assets.read_archive_path(path).is_some(), "missing {path}");
     }
 }
 

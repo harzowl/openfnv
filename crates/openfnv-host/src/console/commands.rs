@@ -4,7 +4,7 @@ mod handlers;
 mod help;
 mod parser;
 mod save;
-pub(crate) mod types;
+pub(crate) use openfnv_ui::console::types;
 
 use openfnv_obscript::command_table;
 

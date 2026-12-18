@@ -81,6 +81,39 @@ fn parses_retail_dlod_settings_and_rejects_invalid_files() {
     let mut invalid = settings;
     invalid.root_level = 16;
     assert!(DlodSettings::parse(&settings_bytes(invalid)).is_none());
+
+    let mut invalid = settings;
+    invalid.root_level = super::settings::MAX_LOD_LEVEL + 1;
+    invalid.max_level = invalid.root_level;
+    assert!(DlodSettings::parse(&settings_bytes(invalid)).is_none());
+
+    let mut invalid = settings;
+    invalid.block_level = super::settings::MAX_LOD_LEVEL + 1;
+    assert!(DlodSettings::parse(&settings_bytes(invalid)).is_none());
+}
+
+#[test]
+fn extreme_selection_inputs_stay_bounded() {
+    let settings = DlodSettings {
+        min_level: 1,
+        max_level: u32::MAX,
+        root_level: u32::MAX,
+        min_x: i16::MIN,
+        min_y: i16::MIN,
+        max_x: i16::MAX,
+        max_y: i16::MAX,
+        block_level: u32::MAX,
+    };
+    let nodes = select_nodes(&settings, goodsprings_view());
+    let blocks = super::objects::select_object_blocks(
+        &settings,
+        &openfnv_settings::Lod::default(),
+        0.0,
+        0.0,
+    );
+
+    assert!(nodes.len() <= 16_384);
+    assert!(blocks.len() <= 16_384);
 }
 
 #[test]
@@ -337,6 +370,7 @@ fn lod_plugin_app() -> bevy::prelude::App {
         .insert_resource(bevy::asset::Assets::<super::material::TerrainLodMaterial>::default())
         .insert_resource(bevy::asset::Assets::<bevy::image::Image>::default())
         .insert_resource(crate::settings::RenderSettings::default())
+        .init_resource::<crate::render::SkyLookFrame>()
         .add_plugins(super::TerrainLodPlugin);
 
     app

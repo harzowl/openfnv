@@ -12,6 +12,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::error::{EsmError, Result};
 use crate::plugin::load_order::LoadOrder;
@@ -85,8 +86,8 @@ pub struct Plugin {
     /// Filename used for load-order checks.
     name: String,
 
-    /// Whole plugin file, retained so record data can borrow slices.
-    bytes: Vec<u8>,
+    /// Whole plugin file, retained so record data can share byte ranges.
+    bytes: Arc<[u8]>,
 
     /// Header decoded before the groups; reused for FormID resolution.
     header: PluginHeader,
@@ -183,6 +184,7 @@ impl Plugin {
     /// The filename is metadata for the load order; the bytes are the only
     /// source of records. The reader owns the bytes and builds its index once.
     pub fn from_bytes(name: impl Into<String>, bytes: Vec<u8>) -> Result<Self> {
+        let bytes: Arc<[u8]> = Arc::from(bytes);
         let (header, header_end) = parse_header(&bytes)?;
         let mut index = Index::default();
 
@@ -239,10 +241,21 @@ impl Plugin {
     }
 
     /// Returns every subrecord of one record, decompressing it on demand.
+    ///
+    /// Uncompressed subrecords share ranges in the plugin's own bytes, and a
+    /// compressed record shares one decompressed buffer across its subrecords.
     pub fn subrecords(&self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
-        let data = self.record_data(info)?;
+        if !info.flags.is_compressed() {
+            let (start, end) = record_range(info)?;
+            let _ = self.stored_data(info)?;
 
-        parse_subrecords(&data, info.data_offset)
+            return parse_subrecords_shared(Arc::clone(&self.bytes), start, end, info.data_offset);
+        }
+
+        let bytes: Arc<[u8]> = Arc::from(self.record_data(info)?.into_owned());
+        let end = bytes.len();
+
+        parse_subrecords_shared(bytes, 0, end, info.data_offset)
     }
 
     /// Maps a file-local FormID into the load order.
@@ -287,13 +300,26 @@ pub(crate) fn record_range(info: &RecordInfo) -> Result<(usize, usize)> {
     Ok((info.data_offset, end))
 }
 
-/// Splits decompressed record bytes into subrecords with absolute offsets.
-pub(crate) fn parse_subrecords(data: &[u8], data_offset: usize) -> Result<Vec<Subrecord>> {
+/// Splits shared record bytes into subrecord views without copying payloads.
+///
+/// `start` is the offset of the record data inside `bytes`, and `data_offset`
+/// is its absolute file offset for error reporting. The returned subrecords
+/// hold ranges in `bytes` relative to `start`.
+pub(crate) fn parse_subrecords_shared(
+    bytes: Arc<[u8]>,
+    start: usize,
+    end: usize,
+    data_offset: usize,
+) -> Result<Vec<Subrecord>> {
+    let data = bytes.get(start..end).ok_or(EsmError::RecordOverrun {
+        offset: data_offset,
+        size: 0,
+    })?;
     let mut cursor = Subrecords::new(data, data_offset);
     let mut out = Vec::new();
 
     while let Some(subrecord) = cursor.next()? {
-        out.push(subrecord);
+        out.push(Subrecord::from_ref(&bytes, start, &subrecord));
     }
 
     Ok(out)

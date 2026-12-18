@@ -231,25 +231,20 @@ fn resolve_weather(session: &openfnv_game::Session, query: &str) -> Option<FormI
         .strip_prefix("0x")
         .or_else(|| query.strip_prefix("0X"))
         .unwrap_or(query);
-    let world = session.world();
 
-    if let Ok(raw) = u32::from_str_radix(hex, 16) {
-        let id = FormId::from_raw(raw);
+    session.with_world(|world| {
+        if let Ok(raw) = u32::from_str_radix(hex, 16) {
+            let id = FormId::from_raw(raw);
+            let known = world
+                .form(id)
+                .and_then(|form| world.weather_data(form))
+                .is_some();
 
-        if world
-            .form(id)
-            .and_then(|form| world.weather_data(form))
-            .is_some()
-        {
-            return Some(id);
+            if known {
+                return Some(id);
+            }
         }
-    }
 
-    world.forms().find_map(|(handle, form)| {
-        world
-            .weather_data(handle)
-            .and_then(|weather| weather.editor_id.as_deref())
-            .is_some_and(|name| name.eq_ignore_ascii_case(query))
-            .then_some(form.id())
+        world.weather_by_editor_id(query)
     })
 }

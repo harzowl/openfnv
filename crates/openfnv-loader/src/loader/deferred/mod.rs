@@ -6,9 +6,10 @@
 //! requested window.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use openfnv_core::FormId;
-use openfnv_data::{RecordKind, ScriptReference};
+use openfnv_data::{Landscape, Reference as ReferenceData, ScriptReference};
 use openfnv_formats_esm::{PluginLibrary, RecordInfo};
 use openfnv_world::{CellHandle, World};
 
@@ -16,12 +17,16 @@ use crate::LoadStats;
 use crate::error::Result;
 
 mod load;
+mod worker;
 
 /// Maximum cells materialised by one window request before the loader warns.
 const WINDOW_LOAD_WARN_CELLS: usize = 256;
 
+pub use worker::DeferredCellWorker;
+
 /// One deferred cell payload record and its plugin source location.
-struct DeferredRecord {
+#[derive(Debug, Clone, Copy)]
+pub(super) struct DeferredRecord {
     /// Load-order index of the plugin that owns this record.
     plugin: usize,
 
@@ -48,23 +53,56 @@ enum DeferredKind {
     Reference,
 }
 
-/// Result of decoding one deferred payload record.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RecordOutcome {
-    /// The record attached terrain or a reference.
-    Placed,
+/// One decoded deferred payload ready to apply to the world.
+pub(super) enum DecodedPayload {
+    /// A decoded landscape for one cell.
+    Landscape {
+        /// Owning cell FormID.
+        cell: FormId,
 
-    /// A corrupt landscape was skipped and counted.
-    SkippedLandscape,
+        /// Decoded and resolved landscape data.
+        data: Landscape,
+    },
 
-    /// A reference without a usable base or transform was skipped and counted.
-    SkippedReference,
+    /// A decoded reference placement for one cell.
+    Reference {
+        /// Load-order plugin index for origin filtering is resolved on apply.
+        plugin: usize,
+
+        /// Owning cell FormID.
+        cell: FormId,
+
+        /// Resolved reference FormID.
+        form: FormId,
+
+        /// Decoded and resolved reference data.
+        data: ReferenceData,
+    },
+}
+
+/// Decoded records and counts staged before applying one cell batch.
+#[derive(Default)]
+pub(super) struct DecodedBatch {
+    /// Payloads in load order.
+    pub(super) payloads: Vec<DecodedPayload>,
+
+    /// Placed references ready to count after commit.
+    pub(super) references: usize,
+
+    /// Placed landscapes ready to count after commit.
+    pub(super) landscapes: usize,
+
+    /// Corrupt landscapes skipped during decode or apply.
+    pub(super) skipped_landscapes: usize,
+
+    /// References skipped during decode or apply.
+    pub(super) skipped_references: usize,
 }
 
 /// Lazy cell payload source paired with an eagerly discovered [`World`].
 pub struct DeferredCells {
     /// Header-validated plugin library used to reopen record ranges on demand.
-    library: PluginLibrary,
+    library: Arc<PluginLibrary>,
 
     /// Deferred records in plugin and file order.
     records: Vec<DeferredRecord>,
@@ -93,7 +131,7 @@ impl DeferredCells {
     /// Starts a deferred cell store over a validated plugin library.
     pub(crate) fn new(library: PluginLibrary) -> Self {
         Self {
-            library,
+            library: Arc::new(library),
             records: Vec::new(),
             by_cell: HashMap::new(),
             latest_references: HashMap::new(),
@@ -105,8 +143,13 @@ impl DeferredCells {
     }
 
     /// Returns the plugin library used to open deferred record ranges.
-    pub(crate) const fn library(&self) -> &PluginLibrary {
+    pub(crate) fn library(&self) -> &PluginLibrary {
         &self.library
+    }
+
+    /// Returns a shared handle to the plugin library.
+    pub(super) fn library_handle(&self) -> Arc<PluginLibrary> {
+        Arc::clone(&self.library)
     }
 
     /// Records the first plugin that introduced a form header.
@@ -208,6 +251,18 @@ impl DeferredCells {
     ) -> Result<LoadStats> {
         let _span =
             tracing::debug_span!("load_cell_window", cells = tracing::field::Empty).entered();
+        let wanted = self.wanted_cells(world, center, radius);
+
+        self.ensure_cells(world, wanted)
+    }
+
+    /// Collects the unloaded cells needed by one window around `center`.
+    pub(super) fn wanted_cells(
+        &self,
+        world: &World,
+        center: CellHandle,
+        radius: i32,
+    ) -> HashSet<FormId> {
         let mut wanted = HashSet::new();
 
         for handle in world.cells_around(center, radius) {
@@ -244,25 +299,49 @@ impl DeferredCells {
             );
         }
 
-        self.ensure_cells(world, wanted)
+        wanted
     }
 
-    /// Materialises payloads for cells named by active script form references.
-    ///
-    /// Script screening is eager, so references an enabled script can enable
-    /// or move must resolve even when their cell is outside the player window.
-    pub fn preload_script_references(&mut self, world: &mut World) -> Result<()> {
-        let mut forms = Vec::new();
+    /// Copies pending records for wanted cells without loading their payloads.
+    pub(super) fn pending_records_for(&self, wanted: &HashSet<FormId>) -> Vec<DeferredRecord> {
+        let mut pending = Vec::new();
 
-        for (handle, form) in world.forms() {
-            if form.kind() != RecordKind::Script {
+        for (index, record) in self.records.iter().enumerate() {
+            if !wanted.contains(&record.cell) || self.loaded_cells.contains(&record.cell) {
                 continue;
             }
 
-            let Some(script) = world.script_data(handle) else {
+            if record.kind == DeferredKind::Reference
+                && self.latest_references.get(&record.form) != Some(&index)
+            {
                 continue;
-            };
+            }
 
+            pending.push(*record);
+        }
+
+        pending
+    }
+
+    /// Marks loaded cells after their batch has been applied successfully.
+    pub(super) fn mark_loaded(&mut self, wanted: &HashSet<FormId>) {
+        for cell in wanted {
+            if self.by_cell.contains_key(cell) {
+                self.loaded_cells.insert(*cell);
+            }
+        }
+    }
+
+    /// Materialises payloads for cells named by active quest script references.
+    ///
+    /// Only scripts attached to start-game-enabled quests are screened, so a
+    /// reference an enabled script can enable or move resolves even when its
+    /// cell is outside the player window without eagerly loading every script
+    /// in the load order.
+    pub fn preload_script_references(&mut self, world: &mut World) -> Result<()> {
+        let mut forms = Vec::new();
+
+        for (_, _, _, script) in world.start_game_scripts() {
             for reference in &script.references {
                 if let ScriptReference::Form { form } = reference {
                     forms.push(*form);
@@ -270,6 +349,27 @@ impl DeferredCells {
             }
         }
 
+        self.ensure_reference_cells(world, &forms)
+    }
+
+    /// Materialises cells holding far-side door references needed by entry spawn.
+    ///
+    /// Exterior entry selection follows a load door from the loaded window or
+    /// persistent references into its linked cell, which is often an interior
+    /// outside the window. Only those linked target cells are loaded; script
+    /// preloading stays limited to start-game-enabled quests.
+    pub fn preload_spawn_references(
+        &mut self,
+        world: &mut World,
+        center: CellHandle,
+    ) -> Result<()> {
+        let targets = world.entry_spawn_door_targets(center);
+
+        self.ensure_reference_cells(world, &targets)
+    }
+
+    /// Materialises the deferred cells owning a set of referenced forms.
+    fn ensure_reference_cells(&mut self, world: &mut World, forms: &[FormId]) -> Result<()> {
         let wanted: HashSet<FormId> = forms
             .iter()
             .filter_map(|id| self.reference_cell(*id))
@@ -301,13 +401,10 @@ impl DeferredCells {
             .map(|(index, _)| index)
             .collect();
         span.record("cells", pending.len());
-        self.load_records(world, &pending)?;
 
-        for cell in wanted {
-            if self.by_cell.contains_key(&cell) {
-                self.loaded_cells.insert(cell);
-            }
-        }
+        let batch = self.decode_records(&pending)?;
+        self.apply_decoded(world, batch)?;
+        self.mark_loaded(&wanted);
 
         span.record("loaded_cells", self.loaded_cells.len());
         span.record("pending_records", self.pending_records());

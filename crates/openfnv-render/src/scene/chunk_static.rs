@@ -4,16 +4,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, Position, TransformMatrix};
-use openfnv_data::RecordKind;
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Material;
-use openfnv_models::ModelCache;
+use openfnv_models::{ModelCache, cell_reference_placements, reference_placements};
 use openfnv_world::{CellHandle, ReferenceHandle, World};
 
-use crate::{
-    RenderMaterial, Vertex, multiply, place_scene_with_transform, placement_transform,
-    reference_transform,
-};
+use crate::{RenderMaterial, Vertex, multiply};
 
 use super::fade::ModelFade;
 use super::world::SceneMesh;
@@ -23,6 +19,16 @@ pub(in crate::scene) fn default_material() -> RenderMaterial {
     RenderMaterial::from_nif(&Material::default())
 }
 
+/// Resolves one landscape texture FormID to its diffuse archive path.
+pub(in crate::scene) fn terrain_texture_path(world: &World, texture: FormId) -> Option<String> {
+    let form = world.form(texture)?;
+    let land = world.land_texture(form)?;
+    let set_form = world.form(land.texture_set?)?;
+    let set = world.texture_set(set_form)?;
+
+    set.diffuse.clone()
+}
+
 /// Resolves a landscape texture through its texture set.
 pub(in crate::scene) fn terrain_texture(
     world: &World,
@@ -30,16 +36,12 @@ pub(in crate::scene) fn terrain_texture(
     texture: FormId,
     missing: &mut BTreeMap<String, usize>,
 ) -> Option<Dds> {
-    let form = world.form(texture)?;
-    let land = world.land_texture(form)?;
-    let set_form = world.form(land.texture_set?)?;
-    let set = world.texture_set(set_form)?;
-    let path = set.diffuse.as_deref()?;
-    let bytes = assets.read_texture(path);
-    let dds = bytes.and_then(|bytes| Dds::from_bytes(bytes.to_vec()).ok());
+    let path = terrain_texture_path(world, texture)?;
+    let bytes = assets.read_texture(&path);
+    let dds = bytes.and_then(|bytes| Dds::from_shared_bytes(bytes).ok());
 
     if dds.is_none() {
-        *missing.entry(path.to_string()).or_default() += 1;
+        *missing.entry(path).or_default() += 1;
     }
 
     dds
@@ -89,7 +91,7 @@ impl Statics {
 
         let index = assets
             .read_archive_path(path)
-            .and_then(|bytes| Dds::from_bytes(bytes.to_vec()).ok())
+            .and_then(|bytes| Dds::from_shared_bytes(bytes).ok())
             .map(|dds| {
                 self.textures.push(dds);
 
@@ -115,27 +117,27 @@ pub(in crate::scene) fn build_statics(
     models: &ModelCache,
 ) -> Statics {
     let mut result = Statics::default();
-    let context = StaticContext {
-        world,
-        assets,
-        models,
-    };
+    let mut placements = Vec::new();
 
     for handle in cells {
         let Some(cell) = world.cell(*handle) else {
             continue;
         };
 
-        for handle in cell.references() {
-            if !world.reference_enabled(*handle) {
-                continue;
-            }
+        placements.clear();
 
-            let Some(reference) = world.reference(*handle) else {
-                continue;
-            };
+        if !cell_reference_placements(world, cell, &mut placements, &|| false) {
+            continue;
+        }
 
-            add_reference(&context, reference, &mut result);
+        for placement in &placements {
+            place_model(
+                assets,
+                models,
+                &placement.model,
+                &placement.transform,
+                &mut result,
+            );
         }
     }
 
@@ -144,97 +146,51 @@ pub(in crate::scene) fn build_statics(
             continue;
         };
 
-        add_reference(&context, reference, &mut result);
+        add_reference_placements(
+            world,
+            reference,
+            assets,
+            models,
+            &mut placements,
+            &mut result,
+        );
     }
 
     result
 }
 
-/// Shared inputs for static placement and extraction.
-pub(in crate::scene) struct StaticContext<'a> {
-    /// World snapshot read during scene extraction.
-    pub(in crate::scene) world: &'a World,
-
-    /// Game archives.
-    pub(in crate::scene) assets: &'a AssetSource,
-
-    /// Shared parsed model cache used by scene and collision extraction.
-    pub(in crate::scene) models: &'a ModelCache,
-}
-
-/// Places one reference's models into the static list.
-pub(in crate::scene) fn add_reference(
-    context: &StaticContext<'_>,
+/// Places one reference's captured models into the static list.
+fn add_reference_placements(
+    world: &World,
     reference: &openfnv_world::Reference,
+    assets: &AssetSource,
+    models: &ModelCache,
+    placements: &mut Vec<openfnv_models::ModelPlacement>,
     result: &mut Statics,
 ) {
-    let Some(base) = context.world.form_data(reference.base()) else {
-        return;
-    };
+    placements.clear();
+    reference_placements(world, reference, placements);
 
-    match base.kind() {
-        RecordKind::Static | RecordKind::Door => {
-            let Some(model) = context
-                .world
-                .static_data(reference.base())
-                .and_then(|stat| stat.model.as_deref())
-            else {
-                return;
-            };
-
-            add_model(
-                context,
-                model,
-                &reference_transform(reference.data()),
-                result,
-            );
-        }
-        RecordKind::StaticCollection => {
-            add_collection(context, reference, result);
-        }
-        _ => {}
+    for placement in placements.iter() {
+        place_model(
+            assets,
+            models,
+            &placement.model,
+            &placement.transform,
+            result,
+        );
     }
 }
 
-/// Adds every part placement of a static collection.
-fn add_collection(
-    context: &StaticContext<'_>,
-    reference: &openfnv_world::Reference,
-    result: &mut Statics,
-) {
-    let Some(collection) = context.world.static_collection_data(reference.base()) else {
-        return;
-    };
-    let base = reference_transform(reference.data());
-
-    for part in &collection.parts {
-        let Some(form) = context.world.form(part.base) else {
-            continue;
-        };
-        let Some(model) = context
-            .world
-            .static_data(form)
-            .and_then(|stat| stat.model.as_deref())
-        else {
-            continue;
-        };
-
-        for placement in &part.placements {
-            let transform = multiply(&base, &placement_transform(placement));
-
-            add_model(context, model, &transform, result);
-        }
-    }
-}
-
-/// Adds each mesh of one model and counts the model when it fails to load.
-fn add_model(
-    context: &StaticContext<'_>,
+/// Places one model with the shared model cache and accumulates its statics.
+pub(in crate::scene) fn place_model(
+    assets: &AssetSource,
+    models: &ModelCache,
     model: &str,
     transform: &TransformMatrix,
     result: &mut Statics,
 ) {
-    let Some(parsed) = context.models.model(context.assets, model) else {
+    let Some(parsed) = models.model(assets, model) else {
         result.skipped += 1;
 
         return;
@@ -250,23 +206,24 @@ fn add_model(
         radius: model_bound_radius(scene),
     };
 
-    for placed in place_scene_with_transform(scene, transform) {
-        let material = RenderMaterial::from_nif(&placed.material);
-        let path = placed
+    for source in &scene.meshes {
+        let world = multiply(transform, &source.world);
+        let material = RenderMaterial::from_nif(&source.material);
+        let path = source
             .material
             .textures
             .as_ref()
             .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
             .map(String::as_str);
-        let texture = result.texture(context.assets, path);
+        let texture = result.texture(assets, path);
 
         if texture.is_some() {
             result.textured += 1;
         }
 
         result.meshes.push(SceneMesh {
-            vertices: Vertex::from_mesh(&placed),
-            indices: placed.geometry.indices,
+            vertices: Vertex::from_mesh_with_world(source, &world),
+            indices: source.geometry.indices.clone(),
             material,
             texture,
         });

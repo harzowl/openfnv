@@ -124,19 +124,19 @@ fn console_panel_defaults_to_half_height_and_clamps_resize() {
     console.set_height_fraction(0.01);
     assert_eq!(
         console.height_fraction(),
-        crate::console::CONSOLE_MIN_HEIGHT
+        openfnv_ui::console::ConsoleState::min_height()
     );
 
     console.set_height_fraction(1.5);
     assert_eq!(
         console.height_fraction(),
-        crate::console::CONSOLE_MAX_HEIGHT
+        openfnv_ui::console::ConsoleState::max_height()
     );
 
     console.set_height_fraction(f32::NAN);
     assert_eq!(
         console.height_fraction(),
-        crate::console::CONSOLE_MAX_HEIGHT
+        openfnv_ui::console::ConsoleState::max_height()
     );
 
     let (mut app, _directory, _data) = save_app();
@@ -453,11 +453,11 @@ fn console_text_insertion_ignores_controls_and_caps_length() {
     console.insert_input("a\nb\tc");
     assert_eq!(console.input(), "abc");
 
-    let long = "x".repeat(crate::console::MAX_INPUT_CHARS + 50);
+    let long = "x".repeat(openfnv_ui::console::ConsoleState::max_input_chars() + 50);
     console.paste_input(&long);
     assert_eq!(
         console.input().chars().count(),
-        crate::console::MAX_INPUT_CHARS
+        openfnv_ui::console::ConsoleState::max_input_chars()
     );
 }
 

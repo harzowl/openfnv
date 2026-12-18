@@ -7,5 +7,6 @@ cd "$root"
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
 python3 -m unittest discover -s tools/parity/tests
+python3 -m unittest discover -s tools/tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check

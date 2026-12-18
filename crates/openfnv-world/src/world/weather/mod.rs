@@ -20,6 +20,10 @@ impl World {
         let key = value.editor_id.as_deref().map(str::to_ascii_lowercase);
         let previous = self.weathers.insert(form, value);
 
+        if previous.is_none() {
+            self.weather_order.push(form);
+        }
+
         if let Some(old_key) = previous
             .and_then(|weather| weather.editor_id)
             .map(|editor_id| editor_id.to_ascii_lowercase())
@@ -50,6 +54,13 @@ impl World {
     #[must_use]
     pub fn weather_data(&self, form: FormHandle) -> Option<&Weather> {
         self.weathers.get(&form)
+    }
+
+    /// Iterates weather forms in first-component insertion order.
+    pub fn weather_records(&self) -> impl Iterator<Item = (FormHandle, &Weather)> {
+        self.weather_order
+            .iter()
+            .filter_map(|handle| self.weather_data(*handle).map(|weather| (*handle, weather)))
     }
 
     /// Requires an `IMAD` form.
@@ -131,6 +142,14 @@ impl World {
         let handle = self.globals_by_editor_id.get(editor_id)?;
 
         self.globals.get(handle)
+    }
+
+    /// Returns the FormID of a global by its editor ID using the editor-ID index.
+    #[must_use]
+    pub fn global_form_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
+        let handle = *self.globals_by_editor_id.get(editor_id)?;
+
+        self.forms.get(handle).map(Form::id)
     }
 
     /// Requires a `GMST` form.

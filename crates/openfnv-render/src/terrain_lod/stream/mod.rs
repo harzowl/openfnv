@@ -32,6 +32,9 @@ const INITIAL_LOD_SPAWN_PER_FRAME: usize = 16;
 /// Retired chunks processed per frame.
 const LOD_RETIRE_PER_FRAME: usize = 4;
 
+/// Maximum hidden chunks and retiring image batches kept waiting.
+const MAX_RETIRING_CHUNKS: usize = 64;
+
 /// Extra seconds retired chunk images remain alive after a parent is hidden.
 ///
 /// A quarter's texture fade runs for `uTerrainTextureFadeTime` (one second)
@@ -389,6 +392,17 @@ impl TerrainLodStream {
         images: &mut Assets<Image>,
         now: f32,
     ) {
+        while self.retiring.len() > MAX_RETIRING_CHUNKS {
+            let chunk = self.retiring.remove(0);
+            commands.entity(chunk.entity).despawn();
+            meshes.remove(chunk.mesh.id());
+            materials.remove(chunk.material.id());
+
+            for handle in chunk.images {
+                images.remove(handle.id());
+            }
+        }
+
         let count = self.retiring.len().min(LOD_RETIRE_PER_FRAME);
         let retired: Vec<_> = self.retiring.drain(..count).collect();
 
@@ -402,6 +416,14 @@ impl TerrainLodStream {
                     handles: chunk.images,
                     release_at: now + RETIRED_IMAGE_LINGER_SECONDS,
                 });
+            }
+        }
+
+        while self.retiring_images.len() > MAX_RETIRING_CHUNKS {
+            let batch = self.retiring_images.remove(0);
+
+            for handle in batch.handles {
+                images.remove(handle.id());
             }
         }
 

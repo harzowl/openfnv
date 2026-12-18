@@ -1,14 +1,14 @@
 //! Seek-based reader for deferred record payloads in one plugin file.
 
-use std::borrow::Cow;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::error::{EsmError, Result};
-use crate::plugin::{RecordInfo, parse_subrecords, record_range};
+use crate::plugin::{RecordInfo, parse_subrecords_shared, record_range};
 use crate::record::compression::record_data;
 use crate::record::subrecord::Subrecord;
+use std::sync::Arc;
 
 /// Seek-based reader for deferred record payloads in one plugin file.
 ///
@@ -43,8 +43,8 @@ impl PluginRecordSource {
         &self.path
     }
 
-    /// Reads and decompresses one indexed record from disk.
-    fn record_data(&mut self, info: &RecordInfo) -> Result<Cow<'static, [u8]>> {
+    /// Reads one indexed record from disk and decompresses it when needed.
+    fn record_bytes(&mut self, info: &RecordInfo) -> Result<Vec<u8>> {
         let (start, end) = record_range(info)?;
         let mut stored = vec![0u8; end - start];
 
@@ -56,17 +56,18 @@ impl PluginRecordSource {
                 source,
             })?;
 
-        Ok(
-            record_data(&stored, info.flags.is_compressed(), info.offset)?
-                .into_owned()
-                .into(),
-        )
+        if info.flags.is_compressed() {
+            Ok(record_data(&stored, true, info.offset)?.into_owned())
+        } else {
+            Ok(stored)
+        }
     }
 
-    /// Returns every subrecord of one deferred record.
+    /// Returns every subrecord of one deferred record without per-subrecord copies.
     pub fn subrecords(&mut self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
-        let data = self.record_data(info)?;
+        let bytes: Arc<[u8]> = Arc::from(self.record_bytes(info)?);
+        let end = bytes.len();
 
-        parse_subrecords(&data, info.data_offset)
+        parse_subrecords_shared(bytes, 0, end, info.data_offset)
     }
 }

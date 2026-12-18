@@ -7,6 +7,11 @@
 
 use std::ops::Range;
 
+pub mod console;
+pub mod debug;
+pub mod menu;
+pub mod settings;
+
 /// A bounded page cursor over an indexed list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PagedList {

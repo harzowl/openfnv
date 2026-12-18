@@ -33,12 +33,12 @@ fn moon_phases_divide_days_and_skip_the_new_moon_texture() {
     assert_eq!(moon_phase(23, 3), 7);
     assert_eq!(moon_phase(24, 3), 0);
     assert_eq!(
-        phase_texture(MoonKind::Masser, 0).as_deref(),
+        phase_texture(MoonKind::Masser, 0),
         Some("Textures\\Sky\\Masser_full.dds")
     );
     assert_eq!(phase_texture(MoonKind::Masser, 4), None);
     assert_eq!(
-        phase_texture(MoonKind::Secunda, 7).as_deref(),
+        phase_texture(MoonKind::Secunda, 7),
         Some("Textures\\Sky\\Secunda_three_wax.dds")
     );
 }
@@ -75,10 +75,7 @@ fn climate_flags_enable_masser_only_by_default() {
     assert_eq!(masser.kind, MoonKind::Masser);
     assert_eq!(masser.phase, 0);
     assert_eq!(masser.size, 94.0);
-    assert_eq!(
-        masser.texture.as_deref(),
-        Some("Textures\\Sky\\Masser_full.dds")
-    );
+    assert_eq!(masser.texture, Some("Textures\\Sky\\Masser_full.dds"));
     assert_eq!(masser.shadow_texture, MOON_SHADOW_TEXTURE);
     assert!((masser.rotation_x - PI / 2.0).abs() < 1e-6);
     assert!((masser.rotation_z - (-35.0f32).to_radians()).abs() < 1e-6);
@@ -95,7 +92,7 @@ fn both_moons_share_phase_and_shadow_alpha_is_capped_by_stars() {
     assert_eq!(masser.phase, 1);
     assert_eq!(secunda.phase, 1);
     assert_eq!(
-        secunda.texture.as_deref(),
+        secunda.texture,
         Some("Textures\\Sky\\Secunda_three_wan.dds")
     );
     assert_eq!(masser.shadow_alpha, 0.25);

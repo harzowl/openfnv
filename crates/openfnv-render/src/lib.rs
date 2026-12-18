@@ -31,7 +31,7 @@ pub use openfnv_models::{
     static_colliders_around, static_colliders_around_cached, static_colliders_around_cancellable,
 };
 pub use render::{GameAssets, OpenFnvRenderPlugin};
-pub use scene::assets::image_from_bytes;
+pub use scene::assets::{image_from_bytes, image_from_shared_bytes};
 pub use scene::{SceneMesh, WorldScene};
 pub use session::SessionHost;
 pub use settings::RenderSettings;
@@ -41,7 +41,7 @@ pub use state::{
 };
 pub use terrain::{TerrainMesh, terrain_meshes};
 pub use transform::{
-    multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
+    PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
     reference_transform,
 };
 pub use vertex::Vertex;

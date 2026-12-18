@@ -4,10 +4,13 @@ use std::time::{Duration, Instant};
 
 use openfnv_core::{FormId, Position, Seconds};
 use openfnv_data::{CellGrid, RecordKind, Rotation, Transform, Worldspace};
+use openfnv_physics::PhysicsWorld;
 
 use super::save::save_document;
 use super::{add_landscape_cell, settle};
-use crate::{Input, Session};
+use crate::{
+    Input, Session, TerrainAddStats, add_window_terrain_snapshot, snapshot_window_terrain,
+};
 
 /// Builds a 5 by 5 exterior grid with landscapes and a centre start cell.
 fn budget_world() -> (openfnv_world::World, FormId, FormId) {
@@ -47,6 +50,8 @@ fn startup_and_cell_switch_stay_within_budget() {
 
     assert!(startup < Duration::from_secs(1), "startup took {startup:?}");
     assert_eq!(session.pose().expect("pose").cell, start);
+    assert_eq!(session.loaded_cell_count(), 0);
+    assert_eq!(session.pending_cell_records(), 0);
 
     let directory = tempfile::tempdir().expect("temp dir");
     let path = directory.path().join("switch.ofsave");
@@ -70,6 +75,8 @@ fn startup_and_cell_switch_stay_within_budget() {
         "cell switch took {switch:?}"
     );
     assert_eq!(session.pose().expect("pose").cell, destination);
+    assert_eq!(session.loaded_cell_count(), 0);
+    assert_eq!(session.pending_cell_records(), 0);
 }
 
 #[test]
@@ -78,11 +85,17 @@ fn frame_steps_stay_within_budget() {
     let mut session = Session::new(world, start, 2).expect("session");
     settle(&mut session);
 
+    let start_cell = session.pose().expect("pose").cell;
     let frames = 240usize;
     let begin = Instant::now();
+    let mut cell_changes = 0usize;
 
     for _ in 0..frames {
         session.step(Input::default(), Seconds::new(1.0 / 60.0));
+
+        if session.pose().expect("pose").cell != start_cell {
+            cell_changes += 1;
+        }
     }
 
     let elapsed = begin.elapsed();
@@ -91,5 +104,28 @@ fn frame_steps_stay_within_budget() {
     assert!(
         per_frame < Duration::from_millis(20),
         "average frame step took {per_frame:?} over {frames} frames"
+    );
+    assert_eq!(cell_changes, 0, "stationary frames must not switch cells");
+    assert_eq!(session.loaded_cell_count(), 0);
+    assert_eq!(session.pending_cell_records(), 0);
+}
+
+#[test]
+fn terrain_window_snapshot_reports_deterministic_collider_counts() {
+    let (world, _space, start) = budget_world();
+    let cell = world.cell_by_id(start).expect("start cell");
+    let snapshot = snapshot_window_terrain(&world, cell, 2);
+
+    assert_eq!(snapshot.cells.len(), 25);
+
+    let mut physics = PhysicsWorld::new(openfnv_core::Acceleration::new(0.0, 0.0, -800.0));
+    let stats = add_window_terrain_snapshot(&mut physics, &snapshot);
+
+    assert_eq!(
+        stats,
+        TerrainAddStats {
+            added: 25,
+            rejected: 0,
+        }
     );
 }
