@@ -3,12 +3,15 @@
 use crate::bytes;
 use crate::error::{DataError, Result};
 use crate::records::climate::ClimateWeather;
-use crate::signature::{EDID, RDAT, RDWT, RPLD, RPLI, WNAM};
+use crate::signature::{EDID, RDAT, RDID, RDWT, RPLD, RPLI, WNAM};
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 /// Region weather data type in an `RDAT` entry.
 const WEATHER_DATA_TYPE: u32 = 3;
+
+/// Region imposter data type in an `RDAT` entry.
+const IMPOSTER_DATA_TYPE: u32 = 8;
 
 /// One point in a region polygon, in world X/Y.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -132,6 +135,9 @@ pub struct Region {
 
     /// Weather data priority from the entry header; higher wins.
     pub weather_priority: u8,
+
+    /// Reference forms from the region's imposter data entry.
+    pub imposter_refs: Vec<FormId>,
 }
 
 impl Region {
@@ -140,6 +146,7 @@ impl Region {
         let mut region = Self::default();
         let mut shape: Option<RegionShape> = None;
         let mut weather_entry = false;
+        let mut imposter_entry = false;
 
         for (signature, data) in fields {
             match signature {
@@ -156,7 +163,9 @@ impl Region {
                         });
                     }
 
-                    weather_entry = bytes::u32_value(signature, &data[..4])? == WEATHER_DATA_TYPE;
+                    let data_type = bytes::u32_value(signature, &data[..4])?;
+                    weather_entry = data_type == WEATHER_DATA_TYPE;
+                    imposter_entry = data_type == IMPOSTER_DATA_TYPE;
 
                     if weather_entry {
                         region.weather_override = data[4] != 0;
@@ -169,6 +178,15 @@ impl Region {
 
                         if !entries.is_empty() {
                             region.weathers = entries;
+                        }
+                    }
+                }
+                RDID => {
+                    if imposter_entry {
+                        for chunk in data.as_chunks::<4>().0 {
+                            region
+                                .imposter_refs
+                                .push(FormId::from_raw(u32::from_le_bytes(*chunk)));
                         }
                     }
                 }

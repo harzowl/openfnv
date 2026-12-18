@@ -61,6 +61,7 @@ fn reference_value(base: FormId) -> ReferenceData {
         initially_disabled: false,
         enable_parent: None,
         teleport: None,
+        special_render_flags: 0,
     }
 }
 

@@ -186,6 +186,23 @@ fn reference_scale_defaults_to_one() {
     .expect("reference");
 
     assert_eq!(reference.scale, 1.0);
+    assert_eq!(reference.special_render_flags, 0);
+    assert!(!reference.is_imposter());
+}
+
+#[test]
+fn decodes_reference_special_render_flags() {
+    let base = 0x900u32.to_le_bytes();
+    let data = transform();
+    let flags = 0x0000_0002u32.to_le_bytes();
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([(b"NAME", &base), (b"DATA", &data), (b"XSRF", &flags)]),
+    )
+    .expect("reference");
+
+    assert_eq!(reference.special_render_flags, 2);
+    assert!(reference.is_imposter());
 }
 
 #[test]

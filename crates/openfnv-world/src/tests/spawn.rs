@@ -42,6 +42,7 @@ fn place_at(
         initially_disabled: false,
         enable_parent: None,
         teleport,
+        special_render_flags: 0,
     };
 
     world
@@ -327,6 +328,7 @@ fn ignores_deleted_and_out_of_cell_references() {
                 initially_disabled: false,
                 enable_parent: None,
                 teleport: None,
+                special_render_flags: 0,
             },
         )
         .expect("deleted");

@@ -100,6 +100,7 @@ fn add_weather_region(
                 weathers: vec![weather_entry(weather, 100)],
                 weather_override: true,
                 weather_priority: 0,
+                imposter_refs: Vec::new(),
             },
         )
         .expect("region");

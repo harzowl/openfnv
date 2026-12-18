@@ -196,6 +196,9 @@ pub(crate) const RDAT: Signature = Signature::new(*b"RDAT");
 /// Region weather list.
 pub(crate) const RDWT: Signature = Signature::new(*b"RDWT");
 
+/// Region imposter reference list.
+pub(crate) const RDID: Signature = Signature::new(*b"RDID");
+
 /// Legacy weather image-space modifier slot for the day slot.
 pub(crate) const MNAM: Signature = Signature::new(*b"MNAM");
 
@@ -225,6 +228,9 @@ pub(crate) const NAME: Signature = Signature::new(*b"NAME");
 
 /// The reference scale subrecord.
 pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
+
+/// Reference special render flags.
+pub(crate) const XSRF: Signature = Signature::new(*b"XSRF");
 
 /// A model-path subrecord, used by statics and the climate night-sky model.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");

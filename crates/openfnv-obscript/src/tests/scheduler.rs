@@ -198,6 +198,7 @@ pub(super) fn add_reference(
                 initially_disabled: disabled,
                 enable_parent: None,
                 teleport: None,
+                special_render_flags: 0,
             },
         )
         .expect("reference");
