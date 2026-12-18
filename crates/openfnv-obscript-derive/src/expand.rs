@@ -82,6 +82,7 @@ fn decode_expression(field: &Field) -> TokenStream {
     let value = match field.kind {
         ArgKind::Axis => quote!(args.next_axis()?),
         ArgKind::Reference => quote!(args.next_reference(script, locals)?),
+        ArgKind::String => quote!(args.next_string()?),
         ArgKind::Number => quote!(args.next_number(script, locals, host)?),
         ArgKind::Integer => quote!(args.next_integer(script, locals, host)?),
     };

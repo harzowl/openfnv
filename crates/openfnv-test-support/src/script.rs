@@ -45,3 +45,13 @@ pub fn ref_arg(index: u16) -> Vec<u8> {
 
     out
 }
+
+/// Encodes one length-prefixed string command operand.
+#[must_use]
+pub fn string_arg(value: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(value.len() as u16).to_le_bytes());
+    out.extend_from_slice(value.as_bytes());
+
+    out
+}

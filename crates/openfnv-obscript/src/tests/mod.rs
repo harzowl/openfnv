@@ -349,6 +349,54 @@ fn executes_transform_scale_and_self_commands() {
 }
 
 #[test]
+fn executes_game_setting_query_with_string_argument() {
+    use openfnv_data::GameSettingValue;
+    use openfnv_test_support::script::string_arg;
+
+    let (_form, script, locals, mut host) = command_fixture();
+    host.game_setting = Some(GameSettingValue::Float { value: 12.5 });
+
+    let params = [1u16.to_le_bytes().to_vec(), string_arg("fTestValue")].concat();
+    let value = call_command(
+        FIRST_FUNCTION + 0x100,
+        None,
+        &params,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("get game setting");
+    assert_eq!(value, 12.5);
+
+    host.game_setting = Some(GameSettingValue::Int { value: 7 });
+
+    let int_params = [1u16.to_le_bytes().to_vec(), string_arg("iTestValue")].concat();
+    let value = call_command(
+        FIRST_FUNCTION + 0x100,
+        None,
+        &int_params,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("get int game setting");
+    assert_eq!(value, 7.0);
+
+    host.game_setting = None;
+
+    let missing = call_command(
+        FIRST_FUNCTION + 0x100,
+        None,
+        &params,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("missing game setting");
+    assert_eq!(missing, 0.0);
+}
+
+#[test]
 fn executes_weather_commands() {
     use openfnv_test_support::script::ref_arg;
 

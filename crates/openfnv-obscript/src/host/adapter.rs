@@ -1,7 +1,7 @@
 //! World-backed script host adapter and reference operations.
 
 use openfnv_core::{Degrees, FormId, GameUnits, Offset, Radians, Seconds};
-use openfnv_data::{Position, Rotation, Transform};
+use openfnv_data::{GameSettingValue, Position, Rotation, Transform};
 use openfnv_world::World;
 
 use super::super::error::ScriptError;
@@ -212,6 +212,10 @@ impl ScriptHost for HostAdapter<'_> {
             .ok_or(ScriptError::MissingReference)?;
 
         Ok(f64::from(global.value))
+    }
+
+    fn game_setting_value(&self, editor_id: &str) -> Option<GameSettingValue> {
+        self.world.game_setting_value(editor_id)
     }
 
     fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError> {

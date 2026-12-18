@@ -1,11 +1,13 @@
 //! Test script host recording command side effects.
 
 use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
+use openfnv_data::GameSettingValue;
 
 use crate::error::ScriptError;
 use crate::{ScriptAngles, ScriptHost};
 
 pub(super) struct MockHost {
+    pub(super) game_setting: Option<GameSettingValue>,
     pub(super) raining: bool,
     pub(super) seconds: f64,
     pub(super) global: f64,
@@ -27,6 +29,7 @@ pub(super) struct MockHost {
 impl Default for MockHost {
     fn default() -> Self {
         Self {
+            game_setting: None,
             raining: false,
             seconds: 0.5,
             global: 0.25,
@@ -78,6 +81,10 @@ impl ScriptHost for MockHost {
 
     fn global_value(&self, _form: FormId) -> Result<f64, ScriptError> {
         Ok(self.global)
+    }
+
+    fn game_setting_value(&self, _editor_id: &str) -> Option<GameSettingValue> {
+        self.game_setting.clone()
     }
 
     fn set_global(&mut self, _form: FormId, value: f32) -> Result<(), ScriptError> {

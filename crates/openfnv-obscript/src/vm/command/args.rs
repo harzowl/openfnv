@@ -74,6 +74,16 @@ impl<'a> ArgumentReader<'a> {
         self.cursor.u8()
     }
 
+    /// Reads one length-prefixed UTF-8 string operand.
+    pub(crate) fn next_string(&mut self) -> Result<String, ScriptError> {
+        self.take_next()?;
+
+        let length = usize::from(self.cursor.u16()?);
+        let bytes = self.cursor.bytes(length)?;
+
+        Ok(String::from_utf8_lossy(bytes).into_owned())
+    }
+
     /// Reads one referenced-object operand and resolves it through the script.
     pub(crate) fn next_reference(
         &mut self,

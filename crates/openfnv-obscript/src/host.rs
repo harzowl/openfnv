@@ -1,7 +1,7 @@
 //! Session-facing script host trait, view and reference/global state.
 
 use openfnv_core::{Degrees, FormId, GameUnits, Offset, Position, Seconds};
-use openfnv_data::{Rotation, Transform};
+use openfnv_data::{GameSettingValue, Rotation, Transform};
 
 use super::error::ScriptError;
 
@@ -85,6 +85,9 @@ pub trait ScriptHost {
 
     /// Reads a global variable by form ID.
     fn global_value(&self, form: FormId) -> Result<f64, ScriptError>;
+
+    /// Reads one loaded game setting by editor ID.
+    fn game_setting_value(&self, editor_id: &str) -> Option<GameSettingValue>;
 
     /// Writes a global variable float value.
     fn set_global(&mut self, form: FormId, value: f32) -> Result<(), ScriptError>;

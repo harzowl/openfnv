@@ -47,6 +47,9 @@ pub(crate) enum ArgKind {
     /// One referenced-object operand.
     Reference,
 
+    /// One length-prefixed UTF-8 string operand.
+    String,
+
     /// One numeric operand evaluated as `f64`.
     Number,
 
@@ -189,7 +192,7 @@ fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
     let kind = kind.ok_or_else(|| {
         syn::Error::new(
             ident.span(),
-            "field needs #[arg(axis|reference|number|integer)]",
+            "field needs #[arg(axis|reference|string|number|integer)]",
         )
     })?;
 
@@ -223,6 +226,8 @@ fn parse_arg_attr(
         Some(ArgKind::Axis)
     } else if meta.path.is_ident("reference") {
         Some(ArgKind::Reference)
+    } else if meta.path.is_ident("string") {
+        Some(ArgKind::String)
     } else if meta.path.is_ident("number") {
         Some(ArgKind::Number)
     } else if meta.path.is_ident("integer") {
@@ -251,5 +256,5 @@ fn parse_arg_attr(
         return Ok(());
     }
 
-    Err(meta.error("expected axis, reference, number, integer, optional or default"))
+    Err(meta.error("expected axis, reference, string, number, integer, optional or default"))
 }

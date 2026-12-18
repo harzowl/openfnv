@@ -461,7 +461,7 @@ S	4348	UnusedFunction13			1	https://geckwiki.com/index.php/UnusedFunction13	unus
 S	4349	UnusedFunction14			1	https://geckwiki.com/index.php/UnusedFunction14	unused		
 S	4350	GetIsPlayableRace			1	https://geckwiki.com/index.php/GetIsPlayableRace	blocked	actors	
 S	4351	GetOffersServicesNow			1	https://geckwiki.com/index.php/GetOffersServicesNow	blocked	actors	
-S	4352	GetGameSetting	GetGS		0	https://geckwiki.com/index.php/GetGameSetting	blocked	settings		0	0	String
+S	4352	GetGameSetting	GetGS	Get a game setting value.	0	https://geckwiki.com/index.php/GetGameSetting	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	0	0	String
 S	4353	StopCombatAlarmOnActor	SCAOnActor		1	https://geckwiki.com/index.php/StopCombatAlarmOnActor	blocked	combat	
 S	4354	GetUsedItemLevel			0	https://geckwiki.com/index.php/GetUsedItemLevel	blocked	inventory	
 S	4355	GetUsedItemActivate			0	https://geckwiki.com/index.php/GetUsedItemActivate	blocked	inventory	
