@@ -7,7 +7,8 @@ pub(crate) use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, Mate
 pub(crate) use bevy::prelude::*;
 pub(crate) use bevy::render::mesh::{MeshVertexAttribute, MeshVertexBufferLayoutRef, VertexFormat};
 pub(crate) use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    AsBindGroup, CompareFunction, RenderPipelineDescriptor, ShaderType,
+    SpecializedMeshPipelineError,
 };
 pub(crate) use bevy::shader::{Shader, ShaderRef};
 
@@ -92,6 +93,20 @@ macro_rules! sky_material_layout_impl {
 }
 
 pub(crate) use sky_material_layout_impl;
+
+/// Makes a sky pipeline depth-test every fragment at the far plane.
+///
+/// Sky shaders write `frag_depth = 0.0` and use `GreaterEqual`, so any opaque
+/// terrain or world geometry already in the depth buffer wins regardless of
+/// where the dome surface intersects the view ray.
+pub(crate) fn far_plane_depth(descriptor: &mut RenderPipelineDescriptor) {
+    if let Some(depth_stencil) = descriptor.depth_stencil.as_mut() {
+        depth_stencil.depth_compare = Some(CompareFunction::GreaterEqual);
+        depth_stencil.bias.constant = 0;
+        depth_stencil.bias.slope_scale = 0.0;
+        depth_stencil.bias.clamp = 0.0;
+    }
+}
 
 /// Registers one internal material shader and its material pipeline plugin.
 macro_rules! register_material_plugin {

@@ -1,5 +1,6 @@
 //! Weather-derived sky colours and the gradient pass.
 
+pub(crate) mod atmosphere;
 pub(crate) mod billboard;
 pub(crate) mod celestial;
 pub(crate) mod cloud;

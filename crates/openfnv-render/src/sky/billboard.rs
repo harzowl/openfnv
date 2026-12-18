@@ -3,7 +3,6 @@
 use core::marker::PhantomData;
 
 use crate::sky::material::*;
-use bevy::render::render_resource::CompareFunction;
 
 /// The compiled sky billboard fragment shader.
 const SKY_BILLBOARD_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
@@ -128,12 +127,7 @@ fn billboard_specialize(
 ) -> Result<(), SpecializedMeshPipelineError> {
     descriptor.primitive.cull_mode = None;
 
-    if let Some(depth) = descriptor.depth_stencil.as_mut() {
-        depth.depth_compare = Some(CompareFunction::GreaterEqual);
-        depth.bias.constant = 0;
-        depth.bias.slope_scale = 0.0;
-        depth.bias.clamp = 0.0;
-    }
+    far_plane_depth(descriptor);
 
     Ok(())
 }
