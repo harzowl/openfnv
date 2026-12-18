@@ -30,6 +30,47 @@ pub struct Lod {
     #[config(default = 0.65, legacy_field = "fMorphEndDistanceMult")]
     pub morph_end_distance_multiplier: f32,
 
+    /// Whether distant terrain LOD geometry is displayed.
+    ///
+    /// `bDisplayLODLand` is 1 in Fallout_default.ini. Turning it off retires
+    /// terrain LOD chunks while leaving distant object blocks under their own
+    /// controls.
+    #[config(default = true, legacy_field = "bDisplayLODLand")]
+    pub display_lod_land: bool,
+
+    /// Whether distant object block geometry is displayed.
+    ///
+    /// `bDisplayLODBuildings` is 1 in the effective Fallout_default.ini
+    /// `[LOD]` section and disables distant object blocks when cleared.
+    #[config(default = true, legacy_field = "bDisplayLODBuildings")]
+    pub display_lod_buildings: bool,
+
+    /// Whether distant object blocks are loaded instead of ordinary object LOD.
+    ///
+    /// `bUseDistantObjectBlocks` is 1 in Fallout_default.ini `[TerrainManager]`
+    /// and gates the merged level-4 distant-object block stream.
+    #[config(default = true, legacy_field = "bUseDistantObjectBlocks")]
+    pub use_distant_object_blocks: bool,
+
+    /// Vertical drop in world units applied to terrain LOD inside the detail range.
+    ///
+    /// `fLODLandDropAmount` is 230 in Fallout_default.ini and arrives in the
+    /// distant-land shader as `GeomorphParams.y`.
+    #[config(default = 230.0, legacy_field = "fLODLandDropAmount")]
+    pub land_drop_amount: f32,
+
+    /// Milliseconds a terrain LOD quarter takes to fade from its parent's maps.
+    ///
+    /// The retail engine default for `uTerrainTextureFadeTime` is 1000 ms.
+    #[config(default = 1000, legacy_field = "uTerrainTextureFadeTime")]
+    pub terrain_texture_fade_millis: u32,
+
+    /// Whether low-detail terrain nodes retained outside the active window stay resident.
+    ///
+    /// The retail engine default for `bKeepLowDetailTerrain` is enabled.
+    #[config(default = true, legacy_field = "bKeepLowDetailTerrain")]
+    pub keep_low_detail_terrain: bool,
+
     /// Fade-distance multiplier for static objects, doors and activators.
     ///
     /// Matches the retail VeryHigh profile's `fLODFadeOutMultObjects` of 15.
@@ -143,6 +184,20 @@ mod tests {
     use super::*;
     use crate::Settings;
 
+    /// Returns one field from the generated `lod` settings section.
+    fn lod_field(key: &str) -> &'static agent_config::FieldMeta {
+        let section = Settings::SECTIONS
+            .iter()
+            .find(|section| section.key == "lod")
+            .expect("lod section");
+
+        section
+            .fields
+            .iter()
+            .find(|field| field.key == key)
+            .expect("lod field")
+    }
+
     #[test]
     fn defaults_match_the_recorded_retail_profile() {
         let lod = Lod::default();
@@ -150,6 +205,12 @@ mod tests {
         assert_eq!(lod.split_distance_multiplier, 1.5);
         assert_eq!(lod.morph_start_distance_multiplier, 0.7);
         assert_eq!(lod.morph_end_distance_multiplier, 0.65);
+        assert!(lod.display_lod_land);
+        assert!(lod.display_lod_buildings);
+        assert!(lod.use_distant_object_blocks);
+        assert_eq!(lod.land_drop_amount, 230.0);
+        assert_eq!(lod.terrain_texture_fade_millis, 1000);
+        assert!(lod.keep_low_detail_terrain);
         assert_eq!(lod.object_fade_multiplier, 15.0);
         assert_eq!(lod.item_fade_multiplier, 15.0);
         assert_eq!(lod.actor_fade_multiplier, 15.0);
@@ -170,41 +231,57 @@ mod tests {
 
     #[test]
     fn schema_records_retail_ini_names() {
-        let section = Settings::SECTIONS
-            .iter()
-            .find(|section| section.key == "lod")
-            .expect("lod section");
-        let field = |key: &str| {
-            section
-                .fields
-                .iter()
-                .find(|field| field.key == key)
-                .expect("lod field")
-        };
-
         assert_eq!(
-            field("split_distance_multiplier").legacy_field,
+            lod_field("split_distance_multiplier").legacy_field,
             Some("fSplitDistanceMult")
         );
         assert_eq!(
-            field("object_fade_multiplier").legacy_field,
+            lod_field("object_fade_multiplier").legacy_field,
             Some("fLODFadeOutMultObjects")
         );
         assert_eq!(
-            field("item_fade_multiplier").legacy_field,
+            lod_field("item_fade_multiplier").legacy_field,
             Some("fLODFadeOutMultItems")
         );
         assert_eq!(
-            field("actor_fade_multiplier").legacy_field,
+            lod_field("actor_fade_multiplier").legacy_field,
             Some("fLODFadeOutMultActors")
         );
         assert_eq!(
-            field("block_load_distance_low").legacy_field,
+            lod_field("block_load_distance_low").legacy_field,
             Some("fBlockLoadDistanceLow")
         );
         assert_eq!(
-            field("grass_start_fade_distance").legacy_field,
+            lod_field("grass_start_fade_distance").legacy_field,
             Some("fGrassStartFadeDistance")
+        );
+    }
+
+    #[test]
+    fn schema_records_retail_terrain_lod_names() {
+        assert_eq!(
+            lod_field("display_lod_land").legacy_field,
+            Some("bDisplayLODLand")
+        );
+        assert_eq!(
+            lod_field("display_lod_buildings").legacy_field,
+            Some("bDisplayLODBuildings")
+        );
+        assert_eq!(
+            lod_field("use_distant_object_blocks").legacy_field,
+            Some("bUseDistantObjectBlocks")
+        );
+        assert_eq!(
+            lod_field("land_drop_amount").legacy_field,
+            Some("fLODLandDropAmount")
+        );
+        assert_eq!(
+            lod_field("terrain_texture_fade_millis").legacy_field,
+            Some("uTerrainTextureFadeTime")
+        );
+        assert_eq!(
+            lod_field("keep_low_detail_terrain").legacy_field,
+            Some("bKeepLowDetailTerrain")
         );
     }
 }
