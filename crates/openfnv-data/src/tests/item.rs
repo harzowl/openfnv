@@ -73,6 +73,15 @@ fn decodes_armor_and_weapon_stats() {
     assert!(armor.non_playable);
     assert_eq!(armor.equip_type, Some(-1));
 
+    let mut legacy_dnam = 1250i16.to_le_bytes().to_vec();
+    legacy_dnam.extend_from_slice(&[1, 0]);
+
+    let legacy = Item::decode(ItemKind::Armor, fields([(b"DNAM", &legacy_dnam)]))
+        .expect("four-byte armor DNAM");
+
+    assert!((legacy.armor_rating - 12.5).abs() < 1e-6);
+    assert_eq!(legacy.armor_dt, 0.0);
+
     let weapon_data = slot_data(900, 120, 4.5);
     let dnam = weapon_dnam(0x80);
     let weapon = Item::decode(
@@ -213,6 +222,7 @@ fn decodes_light_and_rejects_short_item_payloads() {
         (ItemKind::Book, b"DATA", vec![0u8; 9]),
         (ItemKind::Ammo, b"DATA", vec![0u8; 11]),
         (ItemKind::Container, b"DATA", vec![0u8; 7]),
+        (ItemKind::Armor, b"DNAM", vec![0u8; 3]),
         (ItemKind::Armor, b"DNAM", vec![0u8; 7]),
         (ItemKind::Armor, b"BMDT", vec![0u8; 4]),
         (ItemKind::Ammo, b"DAT2", vec![0u8; 11]),
