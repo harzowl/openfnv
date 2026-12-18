@@ -5,6 +5,7 @@ pub(crate) mod index;
 pub(crate) mod query;
 pub(crate) mod region;
 pub(crate) mod scripting;
+pub(crate) mod settings;
 pub(crate) mod spawn;
 pub(crate) mod water;
 pub(crate) mod weather;
