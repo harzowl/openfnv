@@ -1,10 +1,14 @@
 //! Concrete forms decoded from the first-cell record types.
 
+pub(crate) mod actor_base;
+pub(crate) mod armor_addon;
 pub(crate) mod climate;
 pub(crate) mod form_list;
 pub(crate) mod image_space;
 pub(crate) mod item;
+pub(crate) mod item_extra;
 pub(crate) mod landscape;
+pub(crate) mod leveled_item;
 pub(crate) mod parameter_data;
 pub(crate) mod quest;
 pub(crate) mod reference;
@@ -15,7 +19,7 @@ pub(crate) mod textures;
 pub(crate) mod weather;
 pub(crate) mod weather_types;
 
-use openfnv_core::{FormId, GameUnits};
+use openfnv_core::{ByteRgba, FormId, GameUnits, Position, Radians};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, flag, text, u32_value};
@@ -25,7 +29,6 @@ use crate::signature::{
     CNAM, DATA, EDID, FULL, INAM, MODL, NAMD, ONAM, PNAM, WNAM, XCCM, XCIM, XCLC, XCLL, XCLR, XCLW,
 };
 use crate::transform::Transform;
-use openfnv_core::{ByteRgba, Position, Radians};
 
 /// A `STAT` model reference; doors and activators reuse the same fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

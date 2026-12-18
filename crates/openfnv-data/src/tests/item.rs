@@ -3,16 +3,8 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
+use super::fields;
 use crate::{ContainerEntry, DataError, FormList, Item, ItemKind, RecordKind};
-
-fn fields<'a, const N: usize>(
-    values: [(&'static [u8; 4], &'a [u8]); N],
-) -> Vec<(Signature, &'a [u8])> {
-    values
-        .into_iter()
-        .map(|(signature, data)| (Signature::new(*signature), data))
-        .collect()
-}
 
 fn slot_data(value: i32, health: i32, weight: f32) -> Vec<u8> {
     let mut data = Vec::new();

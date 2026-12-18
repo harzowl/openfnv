@@ -288,7 +288,11 @@ fn maps_supported_record_signatures() {
         RecordKind::from_signature(sig(b"TXST")),
         Some(RecordKind::TextureSet)
     );
-    assert_eq!(RecordKind::from_signature(sig(b"NPC_")), None);
+    assert_eq!(
+        RecordKind::from_signature(sig(b"NPC_")),
+        Some(RecordKind::ActorBase)
+    );
+    assert_eq!(RecordKind::from_signature(sig(b"ZZZZ")), None);
     assert_eq!(RecordKind::Cell.signature(), Some(sig(b"CELL")));
 }
 
@@ -365,6 +369,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 }
 
 mod details;
+mod extra_inventory;
 mod image_space;
 mod item;
 mod landscape;

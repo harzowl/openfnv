@@ -9,7 +9,8 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, i32_value, text, u32_value};
 use crate::error::{DataError, Result};
-use crate::signature::{BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL};
+use crate::records::item_extra::decode as decode_extra;
+use crate::signature::{BIPL, BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL};
 
 /// One item stack stored in a container's base record.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +73,9 @@ pub struct Item {
     /// Equipment type from `ETYP`.
     pub equip_type: Option<i32>,
 
+    /// Optional `BIPL` form-list link used for supplemental biped models.
+    pub biped_model_list: Option<FormId>,
+
     /// Whether a container respawns its contents.
     pub respawns: bool,
 
@@ -106,6 +110,9 @@ impl Item {
             DNAM => self.decode_dnam(payload)?,
             BMDT => self.decode_biped(payload)?,
             ETYP => self.equip_type = Some(i32_value(subrecord, payload)?),
+            BIPL => {
+                self.biped_model_list = Some(FormId::from_raw(u32_value(subrecord, payload)?));
+            }
             ENIT => self.value = i32_value(subrecord, payload)?,
             DAT2 => self.decode_ammo_extra(payload)?,
             CNTO => self.decode_container_item(subrecord, payload)?,
@@ -343,21 +350,13 @@ impl Item {
 
     /// Attaches `COED` extra data to the latest container item entry.
     fn decode_container_extra(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
-        if data.len() < 12 {
-            return Err(DataError::WrongSize {
-                signature,
-                size: data.len(),
-                expected: 12,
-            });
-        }
+        let (owner, extra, condition) = decode_extra(signature, data)?;
 
-        let Some(entry) = self.contained_items.last_mut() else {
-            return Ok(());
-        };
-        let owner = u32_value(signature, data.get(..4).unwrap_or_default())?;
-        entry.owner = (owner != 0).then(|| FormId::from_raw(owner));
-        entry.extra = u32_value(signature, data.get(4..8).unwrap_or_default())?;
-        entry.condition = Some(f32_value(signature, data.get(8..12).unwrap_or_default())?);
+        if let Some(entry) = self.contained_items.last_mut() {
+            entry.owner = owner;
+            entry.extra = extra;
+            entry.condition = Some(condition);
+        }
 
         Ok(())
     }
