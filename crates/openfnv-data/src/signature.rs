@@ -75,6 +75,14 @@ record_kinds! {
     /// `GLOB`; a named scalar that other records can reference.
     Global => [GLOB],
 
+    /// `FLST`; ordered form lists used by inventory commands.
+    FormList => [FLST],
+
+    /// Inventory item and container records sharing one item component.
+    Item => [
+        ARMO, BOOK, CONT, INGR, MISC, WEAP, AMMO, KEYM, ALCH, NOTE, IMOD, CMNY, CCRD, LIGH, CHIP,
+    ],
+
     /// `GMST`; engine defaults and named game settings.
     GameSetting => [GMST],
 
@@ -147,6 +155,54 @@ const REGN: Signature = Signature::new(*b"REGN");
 
 /// The game-global record signature.
 const GLOB: Signature = Signature::new(*b"GLOB");
+
+/// The form-list record signature.
+const FLST: Signature = Signature::new(*b"FLST");
+
+/// Armor item record signature.
+pub(crate) const ARMO: Signature = Signature::new(*b"ARMO");
+
+/// Book item record signature.
+pub(crate) const BOOK: Signature = Signature::new(*b"BOOK");
+
+/// Container item record signature.
+pub(crate) const CONT: Signature = Signature::new(*b"CONT");
+
+/// Ingredient item record signature.
+pub(crate) const INGR: Signature = Signature::new(*b"INGR");
+
+/// Miscellaneous item record signature.
+pub(crate) const MISC: Signature = Signature::new(*b"MISC");
+
+/// Weapon item record signature.
+pub(crate) const WEAP: Signature = Signature::new(*b"WEAP");
+
+/// Ammunition item record signature.
+pub(crate) const AMMO: Signature = Signature::new(*b"AMMO");
+
+/// Key item record signature.
+pub(crate) const KEYM: Signature = Signature::new(*b"KEYM");
+
+/// Ingestible item record signature.
+pub(crate) const ALCH: Signature = Signature::new(*b"ALCH");
+
+/// Note item record signature.
+pub(crate) const NOTE: Signature = Signature::new(*b"NOTE");
+
+/// Weapon mod item record signature.
+pub(crate) const IMOD: Signature = Signature::new(*b"IMOD");
+
+/// Caravan money item record signature.
+pub(crate) const CMNY: Signature = Signature::new(*b"CMNY");
+
+/// Caravan card item record signature.
+pub(crate) const CCRD: Signature = Signature::new(*b"CCRD");
+
+/// Light item record signature.
+pub(crate) const LIGH: Signature = Signature::new(*b"LIGH");
+
+/// Casino chip item record signature.
+pub(crate) const CHIP: Signature = Signature::new(*b"CHIP");
 
 /// The game-setting record signature.
 const GMST: Signature = Signature::new(*b"GMST");
@@ -270,7 +326,7 @@ pub(crate) const FNAM: Signature = Signature::new(*b"FNAM");
 /// A climate sun texture.
 pub(crate) const GNAM: Signature = Signature::new(*b"GNAM");
 
-/// A weather cloud-layer count.
+/// A form-list entry or weather cloud-layer count.
 pub(crate) const LNAM: Signature = Signature::new(*b"LNAM");
 
 /// A weather cloud-layer colour table.
@@ -341,3 +397,21 @@ pub(crate) const SCRV: Signature = Signature::new(*b"SCRV");
 
 /// The quest script submission-link subrecord.
 pub(crate) const SCRI: Signature = Signature::new(*b"SCRI");
+
+/// Armor and armor-addon biped flags subrecord.
+pub(crate) const BMDT: Signature = Signature::new(*b"BMDT");
+
+/// Equipment type subrecord.
+pub(crate) const ETYP: Signature = Signature::new(*b"ETYP");
+
+/// Consumable effect data subrecord.
+pub(crate) const ENIT: Signature = Signature::new(*b"ENIT");
+
+/// Ammunition secondary data subrecord.
+pub(crate) const DAT2: Signature = Signature::new(*b"DAT2");
+
+/// Container item stack subrecord.
+pub(crate) const CNTO: Signature = Signature::new(*b"CNTO");
+
+/// Container item extra data subrecord.
+pub(crate) const COED: Signature = Signature::new(*b"COED");

@@ -13,6 +13,7 @@ use crate::{CellHandle, FormHandle, ReferenceHandle, World, WorldError};
 mod cells;
 mod image_space;
 mod index;
+mod items;
 mod references;
 mod region;
 mod weather;

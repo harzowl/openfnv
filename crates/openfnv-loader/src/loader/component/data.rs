@@ -1,6 +1,6 @@
-//! Global, game-setting and image-space component handlers.
+//! Global, game-setting, item and image-space component handlers.
 
-use openfnv_data::{GameSetting, Global, ImageSpace, ImageSpaceModifier};
+use openfnv_data::{FormList, GameSetting, Global, ImageSpace, ImageSpaceModifier, Item, ItemKind};
 
 use crate::error::Result;
 use crate::loader::component::ComponentLoad;
@@ -14,6 +14,50 @@ pub(super) fn load_global(context: &mut ComponentLoad<'_>) -> Result<()> {
             .map(|item| (item.signature(), item.data())),
     )?;
     context.world.set_global(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes one inventory item or container and resolves its contained item links.
+pub(super) fn load_item(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let Some(kind) = ItemKind::from_signature(context.info.signature) else {
+        return Ok(());
+    };
+    let mut data = Item::decode(
+        kind,
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    for entry in &mut data.contained_items {
+        entry.item = context.resolve(entry.item)?;
+
+        if let Some(owner) = entry.owner {
+            entry.owner = Some(context.resolve(owner)?);
+        }
+    }
+
+    context.world.set_item(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a form list and resolves its entry links.
+pub(super) fn load_form_list(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = FormList::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    for form in &mut data.forms {
+        *form = context.resolve(*form)?;
+    }
+
+    context.world.set_form_list(context.form, data)?;
 
     Ok(())
 }
