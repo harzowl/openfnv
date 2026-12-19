@@ -30,7 +30,7 @@ mod legacy;
 mod lod;
 
 pub use legacy::{LegacySettingChange, LegacySettingValue};
-use lod::__OpenFnvLodFile;
+use lod::__AgentConfigLodFile;
 pub use lod::Lod;
 
 /// Every engine setting for the game executable.
