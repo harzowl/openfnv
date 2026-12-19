@@ -3,12 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use bevy::{
-    ecs::system::SystemParam,
-    mesh::Mesh,
-    pbr::{MeshMaterial3d, StandardMaterial},
-    prelude::*,
-};
+use bevy::{ecs::system::SystemParam, mesh::Mesh, pbr::MeshMaterial3d, prelude::*};
 use openfnv_assets::AssetSource;
 use openfnv_core::Rgba;
 use openfnv_formats_dds::Dds;
@@ -324,28 +319,6 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
             .map(|color| [color.red, color.green, color.blue, color.alpha])
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-    }
-}
-
-/// Builds one unlit, double-sided, alpha-blended sky material.
-pub(crate) fn sky_material(
-    base_color: Color,
-    texture: Option<Handle<Image>>,
-    depth_bias: f32,
-    alpha_mode: AlphaMode,
-) -> StandardMaterial {
-    StandardMaterial {
-        base_color,
-        base_color_texture: texture,
-        unlit: true,
-        alpha_mode,
-        cull_mode: None,
-        double_sided: true,
-        depth_bias,
-        perceptual_roughness: 1.0,
-        metallic: 0.0,
-        reflectance: 0.0,
-        ..StandardMaterial::default()
     }
 }
 

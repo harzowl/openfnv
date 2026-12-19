@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::Mesh;
-use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::{Direction, Rgb};
@@ -16,7 +16,8 @@ use crate::color::retail_color_scaled_alpha;
 use crate::render::{GameAssets, SkyLookFrame};
 use crate::scene::assets::{mesh_from_vertices, to_bevy_direction};
 use crate::scene::world::load_scene;
-use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_material, sky_texture};
+use crate::sky::billboard;
+use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_texture};
 use crate::sky::sun::Timing;
 
 /// Default climate night-sky model when the `CLMT` record carries no `MODL`.
@@ -131,8 +132,8 @@ pub(crate) struct StarsState {
     /// Root entity under the camera-relative sky root.
     root: Option<Entity>,
 
-    /// Shared additive material for all star meshes.
-    material: Option<Handle<StandardMaterial>>,
+    /// Shared far-plane additive material for all star meshes.
+    material: Option<Handle<billboard::SkyBillboardMaterial>>,
 
     /// Decoded star textures keyed by archive path.
     textures: HashMap<String, Handle<Image>>,
@@ -150,11 +151,8 @@ pub(crate) struct StarsRenderAssets<'w, 's> {
     /// Image storage for the star texture.
     pub(crate) images: ResMut<'w, Assets<Image>>,
 
-    /// Material storage for the additive star material.
-    pub(crate) materials: ResMut<'w, Assets<StandardMaterial>>,
-
-    /// Material storage for the moon and shadow sky billboards.
-    pub(crate) sky_billboards: ResMut<'w, Assets<crate::sky::billboard::SkyBillboardMaterial>>,
+    /// Material storage for the star, moon and shadow sky billboards.
+    pub(crate) sky_billboards: ResMut<'w, Assets<billboard::SkyBillboardMaterial>>,
 
     /// Game archive source.
     pub(crate) assets: Option<Res<'w, GameAssets>>,
@@ -229,9 +227,10 @@ fn update_stars_look(
     );
 
     if let Some(material) = state.material.as_ref()
-        && let Some(mut material) = render.materials.get_mut(material)
+        && let Some(mut material) = render.sky_billboards.get_mut(material)
     {
-        material.base_color = retail_color_scaled_alpha(look.tint, look.alpha, sky_brightness);
+        material.set_base_color(retail_color_scaled_alpha(look.tint, look.alpha, 1.0));
+        material.set_sky_brightness(sky_brightness);
     }
 }
 
@@ -280,12 +279,14 @@ fn spawn_stars(
     }
 
     let scale = SKY_RADIUS / radius;
-    let material = render.materials.add(sky_material(
-        Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
-        None,
-        STAR_DEPTH_BIAS,
-        AlphaMode::Add,
-    ));
+    let material = render
+        .sky_billboards
+        .add(billboard::SkyBillboardMaterial::new(
+            Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
+            None,
+            billboard::SkyBlendMode::HdrAdditive,
+            STAR_DEPTH_BIAS,
+        ));
     let root = render
         .commands
         .spawn((
@@ -313,7 +314,7 @@ fn spawn_star_meshes(
     state: &mut StarsState,
     scene: &openfnv_formats_nif::Scene,
     scale: f32,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<billboard::SkyBillboardMaterial>,
     root: Entity,
 ) -> bool {
     let mut spawned = false;
@@ -334,7 +335,7 @@ fn spawn_star_meshes(
         let mesh = render.meshes.add(bevy_mesh);
         let texture = star_texture(render, state, source_mesh);
 
-        if let Some(mut material) = render.materials.get_mut(material) {
+        if let Some(mut material) = render.sky_billboards.get_mut(material) {
             material.base_color_texture = texture;
         }
 

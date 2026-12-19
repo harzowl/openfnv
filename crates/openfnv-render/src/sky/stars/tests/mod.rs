@@ -16,6 +16,24 @@ fn stars_fade_in_after_sunset_midpoint_and_out_before_sunrise_midpoint() {
 }
 
 #[test]
+fn stars_use_far_plane_additive_billboard_material() {
+    use bevy::pbr::Material;
+
+    let material = billboard::SkyBillboardMaterial::new(
+        Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
+        None,
+        billboard::SkyBlendMode::HdrAdditive,
+        STAR_DEPTH_BIAS,
+    );
+
+    assert_eq!(material.alpha_mode(), AlphaMode::Add);
+    assert_eq!(material.depth_bias(), STAR_DEPTH_BIAS);
+
+    let shader = include_str!("../../billboard.wesl");
+    assert!(shader.contains("out.depth = 0.0;"));
+}
+
+#[test]
 fn stars_rotation_uses_configured_axis_and_period() {
     let world = World::new();
     let (axis, angle) = rotation(&world, 0.0, 2);
