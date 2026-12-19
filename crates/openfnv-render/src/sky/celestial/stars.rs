@@ -8,7 +8,7 @@ use bevy::mesh::Mesh;
 use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_core::{Direction, Rgb};
+use openfnv_core::{AxisAngle, Direction, Radians, Rgb};
 use openfnv_data::Climate;
 use openfnv_world::World;
 
@@ -41,11 +41,8 @@ pub(crate) struct StarsLook {
     /// Fade alpha, zero during the daytime colour window.
     pub alpha: f32,
 
-    /// Normalized game-space rotation axis.
-    pub axis: Direction,
-
-    /// Rotation angle around `axis` in radians.
-    pub angle: f32,
+    /// Normalized game-space rotation around the configured axis.
+    pub rotation: AxisAngle,
 }
 
 impl StarsLook {
@@ -65,14 +62,13 @@ impl StarsLook {
             .as_deref()
             .filter(|path| !path.is_empty())
             .map_or_else(|| DEFAULT_STARS_MODEL.to_string(), str::to_string);
-        let (axis, angle) = rotation(world, hour, days_passed);
+        let rotation = rotation(world, hour, days_passed);
 
         Self {
             model: Some(model),
             tint,
             alpha: fade_alpha(hour, timing, extension),
-            axis,
-            angle,
+            rotation,
         }
     }
 }
@@ -96,9 +92,9 @@ pub(crate) fn fade_alpha(hour: f32, timing: Timing, extension: f32) -> f32 {
     }
 }
 
-/// Reads the configured star rotation axis and returns its normalized form and angle.
+/// Reads the configured star rotation axis and angle.
 #[must_use]
-pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> (Direction, f32) {
+pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> AxisAngle {
     let setting = |name: &str, fallback: f32| world.game_setting_float(name).unwrap_or(fallback);
     let axis = Direction::new(
         setting("fStarsRotateXAxis", 0.0),
@@ -120,7 +116,7 @@ pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> (Direction
         0.0
     };
 
-    (axis, angle)
+    AxisAngle::new(axis, Radians::new(angle))
 }
 
 /// Resource tracking the spawned climate star layers.
@@ -222,8 +218,8 @@ fn update_stars_look(
         Visibility::Hidden
     };
     transform.rotation = Quat::from_axis_angle(
-        Vec3::from_array(to_bevy_direction(look.axis)).normalize_or_zero(),
-        look.angle,
+        Vec3::from_array(to_bevy_direction(look.rotation.axis)).normalize_or_zero(),
+        look.rotation.angle.value(),
     );
 
     if let Some(material) = state.material.as_ref()
