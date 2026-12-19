@@ -2,7 +2,8 @@
 
 use openfnv_core::{FormId, GameTime};
 use openfnv_data::ActorValue;
-use openfnv_obscript::ActorHost;
+use openfnv_obscript::{ActorHost, ScriptRuntime, ScriptView, WorldEditHost};
+use openfnv_world::World;
 
 use super::Session;
 
@@ -12,12 +13,25 @@ impl Session {
     /// Returns `None` when the session has no current player pose from which
     /// to build the script view.
     pub fn edit_actors<R>(&mut self, edit: impl FnOnce(&mut dyn ActorHost) -> R) -> Option<R> {
+        self.with_script_world(|script, world, view| script.edit_actors(world, view, edit))
+    }
+
+    /// Runs one world edit against the session world and script state.
+    pub fn edit_world<R>(&mut self, edit: impl FnOnce(&mut dyn WorldEditHost) -> R) -> Option<R> {
+        self.with_script_world(|script, world, view| script.edit_world(world, view, edit))
+    }
+
+    /// Runs one script host edit under the session world write lock.
+    fn with_script_world<R>(
+        &mut self,
+        edit: impl FnOnce(&mut ScriptRuntime, &mut World, &ScriptView) -> R,
+    ) -> Option<R> {
         let view = self.script_view()?;
         let world = std::sync::Arc::clone(&self.world);
         let mut guard = world
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let result = self.script.edit_actors(&mut guard, &view, edit);
+        let result = edit(&mut self.script, &mut guard, &view);
         drop(guard);
         self.sync_player_speed_multiplier();
 

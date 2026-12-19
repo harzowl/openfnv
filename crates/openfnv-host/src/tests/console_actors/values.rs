@@ -29,6 +29,20 @@ fn console_reference_health_commands() {
 }
 
 #[test]
+fn console_spawn_commands_place_references_and_apply_health() {
+    with_actor(|host| {
+        ok_line(
+            host,
+            "player.placeatmehealthpercent TestActor 50",
+            "Reference = FF000800",
+        );
+        ok_empty(host, "prid FF000800");
+        ok_line(host, "gethealthpercentage", "HealthPercentage = 50.00");
+        ok_line(host, "player.placeatme TestActor", "Reference = FF000801");
+    });
+}
+
+#[test]
 fn console_reference_level_commands() {
     with_actor(|host| {
         select_actor(host);
