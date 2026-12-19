@@ -53,7 +53,10 @@ fn handle_scene(
         if any_key(keys, &[KeyCode::Enter, KeyCode::NumpadEnter])
             || mouse.just_pressed(MouseButton::Left)
         {
-            session.advance_dialogue();
+            if !session.advance_dialogue_response() {
+                session.advance_dialogue();
+            }
+
             focus.selected = 0;
         }
 
