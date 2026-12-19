@@ -25,6 +25,9 @@ pub(crate) trait ObscriptCommand: Sized {
     /// Whether execution requires an owning reference.
     const OWNER: bool;
 
+    /// Derived positional argument schema.
+    const ARGS: &'static [crate::CommandArgument];
+
     /// Reads the command's fields from packed script arguments.
     fn decode(
         params: &[u8],
@@ -68,6 +71,9 @@ pub(crate) struct CommandRegistration {
     /// Canonical command name.
     pub(crate) name: &'static str,
 
+    /// Derived positional argument schema.
+    pub(crate) arguments: &'static [crate::CommandArgument],
+
     /// Decodes and executes the command.
     pub(crate) run: CommandRunner,
 }
@@ -78,6 +84,7 @@ impl CommandRegistration {
         Self {
             index: T::INDEX,
             name: T::NAME,
+            arguments: T::ARGS,
             run: run::<T>,
         }
     }
@@ -151,6 +158,14 @@ pub(crate) fn registered_script_commands() -> Vec<&'static str> {
         .into_iter()
         .map(|registration| registration.name)
         .collect()
+}
+
+/// Returns the derived argument schema for one registered runtime command.
+pub(crate) fn script_command_arguments(name: &str) -> Option<&'static [crate::CommandArgument]> {
+    inventory::iter::<CommandRegistration>
+        .into_iter()
+        .find(|registration| registration.name.eq_ignore_ascii_case(name))
+        .map(|registration| registration.arguments)
 }
 
 /// Returns whether a gameplay function index has a registered command.

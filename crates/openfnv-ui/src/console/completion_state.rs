@@ -75,7 +75,8 @@ impl ConsoleState {
             return;
         };
 
-        if index >= popup.candidates.len() {
+        if index >= popup.candidates.len() || !popup.selectable.get(index).copied().unwrap_or(false)
+        {
             self.clear_completion_hover();
 
             return;
@@ -102,6 +103,11 @@ impl ConsoleState {
         let Some(index) = popup.window_start.checked_add(row) else {
             return false;
         };
+
+        if !popup.selectable.get(index).copied().unwrap_or(false) {
+            return false;
+        }
+
         let Some(candidate) = popup.candidates.get(index).cloned() else {
             return false;
         };
@@ -168,14 +174,13 @@ impl ConsoleState {
             return false;
         };
 
-        if hint.candidates.is_empty() {
-            return false;
-        }
-
         let index = if forwards {
-            0
+            hint.selectable.iter().position(|selectable| *selectable)
         } else {
-            hint.candidates.len() - 1
+            hint.selectable.iter().rposition(|selectable| *selectable)
+        };
+        let Some(index) = index else {
+            return false;
         };
 
         self.apply_hint_candidate(hint, index, None)

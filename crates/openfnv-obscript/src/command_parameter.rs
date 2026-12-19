@@ -60,3 +60,16 @@ pub struct CommandParameter {
     /// Human-readable parameter label from the command metadata.
     pub label: String,
 }
+
+/// One derived script-command argument descriptor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandArgument {
+    /// Automatically derived PascalCase argument name.
+    pub name: &'static str,
+
+    /// Argument category derived from the field's `#[arg(...)]` attribute.
+    pub kind: CommandParameterKind,
+
+    /// Whether the argument may be omitted.
+    pub optional: bool,
+}

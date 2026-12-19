@@ -2,6 +2,7 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
+use syn::Ident;
 
 use crate::model::{ArgKind, Command, Field};
 
@@ -25,6 +26,7 @@ fn command_impl(command: &Command) -> syn::Result<TokenStream> {
     let index = command.index;
     let command_name = &command.command_name;
     let owner = command.owner;
+    let arguments = argument_schema(command);
     let decode = decode_body(command)?;
 
     Ok(quote! {
@@ -32,6 +34,7 @@ fn command_impl(command: &Command) -> syn::Result<TokenStream> {
             const INDEX: u16 = #index;
             const NAME: &'static str = #command_name;
             const OWNER: bool = #owner;
+            const ARGS: &'static [crate::CommandArgument] = &[#(#arguments),*];
 
             fn decode(
                 params: &[u8],
@@ -41,6 +44,56 @@ fn command_impl(command: &Command) -> syn::Result<TokenStream> {
             ) -> Result<Self, crate::error::ScriptError> #decode
         }
     })
+}
+
+/// Generates one public argument descriptor per derived command field.
+fn argument_schema(command: &Command) -> Vec<TokenStream> {
+    command
+        .fields
+        .iter()
+        .map(|field| {
+            let name = argument_name(&field.ident);
+            let kind = argument_kind(field.kind);
+            let optional = field.optional;
+
+            quote! {
+                crate::CommandArgument {
+                    name: #name,
+                    kind: #kind,
+                    optional: #optional,
+                }
+            }
+        })
+        .collect()
+}
+
+/// Converts a snake_case field identifier to its PascalCase hint name.
+fn argument_name(ident: &Ident) -> String {
+    let text = ident.to_string();
+    let mut name = String::with_capacity(text.len());
+
+    for part in text.split('_').filter(|part| !part.is_empty()) {
+        let mut chars = part.chars();
+
+        if let Some(first) = chars.next() {
+            name.extend(first.to_uppercase());
+            name.extend(chars.flat_map(char::to_lowercase));
+        }
+    }
+
+    name
+}
+
+/// Maps one derive argument kind to its public parameter category.
+fn argument_kind(kind: ArgKind) -> TokenStream {
+    match kind {
+        ArgKind::Axis => quote!(crate::CommandParameterKind::Axis),
+        ArgKind::Reference => quote!(crate::CommandParameterKind::Reference),
+        ArgKind::String => quote!(crate::CommandParameterKind::String),
+        ArgKind::Number => quote!(crate::CommandParameterKind::Float),
+        ArgKind::Integer => quote!(crate::CommandParameterKind::Integer),
+        ArgKind::ActorValue => quote!(crate::CommandParameterKind::ActorValue),
+    }
 }
 
 /// Generates the decoder body, including bindings and struct construction.

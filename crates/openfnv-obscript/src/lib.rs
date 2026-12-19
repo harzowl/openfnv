@@ -24,7 +24,7 @@ pub use openfnv_obscript_derive::ObscriptCommand;
 
 pub use openfnv_data::ActorValue;
 
-pub use command_parameter::{CommandParameter, CommandParameterKind};
+pub use command_parameter::{CommandArgument, CommandParameter, CommandParameterKind};
 pub use command_status::{CommandBlocker, CommandStatus};
 pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
 
@@ -32,6 +32,12 @@ pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
 #[must_use]
 pub fn registered_script_commands() -> Vec<&'static str> {
     vm::command::registered_script_commands()
+}
+
+/// Returns the derived argument schema for one registered script command.
+#[must_use]
+pub fn script_command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
+    vm::command::script_command_arguments(name)
 }
 
 pub use error::ScriptError;

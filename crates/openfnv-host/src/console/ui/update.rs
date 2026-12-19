@@ -15,7 +15,7 @@ use crate::console::ui::{
     CONSOLE_GUTTER_COLUMNS, CURSOR_WIDTH, ConsoleInputRow, ConsoleInputSpan, ConsoleMetrics,
     ConsoleMetricsProbe, ConsoleNodeKind, ConsoleOutputMarker, ConsoleOutputViewport,
     ConsoleResizeHandle, ConsoleRoot, ConsoleScrollbarThumb, ConsoleScrollbarTrack,
-    ConsoleTextKind,
+    ConsoleSuggestionText, ConsoleTextKind,
 };
 use crate::ui::set_visibility;
 
@@ -96,6 +96,14 @@ pub(crate) struct ConsoleRenderQueries<'w, 's> {
             &'static mut TextColor,
             &'static ConsoleInputSpan,
         ),
+    >,
+
+    /// Text color of the candidate row list.
+    suggestion_colors: Query<
+        'w,
+        's,
+        &'static mut TextColor,
+        (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>),
     >,
 }
 
@@ -181,6 +189,7 @@ fn render_dirty(
             &mut queries.nodes,
             &mut queries.texts,
             &mut queries.input_spans,
+            &mut queries.suggestion_colors,
             console,
             cell_width,
             line_height,
@@ -253,6 +262,10 @@ fn render_input(
     nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
     texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
     spans: &mut Query<(&mut TextSpan, &mut TextColor, &ConsoleInputSpan)>,
+    suggestion_colors: &mut Query<
+        &mut TextColor,
+        (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>),
+    >,
     console: &ConsoleState,
     cell_width: f32,
     line_height: f32,
@@ -260,19 +273,17 @@ fn render_input(
     let view_start = console.input_view_start() as f32;
     let cursor = console.input_cursor() as f32;
     let selection = console.input_selection();
-    let popup = suggestions::layout(console.completion_popup().as_ref());
     let gutter_width = cell_width * CONSOLE_GUTTER_COLUMNS;
-    let popup_geometry =
-        suggestions::geometry(&popup, console.input_view_start(), cell_width, gutter_width);
     let highlighted = highlight::spans(console.input());
 
     update_input_spans(spans, &highlighted);
-
-    set_text_kind(texts, ConsoleTextKind::SuggestionList, &popup.text);
-    set_text_kind(
+    suggestions::render(
+        nodes,
         texts,
-        ConsoleTextKind::SuggestionDescription,
-        &popup.description_text,
+        suggestion_colors,
+        console,
+        cell_width,
+        gutter_width,
     );
 
     for (mut node, kind) in nodes.iter_mut() {
@@ -280,9 +291,7 @@ fn render_input(
             ConsoleNodeKind::SuggestionPopup
             | ConsoleNodeKind::SuggestionList
             | ConsoleNodeKind::SuggestionHighlight
-            | ConsoleNodeKind::SuggestionDescription => {
-                suggestions::update_node(&mut node, *kind, &popup, popup_geometry);
-            }
+            | ConsoleNodeKind::SuggestionDescription => {}
             ConsoleNodeKind::Highlight { .. }
             | ConsoleNodeKind::InputHighlight
             | ConsoleNodeKind::InputText

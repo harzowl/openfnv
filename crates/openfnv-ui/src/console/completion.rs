@@ -1,47 +1,17 @@
 //! Command hints and Tab completion derived from the retail command table.
 
 use std::ops::Range;
-use std::sync::OnceLock;
 
-use openfnv_obscript::{CommandInfo, CommandParameterKind, CommandScope, command_table};
+mod catalog;
+
+use openfnv_obscript::{CommandArgument, CommandParameterKind, script_command_arguments};
 
 use super::text::{char_len, char_slice};
 use super::types::{ActorValueName, Axis, GlobalName};
+use catalog::{CommandSource, CommandSpec, catalog, find_spec};
 
 /// Maximum candidate rows shown in the suggestion popup at once.
 pub(crate) const MAX_SUGGESTION_ROWS: usize = 8;
-
-/// Metadata source for one completable console command.
-#[derive(Clone, Copy)]
-enum CommandSource {
-    /// Entry from the retail console or script command table.
-    Table {
-        /// Matching retail command metadata.
-        command: &'static CommandInfo,
-    },
-
-    /// `set <global> to <value>` parser keyword syntax.
-    Set,
-}
-
-/// Completion metadata for one console command.
-struct CommandSpec {
-    /// Table entry or special syntax that owns the command's metadata.
-    source: CommandSource,
-
-    /// Canonical name followed by retail aliases accepted on input.
-    names: Vec<String>,
-
-    /// Popup description, falling back to a readable command name when blank.
-    description: String,
-}
-
-impl CommandSpec {
-    /// Returns the popup description for this command.
-    fn description(&self) -> &str {
-        &self.description
-    }
-}
 
 /// One computed candidate list for the token under the cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +21,9 @@ pub struct CompletionHint {
 
     /// Command descriptions aligned with the candidate list.
     pub descriptions: Vec<String>,
+
+    /// Whether each aligned row can be accepted or highlighted.
+    pub selectable: Vec<bool>,
 
     /// Character range replaced when accepting a candidate.
     pub range: Range<usize>,
@@ -68,6 +41,9 @@ pub struct CompletionPopup {
     /// Descriptions aligned with the candidate rows.
     pub descriptions: Vec<String>,
 
+    /// Whether each aligned row can be accepted or highlighted.
+    pub selectable: Vec<bool>,
+
     /// Currently highlighted candidate row.
     pub selected: usize,
 
@@ -84,6 +60,7 @@ impl CompletionHint {
         CompletionPopup {
             candidates: self.candidates,
             descriptions: self.descriptions,
+            selectable: self.selectable,
             selected: 0,
             anchor: self.range.start,
             window_start: 0,
@@ -124,98 +101,12 @@ impl CompletionCycle {
         CompletionPopup {
             candidates: self.candidates.clone(),
             descriptions: self.descriptions.clone(),
+            selectable: vec![true; self.candidates.len()],
             selected: self.index,
             anchor: self.start,
             window_start: 0,
         }
     }
-}
-
-/// Cached command metadata extracted once from the retail command table.
-fn catalog() -> &'static [CommandSpec] {
-    static CATALOG: OnceLock<Vec<CommandSpec>> = OnceLock::new();
-
-    CATALOG.get_or_init(build_catalog)
-}
-
-/// Builds completion specs from embedded command table metadata.
-fn build_catalog() -> Vec<CommandSpec> {
-    let table = command_table();
-    let mut specs = Vec::with_capacity(table.commands().len());
-
-    if let Some(keyword) = table.find_parser("Set") {
-        specs.push(CommandSpec {
-            source: CommandSource::Set,
-            names: vec![keyword.name.clone()],
-            description: "Set a global or quest variable.".to_string(),
-        });
-    }
-
-    for command in table.commands() {
-        if command.scope == CommandScope::Parser {
-            continue;
-        }
-
-        let mut names = vec![command.name.clone()];
-
-        if !command.alias.is_empty() {
-            names.push(command.alias.clone());
-        }
-
-        let description = if command.description.is_empty() {
-            humanize_command_name(&command.name)
-        } else {
-            command.description.clone()
-        };
-
-        specs.push(CommandSpec {
-            source: CommandSource::Table { command },
-            names,
-            description,
-        });
-    }
-
-    specs
-}
-
-/// Builds a readable fallback sentence from a command name with no description.
-fn humanize_command_name(name: &str) -> String {
-    let chars: Vec<char> = name.chars().collect();
-    let mut words = String::new();
-
-    for (index, character) in chars.iter().copied().enumerate() {
-        if character == '_' {
-            words.push(' ');
-
-            continue;
-        }
-
-        if index > 0 && character.is_uppercase() {
-            let previous = chars[index - 1];
-            let next = chars.get(index + 1).copied();
-
-            if previous.is_lowercase()
-                || previous.is_ascii_digit()
-                || next.is_some_and(char::is_lowercase)
-            {
-                words.push(' ');
-            }
-        }
-
-        words.push(character.to_ascii_lowercase());
-    }
-
-    let mut sentence = String::with_capacity(words.len() + 2);
-    let mut chars = words.chars();
-
-    if let Some(first) = chars.next() {
-        sentence.extend(first.to_uppercase());
-        sentence.extend(chars);
-    }
-
-    sentence.push('.');
-
-    sentence
 }
 
 /// Returns the hint and candidates for the token containing or preceding `cursor`.
@@ -284,9 +175,12 @@ fn command_hint(prefix: &str, range: Range<usize>) -> CompletionHint {
         }
     }
 
+    let selectable = vec![true; candidates.len()];
+
     CompletionHint {
         candidates,
         descriptions,
+        selectable,
         range,
         command_token: true,
     }
@@ -300,35 +194,97 @@ fn argument_completion(
     range: Range<usize>,
 ) -> CompletionHint {
     let (_, command_name) = split_command_prefix(command);
-    let Some(spec) = find_spec(command_name) else {
-        return CompletionHint {
-            candidates: Vec::new(),
-            descriptions: Vec::new(),
-            range,
-            command_token: false,
-        };
+    let no_hint = |range| CompletionHint {
+        candidates: Vec::new(),
+        descriptions: Vec::new(),
+        selectable: Vec::new(),
+        range,
+        command_token: false,
     };
-    let candidates: Vec<String> = argument_candidates(spec, argument_index)
+    let Some(spec) = find_spec(command_name) else {
+        return no_hint(range);
+    };
+
+    if let Some(arguments) = script_arguments(spec) {
+        let Some(argument) = arguments.get(argument_index) else {
+            return no_hint(range);
+        };
+        let fixed = parameter_candidates(argument.kind);
+
+        if !fixed.is_empty() {
+            return selectable_argument_hint(fixed, prefix, range);
+        }
+
+        if prefix.is_empty() {
+            return hint_row(
+                format!(
+                    "<{}: {}>",
+                    argument.name,
+                    parameter_hint_type(argument.kind)
+                ),
+                false,
+                range,
+            );
+        }
+
+        return no_hint(range);
+    }
+
+    selectable_argument_hint(argument_candidates(spec, argument_index), prefix, range)
+}
+
+/// Returns the derived script-command argument schema for one table command.
+fn script_arguments(spec: &CommandSpec) -> Option<&'static [CommandArgument]> {
+    match spec.source {
+        CommandSource::Table { command } => script_command_arguments(&command.name),
+        CommandSource::Set => None,
+    }
+}
+
+/// Filters selectable fixed candidate values against the current token prefix.
+fn selectable_argument_hint(
+    values: Vec<String>,
+    prefix: &str,
+    range: Range<usize>,
+) -> CompletionHint {
+    let candidates: Vec<String> = values
         .into_iter()
         .filter(|candidate| starts_with_ignore_case(candidate, prefix))
         .collect();
+    let selectable = vec![true; candidates.len()];
     let descriptions = vec![String::new(); candidates.len()];
 
     CompletionHint {
         candidates,
         descriptions,
+        selectable,
         range,
         command_token: false,
     }
 }
 
-/// Finds the completion spec for a canonical command name or alias.
-fn find_spec(command: &str) -> Option<&'static CommandSpec> {
-    catalog().iter().find(|spec| {
-        spec.names
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(command))
-    })
+/// Builds one single-row argument hint with the requested selectable state.
+fn hint_row(label: String, selectable_row: bool, range: Range<usize>) -> CompletionHint {
+    CompletionHint {
+        candidates: vec![label],
+        descriptions: vec![String::new()],
+        selectable: vec![selectable_row],
+        range,
+        command_token: false,
+    }
+}
+
+/// Returns the popup type label for one derived argument kind.
+const fn parameter_hint_type(kind: CommandParameterKind) -> &'static str {
+    match kind {
+        CommandParameterKind::Integer | CommandParameterKind::Float => "number",
+        CommandParameterKind::String => "text",
+        CommandParameterKind::Reference => "reference",
+        CommandParameterKind::Weather => "weather",
+        CommandParameterKind::Axis
+        | CommandParameterKind::ActorValue
+        | CommandParameterKind::Other { .. } => "value",
+    }
 }
 
 /// Returns fixed completion values for one argument position.
@@ -454,33 +410,4 @@ fn starts_with_ignore_case(candidate: &str, prefix: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn command_hints_describe_every_candidate() {
-        let get = hint_for("get", 3).expect("get hint");
-
-        assert!(
-            get.descriptions
-                .iter()
-                .all(|description| !description.is_empty())
-        );
-
-        let tc = hint_for("tc", 2).expect("tc hint");
-
-        assert!(
-            tc.candidates
-                .iter()
-                .any(|candidate| candidate.eq_ignore_ascii_case("tcs"))
-        );
-
-        for (candidate, description) in tc.candidates.iter().zip(&tc.descriptions) {
-            assert!(!description.is_empty(), "{candidate}");
-
-            if candidate.eq_ignore_ascii_case("tcl") {
-                assert_eq!(description, "Toggle collision (no clipping).");
-            }
-        }
-    }
-}
+mod tests;
