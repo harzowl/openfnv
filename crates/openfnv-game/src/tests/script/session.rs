@@ -102,7 +102,7 @@ fn weather(name: &str) -> Weather {
     Weather {
         editor_id: Some(name.to_string()),
         weather_data: openfnv_data::WeatherData::default()
-            .with_precipitation_thresholds(128, 128)
+            .with_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128))
             .with_flags(0x04),
         ..Weather::default()
     }

@@ -53,8 +53,8 @@ pub use records::textures::{LandTexture, TextureSet};
 pub use records::voice_type::VoiceType;
 pub use records::weather::{Weather, WeatherSound};
 pub use records::weather_types::{
-    CloudLayerColors, CloudLayerSpeeds, CloudTextures, ImageSpaceModifiers, WeatherColors,
-    WeatherData, WeatherFog, WeatherSlot,
+    CloudLayerColors, CloudLayerSpeeds, CloudTextures, ImageSpaceModifiers,
+    PrecipitationThresholds, WeatherColors, WeatherData, WeatherFog, WeatherSlot,
 };
 pub use records::{
     Cell, CellGrid, CellLighting, CollectionPlacement, Named, Static, StaticCollection,

@@ -2,8 +2,9 @@ use super::*;
 
 fn weather(data6: u8, data7: u8) -> Weather {
     Weather {
-        weather_data: openfnv_data::WeatherData::default()
-            .with_precipitation_thresholds(data6, data7),
+        weather_data: openfnv_data::WeatherData::default().with_precipitation_thresholds(
+            openfnv_data::PrecipitationThresholds::new(data6, data7),
+        ),
         ..Weather::default()
     }
 }
