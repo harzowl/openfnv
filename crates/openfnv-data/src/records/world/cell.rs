@@ -50,6 +50,9 @@ pub struct Cell {
 }
 
 /// Interior cell lighting from `XCLL`.
+///
+/// The fields mirror the record encoding; the renderer resolves them into
+/// `InteriorFog` and lighting owners.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CellLighting {
     /// Ambient light colour for the interior.
