@@ -107,12 +107,12 @@ pub trait ActorQueryHost {
         Ok(0)
     }
 
-    /// Returns whether the actor base carries the essential flag.
+    /// Returns whether the actor base or reference override marks the actor essential.
     fn is_essential(&self, _form: FormId) -> Result<bool, ScriptError> {
         Ok(false)
     }
 
-    /// Returns whether the ref-specific essential override or base flag is set.
+    /// Returns whether the reference-specific essential override is set.
     fn is_actor_ref_essential(&self, _form: FormId) -> Result<bool, ScriptError> {
         Ok(false)
     }

@@ -10,7 +10,7 @@ use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XSCL, XSRF, XTE
 use crate::transform::Transform;
 use openfnv_core::{Position, Radians};
 
-/// A `REFR` record: base form, world pose, enable state and optional teleport link.
+/// A placed reference (`REFR`, `ACHR` or `ACRE`): base form, world pose, enable state and optional teleport link.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
     /// Editor ID from `EDID`.
@@ -116,7 +116,7 @@ const ENABLE_PARENT_BYTES: usize = 5;
 const ENABLE_PARENT_OPPOSITE: u8 = 0x01;
 
 impl Reference {
-    /// Decodes a `REFR` subrecord stream and its record-header flags.
+    /// Decodes a placed-reference subrecord stream and its record-header flags.
     pub fn decode<'a>(
         flags: RecordFlags,
         fields: impl IntoIterator<Item = (Signature, &'a [u8])>,

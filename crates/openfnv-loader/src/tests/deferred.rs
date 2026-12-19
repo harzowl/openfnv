@@ -187,6 +187,78 @@ fn grid_plugin_bytes(half: i32) -> Vec<u8> {
     .concat()
 }
 
+/// Builds a plugin whose exterior cell contains one placed actor and creature.
+fn actor_reference_plugin_bytes() -> Vec<u8> {
+    let actor_base = record(
+        b"NPC_",
+        0x801,
+        0,
+        [tag(b"EDID", b"TestNpc\0"), tag(b"ACBS", &[0u8; 24])].concat(),
+    );
+    let creature_base = record(
+        b"CREA",
+        0x802,
+        0,
+        [tag(b"EDID", b"TestCreature\0"), tag(b"ACBS", &[0u8; 24])].concat(),
+    );
+    let worldspace = record(b"WRLD", 0x800, 0, tag(b"EDID", b"Wasteland\0"));
+    let cell = record(b"CELL", 0x900, 0, xclc(0, 0));
+    let actor = record(b"ACHR", 0xa00, 0, reference_data(0x801, 10.0));
+    let creature = record(b"ACRE", 0xa01, 0, reference_data(0x802, 20.0));
+    let children = group(
+        1,
+        0x800,
+        [
+            cell,
+            group(6, 0x900, group(9, 0x900, [actor, creature].concat())),
+        ]
+        .concat(),
+    );
+
+    [
+        header(),
+        actor_base,
+        creature_base,
+        group(
+            0,
+            u32::from_le_bytes(*b"WRLD"),
+            [worldspace, children].concat(),
+        ),
+    ]
+    .concat()
+}
+
+#[test]
+fn deferred_loads_placed_actor_and_creature_references() {
+    let bytes = actor_reference_plugin_bytes();
+    let (_dir, mut world, mut cells) = deferred_fixture("actor-refs.esp", &bytes);
+    let cell = world
+        .cell_by_id(FormId::from_raw(0x900))
+        .expect("cell metadata eager");
+    cells.ensure_window(&mut world, cell, 0).expect("window");
+
+    for (raw, base, kind, type_id, signature) in [
+        (0xa00, 0x801, RecordKind::ActorReference, 59, "ACHR"),
+        (0xa01, 0x802, RecordKind::CreatureReference, 60, "ACRE"),
+    ] {
+        let form = world.form(FormId::from_raw(raw)).expect("reference form");
+        assert_eq!(world.form_data(form).map(|data| data.kind()), Some(kind));
+        assert_eq!(world.form_type_id(FormId::from_raw(raw)), Some(type_id));
+        assert_eq!(
+            world.form_type_signature(FormId::from_raw(raw)),
+            Some(signature)
+        );
+
+        let handle = world.reference_by_form(form).expect("placed reference");
+        assert_eq!(
+            world.reference(handle).expect("reference").base(),
+            world.form(FormId::from_raw(base)).expect("base form")
+        );
+    }
+
+    assert_eq!(cells.stats().references, 2);
+}
+
 #[test]
 fn deferred_window_loads_only_needed_cells_within_budget() {
     let half = 4i32;

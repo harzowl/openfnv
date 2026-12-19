@@ -194,7 +194,7 @@ impl Loader {
         info: &RecordInfo,
         stats: &mut LoadStats,
     ) -> Result<()> {
-        if RecordKind::from_signature(info.signature) != Some(RecordKind::Reference) {
+        if !RecordKind::from_signature(info.signature).is_some_and(RecordKind::is_reference) {
             return Ok(());
         }
 

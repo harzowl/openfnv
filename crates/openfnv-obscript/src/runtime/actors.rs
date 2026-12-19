@@ -86,16 +86,11 @@ impl ScriptRuntime {
             return base.is_essential();
         }
 
-        if let Some(override_value) = self
-            .shared
-            .actors
-            .get(&form)
-            .and_then(|state| state.essential_override)
-        {
-            return override_value;
-        }
+        let base_essential =
+            actor_support::actor_base(world, form).is_some_and(|base| base.is_essential());
+        let ref_essential = actor_support::essential_override(&self.shared, form).unwrap_or(false);
 
-        actor_support::actor_base(world, form).is_some_and(|base| base.is_essential())
+        base_essential || ref_essential
     }
 
     /// Returns whether a reference has ref-specific essential state.
@@ -105,16 +100,7 @@ impl ScriptRuntime {
             return None;
         }
 
-        if let Some(override_value) = self
-            .shared
-            .actors
-            .get(&form)
-            .and_then(|state| state.essential_override)
-        {
-            return Some(override_value);
-        }
-
-        Some(actor_support::actor_base(world, form).is_some_and(|base| base.is_essential()))
+        Some(actor_support::essential_override(&self.shared, form).unwrap_or(false))
     }
 
     /// Counts dead references whose base matches an actor base form.

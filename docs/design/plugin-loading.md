@@ -8,7 +8,7 @@ A load has three passes over the plugin's records:
 
 1. Add a form header for every record. Unsupported record types get `RecordKind::Other`; they still exist for references and saves.
 2. Decode the supported components: statics, doors and activators (`STAT`, `MSTT`, `DOOR`, `ACTI`), static collections, worldspaces, weather, climates, regions, globals, game settings, image-space records, cells, landscapes, landscape textures and texture sets, scripts (`SCPT`), quests (`QUST`), actor bases (`NPC_`, `CREA`), factions (`FACT`), races (`RACE`), classes (`CLAS`), perks (`PERK`) and voice types (`VTYP`). Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
-3. Decode and place `REFR` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and enable-state parent and checks that the base exists.
+3. Decode and place `REFR`, `ACHR` and `ACRE` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and enable-state parent and checks that the base exists.
 
 The passes make file order irrelevant for references that point at forms later in the file, matching the data handler's separation of form loading from reference construction.
 
@@ -27,11 +27,11 @@ Labels are file-local FormIDs and are resolved through the same load order as re
 
 ## Enable state
 
-`REFR` decodes `XESP` into an enable-state parent, copies the record header's `0x800` flag into the reference's initially-disabled state, decodes `XLKR` linked references, `ONAM` open-by-default flags and `XLOC` lock data, and resolves the parent and linked-reference FormIDs through the load order like the base form. Overrides replace those fields with each reference record. `WATR` records keep a `RecordKind::Water` header without a component decoder so water remap commands can validate loaded forms.
+Placed references (`REFR`, `ACHR` and `ACRE`) decode `XESP` into an enable-state parent, copy the record header's `0x800` flag into the reference's initially-disabled state, decode `XLKR` linked references, `ONAM` open-by-default flags and `XLOC` lock data, and resolve the parent and linked-reference FormIDs through the load order like the base form. Overrides replace those fields with each reference record. `WATR` records keep a `RecordKind::Water` header without a component decoder so water remap commands can validate loaded forms.
 
 ## Spawn
 
-The loader no longer chooses a spawn point. It resolves each `REFR`'s `XTEL` door FormID through the load order and stores the reference in its cell; `World::entry_spawn` performs the engine's centre-on-cell search over the cell's references and the persistent references positioned in its exterior grid square when the session needs an entry pose.
+The loader no longer chooses a spawn point. It resolves each placed reference's `XTEL` door FormID through the load order and stores the reference in its cell; `World::entry_spawn` performs the engine's centre-on-cell search over the cell's references and the persistent references positioned in its exterior grid square when the session needs an entry pose.
 
 ## Landscape textures
 
@@ -43,7 +43,7 @@ A `LAND` record is a form header with no place in the reference list, so the loa
 
 ## Overrides
 
-A later `CELL` record with the same FormID replaces the cell definition and worldspace but keeps its ordered references. A later `REFR` record replaces the reference in place, moving it between cells when needed. Statics and worldspaces overwrite their components. The world upserts cells and references, so a base game plus add-on set loads without duplicate errors.
+A later `CELL` record with the same FormID replaces the cell definition and worldspace but keeps its ordered references. A later placed reference record replaces the reference in place, moving it between cells when needed. Statics and worldspaces overwrite their components. The world upserts cells and references, so a base game plus add-on set loads without duplicate errors.
 
 ## Invalid references
 
@@ -55,7 +55,7 @@ The retail plugins contain references with no `NAME` or `DATA`, and references w
 
 ## Scope
 
-`load_set` walks plugins that are already open in load order and applies overrides eagerly. Startup uses `Loader::load_library_deferred` with a `PluginLibrary`: it reads each `TES4` header to validate masters and load order, opens one plugin body at a time to index forms, shared components and cell metadata, then records each cell's `LAND` and `REFR` payload as a compact record range before dropping the body.
+`load_set` walks plugins that are already open in load order and applies overrides eagerly. Startup uses `Loader::load_library_deferred` with a `PluginLibrary`: it reads each `TES4` header to validate masters and load order, opens one plugin body at a time to index forms, shared components and cell metadata, then records each cell's `LAND` and placed-reference payload as a compact record range before dropping the body.
 
 `DeferredCells::ensure_window` opens only the plugin files and record ranges needed for cells entering the requested window, including gridless or persistent-child cells in the same worldspace. References that override another record keep only the latest resolved FormID, and base/cell availability checks use the first plugin that introduced the form, matching the eager passes. Active script form references are preloaded before the first session so script-driven enables and moves still resolve outside the player's window.
 

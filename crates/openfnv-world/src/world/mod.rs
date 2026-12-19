@@ -333,7 +333,7 @@ impl World {
         cell: CellHandle,
         data: ReferenceData,
     ) -> Result<ReferenceHandle> {
-        self.require_kind(form, RecordKind::Reference)?;
+        self.require_reference_kind(form)?;
 
         let base_form = self.forms.get(base).ok_or(WorldError::StaleForm)?;
 
@@ -501,20 +501,6 @@ impl World {
 
         if let Some(worldspace) = worldspace {
             self.require_kind(worldspace, RecordKind::Worldspace)?;
-        }
-
-        Ok(())
-    }
-
-    /// Rejects stale handles and kinds that would not accept the component.
-    pub(crate) fn require_kind(&self, form: FormHandle, expected: RecordKind) -> Result<()> {
-        let value = self.forms.get(form).ok_or(WorldError::StaleForm)?;
-
-        if value.kind() != expected {
-            return Err(WorldError::WrongKind {
-                expected,
-                actual: value.kind(),
-            });
         }
 
         Ok(())

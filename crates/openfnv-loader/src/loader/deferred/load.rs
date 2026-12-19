@@ -98,7 +98,7 @@ impl DeferredCells {
             let id = resolve_library(&self.library, index, info.form_id)?;
 
             match kind {
-                RecordKind::Reference => {}
+                kind if kind.is_reference() => {}
                 RecordKind::Landscape => {
                     let (_, cell_id) =
                         cell_of_library(plugin, &self.library, index, world, id, info.group)?;
@@ -125,7 +125,7 @@ impl DeferredCells {
         world: &World,
     ) -> Result<()> {
         for info in plugin.records() {
-            if RecordKind::from_signature(info.signature) != Some(RecordKind::Reference) {
+            if !RecordKind::from_signature(info.signature).is_some_and(RecordKind::is_reference) {
                 continue;
             }
 

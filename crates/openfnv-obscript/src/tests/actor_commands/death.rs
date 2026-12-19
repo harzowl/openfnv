@@ -13,16 +13,20 @@ fn toggles_essential_flags_on_bases_and_references() {
     let mut fixture = fixture();
 
     assert_eq!(fixture.eval(0x162, A), 0.0);
+    assert_eq!(fixture.eval(0x272, A), 0.0);
     fixture.call(0x003, None, &[ref_arg(RefIndex::NPC), integer(1)]);
     assert_eq!(fixture.eval(0x162, A), 1.0);
+    assert_eq!(fixture.eval(0x272, A), 0.0);
     fixture.call(0x003, None, &[ref_arg(RefIndex::NPC), integer(0)]);
     assert_eq!(fixture.eval(0x162, A), 0.0);
 
     assert_eq!(fixture.eval(0x272, A), 0.0);
     fixture.call(0x273, Some(A), &[integer(1)]);
     assert_eq!(fixture.eval(0x272, A), 1.0);
+    assert_eq!(fixture.eval(0x162, A), 1.0);
     fixture.call(0x273, Some(A), &[integer(0)]);
     assert_eq!(fixture.eval(0x272, A), 0.0);
+    assert_eq!(fixture.eval(0x162, A), 0.0);
 }
 
 #[test]
