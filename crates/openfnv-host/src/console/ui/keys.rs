@@ -132,17 +132,13 @@ fn apply_edit_key(key: KeyCode, console: &mut ConsoleState, modifiers: Modifiers
             console.move_input_horizontal(false, modifiers.shift, modifiers.word());
         }
         KeyCode::ArrowUp => {
-            if modifiers.control {
-                console.scroll_output_up(1);
-            } else {
-                console.history_up();
+            if !cycle_completion_with_arrow(console, modifiers, true) {
+                move_history_or_scroll(console, modifiers, true);
             }
         }
         KeyCode::ArrowDown => {
-            if modifiers.control {
-                console.scroll_output_down(1);
-            } else {
-                console.history_down();
+            if !cycle_completion_with_arrow(console, modifiers, false) {
+                move_history_or_scroll(console, modifiers, false);
             }
         }
         KeyCode::Home => {
@@ -176,6 +172,38 @@ fn apply_edit_key(key: KeyCode, console: &mut ConsoleState, modifiers: Modifiers
             }
         }
         _ => {}
+    }
+}
+
+/// Moves one command-history entry or scrolls output for an arrow key.
+fn move_history_or_scroll(console: &mut ConsoleState, modifiers: Modifiers, up: bool) {
+    if modifiers.control {
+        if up {
+            console.scroll_output_up(1);
+        } else {
+            console.scroll_output_down(1);
+        }
+    } else if up {
+        console.history_up();
+    } else {
+        console.history_down();
+    }
+}
+
+/// Cycles one completion candidate when Shift or Ctrl is held on an arrow key.
+fn cycle_completion_with_arrow(
+    console: &mut ConsoleState,
+    modifiers: Modifiers,
+    backwards: bool,
+) -> bool {
+    if !modifiers.shift && !modifiers.control {
+        return false;
+    }
+
+    if backwards {
+        console.complete_backwards()
+    } else {
+        console.complete()
     }
 }
 
