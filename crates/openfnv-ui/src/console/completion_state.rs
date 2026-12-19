@@ -124,8 +124,41 @@ impl ConsoleState {
             .replace_range(range.start..range.end, &format!("{candidate} "));
         self.reset_completion();
         self.history.reset_cursor();
+        self.append_required_choice();
 
         true
+    }
+
+    /// Appends required single-choice arguments following the caret token.
+    pub(super) fn append_required_choice(&mut self) -> bool {
+        let mut changed = false;
+
+        while let Some(hint) = completion::hint_for(self.input.text(), self.input.cursor()) {
+            let single = !hint.command_token
+                && !hint.optional
+                && hint.candidates.len() == 1
+                && hint.selectable.first().copied().unwrap_or(false);
+            let Some(candidate) = hint.candidates.first().cloned().filter(|_| single) else {
+                break;
+            };
+
+            if !self
+                .input
+                .replace_range(hint.range, &format!("{candidate} "))
+            {
+                break;
+            }
+
+            changed = true;
+        }
+
+        if changed {
+            self.reset_completion();
+            self.history.reset_cursor();
+            self.bump_popup_revision();
+        }
+
+        changed
     }
 
     /// Scrolls the visible suggestion window by a signed row delta.

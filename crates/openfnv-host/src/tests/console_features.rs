@@ -112,12 +112,6 @@ fn console_completion_popup_is_per_argument() {
     let popup = console.completion_popup().expect("set popup");
     assert_eq!(popup.candidates, ["gamehour"]);
     assert_eq!(popup.anchor, 4);
-    assert!(console.complete());
-    assert_eq!(console.input(), "set gamehour");
-
-    console.insert_input(" ");
-    assert!(console.complete());
-    assert_eq!(console.input(), "set gamehour to");
 
     console.clear_input();
     console.insert_input("player.getpos ");
@@ -197,6 +191,27 @@ fn console_disabled_argument_hints_are_not_selectable() {
 }
 
 #[test]
+fn console_completion_fills_required_single_choice_arguments() {
+    let mut console = ConsoleState::default();
+    console.insert_input("set ");
+    assert!(console.complete());
+    assert_eq!(console.input(), "set gamehour");
+    assert!(console.insert_input(" "));
+    assert_eq!(console.input(), "set gamehour to ");
+
+    console.clear_input();
+    console.insert_input("set ");
+    assert!(console.click_completion_row(0));
+    assert_eq!(console.input(), "set gamehour to ");
+
+    console.clear_input();
+    console.insert_input("player.setav ");
+    assert!(console.complete());
+    assert!(console.insert_input(" "));
+    assert_eq!(console.input(), "player.setav aggression ");
+}
+
+#[test]
 fn console_completion_mouse_hover_click_and_wheel_scroll() {
     let mut console = ConsoleState::default();
     console.insert_input("player.getpos ");
@@ -230,14 +245,8 @@ fn console_completion_mouse_hover_click_and_wheel_scroll() {
     console.clear_input();
     console.insert_input("set ");
     assert!(console.click_completion_row(0));
-    assert_eq!(console.input(), "set gamehour ");
-    assert_eq!(
-        console
-            .completion_popup()
-            .expect("next arg popup")
-            .candidates,
-        ["to"]
-    );
+    assert_eq!(console.input(), "set gamehour to ");
+    assert!(console.completion_popup().is_none());
 }
 
 #[test]
