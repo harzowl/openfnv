@@ -12,6 +12,14 @@ tools/check.sh
 
 `tools/format.sh` wraps the shared formatting helper in the `docs/agent-rules` submodule. `tools/lint.sh` runs the lint commands invoked by the reusable lint workflow.
 
+## Directory layout
+
+The shared directory layout checker runs from `tools/check.sh` and `tools/lint.sh` with `directory_layout.toml`. It enforces the direct source-file budget and rejects numbered sibling chunks unless the owning directory is explicitly exempt. Run it directly with:
+
+```sh
+python3 docs/agent-rules/helpers/python/directory_layout.py --root . --config directory_layout.toml
+```
+
 ## Parity guard
 
 `tools/parity/guard.py` runs from the commit-msg hook. It requires a staged ledger update or a `Parity:` trailer when a Rust file named by a covered row changes.

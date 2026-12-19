@@ -3,7 +3,7 @@
 Follow shared [CI and hook rules](agent-rules/rules/general/ci.md). OpenFNV has three pull request workflows that call reusable workflows from the pinned `agent-rules` submodule, plus a weekly pin check:
 
 - **Format** (`format.yml`): calls `harzowl/agent-rules/.github/workflows/format.yml` pinned at the submodule commit and runs `tools/format.sh --check`. It formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON with pinned tools. No Nix in CI; Taplo, shfmt, nixfmt, Ruff and Prettier are installed directly. The pre-commit hook re-enters the dev shell when Nix is available, so local and CI versions must be moved together.
-- **Lint** (`lint.yml`): calls the reusable lint workflow pinned at the same commit with `tools/lint.sh`, `cargo-deny` and the Wayland/XKB packages. `tools/lint.sh` runs `xtask check`, the parity ledger, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
+- **Lint** (`lint.yml`): calls the reusable lint workflow pinned at the same commit with `tools/lint.sh`, `cargo-deny` and the Wayland/XKB packages. `tools/lint.sh` runs `xtask check`, the parity ledger, the shared directory layout check, the Python tests, clippy and `cargo deny`. The cheap checks run before clippy so a trivial failure reports in seconds.
 - **Tests** (`tests.yml`): calls the reusable tests workflow pinned at the same commit, running the workspace tests through nextest, then the workspace doc tests so `no_run` examples still compile.
 - **Outdated agent-rules pin** (`agent-rules-outdated.yml`): runs weekly and manually, calling the shared outdated-pin workflow. It opens or updates one issue when the pinned `docs/agent-rules` submodule is behind upstream `main`.
 
@@ -39,6 +39,7 @@ The script runs:
 tools/format.sh --check
 cargo run --quiet --package xtask -- check
 python3 tools/parity/ledger.py check
+python3 docs/agent-rules/helpers/python/directory_layout.py --root . --config directory_layout.toml
 python3 -m unittest discover -s tools/parity/tests
 python3 -m unittest discover -s tools/tests
 cargo clippy --workspace --all-targets -- -D warnings
