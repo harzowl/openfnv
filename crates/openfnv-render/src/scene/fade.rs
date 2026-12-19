@@ -207,8 +207,26 @@ impl SceneFade {
     }
 }
 
-/// Computes the retail near and far fade distances for a model bound radius.
-pub(crate) fn fade_range(radius: f32, grid_size: i32, lod: &Lod) -> (f32, f32) {
+/// Near and far fade distances for one scene model.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FadeRange {
+    /// Distance where the model starts fading out.
+    pub(crate) near: f32,
+
+    /// Distance where the model becomes fully hidden.
+    pub(crate) far: f32,
+}
+
+impl FadeRange {
+    /// Builds a fade distance range.
+    #[must_use]
+    pub(crate) const fn new(near: f32, far: f32) -> Self {
+        Self { near, far }
+    }
+}
+
+/// Computes the retail fade distances for a model bound radius.
+pub(crate) fn fade_range(radius: f32, grid_size: i32, lod: &Lod) -> FadeRange {
     let loaded_half = grid_size as f32 * CellGrid::world_size().value() * 0.5;
     let limit = loaded_half - (radius + LOADED_AREA_MARGIN);
     let scaled = radius * lod.bound_radius_multiplier;
@@ -228,7 +246,7 @@ pub(crate) fn fade_range(radius: f32, grid_size: i32, lod: &Lod) -> (f32, f32) {
         }
     }
 
-    (
+    FadeRange::new(
         near * lod.fade_distance_multiplier,
         far * lod.fade_distance_multiplier,
     )
@@ -243,7 +261,7 @@ pub(crate) fn target_fade(
     grid_size: i32,
     lod: &Lod,
 ) -> f32 {
-    let (near, far) = fade_range(radius, grid_size, lod);
+    let range = fade_range(radius, grid_size, lod);
     let dx = center.x - camera.x;
     let dy = center.y - camera.y;
     let dz = center.z - camera.z;
@@ -254,15 +272,15 @@ pub(crate) fn target_fade(
         distance * UNSCALED_DISTANCE
     };
 
-    if scaled <= near {
+    if scaled <= range.near {
         return 1.0;
     }
 
-    if scaled >= far {
+    if scaled >= range.far {
         return 0.0;
     }
 
-    1.0 - (scaled - near) / (far - near)
+    1.0 - (scaled - range.near) / (range.far - range.near)
 }
 
 /// Returns whether a snapped fade node is visible with threshold hysteresis.
