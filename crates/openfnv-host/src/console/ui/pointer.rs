@@ -22,6 +22,9 @@ enum DragTarget {
     Input,
 }
 
+/// Minimum pointer travel before a press becomes a text drag selection.
+const DRAG_THRESHOLD: f32 = 4.0;
+
 /// Last click used to count double and triple clicks on one console region.
 #[derive(Debug, Clone, Copy)]
 struct ClickRecord {
@@ -50,6 +53,9 @@ pub(crate) struct ConsoleInteraction {
     /// Text region currently being dragged, if any.
     drag: Option<DragTarget>,
 
+    /// Window pointer position where a text drag started.
+    drag_origin: Option<Vec2>,
+
     /// Last click for double/triple-click detection.
     last_click: Option<ClickRecord>,
 }
@@ -60,6 +66,7 @@ impl ConsoleInteraction {
         self.resizing = false;
         self.scrollbar_drag = false;
         self.drag = None;
+        self.drag_origin = None;
         self.last_click = None;
     }
 }
@@ -80,6 +87,7 @@ pub(crate) fn handle_pointer(
 
     if input.mouse.just_released(left) {
         interaction.drag = None;
+        interaction.drag_origin = None;
         interaction.resizing = false;
         interaction.scrollbar_drag = false;
     }
@@ -110,6 +118,7 @@ fn start_pointer_press(
     if input.handles.iter().any(|cursor| cursor.cursor_over) {
         interaction.resizing = true;
         interaction.drag = None;
+        interaction.drag_origin = None;
 
         return;
     }
@@ -119,6 +128,7 @@ fn start_pointer_press(
         && let Some(row) = suggestion_row(local, &input.metrics)
     {
         interaction.drag = None;
+        interaction.drag_origin = None;
         console.click_completion_row(row);
 
         return;
@@ -130,6 +140,7 @@ fn start_pointer_press(
     {
         interaction.scrollbar_drag = true;
         interaction.drag = None;
+        interaction.drag_origin = None;
         scrollbar_pointer(local, node, console);
 
         return;
@@ -141,6 +152,7 @@ fn start_pointer_press(
     {
         let count = click_count(interaction, DragTarget::Output, &input.time, cursor_window);
         interaction.drag = Some(DragTarget::Output);
+        interaction.drag_origin = cursor_window;
         select_output_click(console, count, line, column);
 
         return;
@@ -152,6 +164,7 @@ fn start_pointer_press(
         let count = click_count(interaction, DragTarget::Input, &input.time, cursor_window);
         let column = input_column(console, local, &input.metrics);
         interaction.drag = Some(DragTarget::Input);
+        interaction.drag_origin = cursor_window;
         select_input_click(console, count, column);
     }
 }
@@ -179,6 +192,10 @@ fn continue_pointer_drag(
     let Some(target) = interaction.drag else {
         return;
     };
+
+    if !drag_exceeded(interaction.drag_origin, cursor_window, DRAG_THRESHOLD) {
+        return;
+    }
 
     match target {
         DragTarget::Output => drag_output(input, console),
@@ -382,6 +399,13 @@ fn click_count(
     count
 }
 
+/// Returns whether pointer travel from drag start has exceeded `threshold`.
+fn drag_exceeded(origin: Option<Vec2>, cursor: Option<Vec2>, threshold: f32) -> bool {
+    origin
+        .zip(cursor)
+        .is_some_and(|(origin, cursor)| origin.distance(cursor) >= threshold)
+}
+
 /// Converts normalized cursor coordinates into logical pixels inside a node.
 fn local_point(cursor: &RelativeCursorPosition, node: &ComputedNode) -> Option<Vec2> {
     let normalized = cursor.normalized?;
@@ -420,5 +444,22 @@ fn input_column(console: &ConsoleState, local: Vec2, metrics: &ConsoleMetrics) -
         console.input_view_start()
     } else {
         console.input_view_start() + boundary as usize
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stationary_pointer_does_not_start_a_drag() {
+        let origin = Some(Vec2::new(100.0, 100.0));
+        let jitter = Some(Vec2::new(101.0, 101.0));
+        let moved = Some(Vec2::new(105.0, 100.0));
+
+        assert!(!drag_exceeded(origin, origin, DRAG_THRESHOLD));
+        assert!(!drag_exceeded(origin, jitter, DRAG_THRESHOLD));
+        assert!(drag_exceeded(origin, moved, DRAG_THRESHOLD));
+        assert!(!drag_exceeded(None, moved, DRAG_THRESHOLD));
     }
 }
