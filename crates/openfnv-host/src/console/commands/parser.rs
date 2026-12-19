@@ -32,7 +32,7 @@ pub(super) struct Invocation {
     /// Matching table entry.
     pub(super) command: &'static CommandInfo,
 
-    /// Reference owner resolved from a prefix or the default player reference.
+    /// Reference owner resolved from a prefix, console selection or player fallback.
     pub(super) owner: Option<FormId>,
 
     /// Positional values parsed using the command's parameter descriptors.
@@ -89,13 +89,9 @@ pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput,
         Some(prefix) => Some(resolve_owner(prefix, host)?),
         None => None,
     };
-    let owner = if command.requires_reference {
-        explicit_owner
-            .or_else(|| default_owner(host))
-            .or(Some(PLAYER_REFERENCE))
-    } else {
-        explicit_owner
-    };
+    let owner = explicit_owner
+        .or_else(|| default_owner(host))
+        .or_else(|| command.requires_reference.then_some(PLAYER_REFERENCE));
     let arguments = parse_arguments(command, &tokens[1..])?;
 
     Ok(ParsedInput::Command {
