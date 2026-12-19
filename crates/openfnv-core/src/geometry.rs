@@ -1,5 +1,6 @@
 //! Matrices, rows and index triples shared by engine layers.
 
+use crate::units::Radians;
 use crate::vector::{Direction, Offset, Position};
 
 /// One row of a 3 by 3 rotation matrix.
@@ -68,6 +69,24 @@ impl Quaternion {
     #[must_use]
     pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
         Self { w, x, y, z }
+    }
+}
+
+/// A rotation around one normalized direction axis.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct AxisAngle {
+    /// Normalized rotation axis.
+    pub axis: Direction,
+
+    /// Rotation angle around the axis.
+    pub angle: Radians,
+}
+
+impl AxisAngle {
+    /// Builds an axis-angle rotation from its owner values.
+    #[must_use]
+    pub const fn new(axis: Direction, angle: Radians) -> Self {
+        Self { axis, angle }
     }
 }
 

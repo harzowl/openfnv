@@ -118,6 +118,27 @@ impl Direction {
     }
 }
 
+/// A right, up and forward basis in three dimensions.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Basis {
+    /// Right axis.
+    pub right: Direction,
+
+    /// Up axis.
+    pub up: Direction,
+
+    /// Forward axis.
+    pub forward: Direction,
+}
+
+impl Basis {
+    /// Builds a basis from its named axes.
+    #[must_use]
+    pub const fn new(right: Direction, up: Direction, forward: Direction) -> Self {
+        Self { right, up, forward }
+    }
+}
+
 /// A linear velocity in three dimensions.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Velocity {

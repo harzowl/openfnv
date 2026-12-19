@@ -17,7 +17,7 @@ pub use arena::{Arena, Handle};
 pub use color::{ByteRgba, Rgb, Rgba};
 pub use form_id::{FormId, ObjectId, PluginId, ResolvedFormId};
 pub use geometry::{
-    Quaternion, RotationMatrix, RotationRow, TransformMatrix, TransformRow, Triangle,
+    AxisAngle, Quaternion, RotationMatrix, RotationRow, TransformMatrix, TransformRow, Triangle,
 };
 pub use jobs::{
     CancelToken, JobOutcome, JobPhase, JobPolicy, JobResponse, JobService, JobStatus, KeyedService,
@@ -25,6 +25,6 @@ pub use jobs::{
 };
 pub use units::{Degrees, GameTime, GameUnits, GameUnitsPerSecond, Radians, Seconds};
 pub use vector::{
-    Acceleration, Direction, Extents, Offset, PlanarDirection, Position, TextureCoordinate,
+    Acceleration, Basis, Direction, Extents, Offset, PlanarDirection, Position, TextureCoordinate,
     Velocity,
 };
