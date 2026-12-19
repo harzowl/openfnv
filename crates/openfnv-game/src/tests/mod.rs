@@ -152,10 +152,10 @@ fn wrap_angle(angle: f32) -> f32 {
     if angle >= PI { angle - TAU } else { angle }
 }
 
-fn look(session: &mut Session, pitch: f32, yaw: f32) {
+fn look(session: &mut Session, look: Rotation) {
     session.step(
         Input {
-            look: Rotation::new(Radians::new(pitch), Radians::new(0.0), Radians::new(yaw)),
+            look,
             ..Input::default()
         },
         Seconds::new(0.0),
@@ -263,7 +263,10 @@ fn look_applies_on_a_frame_without_a_fixed_step() {
     let mut session = settled_session();
     let start = session.pose().expect("pose").transform.rotation;
 
-    look(&mut session, 0.25, -0.5);
+    look(
+        &mut session,
+        Rotation::new(Radians::new(0.25), Radians::ZERO, Radians::new(-0.5)),
+    );
 
     let looked = session.pose().expect("pose").transform.rotation;
 
@@ -276,13 +279,19 @@ fn look_clamps_pitch_to_the_retail_limit() {
     let mut session = settled_session();
 
     let limit = Session::look_limit().value();
-    look(&mut session, 10.0, 0.0);
+    look(
+        &mut session,
+        Rotation::new(Radians::new(10.0), Radians::ZERO, Radians::ZERO),
+    );
     assert_eq!(
         session.pose().expect("pose").transform.rotation.pitch,
         limit
     );
 
-    look(&mut session, -20.0, 0.0);
+    look(
+        &mut session,
+        Rotation::new(Radians::new(-20.0), Radians::ZERO, Radians::ZERO),
+    );
     assert_eq!(
         session.pose().expect("pose").transform.rotation.pitch,
         -limit
@@ -294,13 +303,13 @@ fn look_wraps_yaw() {
     let mut session = settled_session();
     let start = session.pose().expect("pose").transform.rotation.yaw;
 
-    look(&mut session, 0.0, TAU * 2.0);
+    look(&mut session, Rotation::yaw(Radians::new(TAU * 2.0)));
 
     let yaw = wrapped_yaw(&session);
 
     assert!((yaw - start).abs() < 1e-4, "{yaw} from {start}");
 
-    look(&mut session, 0.0, 4.0);
+    look(&mut session, Rotation::yaw(Radians::new(4.0)));
 
     wrapped_yaw(&session);
 }

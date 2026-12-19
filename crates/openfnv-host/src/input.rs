@@ -4,7 +4,7 @@ use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec2;
 use openfnv_data::Rotation;
-use openfnv_game::{Input, mouse_look};
+use openfnv_game::{Input, MouseMotion, mouse_look};
 
 /// Maps the current keyboard state to session axes.
 ///
@@ -32,7 +32,7 @@ pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
 /// to turn right and look up.
 #[must_use]
 pub fn look_rotation(delta: Vec2) -> Rotation {
-    mouse_look(delta.x, delta.y)
+    mouse_look(MouseMotion::new(delta.x, delta.y))
 }
 
 /// Returns one axis from a positive and a negative key.
