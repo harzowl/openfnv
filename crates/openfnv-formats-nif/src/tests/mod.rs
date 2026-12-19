@@ -1,18 +1,11 @@
 //! Shared NIF test builders and helpers.
 
-mod container;
 mod geometry;
 mod hardening;
-mod hardening_collision;
 mod materials;
-mod nodes;
 mod precipitation;
-mod precipitation_fixture;
-mod precipitation_models;
-mod properties;
 mod retail;
 mod scene;
-mod shapes;
 
 use crate::{Nif, NifError};
 

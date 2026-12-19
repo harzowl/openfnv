@@ -451,18 +451,7 @@ fn prepares_collision_off_thread() {
 }
 
 mod console;
-mod console_actors;
-mod console_commands;
-mod console_features;
-mod console_primitives;
-mod console_repeat;
-mod console_settings;
-mod console_show_vars;
-mod console_world;
 mod debug;
-mod debug_panel;
 mod menu;
-mod quick_save;
-mod reticle;
-mod screenshot;
-mod settings;
+mod save;
+mod ui;

@@ -13,12 +13,12 @@ use openfnv_data::Script;
 use super::bytecode::FIRST_FUNCTION;
 use super::locals::Locals;
 use crate::ScriptHost;
-use crate::command_definition::CommandDefinition;
-use crate::command_parameter::{CommandArgument, CommandParameterDescriptor};
-use crate::command_status::{CommandBlocker, CommandStatus};
-use crate::console_command::{
+use crate::command::console::{
     ConsoleArgument, ConsoleCommandOutput, ConsoleDisplay, check_command_owner,
 };
+use crate::command::definition::CommandDefinition;
+use crate::command::parameter::{CommandArgument, CommandParameterDescriptor};
+use crate::command::status::{CommandBlocker, CommandStatus};
 use crate::error::ScriptError;
 
 /// Metadata shared by every declarative console, script and parser command.

@@ -10,8 +10,8 @@ use openfnv_data::{
 };
 use openfnv_world::{CellHandle, World};
 
-use crate::sky::color::{LAST_HOUR, NOON};
-use crate::sky::sun::Timing;
+use crate::sky::atmosphere::color::{LAST_HOUR, NOON};
+use crate::sky::celestial::sun::Timing;
 
 /// Resolved screen grade for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -1,17 +1,10 @@
 //! Session tests with a synthetic cell and the retail cell.
 
-mod activation;
-mod budgets;
-mod character;
-mod debug;
-mod fly;
 mod inventory;
-mod physics;
+mod player;
 mod save;
 mod script;
-mod sprint;
-mod water;
-mod weather;
+mod world;
 
 use std::f32::consts::{PI, TAU};
 

@@ -155,7 +155,7 @@ fn terrain_color(colors: Option<&ColorGrid>, column: usize, row: usize) -> Rgba 
     let Some(value) = colors.and_then(|grid| grid.color(column, row)) else {
         return Rgba::new(1.0, 1.0, 1.0, 1.0);
     };
-    let rgb = crate::sky::color::color(openfnv_data::ByteRgba {
+    let rgb = crate::sky::atmosphere::color::color(openfnv_data::ByteRgba {
         red: value.red,
         green: value.green,
         blue: value.blue,

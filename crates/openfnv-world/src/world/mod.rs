@@ -1,20 +1,11 @@
 //! The runtime world: form headers, components, cells and references.
 
-pub(crate) mod actors;
-pub(crate) mod editing;
-pub(crate) mod editor_queries;
-pub(crate) mod form_type;
-pub(crate) mod image_space;
-pub(crate) mod index;
-pub(crate) mod items;
-pub(crate) mod ownership;
-pub(crate) mod query;
-pub(crate) mod region;
-pub(crate) mod scripting;
-pub(crate) mod settings;
-pub(crate) mod spawn;
-pub(crate) mod water;
+mod actor;
+mod cells;
+mod edit;
+mod index;
 pub(crate) mod weather;
+pub use edit::settings::GameSettingChange;
 
 use std::collections::HashMap;
 
@@ -103,10 +94,10 @@ pub struct World {
     texture_sets: HashMap<FormHandle, TextureSet>,
 
     /// Inventory, form-list and leveled-list components.
-    pub(crate) inventory: items::InventoryComponents,
+    pub(crate) inventory: edit::items::InventoryComponents,
 
     /// Actor bases, factions, races, classes, perks and voice types.
-    pub(crate) actors: actors::ActorComponents,
+    pub(crate) actors: actor::actors::ActorComponents,
 
     /// Compiled ObScript records, keyed by form.
     pub(crate) scripts: HashMap<FormHandle, Script>,

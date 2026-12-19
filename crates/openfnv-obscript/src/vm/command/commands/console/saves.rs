@@ -12,7 +12,7 @@ use crate::{ExecuteConsoleCommand, ObscriptCommand};
     alias = "REFINI",
     description = "Refresh INI settings from file.",
     docs = "https://geckwiki.com/index.php?search=RefreshINI",
-    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct RefreshIni {}
 
@@ -31,7 +31,7 @@ impl ExecuteConsoleCommand for RefreshIni {
     alias = "save",
     description = "SaveGame <filename>",
     docs = "https://geckwiki.com/index.php?search=SaveGame",
-    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct SaveGame {
     /// Save name or requested file name.
@@ -60,7 +60,7 @@ impl ExecuteConsoleCommand for SaveGame {
     alias = "load",
     description = "LoadGame <filename>",
     docs = "https://geckwiki.com/index.php?search=LoadGame",
-    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct LoadGame {
     /// Save name or requested file name.
@@ -89,7 +89,7 @@ impl ExecuteConsoleCommand for LoadGame {
     alias = "saveini",
     description = "Writes all the .ini files.",
     docs = "https://geckwiki.com/index.php?search=SaveIniFiles",
-    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/saves.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct SaveIniFiles {}
 

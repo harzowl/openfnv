@@ -6404,7 +6404,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00535af0	9e852b306d07	fallout-shared	game	not-started			
 0x00535b30	971891390840	fallout-shared	game	implemented	crates/openfnv-render/src/terrain.rs	crates/openfnv-render/src/tests/mod.rs::builds_four_terrain_quadrants	quadrant world offsets; oracle pending
 0x00535b90	971891390840	fallout-shared	game	implemented	crates/openfnv-loader/src/loader/mod.rs	crates/openfnv-loader/src/tests/mod.rs::loads_the_base_plugin	loads landscape into the owning cell; resolves optional climate, image-space and worldspace links and weather sounds; oracle pending
-0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/records/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
+0x00535d00	b19c97893cab	fallout-shared	game	implemented	crates/openfnv-data/src/records/world/landscape/mod.rs	crates/openfnv-data/src/tests/landscape.rs::decodes_goodsprings_landscape_when_available	landscape chunk decoding; oracle pending
 0x00536d80	971891390840	fallout-shared	game	not-started			
 0x00537100	971891390840	fallout-shared	game	not-started			
 0x00537130	971891390840	fallout-shared	game	not-started			
@@ -6537,7 +6537,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00540ec0	ece20dda2466	top-level	game	not-started			
 0x00540fe0	ece20dda2466	top-level	game	not-started			
 0x00541250	ece20dda2466	top-level	game	not-started			
-0x005412a0	ece20dda2466	top-level	game	implemented	crates/openfnv-data/src/records/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	LTEX decode and texture set link; oracle pending
+0x005412a0	ece20dda2466	top-level	game	implemented	crates/openfnv-data/src/records/world/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	LTEX decode and texture set link; oracle pending
 0x00541440	ece20dda2466	top-level	game	not-started			
 0x00541540	971891390840	fallout-shared	game	not-started			
 0x00541570	8c603708de3a	fallout	game	not-started			
@@ -7356,7 +7356,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0056f6b0	72764e43840d	fallout	game	not-started			
 0x0056f700	f856d51599c0	fallout-shared	game	not-started			
 0x0056f930	f856d51599c0	fallout-shared	game	not-started			
-0x0056fa00	f856d51599c0	fallout-shared	game	partial	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::keeps_wall_art_vertical	clockwise X*Y*Z orientation; special only-yaw object flag missing; oracle pending
+0x0056fa00	f856d51599c0	fallout-shared	game	partial	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/scene/transform.rs::keeps_wall_art_vertical	clockwise X*Y*Z orientation; special only-yaw object flag missing; oracle pending
 0x0056fa90	f856d51599c0	fallout-shared	game	not-started			
 0x0056fac0	f856d51599c0	fallout-shared	game	not-started			
 0x0056fb10	f856d51599c0	fallout-shared	game	not-started			
@@ -7659,7 +7659,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x005807f0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005808e0	d637c1823ee0	fallout-shared	game	not-started			
-0x00580990	d637c1823ee0	fallout-shared	game	implemented	crates/openfnv-data/src/records/weather.rs	crates/openfnv-data/src/tests/weather.rs::decodes_weather_legacy_data_model_inam_and_sounds	WTHR fields, cloud layers, legacy DATA widening, NAM0 groups, MODL, INAM and SNAM; OBND and legacy fifth cloud slot ignored; oracle pending
+0x00580990	d637c1823ee0	fallout-shared	game	implemented	crates/openfnv-data/src/records/weather/record.rs	crates/openfnv-data/src/tests/weather.rs::decodes_weather_legacy_data_model_inam_and_sounds	WTHR fields, cloud layers, legacy DATA widening, NAM0 groups, MODL, INAM and SNAM; OBND and legacy fifth cloud slot ignored; oracle pending
 0x005813b0	d637c1823ee0	fallout-shared	game	not-started			
 0x005813d0	d637c1823ee0	fallout-shared	game	not-started			
 0x00581630	d637c1823ee0	fallout-shared	game	not-started			
@@ -7685,7 +7685,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00582690	11766e5ef3c5	fallout-shared	game	not-started			
 0x00582780	11766e5ef3c5	fallout-shared	game	not-started			
 0x005827d0	11766e5ef3c5	fallout-shared	game	not-started			
-0x00582940	11766e5ef3c5	fallout-shared	game	implemented	crates/openfnv-data/src/records/climate.rs	crates/openfnv-data/src/tests/weather.rs::weather_lists_prepend_sort_and_replace	prepend order, stable descending static-chance sort and non-empty replacement; oracle pending
+0x00582940	11766e5ef3c5	fallout-shared	game	implemented	crates/openfnv-data/src/records/weather/climate.rs	crates/openfnv-data/src/tests/weather.rs::weather_lists_prepend_sort_and_replace	prepend order, stable descending static-chance sort and non-empty replacement; oracle pending
 0x00582be0	0859184905ad	staging	staging	triage			staging-unclassified
 0x00582c20	e35e6114d671	fallout-shared	game	not-started			
 0x00582e00	e35e6114d671	fallout-shared	game	not-started			
@@ -8015,7 +8015,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00592560	4b21c0c89f81	fallout-shared	game	not-started			
 0x005926f0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592810	4b21c0c89f81	fallout-shared	game	not-started			
-0x005928a0	4b21c0c89f81	fallout-shared	game	implemented	crates/openfnv-data/src/records/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	TXST diffuse and normal paths; oracle pending
+0x005928a0	4b21c0c89f81	fallout-shared	game	implemented	crates/openfnv-data/src/records/world/textures.rs	crates/openfnv-data/src/tests/textures.rs::decodes_retail_landscape_textures_when_available	TXST diffuse and normal paths; oracle pending
 0x00592cc0	4b21c0c89f81	fallout-shared	game	not-started			
 0x00592cf0	971891390840	fallout-shared	game	not-started			
 0x00592d20	ab2aa5a8bcd1	bsmenu	game	not-started			
@@ -11358,7 +11358,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00631ab0	e93f5e704efd	staging	staging	triage			staging-unclassified
 0x00631c50	c10e6dc0d762	fallout-shared	game	not-started			
 0x00631ca0	7c1cd6df8b3e	havok	middleware	not-started			
-0x00631d60	0e3eab751232	havok	middleware	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::a_fuzzy_candidate_becomes_the_target_off_axis	exact ray and fuzzy sphere pick; collision triangles stand in for drawn triangles, per-body layers, actors, Havok/Gamebryo split and water pick missing; oracle pending
+0x00631d60	0e3eab751232	havok	middleware	partial	crates/openfnv-game/src/session/world/activation.rs	crates/openfnv-game/src/tests/world/activation.rs::a_fuzzy_candidate_becomes_the_target_off_axis	exact ray and fuzzy sphere pick; collision triangles stand in for drawn triangles, per-body layers, actors, Havok/Gamebryo split and water pick missing; oracle pending
 0x00632b40	e93f5e704efd	staging	staging	triage			staging-unclassified
 0x00632c30	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00632c60	12e498e120dd	staging	staging	triage			staging-unclassified
@@ -11379,7 +11379,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633080	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633160	77f434383961	fallout-shared	game	not-started			
 0x00633190	77f434383961	fallout-shared	game	not-started			
-0x00633260	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the atmosphere model; sky quad replaced by fog clear colour; exterior sunlight scaled by image-space dimmer; HDR bloom and final image-space grade run after the scene; interior distance fog update; exterior weather fog and frustum update missing; oracle pending
+0x00633260	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail/mod.rs::loads_the_retail_sky_models_when_available	loads the atmosphere model; sky quad replaced by fog clear colour; exterior sunlight scaled by image-space dimmer; HDR bloom and final image-space grade run after the scene; interior distance fog update; exterior weather fog and frustum update missing; oracle pending
 0x006335d0	77f434383961	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/sky/mod.rs::atmosphere_masks_select_weather_colours	bakes atmosphere masks into the dome palette scaled by image-space sky brightness; interior fog resolution; weather fog, water and frustum updates missing; oracle pending
 0x00633b40	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00633ba0	12e498e120dd	staging	staging	triage			staging-unclassified
@@ -11393,9 +11393,9 @@ address	unit	area	scope	status	rust_path	test	note
 0x00633dd0	b64b7c6abe87	fallout-shared	game	not-started			
 0x00633e00	b64b7c6abe87	fallout-shared	game	not-started			
 0x00633e30	b64b7c6abe87	fallout-shared	game	not-started			
-0x00633ed0	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	loads the four cloud layers in model order; cloud materials carry sky brightness; oracle pending
+0x00633ed0	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/render.rs	crates/openfnv-render/src/tests/retail/mod.rs::loads_the_retail_sky_models_when_available	loads the four cloud layers in model order; cloud materials carry sky brightness; oracle pending
 0x006340e0	b64b7c6abe87	fallout-shared	game	not-started			
-0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/sky/cloud_dome.rs	crates/openfnv-render/src/sky/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit, retained untextured or unreadable weather textures, hidden textureless layers and sky brightness; oracle pending
+0x00634110	b64b7c6abe87	fallout-shared	game	implemented	crates/openfnv-render/src/sky/clouds/cloud_dome.rs	crates/openfnv-render/src/sky/clouds/cloud_dome.rs::tests::cloud_textures_crossfade_and_commit	scroll, palette and previous/current texture crossfade with base commit, retained untextured or unreadable weather textures, hidden textureless layers and sky brightness; oracle pending
 0x006347a0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006347c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x00634830	ffe6e73b977e	bscore	game	not-started			
@@ -11425,7 +11425,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00636b20	d0101471aab9	fallout-shared	game	not-started			
 0x00636bb0	d0101471aab9	fallout-shared	game	not-started			
 0x00636bd0	d0101471aab9	fallout-shared	game	not-started			
-0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading, scripted activator roots and previous/current root swap; retail script oracle pending
+0x00636c40	d0101471aab9	fallout-shared	game	partial	crates/openfnv-render/src/precipitation/mod.rs	crates/openfnv-render/src/tests/precipitation/mod.rs::builds_quad_templates_and_particle_seeds	weather MODL model loading, scripted activator roots and previous/current root swap; retail script oracle pending
 0x00636ed0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377c0	12e498e120dd	staging	staging	triage			staging-unclassified
 0x006377e0	250b7e0d4394	fallout	game	not-started			
@@ -11460,19 +11460,19 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063a3c0	8c603708de3a	fallout	game	not-started			
 0x0063a3f0	da852fc45c26	fallout	game	not-started			
 0x0063a610	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/dome.rs	crates/openfnv-render/src/tests/retail.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; vanilla precipitation comes from scripted activators; oracle pending
+0x0063a630	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/dome/mod.rs	crates/openfnv-render/src/tests/retail/mod.rs::loads_the_retail_sky_models_when_available	atmosphere, cloud and sun roots; stars and moons render separately; vanilla precipitation comes from scripted activators; oracle pending
 0x0063ac70	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b0a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b120	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/sky/mod.rs::atmosphere_masks_select_weather_colours	time-slot palette blend, atmosphere masks, outdoor sunlight dimmer and interior XCLL colours; path mode, flash and full colour table missing; oracle pending
-0x0063b600	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/cloud.rs	crates/openfnv-render/src/sky/cloud.rs::tests::carries_tint_transition_and_scroll	per-layer material tint, transition, scroll and sky brightness assignment; oracle pending
+0x0063b600	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/clouds/cloud.rs	crates/openfnv-render/src/sky/clouds/cloud.rs::tests::carries_tint_transition_and_scroll	per-layer material tint, transition, scroll and sky brightness assignment; oracle pending
 0x0063b630	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063b9b0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063ba30	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bab0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063bb40	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063bb70	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_cloud_slots_take_the_other_weathers_color	zero-source color fallback during weather blend; oracle pending
-0x0063bc60	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/color.rs	crates/openfnv-render/src/tests/sky_units.rs::zero_layer_weathers_use_built_in_cloud_colors	zero-layer default colors, layer wrap and time-slot selection; oracle pending
-0x0063bce0	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/interior.rs	crates/openfnv-render/src/sky/interior.rs::interior_fog_reads_cell_distances_and_power	interior XCLL fog near, far, power and retail fallbacks; water, weather, camera far-plane and sky mode updates missing; oracle pending
+0x0063bb70	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/atmosphere/color.rs	crates/openfnv-render/src/tests/sky/units.rs::zero_cloud_slots_take_the_other_weathers_color	zero-source color fallback during weather blend; oracle pending
+0x0063bc60	a87f8e1e69b2	fallout-shared	game	implemented	crates/openfnv-render/src/sky/atmosphere/color.rs	crates/openfnv-render/src/tests/sky/units.rs::zero_layer_weathers_use_built_in_cloud_colors	zero-layer default colors, layer wrap and time-slot selection; oracle pending
+0x0063bce0	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/atmosphere/interior.rs	crates/openfnv-render/src/sky/atmosphere/interior.rs::interior_fog_reads_cell_distances_and_power	interior XCLL fog near, far, power and retail fallbacks; water, weather, camera far-plane and sky mode updates missing; oracle pending
 0x0063c420	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c440	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c460	a87f8e1e69b2	fallout-shared	game	not-started			
@@ -11487,7 +11487,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0063c8a0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c8f0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063c9f0	a87f8e1e69b2	fallout-shared	game	not-started			
-0x0063ca20	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	climate change reloads sun textures and palette; moons, stars and cloud-state reset missing; sky brightness applied to sun and moon; oracle pending
+0x0063ca20	a87f8e1e69b2	fallout-shared	game	partial	crates/openfnv-render/src/sky/mod.rs	crates/openfnv-render/src/tests/retail/mod.rs::resolves_goodsprings_sun_billboards_and_textures	climate change reloads sun textures and palette; moons, stars and cloud-state reset missing; sky brightness applied to sun and moon; oracle pending
 0x0063cfa0	a87f8e1e69b2	fallout-shared	game	not-started			
 0x0063cfe0	21e1906d19b4	fallout	game	not-started			
 0x0063d000	a87f8e1e69b2	fallout-shared	game	not-started			
@@ -11539,8 +11539,8 @@ address	unit	area	scope	status	rust_path	test	note
 0x00640670	89e85270a23e	fallout-shared	game	not-started			
 0x006406a0	89e85270a23e	fallout-shared	game	not-started			
 0x006407e0	89e85270a23e	fallout-shared	game	not-started			
-0x00640810	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/celestial.rs	crates/openfnv-render/src/tests/retail.rs::resolves_goodsprings_sun_billboards_and_textures	base and glare billboard quads, sizes, materials, sky brightness and climate textures; directional light and occlusion pick missing; oracle pending
-0x00641830	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/sun.rs	crates/openfnv-render/src/sky/sun.rs::exterior_sun_follows_the_retail_sky_window	billboard path, disc and glare alpha, light direction and glare scale; occlusion approximated by ray cast; previous-weather crossfade missing; oracle pending
+0x00640810	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/celestial/mod.rs	crates/openfnv-render/src/tests/retail/mod.rs::resolves_goodsprings_sun_billboards_and_textures	base and glare billboard quads, sizes, materials, sky brightness and climate textures; directional light and occlusion pick missing; oracle pending
+0x00641830	89e85270a23e	fallout-shared	game	partial	crates/openfnv-render/src/sky/celestial/sun.rs	crates/openfnv-render/src/sky/celestial/sun.rs::exterior_sun_follows_the_retail_sky_window	billboard path, disc and glare alpha, light direction and glare scale; occlusion approximated by ray cast; previous-weather crossfade missing; oracle pending
 0x00642660	89e85270a23e	fallout-shared	game	not-started			
 0x00642680	89e85270a23e	fallout-shared	game	not-started			
 0x006426a0	89e85270a23e	fallout-shared	game	not-started			
@@ -15599,7 +15599,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x0070bbc0	82d2fce61787	fallout	game	not-started			
 0x0070bbe0	82d2fce61787	fallout	game	not-started			
 0x0070bc00	82d2fce61787	fallout	game	not-started			
-0x0070bc20	82d2fce61787	fallout	game	partial	crates/openfnv-game/src/session/activation.rs	crates/openfnv-game/src/tests/activation.rs::the_crosshair_targets_a_door_ahead_in_reach	crosshair view pick, game-setting range/radius and load-door target; telekinesis, water pick, HUD target update and pick location missing; oracle pending
+0x0070bc20	82d2fce61787	fallout	game	partial	crates/openfnv-game/src/session/world/activation.rs	crates/openfnv-game/src/tests/world/activation.rs::the_crosshair_targets_a_door_ahead_in_reach	crosshair view pick, game-setting range/radius and load-door target; telekinesis, water pick, HUD target update and pick location missing; oracle pending
 0x0070c3b0	82d2fce61787	fallout	game	not-started			
 0x0070c3d0	82d2fce61787	fallout	game	not-started			
 0x0070c3f0	82d2fce61787	fallout	game	not-started			
@@ -27231,7 +27231,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00a58b00	1887bc63428c	gamebryo	middleware	not-started			
 0x00a592c0	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59400	ae28bb886bd6	fallout-shared	game	not-started			
-0x00a59540	1887bc63428c	gamebryo	middleware	replacement	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/transform.rs::applies_x_before_z	clockwise X*Y*Z Euler matrix; oracle pending
+0x00a59540	1887bc63428c	gamebryo	middleware	replacement	crates/openfnv-render/src/transform.rs	crates/openfnv-render/src/tests/scene/transform.rs::applies_x_before_z	clockwise X*Y*Z Euler matrix; oracle pending
 0x00a59660	1887bc63428c	gamebryo	middleware	not-started			
 0x00a59780	1887bc63428c	gamebryo	middleware	not-started			
 0x00a598a0	1887bc63428c	gamebryo	middleware	not-started			
@@ -33622,7 +33622,7 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1e850	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e8e0	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1e9a0	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
-0x00c1eb20	4547c82c77cc	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_mesh_emitter_modes_and_repeats_mesh_template	vertex, edge and face mesh emission modes and mesh template repetition; skinning and oracle pending
+0x00c1eb20	4547c82c77cc	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation/mod.rs::samples_mesh_emitter_modes_and_repeats_mesh_template	vertex, edge and face mesh emission modes and mesh template repetition; skinning and oracle pending
 0x00c1f050	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1f360	6e70f996c58c	unmapped	unmapped	triage			unmapped-unclassified
 0x00c1f420	d93ee6bf0677	staging	staging	triage			staging-unclassified
@@ -33640,17 +33640,17 @@ address	unit	area	scope	status	rust_path	test	note
 0x00c1fa20	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa30	4547c82c77cc	gamebryo	middleware	not-started			
 0x00c1fa40	4547c82c77cc	gamebryo	middleware	not-started			
-0x00c1fa50	d4786a20a549	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	cylinder volume seed sampling; oracle pending
+0x00c1fa50	d4786a20a549	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation/mod.rs::samples_sphere_and_cylinder_volumes	cylinder volume seed sampling; oracle pending
 0x00c1fba0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fbf0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc20	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fc40	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fca0	d4786a20a549	gamebryo	middleware	not-started			
 0x00c1fd00	d4786a20a549	gamebryo	middleware	not-started			
-0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::builds_quad_templates_and_particle_seeds	box volume seed sampling and rotated emitter velocity; oracle pending
+0x00c1fdd0	80f2ade9f21c	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation/mod.rs::builds_quad_templates_and_particle_seeds	box volume seed sampling and rotated emitter velocity; oracle pending
 0x00c1fde0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fe10	58936db24f90	gamebryo	middleware	not-started			
-0x00c1fe20	58936db24f90	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation.rs::samples_sphere_and_cylinder_volumes	sphere volume seed sampling; oracle pending
+0x00c1fe20	58936db24f90	gamebryo	middleware	partial	crates/openfnv-render/src/precipitation/geometry/sample.rs	crates/openfnv-render/src/tests/precipitation/mod.rs::samples_sphere_and_cylinder_volumes	sphere volume seed sampling; oracle pending
 0x00c1ffa0	58936db24f90	gamebryo	middleware	not-started			
 0x00c1fff0	58936db24f90	gamebryo	middleware	not-started			
 0x00c20020	58936db24f90	gamebryo	middleware	not-started			

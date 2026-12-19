@@ -7,7 +7,7 @@ use openfnv_core::Direction;
 use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationTransform};
 
 use super::geometry::PrecipitationGeometry;
-use crate::sky::material::*;
+use crate::sky::dome::material::*;
 
 /// The compiled precipitation vertex and fragment shader.
 const PRECIPITATION_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(

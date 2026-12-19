@@ -13,26 +13,15 @@ use openfnv_obscript::ScriptRuntime;
 
 use crate::error::{Result, SessionError};
 
-pub use access::mouse_look;
-use access::player_rotation;
-use character::character_config;
-
-mod access;
-mod activation;
-mod actors;
-mod cells;
-mod character;
-mod fly;
 mod inventory;
-mod physics;
+mod player;
 mod save;
-mod save_inventory;
-mod script;
-mod terrain;
-mod water;
-mod weather;
+mod world;
 
-pub use terrain::{
+pub use player::mouse_look;
+use player::{character_config, player_rotation};
+use world::terrain;
+pub use world::terrain::{
     TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
     add_window_terrain_snapshot, snapshot_window_terrain,
 };
@@ -265,7 +254,7 @@ impl Session {
         let spawn_position = spawn.transform.position;
         weather.enter_cell(world, cell, worldspace, spawn_position);
 
-        if let Some(mode) = weather::sky_mode(world, cell, worldspace) {
+        if let Some(mode) = world::sky_mode(world, cell, worldspace) {
             weather.update_mode(world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
         }
 
@@ -424,7 +413,7 @@ impl Session {
         self.decay_weather_flash(delta);
 
         if self.flying {
-            self::fly::fly(
+            player::fly::fly(
                 &mut self.physics,
                 &mut self.character,
                 self.rotation,
