@@ -23,9 +23,9 @@ use crate::precipitation::{
 };
 use crate::scene::assets::{from_bevy_direction, to_bevy};
 pub(crate) use crate::sky::SkyLookFrame;
+use crate::sky::atmosphere::exterior_fog::FogValues;
 use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
-use crate::sky::exterior_fog::FogValues;
 use crate::sky::{Sky, SkyLook, resolve_sky_look};
 use crate::terrain::material::{TerrainMaterial, TerrainUniform};
 
@@ -75,16 +75,16 @@ impl Plugin for OpenFnvRenderPlugin {
         app.init_resource::<SkyLookFrame>()
             .init_resource::<SkyDomeState>()
             .init_resource::<PrecipitationState>()
-            .init_resource::<crate::sky::stars::StarsState>()
-            .init_resource::<crate::sky::moons_render::MoonsState>()
+            .init_resource::<crate::sky::celestial::stars::StarsState>()
+            .init_resource::<crate::sky::celestial::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<crate::settings::RenderSettings>()
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::material::world::WorldMaterialPlugin)
             .add_plugins(crate::sky::atmosphere::SkyAtmospherePlugin)
-            .add_plugins(crate::sky::billboard::SkyBillboardPlugin)
-            .add_plugins(crate::sky::cloud::SkyCloudPlugin)
-            .add_plugins(crate::sky::occlusion::SunOcclusionPlugin)
+            .add_plugins(crate::sky::dome::billboard::SkyBillboardPlugin)
+            .add_plugins(crate::sky::clouds::cloud::SkyCloudPlugin)
+            .add_plugins(crate::sky::celestial::occlusion::SunOcclusionPlugin)
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
             .add_plugins(crate::scene::stream::SceneStreamPlugin)
@@ -109,8 +109,8 @@ impl Plugin for OpenFnvRenderPlugin {
                     update_terrain_materials,
                     update_sky_dome,
                     update_precipitation,
-                    crate::sky::stars::update_stars,
-                    crate::sky::moons_render::update_moons,
+                    crate::sky::celestial::stars::update_stars,
+                    crate::sky::celestial::moons_render::update_moons,
                     update_sun_billboards,
                     update_render_settings,
                     update_present_mode,
@@ -129,7 +129,7 @@ fn spawn_light(mut commands: Commands) {
             shadow_maps_enabled: false,
             ..DirectionalLight::default()
         },
-        crate::sky::sun::sun_transform(Direction::new(0.0, 0.0, 1.0)),
+        crate::sky::celestial::sun::sun_transform(Direction::new(0.0, 0.0, 1.0)),
     ));
 }
 
@@ -230,7 +230,7 @@ fn update_weather(
     if let Ok((mut light, mut transform)) = outputs.sun.single_mut() {
         light.color = linear_color(sunlight);
         light.illuminance = sun_illuminance(exposure);
-        *transform = crate::sky::sun::sun_transform(sun_direction);
+        *transform = crate::sky::celestial::sun::sun_transform(sun_direction);
     }
 
     apply_image_space_uniform(

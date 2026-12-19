@@ -22,7 +22,7 @@ impl ExecuteCommand for GetActorValue {
 
 /// Sets one actor value's base value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00f, name = "SetActorValue", owner, console_result = silent, alias = "SetAV", description = "Set an actor value. [player.setav luck, 75]", docs = "https://geckwiki.com/index.php/SetActorValue", audit = "openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-host/src/tests/console_actors/mod.rs")]
+#[command(index = 0x00f, name = "SetActorValue", owner, console_result = silent, alias = "SetAV", description = "Set an actor value. [player.setav luck, 75]", docs = "https://geckwiki.com/index.php/SetActorValue", audit = "openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-host/src/tests/console/actors/mod.rs")]
 struct SetActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]

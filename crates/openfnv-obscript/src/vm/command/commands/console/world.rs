@@ -17,7 +17,7 @@ use crate::{ConsoleOutcome, ExecuteConsoleCommand, ObscriptCommand};
     alias = "TGM",
     description = "Toggle God mode",
     docs = "https://geckwiki.com/index.php?search=ToggleGodMode",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_actors/mod.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/actors/mod.rs"
 )]
 struct ToggleGodMode {}
 
@@ -40,7 +40,7 @@ impl ExecuteConsoleCommand for ToggleGodMode {
     alias = "TSCR",
     description = "Turn Script processing on/off",
     docs = "https://geckwiki.com/index.php?search=ToggleScripts",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_primitives.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/primitives.rs"
 )]
 struct ToggleScripts {}
 
@@ -63,7 +63,7 @@ impl ExecuteConsoleCommand for ToggleScripts {
     alias = "COW",
     description = "[COW worldname -10 5]",
     docs = "https://geckwiki.com/index.php?search=CenterOnWorld",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_world.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/world.rs"
 )]
 struct CenterOnWorld {
     /// Worldspace name or FormID.
@@ -99,7 +99,7 @@ impl ExecuteConsoleCommand for CenterOnWorld {
     alias = "inv",
     description = "Shows reference inventory",
     docs = "https://geckwiki.com/index.php?search=ShowInventory",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_primitives.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/primitives.rs"
 )]
 struct ShowInventory {}
 
@@ -122,7 +122,7 @@ impl ExecuteConsoleCommand for ShowInventory {
     alias = "zap",
     description = "Deletes the specified object ref",
     docs = "https://geckwiki.com/index.php?search=DeleteReference",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_world.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/world.rs"
 )]
 struct DeleteReference {}
 
@@ -148,7 +148,7 @@ impl ExecuteConsoleCommand for DeleteReference {
     alias = "GetAVInfo",
     description = "Get detailed an actor value info. [player.getav luck]",
     docs = "https://geckwiki.com/index.php?search=GetActorValueInfo",
-    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console_actors/mod.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console/world.rs;openfnv-host/src/tests/console/actors/mod.rs"
 )]
 struct GetActorValueInfo {
     /// Actor value whose layers are printed.

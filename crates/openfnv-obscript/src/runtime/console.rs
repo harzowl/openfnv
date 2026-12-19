@@ -4,7 +4,7 @@ use openfnv_core::FormId;
 use openfnv_world::World;
 
 use super::ScriptRuntime;
-use crate::console_command::{ConsoleArgument, ConsoleCommandOutput};
+use crate::command::console::{ConsoleArgument, ConsoleCommandOutput};
 use crate::host::ScriptView;
 
 impl ScriptRuntime {

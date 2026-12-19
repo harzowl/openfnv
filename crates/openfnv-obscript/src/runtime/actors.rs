@@ -5,9 +5,9 @@ use openfnv_data::ActorValue;
 use openfnv_world::World;
 
 use super::ScriptRuntime;
+use crate::host::actor::support as actor_support;
 use crate::host::{
-    ActorHost, HostAdapter, PLAYER_REFERENCE, ScriptView, WorldEditHost, actor_support,
-    in_my_owned_cell,
+    ActorHost, HostAdapter, PLAYER_REFERENCE, ScriptView, WorldEditHost, in_my_owned_cell,
 };
 
 impl ScriptRuntime {

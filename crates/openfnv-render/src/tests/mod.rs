@@ -1,24 +1,11 @@
 //! Render-state, transform and terrain tests.
 
-mod fade;
-mod fog;
 mod image_space;
-mod image_space_hdr;
-mod image_space_persistence;
-mod moons;
 mod precipitation;
-mod precipitation_retail;
-mod precipitation_visibility;
 pub(crate) mod retail;
-mod retail_imposter;
-mod retail_worker;
+mod scene;
 mod sky;
-mod sky_units;
-mod systems;
 mod terrain;
-mod terrain_retail;
-mod texture_fallback;
-mod transform;
 
 use openfnv_core::{
     Direction, Position, Rgb, Rgba, TextureCoordinate, TransformMatrix, TransformRow,
@@ -351,8 +338,8 @@ fn normalized_lighting_compensates_bevy_pbr_factors() {
 fn distance_fog_follows_interior_lighting() {
     use bevy::pbr::FogFalloff;
 
-    let lighting = crate::sky::interior::saloon_lighting();
-    let interior = crate::sky::interior::InteriorFog::from_lighting(Some(lighting));
+    let lighting = crate::sky::atmosphere::interior::saloon_lighting();
+    let interior = crate::sky::atmosphere::interior::InteriorFog::from_lighting(Some(lighting));
     let mut fog = crate::render::exterior_fog();
 
     crate::render::apply_distance_fog(&mut fog, Some(interior.into()));

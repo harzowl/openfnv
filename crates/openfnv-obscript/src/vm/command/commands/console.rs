@@ -53,7 +53,7 @@ fn toggle_outcome(enabled: Option<bool>, enabled_line: &str, disabled_line: &str
     alias = "TST",
     description = "Show global scripts and variables.",
     docs = "https://geckwiki.com/index.php?search=Show",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_primitives.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/primitives.rs"
 )]
 struct Show {
     /// Numeric value printed by the command.
@@ -79,7 +79,7 @@ impl ExecuteConsoleCommand for Show {
     alias = "SV",
     description = "Show variables on object. [player->sv]",
     docs = "https://geckwiki.com/index.php?search=ShowVars",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_primitives.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/primitives.rs"
 )]
 struct ShowVars {}
 
@@ -101,7 +101,7 @@ impl ExecuteConsoleCommand for ShowVars {
     alias = "TCL",
     description = "Toggle collision (no clipping).",
     docs = "https://geckwiki.com/index.php?search=ToggleCollision",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct ToggleCollision {}
 
@@ -121,7 +121,7 @@ impl ExecuteConsoleCommand for ToggleCollision {
     name = "Help",
     description = "Show this help.",
     docs = "https://geckwiki.com/index.php?search=Help",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct Help {
     /// Optional search text.
@@ -151,7 +151,7 @@ impl ExecuteConsoleCommand for Help {
     alias = "PRID",
     description = "Select a reference by id for the console.",
     docs = "https://geckwiki.com/index.php?search=PickRefByID",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_world.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/world.rs"
 )]
 struct PickRefById {
     /// Reference form resolved from the console token.
@@ -178,7 +178,7 @@ impl ExecuteConsoleCommand for PickRefById {
     alias = "COC",
     description = "Teleport to the named cell.",
     docs = "https://geckwiki.com/index.php?search=CenterOnCell",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_world.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/world.rs"
 )]
 struct CenterOnCell {
     /// Cell or worldspace name.
@@ -203,7 +203,7 @@ impl ExecuteConsoleCommand for CenterOnCell {
     alias = "SetGS",
     description = "Set a game setting value.",
     docs = "https://geckwiki.com/index.php?search=SetGameSetting",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct SetGameSetting {
     /// Game-setting editor ID.
@@ -230,7 +230,7 @@ impl ExecuteConsoleCommand for SetGameSetting {
     alias = "SetINI",
     description = "\"setting:category\" value",
     docs = "https://geckwiki.com/index.php?search=SetINISetting",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct SetIniSetting {
     /// Original INI setting name.
@@ -257,7 +257,7 @@ impl ExecuteConsoleCommand for SetIniSetting {
     alias = "GetINI",
     description = "\"setting:category\"",
     docs = "https://geckwiki.com/index.php?search=GetINISetting",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_commands.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/commands.rs"
 )]
 struct GetIniSetting {
     /// Original INI setting name.
@@ -280,7 +280,7 @@ impl ExecuteConsoleCommand for GetIniSetting {
     alias = "COE",
     description = "Teleport to exterior cell coordinates.",
     docs = "https://geckwiki.com/index.php?search=CenterOnExterior",
-    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console_world.rs"
+    audit = "openfnv-obscript/src/vm/command/commands/console.rs;openfnv-host/src/tests/console/world.rs"
 )]
 struct CenterOnExterior {
     /// Exterior grid X coordinate.

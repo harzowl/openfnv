@@ -1,0 +1,8 @@
+//! Cell, reference, region, landscape and world-object records.
+
+pub(crate) mod cell;
+pub(crate) mod landscape;
+pub(crate) mod reference;
+pub(crate) mod region;
+pub(crate) mod static_record;
+pub(crate) mod textures;

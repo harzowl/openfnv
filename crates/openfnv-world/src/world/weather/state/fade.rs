@@ -64,7 +64,7 @@ impl WeatherState {
     }
 
     /// Advances the current/previous transition share.
-    pub(super) fn advance_fade(&mut self, world: &World, hour: f32) {
+    pub(crate) fn advance_fade(&mut self, world: &World, hour: f32) {
         let (Some(current), Some(_)) = (self.current, self.previous) else {
             self.percent = if self.current.is_some() { 1.0 } else { 0.0 };
 

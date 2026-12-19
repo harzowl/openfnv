@@ -1,6 +1,6 @@
 //! Retail distant-land material and shader specialization.
 
-use crate::sky::material::*;
+use crate::sky::dome::material::*;
 
 /// The compiled distant-land vertex and fragment shader.
 const TERRAIN_LOD_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(

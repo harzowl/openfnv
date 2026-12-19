@@ -1,37 +1,25 @@
 //! Weather-derived sky colours and the gradient pass.
 
 pub(crate) mod atmosphere;
-pub(crate) mod billboard;
 pub(crate) mod celestial;
-pub(crate) mod cloud;
-pub(crate) mod cloud_dome;
-pub(crate) mod color;
+pub(crate) mod clouds;
 pub(crate) mod dome;
-pub(crate) mod exterior_fog;
-pub(crate) mod frame;
-pub(crate) mod interior;
-pub(crate) mod material;
-pub(crate) mod moons;
-pub(crate) mod moons_render;
-pub(crate) mod occlusion;
-pub(crate) mod stars;
-pub(crate) mod sun;
 
-use crate::sky::color::CloudLayerSet;
+use crate::sky::atmosphere::color::CloudLayerSet;
 use openfnv_core::{GameTime, Position, Rgb};
 use openfnv_world::{CellHandle, WeatherFrame, World};
 
-pub use crate::sky::color::Sky;
-pub(crate) use crate::sky::color::color;
-use crate::sky::color::{
+pub use crate::sky::atmosphere::color::Sky;
+pub(crate) use crate::sky::atmosphere::color::color;
+use crate::sky::atmosphere::color::{
     DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, cloud_layer,
     finish_color,
 };
-pub(crate) use frame::{SkyLookFrame, resolve_sky_look};
+pub(crate) use atmosphere::frame::{SkyLookFrame, resolve_sky_look};
 
-use crate::sky::exterior_fog::{ExteriorFog, FogValues};
-use crate::sky::interior::InteriorFog;
-use crate::sky::sun::{SunLook, Timing, WeatherMix};
+use crate::sky::atmosphere::exterior_fog::{ExteriorFog, FogValues};
+use crate::sky::atmosphere::interior::InteriorFog;
+use crate::sky::celestial::sun::{SunLook, Timing, WeatherMix};
 
 /// Full sky look for the dome and clouds.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,10 +49,10 @@ pub(crate) struct SkyLook {
     pub image_space: crate::image_space::ImageSpaceLook,
 
     /// Climate star layer fade, tint, rotation and model.
-    pub stars_look: crate::sky::stars::StarsLook,
+    pub stars_look: crate::sky::celestial::stars::StarsLook,
 
     /// Climate moon positions, phases, visibility and textures.
-    pub moons_look: crate::sky::moons::MoonsLook,
+    pub moons_look: crate::sky::celestial::moons::MoonsLook,
 }
 
 impl SkyLook {
@@ -95,8 +83,8 @@ impl SkyLook {
             fog: None,
             sun_look: SunLook::neutral(),
             image_space: crate::image_space::ImageSpaceLook::default(),
-            stars_look: crate::sky::stars::StarsLook::default(),
-            moons_look: crate::sky::moons::MoonsLook::default(),
+            stars_look: crate::sky::celestial::stars::StarsLook::default(),
+            moons_look: crate::sky::celestial::moons::MoonsLook::default(),
         }
     }
 
@@ -291,7 +279,7 @@ impl SkyLook {
             0.0,
             limits,
         );
-        let stars_look = crate::sky::stars::StarsLook::resolve(
+        let stars_look = crate::sky::celestial::stars::StarsLook::resolve(
             world,
             climate_data,
             stars_color,
@@ -300,7 +288,7 @@ impl SkyLook {
             timing,
             extension,
         );
-        let moons_look = crate::sky::moons::MoonsLook::resolve(
+        let moons_look = crate::sky::celestial::moons::MoonsLook::resolve(
             world,
             climate_data,
             hour,

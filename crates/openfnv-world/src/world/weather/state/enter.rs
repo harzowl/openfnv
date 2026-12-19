@@ -86,7 +86,7 @@ impl WeatherState {
     }
 
     /// Clears weather, override and reroll state for a new climate.
-    pub(super) fn change_climate(&mut self, climate: FormHandle) {
+    pub(crate) fn change_climate(&mut self, climate: FormHandle) {
         self.climate = Some(climate);
         self.default_weather = None;
         self.region_weathers.clear();

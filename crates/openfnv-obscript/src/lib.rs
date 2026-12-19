@@ -10,15 +10,10 @@
 extern crate self as openfnv_obscript;
 
 mod actor_state;
-mod command_definition;
-mod command_parameter;
-mod command_status;
-mod command_table;
-mod console_command;
+mod command;
 mod error;
 mod host;
 mod inventory;
-mod parser_command;
 mod random;
 mod runtime;
 mod state;
@@ -30,16 +25,16 @@ pub use openfnv_obscript_derive::ObscriptCommand;
 pub use openfnv_data::ActorValue;
 pub use openfnv_data::Script;
 
-pub use command_definition::CommandDefinition;
-pub use command_parameter::{
-    CommandArgument, CommandParameter, CommandParameterDescriptor, CommandParameterKind,
-};
-pub use command_status::{CommandBlocker, CommandStatus};
-pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
-pub use console_command::{
+pub use command::console::{
     ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandOutput,
     ConsoleCommandRegistration, ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
 };
+pub use command::definition::CommandDefinition;
+pub use command::parameter::{
+    CommandArgument, CommandParameter, CommandParameterDescriptor, CommandParameterKind,
+};
+pub use command::status::{CommandBlocker, CommandStatus};
+pub use command::table::{CommandInfo, CommandScope, CommandTable, command_table};
 
 /// Returns the canonical names of all registered ObScript runtime commands.
 #[must_use]
@@ -50,7 +45,7 @@ pub fn registered_script_commands() -> Vec<&'static str> {
 /// Returns the canonical names of all implemented console-only commands.
 #[must_use]
 pub fn registered_console_commands() -> Vec<&'static str> {
-    console_command::registered_console_commands()
+    command::console::registered_console_commands()
 }
 
 /// Returns the canonical names of all declared script commands.
@@ -62,7 +57,7 @@ pub fn declared_script_commands() -> Vec<&'static str> {
 /// Returns the canonical names of all declared console-only commands.
 #[must_use]
 pub fn declared_console_commands() -> Vec<&'static str> {
-    console_command::declared_console_commands()
+    command::console::declared_console_commands()
 }
 
 /// Returns the derived argument schema for one registered script command.
@@ -112,7 +107,7 @@ pub fn execute_console_command(
     owner: Option<openfnv_core::FormId>,
     host: &mut dyn ConsoleHost,
 ) -> Option<Result<ConsoleOutcome, ScriptError>> {
-    console_command::execute(name, args, owner, host)
+    command::console::execute(name, args, owner, host)
 }
 
 pub use error::ScriptError;
@@ -134,16 +129,16 @@ mod tests;
 pub mod __command_support {
     pub use openfnv_data::Script;
 
-    pub use crate::command_parameter::{
-        CommandArgument, CommandParameterDescriptor, CommandParameterKind,
-    };
-    pub use crate::command_status::{CommandBlocker, CommandStatus};
-    pub use crate::console_command::{
+    pub use crate::command::console::{
         ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandRegistration,
         ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
     };
+    pub use crate::command::parameter::{
+        CommandArgument, CommandParameterDescriptor, CommandParameterKind,
+    };
+    pub use crate::command::parser::{ParserCommand, ParserCommandRegistration};
+    pub use crate::command::status::{CommandBlocker, CommandStatus};
     pub use crate::error::ScriptError;
-    pub use crate::parser_command::{ParserCommand, ParserCommandRegistration};
     pub use crate::vm::command::args::ArgumentReader;
     pub use crate::vm::command::{
         CommandContext, CommandMetadata, CommandRegistration, ExecuteCommand, ObscriptCommand,

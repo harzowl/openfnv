@@ -2,7 +2,7 @@
 
 use crate::scene::assets::to_bevy_direction;
 use crate::sky::SkyLook;
-use crate::sky::material::*;
+use crate::sky::dome::material::*;
 
 /// The compiled near-terrain vertex and fragment shader.
 const TERRAIN_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
