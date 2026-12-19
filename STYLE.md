@@ -4,7 +4,7 @@ OpenFNV-specific style rules. Shared code, documentation and review style live i
 
 ## General
 
-Follow shared general rules, including [working style](docs/agent-rules/rules/general/working-style.md), [review](docs/agent-rules/rules/general/review.md), [documentation](docs/agent-rules/rules/general/docs.md), [security](docs/agent-rules/rules/general/security.md), [dependencies](docs/agent-rules/rules/general/dependencies.md) and [scalability](docs/agent-rules/rules/general/scalability.md).
+Follow shared general rules, including [working style](docs/agent-rules/rules/general/working-style.md), [review](docs/agent-rules/rules/general/review.md), [documentation](docs/agent-rules/rules/general/docs.md), [security](docs/agent-rules/rules/general/security.md), [dependencies](docs/agent-rules/rules/general/dependencies.md), [scalability](docs/agent-rules/rules/general/scalability.md) and [directory layout](docs/agent-rules/rules/general/layout.md).
 
 - Reference and asset rules live in [CONTRIBUTING.md](CONTRIBUTING.md#reference-policy).
 - Every numeric gameplay constant has a source: a public documented default, a reference initializer or formula confirmed against the retail game, or a recorded retail measurement. Mark a provisional value and track it. No round-number guesses.
@@ -40,6 +40,8 @@ Review: every command has one canonical definition, and no command supplies a pa
 ## Rust project rules
 
 Follow shared [Rust style](docs/agent-rules/rules/rust/style.md), [Rustdoc](docs/agent-rules/rules/rust/rustdoc.md), [module layout](docs/agent-rules/rules/rust/layout.md) and [function ownership](docs/agent-rules/rules/rust/function-ownership.md).
+
+- `directory_layout.toml` configures the shared directory layout check over `crates`, `apps`, `xtask` and `tools`. Split directories over the direct source-file budget or containing numbered sibling chunks by semantic subsystem or test domain; keep any exemptions explicit and reviewed. `tools/lint.sh` and `tools/check.sh` run the check.
 
 For the shared type and unit checks, OpenFNV adds:
 
