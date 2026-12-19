@@ -13,6 +13,9 @@ use crate::image_space::bloom::{ImageSpaceAverages, ImageSpaceTargets};
 use crate::image_space::post::{ImageSpacePipeline, ImageSpacePipelines, ImageSpaceUniform};
 
 /// Bindings and dynamic uniform offset shared by every post-process pass.
+///
+/// This is the GPU binding boundary: Bevy's layout binds each texture view
+/// and its sampler as separate entries.
 struct PassBindings<'a> {
     /// Layout of the source, sampler, uniform and extra texture bindings.
     layout: &'a BindGroupLayout,

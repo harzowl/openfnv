@@ -65,7 +65,7 @@ The collider window adds enabled persistent references by position exactly like 
 
 ## Placed references
 
-`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` returns borrowed placements that combine that transform with each NIF mesh's own world matrix without cloning geometry, so child meshes keep their local offsets and rotate with the reference.
+`reference_transform` builds a column-vector translation-rotation-scale matrix from a reference's `Transform` and scale using the named pitch, roll and yaw fields with clockwise axis matrices in X, then Y, then Z order, matching `NiMatrix3::FromEulerAnglesXYZ`. `place_scene` returns borrowed placements that combine that transform with each NIF mesh's own world matrix without cloning geometry, so child meshes keep their local offsets and rotate with the reference.
 
 A `SCOL` reference expands into its `STAT` parts; each part placement is composed with the reference transform before the NIF scene is placed. This is how a `REFR` turns a model in the mesh archive into a world-space mesh.
 
@@ -174,7 +174,7 @@ The precipitation shader selects camera-up, camera-facing or gravity-driven scre
 
 The CPU simulation rewrites each particle's seed, lifetime phase and radius scale into the mesh, and sorts triangle indices far-to-near along the camera forward direction using per-particle depth. Gravity-driven box emitters sample their spawn point from the full box centre and width, height and depth vectors in system space. The grow/fade modifier scales billboards over the particle lifetime. Standard particle fragments apply the same retail distance fog formula as world materials, while leaving texture-times-colour output without an ambient term.
 
-The camera-up basis comes from the horizontal eye direction, the non-gravity camera-facing basis from the eye vector and camera up, and the gravity-driven basis from the fixed camera right and up vectors in system space. The rotating snow basis applies when selected. Gravity-driven systems use the standard-particle presentation: fixed screen-aligned quads, no squared wrap fade and no ambient colour addition, with distance fog applied in the fragment stage. Other systems keep the weather-shader camera-up or camera-facing basis and squared distance fade.
+The camera basis is one `Basis` carrying named right, up and forward directions; the camera-up path derives from the horizontal eye direction, the non-gravity camera-facing path from the eye vector and camera up, and the gravity-driven path from fixed right and up directions in system space. The rotating snow basis applies when selected. Gravity-driven systems use the standard-particle presentation: fixed screen-aligned quads, no squared wrap fade and no ambient colour addition, with distance fog applied in the fragment stage. Other systems keep the weather-shader camera-up or camera-facing basis and squared distance fade.
 
 Particles beyond the active count move outside clip space. System placement maps the camera eye, right and up into system space before shading.
 

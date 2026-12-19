@@ -2,10 +2,12 @@
 
 use openfnv_core::Radians;
 
-/// A rotation in radians.
+/// A rotation owned as one orientation value in radians.
 ///
-/// The original records store X, Y, Z Euler angles as pitch, roll and yaw.
-/// The reference transform applies them X, then Y, then Z.
+/// The fields are this owner's named storage. The original records store
+/// X, Y, Z Euler angles as pitch, roll and yaw, and the reference transform
+/// applies them X, then Y, then Z. Serializers and script/console adapters
+/// read the fields only at their explicit encoding or display boundaries.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rotation {
     /// Pitch in radians, about X.

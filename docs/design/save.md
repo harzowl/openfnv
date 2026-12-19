@@ -4,7 +4,7 @@
 
 ## Format
 
-An OpenFNV save is a small MessagePack payload with a fixed magic and wire version header. The save document, header, place and state types derive serde directly using named fields; field adapters in `serde_fields` handle domain types from `openfnv-core` and `openfnv-data` without adding serde to those crates. Additive fields can load from older saves with serde defaults. The current layout is:
+An OpenFNV save is a small MessagePack payload with a fixed magic and wire version header. The save document, header, place and state types derive serde directly using named fields; field adapters in `serde_fields` handle domain types from `openfnv-core` and `openfnv-data` without adding serde to those crates. Save encoding writes a `Transform` and its `Rotation` as flat named fields while runtime state keeps those owners; the flat wire map is an explicit encoding boundary. Additive fields can load from older saves with serde defaults. The current layout is:
 
 | Part     | Content                                                                                                                           |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------- |

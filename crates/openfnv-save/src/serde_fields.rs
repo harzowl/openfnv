@@ -94,7 +94,10 @@ pub(crate) mod cell_grid {
     }
 }
 
-/// Serializes a `Transform` as named position and rotation fields.
+/// Serializes a `Transform` as its stable flat six-component save encoding.
+///
+/// The save format is an encoding boundary; runtime state keeps `Transform`
+/// and `Rotation` as the owners of position and orientation.
 pub(crate) mod transform {
     use openfnv_data::{Position, Rotation, Transform};
     use serde::de::{self, MapAccess, Visitor};

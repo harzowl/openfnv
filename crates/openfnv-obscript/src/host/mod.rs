@@ -39,6 +39,9 @@ pub struct ActiveActivator {
 }
 
 /// Reference rotation angles in degrees with named axes.
+///
+/// This is the script-axis display and assignment boundary; the host adapter
+/// converts between these components and the runtime `Rotation` owner.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ScriptAngles {
     /// Rotation around X in degrees.
