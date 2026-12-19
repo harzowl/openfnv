@@ -132,8 +132,7 @@ impl ConsoleState {
 
     /// Inserts printable characters into the input line and exits history/completion modes.
     pub fn push_input(&mut self, text: &str) {
-        let changed = self.input.insert(text);
-        self.finish_edit(changed);
+        let _ = self.insert_input(text);
     }
 
     /// Deletes the selection or the character before the caret.
@@ -282,9 +281,15 @@ impl ConsoleState {
 
     /// Inserts one typed string and exits history/completion modes.
     pub fn insert_input(&mut self, text: &str) -> bool {
+        let had_completion = self.completion.is_some();
         let changed = self.input.insert(text);
+        let changed = self.finish_edit(changed);
 
-        self.finish_edit(changed)
+        if text == " " && had_completion && self.append_required_choice() {
+            return true;
+        }
+
+        changed
     }
 
     /// Deletes the selection or one character forward.

@@ -25,6 +25,9 @@ pub struct CompletionHint {
     /// Whether each aligned row can be accepted or highlighted.
     pub selectable: Vec<bool>,
 
+    /// Whether the hinted argument may be omitted.
+    pub optional: bool,
+
     /// Character range replaced when accepting a candidate.
     pub range: Range<usize>,
 
@@ -181,6 +184,7 @@ fn command_hint(prefix: &str, range: Range<usize>) -> CompletionHint {
         candidates,
         descriptions,
         selectable,
+        optional: false,
         range,
         command_token: true,
     }
@@ -198,6 +202,7 @@ fn argument_completion(
         candidates: Vec::new(),
         descriptions: Vec::new(),
         selectable: Vec::new(),
+        optional: false,
         range,
         command_token: false,
     };
@@ -212,7 +217,7 @@ fn argument_completion(
         let fixed = parameter_candidates(argument.kind);
 
         if !fixed.is_empty() {
-            return selectable_argument_hint(fixed, prefix, range);
+            return selectable_argument_hint(fixed, prefix, range, argument.optional);
         }
 
         if prefix.is_empty() {
@@ -223,6 +228,7 @@ fn argument_completion(
                     parameter_hint_type(argument.kind)
                 ),
                 false,
+                argument.optional,
                 range,
             );
         }
@@ -230,7 +236,23 @@ fn argument_completion(
         return no_hint(range);
     }
 
-    selectable_argument_hint(argument_candidates(spec, argument_index), prefix, range)
+    selectable_argument_hint(
+        argument_candidates(spec, argument_index),
+        prefix,
+        range,
+        argument_optional(spec, argument_index),
+    )
+}
+
+/// Returns whether one table command argument may be omitted.
+fn argument_optional(spec: &CommandSpec, argument_index: usize) -> bool {
+    match spec.source {
+        CommandSource::Set => false,
+        CommandSource::Table { command } => command
+            .parameters
+            .get(argument_index)
+            .is_some_and(|parameter| parameter.optional),
+    }
 }
 
 /// Returns the derived script-command argument schema for one table command.
@@ -246,6 +268,7 @@ fn selectable_argument_hint(
     values: Vec<String>,
     prefix: &str,
     range: Range<usize>,
+    optional: bool,
 ) -> CompletionHint {
     let candidates: Vec<String> = values
         .into_iter()
@@ -258,17 +281,24 @@ fn selectable_argument_hint(
         candidates,
         descriptions,
         selectable,
+        optional,
         range,
         command_token: false,
     }
 }
 
 /// Builds one single-row argument hint with the requested selectable state.
-fn hint_row(label: String, selectable_row: bool, range: Range<usize>) -> CompletionHint {
+fn hint_row(
+    label: String,
+    selectable_row: bool,
+    optional: bool,
+    range: Range<usize>,
+) -> CompletionHint {
     CompletionHint {
         candidates: vec![label],
         descriptions: vec![String::new()],
         selectable: vec![selectable_row],
+        optional,
         range,
         command_token: false,
     }
