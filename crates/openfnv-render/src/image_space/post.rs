@@ -34,6 +34,29 @@ const IMAGE_SPACE_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     PhantomData,
 );
 
+/// Clamped HDR exposure bounds for the final combine.
+///
+/// The two debug settings remain independent schema keys; this owner orders
+/// and clamps them at the shader-uniform boundary.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ExposureBounds {
+    /// Smallest allowed exposure multiplier.
+    min: f32,
+
+    /// Largest allowed exposure multiplier.
+    max: f32,
+}
+
+impl ExposureBounds {
+    /// Clamps the minimum and orders the maximum against it.
+    fn new(min: f32, max: f32) -> Self {
+        let min = min.max(0.01);
+        let max = max.max(min);
+
+        Self { min, max }
+    }
+}
+
 /// Per-frame bloom and cinematic grade values sent to the full-screen passes.
 #[derive(Component, Clone, Copy, Debug, PartialEq, ExtractComponent, ShaderType)]
 #[extract_app(RenderApp)]
@@ -137,7 +160,10 @@ impl ImageSpaceUniform {
         let mut uniform = Self::from_look(look, graphics);
 
         if debug.hdr_override {
-            uniform.set_exposure_bounds(debug.hdr_min_exposure, debug.hdr_max_exposure);
+            uniform.set_exposure_bounds(ExposureBounds::new(
+                debug.hdr_min_exposure,
+                debug.hdr_max_exposure,
+            ));
         }
 
         uniform
@@ -151,11 +177,8 @@ impl ImageSpaceUniform {
     }
 
     /// Sets the HDR exposure bounds used by the final combine.
-    pub(crate) fn set_exposure_bounds(&mut self, min: f32, max: f32) {
-        let min = min.max(0.01);
-        let max = max.max(min);
-
-        self.exposure = Vec4::new(min, max, 0.0, 0.0);
+    pub(crate) fn set_exposure_bounds(&mut self, bounds: ExposureBounds) {
+        self.exposure = Vec4::new(bounds.min, bounds.max, 0.0, 0.0);
     }
 }
 
