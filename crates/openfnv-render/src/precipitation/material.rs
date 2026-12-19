@@ -3,7 +3,7 @@
 use core::marker::PhantomData;
 
 use bevy::render::render_resource::{ColorWrites, CompareFunction};
-use openfnv_core::Direction;
+use openfnv_core::Basis;
 use openfnv_formats_nif::{PrecipitationBillboard, PrecipitationTransform};
 
 use super::geometry::PrecipitationGeometry;
@@ -63,9 +63,13 @@ pub(crate) struct PrecipitationUniform {
     pub(crate) params: Vec4,
 
     /// Camera up direction in system space and game axes.
+    ///
+    /// This is the shader boundary; callers pass the camera [`Basis`].
     pub(crate) cam_up: Vec4,
 
     /// Camera right direction in system space and game axes.
+    ///
+    /// This is the shader boundary; callers pass the camera [`Basis`].
     pub(crate) cam_right: Vec4,
 
     /// Pixel-shader ambient constant: white for the weather shader, zero for
@@ -159,14 +163,14 @@ impl PrecipitationMaterial {
                     geometry.velocity.z,
                 ),
                 bounds_min: vec3(
-                    geometry.min_position.x,
-                    geometry.min_position.y,
-                    geometry.min_position.z,
+                    geometry.bounds.min.x,
+                    geometry.bounds.min.y,
+                    geometry.bounds.min.z,
                 ),
                 bounds_max: vec3(
-                    geometry.max_position.x,
-                    geometry.max_position.y,
-                    geometry.max_position.z,
+                    geometry.bounds.max.x,
+                    geometry.bounds.max.y,
+                    geometry.bounds.max.z,
                 ),
                 eye: Vec4::new(eye.x, eye.y, eye.z, 1.0),
                 params: Vec4::new(0.0, geometry.life_span, geometry.rotation_speed, 0.0),
@@ -231,10 +235,10 @@ impl PrecipitationMaterial {
     }
 
     /// Sets the camera right and up vectors from game axes into system space.
-    pub(crate) fn set_camera_basis(&mut self, right: Direction, up: Direction) {
+    pub(crate) fn set_camera_basis(&mut self, camera: Basis) {
         let inverse = self.placement.inverse();
-        let right = inverse.apply_direction(right);
-        let up = inverse.apply_direction(up);
+        let right = inverse.apply_direction(camera.right);
+        let up = inverse.apply_direction(camera.up);
         self.uniform.cam_right = Vec4::new(right.x, right.y, right.z, 0.0);
         self.uniform.cam_up = Vec4::new(up.x, up.y, up.z, 0.0);
     }

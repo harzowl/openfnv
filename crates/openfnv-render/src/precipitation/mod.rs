@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use openfnv_core::{Direction, Position};
+use openfnv_core::{Basis, Direction, Position};
 use openfnv_data::Weather;
 use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::{ActiveActivator, Pose, Session};
@@ -91,14 +91,8 @@ struct FrameInputs {
     /// Camera eye in game axes for relative root placement.
     eye: Position,
 
-    /// Camera right direction in game axes.
-    camera_right: Direction,
-
-    /// Camera up direction in game axes.
-    camera_up: Direction,
-
-    /// Camera forward direction in game axes.
-    camera_forward: Direction,
+    /// Camera right, up and forward directions in game axes.
+    camera: Basis,
 
     /// Elapsed frame seconds.
     delta: f32,
@@ -194,7 +188,7 @@ fn frame_inputs(
     pose: &Pose,
     look: &crate::sky::SkyLook,
 ) -> FrameInputs {
-    let (camera_right, camera_up, camera_forward) = camera_basis(camera);
+    let camera = camera_basis(camera);
     let frame = session.weather_frame();
     let (current_low, previous_high, has_previous_weather, current_paths) =
         session.with_world(|world| {
@@ -224,9 +218,7 @@ fn frame_inputs(
         current_paths,
         activators: session.active_weather_activators(),
         eye: eye_position(pose),
-        camera_right,
-        camera_up,
-        camera_forward,
+        camera,
         delta: inputs.time.delta_secs(),
         visible: look.precipitation_visible && !session.is_underwater(),
     }
@@ -249,14 +241,9 @@ fn update_roots(
     retire_previous(assets, state, share);
     advance_time(state, inputs.delta);
     apply_root_materials(assets, state, &inputs, share);
-    state.scripted.apply_materials(
-        assets,
-        state.time,
-        inputs.delta,
-        inputs.camera_right,
-        inputs.camera_up,
-        inputs.camera_forward,
-    );
+    state
+        .scripted
+        .apply_materials(assets, state.time, inputs.delta, inputs.camera);
     set_roots_visibility(visibility, state, inputs.visible);
     state.frame_history.record(inputs.delta);
 }
@@ -341,9 +328,9 @@ fn model_path(weather: &Weather) -> Option<&str> {
 /// Returns the camera right, up and forward directions in game axes.
 fn camera_basis(
     camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
-) -> (Direction, Direction, Direction) {
+) -> Basis {
     camera.single().ok().map_or(
-        (
+        Basis::new(
             Direction::new(1.0, 0.0, 0.0),
             Direction::new(0.0, 0.0, 1.0),
             Direction::new(0.0, 1.0, 0.0),
@@ -359,8 +346,7 @@ pub(crate) fn apply_materials(
     factor: f32,
     seconds: f32,
     frame_seconds: f32,
-    camera_right: Direction,
-    camera_up: Direction,
+    camera: Basis,
 ) {
     for visual in &root.systems {
         let active = active_particles(visual.particle_count, factor);
@@ -368,7 +354,7 @@ pub(crate) fn apply_materials(
         if let Some(mut material) = materials.get_mut(&visual.material) {
             material.set_time(seconds);
             material.set_frame_seconds(frame_seconds);
-            material.set_camera_basis(camera_right, camera_up);
+            material.set_camera_basis(camera);
             material.set_active_particles(active);
         }
     }

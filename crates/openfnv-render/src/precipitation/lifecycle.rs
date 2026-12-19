@@ -56,7 +56,7 @@ pub(super) fn apply_root_materials(
             &mut assets.meshes,
             root,
             inputs.delta,
-            inputs.camera_forward,
+            inputs.camera.forward,
         );
         apply_materials(
             &mut assets.materials,
@@ -64,8 +64,7 @@ pub(super) fn apply_root_materials(
             current,
             seconds,
             inputs.delta,
-            inputs.camera_right,
-            inputs.camera_up,
+            inputs.camera,
         );
     }
 
@@ -74,7 +73,7 @@ pub(super) fn apply_root_materials(
             &mut assets.meshes,
             root,
             inputs.delta,
-            inputs.camera_forward,
+            inputs.camera.forward,
         );
         apply_materials(
             &mut assets.materials,
@@ -82,8 +81,7 @@ pub(super) fn apply_root_materials(
             previous,
             seconds,
             inputs.delta,
-            inputs.camera_right,
-            inputs.camera_up,
+            inputs.camera,
         );
     }
 
@@ -92,7 +90,7 @@ pub(super) fn apply_root_materials(
             &mut assets.meshes,
             root,
             inputs.delta,
-            inputs.camera_forward,
+            inputs.camera.forward,
         );
     }
 }

@@ -384,3 +384,12 @@ fn projection_far_stays_beyond_the_sky_dome() {
     assert_eq!(crate::camera::projection_far(10_240.0), sky_far);
     assert_eq!(crate::camera::projection_far(300_000.0), 300_000.0);
 }
+
+#[test]
+fn camera_axes_groups_right_up_and_forward() {
+    let basis = crate::render::camera_axes(bevy::math::Quat::IDENTITY);
+
+    assert_eq!(basis.right, Direction::new(1.0, 0.0, 0.0));
+    assert_eq!(basis.up, Direction::new(0.0, 0.0, 1.0));
+    assert_eq!(basis.forward, Direction::new(0.0, 1.0, 0.0));
+}
