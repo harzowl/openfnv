@@ -4,7 +4,14 @@ use super::super::prelude::*;
 
 /// Sets or clears the calling reference's destroyed state.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0cc, name = "SetDestroyed", owner)]
+#[command(
+    index = 0x0cc,
+    name = "SetDestroyed",
+    owner,
+    description = "Sets whether the reference is destroyed.",
+    docs = "https://geckwiki.com/index.php/SetDestroyed",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetDestroyed {
     /// Non-zero marks the reference destroyed.
     #[arg(integer)]
@@ -23,7 +30,14 @@ impl ExecuteCommand for SetDestroyed {
 
 /// Clears the calling reference's destruction state.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1d8, name = "ClearDestruction", owner)]
+#[command(
+    index = 0x1d8,
+    name = "ClearDestruction",
+    owner,
+    description = "Clears the reference's destruction state.",
+    docs = "https://geckwiki.com/index.php/ClearDestruction",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct ClearDestruction {}
 
 impl ExecuteCommand for ClearDestruction {
@@ -36,7 +50,14 @@ impl ExecuteCommand for ClearDestruction {
 
 /// Sets whether the calling reference is open by default.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0d8, name = "SetDefaultOpen", owner)]
+#[command(
+    index = 0x0d8,
+    name = "SetDefaultOpen",
+    owner,
+    description = "A value of 1 will make the object open by default.",
+    docs = "https://geckwiki.com/index.php/SetDefaultOpen",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetDefaultOpen {
     /// Non-zero marks the reference open by default.
     #[arg(integer)]
@@ -55,7 +76,14 @@ impl ExecuteCommand for SetDefaultOpen {
 
 /// Sets the calling reference open or closed.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0dd, name = "SetOpenState", owner)]
+#[command(
+    index = 0x0dd,
+    name = "SetOpenState",
+    owner,
+    description = "A value of 1 will make the object open.",
+    docs = "https://geckwiki.com/index.php/SetOpenState",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetOpenState {
     /// Non-zero opens the reference.
     #[arg(integer)]
@@ -74,7 +102,7 @@ impl ExecuteCommand for SetOpenState {
 
 /// Locks the calling reference at an optional level.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x072, name = "Lock", owner, console_result = silent)]
+#[command(index = 0x072, name = "Lock", owner, console_result = silent, description = "Locks the reference at an optional lock level.", docs = "https://geckwiki.com/index.php/Lock", audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs")]
 struct Lock {
     /// Byte from `XLOC`; nonzero values replace the existing lockpick difficulty.
     #[arg(integer, optional, default = 0)]
@@ -97,7 +125,7 @@ impl ExecuteCommand for Lock {
 
 /// Unlocks the calling reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x073, name = "UnLock", owner, console_result = silent)]
+#[command(index = 0x073, name = "UnLock", owner, console_result = silent, description = "Unlocks the reference.", docs = "https://geckwiki.com/index.php/UnLock", audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs")]
 struct UnLock {
     /// Optional positive as-owner flag.
     #[arg(integer, optional, default = 0)]
@@ -116,7 +144,14 @@ impl ExecuteCommand for UnLock {
 
 /// Changes a cell's public-place flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0bb, name = "SetCellPublicFlag")]
+#[command(
+    index = 0x0bb,
+    name = "SetCellPublicFlag",
+    alias = "setpublic",
+    description = "Set public flag on cell. [setpublic MyCell 1]",
+    docs = "https://geckwiki.com/index.php/SetCellPublicFlag",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetCellPublicFlag {
     /// Cell form whose public flag changes.
     #[arg(reference)]
@@ -137,7 +172,13 @@ impl ExecuteCommand for SetCellPublicFlag {
 
 /// Appends one form to a form list.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x233, name = "AddFormToFormList")]
+#[command(
+    index = 0x233,
+    name = "AddFormToFormList",
+    description = "Adds a form to a form list.",
+    docs = "https://geckwiki.com/index.php/AddFormToFormList",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct AddFormToFormList {
     /// Form list receiving the form.
     #[arg(reference)]
@@ -158,7 +199,13 @@ impl ExecuteCommand for AddFormToFormList {
 
 /// Appends one entry to a leveled item list.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x236, name = "AddItemToLeveledList")]
+#[command(
+    index = 0x236,
+    name = "AddItemToLeveledList",
+    description = "Adds an item entry to a leveled item list.",
+    docs = "https://geckwiki.com/index.php/AddItemToLeveledList",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct AddItemToLeveledList {
     /// Leveled item list receiving the entry.
     #[arg(reference)]
@@ -197,7 +244,13 @@ impl ExecuteCommand for AddItemToLeveledList {
 
 /// Remaps one water type form to another.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x237, name = "RemapWaterType")]
+#[command(
+    index = 0x237,
+    name = "RemapWaterType",
+    description = "Remaps one water type to another.",
+    docs = "https://geckwiki.com/index.php/RemapWaterType",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct RemapWaterType {
     /// Original water type form.
     #[arg(reference)]
@@ -218,7 +271,13 @@ impl ExecuteCommand for RemapWaterType {
 
 /// Records the last exterior door activated by the player.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x230, name = "SetLastExtDoorActivated")]
+#[command(
+    index = 0x230,
+    name = "SetLastExtDoorActivated",
+    description = "Records the last exterior door activated by the player.",
+    docs = "https://geckwiki.com/index.php/SetLastExtDoorActivated",
+    audit = "openfnv-obscript/src/vm/command/commands/world/state.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetLastExtDoorActivated {
     /// Door reference recorded as the last exterior door.
     #[arg(reference)]

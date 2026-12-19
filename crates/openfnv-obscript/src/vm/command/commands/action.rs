@@ -8,7 +8,14 @@ use crate::vm::command::{CommandContext, ExecuteCommand};
 
 /// Enables the owning reference with an optional fade flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x021, name = "Enable", owner)]
+#[command(
+    index = 0x021,
+    name = "Enable",
+    owner,
+    description = "Enable a reference.",
+    docs = "https://geckwiki.com/index.php/Enable",
+    audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct Enable {
     /// Optional non-zero fade argument.
     #[arg(integer, optional, default = 0)]
@@ -27,7 +34,14 @@ impl ExecuteCommand for Enable {
 
 /// Disables the owning reference with an optional fade flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x022, name = "Disable", owner)]
+#[command(
+    index = 0x022,
+    name = "Disable",
+    owner,
+    description = "Disable a reference.",
+    docs = "https://geckwiki.com/index.php/Disable",
+    audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct Disable {
     /// Optional non-zero fade argument.
     #[arg(integer, optional, default = 0)]
@@ -46,7 +60,14 @@ impl ExecuteCommand for Disable {
 
 /// Sets the global time multiplier and optional audio ignore flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x186, name = "SetGlobalTimeMultiplier")]
+#[command(
+    index = 0x186,
+    name = "SetGlobalTimeMultiplier",
+    alias = "sgtm",
+    description = "Set the global time multiplier.",
+    docs = "https://geckwiki.com/index.php/SetGlobalTimeMultiplier",
+    audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct SetGlobalTimeMultiplier {
     /// New global time multiplier.
     #[arg(number)]
@@ -69,7 +90,13 @@ impl ExecuteCommand for SetGlobalTimeMultiplier {
 
 /// Sets a quest's script processing delay.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1dc, name = "SetQuestDelay")]
+#[command(
+    index = 0x1dc,
+    name = "SetQuestDelay",
+    description = "Set a quest's script delay.",
+    docs = "https://geckwiki.com/index.php/SetQuestDelay",
+    audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/scheduler.rs"
+)]
 struct SetQuestDelay {
     /// Quest reference whose delay changes.
     #[arg(reference)]
@@ -92,7 +119,7 @@ impl ExecuteCommand for SetQuestDelay {
 
 /// Requests a weather change with an override flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x104, name = "SetWeather", console_result = silent)]
+#[command(index = 0x104, name = "SetWeather", console_result = silent, alias = "sw", description = "Sets the active weather to the specified type", docs = "https://geckwiki.com/index.php/SetWeather", audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs")]
 struct SetWeather {
     /// Weather reference to switch to.
     #[arg(weather)]
@@ -113,7 +140,7 @@ impl ExecuteCommand for SetWeather {
 
 /// Immediately forces a weather form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x12d, name = "ForceWeather", console_result = silent)]
+#[command(index = 0x12d, name = "ForceWeather", console_result = silent, alias = "fw", description = "Forces the active weather to the specified type, without transition.", docs = "https://geckwiki.com/index.php/ForceWeather", audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs")]
 struct ForceWeather {
     /// Weather reference to force.
     #[arg(weather)]
@@ -134,7 +161,7 @@ impl ExecuteCommand for ForceWeather {
 
 /// Releases a pinned weather override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x158, name = "ReleaseWeatherOverride", console_result = silent)]
+#[command(index = 0x158, name = "ReleaseWeatherOverride", console_result = silent, alias = "rwo", description = "Release the pinned weather override.", docs = "https://geckwiki.com/index.php/ReleaseWeatherOverride", audit = "openfnv-obscript/src/vm/command/commands/action.rs;openfnv-obscript/src/tests/mod.rs")]
 struct ReleaseWeatherOverride {}
 
 impl ExecuteCommand for ReleaseWeatherOverride {

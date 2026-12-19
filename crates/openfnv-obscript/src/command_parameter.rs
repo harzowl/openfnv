@@ -1,4 +1,4 @@
-//! Parameter descriptors for retail command-table rows.
+//! Parameter descriptors for declarative command entries.
 
 /// Coarse parameter category derived from a retail parameter type ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +48,7 @@ impl CommandParameterKind {
     }
 }
 
-/// One positional parameter descriptor from a retail command entry.
+/// One positional parameter descriptor from a declared command entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandParameter {
     /// Parameter category used by the console argument decoder.
@@ -59,6 +59,19 @@ pub struct CommandParameter {
 
     /// Human-readable parameter label from the command metadata.
     pub label: String,
+}
+
+/// One const-friendly fallback parameter descriptor from a declaration attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandParameterDescriptor {
+    /// Parameter category used by the console argument decoder.
+    pub kind: CommandParameterKind,
+
+    /// Whether the parameter may be omitted.
+    pub optional: bool,
+
+    /// Human-readable parameter label from the declaration.
+    pub label: &'static str,
 }
 
 /// One derived script-command argument descriptor.

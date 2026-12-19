@@ -9,7 +9,14 @@ use openfnv_core::{Degrees, GameUnits};
 
 /// Adds a per-second rotation speed to one axis.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x004, name = "Rotate", owner)]
+#[command(
+    index = 0x004,
+    name = "Rotate",
+    owner,
+    description = "Rotates the reference at a speed in degrees per second.",
+    docs = "https://geckwiki.com/index.php/Rotate",
+    audit = "openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct Rotate {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]
@@ -39,7 +46,14 @@ impl ExecuteCommand for Rotate {
 
 /// Adds a delta to the calling reference's scale, clamped to half and double.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x13d, name = "ModScale", owner)]
+#[command(
+    index = 0x13d,
+    name = "ModScale",
+    owner,
+    description = "Modify the scale of an object",
+    docs = "https://geckwiki.com/index.php/ModScale",
+    audit = "openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct ModScale {
     /// Scale delta added to the current scale.
     #[arg(number)]
@@ -59,7 +73,14 @@ impl ExecuteCommand for ModScale {
 
 /// Restores the calling reference to its original position and rotation.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x011, name = "SetAtStart", owner)]
+#[command(
+    index = 0x011,
+    name = "SetAtStart",
+    owner,
+    description = "Restores the reference to its starting position and rotation.",
+    docs = "https://geckwiki.com/index.php/SetAtStart",
+    audit = "openfnv-obscript/src/vm/command/commands/world/transform.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct SetAtStart {}
 
 impl ExecuteCommand for SetAtStart {

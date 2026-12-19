@@ -7,7 +7,7 @@ use openfnv_obscript::{CommandInfo, CommandScope, command_table};
 /// Metadata source for one completable console command.
 #[derive(Clone, Copy)]
 pub(super) enum CommandSource {
-    /// Entry from the retail console or script command table.
+    /// Entry from the declarative console or script command registry.
     Table {
         /// Matching retail command metadata.
         command: &'static CommandInfo,
@@ -36,14 +36,14 @@ impl CommandSpec {
     }
 }
 
-/// Cached command metadata extracted once from the retail command table.
+/// Cached command metadata extracted once from the declarative registry.
 pub(super) fn catalog() -> &'static [CommandSpec] {
     static CATALOG: OnceLock<Vec<CommandSpec>> = OnceLock::new();
 
     CATALOG.get_or_init(build_catalog)
 }
 
-/// Builds completion specs from embedded command table metadata.
+/// Builds completion specs from declarative registry entries.
 fn build_catalog() -> Vec<CommandSpec> {
     let table = command_table();
     let mut specs = Vec::with_capacity(table.commands().len());

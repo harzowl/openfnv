@@ -62,29 +62,25 @@ fn console_command_names_are_case_insensitive() {
 }
 
 #[test]
-fn console_metadata_comes_from_retail_command_table() {
+fn console_metadata_comes_from_declarations() {
     let table = openfnv_obscript::command_table();
-
-    assert_eq!(table.console_commands().count(), 205);
-    assert_eq!(table.script_commands().count(), 640);
-    assert_eq!(table.parser_keywords().count(), 16);
 
     let setav = table.find("SetAV").expect("SetActorValue entry");
     assert_eq!(setav.name, "SetActorValue");
     assert_eq!(setav.opcode, 0x100f);
     assert!(setav.requires_reference);
-    assert_eq!(setav.syntax(), "SetActorValue <Actor Value> <Amount>");
+    assert_eq!(setav.syntax(), "SetActorValue <Value> <Amount>");
 
     let weather = table.find("fw").expect("ForceWeather entry");
     assert_eq!(weather.name, "ForceWeather");
     assert!(!weather.requires_reference);
 
     let help = table.find_console("help").expect("Help entry");
-    assert_eq!(help.syntax(), "Help [<String>] [<Integer>]");
+    assert_eq!(help.syntax(), "Help [<Query>] [<Page>]");
 }
 
 #[test]
-fn console_parser_uses_table_metadata_aliases_and_reference_prefixes() {
+fn console_parser_uses_declaration_metadata_aliases_and_reference_prefixes() {
     let (mut app, _directory, data) = save_app();
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
@@ -100,15 +96,27 @@ fn console_parser_uses_table_metadata_aliases_and_reference_prefixes() {
     let unknown_ref = execute_line("deadbeef.getpos x", &mut host, None);
     assert_eq!(unknown_ref, ["Unknown reference: deadbeef"]);
 
+    let blocked_usage = execute_line("PlayGroup", &mut host, None);
+    assert_eq!(
+        blocked_usage,
+        ["Usage: PlayGroup <Animation Group> <Flags>"]
+    );
+
     let unimplemented = execute_line("PlayGroup Test 1", &mut host, None);
     assert_eq!(unimplemented, ["Command \"PlayGroup\" is not implemented."]);
+
+    let blocked_console = execute_line("ShowQuestVars test", &mut host, None);
+    assert_eq!(
+        blocked_console,
+        ["Command \"ShowQuestVars\" is not implemented."]
+    );
 
     let save_usage = execute_line("save", &mut host, Some(&data));
     assert_eq!(save_usage, ["Usage: SaveGame <Name> [<Index>]"]);
 }
 
 #[test]
-fn console_help_uses_retail_table_entries_and_filters() {
+fn console_help_uses_declaration_entries_and_filters() {
     let (mut app, _directory, _data) = save_app();
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
@@ -185,7 +193,7 @@ fn console_handlers_match_command_table_entries() {
 }
 
 #[test]
-fn console_weather_commands_use_table_aliases_and_session_weather() {
+fn console_weather_commands_use_declaration_aliases_and_session_weather() {
     let (mut world, cell_id) = flat_cell();
     let weather_handle = world
         .add_form(FormId::from_raw(0x120), RecordKind::Weather, 0)
@@ -251,7 +259,7 @@ fn console_commands_report_success_and_failure_status() {
     );
 }
 
-fn definition_mismatches(
+fn definition_matches_entry(
     definition: &openfnv_obscript::CommandDefinition,
     entry: &openfnv_obscript::CommandInfo,
 ) -> Vec<String> {
@@ -259,106 +267,110 @@ fn definition_mismatches(
 
     let name = &definition.name;
     let mut failures = Vec::new();
+    let expected_status = CommandStatus::Implemented;
+    let expected_parameters = if definition.unimplemented {
+        definition.parameters.len()
+    } else {
+        definition.arguments.len()
+    };
 
     if entry.name != *name {
         failures.push(format!("{name}: canonical table name is {}", entry.name));
     }
 
-    if entry.scope != definition.scope {
-        failures.push(format!("{name}: scope or console table mismatch"));
+    if entry.alias != definition.alias {
+        failures.push(format!("{name}: alias differs from declaration"));
     }
 
-    if entry.opcode != definition.opcode {
-        failures.push(format!(
-            "{name}: opcode {} != table {}",
-            definition.opcode, entry.opcode
-        ));
+    if entry.description != definition.description {
+        failures.push(format!("{name}: description differs from declaration"));
+    }
+
+    if entry.documentation != definition.documentation {
+        failures.push(format!("{name}: documentation differs from declaration"));
     }
 
     if entry.requires_reference != definition.owner {
-        failures.push(format!("{name}: owner flag differs from retail table"));
+        failures.push(format!("{name}: owner flag differs from declaration"));
     }
 
-    if definition.unimplemented && entry.status == CommandStatus::Implemented {
+    if entry.blocker != definition.blocker {
+        failures.push(format!("{name}: blocker differs from declaration"));
+    }
+
+    if (entry.status == expected_status) != !definition.unimplemented {
         failures.push(format!(
-            "{name}: unimplemented declaration for implemented row"
+            "{name}: implemented status differs from declaration"
+        ));
+    }
+
+    if entry.parameters.len() != expected_parameters {
+        failures.push(format!(
+            "{name}: {} parameters != declaration {expected_parameters}",
+            entry.parameters.len()
         ));
     }
 
     failures
 }
 
-fn argument_mismatches(
-    definition: &openfnv_obscript::CommandDefinition,
-    entry: &openfnv_obscript::CommandInfo,
-) -> Vec<String> {
-    if entry.parameters.len() != definition.arguments.len() {
-        return vec![format!(
-            "{}: {} arguments != table {}",
-            definition.name,
-            definition.arguments.len(),
-            entry.parameters.len()
-        )];
-    }
-
-    definition
-        .arguments
-        .iter()
-        .zip(&entry.parameters)
-        .enumerate()
-        .filter(|(_, (derived, table))| derived.optional != table.optional)
-        .map(|(index, (derived, table))| {
-            format!(
-                "{} argument {index} {}: optional {} != table {}",
-                definition.name, derived.name, derived.optional, table.optional
-            )
-        })
-        .collect()
-}
-
-fn coverage_mismatches(
-    definitions: &[openfnv_obscript::CommandDefinition],
-    table: &openfnv_obscript::CommandTable,
-) -> Vec<String> {
-    table
-        .commands()
-        .iter()
-        .filter(|entry| entry.status == openfnv_obscript::CommandStatus::Implemented)
-        .filter(|entry| {
-            !definitions
-                .iter()
-                .any(|definition| definition.name == entry.name && !definition.unimplemented)
-        })
-        .map(|entry| format!("{}: implemented row has no runnable definition", entry.name))
-        .collect()
-}
-
 #[test]
-fn declarative_command_definitions_cover_retail_implemented_rows() {
-    use openfnv_obscript::{command_definitions, command_table};
-    use std::collections::HashSet;
+fn declarative_command_registry_matches_declarations() {
+    use openfnv_obscript::{CommandScope, CommandStatus, command_definitions, command_table};
+    use std::collections::HashMap;
 
     let table = command_table();
     let definitions = command_definitions();
-    let mut names = HashSet::new();
-    let mut mismatches = Vec::new();
+    let mut scopes: HashMap<CommandScope, usize> = HashMap::new();
+    let mut statuses: HashMap<CommandStatus, usize> = HashMap::new();
+
+    assert_eq!(definitions.len(), 861);
+    assert_eq!(table.commands().len(), definitions.len());
 
     for definition in &definitions {
-        if !names.insert(definition.name) {
-            mismatches.push(format!("{}: duplicate definition", definition.name));
-        }
+        *scopes.entry(definition.scope).or_default() += 1;
+        *statuses.entry(definition.status).or_default() += 1;
 
-        let Some(entry) = table.find(definition.name) else {
-            mismatches.push(format!("{}: not in retail table", definition.name));
-            continue;
+        let Some(entry) = table
+            .commands()
+            .iter()
+            .find(|entry| entry.scope == definition.scope && entry.opcode == definition.opcode)
+        else {
+            panic!(
+                "{}: no registry entry at opcode {}",
+                definition.name, definition.opcode
+            );
         };
 
-        mismatches.extend(definition_mismatches(definition, entry));
-        mismatches.extend(argument_mismatches(definition, entry));
+        let failures = definition_matches_entry(definition, entry);
+
+        assert!(failures.is_empty(), "{failures:#?}");
     }
 
-    mismatches.extend(coverage_mismatches(&definitions, table));
-    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    assert_eq!(scopes.get(&CommandScope::Console), Some(&205));
+    assert_eq!(scopes.get(&CommandScope::Script), Some(&640));
+    assert_eq!(scopes.get(&CommandScope::Parser), Some(&16));
+    assert_eq!(statuses.get(&CommandStatus::Implemented), Some(&226));
+    assert_eq!(statuses.get(&CommandStatus::Blocked), Some(&551));
+    assert_eq!(statuses.get(&CommandStatus::Unused), Some(&68));
+    assert_eq!(statuses.get(&CommandStatus::Parser), Some(&16));
+    assert!(
+        table
+            .commands()
+            .windows(2)
+            .all(|pair| command_order(&pair[0]) < command_order(&pair[1])),
+        "registry is not deterministically ordered"
+    );
+}
+
+fn command_order(entry: &openfnv_obscript::CommandInfo) -> (u8, u16) {
+    let rank = match entry.scope {
+        openfnv_obscript::CommandScope::Console => 0,
+        openfnv_obscript::CommandScope::Script => 1,
+        openfnv_obscript::CommandScope::Parser => 2,
+    };
+
+    (rank, entry.opcode)
 }
 
 #[test]

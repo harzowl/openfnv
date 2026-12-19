@@ -4001,7 +4001,6 @@ dependencies = [
  "agent-config",
  "bevy",
  "bon",
- "inventory",
  "openfnv-assets",
  "openfnv-core",
  "openfnv-data",

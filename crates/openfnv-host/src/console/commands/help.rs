@@ -1,4 +1,4 @@
-//! Retail table-backed `help` output.
+//! Declarative registry-backed `help` output.
 
 use openfnv_obscript::{CommandScope, command_table};
 
@@ -29,7 +29,7 @@ pub(super) fn lines(host: &SessionHost, query: &str) -> Vec<String> {
     lines
 }
 
-/// Appends formatted lines for one command table scope matching the query.
+/// Appends formatted lines for one command scope matching the query.
 fn append_scope(lines: &mut Vec<String>, scope: CommandScope, query: &str) {
     for command in command_table().commands() {
         if command.scope == scope && command.matches_search(query) {

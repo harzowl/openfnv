@@ -10,7 +10,14 @@ use crate::vm::command::{CommandContext, ExecuteCommand};
 
 /// Returns the distance between the owner and another reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x001, name = "GetDistance", owner)]
+#[command(
+    index = 0x001,
+    name = "GetDistance",
+    owner,
+    description = "Get the distance between two references.",
+    docs = "https://geckwiki.com/index.php/GetDistance",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetDistance {
     /// Target reference whose position is compared with the owner.
     #[arg(reference)]
@@ -32,7 +39,7 @@ impl ExecuteCommand for GetDistance {
 
 /// Returns one position axis of the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x006, name = "GetPos", owner, console_result = axis)]
+#[command(index = 0x006, name = "GetPos", owner, console_result = axis, description = "Get a reference's position on an axis.", docs = "https://geckwiki.com/index.php/GetPos", audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs")]
 struct GetPos {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]
@@ -54,7 +61,15 @@ impl ExecuteCommand for GetPos {
 
 /// Returns the owner reference value encoded as script double bits.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0ce, name = "GetSelf", owner)]
+#[command(
+    index = 0x0ce,
+    name = "GetSelf",
+    owner,
+    alias = "this",
+    description = "Get the calling reference.",
+    docs = "https://geckwiki.com/index.php/GetSelf",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetSelf {}
 
 impl ExecuteCommand for GetSelf {
@@ -65,7 +80,14 @@ impl ExecuteCommand for GetSelf {
 
 /// Returns whether the owning reference is disabled.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x023, name = "GetDisabled", owner)]
+#[command(
+    index = 0x023,
+    name = "GetDisabled",
+    owner,
+    description = "Check whether a reference is disabled.",
+    docs = "https://geckwiki.com/index.php/GetDisabled",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetDisabled {}
 
 impl ExecuteCommand for GetDisabled {
@@ -78,7 +100,14 @@ impl ExecuteCommand for GetDisabled {
 
 /// Returns whether the owning reference is in an interior cell.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x12c, name = "IsInInterior", owner)]
+#[command(
+    index = 0x12c,
+    name = "IsInInterior",
+    owner,
+    description = "Check whether in an interior cell.",
+    docs = "https://geckwiki.com/index.php/IsInInterior",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct IsInInterior {}
 
 impl ExecuteCommand for IsInInterior {
@@ -91,7 +120,14 @@ impl ExecuteCommand for IsInInterior {
 
 /// Returns the owner scale.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x018, name = "GetScale", owner)]
+#[command(
+    index = 0x018,
+    name = "GetScale",
+    owner,
+    description = "Get a reference's scale.",
+    docs = "https://geckwiki.com/index.php/GetScale",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetScale {}
 
 impl ExecuteCommand for GetScale {
@@ -104,7 +140,14 @@ impl ExecuteCommand for GetScale {
 
 /// Returns one loaded game-setting value by editor ID.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x100, name = "GetGameSetting")]
+#[command(
+    index = 0x100,
+    name = "GetGameSetting",
+    alias = "GetGS",
+    description = "Get a game setting value.",
+    docs = "https://geckwiki.com/index.php/GetGameSetting",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetGameSetting {
     /// Editor ID of the setting to query.
     #[arg(string)]
@@ -123,7 +166,13 @@ impl ExecuteCommand for GetGameSetting {
 
 /// Returns the elapsed script seconds value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00c, name = "GetSecondsPassed")]
+#[command(
+    index = 0x00c,
+    name = "GetSecondsPassed",
+    description = "Get seconds passed since the last script.",
+    docs = "https://geckwiki.com/index.php/GetSecondsPassed",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetSecondsPassed {}
 
 impl ExecuteCommand for GetSecondsPassed {
@@ -134,7 +183,13 @@ impl ExecuteCommand for GetSecondsPassed {
 
 /// Returns the current game hour as a fractional value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x012, name = "GetCurrentTime")]
+#[command(
+    index = 0x012,
+    name = "GetCurrentTime",
+    description = "Get the current game hour.",
+    docs = "https://geckwiki.com/index.php/GetCurrentTime",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct GetCurrentTime {}
 
 impl ExecuteCommand for GetCurrentTime {
@@ -145,7 +200,13 @@ impl ExecuteCommand for GetCurrentTime {
 
 /// Returns one global variable value, or minus one when missing.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x04a, name = "GetGlobalValue")]
+#[command(
+    index = 0x04a,
+    name = "GetGlobalValue",
+    description = "Get a global variable's value.",
+    docs = "https://geckwiki.com/index.php/GetGlobalValue",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct GetGlobalValue {
     /// Form ID resolved from the referenced-object table; non-global or
     /// missing forms return minus one.
@@ -165,7 +226,13 @@ impl ExecuteCommand for GetGlobalValue {
 
 /// Returns a random integer from zero through ninety-nine.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x04d, name = "GetRandomPercent")]
+#[command(
+    index = 0x04d,
+    name = "GetRandomPercent",
+    description = "Get a random integer from 0 to 99.",
+    docs = "https://geckwiki.com/index.php/GetRandomPercent",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct GetRandomPercent {}
 
 impl ExecuteCommand for GetRandomPercent {
@@ -176,7 +243,13 @@ impl ExecuteCommand for GetRandomPercent {
 
 /// Returns the current day of week, with Sunday as zero.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0aa, name = "GetDayOfWeek")]
+#[command(
+    index = 0x0aa,
+    name = "GetDayOfWeek",
+    description = "Get the current day of the week.",
+    docs = "https://geckwiki.com/index.php/GetDayOfWeek",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct GetDayOfWeek {}
 
 impl ExecuteCommand for GetDayOfWeek {
@@ -187,7 +260,13 @@ impl ExecuteCommand for GetDayOfWeek {
 
 /// Returns whether rain is currently active.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x03e, name = "IsRaining")]
+#[command(
+    index = 0x03e,
+    name = "IsRaining",
+    description = "Check whether it is raining.",
+    docs = "https://geckwiki.com/index.php/IsRaining",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct IsRaining {}
 
 impl ExecuteCommand for IsRaining {
@@ -198,7 +277,13 @@ impl ExecuteCommand for IsRaining {
 
 /// Returns whether snow is currently active.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x04b, name = "IsSnowing")]
+#[command(
+    index = 0x04b,
+    name = "IsSnowing",
+    description = "Check whether it is snowing.",
+    docs = "https://geckwiki.com/index.php/IsSnowing",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct IsSnowing {}
 
 impl ExecuteCommand for IsSnowing {
@@ -209,7 +294,14 @@ impl ExecuteCommand for IsSnowing {
 
 /// Returns the active weather transition percentage.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x094, name = "GetCurrentWeatherPercent")]
+#[command(
+    index = 0x094,
+    name = "GetCurrentWeatherPercent",
+    alias = "getweatherpct",
+    description = "Get the current weather transition percent.",
+    docs = "https://geckwiki.com/index.php/GetCurrentWeatherPercent",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetCurrentWeatherPercent {}
 
 impl ExecuteCommand for GetCurrentWeatherPercent {
@@ -220,7 +312,14 @@ impl ExecuteCommand for GetCurrentWeatherPercent {
 
 /// Returns whether a weather form is the current weather.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x095, name = "GetIsCurrentWeather")]
+#[command(
+    index = 0x095,
+    name = "GetIsCurrentWeather",
+    alias = "getweather",
+    description = "Check the active weather form.",
+    docs = "https://geckwiki.com/index.php/GetIsCurrentWeather",
+    audit = "openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs"
+)]
 struct GetIsCurrentWeather {
     /// Weather form to compare with the active weather.
     #[arg(reference)]

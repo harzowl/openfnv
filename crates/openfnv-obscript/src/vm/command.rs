@@ -2,6 +2,7 @@
 
 pub(crate) mod args;
 mod commands;
+mod declarations;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -12,21 +13,45 @@ use openfnv_data::Script;
 use super::bytecode::FIRST_FUNCTION;
 use super::locals::Locals;
 use crate::ScriptHost;
+use crate::command_definition::CommandDefinition;
+use crate::command_parameter::{CommandArgument, CommandParameterDescriptor};
+use crate::command_status::{CommandBlocker, CommandStatus};
 use crate::console_command::{
-    CommandDefinition, ConsoleArgument, ConsoleCommandOutput, ConsoleDisplay, check_command_owner,
+    ConsoleArgument, ConsoleCommandOutput, ConsoleDisplay, check_command_owner,
 };
 use crate::error::ScriptError;
 
-/// Metadata shared by every declarative console and script command.
+/// Metadata shared by every declarative console, script and parser command.
 pub trait CommandMetadata {
     /// Canonical command name used by registry validation.
     const NAME: &'static str;
+
+    /// Retail short alias, or an empty string when absent.
+    const ALIAS: &'static str;
+
+    /// Retail help description, possibly empty for non-runnable entries.
+    const DESCRIPTION: &'static str;
+
+    /// Public documentation link for the command.
+    const DOCUMENTATION: &'static str;
+
+    /// Audit status of the declaration.
+    const STATUS: CommandStatus;
+
+    /// Prerequisite subsystem for blocked declarations.
+    const BLOCKER: Option<CommandBlocker>;
+
+    /// Owning and test source paths separated by `;` for runnable commands.
+    const AUDIT: &'static str;
 
     /// Whether execution requires an owning reference.
     const OWNER: bool;
 
     /// Derived positional argument schema.
-    const ARGS: &'static [crate::CommandArgument];
+    const ARGS: &'static [CommandArgument];
+
+    /// Fallback parameter descriptors for non-runnable declarations.
+    const PARAMETERS: &'static [CommandParameterDescriptor];
 }
 
 /// Decodes one command struct from its packed parameter bytes.
@@ -105,14 +130,11 @@ impl CommandRegistration {
         run_console: Option<ConsoleRunner>,
     ) -> Self {
         Self {
-            definition: CommandDefinition {
-                scope: crate::CommandScope::Script,
-                opcode: FIRST_FUNCTION + T::INDEX,
-                name: T::NAME,
-                owner: T::OWNER,
-                arguments: T::ARGS,
+            definition: CommandDefinition::from_metadata::<T>(
+                crate::CommandScope::Script,
+                FIRST_FUNCTION + T::INDEX,
                 unimplemented,
-            },
+            ),
             index: T::INDEX,
             run,
             run_console,
@@ -211,9 +233,11 @@ pub(crate) fn declared_script_commands() -> Vec<&'static str> {
         .collect()
 }
 
-/// Returns the derived argument schema for one declared script command.
-pub(crate) fn script_command_arguments(name: &str) -> Option<&'static [crate::CommandArgument]> {
-    command_registration(name).map(|registration| registration.definition.arguments)
+/// Returns the derived argument schema for one runnable script command.
+pub(crate) fn script_command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
+    command_registration(name)
+        .filter(|registration| !registration.definition.unimplemented)
+        .map(|registration| registration.definition.arguments)
 }
 
 /// Finds one declared script command by canonical name.
@@ -241,11 +265,6 @@ pub(crate) fn execute_console_command(
     let run = registration.run_console?;
 
     Some(run(args, owner, host))
-}
-
-/// Returns the static definition metadata for one declared script command.
-pub(crate) fn script_command_definition(name: &str) -> Option<CommandDefinition> {
-    command_registration(name).map(|registration| registration.definition)
 }
 
 /// Returns every declared script command definition.

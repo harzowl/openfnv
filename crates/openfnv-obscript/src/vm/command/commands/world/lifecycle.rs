@@ -5,7 +5,7 @@ use crate::vm::reference::encode_form;
 
 /// Spawns one or more references at the calling reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x025, name = "PlaceAtMe", owner, console_result = reference)]
+#[command(index = 0x025, name = "PlaceAtMe", owner, console_result = reference, description = "Spawns references of a base form at the calling reference.", docs = "https://geckwiki.com/index.php/PlaceAtMe", audit = "openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs")]
 struct PlaceAtMe {
     /// Base form to instantiate.
     #[arg(reference)]
@@ -41,7 +41,7 @@ impl ExecuteCommand for PlaceAtMe {
 
 /// Spawns references at a health percentage.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1bd, name = "PlaceAtMeHealthPercent", owner, console_result = reference)]
+#[command(index = 0x1bd, name = "PlaceAtMeHealthPercent", owner, console_result = reference, description = "Spawns references at a health percentage.", docs = "https://geckwiki.com/index.php/PlaceAtMeHealthPercent", audit = "openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs")]
 struct PlaceAtMeHealthPercent {
     /// Base form to instantiate.
     #[arg(reference)]
@@ -115,7 +115,14 @@ fn spawn_result(
 
 /// Drops items from the calling reference's inventory.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x057, name = "Drop", owner)]
+#[command(
+    index = 0x057,
+    name = "Drop",
+    owner,
+    description = "Drops items from the reference's inventory.",
+    docs = "https://geckwiki.com/index.php/Drop",
+    audit = "openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct Drop {
     /// Item form to drop.
     #[arg(reference)]
@@ -138,7 +145,14 @@ impl ExecuteCommand for Drop {
 
 /// Marks the calling reference for deletion.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1bb, name = "MarkForDelete", owner)]
+#[command(
+    index = 0x1bb,
+    name = "MarkForDelete",
+    owner,
+    description = "Marks the reference for deletion.",
+    docs = "https://geckwiki.com/index.php/MarkForDelete",
+    audit = "openfnv-obscript/src/vm/command/commands/world/lifecycle.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct MarkForDelete {}
 
 impl ExecuteCommand for MarkForDelete {

@@ -11,7 +11,14 @@ fn optional_form(form: Option<FormId>) -> f64 {
 
 /// Reports whether the calling reference and another reference share a cell.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x020, name = "GetInSameCell", owner)]
+#[command(
+    index = 0x020,
+    name = "GetInSameCell",
+    owner,
+    description = "Returns whether two references share a cell.",
+    docs = "https://geckwiki.com/index.php/GetInSameCell",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetInSameCell {
     /// Reference compared with the caller.
     #[arg(reference)]
@@ -29,7 +36,14 @@ impl ExecuteCommand for GetInSameCell {
 
 /// Reports whether the calling reference's base form is the given form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x048, name = "GetIsID", owner)]
+#[command(
+    index = 0x048,
+    name = "GetIsID",
+    owner,
+    description = "Returns whether the reference's base form matches a form.",
+    docs = "https://geckwiki.com/index.php/GetIsID",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetIsId {
     /// Base form compared with the caller's base form.
     #[arg(reference)]
@@ -47,7 +61,14 @@ impl ExecuteCommand for GetIsId {
 
 /// Reports whether the calling reference is the supplied reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x088, name = "GetIsReference", owner)]
+#[command(
+    index = 0x088,
+    name = "GetIsReference",
+    owner,
+    description = "Returns whether the calling reference is the given reference.",
+    docs = "https://geckwiki.com/index.php/GetIsReference",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetIsReference {
     /// Reference compared with the caller.
     #[arg(reference)]
@@ -62,7 +83,14 @@ impl ExecuteCommand for GetIsReference {
 
 /// Returns the heading angle from the caller to a target in degrees.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x063, name = "GetHeadingAngle", owner)]
+#[command(
+    index = 0x063,
+    name = "GetHeadingAngle",
+    owner,
+    description = "Returns the angle to a target reference in degrees.",
+    docs = "https://geckwiki.com/index.php/GetHeadingAngle",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetHeadingAngle {
     /// Target reference whose direction is measured.
     #[arg(reference)]
@@ -77,7 +105,14 @@ impl ExecuteCommand for GetHeadingAngle {
 
 /// Returns one axis of the reference's original position.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00a, name = "GetStartingPos", owner)]
+#[command(
+    index = 0x00a,
+    name = "GetStartingPos",
+    owner,
+    description = "Returns one original position axis of the reference.",
+    docs = "https://geckwiki.com/index.php/GetStartingPos",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetStartingPos {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]
@@ -99,7 +134,14 @@ impl ExecuteCommand for GetStartingPos {
 
 /// Returns one axis of the reference's original rotation in degrees.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00b, name = "GetStartingAngle", owner)]
+#[command(
+    index = 0x00b,
+    name = "GetStartingAngle",
+    owner,
+    description = "Returns one original rotation axis of the reference in degrees.",
+    docs = "https://geckwiki.com/index.php/GetStartingAngle",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetStartingAngle {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]
@@ -116,7 +158,14 @@ impl ExecuteCommand for GetStartingAngle {
 
 /// Reports whether the caller's base form has the given record signature.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1aa, name = "GetIsFormType", owner)]
+#[command(
+    index = 0x1aa,
+    name = "GetIsFormType",
+    owner,
+    description = "Returns whether the reference's base form has a record signature.",
+    docs = "https://geckwiki.com/index.php/GetIsFormType",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetIsFormType {
     /// Four-character record signature.
     #[arg(string)]
@@ -135,7 +184,14 @@ impl ExecuteCommand for GetIsFormType {
 
 /// Reports whether the caller's base form has the given numeric form type.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1b1, name = "GetIsObjectType", owner)]
+#[command(
+    index = 0x1b1,
+    name = "GetIsObjectType",
+    owner,
+    description = "Returns whether the reference's base form has an object type code.",
+    docs = "https://geckwiki.com/index.php/GetIsObjectType",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetIsObjectType {
     /// Engine form-type code.
     #[arg(integer)]
@@ -152,7 +208,14 @@ impl ExecuteCommand for GetIsObjectType {
 
 /// Reports whether the caller's cell has the same name as a cell form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x043, name = "GetInCell", owner)]
+#[command(
+    index = 0x043,
+    name = "GetInCell",
+    owner,
+    description = "Returns whether the reference is in a named cell.",
+    docs = "https://geckwiki.com/index.php/GetInCell",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetInCell {
     /// Cell form compared by name.
     #[arg(reference)]
@@ -170,7 +233,13 @@ impl ExecuteCommand for GetInCell {
 
 /// Reports whether a reference or caller is in a named cell.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0e6, name = "GetInCellParam")]
+#[command(
+    index = 0x0e6,
+    name = "GetInCellParam",
+    description = "Returns whether a reference is in a named cell.",
+    docs = "https://geckwiki.com/index.php/GetInCellParam",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetInCellParam {
     /// Cell form compared by name.
     #[arg(reference)]
@@ -195,7 +264,14 @@ impl ExecuteCommand for GetInCellParam {
 
 /// Reports whether the calling reference is in a worldspace.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x136, name = "GetInWorldspace", owner)]
+#[command(
+    index = 0x136,
+    name = "GetInWorldspace",
+    owner,
+    description = "Returns whether the reference is in a worldspace.",
+    docs = "https://geckwiki.com/index.php/GetInWorldspace",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetInWorldspace {
     /// Worldspace form compared with the caller's cell worldspace.
     #[arg(reference)]
@@ -213,7 +289,14 @@ impl ExecuteCommand for GetInWorldspace {
 
 /// Returns the caller's linked reference form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x16b, name = "GetLinkedRef", owner)]
+#[command(
+    index = 0x16b,
+    name = "GetLinkedRef",
+    owner,
+    description = "Returns the reference's linked reference form.",
+    docs = "https://geckwiki.com/index.php/GetLinkedRef",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetLinkedRef {}
 
 impl ExecuteCommand for GetLinkedRef {
@@ -226,7 +309,14 @@ impl ExecuteCommand for GetLinkedRef {
 
 /// Returns the caller's enable-state parent reference form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x113, name = "GetParentRef", owner)]
+#[command(
+    index = 0x113,
+    name = "GetParentRef",
+    owner,
+    description = "Returns the reference's enable-state parent reference.",
+    docs = "https://geckwiki.com/index.php/GetParentRef",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct GetParentRef {}
 
 impl ExecuteCommand for GetParentRef {
@@ -239,7 +329,14 @@ impl ExecuteCommand for GetParentRef {
 
 /// Reports whether the caller's base form is in a form list.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x174, name = "IsInList", owner)]
+#[command(
+    index = 0x174,
+    name = "IsInList",
+    owner,
+    description = "Returns whether the reference's base form is in a form list.",
+    docs = "https://geckwiki.com/index.php/IsInList",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct IsInList {
     /// Form list checked for the caller's base form.
     #[arg(reference)]
@@ -257,7 +354,14 @@ impl ExecuteCommand for IsInList {
 
 /// Reports whether the caller exists and differs from the target reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x19f, name = "Exists", owner)]
+#[command(
+    index = 0x19f,
+    name = "Exists",
+    owner,
+    description = "Returns whether the calling reference exists and differs from the target.",
+    docs = "https://geckwiki.com/index.php/Exists",
+    audit = "openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs"
+)]
 struct Exists {
     /// Target reference compared with the caller.
     #[arg(reference)]
@@ -270,129 +374,4 @@ impl ExecuteCommand for Exists {
 
         Ok(flag(distinct))
     }
-}
-
-/// Reports whether the calling reference is marked destroyed.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0cb, name = "GetDestroyed", owner)]
-struct GetDestroyed {}
-
-impl ExecuteCommand for GetDestroyed {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.destroyed(context.owner()?).map(flag)
-    }
-}
-
-/// Returns the caller's open-close state code.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x09d, name = "GetOpenState", owner)]
-struct GetOpenState {}
-
-impl ExecuteCommand for GetOpenState {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.open_state(context.owner()?).map(f64::from)
-    }
-}
-
-/// Reports whether the caller is open by default.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0d7, name = "GetDefaultOpen", owner)]
-struct GetDefaultOpen {}
-
-impl ExecuteCommand for GetDefaultOpen {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.default_open(context.owner()?).map(flag)
-    }
-}
-
-/// Returns the caller's lock access state.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x005, name = "GetLocked", owner)]
-struct GetLocked {}
-
-impl ExecuteCommand for GetLocked {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.locked(context.owner()?).map(f64::from)
-    }
-}
-
-/// Returns the caller's raw lock level.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x041, name = "GetLockLevel", owner)]
-struct GetLockLevel {}
-
-impl ExecuteCommand for GetLockLevel {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.lock_level(context.owner()?).map(f64::from)
-    }
-}
-
-/// Reports whether the caller's lock is broken.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x20a, name = "GetIsLockBroken", owner)]
-struct GetIsLockBroken {}
-
-impl ExecuteCommand for GetIsLockBroken {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.lock_broken(context.owner()?).map(flag)
-    }
-}
-
-/// Returns whether the current runtime is an Xbox build.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x135, name = "IsXBox")]
-struct IsXBox {}
-
-impl ExecuteCommand for IsXBox {
-    fn execute(self, _context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        Ok(0.0)
-    }
-}
-
-/// Counts persistent references in the loaded world.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x276, name = "PersistentRefCount")]
-struct PersistentRefCount {}
-
-impl ExecuteCommand for PersistentRefCount {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let count = context.host.persistent_ref_count()?;
-
-        Ok(count as f64)
-    }
-}
-
-/// Reports whether the player occupies a region.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x260, name = "IsPlayerInRegion")]
-struct IsPlayerInRegion {
-    /// Region form tested against the player position.
-    #[arg(reference)]
-    region: FormId,
-}
-
-impl ExecuteCommand for IsPlayerInRegion {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        region_result(context, self.region)
-    }
-}
-
-/// Reports whether the player occupies a region.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x264, name = "PlayerInRegion")]
-struct PlayerInRegion {
-    /// Region form tested against the player position.
-    #[arg(reference)]
-    region: FormId,
-}
-
-impl ExecuteCommand for PlayerInRegion {
-    fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        region_result(context, self.region)
-    }
-}
-
-/// Evaluates the shared player-region predicate.
-fn region_result(context: &mut CommandContext<'_>, region: FormId) -> Result<f64, ScriptError> {
-    context.host.player_in_region(region).map(flag)
 }

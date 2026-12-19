@@ -1,23 +1,20 @@
-//! Retail console and ObScript command metadata extracted from the retail tables.
+//! Declarative console, ObScript and parser command metadata registry.
 //!
-//! The table records observable command metadata: scope, opcode, canonical
-//! name, short alias, description and parameter descriptors. Each row also
-//! carries the public documentation link and the audit status from issue #405,
-//! including the prerequisite subsystem issue for blocked commands.
+//! Every command and parser keyword owns one Rust declaration. This module
+//! collects those declarations into deterministic lookup tables ordered by
+//! scope and retail opcode.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use crate::command_parameter::{CommandParameter, CommandParameterKind};
+use crate::command_definition::CommandDefinition;
+use crate::command_parameter::CommandParameter;
 use crate::command_status::{CommandBlocker, CommandStatus};
 
-/// Embedded tab-separated metadata for every command table entry.
-const TABLE_TEXT: &str = include_str!("../data/commands.tsv");
-
-/// Which retail table owns one command entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which retail command family owns one command entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommandScope {
-    /// Console-only command table entry.
+    /// Console-only command entry.
     Console,
 
     /// Gameplay and script function table entry.
@@ -27,7 +24,7 @@ pub enum CommandScope {
     Parser,
 }
 
-/// One command definition from the retail console or script tables.
+/// One command definition from the console, script or parser tables.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandInfo {
     /// Table that owns this entry.
@@ -65,6 +62,45 @@ pub struct CommandInfo {
 }
 
 impl CommandInfo {
+    /// Builds one public command record from its code declaration.
+    fn from_definition(definition: &CommandDefinition) -> Self {
+        let parameters = if definition.unimplemented {
+            definition
+                .parameters
+                .iter()
+                .map(|parameter| CommandParameter {
+                    kind: parameter.kind,
+                    optional: parameter.optional,
+                    label: parameter.label.to_string(),
+                })
+                .collect()
+        } else {
+            definition
+                .arguments
+                .iter()
+                .map(|argument| CommandParameter {
+                    kind: argument.kind,
+                    optional: argument.optional,
+                    label: argument.name.to_string(),
+                })
+                .collect()
+        };
+
+        Self {
+            scope: definition.scope,
+            opcode: definition.opcode,
+            name: definition.name.to_string(),
+            alias: definition.alias.to_string(),
+            description: definition.description.to_string(),
+            requires_reference: definition.owner,
+            documentation: definition.documentation.to_string(),
+            status: definition.status,
+            blocker: definition.blocker,
+            owner: definition.audit.to_string(),
+            parameters,
+        }
+    }
+
     /// Returns whether `token` matches the canonical name or short alias.
     #[must_use]
     pub fn matches(&self, token: &str) -> bool {
@@ -130,10 +166,13 @@ fn contains_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
         .contains(&needle.to_ascii_lowercase())
 }
 
-/// Parsed command table and case-insensitive lookup indexes.
+/// Declarative command registry and case-insensitive lookup indexes.
 pub struct CommandTable {
-    /// Entries in source table order.
+    /// Entries in deterministic scope and opcode order.
     commands: Vec<CommandInfo>,
+
+    /// Declarations matching `commands` by index.
+    definitions: Vec<CommandDefinition>,
 
     /// Script function lookup by canonical name or alias.
     script_names: HashMap<String, usize>,
@@ -146,10 +185,15 @@ pub struct CommandTable {
 }
 
 impl CommandTable {
-    /// Returns every table entry in source order.
+    /// Returns every table entry in deterministic order.
     #[must_use]
     pub fn commands(&self) -> &[CommandInfo] {
         &self.commands
+    }
+
+    /// Returns every declaration in deterministic order.
+    pub(crate) fn definitions(&self) -> &[CommandDefinition] {
+        &self.definitions
     }
 
     /// Finds a script function by case-insensitive canonical name or alias.
@@ -176,21 +220,36 @@ impl CommandTable {
         self.find_script(name).or_else(|| self.find_console(name))
     }
 
-    /// Iterates console commands in source table order.
+    /// Finds one script declaration by case-insensitive canonical name or alias.
+    pub(crate) fn script_definition(&self, name: &str) -> Option<&CommandDefinition> {
+        find_definition(&self.definitions, &self.script_names, name)
+    }
+
+    /// Finds one console declaration by case-insensitive canonical name or alias.
+    pub(crate) fn console_definition(&self, name: &str) -> Option<&CommandDefinition> {
+        find_definition(&self.definitions, &self.console_names, name)
+    }
+
+    /// Finds one parser declaration by case-insensitive canonical name or alias.
+    pub(crate) fn parser_definition(&self, name: &str) -> Option<&CommandDefinition> {
+        find_definition(&self.definitions, &self.parser_names, name)
+    }
+
+    /// Iterates console commands in deterministic order.
     pub fn console_commands(&self) -> impl Iterator<Item = &CommandInfo> {
         self.commands
             .iter()
             .filter(|command| command.scope == CommandScope::Console)
     }
 
-    /// Iterates script functions in source table order.
+    /// Iterates script functions in deterministic order.
     pub fn script_commands(&self) -> impl Iterator<Item = &CommandInfo> {
         self.commands
             .iter()
             .filter(|command| command.scope == CommandScope::Script)
     }
 
-    /// Iterates parser keywords in source table order.
+    /// Iterates parser keywords in deterministic order.
     pub fn parser_keywords(&self) -> impl Iterator<Item = &CommandInfo> {
         self.commands
             .iter()
@@ -198,12 +257,12 @@ impl CommandTable {
     }
 }
 
-/// Returns the process-wide parsed retail command table.
+/// Returns the process-wide declarative command registry.
 #[must_use]
 pub fn command_table() -> &'static CommandTable {
     static TABLE: OnceLock<CommandTable> = OnceLock::new();
 
-    TABLE.get_or_init(parse_table)
+    TABLE.get_or_init(build_table)
 }
 
 /// Looks up a lowercase name or alias in one precomputed index.
@@ -212,47 +271,77 @@ fn find_named<'a>(
     index: &HashMap<String, usize>,
     name: &str,
 ) -> Option<&'a CommandInfo> {
-    let key = name.to_ascii_lowercase();
-
-    index.get(&key).and_then(|position| commands.get(*position))
+    find_position(index, name).and_then(|position| commands.get(position))
 }
 
-/// Parses the embedded metadata table into lookup indexes.
-fn parse_table() -> CommandTable {
-    let mut table = CommandTable {
-        commands: Vec::new(),
-        script_names: HashMap::new(),
-        console_names: HashMap::new(),
-        parser_names: HashMap::new(),
-    };
+/// Looks up one declaration through its precomputed index.
+fn find_definition<'a>(
+    definitions: &'a [CommandDefinition],
+    index: &HashMap<String, usize>,
+    name: &str,
+) -> Option<&'a CommandDefinition> {
+    find_position(index, name).and_then(|position| definitions.get(position))
+}
 
-    for line in TABLE_TEXT.lines() {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
+/// Returns the first sorted position registered under one case-insensitive key.
+fn find_position(index: &HashMap<String, usize>, name: &str) -> Option<usize> {
+    index.get(&name.to_ascii_lowercase()).copied()
+}
+
+/// Builds the deterministic registry from all code declarations.
+fn build_table() -> CommandTable {
+    let mut definitions = crate::vm::command::script_command_definitions();
+
+    definitions.extend(crate::console_command::declared_definitions());
+    definitions.extend(crate::parser_command::declared_definitions());
+    definitions.sort_by_key(|definition| (scope_rank(definition.scope), definition.opcode));
+
+    let mut commands = Vec::with_capacity(definitions.len());
+    let mut script_names = HashMap::new();
+    let mut console_names = HashMap::new();
+    let mut parser_names = HashMap::new();
+
+    for (position, definition) in definitions.iter().enumerate() {
+        let command = CommandInfo::from_definition(definition);
+
+        if validate_command(&command).is_err() {
+            panic!("invalid command declaration for {}", command.name);
         }
 
-        let command = parse_command(line).expect("command table row");
+        let names = match command.scope {
+            CommandScope::Console => &mut console_names,
+            CommandScope::Script => &mut script_names,
+            CommandScope::Parser => &mut parser_names,
+        };
 
-        if let Err(()) = validate_command(&command) {
-            panic!("invalid command table row for {}", command.name);
-        }
-
-        let position = table.commands.len();
-        index_command(&mut table, position, &command);
-        table.commands.push(command);
+        insert_command_names(names, position, &command);
+        commands.push(command);
     }
 
-    table
+    CommandTable {
+        commands,
+        definitions,
+        script_names,
+        console_names,
+        parser_names,
+    }
 }
 
-/// Inserts canonical and alias keys for one parsed command.
-fn index_command(table: &mut CommandTable, position: usize, command: &CommandInfo) {
-    let names = match command.scope {
-        CommandScope::Console => &mut table.console_names,
-        CommandScope::Script => &mut table.script_names,
-        CommandScope::Parser => &mut table.parser_names,
-    };
+/// Returns the stable ordering rank for one command scope.
+const fn scope_rank(scope: CommandScope) -> u8 {
+    match scope {
+        CommandScope::Console => 0,
+        CommandScope::Script => 1,
+        CommandScope::Parser => 2,
+    }
+}
 
+/// Inserts canonical and alias keys for one declaration.
+fn insert_command_names(
+    names: &mut HashMap<String, usize>,
+    position: usize,
+    command: &CommandInfo,
+) {
     insert_name(names, &command.name, position);
 
     if !command.alias.is_empty() {
@@ -265,50 +354,7 @@ fn insert_name(index: &mut HashMap<String, usize>, name: &str, position: usize) 
     index.entry(name.to_ascii_lowercase()).or_insert(position);
 }
 
-/// Parses one tab-separated command row.
-fn parse_command(line: &str) -> Result<CommandInfo, ()> {
-    let fields: Vec<&str> = line.split('\t').collect();
-
-    if fields.len() < 10 {
-        return Err(());
-    }
-
-    let scope = parse_scope(fields[0])?;
-    let opcode = fields[1].parse().map_err(|_| ())?;
-    let name = unescape(fields[2]);
-    let alias = unescape(fields[3]);
-    let description = unescape(fields[4]);
-    let requires_reference = fields[5] == "1";
-    let documentation = fields[6].to_string();
-    let status = CommandStatus::parse(fields[7])?;
-    let blocker = if fields[8].is_empty() {
-        None
-    } else {
-        Some(CommandBlocker::parse(fields[8])?)
-    };
-    let owner = fields[9].to_string();
-    let parameters = parse_parameters(&fields[10..])?;
-
-    if documentation.is_empty() || !documentation.starts_with("https://") {
-        return Err(());
-    }
-
-    Ok(CommandInfo {
-        scope,
-        opcode,
-        name,
-        alias,
-        description,
-        requires_reference,
-        documentation,
-        status,
-        blocker,
-        owner,
-        parameters,
-    })
-}
-
-/// Validates status, blocker and scope consistency for one row.
+/// Validates status, blocker and scope consistency for one declaration.
 fn validate_command(command: &CommandInfo) -> Result<(), ()> {
     let valid = match command.status {
         CommandStatus::Parser => {
@@ -332,67 +378,7 @@ fn validate_command(command: &CommandInfo) -> Result<(), ()> {
                 && command.owner.is_empty()
         }
     };
+    let documented = command.documentation.starts_with("https://");
 
-    if valid { Ok(()) } else { Err(()) }
-}
-
-/// Parses a table scope letter.
-fn parse_scope(value: &str) -> Result<CommandScope, ()> {
-    match value {
-        "C" => Ok(CommandScope::Console),
-        "S" => Ok(CommandScope::Script),
-        "K" => Ok(CommandScope::Parser),
-        _ => Err(()),
-    }
-}
-
-/// Parses variable trailing parameter triples into descriptors.
-fn parse_parameters(fields: &[&str]) -> Result<Vec<CommandParameter>, ()> {
-    if !fields.len().is_multiple_of(3) {
-        return Err(());
-    }
-
-    let mut parameters = Vec::with_capacity(fields.len() / 3);
-
-    for chunk in fields.as_chunks::<3>().0 {
-        let type_id = chunk[0].parse().map_err(|_| ())?;
-        let optional = chunk[1] == "1";
-        let label = unescape(chunk[2]);
-
-        parameters.push(CommandParameter {
-            kind: CommandParameterKind::from_type_id(type_id),
-            optional,
-            label,
-        });
-    }
-
-    Ok(parameters)
-}
-
-/// Unescapes a metadata field containing tabs and newlines.
-fn unescape(value: &str) -> String {
-    let mut result = String::with_capacity(value.len());
-    let mut chars = value.chars();
-
-    while let Some(character) = chars.next() {
-        if character != '\\' {
-            result.push(character);
-
-            continue;
-        }
-
-        match chars.next() {
-            Some('n') => result.push('\n'),
-            Some('r') => result.push('\r'),
-            Some('t') => result.push('\t'),
-            Some('\\') => result.push('\\'),
-            Some(other) => {
-                result.push('\\');
-                result.push(other);
-            }
-            None => result.push('\\'),
-        }
-    }
-
-    result
+    if valid && documented { Ok(()) } else { Err(()) }
 }

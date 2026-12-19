@@ -18,7 +18,13 @@ fn trig_result(degrees: f64, arc: i32, forward: fn(f32) -> f32, inverse: fn(f32)
 
 /// Computes the sine of an angle in degrees, or the arcsine in degrees.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21c, name = "Sin")]
+#[command(
+    index = 0x21c,
+    name = "Sin",
+    description = "Get the sine or arcsine of an angle.",
+    docs = "https://geckwiki.com/index.php/Sin",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Sin {
     /// Angle in degrees, or a ratio when the arc flag is non-zero.
     #[arg(number)]
@@ -37,7 +43,13 @@ impl ExecuteCommand for Sin {
 
 /// Computes the cosine of an angle in degrees, or the arccosine in degrees.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21d, name = "Cos")]
+#[command(
+    index = 0x21d,
+    name = "Cos",
+    description = "Get the cosine or arccosine of an angle.",
+    docs = "https://geckwiki.com/index.php/Cos",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Cos {
     /// Angle in degrees, or a ratio when the arc flag is non-zero.
     #[arg(number)]
@@ -61,7 +73,13 @@ impl ExecuteCommand for Cos {
 
 /// Computes the tangent of an angle in degrees, or the arctangent in degrees.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21e, name = "Tan")]
+#[command(
+    index = 0x21e,
+    name = "Tan",
+    description = "Get the tangent or arctangent of an angle.",
+    docs = "https://geckwiki.com/index.php/Tan",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Tan {
     /// Angle in degrees, or a ratio when the arc flag is non-zero.
     #[arg(number)]
@@ -85,7 +103,13 @@ impl ExecuteCommand for Tan {
 
 /// Computes the square root of one value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21f, name = "Sqrt")]
+#[command(
+    index = 0x21f,
+    name = "Sqrt",
+    description = "Get the square root of a value.",
+    docs = "https://geckwiki.com/index.php/Sqrt",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Sqrt {
     /// Value whose square root is returned.
     #[arg(number)]
@@ -100,7 +124,13 @@ impl ExecuteCommand for Sqrt {
 
 /// Computes the absolute value of one number.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x221, name = "Abs")]
+#[command(
+    index = 0x221,
+    name = "Abs",
+    description = "Get the absolute value of a number.",
+    docs = "https://geckwiki.com/index.php/Abs",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Abs {
     /// Number whose absolute value is returned.
     #[arg(number)]
@@ -118,7 +148,13 @@ impl ExecuteCommand for Abs {
 
 /// Computes the natural logarithm or logarithm in an optional base.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x220, name = "Log")]
+#[command(
+    index = 0x220,
+    name = "Log",
+    description = "Get the logarithm of a value with an optional base.",
+    docs = "https://geckwiki.com/index.php/Log",
+    audit = "openfnv-obscript/src/vm/command/commands/math.rs;openfnv-obscript/src/tests/primitives.rs"
+)]
 struct Log {
     /// Value whose logarithm is returned.
     #[arg(number)]

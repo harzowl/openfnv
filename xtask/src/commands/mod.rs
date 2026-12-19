@@ -2,38 +2,72 @@
 
 mod parse;
 mod scan;
-mod table;
+mod validate;
 
 use std::path::{Path, PathBuf};
-
-/// Relative path of the retail command metadata table.
-pub(super) const COMMAND_TABLE: &str = "crates/openfnv-obscript/data/commands.tsv";
 
 /// First gameplay function opcode in the retail script command space.
 pub(super) const FIRST_FUNCTION: u16 = 4096;
 
-/// One command definition found in production Rust source.
+/// One fallback parameter descriptor recovered from source attributes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ParameterDescriptor {
+    /// Retail parameter type code.
+    pub(crate) code: u16,
+
+    /// Whether callers can leave this argument out.
+    pub(crate) may_omit: bool,
+
+    /// Caption shown for the argument.
+    pub(crate) caption: String,
+}
+
+/// One parsed command declaration located in repository source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Definition {
-    /// Canonical command name.
+    /// Canonical command identifier.
     pub(crate) name: String,
 
-    /// Retail table scope: `console` or `script`.
+    /// Command scope: `console`, `script` or `parser`.
     pub(crate) scope: &'static str,
 
-    /// Expected retail opcode.
+    /// Retail opcode value.
     pub(crate) opcode: u16,
 
-    /// Whether the definition explicitly requires an owning reference.
+    /// Short alias accepted by the console.
+    pub(crate) alias: String,
+
+    /// Help text shown for the command.
+    pub(crate) description: String,
+
+    /// Public documentation URL.
+    pub(crate) documentation: String,
+
+    /// Classification: `implemented`, `blocked`, `unused` or `parser`.
+    pub(crate) status: &'static str,
+
+    /// Blocking subsystem identifier when classification is `blocked`.
+    pub(crate) blocker: Option<String>,
+
+    /// Semicolon-separated owning and test file paths.
+    pub(crate) audit: String,
+
+    /// Whether callers must attach an owning reference.
     pub(crate) owner: bool,
 
-    /// Whether the definition is declared as not implemented yet.
+    /// Whether the declaration is intentionally non-runnable.
     pub(crate) unimplemented: bool,
 
-    /// Source path relative to the workspace root.
+    /// Fallback descriptors used for non-runnable declarations.
+    pub(crate) parameters: Vec<ParameterDescriptor>,
+
+    /// Whether a fallback `parameters` attribute was present.
+    pub(crate) has_parameters: bool,
+
+    /// Relative path of the declaring source file.
     pub(crate) path: String,
 
-    /// Source line of the command attribute.
+    /// Source line where the declaration attribute starts.
     pub(crate) line: usize,
 }
 
@@ -58,26 +92,19 @@ pub(crate) fn scan_tree(root: &Path, roots: &[PathBuf]) -> Scan {
     scan::scan_tree(root, roots)
 }
 
-/// Verifies definitions against the retail table and rejects duplicates.
-pub(crate) fn check_against_table(definitions: &[Definition], table_text: &str) -> Vec<String> {
-    table::check_against_table(definitions, table_text)
+/// Validates declarations internally for duplicates and consistency.
+pub(crate) fn validate_definitions(definitions: &[Definition]) -> Vec<String> {
+    validate::validate_definitions(definitions)
 }
 
 /// Runs all repository-level command definition checks.
 pub(crate) fn check(root: &Path, roots: &[PathBuf]) -> Vec<String> {
     let mut scan = scan_tree(root, roots);
-    let table_text = match std::fs::read_to_string(root.join(COMMAND_TABLE)) {
-        Ok(text) => text,
-        Err(error) => {
-            scan.failures
-                .push(format!("{COMMAND_TABLE}: cannot read ({error})"));
-
-            return scan.failures;
-        }
-    };
 
     scan.failures
-        .extend(check_against_table(&scan.definitions, &table_text));
+        .extend(validate_definitions(&scan.definitions));
+    scan.failures
+        .extend(validate::check_audit_paths(root, &scan.definitions));
     scan.failures.sort();
     scan.failures.dedup();
 

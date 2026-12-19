@@ -17,7 +17,14 @@ mod state;
 
 /// Adds one or more items to the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x002, name = "AddItem", owner)]
+#[command(
+    index = 0x002,
+    name = "AddItem",
+    owner,
+    description = "Adds an item to a reference inventory.",
+    docs = "https://geckwiki.com/index.php/AddItem",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct AddItem {
     /// Item base form to add.
     #[arg(reference)]
@@ -44,7 +51,14 @@ impl ExecuteCommand for AddItem {
 
 /// Adds one or more items at a condition percentage.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1bc, name = "AddItemHealthPercent", owner)]
+#[command(
+    index = 0x1bc,
+    name = "AddItemHealthPercent",
+    owner,
+    description = "Adds items with a condition percentage.",
+    docs = "https://geckwiki.com/index.php/AddItemHealthPercent",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct AddItemHealthPercent {
     /// Item form added with the requested condition.
     #[arg(reference)]
@@ -78,7 +92,14 @@ impl ExecuteCommand for AddItemHealthPercent {
 
 /// Returns the total count of one item held by the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x02f, name = "GetItemCount", owner)]
+#[command(
+    index = 0x02f,
+    name = "GetItemCount",
+    owner,
+    description = "Returns the count of an item in a reference inventory.",
+    docs = "https://geckwiki.com/index.php/GetItemCount",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetItemCount {
     /// Item base form to count.
     #[arg(reference)]
@@ -95,7 +116,14 @@ impl ExecuteCommand for GetItemCount {
 
 /// Returns the owning reference's caps count.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x030, name = "GetGold", owner)]
+#[command(
+    index = 0x030,
+    name = "GetGold",
+    owner,
+    description = "Returns caps held by a reference.",
+    docs = "https://geckwiki.com/index.php/GetGold",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetGold {}
 
 impl ExecuteCommand for GetGold {
@@ -108,7 +136,14 @@ impl ExecuteCommand for GetGold {
 
 /// Removes items from the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x052, name = "RemoveItem", owner)]
+#[command(
+    index = 0x052,
+    name = "RemoveItem",
+    owner,
+    description = "Removes an item from a reference inventory.",
+    docs = "https://geckwiki.com/index.php/RemoveItem",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct RemoveItem {
     /// Item base form to remove.
     #[arg(reference)]
@@ -137,7 +172,14 @@ impl ExecuteCommand for RemoveItem {
 
 /// Moves or clears all items in the owning reference inventory.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0ad, name = "RemoveAllItems", owner)]
+#[command(
+    index = 0x0ad,
+    name = "RemoveAllItems",
+    owner,
+    description = "Removes or transfers all inventory items.",
+    docs = "https://geckwiki.com/index.php/RemoveAllItems",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct RemoveAllItems {
     /// Optional destination container reference.
     #[arg(reference, optional, default = NO_FORM)]
@@ -167,7 +209,14 @@ impl ExecuteCommand for RemoveAllItems {
 
 /// Copies every item in the owning inventory to another container.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x14b, name = "DuplicateAllItems", owner)]
+#[command(
+    index = 0x14b,
+    name = "DuplicateAllItems",
+    owner,
+    description = "Copies all inventory items to a container.",
+    docs = "https://geckwiki.com/index.php/DuplicateAllItems",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct DuplicateAllItems {
     /// Optional destination container reference.
     #[arg(reference, optional, default = NO_FORM)]
@@ -195,7 +244,14 @@ impl ExecuteCommand for DuplicateAllItems {
 
 /// Moves or clears items matching one form type, or all types.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x249, name = "RemoveAllTypedItems", owner)]
+#[command(
+    index = 0x249,
+    name = "RemoveAllTypedItems",
+    owner,
+    description = "Removes or transfers items of one form type.",
+    docs = "https://geckwiki.com/index.php/RemoveAllTypedItems",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct RemoveAllTypedItems {
     /// Optional destination container reference.
     #[arg(reference, optional, default = NO_FORM)]
@@ -236,7 +292,14 @@ impl ExecuteCommand for RemoveAllTypedItems {
 
 /// Restores the owning reference inventory to its base container state.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ed, name = "ResetInventory", owner)]
+#[command(
+    index = 0x1ed,
+    name = "ResetInventory",
+    owner,
+    description = "Resets a container to its base inventory.",
+    docs = "https://geckwiki.com/index.php/ResetInventory",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct ResetInventory {}
 
 impl ExecuteCommand for ResetInventory {
@@ -249,7 +312,13 @@ impl ExecuteCommand for ResetInventory {
 
 /// Returns the number of distinct item stacks in the owning container.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x27a, name = "GetContainerInventoryCount")]
+#[command(
+    index = 0x27a,
+    name = "GetContainerInventoryCount",
+    description = "Get number of items in a container",
+    docs = "https://geckwiki.com/index.php/GetContainerInventoryCount",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetContainerInventoryCount {}
 
 impl ExecuteCommand for GetContainerInventoryCount {
