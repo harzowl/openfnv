@@ -24,6 +24,9 @@ pub struct ClimateWeather {
 }
 
 /// A climate's day boundaries and moon settings from `TNAM`.
+///
+/// The fields mirror the record encoding; the renderer converts them into its
+/// `Timing` owner.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ClimateTiming {
     /// Sunrise begin in 10-minute units.
