@@ -9,18 +9,11 @@ use crate::{
     PlacedMesh, multiply, place_mesh, place_scene, placement_transform, reference_transform,
 };
 
-fn reference(position: Position, rotation: [f32; 3], scale: f32) -> Reference {
+fn reference(transform: Transform, scale: f32) -> Reference {
     Reference {
         editor_id: None,
         base: FormId::from_raw(1),
-        transform: Transform::new(
-            position,
-            Rotation::new(
-                Radians::new(rotation[0]),
-                Radians::new(rotation[1]),
-                Radians::new(rotation[2]),
-            ),
-        ),
+        transform,
         scale,
         initially_disabled: false,
         enable_parent: None,
@@ -30,13 +23,13 @@ fn reference(position: Position, rotation: [f32; 3], scale: f32) -> Reference {
 }
 
 fn corner() -> Reference {
+    let quarter = std::f32::consts::FRAC_PI_2;
+
     reference(
-        Position::ZERO,
-        [
-            std::f32::consts::FRAC_PI_2,
-            0.0,
-            std::f32::consts::FRAC_PI_2,
-        ],
+        Transform::new(
+            Position::ZERO,
+            Rotation::new(Radians::new(quarter), Radians::ZERO, Radians::new(quarter)),
+        ),
         1.0,
     )
 }
@@ -61,7 +54,10 @@ fn close(left: Position, right: Position) {
 
 #[test]
 fn identity_keeps_a_point() {
-    let transform = reference_transform(&reference(Position::ZERO, [0.0; 3], 1.0));
+    let transform = reference_transform(&reference(
+        Transform::new(Position::ZERO, Rotation::ZERO),
+        1.0,
+    ));
 
     close(
         apply(&transform, Position::new(1.0, 2.0, 3.0)),
@@ -72,8 +68,17 @@ fn identity_keeps_a_point() {
 #[test]
 fn rotates_around_each_axis() {
     let quarter = std::f32::consts::FRAC_PI_2;
-    let x = reference_transform(&reference(Position::ZERO, [quarter, 0.0, 0.0], 1.0));
-    let z = reference_transform(&reference(Position::ZERO, [0.0, 0.0, quarter], 1.0));
+    let x = reference_transform(&reference(
+        Transform::new(
+            Position::ZERO,
+            Rotation::new(Radians::new(quarter), Radians::ZERO, Radians::ZERO),
+        ),
+        1.0,
+    ));
+    let z = reference_transform(&reference(
+        Transform::new(Position::ZERO, Rotation::yaw(Radians::new(quarter))),
+        1.0,
+    ));
 
     close(
         apply(&x, Position::new(0.0, 1.0, 0.0)),
@@ -105,7 +110,17 @@ fn keeps_wall_art_vertical() {
 
 #[test]
 fn keeps_a_long_prop_horizontal() {
-    let transform = reference_transform(&reference(Position::ZERO, [4.824, -0.559, 4.624], 1.0));
+    let transform = reference_transform(&reference(
+        Transform::new(
+            Position::ZERO,
+            Rotation::new(
+                Radians::new(4.824),
+                Radians::new(-0.559),
+                Radians::new(4.624),
+            ),
+        ),
+        1.0,
+    ));
     let long_axis = apply(&transform, Position::new(0.0, 1.0, 0.0));
 
     assert!(long_axis.z.abs() < 0.1, "{long_axis:?}");
@@ -113,7 +128,10 @@ fn keeps_a_long_prop_horizontal() {
 
 #[test]
 fn scales_then_translates() {
-    let transform = reference_transform(&reference(Position::new(10.0, 20.0, 30.0), [0.0; 3], 2.0));
+    let transform = reference_transform(&reference(
+        Transform::new(Position::new(10.0, 20.0, 30.0), Rotation::ZERO),
+        2.0,
+    ));
 
     close(
         apply(&transform, Position::new(1.0, 1.0, 1.0)),
@@ -145,8 +163,8 @@ fn translation(mesh: &PlacedMesh<'_>) -> Position {
 }
 
 /// Places the unit-offset mesh with one reference pose.
-fn placed_at(position: Position, rotation: [f32; 3]) -> PlacedMesh<'static> {
-    let reference = reference(position, rotation, 1.0);
+fn placed_at(transform: Transform) -> PlacedMesh<'static> {
+    let reference = reference(transform, 1.0);
     let source = Box::leak(Box::new(mesh(Position::new(1.0, 0.0, 0.0))));
 
     place_mesh(source, &reference_transform(&reference))
@@ -154,7 +172,10 @@ fn placed_at(position: Position, rotation: [f32; 3]) -> PlacedMesh<'static> {
 
 #[test]
 fn places_a_mesh_under_a_reference() {
-    let placed = placed_at(Position::new(10.0, 20.0, 30.0), [0.0; 3]);
+    let placed = placed_at(Transform::new(
+        Position::new(10.0, 20.0, 30.0),
+        Rotation::ZERO,
+    ));
 
     close(translation(&placed), Position::new(11.0, 20.0, 30.0));
 }
@@ -162,7 +183,10 @@ fn places_a_mesh_under_a_reference() {
 #[test]
 fn rotates_a_mesh_with_its_reference() {
     let quarter = std::f32::consts::FRAC_PI_2;
-    let placed = placed_at(Position::ZERO, [0.0, 0.0, quarter]);
+    let placed = placed_at(Transform::new(
+        Position::ZERO,
+        Rotation::yaw(Radians::new(quarter)),
+    ));
 
     close(translation(&placed), Position::new(0.0, -1.0, 0.0));
 }
@@ -177,7 +201,10 @@ fn places_a_whole_scene() {
     };
     let placed = place_scene(
         &scene,
-        &reference(Position::new(10.0, 0.0, 0.0), [0.0; 3], 1.0),
+        &reference(
+            Transform::new(Position::new(10.0, 0.0, 0.0), Rotation::ZERO),
+            1.0,
+        ),
     );
 
     assert_eq!(placed.len(), 2);
@@ -199,8 +226,10 @@ fn places_a_collection_part_under_a_reference() {
         scale: 1.0,
     };
     let reference = reference(
-        Position::new(10.0, 0.0, 0.0),
-        [0.0, 0.0, std::f32::consts::FRAC_PI_2],
+        Transform::new(
+            Position::new(10.0, 0.0, 0.0),
+            Rotation::yaw(Radians::new(std::f32::consts::FRAC_PI_2)),
+        ),
         1.0,
     );
     let transform = multiply(
