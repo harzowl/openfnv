@@ -77,11 +77,6 @@ struct IsPleasant {}
 #[command(index = 0x10b, name = "IsCloudy", docs = "https://geckwiki.com/index.php/IsCloudy", unimplemented, blocked = renderer)]
 struct IsCloudy {}
 
-/// Blocked 'PlayBink' declaration for the renderer subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x114, name = "PlayBink", docs = "https://geckwiki.com/index.php/PlayBink", unimplemented, blocked = renderer, parameters = [(0, 0, "String"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer")])]
-struct PlayBink {}
-
 /// Blocked 'IsLeftUp' declaration for the renderer subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x11d, name = "IsLeftUp", docs = "https://geckwiki.com/index.php/IsLeftUp", owner, unimplemented, blocked = renderer)]
@@ -127,16 +122,6 @@ struct SetActorRefraction {}
 #[command(index = 0x189, name = "PurgeCellBuffers", alias = "pcb", description = "Forcibly unloads all unattached cells in cell buffers.", docs = "https://geckwiki.com/index.php/PurgeCellBuffers", unimplemented, blocked = renderer)]
 struct PurgeCellBuffers {}
 
-/// Blocked 'ApplyImageSpaceModifier' declaration for the renderer subsystem. Adds an imagespace modifier to the active list
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x191, name = "ApplyImageSpaceModifier", alias = "imod", description = "Adds an imagespace modifier to the active list", docs = "https://geckwiki.com/index.php/ApplyImageSpaceModifier", unimplemented, blocked = renderer, parameters = [(42, 0, "Imagespace Modifier ID"), (2, 1, "Float")])]
-struct ApplyImageSpaceModifier {}
-
-/// Blocked 'RemoveImageSpaceModifier' declaration for the renderer subsystem. Removes an imagespace modifier from the active list
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x192, name = "RemoveImageSpaceModifier", alias = "rimod", description = "Removes an imagespace modifier from the active list", docs = "https://geckwiki.com/index.php/RemoveImageSpaceModifier", unimplemented, blocked = renderer, parameters = [(42, 0, "Imagespace Modifier ID"), (2, 1, "Float")])]
-struct RemoveImageSpaceModifier {}
-
 /// Blocked 'SetCellImageSpace' declaration for the renderer subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x196, name = "SetCellImageSpace", docs = "https://geckwiki.com/index.php/SetCellImageSpace", unimplemented, blocked = renderer, parameters = [(9, 0, "Cell"), (43, 0, "ImageSpace")])]
@@ -172,11 +157,6 @@ struct MatchRace {}
 #[command(index = 0x1e6, name = "SetPCYoung", docs = "https://geckwiki.com/index.php/SetPCYoung", unimplemented, blocked = renderer, parameters = [(1, 0, "Integer")])]
 struct SetPCYoung {}
 
-/// Blocked 'SexChange' declaration for the renderer subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1e7, name = "SexChange", docs = "https://geckwiki.com/index.php/SexChange", unimplemented, blocked = renderer, parameters = [(18, 1, "Sex"), (1, 1, "Integer")])]
-struct SexChange {}
-
 /// Blocked 'TriggerLODApocalypse' declaration for the renderer subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x1f3, name = "TriggerLODApocalypse", docs = "https://geckwiki.com/index.php/TriggerLODApocalypse", unimplemented, blocked = renderer)]
@@ -192,30 +172,10 @@ struct SetPCToddler {}
 #[command(index = 0x22e, name = "HasLoaded3D", docs = "https://geckwiki.com/index.php/HasLoaded3D", unimplemented, blocked = renderer)]
 struct HasLoaded3D {}
 
-/// Blocked 'IsImageSpaceActive' declaration for the renderer subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x232, name = "IsImageSpaceActive", docs = "https://geckwiki.com/index.php/IsImageSpaceActive", unimplemented, blocked = renderer, parameters = [(42, 0, "Imagespace Modifier ID")])]
-struct IsImageSpaceActive {}
-
-/// Blocked 'TriggerScreenSplatter' declaration for the renderer subsystem. Trigger screen splatter
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x240, name = "TriggerScreenSplatter", alias = "tssp", description = "Trigger screen splatter", docs = "https://geckwiki.com/index.php/TriggerScreenSplatter", unimplemented, blocked = renderer, parameters = [(1, 0, "Integer"), (2, 0, "Float"), (2, 0, "Float"), (2, 0, "Float")])]
-struct TriggerScreenSplatter {}
-
-/// Blocked 'ClearScreenSplatter' declaration for the renderer subsystem. Clear screen splatter
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x241, name = "ClearScreenSplatter", alias = "cssp", description = "Clear screen splatter", docs = "https://geckwiki.com/index.php/ClearScreenSplatter", unimplemented, blocked = renderer)]
-struct ClearScreenSplatter {}
-
 /// Blocked 'SetScreenSplatterTexture' declaration for the renderer subsystem. Set screen splatter texture
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x242, name = "SetScreenSplatterTexture", alias = "sspt", description = "Set screen splatter texture", docs = "https://geckwiki.com/index.php/SetScreenSplatterTexture", unimplemented, blocked = renderer, parameters = [(0, 0, "String"), (1, 0, "Int")])]
 struct SetScreenSplatterTexture {}
-
-/// Blocked 'SetScreenSplatterFade' declaration for the renderer subsystem. Set screen splatter fade time
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x243, name = "SetScreenSplatterFade", alias = "sspf", description = "Set screen splatter fade time", docs = "https://geckwiki.com/index.php/SetScreenSplatterFade", unimplemented, blocked = renderer, parameters = [(2, 0, "Float"), (1, 0, "Int")])]
-struct SetScreenSplatterFade {}
 
 /// Blocked 'SetCameraFOV' declaration for the renderer subsystem. Change the camera's field of view (in deg): default 75
 #[derive(Debug, ObscriptCommand)]

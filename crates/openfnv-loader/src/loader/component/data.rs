@@ -1,7 +1,7 @@
 //! Global, game-setting, item and image-space component handlers.
 
 use openfnv_data::{
-    ActorBase, ArmorAddon, Class, Faction, FormList, GameSetting, Global, ImageSpace,
+    ActorBase, ArmorAddon, Class, Eyes, Faction, FormList, GameSetting, Global, Hair, ImageSpace,
     ImageSpaceModifier, Item, ItemKind, LeveledItem, Perk, Race, VoiceType,
 };
 
@@ -119,6 +119,8 @@ pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
     data.voice_type = context.resolve_link(data.voice_type)?;
     data.death_item = context.resolve_link(data.death_item)?;
     data.template = context.resolve_link(data.template)?;
+    data.hair = context.resolve_link(data.hair)?;
+    data.eyes = context.resolve_link(data.eyes)?;
 
     for membership in &mut data.factions {
         membership.faction = context.resolve(membership.faction)?;
@@ -157,7 +159,42 @@ pub(super) fn load_race(context: &mut ComponentLoad<'_>) -> Result<()> {
     )?;
     data.male_voice = context.resolve_link(data.male_voice)?;
     data.female_voice = context.resolve_link(data.female_voice)?;
+
+    for hair in &mut data.hair_styles {
+        *hair = context.resolve(*hair)?;
+    }
+
+    for eyes in &mut data.eye_colors {
+        *eyes = context.resolve(*eyes)?;
+    }
+
     context.world.set_race(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `HAIR` record and stores its model and names.
+pub(super) fn load_hair(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = Hair::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    context.world.set_hair(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes an `EYES` record and stores its texture and names.
+pub(super) fn load_eyes(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let data = Eyes::decode(
+        subrecords
+            .iter()
+            .map(|entry| (entry.signature(), entry.data())),
+    )?;
+    context.world.set_eyes(context.form, data)?;
 
     Ok(())
 }

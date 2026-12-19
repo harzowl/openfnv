@@ -42,6 +42,9 @@ pub(crate) enum ArgKind {
 
     /// One raw two-byte actor-value index operand.
     ActorValue,
+
+    /// One raw unsigned 16-bit operand.
+    Short,
 }
 
 /// Parses fields in wire order and rejects a required field after an optional one.
@@ -90,7 +93,7 @@ fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
     let kind = kind.ok_or_else(|| {
         syn::Error::new(
             ident.span(),
-            "field needs #[arg(axis|reference|weather|string|number|integer|actor_value)]",
+            "field needs #[arg(axis|reference|weather|string|number|integer|actor_value|short)]",
         )
     })?;
 
@@ -128,6 +131,7 @@ fn parse_arg_attr(
         Some("number") => Some(ArgKind::Number),
         Some("integer") => Some(ArgKind::Integer),
         Some("actor_value") => Some(ArgKind::ActorValue),
+        Some("short") => Some(ArgKind::Short),
         _ => None,
     };
 
@@ -152,6 +156,6 @@ fn parse_arg_attr(
     }
 
     Err(meta.error(
-        "expected axis, reference, weather, string, number, integer, actor_value, optional or default",
+        "expected axis, reference, weather, string, number, integer, actor_value, short, optional or default",
     ))
 }

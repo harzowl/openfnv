@@ -94,6 +94,8 @@ const fn record_form_type(kind: RecordKind) -> u32 {
         RecordKind::ActorBase => 42,
         RecordKind::Faction => 8,
         RecordKind::Race => 12,
+        RecordKind::Hair => 10,
+        RecordKind::Eyes => 11,
         RecordKind::Class => 7,
         RecordKind::Perk => 86,
         RecordKind::VoiceType => 93,
@@ -111,6 +113,9 @@ const fn record_form_type(kind: RecordKind) -> u32 {
         RecordKind::TextureSet => 4,
         RecordKind::Script => 17,
         RecordKind::Quest => 71,
+        RecordKind::Dialogue => 35,
+        RecordKind::DialogueInfo => 54,
+        RecordKind::Message => 37,
         RecordKind::Other => 0,
     }
 }
@@ -133,6 +138,8 @@ const fn record_signature(kind: RecordKind) -> &'static str {
         RecordKind::ActorBase => "NPC_",
         RecordKind::Faction => "FACT",
         RecordKind::Race => "RACE",
+        RecordKind::Hair => "HAIR",
+        RecordKind::Eyes => "EYES",
         RecordKind::Class => "CLAS",
         RecordKind::Perk => "PERK",
         RecordKind::VoiceType => "VTYP",
@@ -150,6 +157,9 @@ const fn record_signature(kind: RecordKind) -> &'static str {
         RecordKind::TextureSet => "TXST",
         RecordKind::Script => "SCPT",
         RecordKind::Quest => "QUST",
+        RecordKind::Dialogue => "DIAL",
+        RecordKind::DialogueInfo => "INFO",
+        RecordKind::Message => "MESG",
         RecordKind::Other => "NONE",
     }
 }

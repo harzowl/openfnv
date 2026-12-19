@@ -41,6 +41,9 @@ pub use openfnv_game as game;
 /// Bevy host for the walking session: window, input and schedules.
 pub use openfnv_host as host;
 
+/// Project-owned audio mixer and playback output.
+pub use openfnv_audio as audio;
+
 /// Game data directory and archive access.
 pub use openfnv_assets as assets;
 
@@ -57,4 +60,7 @@ pub mod formats {
 
     /// Gamebryo NIF containers and scene data.
     pub use openfnv_formats_nif as nif;
+
+    /// Audio container decoders.
+    pub use openfnv_formats_audio as audio;
 }

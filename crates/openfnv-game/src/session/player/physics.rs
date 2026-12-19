@@ -38,6 +38,14 @@ impl Session {
             .set_move_speed(GameUnitsPerSecond::new(speed));
     }
 
+    /// Holds player physics until the host swaps in prepared static collision.
+    ///
+    /// Interior cells start without static geometry; pausing gravity and
+    /// movement avoids sinking the player before the collision worker arrives.
+    pub fn hold_for_collision(&mut self) {
+        self.physics_pending = true;
+    }
+
     /// Replaces the physics world with one prepared for `cell_id`.
     ///
     /// The character keeps its centre and vertical motion. The host builds

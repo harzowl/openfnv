@@ -5,6 +5,7 @@ use openfnv_data::{CellGrid, Rotation, Transform};
 
 use super::super::{settle, streaming_world, walk, world};
 use crate::Session;
+use crate::character::{CharacterSheet, Sex, Skill};
 
 fn session_with_directory() -> (Session, tempfile::TempDir) {
     let (world, id) = world();
@@ -34,6 +35,9 @@ pub(super) fn save_document(
             transform,
             globals: Vec::new(),
             inventory: Default::default(),
+            character: Default::default(),
+            script: Default::default(),
+            opening: Default::default(),
         },
     }
 }
@@ -127,4 +131,56 @@ fn follows_the_cell_under_the_player() {
     session.step(crate::Input::default(), openfnv_core::Seconds::new(0.0));
 
     assert_eq!(session.pose().expect("pose").cell, next);
+}
+
+#[test]
+fn session_saves_and_restores_character_creation_state() {
+    let (mut session, directory) = session_with_directory();
+    let path = directory.path().join("character.ofsave");
+    let race = FormId::from_raw(0x0000_424a);
+    let hair = FormId::from_raw(0x0007_294c);
+    let eyes = FormId::from_raw(0x0000_4255);
+    let trait_one = FormId::from_raw(0x0013_7afe);
+    let trait_two = FormId::from_raw(0x0013_5ec6);
+    let mut sheet = CharacterSheet::new("Courier", race);
+
+    assert!(sheet.set_name("Vault Dweller"));
+    sheet.set_sex(Sex::Female);
+    sheet.special_mut().strength = 7;
+    sheet.special_mut().perception = 6;
+    sheet.special_mut().endurance = 5;
+    sheet.special_mut().charisma = 4;
+    sheet.special_mut().intelligence = 8;
+    sheet.special_mut().agility = 5;
+    sheet.special_mut().luck = 5;
+    assert!(sheet.toggle_tag(Skill::Guns));
+    assert!(sheet.toggle_tag(Skill::Science));
+    assert!(sheet.toggle_tag(Skill::Speech));
+    assert!(sheet.toggle_trait(trait_one));
+    assert!(sheet.toggle_trait(trait_two));
+    sheet.set_hardcore(true);
+    sheet.appearance_mut().face_preset = 4;
+    sheet.appearance_mut().hair_style = Some(hair);
+    sheet.appearance_mut().eye_color = Some(eyes);
+    sheet.appearance_mut().skin_tone = 2;
+    sheet.appearance_mut().hair_color.red = 12;
+
+    let expected = sheet.clone();
+    session.set_character(expected.clone());
+
+    session.save(&path).expect("save");
+
+    let document = openfnv_save::read_save(&path).expect("read");
+
+    assert_eq!(document.header.player_name, "Vault Dweller");
+
+    let mut other = CharacterSheet::new("Courier", CharacterSheet::default_race());
+
+    other.special_mut().luck = 10;
+    session.set_character(other);
+    session.load(&path).expect("load");
+
+    let restored = session.character();
+
+    assert_eq!(restored, &expected);
 }

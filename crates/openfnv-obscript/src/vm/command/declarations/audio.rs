@@ -52,11 +52,6 @@ struct SetNoActivationSound {}
 #[command(index = 0x1fd, name = "ClearNoActivationSound", description = "Clear the activation failure sound", docs = "https://geckwiki.com/index.php/ClearNoActivationSound", unimplemented, blocked = audio)]
 struct ClearNoActivationSound {}
 
-/// Blocked 'PlayMusic' declaration for the audio subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ff, name = "PlayMusic", docs = "https://geckwiki.com/index.php/PlayMusic", unimplemented, blocked = audio, parameters = [(54, 0, "Music")])]
-struct PlayMusic {}
-
 /// Blocked 'PipBoyRadioOff' declaration for the audio subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x224, name = "PipBoyRadioOff", docs = "https://geckwiki.com/index.php/PipBoyRadioOff", unimplemented, blocked = audio)]

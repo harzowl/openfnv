@@ -1,0 +1,19 @@
+[package]
+name = "openfnv-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cpal.workspace = true
+openfnv-formats-audio = { version = "0.1.0", path = "../openfnv-formats-audio" }
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+hound.workspace = true

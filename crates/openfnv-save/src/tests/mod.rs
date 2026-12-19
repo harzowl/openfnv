@@ -31,6 +31,9 @@ fn exterior_document() -> SaveDocument {
         },
         transform: sample_transform(),
         inventory: sample_inventory(),
+        character: Default::default(),
+        script: Default::default(),
+        opening: Default::default(),
         globals: vec![
             ChangedGlobal {
                 form: FormId::from_raw(0x38),

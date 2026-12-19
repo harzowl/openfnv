@@ -1,5 +1,6 @@
 //! Fixed-size and text decoding helpers for subrecord payloads.
 
+use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use crate::error::{DataError, Result};
@@ -126,6 +127,24 @@ pub(crate) fn f32_array<const N: usize>(signature: Signature, data: &[u8]) -> Re
     }
 
     Ok(values)
+}
+
+/// Reads a list of little-endian form links from a subrecord payload.
+pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
+    if !data.len().is_multiple_of(4) {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 4,
+        });
+    }
+
+    Ok(data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| FormId::from_raw(u32::from_le_bytes(*chunk)))
+        .collect())
 }
 
 /// Reads exactly `N` bytes or reports the stored length.

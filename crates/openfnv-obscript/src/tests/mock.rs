@@ -6,7 +6,7 @@ use openfnv_data::GameSettingValue;
 use crate::error::ScriptError;
 use crate::{
     ActorFactionEditHost, ActorFactionQueryHost, ActorQueryHost, ActorStateEditHost,
-    ActorValueEditHost, InventoryHost, ScriptAngles, ScriptHost,
+    ActorValueEditHost, InventoryHost, ScriptAngles, ScriptCoreHost, ScriptHost,
 };
 
 mod world;
@@ -67,7 +67,7 @@ impl Default for MockHost {
     }
 }
 
-impl ScriptHost for MockHost {
+impl ScriptCoreHost for MockHost {
     fn is_raining(&self) -> bool {
         self.raining
     }
@@ -353,6 +353,8 @@ impl InventoryHost for MockHost {
         Ok(0.0)
     }
 }
+
+impl ScriptHost for MockHost {}
 
 impl MockHost {
     /// Writes one position or angle component by script axis byte.

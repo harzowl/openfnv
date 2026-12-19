@@ -6,12 +6,13 @@ use crate::materials::properties::{Alpha, Property, Shade, Specular, Stencil, ZB
 use crate::materials::texturing::{NoLightingProperty, TexturingProperty};
 use crate::materials::{MaterialProperty, Shader, TextureSet};
 use crate::prelude::*;
+use crate::scene::Node;
 use crate::scene::geometry::GeometryData;
 use crate::scene::is_node;
 use crate::scene::shape::{Segment, is_shape};
 
 /// The maximum node nesting a scene build follows.
-const MAX_DEPTH: usize = 64;
+pub(crate) const MAX_DEPTH: usize = 64;
 
 /// A renderable mesh in world space.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,6 +31,9 @@ pub struct Mesh {
 
     /// Segment table for a `BSSegmentedTriShape`; empty for other shapes.
     pub segments: Vec<Segment>,
+
+    /// Skeleton weights and inverse bind transforms for a skinned shape.
+    pub skin: Option<crate::scene::skin::MeshSkin>,
 }
 
 /// Resolved material state for one mesh.
@@ -117,6 +121,36 @@ impl Nif {
         Ok(())
     }
 
+    /// Validates one block index and returns its block and type name.
+    pub(crate) fn checked_block(&self, index: u32, depth: usize) -> Result<Option<(Block, &str)>> {
+        if depth > MAX_DEPTH {
+            return Err(NifError::SceneTooDeep { depth });
+        }
+
+        let block = *self
+            .blocks()
+            .get(index as usize)
+            .ok_or(NifError::InvalidReference { index })?;
+
+        Ok(self.block_type(block).map(|type_name| (block, type_name)))
+    }
+
+    /// Returns one parsed scene node with its block and type name.
+    pub(crate) fn checked_node(
+        &self,
+        index: u32,
+        depth: usize,
+    ) -> Result<Option<(Block, &str, Node)>> {
+        let Some((block, type_name)) = self.checked_block(index, depth)? else {
+            return Ok(None);
+        };
+        let Some(node) = self.parse_node(block)? else {
+            return Ok(None);
+        };
+
+        Ok(Some((block, type_name, node)))
+    }
+
     /// Resolves the object's properties on top of the inherited material.
     fn record_object(
         &self,
@@ -146,15 +180,7 @@ impl Nif {
         depth: usize,
         mut matrices: Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<()> {
-        if depth > MAX_DEPTH {
-            return Err(NifError::SceneTooDeep { depth });
-        }
-
-        let block = *self
-            .blocks()
-            .get(index as usize)
-            .ok_or(NifError::InvalidReference { index })?;
-        let Some(type_name) = self.block_type(block) else {
+        let Some((block, type_name)) = self.checked_block(index, depth)? else {
             return Ok(());
         };
 
@@ -200,12 +226,14 @@ impl Nif {
                 return Ok(());
             };
             let segments = self.segments(block);
+            let skin = self.parse_skin(&shape, geometry.positions.len())?;
             scene.meshes.push(Mesh {
                 name: shape.object.name,
                 world,
                 geometry,
                 material,
                 segments,
+                skin,
             });
         }
 
@@ -305,28 +333,31 @@ fn apply_property(material: &mut Material, property: Property) {
     }
 }
 
-/// Builds the object's translation-rotation-scale matrix in column form.
+/// Builds a column-vector transform matrix from NIF rows, translation and scale.
 ///
 /// The file stores the rotation as three matrix rows that multiply a column
 /// vector. Keeping each row in place matches the engine; transposing turns
 /// ceiling-fan blades vertical and rotates room tiles.
-fn object_matrix(object: &Object) -> TransformMatrix {
-    let scale = object.scale;
-    let row = |values: RotationRow, translation: f32| {
-        TransformRow::new(
-            values.x * scale,
-            values.y * scale,
-            values.z * scale,
-            translation,
-        )
+pub(crate) fn matrix_from_rotation(
+    rotation: RotationMatrix,
+    translation: Offset,
+    scale: f32,
+) -> TransformMatrix {
+    let row = |values: RotationRow, offset: f32| {
+        TransformRow::new(values.x * scale, values.y * scale, values.z * scale, offset)
     };
 
     TransformMatrix::new(
-        row(object.rotation.first_row, object.translation.x),
-        row(object.rotation.second_row, object.translation.y),
-        row(object.rotation.third_row, object.translation.z),
+        row(rotation.first_row, translation.x),
+        row(rotation.second_row, translation.y),
+        row(rotation.third_row, translation.z),
         TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
+}
+
+/// Builds the object's translation-rotation-scale matrix in column form.
+fn object_matrix(object: &Object) -> TransformMatrix {
+    matrix_from_rotation(object.rotation, object.translation, object.scale)
 }
 
 /// Builds the object's translation and scale matrix without rotation.
@@ -358,7 +389,7 @@ fn is_editor_marker(name: Option<&str>) -> bool {
 /// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
 /// render transform. Applying it turns whole room tiles; keep its translation
 /// and scale instead.
-fn node_matrix(type_name: &str, depth: usize, object: &Object) -> TransformMatrix {
+pub(crate) fn node_matrix(type_name: &str, depth: usize, object: &Object) -> TransformMatrix {
     if depth == 0 && type_name == "BSFadeNode" {
         object_translation_scale(object)
     } else {

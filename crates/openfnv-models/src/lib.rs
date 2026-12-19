@@ -6,11 +6,13 @@
 //! model is parsed once per shared cache and collision geometry does not depend
 //! on the Bevy renderer.
 
+pub mod actor;
 mod cache;
 pub mod collision;
 mod placement;
 pub mod transform;
 
+pub use actor::{BoneRotation, SkinnedVertices, pose_part_nodes, skin_mesh_vertices};
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
@@ -19,7 +21,11 @@ pub use collision::{
     snapshot_colliders_in_window, static_colliders, static_colliders_around,
     static_colliders_around_cached, static_colliders_around_cancellable,
 };
-pub use placement::{ModelPlacement, cell_reference_placements, reference_placements};
+pub use placement::{
+    ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_head_model,
+    cell_reference_placements, hair_actor_part, race_actor_models, race_actor_parts,
+    reference_placements,
+};
 pub use transform::{
     PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
     pose_rotation, reference_transform,

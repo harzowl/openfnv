@@ -14,7 +14,13 @@ use crate::menu::layout::MenuButton;
 use crate::menu::{Action, Page, StartMenu};
 use crate::save_catalog::SaveCatalog;
 use crate::ui::toast::Toasts;
-use crate::{DataDirectory, InGameSettings, SessionHost};
+use crate::{DataDirectory, InGameSettings, PendingWorld, SessionHost};
+
+/// Opening interior cell loaded by New Game.
+const DOC_MITCHELL_HOUSE: u32 = 0x0010_3df9;
+
+/// Fallback exterior cell when starting a session for a title-menu load.
+const GOODSPRINGS: u32 = 0x000d_aebb;
 
 /// Pointer and keyboard state read by the menu interaction system.
 #[derive(SystemParam)]
@@ -61,6 +67,12 @@ pub(crate) struct MenuState<'w> {
     /// Running session host receiving chosen actions.
     host: ResMut<'w, SessionHost>,
 
+    /// Deferred startup world consumed by New Game or a title-menu load.
+    pending: Option<ResMut<'w, PendingWorld>>,
+
+    /// Live settings providing the cell window radius for a new session.
+    render_settings: Option<Res<'w, openfnv_render::RenderSettings>>,
+
     /// Application exit writer for the quit confirmation.
     exit: MessageWriter<'w, AppExit>,
 }
@@ -75,6 +87,12 @@ struct SaveContext<'a> {
 
     /// Top-right toast notifications for save and load results.
     toasts: Option<&'a mut Toasts>,
+
+    /// Deferred startup world for title-menu session starts.
+    pending: Option<&'a mut PendingWorld>,
+
+    /// Cell window radius used when starting a new session.
+    radius: i32,
 }
 
 /// Handles Escape, navigation, clicks and the chosen menu action.
@@ -87,17 +105,27 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
         toasts,
         menu,
         host,
+        pending,
+        render_settings,
         exit,
     } = &mut state;
     let data = data.as_deref();
     let console_open = console.as_deref().is_some_and(ConsoleState::is_open);
     let catalog = catalog.as_deref_mut();
     let toasts = toasts.as_deref_mut();
+    let pending = pending.as_deref_mut();
+    let radius = render_settings
+        .as_deref()
+        .map_or(2, |settings| settings.cell_radius());
     let menu = &mut **menu;
     let host = &mut **host;
 
     if input.keys.just_pressed(KeyCode::Escape) && !console_open {
         if menu.is_open() {
+            if menu.is_title() && menu.page() == Page::Title {
+                return;
+            }
+
             menu.go_back(data, catalog);
         } else {
             menu.open(data, catalog);
@@ -120,6 +148,8 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
             data,
             catalog,
             toasts,
+            pending,
+            radius,
         };
         execute(action, menu, host, pages, exit, save);
     }
@@ -180,9 +210,18 @@ fn execute(
         data,
         catalog,
         toasts,
+        pending,
+        radius,
     } = save;
 
     match action {
+        Action::TitleNewGame => menu.set_page(Page::ConfirmNewGame, data, catalog),
+        Action::ConfirmNewGame => {
+            if start_new_game(menu, host, pending, radius, toasts) {
+                menu.close();
+            }
+        }
+        Action::CancelNewGame => menu.set_page(Page::Title, data, catalog),
         Action::Continue => menu.close(),
         Action::SavePage => menu.set_page(Page::Save, data, catalog),
         Action::LoadPage => menu.set_page(Page::Load, data, catalog),
@@ -198,7 +237,7 @@ fn execute(
         Action::OpenSettings { .. } => menu.set_page(Page::Settings, data, None),
         Action::NewSave => start_new_save(menu, host, data, catalog, toasts),
         Action::OverwriteSave { index } => overwrite_save(menu, host, data, index, catalog, toasts),
-        Action::LoadSave { index } => load_save(menu, host, index, toasts),
+        Action::LoadSave { index } => load_save(menu, host, pending, radius, index, toasts),
         Action::ExitGame => {
             menu.close();
 
@@ -314,12 +353,14 @@ fn write_save(
     menu.close();
 }
 
-/// Loads one save entry into the running session.
+/// Loads one save entry into a session, starting one first from the title menu.
 fn load_save(
     menu: &mut StartMenu,
     host: &mut SessionHost,
+    pending: Option<&mut PendingWorld>,
+    radius: i32,
     index: usize,
-    toasts: Option<&mut Toasts>,
+    mut toasts: Option<&mut Toasts>,
 ) {
     let Some(entry) = menu.entries.get(index).cloned() else {
         return;
@@ -332,6 +373,19 @@ fn load_save(
         return;
     }
 
+    if host.session.is_none()
+        && !start_session_at(
+            menu,
+            host,
+            pending,
+            radius,
+            openfnv_core::FormId::from_raw(GOODSPRINGS),
+            toasts.as_deref_mut(),
+        )
+    {
+        return;
+    }
+
     if crate::save::load_save(host, &entry.path).is_err() {
         menu.status = "Load failed.".to_string();
         notify(toasts, "Load failed.");
@@ -341,4 +395,68 @@ fn load_save(
 
     notify(toasts, &crate::save::loaded_toast(&entry.path));
     menu.close();
+}
+
+/// Creates the opening Doc Mitchell house session from the pending world.
+fn start_new_game(
+    menu: &mut StartMenu,
+    host: &mut SessionHost,
+    pending: Option<&mut PendingWorld>,
+    radius: i32,
+    toasts: Option<&mut Toasts>,
+) -> bool {
+    if !start_session_at(
+        menu,
+        host,
+        pending,
+        radius,
+        openfnv_core::FormId::from_raw(DOC_MITCHELL_HOUSE),
+        toasts,
+    ) {
+        return false;
+    }
+
+    if let Some(session) = host.session.as_mut() {
+        session.hold_for_collision();
+
+        if !session.start_opening() {
+            tracing::warn!("opening quest VCG00 was not available");
+        }
+    }
+
+    true
+}
+
+/// Replaces the host session from the deferred startup world.
+fn start_session_at(
+    menu: &mut StartMenu,
+    host: &mut SessionHost,
+    pending: Option<&mut PendingWorld>,
+    radius: i32,
+    cell: openfnv_core::FormId,
+    toasts: Option<&mut Toasts>,
+) -> bool {
+    let Some(pending) = pending else {
+        menu.status = "World is not loaded.".to_string();
+        notify(toasts, "New Game failed.");
+
+        return false;
+    };
+
+    match pending.start_session(cell, radius) {
+        Ok(session) => {
+            host.session = Some(session);
+            host.set_selected_reference(None);
+            tracing::info!(cell = cell.raw(), "session started from menu");
+
+            true
+        }
+        Err(error) => {
+            tracing::warn!(cell = cell.raw(), %error, "session start failed");
+            menu.status = "New Game failed.".to_string();
+            notify(toasts, "New Game failed.");
+
+            false
+        }
+    }
 }

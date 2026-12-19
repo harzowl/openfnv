@@ -103,15 +103,17 @@ impl Session {
                 clip
             }
         } else {
-            let setting = |name: &str, fallback: f32| {
-                world
-                    .game_setting_float(name)
-                    .filter(|value| value.is_finite())
-                    .unwrap_or(fallback)
-            };
-            let min = setting("fNoLODFarDistanceMin", DEFAULT_NO_LOD_FAR_MIN);
-            let max = setting("fNoLODFarDistanceMax", DEFAULT_NO_LOD_FAR_MAX);
-            let percent = setting("fNoLODFarDistancePct", 1.0);
+            let min = crate::character::game_setting_or(
+                &world,
+                "fNoLODFarDistanceMin",
+                DEFAULT_NO_LOD_FAR_MIN,
+            );
+            let max = crate::character::game_setting_or(
+                &world,
+                "fNoLODFarDistanceMax",
+                DEFAULT_NO_LOD_FAR_MAX,
+            );
+            let percent = crate::character::game_setting_or(&world, "fNoLODFarDistancePct", 1.0);
 
             if max <= 0.0 {
                 limit
@@ -132,6 +134,16 @@ impl Session {
             eye_height: self.character.eye_height(),
             center_height: self.character.center_height(),
         })
+    }
+
+    /// Teleports the player capsule to a world-space feet position.
+    ///
+    /// Used by scripted `MoveTo`/`SetPos` results, save restoration tests and
+    /// opening trigger checkpoints.
+    pub fn teleport_player_to(&mut self, feet: Position) {
+        let position = Position::new(feet.x, feet.y, feet.z + self.character.center_height());
+        self.physics
+            .teleport_character(&mut self.character, position);
     }
 
     /// Returns whether the temporary fly mode is active.

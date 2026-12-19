@@ -21,6 +21,12 @@ const TEXTURES2: &str = "Fallout - Textures2.bsa";
 /// The archive that holds miscellaneous data files such as LOD settings.
 const MISC: &str = "Fallout - Misc.bsa";
 
+/// The archive that holds sound effects and music assets.
+const SOUND: &str = "Fallout - Sound.bsa";
+
+/// The archive that holds dialogue voice and lip-sync assets.
+const VOICES: &str = "Fallout - Voices1.bsa";
+
 /// Suffix shared by the official add-on main archives.
 const ADDON_SUFFIX: &str = " - main.bsa";
 
@@ -40,6 +46,12 @@ pub struct AssetSource {
 
     /// Miscellaneous data files kept outside model and texture prefixes.
     misc: Archive,
+
+    /// Sound effects and music assets.
+    sound: Archive,
+
+    /// Dialogue voice and lip-sync assets.
+    voices: Archive,
 
     /// Add-on main archives searched after the base archives.
     addons: Vec<Archive>,
@@ -61,6 +73,12 @@ struct BaseArchives {
 
     /// Miscellaneous data files such as LOD settings.
     misc: Archive,
+
+    /// Sound effects and music assets.
+    sound: Archive,
+
+    /// Dialogue voice and lip-sync assets.
+    voices: Archive,
 }
 
 impl BaseArchives {
@@ -71,6 +89,8 @@ impl BaseArchives {
             textures: open_archive(data_dir, TEXTURES)?,
             secondary_textures: open_archive(data_dir, TEXTURES2)?,
             misc: open_archive(data_dir, MISC)?,
+            sound: open_archive(data_dir, SOUND)?,
+            voices: open_archive(data_dir, VOICES)?,
         })
     }
 }
@@ -115,6 +135,8 @@ impl AssetSource {
             textures,
             secondary_textures,
             misc,
+            sound,
+            voices,
         } = base;
         let mut addons = Vec::new();
 
@@ -133,6 +155,8 @@ impl AssetSource {
             textures,
             secondary_textures,
             misc,
+            sound,
+            voices,
             addons,
             cache: BoundedCache::default(),
             data_dir,
@@ -205,10 +229,15 @@ impl AssetSource {
         read_archive_part(&self.textures, path, errors)
             .or_else(|| read_archive_part(&self.secondary_textures, path, errors))
             .or_else(|| read_archive_part(&self.misc, path, errors))
+            .or_else(|| read_archive_part(&self.sound, path, errors))
+            .or_else(|| read_archive_part(&self.voices, path, errors))
             .or_else(|| self.read_addon(path, errors))
     }
 
     /// Reads a path from the add-on main archives in name order.
+    ///
+    /// TODO(#418): mount add-on sound archives in plugin order once DLC audio
+    /// assets are needed for gameplay slices.
     fn read_addon(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
         self.addons
             .iter()

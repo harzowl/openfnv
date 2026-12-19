@@ -78,6 +78,30 @@ impl StartMenu {
         self.refresh(data, catalog);
     }
 
+    /// Opens the launch title menu before any session exists.
+    pub(crate) fn open_title(
+        &mut self,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
+        self.model.open_title();
+        self.refresh(data, catalog);
+    }
+
+    /// Opens the title menu once at startup when the host has no session.
+    pub(crate) fn open_for_boot(
+        &mut self,
+        has_session: bool,
+        data: Option<&DataDirectory>,
+        catalog: Option<&mut SaveCatalog>,
+    ) {
+        if has_session || self.is_open() {
+            return;
+        }
+
+        self.open_title(data, catalog);
+    }
+
     /// Refreshes cached save entries and queues a background directory scan.
     pub(crate) fn refresh(
         &mut self,

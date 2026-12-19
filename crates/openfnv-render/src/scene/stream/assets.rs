@@ -77,3 +77,19 @@ pub(crate) fn update_chunk_stream_fades<R: ChunkStreamResource>(
         .chunks_mut()
         .update_fades(&mut commands, time.delta_secs(), &mut materials);
 }
+
+/// Removes one spawned material from its owning asset collection.
+pub(super) fn remove_material(
+    material: &crate::scene::spawn::SpawnedMaterial,
+    materials: &mut Assets<WorldMaterial>,
+    terrain_materials: &mut Assets<TerrainMaterial>,
+) {
+    match material {
+        crate::scene::spawn::SpawnedMaterial::World { handle } => {
+            materials.remove(handle.id());
+        }
+        crate::scene::spawn::SpawnedMaterial::Terrain { handle } => {
+            terrain_materials.remove(handle.id());
+        }
+    }
+}

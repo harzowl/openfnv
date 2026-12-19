@@ -38,4 +38,6 @@ pub use precipitation::{
 pub use scene::data::{Material, Mesh, Scene};
 pub use scene::geometry::GeometryData;
 pub use scene::shape::{Segment, Shape};
+pub use scene::skeleton::SceneNode;
+pub use scene::skin::{MeshSkin, SkinBone, SkinWeight};
 pub use scene::{Bound, Node};

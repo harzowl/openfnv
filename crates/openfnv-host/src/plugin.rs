@@ -15,6 +15,7 @@ use crate::console::{self, ConsoleState};
 use crate::debug;
 use crate::input::{look_rotation, map_input};
 use crate::menu::{self, StartMenu};
+use crate::opening;
 use crate::save::quick_save_on_f5_f9;
 use crate::save_catalog;
 use crate::screenshot::screenshot_on_f12;
@@ -35,6 +36,8 @@ impl Plugin for OpenFnvSessionPlugin {
             .init_resource::<SessionHost>()
             .init_resource::<debug::DebugUi>()
             .init_resource::<StartMenu>()
+            .init_resource::<opening::OpeningFocus>()
+            .init_resource::<opening::OpeningVoice>()
             .init_resource::<save_catalog::SaveCatalog>()
             .init_resource::<toast::Toasts>()
             .init_resource::<ConsoleState>()
@@ -52,6 +55,8 @@ impl Plugin for OpenFnvSessionPlugin {
                     debug::setup,
                     debug::panel::setup,
                     toast::setup,
+                    open_title_menu,
+                    opening::setup,
                     start_collision_worker,
                 ),
             )
@@ -62,6 +67,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         debug::toggle,
                         screenshot_on_f12,
                         quick_save_on_f5_f9,
+                        opening::interact,
                         menu::interact::interact,
                         console::interact,
                         debug::panel::interact_tabs,
@@ -69,8 +75,10 @@ impl Plugin for OpenFnvSessionPlugin {
                         menu::settings::interact,
                         debug::panel::cycle::interact_weather_cycle,
                         session_settings::apply,
+                        opening::autosave_on_request,
                         step_session,
                         session_settings::store_clock,
+                        start_collision_worker,
                         refresh_collision,
                         apply_collision,
                     )
@@ -78,6 +86,8 @@ impl Plugin for OpenFnvSessionPlugin {
                     (
                         save_catalog::poll,
                         menu::update::update,
+                        opening::update_voice,
+                        opening::update,
                         debug::panel::update_visibility,
                         debug::panel::update_tabs,
                         menu::settings::update,
@@ -141,10 +151,19 @@ fn update_cursor(
     menu: Option<Res<StartMenu>>,
     console: Option<Res<ConsoleState>>,
     debug_ui: Option<Res<debug::DebugUi>>,
+    host: Option<Res<SessionHost>>,
     mut cursors: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
     let panel_open = debug_ui.is_some_and(|ui| ui.panel_visible);
-    let modal = menu::is_modal_open(menu.as_deref(), console.as_deref()) || panel_open;
+    let opening = host
+        .as_deref()
+        .and_then(|host| host.session.as_ref())
+        .is_some_and(|session| {
+            session.opening_modal_open()
+                || session.active_dialogue_line().is_some()
+                || session.dialogue_menu_open()
+        });
+    let modal = menu::is_modal_open(menu.as_deref(), console.as_deref()) || panel_open || opening;
     let visible = modal;
     let grab_mode = if modal {
         CursorGrabMode::None
@@ -160,12 +179,33 @@ fn update_cursor(
     }
 }
 
+/// Opens the launch title menu when the app booted without a session.
+fn open_title_menu(
+    host: Option<Res<SessionHost>>,
+    menu: Option<ResMut<StartMenu>>,
+    data: Option<Res<crate::DataDirectory>>,
+    mut catalog: Option<ResMut<save_catalog::SaveCatalog>>,
+) {
+    let Some(mut menu) = menu else {
+        return;
+    };
+    let has_session = host.is_some_and(|host| host.session.is_some());
+    let data = data.as_deref();
+
+    menu.open_for_boot(has_session, data, catalog.as_deref_mut());
+}
+
 /// Starts the background static-world worker.
 fn start_collision_worker(
     mut commands: Commands,
     host: Option<Res<SessionHost>>,
     assets: Option<Res<GameAssets>>,
+    service: Option<Res<CollisionService>>,
 ) {
+    if service.is_some() {
+        return;
+    }
+
     let Some(host) = host else {
         return;
     };

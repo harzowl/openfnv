@@ -28,9 +28,13 @@ pub(crate) fn character_config(
     actor_scale: f32,
 ) -> CharacterConfig {
     let move_speed = move_speed_for(world, DEFAULT_SPEED_MULTIPLIER);
-    let jump_height = game_setting_float(world, "fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
-    let swimming_multiplier =
-        game_setting_float(world, "fJumpSwimmingMult", DEFAULT_JUMP_SWIMMING_MULTIPLIER);
+    let jump_height =
+        crate::character::game_setting_or(world, "fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
+    let swimming_multiplier = crate::character::game_setting_or(
+        world,
+        "fJumpSwimmingMult",
+        DEFAULT_JUMP_SWIMMING_MULTIPLIER,
+    );
 
     CharacterConfig::from_half_extents(
         half_extents,
@@ -41,18 +45,12 @@ pub(crate) fn character_config(
     )
 }
 
-/// Returns a finite float game setting or its documented fallback.
-fn game_setting_float(world: &World, name: &str, fallback: f32) -> f32 {
-    world
-        .game_setting_float(name)
-        .filter(|value| value.is_finite())
-        .unwrap_or(fallback)
-}
-
 /// Computes ground speed from the loaded GMST values and a SpeedMult value.
 pub(crate) fn move_speed_for(world: &World, speed_multiplier: f32) -> f32 {
-    let base_speed = game_setting_float(world, "fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
-    let run_multiplier = game_setting_float(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
+    let base_speed =
+        crate::character::game_setting_or(world, "fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
+    let run_multiplier =
+        crate::character::game_setting_or(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
 
     base_speed * speed_multiplier * 0.01 * run_multiplier
 }

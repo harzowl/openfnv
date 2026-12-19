@@ -2,11 +2,6 @@
 
 use crate::ObscriptCommand;
 
-/// Blocked 'GetButtonPressed' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x01f, name = "GetButtonPressed", docs = "https://geckwiki.com/index.php/GetButtonPressed", unimplemented, blocked = ui)]
-struct GetButtonPressed {}
-
 /// Blocked 'MenuMode' declaration for the ui subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x024, name = "MenuMode", docs = "https://geckwiki.com/index.php/MenuMode", unimplemented, blocked = ui, parameters = [(1, 1, "Integer")])]
@@ -16,16 +11,6 @@ struct MenuMode {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x055, name = "ShowMap", docs = "https://geckwiki.com/index.php/ShowMap", unimplemented, blocked = ui, parameters = [(24, 0, "Map Marker"), (1, 1, "Integer")])]
 struct ShowMap {}
-
-/// Blocked 'EnablePlayerControls' declaration for the ui subsystem. 7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x060, name = "EnablePlayerControls", description = "7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0", docs = "https://geckwiki.com/index.php/EnablePlayerControls", unimplemented, blocked = ui, parameters = [(1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer")])]
-struct EnablePlayerControls {}
-
-/// Blocked 'DisablePlayerControls' declaration for the ui subsystem. 7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x061, name = "DisablePlayerControls", description = "7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0", docs = "https://geckwiki.com/index.php/DisablePlayerControls", unimplemented, blocked = ui, parameters = [(1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer"), (1, 1, "Integer")])]
-struct DisablePlayerControls {}
 
 /// Blocked 'GetPlayerControlsDisabled' declaration for the ui subsystem. 7 optional (0/1) values. movement|pipboy|fighting|pov|looking|rollover|sneaking ex: 1 0 0 1 0 0 0
 #[derive(Debug, ObscriptCommand)]
@@ -57,11 +42,6 @@ struct SetPCSleepHours {}
 #[command(index = 0x0d9, name = "ShowClassMenu", docs = "https://geckwiki.com/index.php/ShowClassMenu", unimplemented, blocked = ui)]
 struct ShowClassMenu {}
 
-/// Blocked 'ShowRaceMenu' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0da, name = "ShowRaceMenu", docs = "https://geckwiki.com/index.php/ShowRaceMenu", unimplemented, blocked = ui)]
-struct ShowRaceMenu {}
-
 /// Blocked 'ShowNameMenu' declaration for the ui subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x0dc, name = "ShowNameMenu", docs = "https://geckwiki.com/index.php/ShowNameMenu", unimplemented, blocked = ui)]
@@ -91,11 +71,6 @@ struct WhichServiceMenu {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x157, name = "ShowViewerStrings", alias = "svs", docs = "https://geckwiki.com/index.php/ShowViewerStrings", owner, unimplemented, blocked = ui)]
 struct ShowViewerStrings {}
-
-/// Blocked 'Autosave' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x15e, name = "Autosave", docs = "https://geckwiki.com/index.php/Autosave", unimplemented, blocked = ui)]
-struct Autosave {}
 
 /// Blocked 'ShowDialogSubtitles' declaration for the ui subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -237,16 +212,6 @@ struct ForceTerminalBack {}
 #[command(index = 0x244, name = "ShowLoveTesterMenu", alias = "sltm", docs = "https://geckwiki.com/index.php/ShowLoveTesterMenu", unimplemented, blocked = ui)]
 struct ShowLoveTesterMenu {}
 
-/// Blocked 'ShowLoveTesterMenuParams' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x245, name = "ShowLoveTesterMenuParams", alias = "sltmp", docs = "https://geckwiki.com/index.php/ShowLoveTesterMenuParams", unimplemented, blocked = ui, parameters = [(1, 0, "Integer")])]
-struct ShowLoveTesterMenuParams {}
-
-/// Blocked 'ShowTraitSelectMenu' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x247, name = "ShowTraitSelectMenu", alias = "stsm", docs = "https://geckwiki.com/index.php/ShowTraitSelectMenu", unimplemented, blocked = ui)]
-struct ShowTraitSelectMenu {}
-
 /// Blocked 'ShowRecipeMenu' declaration for the ui subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x250, name = "ShowRecipeMenu", alias = "craft", docs = "https://geckwiki.com/index.php/ShowRecipeMenu", owner, unimplemented, blocked = ui, parameters = [(61, 1, "Form")])]
@@ -306,11 +271,6 @@ struct SetCasinoWinningsLevel {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x261, name = "SetCasinoCheatLevel", alias = "casinocheat", docs = "https://geckwiki.com/index.php/SetCasinoCheatLevel", unimplemented, blocked = ui, parameters = [(1, 0, "Integer")])]
 struct SetCasinoCheatLevel {}
-
-/// Blocked 'ShowTraitMenu' declaration for the ui subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x268, name = "ShowTraitMenu", alias = "traitmenu", docs = "https://geckwiki.com/index.php/ShowTraitMenu", unimplemented, blocked = ui)]
-struct ShowTraitMenu {}
 
 /// Blocked 'EnableLoadingMenu' declaration for the ui subsystem. Enable or disables the loading menu
 #[derive(Debug, ObscriptCommand)]

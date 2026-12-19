@@ -12,36 +12,6 @@ struct GetTalkedToPC {}
 #[command(index = 0x035, name = "GetScriptVariable", docs = "https://geckwiki.com/index.php/GetScriptVariable", unimplemented, blocked = quests, parameters = [(4, 0, "ObjectReferenceID"), (22, 0, "Variable Name")])]
 struct GetScriptVariable {}
 
-/// Blocked 'StartQuest' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x036, name = "StartQuest", docs = "https://geckwiki.com/index.php/StartQuest", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct StartQuest {}
-
-/// Blocked 'StopQuest' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x037, name = "StopQuest", docs = "https://geckwiki.com/index.php/StopQuest", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct StopQuest {}
-
-/// Blocked 'GetQuestRunning' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x038, name = "GetQuestRunning", alias = "GetQR", docs = "https://geckwiki.com/index.php/GetQuestRunning", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct GetQuestRunning {}
-
-/// Blocked 'SetStage' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x039, name = "SetStage", docs = "https://geckwiki.com/index.php/SetStage", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (23, 0, "Stage")])]
-struct SetStage {}
-
-/// Blocked 'GetStage' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x03a, name = "GetStage", docs = "https://geckwiki.com/index.php/GetStage", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct GetStage {}
-
-/// Blocked 'GetStageDone' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x03b, name = "GetStageDone", docs = "https://geckwiki.com/index.php/GetStageDone", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (23, 0, "Stage")])]
-struct GetStageDone {}
-
 /// Blocked 'GetQuestVariable' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x04f, name = "GetQuestVariable", docs = "https://geckwiki.com/index.php/GetQuestVariable", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (22, 0, "Variable Name")])]
@@ -51,16 +21,6 @@ struct GetQuestVariable {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x058, name = "AddTopic", docs = "https://geckwiki.com/index.php/AddTopic", unimplemented, blocked = quests, parameters = [(13, 0, "Topic")])]
 struct AddTopic {}
-
-/// Blocked 'ShowMessage' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x059, name = "ShowMessage", docs = "https://geckwiki.com/index.php/ShowMessage", unimplemented, blocked = quests, parameters = [(49, 0, "Message")])]
-struct ShowMessage {}
-
-/// Blocked 'CompleteQuest' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x071, name = "CompleteQuest", docs = "https://geckwiki.com/index.php/CompleteQuest", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct CompleteQuest {}
 
 /// Blocked 'IsGreetingPlayer' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -82,11 +42,6 @@ struct ScriptEffectElapsedSeconds {}
 #[command(index = 0x0e1, name = "GetPersuasionNumber", docs = "https://geckwiki.com/index.php/GetPersuasionNumber", unimplemented, blocked = quests)]
 struct GetPersuasionNumber {}
 
-/// Blocked 'SetInChargen' declaration for the quests subsystem. A value of 1 will be in chargen.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0e7, name = "SetInChargen", description = "A value of 1 will be in chargen.", docs = "https://geckwiki.com/index.php/SetInChargen", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
-struct SetInChargen {}
-
 /// Blocked 'GetOffersServicesNow' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x0ff, name = "GetOffersServicesNow", docs = "https://geckwiki.com/index.php/GetOffersServicesNow", owner, unimplemented, blocked = quests)]
@@ -101,11 +56,6 @@ struct SetQuestObject {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x137, name = "ModPCMiscStat", alias = "ModPCMS", docs = "https://geckwiki.com/index.php/ModPCMiscStat", unimplemented, blocked = quests, parameters = [(41, 0, "Miscellaneous Stat"), (1, 0, "Integer")])]
 struct ModPCMiscStat {}
-
-/// Blocked 'GetPCMiscStat' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x138, name = "GetPCMiscStat", alias = "GetPCMS", docs = "https://geckwiki.com/index.php/GetPCMiscStat", unimplemented, blocked = quests, parameters = [(41, 0, "Miscellaneous Stat")])]
-struct GetPCMiscStat {}
 
 /// Blocked 'GetTotalPersuasionNumber' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -122,11 +72,6 @@ struct GetNoRumors {}
 #[command(index = 0x141, name = "SetNoRumors", docs = "https://geckwiki.com/index.php/SetNoRumors", owner, unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
 struct SetNoRumors {}
 
-/// Blocked 'AddAchievement' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x14a, name = "AddAchievement", docs = "https://geckwiki.com/index.php/AddAchievement", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
-struct AddAchievement {}
-
 /// Blocked 'SetShowQuestItems' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x14e, name = "SetShowQuestItems", docs = "https://geckwiki.com/index.php/SetShowQuestItems", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
@@ -142,11 +87,6 @@ struct SetTalkingActivatorActor {}
 #[command(index = 0x172, name = "IsTalkingActivatorActor", docs = "https://geckwiki.com/index.php/IsTalkingActivatorActor", owner, unimplemented, blocked = quests, parameters = [(6, 0, "Actor")])]
 struct IsTalkingActivatorActor {}
 
-/// Blocked 'AddNote' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x17c, name = "AddNote", alias = "AN", docs = "https://geckwiki.com/index.php/AddNote", unimplemented, blocked = quests, parameters = [(40, 0, "Note")])]
-struct AddNote {}
-
 /// Blocked 'RemoveNote' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x17d, name = "RemoveNote", alias = "RN", docs = "https://geckwiki.com/index.php/RemoveNote", unimplemented, blocked = quests, parameters = [(40, 0, "Note")])]
@@ -156,31 +96,6 @@ struct RemoveNote {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x17e, name = "GetHasNote", alias = "GetN", docs = "https://geckwiki.com/index.php/GetHasNote", unimplemented, blocked = quests, parameters = [(40, 0, "Note")])]
 struct GetHasNote {}
-
-/// Blocked 'SetObjectiveCompleted' declaration for the quests subsystem. Set objective completion status: 0-Off, 1-On
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a2, name = "SetObjectiveCompleted", description = "Set objective completion status: 0-Off, 1-On", docs = "https://geckwiki.com/index.php/SetObjectiveCompleted", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (1, 0, "ObjectiveIndex"), (1, 0, "State")])]
-struct SetObjectiveCompleted {}
-
-/// Blocked 'SetObjectiveDisplayed' declaration for the quests subsystem. Set objective displayed status: 0-Off, 1-On
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a3, name = "SetObjectiveDisplayed", description = "Set objective displayed status: 0-Off, 1-On", docs = "https://geckwiki.com/index.php/SetObjectiveDisplayed", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (1, 0, "ObjectiveIndex"), (1, 0, "State")])]
-struct SetObjectiveDisplayed {}
-
-/// Blocked 'GetObjectiveCompleted' declaration for the quests subsystem. Get objective completion status: 0-Off, 1-On
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a4, name = "GetObjectiveCompleted", description = "Get objective completion status: 0-Off, 1-On", docs = "https://geckwiki.com/index.php/GetObjectiveCompleted", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (1, 0, "ObjectiveIndex")])]
-struct GetObjectiveCompleted {}
-
-/// Blocked 'GetObjectiveDisplayed' declaration for the quests subsystem. Get objective displayed status: 0-Off, 1-On
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a5, name = "GetObjectiveDisplayed", description = "Get objective displayed status: 0-Off, 1-On", docs = "https://geckwiki.com/index.php/GetObjectiveDisplayed", unimplemented, blocked = quests, parameters = [(14, 0, "Quest"), (1, 0, "ObjectiveIndex")])]
-struct GetObjectiveDisplayed {}
-
-/// Blocked 'CompleteAllObjectives' declaration for the quests subsystem. Complete all of a quest's objectives
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ad, name = "CompleteAllObjectives", description = "Complete all of a quest's objectives", docs = "https://geckwiki.com/index.php/CompleteAllObjectives", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct CompleteAllObjectives {}
 
 /// Blocked 'GetDialogueEmotion' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -221,26 +136,6 @@ struct SetSPECIALPoints {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x219, name = "AddSPECIALPoints", docs = "https://geckwiki.com/index.php/AddSPECIALPoints", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
 struct AddSPECIALPoints {}
-
-/// Blocked 'SetTagSkills' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21a, name = "SetTagSkills", docs = "https://geckwiki.com/index.php/SetTagSkills", unimplemented, blocked = quests, parameters = [(1, 0, "Integer"), (1, 1, "Integer")])]
-struct SetTagSkills {}
-
-/// Blocked 'AddTagSkills' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x21b, name = "AddTagSkills", docs = "https://geckwiki.com/index.php/AddTagSkills", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
-struct AddTagSkills {}
-
-/// Blocked 'GetQuestCompleted' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x222, name = "GetQuestCompleted", alias = "GetQC", docs = "https://geckwiki.com/index.php/GetQuestCompleted", unimplemented, blocked = quests, parameters = [(14, 0, "Quest")])]
-struct GetQuestCompleted {}
-
-/// Blocked 'AutoDisplayObjectives' declaration for the quests subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x225, name = "AutoDisplayObjectives", docs = "https://geckwiki.com/index.php/AutoDisplayObjectives", unimplemented, blocked = quests, parameters = [(1, 0, "Integer")])]
-struct AutoDisplayObjectives {}
 
 /// Blocked 'ShowQuestStages' declaration for the quests subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -346,8 +241,3 @@ struct IsDLCInstalled {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x275, name = "IncrementScriptedChallenge", description = "Increment a scripted challenge", docs = "https://geckwiki.com/index.php/IncrementScriptedChallenge", unimplemented, blocked = quests, parameters = [(65, 0, "Challenge")])]
 struct IncrementScriptedChallenge {}
-
-/// Blocked 'GetInCharGen' declaration for the quests subsystem. A value of 1 will be in chargen.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x27f, name = "GetInCharGen", description = "A value of 1 will be in chargen.", docs = "https://geckwiki.com/index.php/GetInCharGen", unimplemented, blocked = quests)]
-struct GetInCharGen {}

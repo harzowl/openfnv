@@ -157,11 +157,17 @@ pub(crate) fn layers(shared: &SharedState, form: FormId, value: ActorValue) -> (
 fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: ActorValue) -> f32 {
     let (base_override, _, _) = layers(shared, form, value);
 
-    if base_override.is_nan() {
-        base_value(world, form, value)
-    } else {
-        base_override
+    if !base_override.is_nan() {
+        return base_override;
     }
+
+    if form == PLAYER_REFERENCE
+        && let Some(attribute) = shared.player.special.get(value)
+    {
+        return f32::from(attribute);
+    }
+
+    base_value(world, form, value)
 }
 
 /// Returns the current value after layers without applying the death rule.

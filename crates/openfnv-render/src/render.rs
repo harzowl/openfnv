@@ -79,6 +79,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .init_resource::<crate::sky::celestial::moons_render::MoonsState>()
             .init_resource::<GlobalAmbientLight>()
             .init_resource::<crate::settings::RenderSettings>()
+            .init_resource::<crate::appearance::AppearancePreviewState>()
             .insert_resource(ClearColor(Color::BLACK))
             .add_plugins(crate::material::world::WorldMaterialPlugin)
             .add_plugins(crate::sky::atmosphere::SkyAtmospherePlugin)
@@ -87,6 +88,7 @@ impl Plugin for OpenFnvRenderPlugin {
             .add_plugins(crate::sky::celestial::occlusion::SunOcclusionPlugin)
             .add_plugins(PrecipitationMaterialPlugin)
             .add_plugins(ImageSpacePostPlugin)
+            .add_plugins(crate::actors::ActorsPlugin)
             .add_plugins(crate::scene::stream::SceneStreamPlugin)
             .add_plugins(crate::terrain::material::TerrainMaterialPlugin)
             .add_plugins(crate::terrain_lod::TerrainLodPlugin)
@@ -97,8 +99,10 @@ impl Plugin for OpenFnvRenderPlugin {
                     spawn_light,
                     spawn_sky_dome,
                     spawn_weather_root,
+                    crate::appearance::setup,
                 ),
             )
+            .add_systems(Update, crate::appearance::update)
             .add_systems(
                 PostUpdate,
                 (
@@ -120,15 +124,20 @@ impl Plugin for OpenFnvRenderPlugin {
     }
 }
 
+/// Builds the unshadowed directional sun light shared by world and preview cameras.
+pub(crate) fn sun_light() -> DirectionalLight {
+    DirectionalLight {
+        color: Color::WHITE,
+        illuminance: sun_illuminance(Exposure::default().exposure()),
+        shadow_maps_enabled: false,
+        ..DirectionalLight::default()
+    }
+}
+
 /// Spawns the unshadowed directional light that stands in for the sun.
 fn spawn_light(mut commands: Commands) {
     commands.spawn((
-        DirectionalLight {
-            color: Color::WHITE,
-            illuminance: sun_illuminance(Exposure::default().exposure()),
-            shadow_maps_enabled: false,
-            ..DirectionalLight::default()
-        },
+        sun_light(),
         crate::sky::celestial::sun::sun_transform(Direction::new(0.0, 0.0, 1.0)),
     ));
 }

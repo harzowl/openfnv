@@ -10,6 +10,7 @@ repository.workspace = true
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }
 openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
+openfnv-formats-audio = { version = "0.1.0", path = "../openfnv-formats-audio" }
 openfnv-formats-dds = { version = "0.1.0", path = "../openfnv-formats-dds" }
 openfnv-formats-nif = { version = "0.1.0", path = "../openfnv-formats-nif" }
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
@@ -18,6 +19,7 @@ openfnv-models = { version = "0.1.0", path = "../openfnv-models" }
 openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-physics = { version = "0.1.0", path = "../openfnv-physics" }
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
+openfnv-audio = { version = "0.1.0", path = "../openfnv-audio" }
 openfnv-host = { version = "0.1.0", path = "../openfnv-host" }
 openfnv-game = { version = "0.1.0", path = "../openfnv-game" }
 openfnv-render = { version = "0.1.0", path = "../openfnv-render" }

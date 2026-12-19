@@ -248,6 +248,10 @@ pub fn colliders_from_placements(
             return None;
         }
 
+        if placement.actor {
+            continue;
+        }
+
         let Some(model) = cache.model(assets, &placement.model) else {
             continue;
         };

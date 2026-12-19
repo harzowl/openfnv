@@ -1,20 +1,299 @@
 //! Mutable script state shared by command execution and post-frame drains.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use openfnv_core::{FormId, Offset};
-use openfnv_data::Transform;
+use openfnv_core::FormId;
+use openfnv_data::{ActorAttributes, ActorValue, Transform};
 
 use crate::actor_state::{ActorState, FactionRuntimeState};
 use crate::inventory::InventoryState;
 use crate::random::RandomGenerator;
 use crate::vm::locals::Locals;
 
-/// Spare tombstones tolerated in one pending list before compacting.
-///
-/// Keeps repeated add and remove churn in a long frame from growing the slot
-/// vector without bound while avoiding compaction on every removal.
-const PENDING_TOMBSTONE_SLACK: usize = 16;
+mod reference;
+
+pub use reference::WeatherAction;
+pub(crate) use reference::{LockState, PendingReferences, QueuedMove, ReferenceState};
+
+/// Player identity and character-creation state visible to scripts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayerProfile {
+    /// Player full name returned by name entry and saved in headers.
+    pub name: String,
+
+    /// Whether the player is male (`Player.SexChange male`).
+    pub sex_male: bool,
+
+    /// Player race form selected in the appearance screen.
+    pub race: FormId,
+
+    /// Allocated SPECIAL attributes.
+    pub special: ActorAttributes,
+
+    /// Tagged skills in slot order (up to three).
+    pub tag_skills: Vec<ActorValue>,
+
+    /// Selected trait perk forms (up to two).
+    pub traits: Vec<FormId>,
+
+    /// Whether Hardcore mode is enabled.
+    pub hardcore: bool,
+
+    /// Player level.
+    pub level: u32,
+
+    /// Current experience points.
+    pub xp: u32,
+
+    /// Whether the player is currently in character generation.
+    pub in_chargen: bool,
+}
+
+impl Default for PlayerProfile {
+    fn default() -> Self {
+        Self {
+            name: "Courier".to_string(),
+            sex_male: true,
+            race: FormId::from_raw(0x0000_0019),
+            special: ActorAttributes {
+                strength: 5,
+                perception: 5,
+                endurance: 5,
+                charisma: 5,
+                intelligence: 5,
+                agility: 5,
+                luck: 5,
+            },
+            tag_skills: Vec::new(),
+            traits: Vec::new(),
+            hardcore: false,
+            level: 1,
+            xp: 0,
+            in_chargen: false,
+        }
+    }
+}
+
+/// Player control categories disabled by `DisablePlayerControls`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DisabledControls {
+    /// Movement is disabled.
+    pub movement: bool,
+
+    /// Pip-Boy use is disabled.
+    pub pipboy: bool,
+
+    /// Fighting is disabled.
+    pub fighting: bool,
+
+    /// Point-of-view switching is disabled.
+    pub pov: bool,
+
+    /// Looking is disabled.
+    pub looking: bool,
+
+    /// Rollover text is disabled.
+    pub rollover: bool,
+
+    /// Sneaking is disabled.
+    pub sneaking: bool,
+}
+
+/// One UI or presentation request raised by a script command.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ScriptAction {
+    /// Show a modal message box and wait for `GetButtonPressed`.
+    ShowMessage {
+        /// Message form displayed.
+        message: FormId,
+
+        /// Optional flags argument.
+        flags: i32,
+    },
+
+    /// Open the centered player name entry dialog.
+    RequestPlayerName,
+
+    /// Open the appearance editor.
+    ShowRaceMenu,
+
+    /// Open the tag-skill selection screen.
+    SetTagSkills {
+        /// Number of tags to assign.
+        count: i32,
+
+        /// Whether the selection screen is shown.
+        show_menu: bool,
+    },
+
+    /// Open the SPECIAL allocator with the given budget.
+    ShowLoveTesterMenu {
+        /// Allocation points shared across the seven SPECIAL attributes.
+        budget: i32,
+    },
+
+    /// Open the trait selection screen.
+    ShowTraitMenu,
+
+    /// Create the stage-55 opening autosave.
+    Autosave,
+
+    /// Play one topic line from a speaker.
+    SayTo {
+        /// Speaking reference.
+        speaker: FormId,
+
+        /// Listening reference.
+        target: FormId,
+
+        /// Topic form started.
+        topic: FormId,
+    },
+
+    /// Start a conversation with an actor.
+    StartConversation {
+        /// Speaking reference.
+        speaker: FormId,
+
+        /// Optional conversation partner reference form.
+        target: Option<FormId>,
+
+        /// Optional starting topic.
+        topic: Option<FormId>,
+    },
+
+    /// Push a music selection onto the audio request queue.
+    PlayMusic {
+        /// Music form requested.
+        music: FormId,
+    },
+
+    /// Push a screen effect onto the active modifier list.
+    ApplyImageSpaceModifier {
+        /// Screen-effect form added to or removed from the active list.
+        modifier: FormId,
+
+        /// Optional duration in seconds.
+        duration: Option<f32>,
+    },
+
+    /// Remove a screen effect from the active modifier list.
+    RemoveImageSpaceModifier {
+        /// Screen-effect form added to or removed from the active list.
+        modifier: FormId,
+    },
+
+    /// Play an idle on one actor.
+    PlayIdle {
+        /// Actor playing the idle.
+        actor: FormId,
+
+        /// Idle editor ID.
+        idle: String,
+    },
+
+    /// Make one actor look at another.
+    LookAt {
+        /// Actor looking.
+        actor: FormId,
+
+        /// Target looked at.
+        target: FormId,
+    },
+
+    /// Stop an actor's look-at target.
+    StopLook {
+        /// Actor stopping its look.
+        actor: FormId,
+    },
+
+    /// Assign a script package to one actor.
+    AddScriptPackage {
+        /// Actor receiving the package.
+        actor: FormId,
+
+        /// Script package form assigned to the actor.
+        package: FormId,
+    },
+
+    /// Remove the current script package from one actor.
+    RemoveScriptPackage {
+        /// Actor losing the package.
+        actor: FormId,
+    },
+
+    /// Reset an actor's AI/package selection.
+    ResetAi {
+        /// Actor reset.
+        actor: FormId,
+    },
+
+    /// Add a note item to the player.
+    AddNote {
+        /// Note form added.
+        note: FormId,
+    },
+
+    /// Award an achievement ID.
+    AddAchievement {
+        /// Achievement identifier.
+        id: i32,
+    },
+
+    /// Activates one placed reference with an activating reference.
+    Activate {
+        /// Reference being activated.
+        reference: FormId,
+
+        /// Activating reference, usually the player.
+        activator: FormId,
+    },
+
+    /// Hardcore mode changed.
+    SetHardcore {
+        /// New Hardcore state.
+        enabled: bool,
+    },
+}
+
+/// Persistent quest stage, completion and objective state.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct QuestRuntime {
+    /// Whether the quest is currently running.
+    pub(crate) running: bool,
+
+    /// Whether the quest has completed.
+    pub(crate) completed: bool,
+
+    /// Highest stage set, or zero before any stage.
+    pub(crate) stage: i32,
+
+    /// Stage indices that have been set.
+    pub(crate) stages_done: BTreeSet<u16>,
+
+    /// Objective state keyed by objective index.
+    pub(crate) objectives: BTreeMap<u16, ObjectiveRuntime>,
+}
+
+/// Displayed and completed flags for one quest objective.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ObjectiveRuntime {
+    /// Whether the objective is displayed in the HUD.
+    pub(crate) displayed: bool,
+
+    /// Whether the objective is marked complete.
+    pub(crate) completed: bool,
+}
+
+/// One stage script queued by `SetStage` for execution after the current script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct QueuedStage {
+    /// Quest owning the stage.
+    pub(crate) quest: FormId,
+
+    /// Stage index whose script should run.
+    pub(crate) stage: u16,
+}
 
 /// Dynamic state written by scripts and drained by the runtime.
 #[derive(Default)]
@@ -27,6 +306,12 @@ pub(crate) struct SharedState {
 
     /// Latest quest script locals keyed by quest and script form.
     pub(crate) quest_locals: BTreeMap<FormId, Locals>,
+
+    /// Remote local writes made by scripts during the current update.
+    ///
+    /// Keyed by target quest or script form, then variable kind and ID; the
+    /// runtime applies them to the owning quest instance after each run.
+    pub(crate) remote_writes: BTreeMap<FormId, BTreeMap<(u8, u16), f64>>,
 
     /// Per-reference script locals keyed by placed reference form.
     pub(crate) reference_locals: BTreeMap<FormId, Locals>,
@@ -94,6 +379,51 @@ pub(crate) struct SharedState {
 
     /// Runtime faction flags and crime counts keyed by faction form.
     pub(crate) faction_states: BTreeMap<FormId, FactionRuntimeState>,
+
+    /// Quest stage, completion and objective state keyed by quest form.
+    pub(crate) quests: BTreeMap<FormId, QuestRuntime>,
+
+    /// Whether objectives are automatically displayed when stages pass them.
+    pub(crate) auto_display_objectives: bool,
+
+    /// Stage scripts queued by `SetStage` for the current frame.
+    pub(crate) queued_stages: VecDeque<QueuedStage>,
+
+    /// Quests requested to start by scripts.
+    pub(crate) quest_starts: Vec<FormId>,
+
+    /// Quests requested to stop by scripts.
+    pub(crate) quest_stops: Vec<FormId>,
+
+    /// Player identity and character-creation state visible to scripts.
+    pub(crate) player: PlayerProfile,
+
+    /// Player control categories disabled by scripts.
+    pub(crate) controls: DisabledControls,
+
+    /// UI, dialogue and progression actions queued for the session and host.
+    pub(crate) actions: Vec<ScriptAction>,
+
+    /// Selected message-box button index, or `-1` when none is waiting.
+    pub(crate) button_pressed: i32,
+
+    /// Replacement player feet pose requested by `MoveTo`/`SetPos`/`SetAngle`.
+    pub(crate) player_transform: Option<Transform>,
+
+    /// Replacement player scale requested by `SetScale`/`ModScale`.
+    pub(crate) player_scale: Option<f32>,
+
+    /// Reference that triggered the currently executing event script.
+    pub(crate) action_ref: Option<FormId>,
+
+    /// Whether an actor is currently in dialogue.
+    pub(crate) talking: bool,
+
+    /// Current furniture reference used by each actor.
+    pub(crate) furniture: BTreeMap<FormId, FormId>,
+
+    /// Active image-space modifier forms in apply order.
+    pub(crate) image_spaces: Vec<FormId>,
 }
 
 /// One global time multiplier change requested by a script command.
@@ -104,185 +434,6 @@ pub struct TimeMultiplierAction {
 
     /// Whether audio playback ignores the multiplier.
     pub ignore_audio: bool,
-}
-
-/// Pending reference action list that drains newest first.
-///
-/// Removed entries stay as tombstone slots until compaction or drain so
-/// removing an arbitrary form does not shift later entries or invalidate
-/// insertion order. The index map keeps membership and removal logarithmic
-/// instead of scanning every queued reference.
-#[derive(Default)]
-pub(crate) struct PendingReferences {
-    /// Queued forms in insertion order with removed entries marked `None`.
-    ///
-    /// Tombstones preserve order when a form is removed before draining.
-    slots: Vec<Option<FormId>>,
-
-    /// Live forms mapped to their slot index.
-    ///
-    /// Lookups and removals are logarithmic and never scan tombstone slots.
-    live: BTreeMap<FormId, usize>,
-}
-
-impl PendingReferences {
-    /// Removes one queued form, leaving its slot as a tombstone.
-    ///
-    /// Removing a form that is not queued is a no-op.
-    pub(crate) fn remove(&mut self, form: FormId) {
-        let Some(slot) = self.live.remove(&form) else {
-            return;
-        };
-
-        if let Some(entry) = self.slots.get_mut(slot) {
-            *entry = None;
-        }
-    }
-
-    /// Adds a form as the newest queued action, replacing an earlier entry.
-    ///
-    /// Appending a fresh slot keeps drain order ordered by latest insertion.
-    pub(crate) fn push_newest(&mut self, form: FormId) {
-        self.remove(form);
-
-        let slot = self.slots.len();
-        self.slots.push(Some(form));
-        self.live.insert(form, slot);
-        self.compact_if_sparse();
-    }
-
-    /// Returns whether a form is currently queued.
-    ///
-    /// Tombstones left by removed forms do not count as queued.
-    pub(crate) fn contains(&self, form: FormId) -> bool {
-        self.live.contains_key(&form)
-    }
-
-    /// Removes and returns the newest queued form.
-    ///
-    /// Tombstone slots from earlier removals are skipped.
-    pub(crate) fn pop_newest(&mut self) -> Option<FormId> {
-        while let Some(entry) = self.slots.pop() {
-            if let Some(form) = entry {
-                self.live.remove(&form);
-
-                return Some(form);
-            }
-        }
-
-        None
-    }
-
-    /// Rebuilds the slot vector when tombstones outnumber live entries.
-    ///
-    /// Preserves the relative insertion order of the live forms.
-    fn compact_if_sparse(&mut self) {
-        let limit = self
-            .live
-            .len()
-            .saturating_mul(2)
-            .saturating_add(PENDING_TOMBSTONE_SLACK);
-
-        if self.slots.len() <= limit {
-            return;
-        }
-
-        self.slots.retain(Option::is_some);
-        self.live.clear();
-
-        for (slot, entry) in self.slots.iter().enumerate() {
-            if let Some(form) = entry {
-                self.live.insert(*form, slot);
-            }
-        }
-    }
-}
-
-/// Script-written state for one placed reference.
-#[derive(Default)]
-pub(crate) struct ReferenceState {
-    /// Explicit enabled state set by `Enable` or `Disable`.
-    pub(crate) enabled: Option<bool>,
-
-    /// Replacement rotation and position set by `MoveTo`, `SetPos` or `SetAngle`.
-    pub(crate) transform: Option<Transform>,
-
-    /// Replacement uniform scale set by `SetScale`.
-    pub(crate) scale: Option<f32>,
-
-    /// Actor barter gold override set by `SetBarterGold` or `ModBarterGold`.
-    pub(crate) barter_gold: Option<i32>,
-
-    /// Assigned merchant container reference.
-    pub(crate) merchant_container: Option<FormId>,
-
-    /// Door minimal-use flag set by `SetMinimalUse`.
-    pub(crate) minimal_use: Option<bool>,
-
-    /// Open/close state override set by `SetOpenState` or `SetDefaultOpen`.
-    pub(crate) open_state: Option<u8>,
-
-    /// Default-open action flag override set by `SetDefaultOpen`.
-    pub(crate) default_open: Option<bool>,
-
-    /// Destruction state override set by `SetDestroyed` or `ClearDestruction`.
-    pub(crate) destroyed: Option<bool>,
-
-    /// Lock state override set by `Lock` or `UnLock`.
-    pub(crate) lock: Option<LockState>,
-
-    /// Health or condition percentage applied by a spawn command.
-    pub(crate) health: Option<f32>,
-}
-
-/// Runtime lock state for one reference.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct LockState {
-    /// Raw lock level byte shown by `GetLockLevel`.
-    pub(crate) level: u8,
-
-    /// Whether the lock is currently locked.
-    pub(crate) locked: bool,
-
-    /// Raw broken-lock progress word.
-    pub(crate) broken_stage: u32,
-}
-
-/// One deferred `MoveTo` task.
-pub(crate) struct QueuedMove {
-    /// Reference to move.
-    pub(crate) form: FormId,
-
-    /// Reference whose transform supplies the destination.
-    pub(crate) target: FormId,
-
-    /// X, Y and Z offsets from the target origin.
-    pub(crate) offset: Offset,
-}
-
-/// One weather side effect requested by a script command.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WeatherAction {
-    /// Set the next weather target without forcing it immediately.
-    SetWeather {
-        /// Weather form to select.
-        weather: FormId,
-
-        /// Whether the selection overrides climate and region picks.
-        override_others: bool,
-    },
-
-    /// Force one weather immediately.
-    ForceWeather {
-        /// Weather form to force.
-        weather: FormId,
-
-        /// Whether the forced weather stays pinned until released.
-        override_mode: bool,
-    },
-
-    /// Release a pinned weather override.
-    ReleaseWeatherOverride,
 }
 
 impl SharedState {
@@ -317,6 +468,22 @@ impl SharedState {
         } else {
             self.pending_disabled.push_newest(form);
         }
+    }
+
+    /// Marks a quest running at a stage and records the stage as done.
+    pub(crate) fn record_stage(
+        &mut self,
+        quest: FormId,
+        stage: i32,
+        stage_index: u16,
+    ) -> &mut QuestRuntime {
+        let state = self.quests.entry(quest).or_default();
+
+        state.running = true;
+        state.stage = stage;
+        state.stages_done.insert(stage_index);
+
+        state
     }
 
     /// Returns whether a reference is queued for enable.

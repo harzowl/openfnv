@@ -17,11 +17,6 @@ struct GetSleeping {}
 #[command(index = 0x033, name = "Say", docs = "https://geckwiki.com/index.php/Say", owner, unimplemented, blocked = ai, parameters = [(13, 0, "Topic"), (1, 1, "Integer"), (25, 1, "Actor Base"), (1, 1, "Integer"), (1, 1, "Integer")])]
 struct Say {}
 
-/// Blocked 'SayTo' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x034, name = "SayTo", docs = "https://geckwiki.com/index.php/SayTo", owner, unimplemented, blocked = ai, parameters = [(6, 0, "Actor"), (13, 0, "Topic"), (1, 1, "Integer"), (1, 1, "Integer")])]
-struct SayTo {}
-
 /// Blocked 'GetAlarmed' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x03d, name = "GetAlarmed", docs = "https://geckwiki.com/index.php/GetAlarmed", owner, unimplemented, blocked = ai)]
@@ -32,11 +27,6 @@ struct GetAlarmed {}
 #[command(index = 0x042, name = "GetShouldAttack", docs = "https://geckwiki.com/index.php/GetShouldAttack", owner, unimplemented, blocked = ai, parameters = [(6, 0, "Actor")])]
 struct GetShouldAttack {}
 
-/// Blocked 'StartConversation' declaration for the ai subsystem. Start a conversation [Bob.StartConversation Joe, SecretTopic]
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x056, name = "StartConversation", description = "Start a conversation [Bob.StartConversation Joe, SecretTopic]", docs = "https://geckwiki.com/index.php/StartConversation", owner, unimplemented, blocked = ai, parameters = [(4, 0, "TESObjectREFR"), (13, 1, "Topic"), (4, 1, "TESObjectREFR"), (4, 1, "TESObjectREFR"), (1, 1, "Integer"), (1, 1, "Integer")])]
-struct StartConversation {}
-
 /// Blocked 'SetAlert' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x05a, name = "SetAlert", docs = "https://geckwiki.com/index.php/SetAlert", owner, unimplemented, blocked = ai, parameters = [(1, 0, "Integer")])]
@@ -46,21 +36,6 @@ struct SetAlert {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x05b, name = "GetIsAlerted", docs = "https://geckwiki.com/index.php/GetIsAlerted", owner, unimplemented, blocked = ai)]
 struct GetIsAlerted {}
-
-/// Blocked 'Look' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x05c, name = "Look", docs = "https://geckwiki.com/index.php/Look", owner, unimplemented, blocked = ai, parameters = [(4, 0, "ObjectReferenceID"), (1, 1, "Integer")])]
-struct Look {}
-
-/// Blocked 'StopLook' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x05d, name = "StopLook", docs = "https://geckwiki.com/index.php/StopLook", owner, unimplemented, blocked = ai)]
-struct StopLook {}
-
-/// Blocked 'EvaluatePackage' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x05e, name = "EvaluatePackage", alias = "evp", docs = "https://geckwiki.com/index.php/EvaluatePackage", owner, unimplemented, blocked = ai)]
-struct EvaluatePackage {}
 
 /// Blocked 'SendAssaultAlarm' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -102,11 +77,6 @@ struct GetActorAggroRadiusViolated {}
 #[command(index = 0x07d, name = "IsGuard", docs = "https://geckwiki.com/index.php/IsGuard", owner, unimplemented, blocked = ai)]
 struct IsGuard {}
 
-/// Blocked 'IsTalking' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x08d, name = "IsTalking", docs = "https://geckwiki.com/index.php/IsTalking", owner, unimplemented, blocked = ai)]
-struct IsTalking {}
-
 /// Blocked 'GetCurrentAIProcedure' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x08f, name = "GetCurrentAIProcedure", docs = "https://geckwiki.com/index.php/GetCurrentAIProcedure", owner, unimplemented, blocked = ai)]
@@ -127,35 +97,15 @@ struct IsTrespassing {}
 #[command(index = 0x096, name = "IsContinuingPackagePCNear", docs = "https://geckwiki.com/index.php/IsContinuingPackagePCNear", owner, unimplemented, blocked = ai)]
 struct IsContinuingPackagePCNear {}
 
-/// Blocked 'AddScriptPackage' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x097, name = "AddScriptPackage", docs = "https://geckwiki.com/index.php/AddScriptPackage", owner, unimplemented, blocked = ai, parameters = [(29, 0, "Package")])]
-struct AddScriptPackage {}
-
-/// Blocked 'RemoveScriptPackage' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x098, name = "RemoveScriptPackage", docs = "https://geckwiki.com/index.php/RemoveScriptPackage", owner, unimplemented, blocked = ai)]
-struct RemoveScriptPackage {}
-
 /// Blocked 'GetSitting' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x09f, name = "GetSitting", docs = "https://geckwiki.com/index.php/GetSitting", owner, unimplemented, blocked = ai)]
 struct GetSitting {}
 
-/// Blocked 'GetFurnitureMarkerID' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0a0, name = "GetFurnitureMarkerID", docs = "https://geckwiki.com/index.php/GetFurnitureMarkerID", owner, unimplemented, blocked = ai)]
-struct GetFurnitureMarkerID {}
-
 /// Blocked 'GetIsCurrentPackage' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x0a1, name = "GetIsCurrentPackage", docs = "https://geckwiki.com/index.php/GetIsCurrentPackage", owner, unimplemented, blocked = ai, parameters = [(29, 0, "Package")])]
 struct GetIsCurrentPackage {}
-
-/// Blocked 'IsCurrentFurnitureRef' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0a2, name = "IsCurrentFurnitureRef", docs = "https://geckwiki.com/index.php/IsCurrentFurnitureRef", owner, unimplemented, blocked = ai, parameters = [(4, 0, "ObjectReferenceID")])]
-struct IsCurrentFurnitureRef {}
 
 /// Blocked 'IsCurrentFurnitureObj' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
@@ -332,11 +282,6 @@ struct SetSceneIsComplex {}
 #[command(index = 0x18b, name = "SetActorsAI", docs = "https://geckwiki.com/index.php/SetActorsAI", owner, unimplemented, blocked = ai, parameters = [(1, 0, "Integer")])]
 struct SetActorsAI {}
 
-/// Blocked 'PlayIdle' declaration for the ai subsystem. Play this idle on the current actor.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x190, name = "PlayIdle", description = "Play this idle on the current actor.", docs = "https://geckwiki.com/index.php/PlayIdle", owner, unimplemented, blocked = ai, parameters = [(0, 0, "String")])]
-struct PlayIdle {}
-
 /// Blocked 'GetGroupMemberCount' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x1a0, name = "GetGroupMemberCount", docs = "https://geckwiki.com/index.php/GetGroupMemberCount", owner, unimplemented, blocked = ai)]
@@ -396,11 +341,6 @@ struct GetIsUsedItemEquipType {}
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x1ea, name = "SetZoneRespawns", docs = "https://geckwiki.com/index.php/SetZoneRespawns", unimplemented, blocked = ai, parameters = [(47, 0, "EncounterZone"), (1, 0, "Integer")])]
 struct SetZoneRespawns {}
-
-/// Blocked 'ResetAI' declaration for the ai subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1fa, name = "ResetAI", docs = "https://geckwiki.com/index.php/ResetAI", owner, unimplemented, blocked = ai)]
-struct ResetAI {}
 
 /// Blocked 'GetActorsInHigh' declaration for the ai subsystem.
 #[derive(Debug, ObscriptCommand)]

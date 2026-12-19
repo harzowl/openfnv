@@ -113,12 +113,17 @@ pub fn execute_console_command(
 pub use error::ScriptError;
 pub use host::{
     ActiveActivator, ActorFactionEditHost, ActorFactionQueryHost, ActorHost, ActorQueryHost,
-    ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles, ScriptHost, ScriptView,
-    TypedItemFilter, WorldEditHost, WorldHost, WorldQueryHost,
+    ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles, ScriptCoreHost,
+    ScriptHost, ScriptView, TypedItemFilter, WorldEditHost, WorldHost, WorldQueryHost,
 };
 pub use inventory::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
-pub use runtime::ScriptRuntime;
-pub use state::{TimeMultiplierAction, WeatherAction};
+pub use runtime::{
+    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
+    ScriptRuntime, ScriptSnapshot,
+};
+pub use state::{
+    DisabledControls, PlayerProfile, ScriptAction, TimeMultiplierAction, WeatherAction,
+};
 pub use variables::{ScriptLocalsView, ScriptVariableKind, ScriptVariableValue, ShowVarsSnapshot};
 
 #[cfg(test)]

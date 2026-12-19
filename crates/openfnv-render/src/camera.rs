@@ -111,8 +111,14 @@ pub(crate) fn update_camera(
         perspective.far = projection_far(far);
     }
 
-    let eye = eye_position(&pose);
-    let look = look_target(&pose);
+    let dialogue = host
+        .session
+        .as_ref()
+        .and_then(openfnv_game::Session::dialogue_camera);
+    let (eye, look) = match dialogue {
+        Some(view) => (view.eye, view.target),
+        None => (eye_position(&pose), look_target(&pose)),
+    };
     let bevy_eye = to_bevy(eye);
     let bevy_look = to_bevy(look);
 

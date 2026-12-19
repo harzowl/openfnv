@@ -89,3 +89,28 @@ fn reads_a_root_nodes_bound_extra_data() {
     assert_eq!(bound.half_extents, Extents::new(23.0, 17.5, 66.0));
     assert_eq!(nif.bound().map(|value| value.center), Some(bound.center));
 }
+
+#[test]
+fn skips_padded_null_child_references_in_scene_nodes() {
+    let identity = [[1.0f32, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let mut root = Vec::new();
+    av_object_prefix_rotated(&mut root, identity);
+    push_u32(&mut root, 2);
+    push_u32(&mut root, 1);
+    push_u32(&mut root, u32::MAX);
+    push_u32(&mut root, 0);
+
+    let mut child = Vec::new();
+    av_object_prefix_rotated(&mut child, identity);
+    push_u32(&mut child, 0);
+    push_u32(&mut child, 0);
+
+    let bytes = multi_nif(&[b"NiNode\0", b"NiNode\0"], &[0, 1], &[&root, &child], 0);
+    let nif = Nif::from_bytes(bytes).expect("nif");
+    let parsed = nif
+        .parse_node(nif.blocks()[0])
+        .expect("parse")
+        .expect("node");
+
+    assert_eq!(parsed.children, [1]);
+}

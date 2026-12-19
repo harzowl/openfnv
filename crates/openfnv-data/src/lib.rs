@@ -23,9 +23,11 @@ pub use openfnv_core::{
 };
 pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorSkill};
 pub use records::actor_value::ActorValue;
+pub use records::appearance::{Eyes, Hair};
 pub use records::armor_addon::ArmorAddon;
 pub use records::class::Class;
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
+pub use records::dialogue::{DialogueCondition, DialogueInfo, DialogueResponseLine, DialogueTopic};
 pub use records::faction::{Faction, FactionRank, FactionReaction, FactionRelation};
 pub use records::form_list::FormList;
 pub use records::image_space::{
@@ -38,13 +40,14 @@ pub use records::landscape::{
     VertexWeight,
 };
 pub use records::leveled_item::{LeveledItem, LeveledItemEntry};
+pub use records::message::Message;
 pub use records::parameter_data::{
     ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceParameters,
     ImageSpaceQuad, ImageSpaceTriple,
 };
 pub use records::perk::Perk;
-pub use records::quest::Quest;
-pub use records::race::Race;
+pub use records::quest::{Quest, QuestObjective, QuestStage};
+pub use records::race::{Race, RacePart};
 pub use records::reference::{EnableParent, LockData, Reference, Teleport};
 pub use records::region::{Region, RegionPoint, RegionShape};
 pub use records::script::{Script, ScriptHeader, ScriptReference, ScriptVariable};

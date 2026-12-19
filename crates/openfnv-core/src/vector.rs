@@ -116,6 +116,18 @@ impl Direction {
 
         Self::new(x, y, z)
     }
+
+    /// Returns a unit copy of this direction, or up for a zero vector.
+    #[must_use]
+    pub fn normalized(self) -> Self {
+        let length = (self.x * self.x + self.y * self.y + self.z * self.z).sqrt();
+
+        if length <= f32::EPSILON {
+            Self::new(0.0, 1.0, 0.0)
+        } else {
+            self.scaled(1.0 / length)
+        }
+    }
 }
 
 /// A right, up and forward basis in three dimensions.

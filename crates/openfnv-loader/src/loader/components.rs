@@ -48,7 +48,34 @@ pub(crate) fn decode_quest(
         .map(|id| Loader::resolve(plugin, load_order, id))
         .transpose()?;
 
+    for stage in &mut quest.stages {
+        if let Some(script) = stage.script.as_mut() {
+            resolve_script_references(script, |id| Loader::resolve(plugin, load_order, id))?;
+        }
+    }
+
+    for objective in &mut quest.objectives {
+        objective.target = objective
+            .target
+            .map(|id| Loader::resolve(plugin, load_order, id))
+            .transpose()?;
+    }
+
     Ok(quest)
+}
+
+/// Resolves every direct form reference in one decoded script.
+fn resolve_script_references(
+    script: &mut Script,
+    mut resolve: impl FnMut(FormId) -> Result<FormId>,
+) -> Result<()> {
+    for reference in &mut script.references {
+        if let ScriptReference::Form { form } = reference {
+            *form = resolve(*form)?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Resolves the texture FormIDs inside one landscape.
@@ -136,4 +163,124 @@ pub(crate) fn resolve_weathers(
     }
 
     Ok(())
+}
+
+/// Decodes one `DIAL` topic and resolves its quest links.
+pub(crate) fn decode_dialogue_topic(
+    plugin: &Plugin,
+    load_order: &LoadOrder,
+    info: &RecordInfo,
+) -> Result<openfnv_data::DialogueTopic> {
+    let subrecords = plugin.subrecords(info)?;
+    let mut topic = openfnv_data::DialogueTopic::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    for quest in &mut topic.quests {
+        *quest = Loader::resolve(plugin, load_order, *quest)?;
+    }
+
+    Ok(topic)
+}
+
+/// Decodes one `INFO` response, its owning topic, conditions and result script.
+pub(crate) fn decode_dialogue_info(
+    plugin: &Plugin,
+    load_order: &LoadOrder,
+    info: &RecordInfo,
+    topic: Option<FormId>,
+) -> Result<openfnv_data::DialogueInfo> {
+    let subrecords = plugin.subrecords(info)?;
+    let topic = topic
+        .map(|id| Loader::resolve(plugin, load_order, id))
+        .transpose()?;
+    let mut response = openfnv_data::DialogueInfo::decode(
+        topic,
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    for quest in &mut response.quests {
+        *quest = Loader::resolve(plugin, load_order, *quest)?;
+    }
+
+    for next in &mut response.next_topics {
+        *next = Loader::resolve(plugin, load_order, *next)?;
+    }
+
+    for follow_up in &mut response.follow_up_infos {
+        *follow_up = Loader::resolve(plugin, load_order, *follow_up)?;
+    }
+
+    if let Some(animation) = response.speaker_animation.as_mut() {
+        *animation = Loader::resolve(plugin, load_order, *animation)?;
+    }
+
+    if let Some(animation) = response.listener_animation.as_mut() {
+        *animation = Loader::resolve(plugin, load_order, *animation)?;
+    }
+
+    for line in &mut response.lines {
+        if let Some(sound) = line.sound.as_mut() {
+            *sound = Loader::resolve(plugin, load_order, *sound)?;
+        }
+    }
+
+    for condition in &mut response.conditions {
+        resolve_condition(condition, |id| Loader::resolve(plugin, load_order, id))?;
+    }
+
+    for script in &mut response.scripts {
+        resolve_script_references(script, |id| Loader::resolve(plugin, load_order, id))?;
+    }
+
+    Ok(response)
+}
+
+/// Resolves form links inside one dialogue condition using its function shape.
+fn resolve_condition(
+    condition: &mut openfnv_data::DialogueCondition,
+    mut resolve: impl FnMut(FormId) -> Result<FormId>,
+) -> Result<()> {
+    let first_is_form = matches!(
+        condition.function,
+        0x003a | 0x003b | 0x0048 | 0x004f | 0x01a4 | 0x01a5 | 0x0192 | 0x0191
+    );
+
+    if first_is_form && condition.first_arg != 0 {
+        condition.first_arg = resolve(FormId::from_raw(condition.first_arg))?.raw();
+    }
+
+    if let Some(global) = condition.comparison_global.as_mut() {
+        *global = resolve(*global)?;
+    }
+
+    if let Some(reference) = condition.reference.as_mut() {
+        *reference = resolve(*reference)?;
+    }
+
+    Ok(())
+}
+
+/// Decodes one `MESG` message box.
+pub(crate) fn decode_message(
+    plugin: &Plugin,
+    load_order: &LoadOrder,
+    info: &RecordInfo,
+) -> Result<openfnv_data::Message> {
+    let subrecords = plugin.subrecords(info)?;
+    let mut message = openfnv_data::Message::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    if let Some(icon) = message.icon.as_mut() {
+        *icon = Loader::resolve(plugin, load_order, *icon)?;
+    }
+
+    Ok(message)
 }

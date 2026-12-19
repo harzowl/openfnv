@@ -170,20 +170,7 @@ impl Cell {
 
 /// Reads the region form list from an `XCLR` payload.
 fn cell_regions(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
-    if !data.len().is_multiple_of(4) {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 4,
-        });
-    }
-
-    Ok(data
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|chunk| FormId::from_raw(u32::from_le_bytes(*chunk)))
-        .collect())
+    crate::bytes::form_links(signature, data)
 }
 
 /// Reads the interior lighting payload.

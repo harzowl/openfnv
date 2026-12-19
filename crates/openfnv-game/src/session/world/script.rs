@@ -50,6 +50,8 @@ impl Session {
 
     /// Runs the due quest scripts for one host frame.
     pub(crate) fn update_scripts(&mut self, delta: Seconds) {
+        self.update_opening_triggers();
+
         let Some(mut view) = self.script_view() else {
             return;
         };
@@ -75,6 +77,7 @@ impl Session {
 
         self.apply_script_time_multiplier();
         self.apply_script_weather_actions();
+        self.apply_script_results();
     }
 
     /// Applies the latest time multiplier requested by a script command.
@@ -121,6 +124,7 @@ impl Session {
         if result.is_some() {
             self.apply_script_time_multiplier();
             self.apply_script_weather_actions();
+            self.apply_script_results();
         }
 
         result

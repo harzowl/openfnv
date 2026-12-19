@@ -44,7 +44,7 @@ pub(super) fn add_quest_script_with(
 #[test]
 fn rejected_quest_commands_are_left_out_of_runtime_instances() {
     let mut world = openfnv_world::World::default();
-    let bad = script_with_body(line(None, 0x100d, &[]), Vec::new());
+    let bad = script_with_body(line(None, 0x1026, &[]), Vec::new());
 
     add_quest_script(&mut world, bad);
 

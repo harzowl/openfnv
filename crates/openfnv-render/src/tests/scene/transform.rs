@@ -151,6 +151,7 @@ fn mesh(translation: Position) -> Mesh {
         geometry: super::super::geometry(),
         material: Material::default(),
         segments: Vec::new(),
+        skin: None,
     }
 }
 

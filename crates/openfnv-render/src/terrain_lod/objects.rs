@@ -12,9 +12,10 @@ use openfnv_settings::Lod;
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::material::world::WorldMaterial;
-use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_vertices};
+use crate::scene::assets::{
+    image_from_dds, material_from_scene, mesh_from_vertices, source_scene_mesh,
+};
 use crate::scene::worker::ChunkCache;
-use crate::scene::world::SceneMesh;
 use crate::state::{AlphaTest, Compare};
 
 use super::model::load_lod_scene;
@@ -293,13 +294,7 @@ fn object_material(
     let image = texture_path
         .as_deref()
         .and_then(|path| load_object_texture(assets, path, model_path));
-    let scene_mesh = SceneMesh {
-        vertices: Vec::new(),
-        indices: Vec::new(),
-        material: render_material,
-        texture: image.as_ref().map(|_| 0),
-        terrain: None,
-    };
+    let scene_mesh = source_scene_mesh(render_material, image.is_some());
     let material = material_from_scene(&scene_mesh, &[]);
 
     (material, image)
@@ -397,6 +392,7 @@ mod tests {
             geometry,
             material: Material::default(),
             segments,
+            skin: None,
         }
     }
 

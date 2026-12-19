@@ -43,6 +43,7 @@ fn mesh(material: Material, x: f32, name: &str) -> Mesh {
         geometry: geometry(),
         material,
         segments: Vec::new(),
+        skin: None,
     }
 }
 

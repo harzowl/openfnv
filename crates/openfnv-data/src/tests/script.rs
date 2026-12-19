@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::fields;
-use crate::{DataError, Quest, Script, ScriptReference};
+use crate::{DataError, DialogueInfo, Quest, Script, ScriptReference};
 
 fn script_header() -> Vec<u8> {
     let mut data = vec![0u8; 20];
@@ -146,4 +146,81 @@ fn script_source_accepts_non_utf8_bytes_lossily() {
             .as_deref()
             .is_some_and(|text| text.contains("caf"))
     );
+}
+
+fn response_data(
+    emotion_type: u32,
+    emotion_value: i32,
+    response_number: u8,
+    sound: u32,
+    flags: u8,
+) -> Vec<u8> {
+    let mut data = vec![0u8; 24];
+    data[0..4].copy_from_slice(&emotion_type.to_le_bytes());
+    data[4..8].copy_from_slice(&emotion_value.to_le_bytes());
+    data[12] = response_number;
+    data[16..20].copy_from_slice(&sound.to_le_bytes());
+    data[20] = flags;
+
+    data
+}
+
+#[test]
+fn decodes_trdt_at_its_documented_word_offsets() {
+    let data = response_data(5, 20, 2, 0x0012_3456, 1);
+    let info = DialogueInfo::decode(
+        Some(FormId::from_raw(0x0010_5531)),
+        fields([
+            (b"TRDT", &data),
+            (b"NAM1", b"Spoken line\0"),
+            (b"ANAM", &0x0010_4c0cu32.to_le_bytes()),
+        ]),
+    )
+    .expect("info");
+
+    assert_eq!(info.lines.len(), 1);
+
+    let line = &info.lines[0];
+    assert_eq!(line.text, "Spoken line");
+    assert_eq!(line.emotion_type, 5);
+    assert_eq!(line.emotion_value, 20);
+    assert_eq!(line.response_number, 2);
+    assert_eq!(line.response_flags, 1);
+    assert_eq!(line.sound, Some(FormId::from_raw(0x0012_3456)));
+}
+
+#[test]
+fn keeps_speaker_and_listener_idle_links_out_of_voice_sound_fields() {
+    let info = DialogueInfo::decode(
+        Some(FormId::from_raw(0x0010_5531)),
+        fields([
+            (b"TRDT", &response_data(0, 0, 1, 0, 0)),
+            (b"NAM1", b"Line\0"),
+            (b"SNAM", &0x0010_2001u32.to_le_bytes()),
+            (b"LNAM", &0x0010_2002u32.to_le_bytes()),
+        ]),
+    )
+    .expect("info");
+
+    assert_eq!(info.lines[0].sound, None);
+    assert_eq!(info.speaker_animation, Some(FormId::from_raw(0x0010_2001)));
+    assert_eq!(info.listener_animation, Some(FormId::from_raw(0x0010_2002)));
+}
+
+#[test]
+fn rejects_truncated_trdt_payloads() {
+    let error = DialogueInfo::decode(
+        Some(FormId::from_raw(0x0010_5531)),
+        fields([(b"TRDT", &[0u8; 23])]),
+    )
+    .expect_err("truncated TRDT");
+
+    assert!(matches!(
+        error,
+        DataError::WrongSize {
+            expected: 24,
+            size: 23,
+            ..
+        }
+    ));
 }

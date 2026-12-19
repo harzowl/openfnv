@@ -1,15 +1,18 @@
 //! World-backed script host adapter and reference operations.
 
-use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Radians, Seconds};
-use openfnv_data::{GameSettingValue, Position, Rotation, Transform};
+use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Seconds};
+use openfnv_data::{GameSettingValue, Position, Transform};
 use openfnv_world::World;
 
 use super::super::error::ScriptError;
 use super::super::state::{QueuedMove, SharedState, TimeMultiplierAction, WeatherAction};
-use super::{PLAYER_REFERENCE, ScriptAngles, ScriptHost, ScriptView};
+use super::adapter_helpers::{effective_scale, moved_transform, perform_move, update_transform};
+use super::{PLAYER_REFERENCE, ScriptAngles, ScriptCoreHost, ScriptView};
+
+pub(super) use super::adapter_helpers::effective_transform;
 
 /// Degrees per radian used by `GetAngle` and `SetAngle`.
-const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
+pub(super) const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
 
 /// Host implementation over one session view, mutable world and shared script state.
 pub(crate) struct HostAdapter<'a> {
@@ -51,7 +54,11 @@ impl HostAdapter<'_> {
     /// Returns the effective transform of a reference, including overrides.
     pub(crate) fn effective_transform(&self, form: FormId) -> Option<Transform> {
         if form == PLAYER_REFERENCE {
-            return Some(Transform::new(self.view.feet, self.view.rotation));
+            return Some(
+                self.shared
+                    .player_transform
+                    .unwrap_or_else(|| Transform::new(self.view.feet, self.view.rotation)),
+            );
         }
 
         let (reference, _) = self.reference_of(form)?;
@@ -87,99 +94,7 @@ impl HostAdapter<'_> {
     }
 }
 
-/// Applies a move immediately using the shared reference overrides.
-pub(crate) fn perform_move(
-    world: &World,
-    view: &ScriptView,
-    shared: &mut SharedState,
-    form: FormId,
-    target: FormId,
-    offset: Offset,
-) -> Result<(), ScriptError> {
-    let target_transform =
-        effective_transform(world, view, shared, target).ok_or(ScriptError::MissingReference)?;
-    let current =
-        effective_transform(world, view, shared, form).ok_or(ScriptError::MissingReference)?;
-    let position = target_transform.position.offset_by(offset);
-    let rotation = Rotation::new(
-        Radians::new(0.0),
-        Radians::new(current.rotation.roll),
-        Radians::new(target_transform.rotation.yaw),
-    );
-    shared.references.entry(form).or_default().transform = Some(Transform::new(position, rotation));
-
-    Ok(())
-}
-
-/// Returns a reference's effective transform including script overrides.
-pub(crate) fn effective_transform(
-    world: &World,
-    view: &ScriptView,
-    shared: &SharedState,
-    form: FormId,
-) -> Option<Transform> {
-    if form == PLAYER_REFERENCE {
-        return Some(Transform::new(view.feet, view.rotation));
-    }
-
-    if let Some(transform) = shared
-        .references
-        .get(&form)
-        .and_then(|state| state.transform)
-    {
-        return Some(transform);
-    }
-
-    let base = world.form(form)?;
-    let handle = world.reference_by_form(base)?;
-    let reference = world.reference(handle)?;
-
-    Some(reference.data().transform)
-}
-
-/// Returns a reference's effective scale including script overrides.
-fn effective_scale(world: &World, shared: &SharedState, form: FormId) -> Result<f32, ScriptError> {
-    if form == PLAYER_REFERENCE {
-        return Ok(1.0);
-    }
-
-    if let Some(scale) = shared.references.get(&form).and_then(|state| state.scale) {
-        return Ok(scale);
-    }
-
-    let base = world.form(form).ok_or(ScriptError::MissingReference)?;
-    let handle = world
-        .reference_by_form(base)
-        .ok_or(ScriptError::MissingReference)?;
-    let reference = world
-        .reference(handle)
-        .ok_or(ScriptError::MissingReference)?;
-
-    Ok(reference.data().scale)
-}
-
-/// Updates a reference transform while preserving its other components.
-fn update_transform(
-    host: &mut HostAdapter<'_>,
-    form: FormId,
-    update: impl FnOnce(&mut Transform),
-) -> Result<(), ScriptError> {
-    if form == PLAYER_REFERENCE {
-        return Ok(());
-    }
-
-    host.require_reference(form)?;
-
-    let mut transform = host
-        .effective_transform(form)
-        .ok_or(ScriptError::MissingReference)?;
-    update(&mut transform);
-    host.shared.references.entry(form).or_default().transform = Some(transform);
-
-    Ok(())
-}
-
-impl ScriptHost for HostAdapter<'_> {
+impl ScriptCoreHost for HostAdapter<'_> {
     fn is_raining(&self) -> bool {
         self.view.raining
     }
@@ -242,6 +157,26 @@ impl ScriptHost for HostAdapter<'_> {
             .ok_or(ScriptError::MissingReference)?;
 
         Ok(locals.get(u32::from(id)))
+    }
+
+    fn set_remote_variable(
+        &mut self,
+        form: FormId,
+        kind: u8,
+        id: u16,
+        value: f64,
+    ) -> Result<(), ScriptError> {
+        if !matches!(kind, b'f' | b'l' | b's') {
+            return Err(ScriptError::BadExpression);
+        }
+
+        self.shared
+            .remote_writes
+            .entry(form)
+            .or_default()
+            .insert((kind, id), value);
+
+        Ok(())
     }
 
     fn set_global(&mut self, form: FormId, value: f32) -> Result<(), ScriptError> {
@@ -330,6 +265,8 @@ impl ScriptHost for HostAdapter<'_> {
 
     fn set_reference_scale(&mut self, form: FormId, scale: f32) -> Result<(), ScriptError> {
         if form == PLAYER_REFERENCE {
+            self.shared.player_scale = Some(scale);
+
             return Ok(());
         }
 
@@ -397,6 +334,15 @@ impl ScriptHost for HostAdapter<'_> {
         offset: Offset,
     ) -> Result<(), ScriptError> {
         if form == PLAYER_REFERENCE {
+            let target_transform = self
+                .effective_transform(target)
+                .ok_or(ScriptError::MissingReference)?;
+            let current = self
+                .effective_transform(form)
+                .ok_or(ScriptError::MissingReference)?;
+            let transform = moved_transform(target_transform, current, offset);
+            self.shared.player_transform = Some(transform);
+
             return Ok(());
         }
 

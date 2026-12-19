@@ -306,7 +306,7 @@ fn support_screen_accepts_known_commands_and_rejects_others() {
     let supported = script_with_body(body, Vec::new());
     assert!(script_supported(&supported));
 
-    let unsupported = script_with_body(line(None, FIRST_FUNCTION + 0x0d, &[]), Vec::new());
+    let unsupported = script_with_body(line(None, FIRST_FUNCTION + 0x026, &[]), Vec::new());
     assert!(!script_supported(&unsupported));
 }
 

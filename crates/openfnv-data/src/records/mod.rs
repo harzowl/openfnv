@@ -10,6 +10,7 @@ pub(crate) mod world;
 
 pub(crate) use actor::actor_base;
 pub(crate) use actor::actor_value;
+pub(crate) use actor::appearance;
 pub(crate) use actor::class;
 pub(crate) use actor::faction;
 pub(crate) use actor::perk;
@@ -20,6 +21,8 @@ pub(crate) use item::armor_addon;
 pub(crate) use item::form_list;
 pub(crate) use item::item_extra;
 pub(crate) use item::leveled_item;
+pub(crate) use script::dialogue;
+pub(crate) use script::message;
 pub(crate) use script::quest;
 pub(crate) use weather::climate;
 pub(crate) use weather::weather_types;

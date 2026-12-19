@@ -1,58 +1,34 @@
 //! Session-facing script host trait, view and reference/global state.
 
 use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Seconds};
-use openfnv_data::{GameSettingValue, Rotation, Transform};
+use openfnv_data::{GameSettingValue, Rotation};
 
 use super::error::ScriptError;
+use super::state::{DisabledControls, PlayerProfile, ScriptAction};
 
 pub(crate) mod actor;
 mod adapter;
+mod adapter_helpers;
+mod adapter_opening;
 mod inventory;
 mod world;
+
+mod view;
+
+pub use view::{ActiveActivator, ScriptAngles};
 
 pub use actor::{
     ActorFactionEditHost, ActorFactionQueryHost, ActorHost, ActorQueryHost, ActorStateEditHost,
     ActorValueEditHost,
 };
-pub(crate) use adapter::{HostAdapter, perform_move};
+pub(crate) use adapter::HostAdapter;
+pub(crate) use adapter_helpers::perform_move;
 pub(crate) use inventory::ensure_inventory;
 pub(crate) use world::support::in_my_owned_cell;
 pub use world::{WorldEditHost, WorldHost, WorldQueryHost};
 
 /// Script-level form ID that names the player reference in compiled data.
 pub(crate) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
-
-/// One script-driven activator reference that should render now.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ActiveActivator {
-    /// Placed reference form that owns this activator.
-    pub form: FormId,
-
-    /// Model path relative to `Data\Meshes`.
-    pub model: String,
-
-    /// Placed world position and rotation.
-    pub transform: Transform,
-
-    /// Uniform reference scale.
-    pub scale: f32,
-}
-
-/// Reference rotation angles in degrees with named axes.
-///
-/// This is the script-axis display and assignment boundary; the host adapter
-/// converts between these components and the runtime `Rotation` owner.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct ScriptAngles {
-    /// Rotation around X in degrees.
-    pub x: f64,
-
-    /// Rotation around Y in degrees.
-    pub y: f64,
-
-    /// Rotation around Z in degrees.
-    pub z: f64,
-}
 
 /// Read-only session inputs the script host exposes to commands.
 #[derive(Clone, Copy)]
@@ -213,8 +189,8 @@ pub trait InventoryHost {
     fn clothing_value(&mut self, owner: FormId) -> Result<f64, ScriptError>;
 }
 
-/// Command side of the script VM, implemented by the session host adapter.
-pub trait ScriptHost: InventoryHost + WorldHost + ActorHost {
+/// Core host state for time, globals, reference transforms and weather.
+pub trait ScriptCoreHost {
     /// Returns whether the sky's rain condition holds.
     fn is_raining(&self) -> bool;
 
@@ -257,6 +233,17 @@ pub trait ScriptHost: InventoryHost + WorldHost + ActorHost {
 
     /// Reads a local variable from another quest script.
     fn remote_variable(&self, form: FormId, kind: u8, id: u16) -> Result<f64, ScriptError>;
+
+    /// Writes one local variable in another quest script for this frame.
+    fn set_remote_variable(
+        &mut self,
+        _form: FormId,
+        _kind: u8,
+        _id: u16,
+        _value: f64,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
 
     /// Reads a reference's world position.
     fn reference_position(&self, form: FormId) -> Result<Position, ScriptError>;
@@ -322,4 +309,185 @@ pub trait ScriptHost: InventoryHost + WorldHost + ActorHost {
 
     /// Returns whether a reference's cell is an interior cell.
     fn is_in_interior(&self, form: FormId) -> Result<bool, ScriptError>;
+}
+
+/// Command side of the script VM, implemented by the session host adapter.
+pub trait ScriptHost: ScriptCoreHost + InventoryHost + WorldHost + ActorHost {
+    /// Queues one session or host action raised by a script.
+    fn push_action(&mut self, _action: ScriptAction) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Returns the selected message-box button and clears it.
+    fn take_button_pressed(&mut self) -> i32 {
+        -1
+    }
+
+    /// Returns the current player identity and character-creation profile.
+    fn player_profile(&self) -> PlayerProfile {
+        PlayerProfile::default()
+    }
+
+    /// Replaces the current player profile.
+    fn set_player_profile(&mut self, _profile: PlayerProfile) {}
+
+    /// Changes one actor's sex, updating the player profile for the player.
+    fn sex_change(&mut self, _actor: FormId, _male: bool) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Returns whether the player is currently in character generation.
+    fn in_chargen(&self) -> bool {
+        false
+    }
+
+    /// Records whether the player is in character generation.
+    fn set_in_chargen(&mut self, _value: bool) {}
+
+    /// Returns whether one skill is a current player tag skill.
+    fn is_player_tag_skill(&self, _skill: openfnv_data::ActorValue) -> bool {
+        false
+    }
+
+    /// Sets one player class tag-skill slot.
+    fn set_player_tag_skill(
+        &mut self,
+        _skill: openfnv_data::ActorValue,
+        _slot: i32,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Returns whether Hardcore mode is enabled.
+    fn is_hardcore(&self) -> bool {
+        false
+    }
+
+    /// Enables or disables Hardcore survival rules.
+    fn set_hardcore(&mut self, _enabled: bool) {}
+
+    /// Returns the disabled player control categories.
+    fn player_controls(&self) -> DisabledControls {
+        DisabledControls::default()
+    }
+
+    /// Replaces the disabled player control categories.
+    fn set_player_controls(&mut self, _controls: DisabledControls) {}
+
+    /// Returns whether an actor is currently talking.
+    fn is_talking(&self, _actor: FormId) -> bool {
+        false
+    }
+
+    /// Returns whether a reference is the current event action reference.
+    fn is_action_ref(&self, _owner: FormId, _target: FormId) -> bool {
+        false
+    }
+
+    /// Returns the furniture reference currently used by an actor.
+    fn current_furniture_ref(&self, _actor: FormId) -> Option<FormId> {
+        None
+    }
+
+    /// Returns whether an actor currently uses a furniture reference.
+    fn is_current_furniture_ref(&self, actor: FormId, furniture: FormId) -> bool {
+        self.current_furniture_ref(actor) == Some(furniture)
+    }
+
+    /// Returns whether an image-space modifier form is active.
+    fn is_image_space_active(&self, _modifier: FormId) -> bool {
+        false
+    }
+
+    /// Applies one image-space modifier to the active list.
+    fn apply_image_space(
+        &mut self,
+        _modifier: FormId,
+        _duration: Option<Seconds>,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Removes one image-space modifier from the active list.
+    fn remove_image_space(&mut self, _modifier: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Returns the quest stage, or zero before any stage is set.
+    fn quest_stage(&self, _quest: FormId) -> Result<i32, ScriptError> {
+        Ok(0)
+    }
+
+    /// Returns whether one quest stage was set.
+    fn stage_done(&self, _quest: FormId, _stage: i32) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    /// Returns whether a quest is running.
+    fn quest_running(&self, _quest: FormId) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    /// Returns whether a quest is completed.
+    fn quest_completed(&self, _quest: FormId) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    /// Sets a quest stage and queues its stage script.
+    fn set_stage(&mut self, _quest: FormId, _stage: i32) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Starts a quest.
+    fn start_quest(&mut self, _quest: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Stops a quest.
+    fn stop_quest(&mut self, _quest: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Completes a quest.
+    fn complete_quest(&mut self, _quest: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Marks one quest objective visible in the HUD.
+    fn set_objective_displayed(
+        &mut self,
+        _quest: FormId,
+        _objective: i32,
+        _state: bool,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Marks one quest objective complete on the quest tracker.
+    fn set_objective_completed(
+        &mut self,
+        _quest: FormId,
+        _objective: i32,
+        _state: bool,
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Reports whether one quest objective is visible in the HUD.
+    fn objective_displayed(&self, _quest: FormId, _objective: i32) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    /// Reports whether one quest objective is marked complete.
+    fn objective_completed(&self, _quest: FormId, _objective: i32) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
+
+    /// Completes every objective on a quest.
+    fn complete_all_objectives(&mut self, _quest: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    /// Sets whether objectives display automatically.
+    fn set_auto_display_objectives(&mut self, _enabled: bool) {}
 }

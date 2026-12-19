@@ -149,6 +149,7 @@ fn seed_races(world: &mut World) {
                 flags: 0x01,
                 male_voice: Some(VOICE_A),
                 female_voice: Some(VOICE_A),
+                ..Race::default()
             },
         )
         .expect("race");
@@ -166,6 +167,7 @@ fn seed_races(world: &mut World) {
                 flags: 0x04,
                 male_voice: Some(VOICE_A),
                 female_voice: Some(VOICE_A),
+                ..Race::default()
             },
         )
         .expect("child race");

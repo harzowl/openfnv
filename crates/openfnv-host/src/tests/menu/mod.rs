@@ -2,6 +2,7 @@
 
 use super::save::assert_top_right_toast;
 use super::*;
+use crate::PendingWorld;
 use crate::menu::layout::MenuButton;
 
 /// Returns the menu button entity registered for one action.
@@ -263,3 +264,55 @@ fn assert_load_rows_bounded(app: &mut App) {
 }
 
 mod settings;
+
+/// Builds an interior Doc Mitchell cell and a deferred startup world for menu tests.
+fn pending_doc_world() -> PendingWorld {
+    let cell_id = FormId::from_raw(0x0010_3df9);
+    let mut world = World::new();
+    let form = world
+        .add_form(cell_id, RecordKind::Cell, 0)
+        .expect("cell form");
+    world
+        .add_cell(form, CellData::default(), None)
+        .expect("interior cell");
+
+    let library = openfnv_formats_esm::PluginLibrary::open(std::iter::empty::<&str>())
+        .expect("empty plugin library");
+    let (cells, _) =
+        openfnv_loader::Loader::load_library_deferred(library, &mut world).expect("deferred cells");
+
+    let startup = openfnv_game::StartupWorld::new(world, cells, Vec::new(), None);
+
+    PendingWorld::new(startup)
+}
+
+#[test]
+fn title_menu_new_game_starts_the_doc_mitchell_house_session() {
+    let mut app = App::new();
+    app.init_resource::<Time>();
+    app.add_plugins(OpenFnvSessionPlugin);
+    app.insert_resource(pending_doc_world());
+
+    let directory = tempfile::tempdir().expect("temp dir");
+    app.insert_resource(data_resource(&directory));
+    app.update();
+
+    assert!(app.world().resource::<StartMenu>().is_open());
+    assert_eq!(menu_page(&app), Page::Title);
+
+    press_key(&mut app, KeyCode::Enter);
+    assert_eq!(menu_page(&app), Page::ConfirmNewGame);
+
+    press_keys(&mut app, &[KeyCode::ArrowUp, KeyCode::Enter]);
+
+    assert!(!app.world().resource::<StartMenu>().is_open());
+
+    let session = app
+        .world()
+        .resource::<SessionHost>()
+        .session
+        .as_ref()
+        .expect("session started from New Game");
+    let pose = session.pose().expect("pose");
+    assert_eq!(pose.cell, FormId::from_raw(0x0010_3df9));
+}

@@ -19,3 +19,29 @@ pub(super) fn load_quest(context: &mut ComponentLoad<'_>) -> Result<()> {
 
     Ok(())
 }
+
+/// Decodes a dialogue topic and stores it on the world.
+pub(super) fn load_dialogue(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let data = components::decode_dialogue_topic(context.plugin, context.load_order, context.info)?;
+    context.world.set_dialogue_topic(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a dialogue response with its enclosing topic and stores it.
+pub(super) fn load_dialogue_info(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let topic = crate::loader::group::topic(context.plugin.groups(), context.info.group);
+    let data =
+        components::decode_dialogue_info(context.plugin, context.load_order, context.info, topic)?;
+    context.world.set_dialogue_info(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a message box and stores it on the world.
+pub(super) fn load_message(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let data = components::decode_message(context.plugin, context.load_order, context.info)?;
+    context.world.set_message(context.form, data)?;
+
+    Ok(())
+}

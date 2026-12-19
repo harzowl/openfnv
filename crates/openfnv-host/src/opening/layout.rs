@@ -1,0 +1,202 @@
+//! Static Bevy layout for the opening modal, subtitle and topic overlays.
+
+use bevy::prelude::*;
+
+use super::{ACCENT, DIALOGUE_WIDTH, HINT, MENU_WIDTH, MODAL_WIDTH, PANEL, PanelKind, TextKind};
+
+/// Spawns the hidden opening overlay.
+pub(crate) fn setup(mut commands: Commands) {
+    commands
+        .spawn((crate::ui::fullscreen_overlay(), OpeningRoot))
+        .with_children(|root| {
+            spawn_hud(root);
+            spawn_modal(root);
+            spawn_preview(root);
+            spawn_dialogue(root);
+            spawn_menu(root);
+        });
+}
+
+/// Root marker for the opening overlay.
+#[derive(Component)]
+struct OpeningRoot;
+
+/// Spawns the objective HUD line.
+fn spawn_hud(root: &mut ChildSpawnerCommands<'_>) {
+    root.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(28.0),
+            top: Val::Px(24.0),
+            max_width: Val::Px(720.0),
+            ..Node::default()
+        },
+        text_node("", 20.0, ACCENT, TextKind::Hud),
+    ));
+}
+
+/// Spawns the centered modal panel with text children.
+fn spawn_modal(root: &mut ChildSpawnerCommands<'_>) {
+    root.spawn(panel_node(
+        PositionType::Absolute,
+        Val::Percent(50.0),
+        Val::Percent(10.0),
+        MODAL_WIDTH,
+        PanelKind::Modal,
+    ))
+    .with_children(|modal| {
+        modal.spawn(text_node("", 26.0, ACCENT, TextKind::ModalTitle));
+        modal.spawn(text_node("", 18.0, Color::WHITE, TextKind::ModalBody));
+        modal.spawn(text_node(
+            "",
+            17.0,
+            Color::srgb(0.88, 0.86, 0.72),
+            TextKind::ModalOptions,
+        ));
+        modal.spawn(text_node("", 14.0, HINT, TextKind::ModalHint));
+    });
+}
+
+/// Builds a hidden panel node anchored at an absolute position.
+fn panel_node(
+    position: PositionType,
+    left: Val,
+    top: Val,
+    width: f32,
+    kind: PanelKind,
+) -> (Node, BackgroundColor, Visibility, PanelKind) {
+    (
+        Node {
+            position_type: position,
+            left,
+            top,
+            width: Val::Px(width),
+            margin: UiRect::left(Val::Px(-width / 2.0)),
+            padding: UiRect::all(Val::Px(22.0)),
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(12.0),
+            display: Display::None,
+            ..Node::default()
+        },
+        BackgroundColor(PANEL),
+        Visibility::Hidden,
+        kind,
+    )
+}
+
+/// Builds one marked text tuple.
+fn text_node(
+    content: &str,
+    size: f32,
+    color: Color,
+    kind: TextKind,
+) -> (Text, TextFont, TextColor, TextKind) {
+    (
+        Text::new(content),
+        crate::ui::font(size),
+        TextColor(color),
+        kind,
+    )
+}
+
+/// Builds one hidden side panel node anchored to the right edge.
+fn side_panel_node(top: Val, width: f32, align_items: AlignItems, row_gap: f32) -> Node {
+    Node {
+        position_type: PositionType::Absolute,
+        right: Val::Px(44.0),
+        top,
+        width: Val::Px(width),
+        padding: UiRect::all(Val::Px(16.0)),
+        flex_direction: FlexDirection::Column,
+        align_items,
+        row_gap: Val::Px(row_gap),
+        display: Display::None,
+        ..Node::default()
+    }
+}
+
+/// Spawns the live 3D appearance preview panel.
+fn spawn_preview(root: &mut ChildSpawnerCommands<'_>) {
+    root.spawn((
+        side_panel_node(Val::Px(132.0), 240.0, AlignItems::Center, 10.0),
+        BackgroundColor(PANEL),
+        Visibility::Hidden,
+        PanelKind::PreviewRoot,
+    ))
+    .with_children(|preview| {
+        preview.spawn(text_node("Live Preview", 18.0, ACCENT, TextKind::Hud));
+        preview.spawn((
+            ImageNode::default(),
+            Node {
+                width: Val::Px(208.0),
+                height: Val::Px(260.0),
+                ..Node::default()
+            },
+            super::PreviewImage,
+        ));
+        preview.spawn((
+            Text::new("Live preview updates with race, hair and eyes."),
+            crate::ui::font(13.0),
+            TextColor(HINT),
+        ));
+    });
+}
+
+/// Spawns the bottom subtitle panel.
+fn spawn_dialogue(root: &mut ChildSpawnerCommands<'_>) {
+    root.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Percent(50.0),
+            bottom: Val::Px(48.0),
+            width: Val::Px(DIALOGUE_WIDTH),
+            margin: UiRect::left(Val::Px(-DIALOGUE_WIDTH / 2.0)),
+            padding: UiRect::axes(Val::Px(22.0), Val::Px(14.0)),
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(6.0),
+            display: Display::None,
+            ..Node::default()
+        },
+        BackgroundColor(PANEL),
+        Visibility::Hidden,
+        PanelKind::Dialogue,
+    ))
+    .with_children(|dialogue| {
+        dialogue.spawn(text_node("", 17.0, ACCENT, TextKind::DialogueSpeaker));
+        dialogue.spawn(text_node("", 20.0, Color::WHITE, TextKind::DialogueText));
+        dialogue.spawn(text_node(
+            "Enter or click to continue",
+            13.0,
+            HINT,
+            TextKind::DialogueHint,
+        ));
+    });
+}
+
+/// Spawns the right side dialogue topic menu.
+fn spawn_menu(root: &mut ChildSpawnerCommands<'_>) {
+    root.spawn((
+        Node {
+            max_height: Val::Percent(64.0),
+            overflow: Overflow::clip_y(),
+            ..side_panel_node(Val::Percent(28.0), MENU_WIDTH, AlignItems::Stretch, 8.0)
+        },
+        BackgroundColor(PANEL),
+        Visibility::Hidden,
+        PanelKind::Menu,
+    ))
+    .with_children(|menu| {
+        menu.spawn((
+            Text::new("Choose a response"),
+            crate::ui::font(18.0),
+            TextColor(ACCENT),
+        ));
+        menu.spawn(text_node("", 17.0, Color::WHITE, TextKind::MenuText));
+        menu.spawn(text_node(
+            "Up/Down select - Enter choose",
+            13.0,
+            HINT,
+            TextKind::MenuHint,
+        ));
+    });
+}

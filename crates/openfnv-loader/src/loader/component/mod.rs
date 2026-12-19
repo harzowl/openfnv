@@ -73,6 +73,8 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::ActorBase => data::load_actor_base(context)?,
         RecordKind::Faction => data::load_faction(context)?,
         RecordKind::Race => data::load_race(context)?,
+        RecordKind::Hair => data::load_hair(context)?,
+        RecordKind::Eyes => data::load_eyes(context)?,
         RecordKind::Class => data::load_class(context)?,
         RecordKind::Perk => data::load_perk(context)?,
         RecordKind::VoiceType => data::load_voice_type(context)?,
@@ -86,6 +88,9 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::TextureSet => terrain::load_texture_set(context)?,
         RecordKind::Script => script::load_script(context)?,
         RecordKind::Quest => script::load_quest(context)?,
+        RecordKind::Dialogue => script::load_dialogue(context)?,
+        RecordKind::DialogueInfo => script::load_dialogue_info(context)?,
+        RecordKind::Message => script::load_message(context)?,
         RecordKind::Water
         | RecordKind::Reference
         | RecordKind::ActorReference

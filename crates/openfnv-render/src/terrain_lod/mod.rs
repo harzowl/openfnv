@@ -155,6 +155,10 @@ impl Plugin for TerrainLodPlugin {
                 ),
             )
             .add_systems(
+                Update,
+                crate::scene::worker::start_session_worker::<TerrainLodService>,
+            )
+            .add_systems(
                 PostUpdate,
                 (
                     request_terrain_lod,

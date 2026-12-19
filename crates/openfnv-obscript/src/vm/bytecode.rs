@@ -443,11 +443,23 @@ fn set_supported(data: &[u8]) -> bool {
         return false;
     };
 
-    if !matches!(kind, b'G' | b'f' | b'l' | b's') {
-        return false;
-    }
+    if matches!(kind, b'G' | b'f' | b'l' | b's') {
+        if cursor.u16().is_err() {
+            return false;
+        }
+    } else if kind == b'r' {
+        if cursor.u16().is_err() {
+            return false;
+        }
 
-    if cursor.u16().is_err() {
+        let Ok(target_kind) = cursor.u8() else {
+            return false;
+        };
+
+        if !matches!(target_kind, b'f' | b'l' | b's') || cursor.u16().is_err() {
+            return false;
+        }
+    } else {
         return false;
     }
 

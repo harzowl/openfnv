@@ -3,10 +3,15 @@
 use std::fmt;
 
 use openfnv::assets::{AssetError, AssetSource};
+
+#[cfg(test)]
 use openfnv::core::FormId;
 use openfnv::formats::bsa::BsaError;
 use openfnv::formats::esm::{EsmError, Plugin, PluginLibrary, installed_plugin_paths};
 use openfnv::formats::nif::Nif;
+use openfnv::game::StartupWorld;
+
+#[cfg(test)]
 use openfnv::game::{Session, SessionError};
 use openfnv::loader::{LoadError, Loader};
 use openfnv::world::World;
@@ -40,6 +45,7 @@ pub(crate) enum StartupError {
     },
 
     /// The startup cell could not start a session.
+    #[cfg(test)]
     Session {
         /// Underlying session error.
         source: SessionError,
@@ -72,6 +78,8 @@ impl fmt::Display for StartupError {
             Self::Load { plugins, source } => {
                 write!(formatter, "cannot load {plugins}: {source}")
             }
+
+            #[cfg(test)]
             Self::Session { source } => {
                 write!(formatter, "cannot start the Goodsprings session: {source}")
             }
@@ -98,6 +106,8 @@ impl std::error::Error for StartupError {
         match self {
             Self::Plugin { source, .. } => Some(source),
             Self::Load { source, .. } => Some(source),
+
+            #[cfg(test)]
             Self::Session { source } => Some(source),
             Self::Plugins { source } => Some(source),
             Self::Assets { source } => Some(source),
@@ -127,12 +137,8 @@ fn archive_reason(source: &BsaError) -> String {
     }
 }
 
-/// Opens the startup plugin set, world session and game archives.
-pub(crate) fn open(
-    settings: &Settings,
-    cell: FormId,
-    cell_radius: i32,
-) -> Result<(Session, AssetSource), StartupError> {
+/// Opens the startup plugin set and game archives, deferring session start.
+pub(crate) fn load_world(settings: &Settings) -> Result<(StartupWorld, AssetSource), StartupError> {
     let data_dir = settings.paths.game_data_dir.clone();
     let base_path = data_dir.join(BASE_PLUGIN);
     Plugin::open_header(&base_path).map_err(|source| StartupError::Plugin {
@@ -156,9 +162,22 @@ pub(crate) fn open(
     let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
         .map_err(|source| StartupError::Assets { source })?;
     let half_extents = player_bound(&assets);
-    let mut session = Session::new_with_cells(world, cells, cell, cell_radius, half_extents)
+    let startup = StartupWorld::new(world, cells, plugin_names, half_extents);
+
+    Ok((startup, assets))
+}
+
+/// Opens the startup plugin set, world session and game archives.
+#[cfg(test)]
+pub(crate) fn open(
+    settings: &Settings,
+    cell: FormId,
+    cell_radius: i32,
+) -> Result<(Session, AssetSource), StartupError> {
+    let (startup, assets) = load_world(settings)?;
+    let session = startup
+        .start_session(cell, cell_radius)
         .map_err(|source| StartupError::Session { source })?;
-    session.set_plugins(plugin_names);
 
     Ok((session, assets))
 }

@@ -12,9 +12,26 @@ const MAX_SAVES: usize = 1000;
 /// Maximum save-list rows spawned or navigated on one page.
 const SAVE_ROWS_PER_PAGE: usize = 8;
 
+/// Whether the shared menu is showing the title menu or the pause menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuMode {
+    /// In-game Escape pause menu.
+    #[default]
+    Pause,
+
+    /// Launch main menu before any session exists.
+    Title,
+}
+
 /// A start menu page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    /// Launch title menu's main options.
+    Title,
+
+    /// New Game confirmation prompt.
+    ConfirmNewGame,
+
     /// Pause menu's main options.
     Main,
 
@@ -43,6 +60,15 @@ pub enum Page {
 /// One selectable action on the current menu page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    /// Open the New Game confirmation prompt from the title menu.
+    TitleNewGame,
+
+    /// Confirm starting a new game from the title menu.
+    ConfirmNewGame,
+
+    /// Cancel the New Game confirmation and return to the title menu.
+    CancelNewGame,
+
     /// Resume gameplay.
     Continue,
 
@@ -104,6 +130,9 @@ pub struct StartMenu {
     /// Page currently displayed by the start menu.
     pub page: Page,
 
+    /// Whether this menu is the title menu or the pause menu.
+    pub mode: MenuMode,
+
     /// Selected action on the current page.
     pub selected: usize,
 
@@ -131,6 +160,7 @@ impl Default for StartMenu {
         Self {
             open: false,
             page: Page::Main,
+            mode: MenuMode::Pause,
             selected: 0,
             entries: Vec::new(),
             status: String::new(),
@@ -176,9 +206,32 @@ impl StartMenu {
     /// Opens the pause menu on its main page.
     pub fn open(&mut self) {
         self.open = true;
+        self.mode = MenuMode::Pause;
         self.page = Page::Main;
         self.selected = 0;
         self.status.clear();
+    }
+
+    /// Opens the launch title menu on its main page.
+    pub fn open_title(&mut self) {
+        self.open = true;
+        self.mode = MenuMode::Title;
+        self.page = Page::Title;
+        self.selected = 0;
+        self.status.clear();
+        self.list_revision = self.list_revision.wrapping_add(1);
+    }
+
+    /// Returns whether the title menu is active rather than the pause menu.
+    #[must_use]
+    pub const fn is_title(&self) -> bool {
+        matches!(self.mode, MenuMode::Title)
+    }
+
+    /// Returns the active menu mode.
+    #[must_use]
+    pub const fn mode(&self) -> MenuMode {
+        self.mode
     }
 
     /// Closes the menu and returns to gameplay.
@@ -207,7 +260,7 @@ impl StartMenu {
     /// Changes page, resets selection and bumps the list revision.
     pub fn open_page(&mut self, page: Page) {
         self.page = page;
-        self.selected = usize::from(page == Page::Quit);
+        self.selected = usize::from(matches!(page, Page::Quit | Page::ConfirmNewGame));
         self.status.clear();
         self.list_revision = self.list_revision.wrapping_add(1);
     }
@@ -215,10 +268,17 @@ impl StartMenu {
     /// Returns the previous page for Back, or `None` when the main page closes.
     #[must_use]
     pub fn previous_page_target(&self) -> Option<Page> {
+        let root = if self.is_title() {
+            Page::Title
+        } else {
+            Page::Main
+        };
+
         match self.page {
             Page::Section { .. } => Some(Page::Settings),
-            Page::Main => None,
-            Page::Save | Page::Load | Page::Settings | Page::Help | Page::Quit => Some(Page::Main),
+            Page::ConfirmNewGame => Some(Page::Title),
+            Page::Title | Page::Main => None,
+            Page::Save | Page::Load | Page::Settings | Page::Help | Page::Quit => Some(root),
         }
     }
 
@@ -285,6 +345,14 @@ impl StartMenu {
     #[must_use]
     pub fn actions(&self, settings_pages: usize) -> Vec<Action> {
         match self.page {
+            Page::Title => vec![
+                Action::TitleNewGame,
+                Action::LoadPage,
+                Action::SettingsPage,
+                Action::HelpPage,
+                Action::QuitPage,
+            ],
+            Page::ConfirmNewGame => vec![Action::ConfirmNewGame, Action::CancelNewGame],
             Page::Main => vec![
                 Action::Continue,
                 Action::SavePage,

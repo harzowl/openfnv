@@ -8,20 +8,15 @@ use std::process::ExitCode;
 
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
-use openfnv::core::FormId;
 use openfnv::host::{
     DataDirectory, GameAssets, InGameSettings, OpenFnvRenderPlugin, OpenFnvSessionPlugin,
-    SessionHost,
+    PendingWorld, SessionHost,
 };
 use openfnv::render::RenderSettings;
 use openfnv_settings::{ConfigError, Settings};
 
 mod startup;
 mod trace;
-
-/// Startup cell; the boot path enters it directly instead of running a menu
-/// or save-selection flow.
-const GOODSPRINGS: u32 = 0x000d_aebb;
 
 fn main() -> ExitCode {
     let settings = match load_settings() {
@@ -34,10 +29,8 @@ fn main() -> ExitCode {
     };
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
-    let cell_radius = settings.graphics.cell_radius();
-    let loaded = tracing::info_span!("startup")
-        .in_scope(|| startup::open(&settings, FormId::from_raw(GOODSPRINGS), cell_radius));
-    let (session, assets) = match loaded {
+    let loaded = tracing::info_span!("startup").in_scope(|| startup::load_world(&settings));
+    let (startup_world, assets) = match loaded {
         Ok(loaded) => loaded,
         Err(error) => {
             drop(logging);
@@ -46,9 +39,9 @@ fn main() -> ExitCode {
         }
     };
 
-    tracing::info!(cell = GOODSPRINGS, "session ready");
+    tracing::info!("world loaded; showing main menu");
 
-    let host = SessionHost::new(session);
+    let host = SessionHost::default();
 
     let mut app = App::new();
 
@@ -72,6 +65,7 @@ fn main() -> ExitCode {
         )
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
         .insert_resource(host)
+        .insert_resource(PendingWorld::new(startup_world))
         .insert_resource(DataDirectory::new(settings.paths.data_dir.clone()))
         .insert_resource(GameAssets::new(assets));
 

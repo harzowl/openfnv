@@ -53,8 +53,8 @@ fn command_declaration_registry_audit_is_complete() {
     let total = implemented + blocked + unused + parser;
 
     assert_eq!(total, table.commands().len());
-    assert_eq!(implemented, 226);
-    assert_eq!(blocked, 551);
+    assert_eq!(implemented, 284);
+    assert_eq!(blocked, 493);
     assert_eq!(unused, 68);
     assert_eq!(parser, 16);
     assert_eq!(total, 861);
@@ -288,4 +288,52 @@ fn scope_rank(scope: crate::CommandScope) -> u8 {
         crate::CommandScope::Script => 1,
         crate::CommandScope::Parser => 2,
     }
+}
+
+use openfnv_core::FormId;
+
+use super::mock::MockHost;
+use super::{call_command, command_fixture};
+use crate::vm::bytecode::FIRST_FUNCTION;
+use openfnv_test_support::script::{arguments as params, ref_arg};
+
+#[test]
+fn opening_commands_decode_message_sex_and_sayto_shapes() {
+    let (form, script, locals, mut host) = command_fixture();
+
+    let message = params(&[ref_arg(1)]);
+    call_command(
+        FIRST_FUNCTION + 0x059,
+        None,
+        &message,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("ShowMessage");
+
+    let sex = params(&[vec![0, 0], vec![b'n', 1, 0, 0, 0]]);
+    call_command(
+        FIRST_FUNCTION + 0x1e7,
+        Some(form),
+        &sex,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("SexChange");
+
+    let say = [2u16.to_le_bytes().to_vec(), ref_arg(1), ref_arg(1)].concat();
+    call_command(
+        FIRST_FUNCTION + 0x034,
+        Some(form),
+        &say,
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("SayTo");
+
+    let _ = FormId::from_raw(0);
+    let _ = MockHost::default();
 }

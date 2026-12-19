@@ -27,10 +27,7 @@ impl Session {
         edit: impl FnOnce(&mut ScriptRuntime, &mut World, &ScriptView) -> R,
     ) -> Option<R> {
         let view = self.script_view()?;
-        let world = std::sync::Arc::clone(&self.world);
-        let mut guard = world
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut guard = super::super::lock_world(&self.world);
         let result = edit(&mut self.script, &mut guard, &view);
         drop(guard);
         self.sync_player_speed_multiplier();

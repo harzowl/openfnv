@@ -79,6 +79,8 @@ pub(crate) fn setup(mut commands: Commands, in_game: Option<Res<InGameSettings>>
                 BackgroundColor(PANEL_BACKGROUND),
             ))
             .with_children(|panel| {
+                spawn_title_page(panel);
+                spawn_new_game_confirm_page(panel);
                 spawn_main_page(panel);
                 spawn_list_page(panel, Page::Save, "Save", SaveListKind::Save);
                 spawn_list_page(panel, Page::Load, "Load", SaveListKind::Load);
@@ -122,21 +124,51 @@ where
         });
 }
 
+/// Buttons shared by the title and pause menu pages.
+const SHARED_PAGE_ACTIONS: [(&str, Action); 4] = [
+    ("Load", Action::LoadPage),
+    ("Settings", Action::SettingsPage),
+    ("Help", Action::HelpPage),
+    ("Quit", Action::QuitPage),
+];
+
+/// Spawns one button for every label and action pair in order.
+fn spawn_action_buttons(
+    page: &mut ChildSpawnerCommands<'_>,
+    buttons: impl IntoIterator<Item = (&'static str, Action)>,
+) {
+    for (label, action) in buttons {
+        spawn_button(page, label, action);
+    }
+}
+
+/// Builds the launch title menu page.
+fn spawn_title_page(panel: &mut ChildSpawnerCommands<'_>) {
+    spawn_page(panel, Page::Title, "OpenFNV", |page| {
+        let leading = [("New Game", Action::TitleNewGame)];
+
+        spawn_action_buttons(page, leading.into_iter().chain(SHARED_PAGE_ACTIONS));
+    });
+}
+
+/// Builds the New Game confirmation prompt.
+fn spawn_new_game_confirm_page(panel: &mut ChildSpawnerCommands<'_>) {
+    spawn_page(panel, Page::ConfirmNewGame, "New Game", |page| {
+        page.spawn(crate::ui::text(
+            "Are you sure you want to start a new game?",
+            16.0,
+        ));
+        spawn_button(page, "Yes", Action::ConfirmNewGame);
+        spawn_button(page, "No", Action::CancelNewGame);
+    });
+}
+
 /// Builds the pause menu's main action page.
 fn spawn_main_page(panel: &mut ChildSpawnerCommands<'_>) {
     spawn_page(panel, Page::Main, "OpenFNV", |page| {
-        let labels = [
-            ("Continue", Action::Continue),
-            ("Save", Action::SavePage),
-            ("Load", Action::LoadPage),
-            ("Settings", Action::SettingsPage),
-            ("Help", Action::HelpPage),
-            ("Quit", Action::QuitPage),
-        ];
+        let leading = [("Continue", Action::Continue), ("Save", Action::SavePage)];
 
-        for (label, action) in labels {
-            spawn_button(page, label, action);
-        }
+        spawn_action_buttons(page, leading.into_iter().chain(SHARED_PAGE_ACTIONS));
     });
 }
 

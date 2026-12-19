@@ -42,7 +42,7 @@ mod access;
 mod assets;
 mod fade;
 
-use assets::{retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
+use assets::{remove_material, retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
 use fade::start_fade_out;
 
 /// System set covering request, spawn, retire and fade updates for scene chunks.
@@ -56,6 +56,10 @@ impl Plugin for SceneStreamPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SceneStream>()
             .add_systems(Startup, start_session_worker::<SceneService>)
+            .add_systems(
+                Update,
+                start_session_worker::<SceneService>.before(SceneStreamSet),
+            )
             .add_systems(
                 PostUpdate,
                 (
@@ -413,22 +417,6 @@ fn release_chunk_now(
 
     for handle in &chunk.images {
         images.remove(handle.id());
-    }
-}
-
-/// Removes one spawned material from its owning asset collection.
-fn remove_material(
-    material: &SpawnedMaterial,
-    materials: &mut Assets<WorldMaterial>,
-    terrain_materials: &mut Assets<TerrainMaterial>,
-) {
-    match material {
-        SpawnedMaterial::World { handle } => {
-            materials.remove(handle.id());
-        }
-        SpawnedMaterial::Terrain { handle } => {
-            terrain_materials.remove(handle.id());
-        }
     }
 }
 

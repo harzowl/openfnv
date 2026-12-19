@@ -101,6 +101,13 @@ impl<'a> ArgumentReader<'a> {
         reference::resolve(script, locals, index)
     }
 
+    /// Reads one raw two-byte unsigned operand.
+    pub fn next_short(&mut self) -> Result<u16, ScriptError> {
+        self.take_next()?;
+
+        self.cursor.u16()
+    }
+
     /// Reads one raw two-byte actor-value index operand.
     pub fn next_actor_value(&mut self) -> Result<ActorValue, ScriptError> {
         self.take_next()?;
@@ -134,13 +141,20 @@ impl<'a> ArgumentReader<'a> {
         Ok(double_to_int(value))
     }
 
-    /// Rejects trailing bytes after all declared fields are decoded.
-    pub fn finish(self) -> Result<(), ScriptError> {
+    /// Rejects unexpected trailing bytes after all declared fields are decoded.
+    ///
+    /// Message-form operands carry a fixed six-byte secondary-argument trailer
+    /// after their reference; other extra bytes remain malformed.
+    pub fn finish(mut self) -> Result<(), ScriptError> {
         if self.cursor.is_empty() {
-            Ok(())
-        } else {
-            Err(ScriptError::BadArguments)
+            return Ok(());
         }
+
+        if self.cursor.bytes(6).is_ok() && self.cursor.is_empty() {
+            return Ok(());
+        }
+
+        Err(ScriptError::BadArguments)
     }
 }
 

@@ -26,6 +26,9 @@ pub use naming::{
     scrubbed_name, sort_saves,
 };
 pub use state::{
-    ChangedGlobal, LoadedSave, Place, SaveDocument, SaveInventoryState, SaveState, SavedInventory,
-    SavedInventoryStack, SavedItemValue, SavedReferenceInventory, State,
+    ChangedGlobal, LoadedSave, Place, SaveCharacterState, SaveDocument, SaveInventoryState,
+    SaveOpeningState, SaveScriptState, SaveState, SavedAppearance, SavedControls, SavedFurniture,
+    SavedInventory, SavedInventoryStack, SavedItemValue, SavedLocalValue, SavedLocals,
+    SavedLockState, SavedObjective, SavedQuestState, SavedReferenceInventory,
+    SavedReferenceOverride, SavedSex, SavedSpecial, State,
 };

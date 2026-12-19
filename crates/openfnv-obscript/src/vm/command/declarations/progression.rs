@@ -12,30 +12,10 @@ struct AdvancePCLevel {}
 #[command(index = 0x177, name = "RewardXP", docs = "https://geckwiki.com/index.php/RewardXP", unimplemented, blocked = progression, parameters = [(1, 0, "Integer")])]
 struct RewardXP {}
 
-/// Blocked 'SetPlayerTagSkill' declaration for the progression subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1cd, name = "SetPlayerTagSkill", docs = "https://geckwiki.com/index.php/SetPlayerTagSkill", unimplemented, blocked = progression, parameters = [(5, 0, "Actor Value"), (1, 0, "Amount")])]
-struct SetPlayerTagSkill {}
-
-/// Blocked 'IsPlayerTagSkill' declaration for the progression subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ce, name = "IsPlayerTagSkill", docs = "https://geckwiki.com/index.php/IsPlayerTagSkill", unimplemented, blocked = progression, parameters = [(5, 0, "Actor Value")])]
-struct IsPlayerTagSkill {}
-
 /// Blocked 'GetXPForNextLevel' declaration for the progression subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x215, name = "GetXPForNextLevel", docs = "https://geckwiki.com/index.php/GetXPForNextLevel", unimplemented, blocked = progression)]
 struct GetXPForNextLevel {}
-
-/// Blocked 'IsHardcore' declaration for the progression subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x24a, name = "IsHardcore", docs = "https://geckwiki.com/index.php/IsHardcore", owner, unimplemented, blocked = progression)]
-struct IsHardcore {}
-
-/// Blocked 'SetHardcore' declaration for the progression subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x24b, name = "SetHardcore", docs = "https://geckwiki.com/index.php/SetHardcore", owner, unimplemented, blocked = progression, parameters = [(1, 0, "Integer")])]
-struct SetHardcore {}
 
 /// Blocked 'DisableHardcoreTracking' declaration for the progression subsystem.
 #[derive(Debug, ObscriptCommand)]

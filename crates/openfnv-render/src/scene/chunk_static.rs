@@ -279,6 +279,10 @@ pub(in crate::scene) fn place_model(
     placement: &ModelPlacement,
     result: &mut Statics,
 ) {
+    if placement.actor {
+        return;
+    }
+
     let Some(parsed) = models.model(assets, &placement.model) else {
         result.skipped += 1;
 
@@ -294,9 +298,10 @@ pub(in crate::scene) fn place_model(
         center: placement.transform.transform_point(Position::ZERO),
         radius: model_bound_radius(scene),
     };
+    let base = attached_transform(models, assets, placement);
 
     for source in &scene.meshes {
-        let world = multiply(&placement.transform, &source.world);
+        let world = multiply(&base, &source.world);
         let material = RenderMaterial::from_nif(&source.material);
         let path = source
             .material
@@ -322,6 +327,23 @@ pub(in crate::scene) fn place_model(
             .imposters
             .push(placement.imposter.then_some(placement.owner));
     }
+}
+
+/// Composes a placement with its skeleton bone matrix when the part is attached.
+fn attached_transform(
+    models: &ModelCache,
+    assets: &AssetSource,
+    placement: &ModelPlacement,
+) -> openfnv_core::TransformMatrix {
+    let Some(attachment) = &placement.bone_attachment else {
+        return placement.transform;
+    };
+    let bone = models
+        .model(assets, &attachment.model)
+        .and_then(|model| model.node_matrix(&attachment.bone).copied())
+        .unwrap_or(openfnv_core::TransformMatrix::IDENTITY);
+
+    multiply(&placement.transform, &bone)
 }
 
 /// Computes a model's local root bound radius in model units.

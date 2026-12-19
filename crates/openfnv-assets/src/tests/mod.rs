@@ -65,6 +65,27 @@ fn reads_addon_archives_when_available() {
 }
 
 #[test]
+fn reads_dialogue_voice_assets_from_the_voice_archive_when_available() {
+    let Some(directory) = data_dir() else {
+        return;
+    };
+    let source = AssetSource::open(directory).expect("source");
+    let voice = source
+        .read_archive_path(
+            r"sound\voice\falloutnv.esm\maleuniquedocmitchell\vcg01_vcg01docmitchelltopi_00105562_1.ogg",
+        )
+        .expect("voice asset");
+    let lip = source
+        .read_archive_path(
+            r"sound\voice\falloutnv.esm\maleuniquedocmitchell\vcg01_vcg01docmitchelltopi_00105562_1.lip",
+        )
+        .expect("lip asset");
+
+    assert!(voice.starts_with(b"OggS"));
+    assert!(!lip.is_empty());
+}
+
+#[test]
 fn reads_lod_settings_from_the_misc_archive_when_available() {
     let Some(directory) = data_dir() else {
         return;

@@ -5,6 +5,8 @@
 //! The crate turns runtime records and NIF meshes into Bevy assets, spawns the
 //! cell scene, and owns the camera, lights and sky.
 
+mod actors;
+mod appearance;
 mod camera;
 mod color;
 mod image_space;
@@ -25,6 +27,8 @@ mod vertex;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub use actors::SpeechFace;
+pub use appearance::AppearancePreviewTarget;
 pub use material::RenderMaterial;
 pub use openfnv_models::{
     ColliderShape, StaticCollider, colliders_for_reference, static_colliders,

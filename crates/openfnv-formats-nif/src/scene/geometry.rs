@@ -21,7 +21,7 @@ const COLOR_BYTES: usize = 16;
 const POINT_INDEX_BYTES: usize = 2;
 
 /// A parsed geometry-data block with strips expanded to triangles.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct GeometryData {
     /// Object-space positions.
     pub positions: Vec<Position>,

@@ -128,18 +128,19 @@ impl Session {
     /// Returns whether a door moved the player.
     pub fn activate(&mut self) -> bool {
         let _span = tracing::trace_span!("activate_door").entered();
-        let Some(reference) = self.activation_target() else {
-            return false;
-        };
-        let Some(teleport) = self
-            .read_world()
-            .reference(reference)
-            .and_then(|value| value.data().teleport)
-        else {
-            return false;
-        };
 
-        self.teleport(teleport)
+        if let Some(reference) = self.activation_target() {
+            let teleport = self
+                .read_world()
+                .reference(reference)
+                .and_then(|value| value.data().teleport);
+
+            if let Some(teleport) = teleport {
+                return self.teleport(teleport);
+            }
+        }
+
+        self.activate_opening_reference()
     }
 
     /// Returns the eye position and unit view direction.

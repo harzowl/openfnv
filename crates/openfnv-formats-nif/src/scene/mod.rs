@@ -1,8 +1,12 @@
 //! Typed scene-graph nodes parsed from NIF blocks.
 
+use std::collections::HashMap;
+
 pub(crate) mod data;
 pub(crate) mod geometry;
 pub(crate) mod shape;
+pub(crate) mod skeleton;
+pub(crate) mod skin;
 
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
@@ -64,6 +68,31 @@ impl Nif {
         None
     }
 
+    /// Returns every named scene node's world matrix in scene traversal order.
+    ///
+    /// Duplicate names keep the first node found. Blocks that are not nodes
+    /// are skipped.
+    pub fn named_node_world_matrices(&self) -> Result<HashMap<String, TransformMatrix>> {
+        let matrices = self.object_world_matrices()?;
+        let mut named = HashMap::new();
+
+        for (index, block) in self.blocks().iter().enumerate() {
+            let Some(node) = self.parse_node(*block)? else {
+                continue;
+            };
+            let Some(name) = node.object.name else {
+                continue;
+            };
+            let Some(matrix) = matrices.get(&(index as u32)).copied() else {
+                continue;
+            };
+
+            named.entry(name).or_insert(matrix);
+        }
+
+        Ok(named)
+    }
+
     /// Parses a block as a scene node.
     ///
     /// Returns `None` when the block is not a node type. Block and string
@@ -84,7 +113,9 @@ impl Nif {
         let mut children = Vec::with_capacity(child_count);
 
         for _ in 0..child_count {
-            children.push(required_ref(&mut cursor, self)?);
+            if let Some(child) = optional_ref(&mut cursor, self)? {
+                children.push(child);
+            }
         }
 
         let effect_count = cursor.u32()? as usize;
@@ -93,7 +124,9 @@ impl Nif {
         let mut effects = Vec::with_capacity(effect_count);
 
         for _ in 0..effect_count {
-            effects.push(required_ref(&mut cursor, self)?);
+            if let Some(effect) = optional_ref(&mut cursor, self)? {
+                effects.push(effect);
+            }
         }
 
         Ok(Some(Node {

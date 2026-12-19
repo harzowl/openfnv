@@ -244,6 +244,12 @@ impl World {
             RecordKind::Race => self.race_by_form(id).is_some_and(|race| {
                 form_name_matches(race.editor_id.as_deref(), race.name.as_deref(), query)
             }),
+            RecordKind::Hair => self.hair_by_form(id).is_some_and(|hair| {
+                form_name_matches(hair.editor_id.as_deref(), hair.name.as_deref(), query)
+            }),
+            RecordKind::Eyes => self.eyes_by_form(id).is_some_and(|eyes| {
+                form_name_matches(eyes.editor_id.as_deref(), eyes.name.as_deref(), query)
+            }),
             RecordKind::Class => self.class_by_form(id).is_some_and(|class| {
                 form_name_matches(class.editor_id.as_deref(), class.name.as_deref(), query)
             }),

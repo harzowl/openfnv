@@ -7,6 +7,10 @@ use super::support::{actor_base, faction_map};
 
 /// Returns whether the actor is female, including a runtime sex override.
 pub(super) fn actor_is_female(host: &HostAdapter<'_>, form: FormId) -> bool {
+    if form == super::PLAYER_REFERENCE {
+        return !host.shared.player.sex_male;
+    }
+
     if let Some(override_value) = host
         .shared
         .actors

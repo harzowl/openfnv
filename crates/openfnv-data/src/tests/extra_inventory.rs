@@ -185,6 +185,8 @@ fn full_actor_base() -> ActorBase {
         (b"TPLT", &0x0100_0903u32.to_le_bytes()),
         (b"RNAM", &0x0100_0904u32.to_le_bytes()),
         (b"CNAM", &0x0100_0905u32.to_le_bytes()),
+        (b"HNAM", &0x0100_0906u32.to_le_bytes()),
+        (b"ENAM", &0x0100_0907u32.to_le_bytes()),
     ]))
     .expect("actor")
 }
@@ -213,6 +215,8 @@ fn decodes_actor_base_fields_and_creature_data() {
     assert_eq!(actor.voice_type, Some(FormId::from_raw(0x0100_0901)));
     assert_eq!(actor.race, Some(FormId::from_raw(0x0100_0904)));
     assert_eq!(actor.class, Some(FormId::from_raw(0x0100_0905)));
+    assert_eq!(actor.hair, Some(FormId::from_raw(0x0100_0906)));
+    assert_eq!(actor.eyes, Some(FormId::from_raw(0x0100_0907)));
     assert_eq!(actor.base_actor_value(crate::ActorValue::Luck), 7.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Barter), 1.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Health), 321.0);
@@ -353,4 +357,61 @@ fn decodes_compact_perk_and_voice_records() {
         RecordKind::from_signature(Signature::new(*b"VTYP")),
         Some(RecordKind::VoiceType)
     );
+}
+
+#[test]
+fn decodes_actor_skeleton_and_race_head_and_body_parts() {
+    let actor = ActorBase::decode(fields([
+        (b"EDID", b"TestNPC\0"),
+        (b"MODL", b"Characters\\_Male\\Skeleton.NIF\0"),
+    ]))
+    .expect("actor");
+    assert_eq!(
+        actor.model.as_deref(),
+        Some("Characters\\_Male\\Skeleton.NIF")
+    );
+
+    let race = crate::Race::decode(fields([
+        (b"EDID", b"Caucasian\0"),
+        (b"NAM0", b""),
+        (b"MNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\HeadHuman.NIF\0"),
+        (b"INDX", &1u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\MouthHuman.NIF\0"),
+        (b"FNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\HeadFemale.NIF\0"),
+        (b"NAM1", b""),
+        (b"MNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"characters\\_Male\\UpperBody.nif\0"),
+        (b"INDX", &3u32.to_le_bytes()),
+        (b"MODL", b"Characters\\_Male\\UpperBodyHumanMale.egt\0"),
+        (b"FNAM", b""),
+        (b"INDX", &1u32.to_le_bytes()),
+        (b"MODL", b"Characters\\_Male\\FemaleLeftHand.NIF\0"),
+        (b"HNAM", &0u32.to_le_bytes()),
+        (b"MNAM", b""),
+        (b"INDX", &7u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\EyeLeftHuman.NIF\0"),
+    ]))
+    .expect("race");
+
+    assert_eq!(race.male_head_parts.len(), 2);
+    assert_eq!(
+        race.male_head_parts[0].model.as_deref(),
+        Some("Characters\\Head\\HeadHuman.NIF")
+    );
+    assert_eq!(
+        race.female_head_parts[0].model.as_deref(),
+        Some("Characters\\Head\\HeadFemale.NIF")
+    );
+    assert_eq!(race.male_body_parts.len(), 2);
+    assert_eq!(
+        race.male_body_parts[1].model.as_deref(),
+        Some("Characters\\_Male\\UpperBodyHumanMale.egt")
+    );
+    assert_eq!(race.female_body_parts.len(), 1);
+    assert_eq!(race.female_body_parts[0].index, 1);
 }

@@ -11,6 +11,8 @@ mod debug;
 mod in_game;
 mod input;
 mod menu;
+mod opening;
+mod pending;
 mod plugin;
 mod save;
 mod save_catalog;
@@ -27,6 +29,7 @@ pub use in_game::{
 };
 pub use input::{look_rotation, map_input};
 pub use openfnv_render::{GameAssets, OpenFnvRenderPlugin, SessionHost};
+pub use pending::PendingWorld;
 pub use plugin::OpenFnvSessionPlugin;
 pub use storage::DataDirectory;
 pub use ui::toast::Toasts;

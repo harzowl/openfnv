@@ -350,8 +350,8 @@ fn declarative_command_registry_matches_declarations() {
     assert_eq!(scopes.get(&CommandScope::Console), Some(&205));
     assert_eq!(scopes.get(&CommandScope::Script), Some(&640));
     assert_eq!(scopes.get(&CommandScope::Parser), Some(&16));
-    assert_eq!(statuses.get(&CommandStatus::Implemented), Some(&226));
-    assert_eq!(statuses.get(&CommandStatus::Blocked), Some(&551));
+    assert_eq!(statuses.get(&CommandStatus::Implemented), Some(&284));
+    assert_eq!(statuses.get(&CommandStatus::Blocked), Some(&493));
     assert_eq!(statuses.get(&CommandStatus::Unused), Some(&68));
     assert_eq!(statuses.get(&CommandStatus::Parser), Some(&16));
     assert!(

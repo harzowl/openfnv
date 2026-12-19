@@ -1,0 +1,20 @@
+[package]
+name = "openfnv-formats-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hound.workspace = true
+lewton.workspace = true
+nanomp3.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+openfnv-formats-bsa = { version = "0.1.0", path = "../openfnv-formats-bsa" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }

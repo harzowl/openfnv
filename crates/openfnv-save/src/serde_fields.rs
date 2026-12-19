@@ -179,3 +179,147 @@ pub(crate) mod transform {
         }
     }
 }
+
+/// Serializes a list of actor values as engine index bytes.
+pub(crate) mod actor_value_list {
+    use openfnv_data::ActorValue;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the actor-value engine indices.
+    pub(crate) fn serialize<S>(value: &[ActorValue], serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.collect_seq(value.iter().map(|entry| entry.index()))
+    }
+
+    /// Reads actor-value engine indices.
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Vec<ActorValue>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = Vec::<u8>::deserialize(deserializer)?;
+
+        raw.into_iter()
+            .map(|index| {
+                ActorValue::from_index(i32::from(index))
+                    .ok_or_else(|| serde::de::Error::custom("unknown actor-value index"))
+            })
+            .collect()
+    }
+}
+
+/// Serializes a list of FormIDs as raw numbers.
+pub(crate) mod form_id_list {
+    use openfnv_core::FormId;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the raw FormID values.
+    pub(crate) fn serialize<S>(value: &[FormId], serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.collect_seq(value.iter().map(|form| form.raw()))
+    }
+
+    /// Reads raw FormID values.
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Vec<FormId>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = Vec::<u32>::deserialize(deserializer)?;
+
+        Ok(raw.into_iter().map(FormId::from_raw).collect())
+    }
+}
+
+/// Serializes a `ByteRgba` colour as one packed `0xRRGGBBAA` integer.
+pub(crate) mod byte_rgba {
+    use openfnv_data::ByteRgba;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes the packed colour word.
+    pub(crate) fn serialize<S>(value: &ByteRgba, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let packed = u32::from_be_bytes([value.red, value.green, value.blue, value.alpha]);
+
+        serializer.serialize_u32(packed)
+    }
+
+    /// Reads the packed colour word.
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<ByteRgba, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let packed = u32::deserialize(deserializer)?;
+        let [red, green, blue, alpha] = packed.to_be_bytes();
+
+        Ok(ByteRgba {
+            red,
+            green,
+            blue,
+            alpha,
+        })
+    }
+}
+
+/// Serializes an optional `Transform` as null or the flat six-component map.
+pub(crate) mod option_transform {
+    use openfnv_data::Transform;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// Writes null or the transform value.
+    pub(crate) fn serialize<S>(value: &Option<Transform>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match value {
+            Some(transform) => serializer.serialize_some(&TransformValue(*transform)),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    /// Helper wrapper that delegates to the flat transform adapter.
+    struct TransformValue(
+        /// Wrapped transform value.
+        Transform,
+    );
+
+    impl serde::Serialize for TransformValue {
+        fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+        where
+            S: Serializer,
+        {
+            super::transform::serialize(&self.0, serializer)
+        }
+    }
+
+    /// Rebuilds an optional transform from its flat wire map.
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Option<Transform>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = Option::<TransformValueOwned>::deserialize(deserializer)?;
+
+        Ok(value.map(|entry| entry.0))
+    }
+
+    /// Owned transform wrapper for optional deserialization.
+    struct TransformValueOwned(
+        /// Owned transform value read from the wire.
+        Transform,
+    );
+
+    impl<'de> Deserialize<'de> for TransformValueOwned {
+        fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+        where
+            D: Deserializer<'de>,
+        {
+            let value = super::transform::deserialize(deserializer)?;
+
+            Ok(Self(value))
+        }
+    }
+}

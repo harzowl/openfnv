@@ -1,7 +1,7 @@
 //! Reference teleport, interior lighting and record-kind detail tests.
 
 use super::*;
-use crate::Cell;
+use crate::{Cell, Eyes, Hair};
 
 #[test]
 fn decodes_a_reference_teleport() {
@@ -182,4 +182,71 @@ fn classifies_doors_and_water_separately() {
         RecordKind::from_signature(sig(b"WATR")),
         Some(RecordKind::Water)
     );
+}
+
+#[test]
+fn decodes_hair_and_eye_records() {
+    let hair = Hair::decode(fields([
+        (b"EDID", b"HairBalding\0"),
+        (b"FULL", b"Balding\0"),
+        (b"MODL", b"Characters\\Hair\\HairBase.NIF\0"),
+        (b"ICON", b"Characters\\Hair\\HairBalding.dds\0"),
+        (b"DATA", &[5]),
+    ]))
+    .expect("hair");
+
+    assert_eq!(hair.editor_id.as_deref(), Some("HairBalding"));
+    assert_eq!(hair.name.as_deref(), Some("Balding"));
+    assert_eq!(
+        hair.model.as_deref(),
+        Some("Characters\\Hair\\HairBase.NIF")
+    );
+    assert_eq!(hair.flags, 5);
+
+    let eyes = Eyes::decode(fields([
+        (b"EDID", b"EyeBlue\0"),
+        (b"FULL", b"Blue\0"),
+        (b"ICON", b"Characters\\Eyes\\EyeBlue.dds\0"),
+        (b"DATA", &[1]),
+    ]))
+    .expect("eyes");
+
+    assert_eq!(eyes.editor_id.as_deref(), Some("EyeBlue"));
+    assert_eq!(eyes.name.as_deref(), Some("Blue"));
+    assert_eq!(
+        eyes.texture.as_deref(),
+        Some("Characters\\Eyes\\EyeBlue.dds")
+    );
+    assert_eq!(eyes.flags, 1);
+    assert_eq!(
+        RecordKind::from_signature(Signature::new(*b"HAIR")),
+        Some(RecordKind::Hair)
+    );
+    assert_eq!(
+        RecordKind::from_signature(Signature::new(*b"EYES")),
+        Some(RecordKind::Eyes)
+    );
+}
+
+#[test]
+fn decodes_race_hair_and_eye_colour_lists() {
+    let mut hair_list = 0x0100_0c00u32.to_le_bytes().to_vec();
+    hair_list.extend_from_slice(&0u32.to_le_bytes());
+    hair_list.extend_from_slice(&0x0100_0c01u32.to_le_bytes());
+
+    let mut eye_list = 0x0100_0d00u32.to_le_bytes().to_vec();
+    eye_list.extend_from_slice(&0u32.to_le_bytes());
+
+    let race = crate::Race::decode(fields([
+        (b"EDID", b"Caucasian\0"),
+        (b"HNAM", &hair_list),
+        (b"ENAM", &eye_list),
+    ]))
+    .expect("race");
+
+    assert_eq!(
+        race.hair_styles,
+        [FormId::from_raw(0x0100_0c00), FormId::from_raw(0x0100_0c01)]
+    );
+    assert_eq!(race.eye_colors, [FormId::from_raw(0x0100_0d00)]);
 }

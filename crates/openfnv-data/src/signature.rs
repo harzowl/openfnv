@@ -50,6 +50,10 @@ macro_rules! record_kinds {
     };
 }
 
+mod script;
+
+pub(crate) use script::*;
+
 record_kinds! {
     /// `STAT` or `MSTT`; both use the static model component.
     Static => [STAT, MSTT],
@@ -95,6 +99,12 @@ record_kinds! {
 
     /// `RACE`; race names, playable flags and default voices.
     Race => [RACE],
+
+    /// `HAIR`; selectable hair styles and their models.
+    Hair => [HAIR],
+
+    /// `EYES`; selectable eye colours and their textures.
+    Eyes => [EYES],
 
     /// `CLAS`; class tag skills, attributes and service flags.
     Class => [CLAS],
@@ -148,6 +158,15 @@ record_kinds! {
 
     /// `QUST`; quest flags, delay and attached script.
     Quest => [QUST],
+
+    /// `DIAL`; dialogue topic names, owners and priorities.
+    Dialogue => [DIAL],
+
+    /// `INFO`; dialogue responses, conditions and result scripts.
+    DialogueInfo => [INFO],
+
+    /// `MESG`; message box title, body and buttons.
+    Message => [MESG],
 
     /// A record type the typed layer does not decode yet.
     Other => [],
@@ -217,6 +236,12 @@ const FACT: Signature = Signature::new(*b"FACT");
 
 /// The race record signature.
 const RACE: Signature = Signature::new(*b"RACE");
+
+/// The hair-style record signature.
+const HAIR: Signature = Signature::new(*b"HAIR");
+
+/// The eye-colour record signature.
+const EYES: Signature = Signature::new(*b"EYES");
 
 /// The class record signature.
 const CLAS: Signature = Signature::new(*b"CLAS");
@@ -371,8 +396,7 @@ pub(crate) const XSRF: Signature = Signature::new(*b"XSRF");
 /// A model-path subrecord, used by statics and the climate night-sky model.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");
 
-/// A subrecord whose meaning depends on the record: a static-collection part
-/// base form or a weather cloud-speed table.
+/// A collection part base form or a weather cloud-speed table.
 pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 
 /// Linked reference subrecord.
@@ -393,7 +417,7 @@ pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
 /// The worldspace default land and water height pair.
 pub(crate) const NAMD: Signature = Signature::new(*b"NAMD");
 
-/// A weather sound entry.
+/// Sound or default voice form subrecord.
 pub(crate) const SNAM: Signature = Signature::new(*b"SNAM");
 
 /// The climate weather-list subrecord.
@@ -435,6 +459,12 @@ pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
 
 /// The interior cell lighting subrecord.
 pub(crate) const XCLL: Signature = Signature::new(*b"XCLL");
+
+/// Race eye-color list subrecord.
+pub(crate) const ENAM: Signature = Signature::new(*b"ENAM");
+
+/// Model preview icon path subrecord.
+pub(crate) const ICON: Signature = Signature::new(*b"ICON");
 
 /// The game-global value subrecord.
 pub(crate) const FLTV: Signature = Signature::new(*b"FLTV");

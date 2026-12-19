@@ -4,19 +4,34 @@
 use std::collections::BTreeMap;
 
 use openfnv_core::{FormId, Seconds};
-use openfnv_data::{RecordKind, Script, ScriptReference};
+use openfnv_data::RecordKind;
 use openfnv_world::World;
 
-use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView, perform_move};
-use super::state::{SharedState, TimeMultiplierAction, WeatherAction};
+use super::host::{HostAdapter, PLAYER_REFERENCE, ScriptView};
+use super::state::{
+    DisabledControls, PlayerProfile, QuestRuntime, ScriptAction, SharedState, TimeMultiplierAction,
+    WeatherAction,
+};
 use crate::vm;
 use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
 mod actors;
+mod condition;
 mod console;
 mod inventory;
+mod opening;
+mod quest;
+mod queue;
+mod snapshot;
 mod variables;
+
+use queue::*;
+
+pub use snapshot::{
+    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
+    ScriptSnapshot,
+};
 
 /// Original default for `fQuestScriptDelayTime`, in seconds.
 const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
@@ -67,6 +82,15 @@ pub struct ScriptRuntime {
 
     /// Whether quest script processing is enabled.
     scripts_enabled: bool,
+
+    /// Scripted references in the current cell as `(reference, script)` pairs.
+    reference_scripts: Vec<(FormId, FormId)>,
+
+    /// Cell for which `reference_scripts` was collected.
+    reference_cell: Option<FormId>,
+
+    /// Reference scripts that failed with an unsupported command.
+    failed_reference_scripts: std::collections::BTreeSet<FormId>,
 }
 
 impl ScriptRuntime {
@@ -117,10 +141,20 @@ impl ScriptRuntime {
             tracing::debug!(skipped, "quest scripts with unimplemented commands");
         }
 
-        let mut shared = SharedState::default();
+        let mut shared = SharedState {
+            button_pressed: -1,
+            ..SharedState::default()
+        };
 
         for quest in &quests {
             shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
+            shared.quests.insert(
+                quest.quest,
+                QuestRuntime {
+                    running: true,
+                    ..QuestRuntime::default()
+                },
+            );
         }
 
         let processor_count = std::thread::available_parallelism()
@@ -131,6 +165,9 @@ impl ScriptRuntime {
             shared,
             processor_count,
             scripts_enabled: true,
+            reference_scripts: Vec::new(),
+            reference_cell: None,
+            failed_reference_scripts: std::collections::BTreeSet::new(),
         }
     }
 
@@ -229,6 +266,14 @@ impl ScriptRuntime {
                 continue;
             }
 
+            if shared
+                .quests
+                .get(&quest.quest)
+                .is_some_and(|state| !state.running)
+            {
+                continue;
+            }
+
             let Some(script) = script_of(world, quest.script).cloned() else {
                 continue;
             };
@@ -272,13 +317,54 @@ impl ScriptRuntime {
             }
         }
 
-        drain_post_frame(&*world, view, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        self.update_reference_scripts(world, view, elapsed);
+
+        let Self {
+            quests,
+            shared,
+            processor_count,
+            ..
+        } = self;
+        settle_quest_scripts(world, view, quests, shared, *processor_count);
     }
 
-    /// Returns a shared global override when a script wrote the global.
+    /// Drains session actions queued by script commands since the last call.
+    pub fn take_actions(&mut self) -> Vec<ScriptAction> {
+        std::mem::take(&mut self.shared.actions)
+    }
+
+    /// Returns the current player profile snapshot.
     #[must_use]
-    pub fn global_override(&self, form: FormId) -> Option<f32> {
-        self.shared.globals.get(&form).copied()
+    pub fn profile(&self) -> &PlayerProfile {
+        &self.shared.player
+    }
+
+    /// Replaces the player profile before the next script run.
+    pub fn set_profile(&mut self, profile: PlayerProfile) {
+        self.shared.player = profile;
+    }
+
+    /// Returns the disabled player control categories.
+    #[must_use]
+    pub const fn player_controls(&self) -> DisabledControls {
+        self.shared.controls
+    }
+
+    /// Returns and clears the script-requested player pose replacement.
+    pub fn take_player_transform(&mut self) -> Option<openfnv_data::Transform> {
+        self.shared.player_transform.take()
+    }
+
+    /// Returns and clears the script-requested player scale replacement.
+    pub fn take_player_scale(&mut self) -> Option<f32> {
+        self.shared.player_scale.take()
+    }
+
+    /// Returns the active image-space modifier forms in apply order.
+    #[must_use]
+    pub fn active_image_spaces(&self) -> &[FormId] {
+        &self.shared.image_spaces
     }
 
     /// Returns how many quest script instances passed the support screen.
@@ -369,118 +455,5 @@ impl ScriptRuntime {
         }
 
         active
-    }
-}
-
-/// Returns whether direct form references resolve to loaded forms.
-///
-/// The loader has already resolved every `SCRO` form ID, so a missing form is
-/// the only unsupported direct reference. Commands still enforce the kind
-/// each parameter expects when they execute.
-fn references_supported(world: &World, script: &Script) -> bool {
-    script.references.iter().all(|reference| match reference {
-        ScriptReference::Variable { .. } => true,
-        ScriptReference::Form { form } if *form == PLAYER_REFERENCE => true,
-        ScriptReference::Form { form } => world.form(*form).is_some(),
-    })
-}
-
-/// Returns one script component by form ID.
-fn script_of(world: &World, script: FormId) -> Option<&Script> {
-    let form = world.form(script)?;
-
-    world.script_data(form)
-}
-
-/// Advances one quest instance delay and reports whether it may run.
-fn delay_elapsed(quest: &mut QuestScript, elapsed: f32) -> bool {
-    if quest.delay <= 0.0 {
-        return true;
-    }
-
-    quest.delay -= elapsed;
-    quest.buffer += elapsed;
-
-    quest.delay <= 0.0
-}
-
-/// Returns the retail startup stagger fraction for one initialization slot.
-fn stagger_factor(counter: u32) -> f32 {
-    if counter.is_multiple_of(256) {
-        return 1.0;
-    }
-
-    let bits = counter & 0xff;
-
-    (0..8u32)
-        .filter(|bit| bits & (1 << bit) != 0)
-        .map(|bit| 1.0 / f64::from(1u32 << (bit + 1)) as f32)
-        .sum()
-}
-
-/// Reloads the delay and clears the seconds buffer after a clean run.
-fn reload_delay(quest: &mut QuestScript, shared: &SharedState) {
-    if let Some(delay) = shared.quest_delays.get(&quest.quest) {
-        quest.own_delay = *delay;
-    }
-
-    if quest.default_delay > 0.0 {
-        let reload = if quest.own_delay > 0.0 {
-            quest.own_delay
-        } else {
-            quest.default_delay
-        };
-
-        quest.delay += reload;
-    } else {
-        quest.delay = 0.0;
-    }
-
-    quest.buffer = 0.0;
-}
-
-/// Runs deferred reference actions, then queued tasks, once per frame.
-fn drain_post_frame(
-    world: &World,
-    view: &ScriptView,
-    shared: &mut SharedState,
-    processor_count: u32,
-) {
-    while let Some(form) = shared.pending_enabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(true);
-    }
-
-    while let Some(form) = shared.pending_disabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(false);
-    }
-
-    // The session has no fade nodes yet, so every faded reference passes the
-    // retail "no fade node or not visible" completion check on this frame.
-    while let Some(form) = shared.pending_fade_disabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(false);
-    }
-
-    if processor_count <= 1 {
-        return;
-    }
-
-    let moves = std::mem::take(&mut shared.queued_moves);
-
-    for queued in moves {
-        if let Err(error) = perform_move(
-            world,
-            view,
-            shared,
-            queued.form,
-            queued.target,
-            queued.offset,
-        ) {
-            tracing::warn!(
-                form = queued.form.raw(),
-                target = queued.target.raw(),
-                ?error,
-                "queued move failed"
-            );
-        }
     }
 }

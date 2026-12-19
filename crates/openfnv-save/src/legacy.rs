@@ -105,17 +105,29 @@ fn decode_v1(bytes: &[u8]) -> Result<SaveDocument> {
             play_time: crate::header::format_play_time(0),
         },
         plugins: Vec::new(),
-        state: SaveState {
-            place: Place::Interior { cell },
-            transform: Transform::new(position, rotation),
-            globals: Vec::new(),
-            inventory: SaveInventoryState::default(),
-        },
+        state: empty_state(
+            Place::Interior { cell },
+            Transform::new(position, rotation),
+            Vec::new(),
+        ),
     };
 
     crate::codec::validate_document(&document)?;
 
     Ok(document)
+}
+
+/// Builds a save state with default inventory, character, script and opening sections.
+fn empty_state(place: Place, transform: Transform, globals: Vec<ChangedGlobal>) -> SaveState {
+    SaveState {
+        place,
+        transform,
+        globals,
+        inventory: SaveInventoryState::default(),
+        character: Default::default(),
+        script: Default::default(),
+        opening: Default::default(),
+    }
 }
 
 /// Reads one little-endian float from the legacy fixed record.
@@ -149,12 +161,7 @@ fn decode_v2(bytes: &[u8]) -> Result<SaveDocument> {
     let document = SaveDocument {
         header,
         plugins,
-        state: SaveState {
-            place,
-            transform,
-            globals,
-            inventory: SaveInventoryState::default(),
-        },
+        state: empty_state(place, transform, globals),
     };
 
     crate::codec::validate_document(&document)?;

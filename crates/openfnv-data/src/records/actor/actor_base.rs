@@ -7,7 +7,7 @@ use crate::bytes::{i32_value, text, u32_value as read_u32};
 use crate::error::{DataError, Result};
 use crate::records::actor_value::ActorValue;
 use crate::signature::{
-    ACBS, CNAM, CREA, DATA, DNAM, EDID, FULL, INAM, RNAM, SCRI, SNAM, TPLT, VTCK,
+    ACBS, CNAM, CREA, DATA, DNAM, EDID, ENAM, FULL, HNAM, INAM, MODL, RNAM, SCRI, SNAM, TPLT, VTCK,
 };
 
 /// Number of bytes in one `ACBS` payload.
@@ -206,6 +206,15 @@ pub struct ActorBase {
 
     /// Attached script form from `SCRI`, when present.
     pub script: Option<FormId>,
+
+    /// Skeleton model path from `MODL`.
+    pub model: Option<String>,
+
+    /// Default hair style from `HNAM`.
+    pub hair: Option<FormId>,
+
+    /// Default eye colour from `ENAM`.
+    pub eyes: Option<FormId>,
 }
 
 impl ActorBase {
@@ -214,10 +223,7 @@ impl ActorBase {
         Self::decode_kind(false, records)
     }
 
-    /// Decodes an actor base stream using the owning record signature.
-    ///
-    /// `NPC_` and `CREA` share most subrecords but store health and creature
-    /// metadata in different `DATA` layouts.
+    /// Decodes an actor base stream using its signature and record-kind `DATA` layout.
     pub fn decode_for_signature<'a>(
         signature: Signature,
         records: impl IntoIterator<Item = (Signature, &'a [u8])>,
@@ -256,6 +262,9 @@ impl ActorBase {
             RNAM if creature => self.attack_reach = data.first().copied(),
             RNAM => self.race = Some(link(field, data)?),
             CNAM => self.class = Some(link(field, data)?),
+            MODL => self.model = Some(text(field, data)?),
+            HNAM => self.hair = Some(link(field, data)?),
+            ENAM => self.eyes = Some(link(field, data)?),
             _ => {}
         }
 
@@ -414,8 +423,7 @@ impl ActorBase {
         self.flags & FLAG_AUTO_CALC != 0
     }
 
-    /// Returns the effective base health, applying the component default
-    /// initializer when the record carries no explicit value.
+    /// Returns effective base health, using the default when unset.
     #[must_use]
     pub const fn max_health(&self) -> i32 {
         if self.base_health > 0 {

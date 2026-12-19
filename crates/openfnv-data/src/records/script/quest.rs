@@ -1,16 +1,19 @@
-//! Quest records (`QUST`): flags, processing delay and attached script.
+//! Quest records (`QUST`): flags, stages, objectives and script links.
 
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
+use super::record::Script;
 use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::Result;
-use crate::signature::{DATA, EDID, FULL, SCRI};
+use crate::signature::{
+    DATA, EDID, FULL, INDX, NNAM, QOBJ, QSDT, QSTA, SCDA, SCHR, SCRI, SCRO, SCRV, SCTX, SCVR, SLSD,
+};
 
 /// `DATA` flag marking a quest enabled at new-game start.
 const START_GAME_ENABLED: u8 = 0x01;
 
-/// Fields decoded from a `QUST` record needed by the script scheduler.
+/// Fields decoded from a `QUST` record needed by the opening and scheduler.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Quest {
     /// Editor ID from `EDID`.
@@ -36,12 +39,49 @@ pub struct Quest {
 
     /// Script processing delay in seconds from `DATA`; zero means the default.
     pub script_delay: f32,
+
+    /// Quest stages in record order.
+    pub stages: Vec<QuestStage>,
+
+    /// Quest objectives in record order.
+    pub objectives: Vec<QuestObjective>,
+}
+
+/// One quest stage entry and its embedded stage script.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct QuestStage {
+    /// Stage index from `INDX`.
+    pub index: u16,
+
+    /// Stage flags from `QSDT`; bit zero marks a completion stage.
+    pub flags: u8,
+
+    /// Embedded stage script from the stage's `SCHR`/`SCDA` subrecords.
+    pub script: Option<Script>,
+}
+
+/// One quest objective entry with display text and target reference.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct QuestObjective {
+    /// Objective index from `QOBJ`.
+    pub index: u16,
+
+    /// Objective display text from `NNAM`.
+    pub text: Option<String>,
+
+    /// Target reference from `QSTA`, when present.
+    pub target: Option<FormId>,
+
+    /// Objective target flags word from `QSTA`.
+    pub target_flags: u32,
 }
 
 impl Quest {
     /// Decodes a `QUST` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut quest = Self::default();
+        let mut current_stage: Option<StageBuilder> = None;
+        let mut current_objective: Option<QuestObjective> = None;
 
         for (signature, data) in fields {
             match signature {
@@ -49,9 +89,49 @@ impl Quest {
                 FULL => quest.name = Some(text(signature, data)?),
                 SCRI => quest.script = Some(FormId::from_raw(u32_value(signature, data)?)),
                 DATA => decode_data(&mut quest, data)?,
+                INDX => {
+                    flush_stage(&mut quest, &mut current_stage)?;
+
+                    let index = stage_index(data);
+                    current_stage = Some(StageBuilder {
+                        index,
+                        ..StageBuilder::default()
+                    });
+                }
+                QSDT => {
+                    if let Some(stage) = current_stage.as_mut() {
+                        stage.flags = flag(data);
+                    }
+                }
+                QOBJ => {
+                    flush_stage(&mut quest, &mut current_stage)?;
+                    flush_objective(&mut quest, &mut current_objective);
+                    current_objective = Some(QuestObjective {
+                        index: stage_index(data),
+                        ..QuestObjective::default()
+                    });
+                }
+                NNAM => {
+                    if let Some(objective) = current_objective.as_mut() {
+                        objective.text = Some(text(signature, data)?);
+                    }
+                }
+                QSTA => {
+                    if let Some(objective) = current_objective.as_mut() {
+                        decode_target(objective, data)?;
+                    }
+                }
+                SCHR | SCDA | SCTX | SLSD | SCVR | SCRO | SCRV => {
+                    if let Some(stage) = current_stage.as_mut() {
+                        stage.script_fields.push((signature, data.to_vec()));
+                    }
+                }
                 _ => {}
             }
         }
+
+        flush_stage(&mut quest, &mut current_stage)?;
+        flush_objective(&mut quest, &mut current_objective);
 
         Ok(quest)
     }
@@ -61,6 +141,90 @@ impl Quest {
     pub const fn is_start_game_enabled(&self) -> bool {
         self.flags & START_GAME_ENABLED != 0
     }
+
+    /// Looks up a stage entry by its index field, or returns `None`.
+    #[must_use]
+    pub fn stage(&self, index: u16) -> Option<&QuestStage> {
+        self.stages.iter().find(|stage| stage.index == index)
+    }
+
+    /// Looks up an objective entry by its index field, or returns `None`.
+    #[must_use]
+    pub fn objective(&self, index: u16) -> Option<&QuestObjective> {
+        self.objectives
+            .iter()
+            .find(|objective| objective.index == index)
+    }
+}
+
+/// Mutable builder collecting subrecords for one stage's embedded script.
+#[derive(Default)]
+struct StageBuilder {
+    /// Stage index.
+    index: u16,
+
+    /// Stage flags byte.
+    flags: u8,
+
+    /// Script subrecords in file order.
+    script_fields: Vec<(Signature, Vec<u8>)>,
+}
+
+/// Finishes one collected stage and decodes its embedded script when present.
+fn flush_stage(quest: &mut Quest, current: &mut Option<StageBuilder>) -> Result<()> {
+    let Some(stage) = current.take() else {
+        return Ok(());
+    };
+    let script = if stage.script_fields.iter().any(|(sig, _)| *sig == SCDA) {
+        Some(Script::decode(
+            stage
+                .script_fields
+                .iter()
+                .map(|(signature, data)| (*signature, data.as_slice())),
+        )?)
+    } else {
+        None
+    };
+
+    quest.stages.push(QuestStage {
+        index: stage.index,
+        flags: stage.flags,
+        script,
+    });
+
+    Ok(())
+}
+
+/// Finishes one collected objective entry.
+fn flush_objective(quest: &mut Quest, current: &mut Option<QuestObjective>) {
+    if let Some(objective) = current.take() {
+        quest.objectives.push(objective);
+    }
+}
+
+/// Reads a stage or objective index from a two- or four-byte payload.
+fn stage_index(data: &[u8]) -> u16 {
+    let low = data.first().copied().unwrap_or(0);
+    let high = data.get(1).copied().unwrap_or(0);
+
+    u16::from_le_bytes([low, high])
+}
+
+/// Reads the target reference and flags pair from an eight-byte `QSTA`.
+fn decode_target(objective: &mut QuestObjective, data: &[u8]) -> Result<()> {
+    if data.len() < 4 {
+        return Ok(());
+    }
+
+    let form = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+
+    objective.target = (form != 0).then(|| FormId::from_raw(form));
+
+    if data.len() >= 8 {
+        objective.target_flags = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
+    }
+
+    Ok(())
 }
 
 /// Applies the `DATA` flags, priority and script-delay fields.

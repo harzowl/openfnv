@@ -225,7 +225,7 @@ fn decode_kind_expression(kind: ArgKind, position: syn::Index) -> TokenStream {
         ),
         ArgKind::String => console_match(position, quote!(Text { value }), quote!(value.clone())),
         ArgKind::Number => console_match(position, quote!(Number { value }), quote!(*value)),
-        ArgKind::Integer => {
+        ArgKind::Integer | ArgKind::Short => {
             console_match(position, quote!(Number { value }), quote!(*value as i32))
         }
         ArgKind::Axis => console_match(position, quote!(Axis { axis }), quote!(*axis)),
@@ -349,6 +349,7 @@ fn decode_expression(field: &Field) -> TokenStream {
         ArgKind::Number => quote!(args.next_number(script, locals, host)?),
         ArgKind::Integer => quote!(args.next_integer(script, locals, host)?),
         ArgKind::ActorValue => quote!(args.next_actor_value()?),
+        ArgKind::Short => quote!(i32::from(args.next_short()?)),
     };
 
     if !field.optional {

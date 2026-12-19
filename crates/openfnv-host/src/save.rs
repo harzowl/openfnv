@@ -71,8 +71,8 @@ pub(crate) fn load_save(host: &mut SessionHost, path: &Path) -> Result<(), ()> {
     Ok(())
 }
 
-/// Number kept by an existing quicksave, or the next free slot.
-fn quicksave_number(directory: &Path, path: &Path) -> u32 {
+/// Number kept by an existing save slot, or the next free slot.
+pub(crate) fn slot_number(directory: &Path, path: &Path) -> u32 {
     let entries = openfnv_save::list_saves(directory).unwrap_or_default();
 
     entries
@@ -94,7 +94,7 @@ fn quick_save(
 ) {
     let directory = data.saves_directory();
     let path = directory.join(QUICKSAVE_FILE);
-    let number = quicksave_number(&directory, &path);
+    let number = slot_number(&directory, &path);
     let document = match build_document(host, number) {
         Ok(document) => document,
         Err(()) => {

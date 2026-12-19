@@ -379,3 +379,62 @@ fn parses_segmented_object_block_with_empty_cell_slots() {
         7140
     );
 }
+
+#[test]
+fn retail_head_skin_bind_pose_matches_scene_transform() {
+    let Some(head) = archive_nif(
+        "Fallout - Meshes.bsa",
+        r"meshes\Characters\Head\HeadHuman.NIF",
+    ) else {
+        return;
+    };
+    let mut bones = std::collections::HashMap::new();
+
+    for node in head.scene_nodes().expect("nodes") {
+        if let Some(name) = node.name {
+            bones.insert(name, node.world);
+        }
+    }
+
+    let scene = head.build_scene().expect("head scene");
+    let mesh = &scene.meshes[0];
+    let skin = mesh.skin.as_ref().expect("skin");
+
+    assert!(skin.bones.len() >= 5);
+    assert!(!skin.weights.is_empty());
+    assert!(skin.weights.iter().any(|weights| !weights.is_empty()));
+
+    let mut max_error = 0.0f32;
+
+    for (index, position) in mesh.geometry.positions.iter().enumerate() {
+        let weights = &skin.weights[index];
+        let mut skinned = openfnv_core::Position::new(0.0, 0.0, 0.0);
+        let mut total = 0.0;
+
+        for weight in weights {
+            let bone = &skin.bones[usize::from(weight.bone)];
+            let name = bone.name.as_deref().expect("bone name");
+            let world = bones.get(name).expect("bind bone matrix");
+            let point = world
+                .multiply(&bone.inverse_bind)
+                .transform_point(*position);
+
+            skinned.x += point.x * weight.weight;
+            skinned.y += point.y * weight.weight;
+            skinned.z += point.z * weight.weight;
+            total += weight.weight;
+        }
+
+        assert!(total > 0.0, "vertex {index} has no weights");
+
+        let expected = mesh.world.transform_point(*position);
+        let error = ((skinned.x / total - expected.x).powi(2)
+            + (skinned.y / total - expected.y).powi(2)
+            + (skinned.z / total - expected.z).powi(2))
+        .sqrt();
+
+        max_error = max_error.max(error);
+    }
+
+    assert!(max_error < 0.001, "bind error {max_error}");
+}

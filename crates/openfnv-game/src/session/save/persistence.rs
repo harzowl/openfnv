@@ -10,11 +10,9 @@ use crate::error::{Result, SessionError};
 
 use super::super::Session;
 use super::super::player::access::player_rotation;
+use super::character::{restore_character, save_character};
 use super::inventory::{restore_inventory, save_inventory};
-
-/// Default player name until character creation supplies one.
-// TODO(#27): take the player name and identity from the character UI.
-const DEFAULT_PLAYER_NAME: &str = "Courier";
+use super::script::{restore_script, save_script};
 
 /// Editor ID of the clock hour global.
 const GAME_HOUR: &str = "GameHour";
@@ -44,7 +42,7 @@ impl Session {
 
         let header = Header::new(
             save_number,
-            DEFAULT_PLAYER_NAME,
+            self.character_sheet.name(),
             self.location_name(),
             self.play_time_seconds(),
         );
@@ -123,6 +121,12 @@ impl Session {
         self.script
             .restore_inventory_snapshot(&restore_inventory(&loaded.state.inventory));
 
+        if !loaded.state.character.is_empty() {
+            self.character_sheet = restore_character(&loaded.state.character);
+        }
+
+        self.push_character_profile();
+
         {
             let world = self
                 .world
@@ -133,8 +137,9 @@ impl Session {
 
         self.enter_imposter_cell(cell, feet);
         self.set_global_time_multiplier(1.0, false);
-
+        restore_script(self, &loaded.state.script, &loaded.state.opening);
         self.update_weather();
+        self.apply_script_results();
 
         Ok(())
     }
@@ -188,11 +193,16 @@ impl Session {
             });
         }
 
+        let (script, opening) = save_script(self);
+
         Ok(SaveState {
             place,
             transform: Transform::new(feet, rotation),
             globals,
             inventory: save_inventory(&self.script.inventory_snapshot()),
+            character: save_character(&self.character_sheet),
+            script,
+            opening,
         })
     }
 

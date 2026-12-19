@@ -2,16 +2,6 @@
 
 use crate::ObscriptCommand;
 
-/// Blocked 'Activate' declaration for the attachments subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00d, name = "Activate", docs = "https://geckwiki.com/index.php/Activate", owner, unimplemented, blocked = attachments, parameters = [(4, 1, "ObjectReferenceID"), (1, 1, "Integer")])]
-struct Activate {}
-
-/// Blocked 'IsActionRef' declaration for the attachments subsystem.
-#[derive(Debug, ObscriptCommand)]
-#[command(index = 0x069, name = "IsActionRef", docs = "https://geckwiki.com/index.php/IsActionRef", owner, unimplemented, blocked = attachments, parameters = [(4, 0, "ObjectReferenceID")])]
-struct IsActionRef {}
-
 /// Blocked 'RemoveMe' declaration for the attachments subsystem.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x0a5, name = "RemoveMe", docs = "https://geckwiki.com/index.php/RemoveMe", owner, unimplemented, blocked = attachments, parameters = [(26, 1, "Container")])]

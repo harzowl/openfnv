@@ -47,6 +47,18 @@ impl Locals {
         }
     }
 
+    /// Returns sorted variable values for snapshot persistence.
+    pub fn snapshot_values(&self) -> Vec<(u32, f64)> {
+        let mut values: Vec<(u32, f64)> = self
+            .values
+            .iter()
+            .map(|(id, value)| (*id, *value))
+            .collect();
+        values.sort_by_key(|(id, _)| *id);
+
+        values
+    }
+
     /// Returns a variable value, or zero when its ID is absent.
     pub(crate) fn get(&self, id: u32) -> f64 {
         self.values.get(&id).copied().unwrap_or(0.0)

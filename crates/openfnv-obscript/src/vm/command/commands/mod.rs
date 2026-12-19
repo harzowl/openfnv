@@ -5,6 +5,7 @@ mod actor;
 mod console;
 mod inventory;
 mod math;
+mod opening;
 mod query;
 mod transform;
 mod world;

@@ -105,6 +105,9 @@ pub struct World {
     /// Quest flags and attached script links, keyed by form.
     pub(crate) quests: HashMap<FormHandle, Quest>,
 
+    /// Dialogue topics, responses and message boxes.
+    pub(crate) dialogue: actor::dialogue::DialogueComponents,
+
     /// Cell arena; insertion order is load order.
     pub(crate) cells: Arena<Cell>,
 

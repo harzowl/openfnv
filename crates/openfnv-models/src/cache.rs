@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::sync::Condvar;
 
 use openfnv_assets::AssetSource;
-use openfnv_formats_nif::{Nif, Scene};
+use openfnv_core::TransformMatrix;
+use openfnv_formats_nif::{Nif, Scene, SceneNode};
 
 use crate::collision::shapes::{LocalColliders, colliders_from_nif};
 
@@ -42,6 +43,12 @@ pub struct Model {
 
     /// Collision shapes in NIF space, or `None` when collision parsing failed.
     colliders: Option<LocalColliders>,
+
+    /// World matrices of named scene nodes, such as skeleton bones.
+    nodes: HashMap<String, TransformMatrix>,
+
+    /// Scene-node hierarchy rooted at the NIF footer roots.
+    hierarchy: Vec<SceneNode>,
 }
 
 impl Model {
@@ -55,6 +62,24 @@ impl Model {
     #[must_use]
     pub fn colliders(&self) -> Option<&LocalColliders> {
         self.colliders.as_ref()
+    }
+
+    /// Returns one named scene node's model-space matrix.
+    #[must_use]
+    pub fn node_matrix(&self, name: &str) -> Option<&TransformMatrix> {
+        self.nodes.get(name)
+    }
+
+    /// Returns the model's scene-node hierarchy.
+    #[must_use]
+    pub fn hierarchy(&self) -> &[SceneNode] {
+        &self.hierarchy
+    }
+
+    /// Returns all named bind node matrices.
+    #[must_use]
+    pub fn bind_nodes(&self) -> &HashMap<String, TransformMatrix> {
+        &self.nodes
     }
 }
 
@@ -223,8 +248,26 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
     let nif = Nif::from_shared_bytes(Arc::clone(&source)).ok()?;
     let scene = nif.build_scene().ok();
     let colliders = colliders_from_nif(&nif);
+    let hierarchy = nif.scene_nodes().unwrap_or_default();
+    let nodes = if hierarchy.is_empty() {
+        nif.named_node_world_matrices().unwrap_or_default()
+    } else {
+        hierarchy
+            .iter()
+            .filter_map(|node| node.name.as_ref().map(|name| (name.clone(), node.world)))
+            .fold(HashMap::new(), |mut map, (name, world)| {
+                map.entry(name).or_insert(world);
 
-    Some(Arc::new(Model { scene, colliders }))
+                map
+            })
+    };
+
+    Some(Arc::new(Model {
+        scene,
+        colliders,
+        nodes,
+        hierarchy,
+    }))
 }
 
 #[cfg(test)]

@@ -1,11 +1,15 @@
 //! Session state stored in an OpenFNV save.
 
 use openfnv_core::FormId;
-use openfnv_data::{CellGrid, Transform};
+use openfnv_data::{ActorValue, ByteRgba, CellGrid, Transform};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::header::Header;
+
+mod script;
+
+pub use script::*;
 
 /// Where the player was when the save was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +148,151 @@ impl SaveInventoryState {
     }
 }
 
+/// Saved player sex.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum SavedSex {
+    /// Male player.
+    #[default]
+    Male,
+
+    /// Female player.
+    Female,
+}
+
+/// Saved seven SPECIAL attributes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SavedSpecial {
+    /// Strength SPECIAL score driving melee damage and carry weight.
+    #[serde(default)]
+    pub strength: u8,
+
+    /// Perception SPECIAL score governing accuracy and exploration skills.
+    #[serde(default)]
+    pub perception: u8,
+
+    /// Endurance SPECIAL score driving health and survival skills.
+    #[serde(default)]
+    pub endurance: u8,
+
+    /// Charisma SPECIAL score governing dialogue and barter skills.
+    #[serde(default)]
+    pub charisma: u8,
+
+    /// Intelligence SPECIAL score governing technical and medical skills.
+    #[serde(default)]
+    pub intelligence: u8,
+
+    /// Agility SPECIAL score driving action points and ranged skills.
+    #[serde(default)]
+    pub agility: u8,
+
+    /// Luck SPECIAL score affecting critical chance and all skills.
+    #[serde(default)]
+    pub luck: u8,
+}
+
+/// Saved committed appearance preset selections.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SavedAppearance {
+    /// Selected face preset index.
+    #[serde(default)]
+    pub face_preset: u16,
+
+    /// Selected hair style form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub hair_style: Option<FormId>,
+
+    /// Hair colour as packed red, green, blue and alpha bytes.
+    #[serde(default, with = "crate::serde_fields::byte_rgba")]
+    pub hair_color: ByteRgba,
+
+    /// Selected eye colour form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub eye_color: Option<FormId>,
+
+    /// Selected skin tone index.
+    #[serde(default)]
+    pub skin_tone: u8,
+}
+
+/// Saved player identity, character creation and progression state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SaveCharacterState {
+    /// Player full name.
+    #[serde(default)]
+    pub name: String,
+
+    /// Player sex.
+    #[serde(default)]
+    pub sex: SavedSex,
+
+    /// Player race form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub race: Option<FormId>,
+
+    /// Allocated SPECIAL attributes.
+    #[serde(default)]
+    pub special: SavedSpecial,
+
+    /// Committed tag skills in selection order.
+    #[serde(default, with = "crate::serde_fields::actor_value_list")]
+    pub tags: Vec<ActorValue>,
+
+    /// Selected trait perk forms.
+    #[serde(default, with = "crate::serde_fields::form_id_list")]
+    pub traits: Vec<FormId>,
+
+    /// Whether Hardcore survival mechanics are enabled.
+    #[serde(default)]
+    pub hardcore: bool,
+
+    /// Character level.
+    #[serde(default)]
+    pub level: u32,
+
+    /// Current experience points.
+    #[serde(default)]
+    pub xp: u32,
+
+    /// Committed appearance preset selections.
+    #[serde(default)]
+    pub appearance: SavedAppearance,
+}
+
+impl Default for SaveCharacterState {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            sex: SavedSex::Male,
+            race: None,
+            special: SavedSpecial::default(),
+            tags: Vec::new(),
+            traits: Vec::new(),
+            hardcore: false,
+            level: 0,
+            xp: 0,
+            appearance: SavedAppearance::default(),
+        }
+    }
+}
+
+impl SaveCharacterState {
+    /// Returns whether every field is at its default empty value.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.name.is_empty()
+            && self.sex == SavedSex::Male
+            && self.race.is_none()
+            && self.special == SavedSpecial::default()
+            && self.tags.is_empty()
+            && self.traits.is_empty()
+            && !self.hardcore
+            && self.level == 0
+            && self.xp == 0
+            && self.appearance == SavedAppearance::default()
+    }
+}
+
 /// Reference-space state restored from a save.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
@@ -160,6 +309,18 @@ pub struct SaveState {
     /// Dynamic inventory, equipment and barter state.
     #[serde(default, skip_serializing_if = "SaveInventoryState::is_empty")]
     pub inventory: SaveInventoryState,
+
+    /// Player identity, character creation and progression state.
+    #[serde(default, skip_serializing_if = "SaveCharacterState::is_empty")]
+    pub character: SaveCharacterState,
+
+    /// Script runtime, quest, reference and furniture state.
+    #[serde(default, skip_serializing_if = "SaveScriptState::is_empty")]
+    pub script: SaveScriptState,
+
+    /// Opening dialogue and trigger state.
+    #[serde(default, skip_serializing_if = "SaveOpeningState::is_empty")]
+    pub opening: SaveOpeningState,
 }
 
 /// Legacy name kept for callers that describe the restored state.

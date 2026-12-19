@@ -2,6 +2,7 @@
 
 pub(crate) mod actor_base;
 pub(crate) mod actor_value;
+pub(crate) mod appearance;
 pub(crate) mod class;
 pub(crate) mod faction;
 pub(crate) mod perk;

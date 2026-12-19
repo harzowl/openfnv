@@ -17,6 +17,11 @@ pub(crate) fn cell(groups: &[Group], group: Option<usize>) -> Option<FormId> {
     )
 }
 
+/// Returns the nearest enclosing dialogue topic label.
+pub(crate) fn topic(groups: &[Group], group: Option<usize>) -> Option<FormId> {
+    find(groups, group, &[GroupKind::TopicChildren])
+}
+
 /// Returns the nearest enclosing world-children label.
 pub(crate) fn worldspace(groups: &[Group], group: Option<usize>) -> Option<FormId> {
     find(groups, group, &[GroupKind::WorldChildren])

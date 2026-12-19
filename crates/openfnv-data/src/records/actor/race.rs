@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 use crate::{
     bytes::{text, u32_value},
     error::{DataError, Result},
-    signature::{DATA, EDID, FULL, VTCK},
+    signature::{DATA, EDID, ENAM, FNAM, FULL, HNAM, INDX, MNAM, MODL, NAM0, NAM1, VTCK},
 };
 
 /// Offset of the race flags word within `DATA`.
@@ -41,15 +41,92 @@ pub struct Race {
 
     /// Female default voice from the second `VTCK` word.
     pub female_voice: Option<FormId>,
+
+    /// Male head model slots from the race head-data block.
+    pub male_head_parts: Vec<RacePart>,
+
+    /// Female head model slots from the race head-data block.
+    pub female_head_parts: Vec<RacePart>,
+
+    /// Male body model slots from the race body-data block.
+    pub male_body_parts: Vec<RacePart>,
+
+    /// Female body model slots from the race body-data block.
+    pub female_body_parts: Vec<RacePart>,
+
+    /// Selectable hair style forms from the race `HNAM` list.
+    pub hair_styles: Vec<FormId>,
+
+    /// Selectable eye colour forms from the race `ENAM` list.
+    pub eye_colors: Vec<FormId>,
+}
+
+/// One indexed race head or body model slot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RacePart {
+    /// Part slot from `INDX`.
+    pub index: u32,
+
+    /// Model path from `MODL`, when the slot carries a model.
+    pub model: Option<String>,
+}
+
+/// Which race model list the decoder is currently filling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PartPhase {
+    /// Before the head or body marker.
+    None,
+
+    /// Male or female head slots.
+    Head,
+
+    /// Male or female body slots.
+    Body,
+
+    /// FaceGen arrays after the model lists.
+    FaceGen,
+}
+
+/// Which race model list receives indexed parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PartSide {
+    /// No active side.
+    None,
+
+    /// Male slot list.
+    Male,
+
+    /// Female slot list.
+    Female,
 }
 
 impl Race {
     /// Decodes a `RACE` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
         let mut race = Self::default();
+        let mut phase = PartPhase::None;
+        let mut side = PartSide::None;
 
         for (signature, data) in fields {
             race.apply(signature, data)?;
+
+            if signature == NAM0 {
+                phase = PartPhase::Head;
+                side = PartSide::None;
+            } else if signature == NAM1 {
+                phase = PartPhase::Body;
+                side = PartSide::None;
+            } else if signature == HNAM || signature == ENAM {
+                phase = PartPhase::FaceGen;
+                side = PartSide::None;
+                race.apply_facegen_list(signature, data)?;
+            } else if signature == MNAM && phase != PartPhase::FaceGen {
+                side = PartSide::Male;
+            } else if signature == FNAM && phase != PartPhase::FaceGen {
+                side = PartSide::Female;
+            } else if phase == PartPhase::Head || phase == PartPhase::Body {
+                race.apply_part_field(phase, side, signature, data)?;
+            }
         }
 
         Ok(race)
@@ -66,6 +143,56 @@ impl Race {
             VTCK => self.apply_voices(chunk)?,
             _ => {}
         }
+
+        Ok(())
+    }
+
+    /// Applies an `INDX` or `MODL` subrecord while decoding a model list.
+    fn apply_part_field(
+        &mut self,
+        phase: PartPhase,
+        side: PartSide,
+        tag: Signature,
+        chunk: &[u8],
+    ) -> Result<()> {
+        if side == PartSide::None {
+            return Ok(());
+        }
+
+        let parts = match (phase, side) {
+            (PartPhase::Head, PartSide::Male) => &mut self.male_head_parts,
+            (PartPhase::Head, PartSide::Female) => &mut self.female_head_parts,
+            (PartPhase::Body, PartSide::Male) => &mut self.male_body_parts,
+            (PartPhase::Body, PartSide::Female) => &mut self.female_body_parts,
+            _ => return Ok(()),
+        };
+
+        match tag {
+            INDX => parts.push(RacePart {
+                index: u32_value(INDX, chunk)?,
+                model: None,
+            }),
+            MODL => {
+                if let Some(part) = parts.last_mut() {
+                    part.model = Some(text(MODL, chunk)?);
+                }
+            }
+            _ => {}
+        }
+
+        Ok(())
+    }
+
+    /// Appends a `HNAM` hair list or `ENAM` eye-colour list.
+    fn apply_facegen_list(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
+        let links = crate::bytes::form_links(signature, data)?;
+        let target = if signature == HNAM {
+            &mut self.hair_styles
+        } else {
+            &mut self.eye_colors
+        };
+
+        target.extend(links.into_iter().filter(|form| form.raw() != 0));
 
         Ok(())
     }

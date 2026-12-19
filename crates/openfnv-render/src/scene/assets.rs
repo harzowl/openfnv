@@ -134,6 +134,55 @@ pub(crate) fn triangle_mesh(
     mesh
 }
 
+/// Builds an empty scene mesh carrying one NIF material for asset conversion.
+pub(crate) fn source_scene_mesh(material: RenderMaterial, textured: bool) -> SceneMesh {
+    SceneMesh {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        material,
+        texture: textured.then_some(0),
+        terrain: None,
+    }
+}
+
+/// Resolves one actor mesh texture path, honouring an eye-colour override.
+pub(crate) fn resolve_actor_texture_path<'a>(
+    mesh: &'a openfnv_formats_nif::Mesh,
+    eye_texture: Option<&'a str>,
+    face_part: bool,
+) -> Option<&'a str> {
+    let is_eye = face_part
+        && mesh
+            .name
+            .as_deref()
+            .is_some_and(|name| name.to_ascii_lowercase().contains("eye"));
+
+    if is_eye && let Some(path) = eye_texture {
+        return Some(path);
+    }
+
+    mesh.material
+        .textures
+        .as_ref()?
+        .paths
+        .iter()
+        .find(|path| !path.is_empty())
+        .map(String::as_str)
+}
+
+/// Loads one archive texture into the Bevy image store.
+pub(crate) fn load_texture_handle(
+    source: &openfnv_assets::AssetSource,
+    path: &str,
+    images: &mut Assets<Image>,
+) -> Option<Handle<Image>> {
+    let bytes = source.read_archive_path(path)?;
+    let dds = Dds::from_shared_bytes(bytes).ok()?;
+    let image = image_from_dds(&dds)?;
+
+    Some(images.add(image))
+}
+
 /// Builds a world material from extracted render state.
 ///
 /// Texture handles are passed separately so a prepared mesh can name its

@@ -1,19 +1,40 @@
 //! The walking session.
 
 use std::collections::HashSet;
-use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use openfnv_core::{Acceleration, Extents, FormId, GameTime, Position, Seconds};
-use openfnv_data::{Rotation, Transform};
+use openfnv_core::{Extents, FormId, Seconds};
+use openfnv_data::Rotation;
 use openfnv_loader::{DeferredCellWorker, DeferredCells};
-use openfnv_physics::{Character, CharacterConfig, PhysicsClock, PhysicsWorld};
+use openfnv_physics::{Character, PhysicsClock, PhysicsWorld};
 use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
 
-use openfnv_obscript::ScriptRuntime;
+use openfnv_obscript::{DisabledControls, ScriptAction, ScriptRuntime};
+
+use crate::character::CharacterSheet;
 
 use crate::error::{Result, SessionError};
+pub use dialogue::{
+    DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset, LipError,
+    LipSync, LipWeights, PhonemeChannel,
+};
+pub use input::{Input, Pose};
+pub use opening_ui::{
+    AppearanceModal, MessageModal, NameModal, OpeningModal, SpecialModal, TagsModal, TraitsModal,
+    eye_color_label, face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label,
+    special_attribute, special_label,
+};
 
+mod build;
+mod character;
+mod dialogue;
+mod input;
 mod inventory;
+mod opening;
+mod opening_controls;
+mod opening_creation;
+pub(crate) mod opening_text;
+mod opening_ui;
 mod player;
 mod save;
 mod world;
@@ -41,49 +62,6 @@ const DEFAULT_TIME_SCALE: f32 = 30.0;
 /// Temporary ground speed multiplier while sprinting.
 // TODO(#239): remove with the retail console.
 const SPRINT_MULTIPLIER: f32 = 2.0;
-
-/// Input for one host frame.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Input {
-    /// Forward axis, positive is forward.
-    pub forward: f32,
-
-    /// Right axis, positive is right.
-    pub right: f32,
-
-    /// Set by input and consumed by the next fixed step.
-    pub jump: bool,
-
-    /// Look delta in radians for this frame.
-    pub look: Rotation,
-
-    /// Use request.
-    pub activate: bool,
-
-    /// Vertical fly axis, positive up.
-    // TODO(#239): remove with the retail console.
-    pub vertical: f32,
-
-    /// Temporary sprint request.
-    // TODO(#239): remove with the retail console.
-    pub sprint: bool,
-}
-
-/// A cell and player pose.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pose {
-    /// Cell holding the capsule; used for streaming and saves.
-    pub cell: FormId,
-
-    /// Capsule centre and rotation.
-    pub transform: Transform,
-
-    /// Eye offset above the capsule centre.
-    pub eye_height: f32,
-
-    /// Capsule centre above the actor's feet.
-    pub center_height: f32,
-}
 
 /// The world, physics, character and fixed step in one unit.
 pub struct Session {
@@ -160,6 +138,32 @@ pub struct Session {
 
     /// Total real play time for the save header, in seconds.
     play_time_seconds: f64,
+
+    /// Player identity, character creation and progression state.
+    character_sheet: CharacterSheet,
+
+    /// Player scale requested by scripts; starts at one.
+    player_scale: f32,
+
+    /// Script actions waiting for the host to consume.
+    script_actions: Vec<ScriptAction>,
+
+    /// Opening dialogue state.
+    dialogue: dialogue::DialogueState,
+
+    /// Opening modal UI state.
+    opening_ui: opening_ui::OpeningUi,
+
+    /// Previously occupied opening trigger volumes.
+    opening_triggers: HashSet<FormId>,
+
+    /// Whether the exit conversation has been started.
+    exit_conversation_started: bool,
+}
+
+/// Acquires write access to the shared session world.
+pub(crate) fn lock_world(world: &RwLock<World>) -> RwLockWriteGuard<'_, World> {
+    world.write().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Session {
@@ -210,112 +214,6 @@ impl Session {
             .map_err(|source| SessionError::CellWorker { source })?;
 
         Self::build(shared, Some(worker), cell_id, cell_radius, half_extents)
-    }
-
-    /// Builds session state from a shared runtime world.
-    fn build(
-        shared: Arc<RwLock<World>>,
-        cells: Option<DeferredCellWorker>,
-        cell_id: FormId,
-        cell_radius: i32,
-        half_extents: Option<Extents>,
-    ) -> Result<Self> {
-        let guard = shared.read().unwrap_or_else(PoisonError::into_inner);
-        let world = &*guard;
-        let cell = world
-            .cell_by_id(cell_id)
-            .ok_or(SessionError::MissingCell { cell: cell_id })?;
-
-        let landscape = world
-            .landscape(cell)
-            .ok_or(SessionError::MissingLandscape { cell: cell_id })?;
-
-        if landscape.heights.is_none() {
-            return Err(SessionError::MissingLandscape { cell: cell_id });
-        }
-
-        world
-            .cell(cell)
-            .and_then(|cell| cell.grid())
-            .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
-
-        let spawn = world
-            .entry_spawn(cell)
-            .ok_or(SessionError::MissingSpawn { cell: cell_id })?;
-
-        let time_scale = world
-            .global_by_editor_id("TimeScale")
-            .map_or(DEFAULT_TIME_SCALE, |global| global.value);
-
-        let worldspace = world.cell(cell).and_then(|cell| cell.worldspace());
-
-        let mut weather = WeatherState::new();
-
-        let spawn_position = spawn.transform.position;
-        weather.enter_cell(world, cell, worldspace, spawn_position);
-
-        if let Some(mode) = world::sky_mode(world, cell, worldspace) {
-            weather.update_mode(world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
-        }
-
-        let config = character_config(
-            world,
-            half_extents.unwrap_or(CharacterConfig::fallback_half_extents()),
-            1.0,
-        );
-        let terrain = terrain::snapshot_window_terrain(world, cell, cell_radius);
-        let script = ScriptRuntime::new(world);
-        drop(guard);
-
-        let gravity = Acceleration::new(0.0, 0.0, config.gravity);
-        let mut physics = PhysicsWorld::new(gravity);
-        let terrain_stats = terrain::add_window_terrain_snapshot(&mut physics, &terrain);
-
-        if terrain_stats.rejected > 0 {
-            tracing::warn!(
-                rejected = terrain_stats.rejected,
-                "terrain colliders rejected"
-            );
-        }
-
-        let center = Position::new(
-            spawn.transform.position.x,
-            spawn.transform.position.y,
-            spawn.transform.position.z + config.center_height(),
-        );
-
-        let character = physics.add_character(center, config);
-
-        physics.refresh_queries();
-
-        let mut session = Self {
-            world: shared,
-            cells,
-            physics,
-            character,
-            cell,
-            cell_id,
-            worldspace,
-            cell_radius,
-            clock: PhysicsClock::new(),
-            flying: false,
-            physics_pending: false,
-            rotation: player_rotation(spawn.transform.rotation),
-            jump_requested: false,
-            game_hour: DEFAULT_GAME_HOUR,
-            days_passed: 0,
-            hours_per_second: time_scale / 3600.0,
-            global_time_multiplier: 1.0,
-            audio_ignore_time_multiplier: false,
-            weather,
-            active_imposters: HashSet::new(),
-            script,
-            plugins: vec!["FalloutNV.esm".to_string()],
-            play_time_seconds: 0.0,
-        };
-        session.enter_imposter_cell(cell, spawn_position);
-
-        Ok(session)
     }
 
     /// Locks the shared world for reading, recovering after a worker panic.
@@ -392,7 +290,17 @@ impl Session {
     /// only on the clock's fixed steps. Fly mode skips the clock entirely.
     pub fn step(&mut self, input: Input, delta: Seconds) {
         self.poll_deferred();
-        self.apply_look(input.look);
+
+        if self.opening_ui.modal.is_some() {
+            return;
+        }
+
+        let controls = self.script.player_controls();
+        let input = gate_input(input, controls);
+
+        if !controls.looking {
+            self.apply_look(input.look);
+        }
 
         let elapsed = delta.value();
         let scaled_elapsed = elapsed * self.simulation_time_multiplier();
@@ -479,4 +387,24 @@ impl Session {
             0.0
         }
     }
+}
+
+/// Applies disabled player-control categories to one frame of input.
+///
+/// Movement also gates object activation, matching the retail flag. Fighting
+/// only gates weapon use, so it does not block activating world objects.
+pub(crate) fn gate_input(mut input: Input, controls: DisabledControls) -> Input {
+    if controls.looking {
+        input.look = Rotation::default();
+    }
+
+    if controls.movement {
+        input.forward = 0.0;
+        input.right = 0.0;
+        input.jump = false;
+        input.vertical = 0.0;
+        input.activate = false;
+    }
+
+    input
 }

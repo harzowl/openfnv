@@ -173,5 +173,8 @@ fn argument_kind(kind: ArgKind) -> TokenStream {
         ArgKind::ActorValue => {
             quote!(::openfnv_obscript::__command_support::CommandParameterKind::ActorValue)
         }
+        ArgKind::Short => {
+            quote!(::openfnv_obscript::__command_support::CommandParameterKind::Integer)
+        }
     }
 }

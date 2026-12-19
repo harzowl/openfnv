@@ -1,6 +1,9 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+mod interior;
 mod inventory;
+mod lip;
+mod opening;
 mod player;
 mod save;
 mod script;
@@ -351,16 +354,42 @@ fn a_session_needs_a_cell() {
     ));
 }
 
-#[test]
-fn runs_on_goodsprings_when_available() {
-    let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
-        return;
-    };
+pub(crate) fn retail_world() -> Option<World> {
+    let path = openfnv_test_support::game_data_file("FalloutNV.esm")?;
     let plugins = openfnv_formats_esm::PluginSet::open([path]).expect("open plugin");
     let mut world = World::default();
 
     openfnv_loader::Loader::load_set(&plugins, &mut world).expect("build world");
 
+    Some(world)
+}
+
+#[test]
+fn starts_in_doc_mitchells_house_when_available() {
+    let Some(world) = retail_world() else {
+        return;
+    };
+    let cell = FormId::from_raw(0x0010_3df9);
+    let session = Session::new(world, cell, 2).expect("Doc Mitchell house session");
+    let pose = session.pose().expect("pose");
+
+    assert_eq!(pose.cell, cell);
+    assert!(
+        (pose.transform.position.x - 2351.98).abs() < 0.2,
+        "{pose:?}"
+    );
+    assert!(
+        (pose.transform.position.y - 1603.60).abs() < 0.2,
+        "{pose:?}"
+    );
+    assert!((pose.transform.position.z - 7360.0 - pose.center_height).abs() < 1.0);
+}
+
+#[test]
+fn runs_on_goodsprings_when_available() {
+    let Some(world) = retail_world() else {
+        return;
+    };
     let cell = FormId::from_raw(0x000d_aebb);
     let mut session = Session::new(world, cell, 2).expect("Goodsprings session");
 

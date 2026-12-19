@@ -35,6 +35,28 @@ struct RunnerState {
     if_nested: usize,
 }
 
+/// Fetches the next bytecode line while advancing skip state.
+fn next_line<'a>(
+    script: &'a Script,
+    state: &mut RunnerState,
+    offset: &mut usize,
+    end: usize,
+) -> Result<Option<Line<'a>>, ScriptError> {
+    while *offset < end && *offset < script.bytecode.len() {
+        let line = line_at(&script.bytecode, *offset)?;
+        *offset = line.next;
+
+        if state.skip_lines > 0 {
+            state.skip_lines -= 1;
+            continue;
+        }
+
+        return Ok(Some(line));
+    }
+
+    Ok(None)
+}
+
 /// Runs one compiled script body from the first bytecode line.
 pub(crate) fn run_script(
     script: &Script,
@@ -43,26 +65,19 @@ pub(crate) fn run_script(
 ) -> Result<(), ScriptError> {
     let mut state = RunnerState::default();
     let mut offset = 0usize;
+    let end = script.bytecode.len();
 
-    while offset < script.bytecode.len() {
-        let line = line_at(&script.bytecode, offset)?;
-        offset = line.next;
-
-        if state.skip_lines > 0 {
-            state.skip_lines -= 1;
-            continue;
-        }
-
+    while let Some(line) = next_line(script, &mut state, &mut offset, end)? {
         if line.code == FlowOpcode::Return.index() {
             break;
         }
 
         if line.code == FlowOpcode::Begin.index() {
-            offset = begin_offset(line, offset, script.bytecode.len())?;
+            offset = begin_offset(line, offset, end)?;
             continue;
         }
 
-        execute_line(line, script, locals, host, &mut state)?;
+        execute_line(line, script, locals, host, &mut state, None)?;
     }
 
     Ok(())
@@ -95,6 +110,7 @@ fn execute_line(
     locals: &mut Locals,
     host: &mut dyn ScriptHost,
     state: &mut RunnerState,
+    default_owner: Option<openfnv_core::FormId>,
 ) -> Result<(), ScriptError> {
     match FlowOpcode::from_index(line.code) {
         Some(FlowOpcode::End | FlowOpcode::ScriptName) => Ok(()),
@@ -105,7 +121,7 @@ fn execute_line(
         }
         Some(FlowOpcode::Else) => execute_else(line.data, state),
         Some(FlowOpcode::EndIf) => execute_end_if(state),
-        _ if line.code >= FIRST_FUNCTION => execute_call(line, script, locals, host),
+        _ if line.code >= FIRST_FUNCTION => execute_call(line, script, locals, host, default_owner),
         _ => Err(ScriptError::UnsupportedCommand { code: line.code }),
     }
 }
@@ -123,25 +139,48 @@ fn execute_set(
     if kind == b'G' {
         let index = cursor.u16()?;
         let form = reference::resolve(script, locals, index)?;
-        let expression = expression_bytes(&mut cursor)?;
-        let value = expression::evaluate(script, locals, host, expression)?;
+        let value = read_operand(&mut cursor, script, locals, host)?;
 
         host.set_global(form, value.to_f64() as f32)
+    } else if kind == b'r' {
+        let index = cursor.u16()?;
+        let form = reference::resolve(script, locals, index)?;
+        let target_kind = cursor.u8()?;
+        let id = cursor.u16()?;
+        let value = read_operand(&mut cursor, script, locals, host)?;
+        let stored = stored_value(target_kind, value);
+
+        host.set_remote_variable(form, target_kind, id, stored)
     } else if matches!(kind, b'f' | b'l' | b's') {
         let id = cursor.u16()?;
-        let expression = expression_bytes(&mut cursor)?;
-        let value = expression::evaluate(script, locals, host, expression)?;
+        let value = read_operand(&mut cursor, script, locals, host)?;
 
-        let stored = if kind == b'f' {
-            value.to_f64()
-        } else {
-            f64::from(double_to_int(value.to_f64()))
-        };
-        locals.set(u32::from(id), stored);
+        locals.set(u32::from(id), stored_value(kind, value));
 
         Ok(())
     } else {
         Err(ScriptError::UnsupportedOperand)
+    }
+}
+
+/// Reads and evaluates one postfix expression from the line cursor.
+fn read_operand(
+    cursor: &mut Cursor<'_>,
+    script: &Script,
+    locals: &mut Locals,
+    host: &mut dyn ScriptHost,
+) -> Result<expression::Value, ScriptError> {
+    let expression = expression_bytes(cursor)?;
+
+    expression::evaluate(script, locals, host, expression)
+}
+
+/// Converts an evaluated operand into the stored float or integer representation.
+fn stored_value(kind: u8, value: expression::Value) -> f64 {
+    if kind == b'f' {
+        value.to_f64()
+    } else {
+        f64::from(double_to_int(value.to_f64()))
     }
 }
 
@@ -253,13 +292,126 @@ fn execute_call(
     script: &Script,
     locals: &Locals,
     host: &mut dyn ScriptHost,
+    default_owner: Option<openfnv_core::FormId>,
 ) -> Result<(), ScriptError> {
-    let owner = line
-        .owner
-        .map(|index| reference::resolve(script, locals, index))
-        .transpose()?;
+    let owner = match line.owner {
+        Some(index) => Some(reference::resolve(script, locals, index)?),
+        None => default_owner,
+    };
 
     command::call_function(line.code, owner, line.data, script, locals, host)?;
+
+    Ok(())
+}
+
+/// Runs one event block selected by block id, returning whether a block existed.
+///
+/// Event blocks keep a filter argument list after the skip size. Integer
+/// filters (MenuMode) are compared with `int_filter` when supplied; reference
+/// filters are accepted by the caller's event dispatch.
+pub(crate) fn run_event_block(
+    script: &Script,
+    locals: &mut Locals,
+    host: &mut dyn ScriptHost,
+    block_id: i16,
+    int_filter: Option<i32>,
+) -> Result<bool, ScriptError> {
+    run_event_block_owned(script, locals, host, block_id, int_filter, None)
+}
+
+/// Runs one event block with an implicit default owner for unprefixed commands.
+pub(crate) fn run_event_block_owned(
+    script: &Script,
+    locals: &mut Locals,
+    host: &mut dyn ScriptHost,
+    block_id: i16,
+    int_filter: Option<i32>,
+    default_owner: Option<openfnv_core::FormId>,
+) -> Result<bool, ScriptError> {
+    let mut offset = 0usize;
+    let mut found = false;
+
+    while offset < script.bytecode.len() {
+        let line = line_at(&script.bytecode, offset)?;
+        offset = line.next;
+
+        if line.code != FlowOpcode::Begin.index() {
+            continue;
+        }
+
+        let (id, skip, filter) = begin_block(line.data)?;
+
+        if id != block_id || (block_id == 1 && int_filter.is_some() && filter != int_filter) {
+            offset = offset
+                .checked_add(skip as usize)
+                .ok_or(ScriptError::BadBytecode)?;
+            continue;
+        }
+
+        found = true;
+
+        let end = offset
+            .checked_add(skip as usize)
+            .ok_or(ScriptError::BadBytecode)?;
+
+        if end > script.bytecode.len() {
+            return Err(ScriptError::BadBytecode);
+        }
+
+        run_lines_with_owner(script, locals, host, offset, end, default_owner)?;
+        offset = end;
+    }
+
+    Ok(found)
+}
+
+/// Decodes a `Begin` block header and its optional integer filter argument.
+fn begin_block(data: &[u8]) -> Result<(i16, u32, Option<i32>), ScriptError> {
+    let mut cursor = Cursor::new(data);
+    let block_id = cursor.i16()?;
+    let skip = cursor.u32()?;
+    let filter = if cursor.is_empty() {
+        None
+    } else {
+        let count = cursor.u16()?;
+
+        if count == 0 {
+            None
+        } else {
+            let kind = cursor.u8()?;
+
+            if kind == b'n' {
+                Some(cursor.i32()?)
+            } else {
+                None
+            }
+        }
+    };
+
+    Ok((block_id, skip, filter))
+}
+
+/// Executes compiled lines with an implicit owner for unprefixed command calls.
+fn run_lines_with_owner(
+    script: &Script,
+    locals: &mut Locals,
+    host: &mut dyn ScriptHost,
+    mut offset: usize,
+    end: usize,
+    default_owner: Option<openfnv_core::FormId>,
+) -> Result<(), ScriptError> {
+    let mut state = RunnerState::default();
+
+    while let Some(line) = next_line(script, &mut state, &mut offset, end)? {
+        if matches!(
+            FlowOpcode::from_index(line.code),
+            Some(FlowOpcode::End | FlowOpcode::Return)
+        ) {
+            break;
+        }
+
+        execute_line(line, script, locals, host, &mut state, default_owner)?;
+    }
 
     Ok(())
 }

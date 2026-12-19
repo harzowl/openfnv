@@ -58,7 +58,7 @@ fn console_player_skill_and_attribute_commands() {
         ok_empty(host, "modpcskill guns 10");
         ok_line(host, "player.getav guns", "guns = 10.00");
         ok_empty(host, "modpcattribute luck 2");
-        ok_line(host, "player.getav luck", "luck = 2.00");
+        ok_line(host, "player.getav luck", "luck = 7.00");
         ok_empty(host, "advancepcskill science 5");
         ok_line(host, "player.getav science", "science = 5.00");
     });

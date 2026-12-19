@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use openfnv_core::FormId;
-use openfnv_data::{ActorBase, Class, Faction, FactionRelation, Perk, Race, RecordKind, VoiceType};
+use openfnv_data::{
+    ActorBase, Class, Eyes, Faction, FactionRelation, Hair, Perk, Race, RecordKind, VoiceType,
+};
 
 use crate::error::Result;
 use crate::form::FormHandle;
@@ -29,6 +31,12 @@ pub(crate) struct ActorComponents {
 
     /// Voice-type records keyed by form.
     pub(crate) voice_types: HashMap<FormHandle, VoiceType>,
+
+    /// Hair style records keyed by form.
+    pub(crate) hairs: HashMap<FormHandle, Hair>,
+
+    /// Eye colour records keyed by form.
+    pub(crate) eyes: HashMap<FormHandle, Eyes>,
 }
 
 impl World {
@@ -162,6 +170,38 @@ impl World {
         self.actors.voice_types.get(&handle)
     }
 
+    /// Stores one decoded `HAIR` component.
+    pub fn set_hair(&mut self, form: FormHandle, value: Hair) -> Result<()> {
+        self.require_kind(form, RecordKind::Hair)?;
+        self.actors.hairs.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a hair style record by resolved FormID.
+    #[must_use]
+    pub fn hair_by_form(&self, form: FormId) -> Option<&Hair> {
+        let handle = self.form(form)?;
+
+        self.actors.hairs.get(&handle)
+    }
+
+    /// Stores one decoded `EYES` component.
+    pub fn set_eyes(&mut self, form: FormHandle, value: Eyes) -> Result<()> {
+        self.require_kind(form, RecordKind::Eyes)?;
+        self.actors.eyes.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns an eye colour record by resolved FormID.
+    #[must_use]
+    pub fn eyes_by_form(&self, form: FormId) -> Option<&Eyes> {
+        let handle = self.form(form)?;
+
+        self.actors.eyes.get(&handle)
+    }
+
     /// Returns the actor base form behind a placed reference.
     #[must_use]
     pub fn reference_actor_base(&self, form: FormId) -> Option<FormId> {
@@ -192,5 +232,45 @@ impl World {
         target: FormId,
     ) -> Option<FactionRelation> {
         self.faction_by_form(faction)?.relation(target)
+    }
+}
+
+impl World {
+    /// Returns every playable race in form insertion order.
+    #[must_use]
+    pub fn playable_races(&self) -> Vec<(FormId, &Race)> {
+        let mut rows = Vec::new();
+
+        for (handle, race) in &self.actors.races {
+            if race.is_playable()
+                && let Some(form) = self.form_data(*handle)
+            {
+                rows.push((form.id(), race));
+            }
+        }
+
+        rows.sort_by_key(|(form, _)| form.raw());
+
+        rows
+    }
+
+    /// Returns every playable non-hidden trait perk in form insertion order.
+    #[must_use]
+    pub fn trait_perks(&self) -> Vec<(FormId, &Perk)> {
+        let mut rows = Vec::new();
+
+        for (handle, perk) in &self.actors.perks {
+            if perk.is_trait
+                && perk.is_playable
+                && !perk.is_hidden
+                && let Some(form) = self.form_data(*handle)
+            {
+                rows.push((form.id(), perk));
+            }
+        }
+
+        rows.sort_by_key(|(form, _)| form.raw());
+
+        rows
     }
 }

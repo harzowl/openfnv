@@ -51,7 +51,10 @@ fn reticle_is_an_image_not_text_and_tracks_activation_targets() {
 
     let world = plain_app.world_mut();
 
-    let image_node = world.query::<&ImageNode>().iter(world).count();
+    let image_node = world
+        .query::<(&ImageNode, &ReticleImage)>()
+        .iter(world)
+        .count();
     assert_eq!(image_node, 1);
 
     let mut door_app = app();
