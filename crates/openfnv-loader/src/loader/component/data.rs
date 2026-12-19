@@ -1,8 +1,8 @@
 //! Global, game-setting, item and image-space component handlers.
 
 use openfnv_data::{
-    ActorBase, ArmorAddon, Class, Eyes, Faction, FormList, GameSetting, Global, Hair, ImageSpace,
-    ImageSpaceModifier, Item, ItemKind, LeveledItem, Perk, Race, VoiceType,
+    ActorBase, ArmorAddon, Class, Eyes, Faction, FormList, GameSetting, Global, Hair, Idle,
+    ImageSpace, ImageSpaceModifier, Item, ItemKind, LeveledItem, Package, Perk, Race, VoiceType,
 };
 
 use crate::error::Result;
@@ -121,6 +121,10 @@ pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
     data.template = context.resolve_link(data.template)?;
     data.hair = context.resolve_link(data.hair)?;
     data.eyes = context.resolve_link(data.eyes)?;
+
+    for package in &mut data.packages {
+        *package = context.resolve(*package)?;
+    }
 
     for membership in &mut data.factions {
         membership.faction = context.resolve(membership.faction)?;
@@ -273,6 +277,47 @@ pub(super) fn load_image_space(context: &mut ComponentLoad<'_>) -> Result<()> {
             .map(|item| (item.signature(), item.data())),
     )?;
     context.world.set_image_space(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes an `IDLE` record and resolves its parent idle link.
+pub(super) fn load_idle(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = Idle::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+    data.parent = context.resolve_link(data.parent)?;
+    data.previous_sibling = context.resolve_link(data.previous_sibling)?;
+    context.world.set_idle(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a `PACK` record and resolves its location, condition and idle links.
+pub(super) fn load_package(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let subrecords = context.subrecords()?;
+    let mut data = Package::decode(
+        subrecords
+            .iter()
+            .map(|item| (item.signature(), item.data())),
+    )?;
+
+    if let Some(reference) = data.location.reference() {
+        data.location.value = context.resolve(reference)?.raw();
+    }
+
+    for condition in &mut data.conditions {
+        crate::loader::components::resolve_condition(condition, |id| context.resolve(id))?;
+    }
+
+    for idle in &mut data.idles {
+        *idle = context.resolve(*idle)?;
+    }
+
+    context.world.set_package(context.form, data)?;
 
     Ok(())
 }

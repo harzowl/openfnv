@@ -29,6 +29,8 @@ The order matters: the character move reads the colliders from the previous step
 
 The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global, reference and actor overrides across frames. `Session::edit_actors` runs console actor edits through the same actor host surface as compiled scripts and syncs a player `SpeedMult` value into movement speed; the session also exposes actor-value, health, death, faction, disposition, perk and flag queries to the host. See [ObScript](obscript.md).
 
+Opening AI actions select actor packages from package conditions, move actors toward reference destinations, apply `LookAt` facing and expose active idle metadata and looping state to the renderer. Package and idle state, along with current reference transforms, survive save and load through the opening snapshot.
+
 ## Input
 
 `Input` carries forward, right, jump, use and a look delta. Forward and right are axes, not key codes; the host maps keys or sticks to them. A jump is a request for that frame; the physics layer only accepts it when the character is grounded.
@@ -45,7 +47,7 @@ The look delta is a `Rotation` in radians. The host passes `MouseMotion` with ho
 
 ## Save and load
 
-The session writes and reads OpenFNV's own `.ofsave` save format through `openfnv-save`. `save_document` snapshots the current interior cell or exterior worldspace and grid, the player's feet position and reference rotation, the `GameHour` and `GameDaysPassed` globals, the play time and the plugin list into a numbered header. `load` resolves the saved place, switches cells when needed, teleports the capsule to the saved feet pose, restores the clock globals and play time, and enters the saved weather. A missing cell or worldspace reports `MissingCell` or `MissingWorldspace`. Inventory, actor values, quests and other world state are outside the restored subset for now; `TODO(#27)` tracks the character identity used in the save header.
+The session writes and reads OpenFNV's own `.ofsave` save format through `openfnv-save`. `save_document` snapshots the current interior cell or exterior worldspace and grid, the player's feet position and reference rotation, the `GameHour` and `GameDaysPassed` globals, the play time and the plugin list into a numbered header. The document also stores dynamic inventory and equipment, character identity and creation state, script/quest/reference/furniture state, opening dialogue and actor AI state, and weather selection/transition state. `load` resolves the saved place, switches cells when needed, teleports the capsule to the saved feet pose, restores clock, weather, scripts, opening and character state, and reapplies script results. A missing cell or worldspace reports `MissingCell` or `MissingWorldspace`.
 
 The host pause menu and developer console own save-file naming, listing and selection under `<data-dir>/saves`. F12 saves a PNG screenshot under `<data-dir>/screenshots` and confirms it with a top-right toast. The temporary debug save and text crosshair have been removed in favour of the project-owned save format, pause menu, schema-linked settings pages, console and retail reticle.
 

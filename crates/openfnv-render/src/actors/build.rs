@@ -36,6 +36,12 @@ struct ActorSnapshot {
 
     /// Eye texture path selected from the actor's eye-colour record.
     eye_texture: Option<String>,
+
+    /// Default locomotion idle path for the actor's sex.
+    default_idle: Option<String>,
+
+    /// Walking locomotion clip path for the actor's sex.
+    walk_idle: Option<String>,
 }
 
 /// Spawns every enabled placed actor in one cell and returns their instances.
@@ -113,12 +119,21 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
         .and_then(|form| world.eyes_by_form(form))
         .and_then(|eyes| eyes.texture.clone());
 
+    let default_idle = "Characters\\_Male\\locomotion\\mtidle.kf".to_string();
+    let walk_idle = if female {
+        "Characters\\_Male\\locomotion\\female\\mtforward.kf".to_string()
+    } else {
+        "Characters\\_Male\\locomotion\\mtforward.kf".to_string()
+    };
+
     Some(ActorSnapshot {
         reference: owner,
         transform: reference_transform(reference.data()),
         skeleton: actor.model.clone(),
         parts,
         eye_texture,
+        default_idle: Some(default_idle),
+        walk_idle: Some(walk_idle),
     })
 }
 
@@ -170,6 +185,12 @@ fn spawn_actor(
             + (snapshot.reference.object_id().raw() % 628) as f32 / 100.0,
         hierarchy,
         parts,
+        default_idle: snapshot.default_idle,
+        walk_idle: snapshot.walk_idle,
+        animation_source: None,
+        animation_sequence: None,
+        animation_start: 0.0,
+        animation_looping: true,
     })
 }
 

@@ -188,6 +188,15 @@ impl Session {
                         self.activate_script_reference(*reference, *activator);
                         self.script_actions.push(action);
                     }
+                    ScriptAction::AddScriptPackage { .. }
+                    | ScriptAction::RemoveScriptPackage { .. }
+                    | ScriptAction::ResetAi { .. }
+                    | ScriptAction::PlayIdle { .. }
+                    | ScriptAction::LookAt { .. }
+                    | ScriptAction::StopLook { .. } => {
+                        self.handle_ai_action(&action);
+                        self.script_actions.push(action);
+                    }
                     _ => {
                         let world = self
                             .world

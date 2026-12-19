@@ -241,7 +241,7 @@ pub(crate) fn decode_dialogue_info(
 }
 
 /// Resolves form links inside one dialogue condition using its function shape.
-fn resolve_condition(
+pub(crate) fn resolve_condition(
     condition: &mut openfnv_data::DialogueCondition,
     mut resolve: impl FnMut(FormId) -> Result<FormId>,
 ) -> Result<()> {

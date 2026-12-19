@@ -52,3 +52,39 @@ pub(crate) const NNAM: Signature = Signature::new(*b"NNAM");
 
 /// Quest objective target subrecord.
 pub(crate) const QSTA: Signature = Signature::new(*b"QSTA");
+
+/// Actor idle animation record signature.
+pub(crate) const IDLE: Signature = Signature::new(*b"IDLE");
+
+/// AI package record signature.
+pub(crate) const PACK: Signature = Signature::new(*b"PACK");
+
+/// Package header subrecord.
+pub(crate) const PKDT: Signature = Signature::new(*b"PKDT");
+
+/// Package location subrecord.
+pub(crate) const PLDT: Signature = Signature::new(*b"PLDT");
+
+/// Package schedule subrecord.
+pub(crate) const PSDT: Signature = Signature::new(*b"PSDT");
+
+/// Package target subrecord.
+pub(crate) const PTDT: Signature = Signature::new(*b"PTDT");
+
+/// Package procedure data subrecord.
+pub(crate) const PKDD: Signature = Signature::new(*b"PKDD");
+
+/// Package idle flags subrecord.
+pub(crate) const IDLF: Signature = Signature::new(*b"IDLF");
+
+/// Package idle count subrecord.
+pub(crate) const IDLC: Signature = Signature::new(*b"IDLC");
+
+/// Package idle timer subrecord.
+pub(crate) const IDLT: Signature = Signature::new(*b"IDLT");
+
+/// Package idle animation list subrecord.
+pub(crate) const IDLA: Signature = Signature::new(*b"IDLA");
+
+/// Actor default package list entry subrecord.
+pub(crate) const PKID: Signature = Signature::new(*b"PKID");

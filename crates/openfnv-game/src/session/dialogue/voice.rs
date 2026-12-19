@@ -78,11 +78,7 @@ impl Session {
 
     /// Returns the effective transform of a placed dialogue actor.
     fn dialogue_reference_transform(&self, actor: FormId) -> Option<Transform> {
-        if let Some(transform) = self.script.reference_transform_override(actor) {
-            return Some(transform);
-        }
-
-        self.with_world(|world| world.reference_transform(actor))
+        self.actor_world_transform(actor)
     }
 
     /// Returns the horizontal facing vector of a placed dialogue actor.

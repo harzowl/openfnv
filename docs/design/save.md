@@ -22,9 +22,12 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 - The player's reference-space feet position and reference rotation.
 - Changed global values as FormID and `f32` pairs; the session writes `GameHour` and `GameDaysPassed`.
 - Dynamic inventory state: holder stacks with item, count, condition, equipped flag and optional owner/leveled-list source; item value overrides; reference barter gold, merchant container and minimal-use overrides; the player sold-stolen total and power-armor flag.
-- Per-reference and inventory-item script locals are runtime state that is not yet serialized; save-backed quest and script locals tracking lives under #35 and #174.
+- Character identity and creation state: name, sex, race, SPECIAL, tag skills, traits, Hardcore, level, XP and committed appearance preset selections.
+- Script runtime state: changed globals, quest stages and objectives, script locals, reference overrides, furniture assignments, disabled controls, image-space modifiers, player scale, speaking state and time multipliers.
+- Opening state: say-once responses, exit-conversation flag, active trigger references and each actor's script package, selected package, idle and look target.
+- Weather state: active climate, default and regional picks, forced override, current/previous transition, fade share, roll seed and flash strength. Package destinations are recomputed from the saved package form when loaded.
 
-`Header::new` fills the save number, player name, location and formatted play time. The session currently writes the placeholder name `Courier` until character creation supplies an identity; `TODO(#27)` tracks that work in the session save path.
+`Header::new` fills the save number, player name, location and formatted play time using the current character sheet.
 
 ## Files and directories
 
@@ -44,4 +47,4 @@ The save and load pages paginate at eight rows per page with previous/next rows,
 
 ## Tests
 
-The codec tests round-trip header, state, plugins and dynamic inventory state for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, reject bad magic, versions, headers, truncation, trailing bytes and invalid state values including non-finite item conditions, decode every wire-version fixture, verify backup rotation, and run concurrent readers/writers against one save. Session tests save and restore inventory stacks, equipped items, item values, barter gold, merchant containers, minimal-use flags, sold-stolen totals and the power-armor flag, and verify a default-inventory save clears runtime overrides.
+The codec tests round-trip header, state, plugins and dynamic inventory state for interior and exterior places, check play-time formatting and parsing, verify generated names, listing order and corrupt-file handling, exercise serde additive-field defaults, reject bad magic, versions, headers, truncation, trailing bytes and invalid state values including non-finite item conditions, decode every wire-version fixture, verify backup rotation, and run concurrent readers/writers against one save. World tests round-trip weather selection and transition snapshots. Opening tests restore Doc Mitchell's package and idle assignment and the chair furniture override from the three opening checkpoints, and resume the opening from the stage-55 autosave.

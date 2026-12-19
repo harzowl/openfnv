@@ -1,10 +1,13 @@
 //! Procedural actor poses and per-frame skinned mesh updates.
 
-use bevy::prelude::*;
-use openfnv_core::{Direction, Position, TransformMatrix};
-use openfnv_formats_nif::Mesh as NifMesh;
-use openfnv_models::{ActorPartKind, BoneRotation, pose_part_nodes, skin_mesh_vertices};
+use std::collections::HashMap;
 
+use bevy::prelude::*;
+use openfnv_core::{Direction, Position, Seconds, TransformMatrix};
+use openfnv_formats_nif::Mesh as NifMesh;
+use openfnv_models::{ActorPartKind, BoneRotation, pose_part_nodes, rotate_posed_nodes};
+
+use super::rig;
 use super::{ActorInstance, ActorPart, SpeechFace};
 use crate::math::normalize;
 use crate::scene::assets::{to_bevy, to_bevy_direction};
@@ -33,18 +36,50 @@ pub(super) fn update_actor(
         0.0
     };
     let rotations = actor_rotations(talking, time, actor.phase);
-    let head_bone = head_bone_world(actor, &rotations);
+    let hierarchy_pose = animated_hierarchy(actor, talking, mouth_open, time);
+    let head_bone = hierarchy_pose
+        .as_ref()
+        .and_then(|pose| pose.get("Bip01 Head").copied())
+        .or_else(|| head_bone_world(actor, &rotations));
 
     for part in &actor.parts {
         update_part(
             actor,
             part,
             &rotations,
+            hierarchy_pose.as_ref(),
             head_bone.as_ref(),
             mouth_open,
             meshes,
         );
     }
+}
+
+/// Samples the actor's active clip and layers dialogue head motion over it.
+fn animated_hierarchy(
+    actor: &ActorInstance,
+    talking: bool,
+    mouth_open: f32,
+    time: f32,
+) -> Option<HashMap<String, TransformMatrix>> {
+    let sequence = actor.animation_sequence.as_ref()?;
+    let elapsed = Seconds::new((time - actor.animation_start).max(0.0));
+    let sampled = if sequence.cycles() && actor.animation_looping {
+        sequence.sample_loop(elapsed)
+    } else {
+        sequence.sample_clamped(elapsed)
+    };
+    let mut posed = rig::hierarchy_pose(&actor.hierarchy, &sampled);
+
+    if talking {
+        rotate_posed_nodes(
+            &actor.hierarchy,
+            &mut posed,
+            &talking_rotations(time, actor.phase, mouth_open),
+        );
+    }
+
+    Some(posed)
 }
 
 /// Returns procedural idle and talking rotations for one actor.
@@ -76,6 +111,20 @@ fn actor_rotations(talking: bool, time: f32, phase: f32) -> Vec<BoneRotation> {
     rotations
 }
 
+/// Returns subtle head and torso motion layered over an animated speaker.
+fn talking_rotations(time: f32, phase: f32, mouth_open: f32) -> Vec<BoneRotation> {
+    let sway = (time * 2.6 + phase * 0.5).sin() * 0.035;
+    let nod = (time * 3.1 + phase).sin() * 0.055 + mouth_open * 0.025;
+    let lean = (time * 1.9 + phase).sin() * 0.012;
+
+    vec![
+        rotation("Bip01 Spine1", (0.0, 1.0, 0.0), lean),
+        rotation("Bip01 Neck1", (0.0, 0.0, 1.0), sway * 0.5),
+        rotation("Bip01 Head", (1.0, 0.0, 0.0), nod),
+        rotation("Bip01 Head", (0.0, 0.0, 1.0), sway),
+    ]
+}
+
 /// Builds one bone rotation from a raw model-space axis triple.
 fn rotation(bone: &str, axis: (f32, f32, f32), angle: f32) -> BoneRotation {
     BoneRotation {
@@ -101,6 +150,7 @@ fn update_part(
     actor: &ActorInstance,
     part: &ActorPart,
     rotations: &[BoneRotation],
+    hierarchy_pose: Option<&HashMap<String, TransformMatrix>>,
     head_bone: Option<&TransformMatrix>,
     mouth_open: f32,
     meshes: &mut Assets<Mesh>,
@@ -124,7 +174,7 @@ fn update_part(
                 mouth_open,
             )
         } else {
-            skinned_part_vertices(actor, part, source, rotations)
+            skinned_part_vertices(actor, part, source, rotations, hierarchy_pose)
         };
 
     write_mesh_attributes(&mut mesh, &positions, &normals);
@@ -136,9 +186,13 @@ fn skinned_part_vertices(
     part: &ActorPart,
     source: &NifMesh,
     rotations: &[BoneRotation],
+    hierarchy_pose: Option<&HashMap<String, TransformMatrix>>,
 ) -> (Vec<Position>, Vec<Direction>) {
-    let posed = pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations);
-    let skinned = skin_mesh_vertices(source, &posed);
+    let posed = match hierarchy_pose {
+        Some(pose) => rig::posed_bind_nodes(&part.model, Some(pose)),
+        None => pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations),
+    };
+    let skinned = rig::skinned_vertices(source, &posed);
     let positions = skinned
         .positions
         .iter()

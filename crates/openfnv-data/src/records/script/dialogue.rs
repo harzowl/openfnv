@@ -40,13 +40,16 @@ pub struct DialogueCondition {
 }
 
 impl DialogueCondition {
-    /// Decodes one 28-byte `CTDA` payload.
+    /// Decodes one 20- or 28-byte `CTDA` payload.
+    ///
+    /// The short form omits the run-on target and explicit reference words and
+    /// defaults both to the subject.
     pub fn decode(data: &[u8]) -> Result<Self> {
-        if data.len() < 28 {
+        if data.len() < 20 {
             return Err(DataError::WrongSize {
                 signature: CTDA,
                 size: data.len(),
-                expected: 28,
+                expected: 20,
             });
         }
 
@@ -56,8 +59,16 @@ impl DialogueCondition {
         let function = u16::from_le_bytes([data[8], data[9]]);
         let first_arg = u32::from_le_bytes([data[12], data[13], data[14], data[15]]);
         let second_arg = u32::from_le_bytes([data[16], data[17], data[18], data[19]]);
-        let run_on = u32::from_le_bytes([data[20], data[21], data[22], data[23]]);
-        let raw_ref = u32::from_le_bytes([data[24], data[25], data[26], data[27]]);
+        let run_on = if data.len() >= 24 {
+            u32::from_le_bytes([data[20], data[21], data[22], data[23]])
+        } else {
+            0
+        };
+        let raw_ref = if data.len() >= 28 {
+            u32::from_le_bytes([data[24], data[25], data[26], data[27]])
+        } else {
+            0
+        };
 
         Ok(Self {
             flags,

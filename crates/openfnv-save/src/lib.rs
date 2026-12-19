@@ -27,8 +27,8 @@ pub use naming::{
 };
 pub use state::{
     ChangedGlobal, LoadedSave, Place, SaveCharacterState, SaveDocument, SaveInventoryState,
-    SaveOpeningState, SaveScriptState, SaveState, SavedAppearance, SavedControls, SavedFurniture,
-    SavedInventory, SavedInventoryStack, SavedItemValue, SavedLocalValue, SavedLocals,
-    SavedLockState, SavedObjective, SavedQuestState, SavedReferenceInventory,
-    SavedReferenceOverride, SavedSex, SavedSpecial, State,
+    SaveOpeningState, SaveScriptState, SaveState, SaveWeatherState, SavedActorAi, SavedAppearance,
+    SavedControls, SavedFurniture, SavedInventory, SavedInventoryStack, SavedItemValue,
+    SavedLocalValue, SavedLocals, SavedLockState, SavedObjective, SavedQuestState,
+    SavedReferenceInventory, SavedReferenceOverride, SavedSex, SavedSpecial, State,
 };

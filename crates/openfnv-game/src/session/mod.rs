@@ -25,8 +25,11 @@ pub use opening_ui::{
     special_attribute, special_label,
 };
 
+mod ai;
+mod ai_state;
 mod build;
 mod character;
+mod conditions;
 mod dialogue;
 mod input;
 mod inventory;
@@ -159,6 +162,9 @@ pub struct Session {
 
     /// Whether the exit conversation has been started.
     exit_conversation_started: bool,
+
+    /// AI package selection, movement and active idle state.
+    ai: ai::AiState,
 }
 
 /// Acquires write access to the shared session world.

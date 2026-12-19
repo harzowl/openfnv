@@ -76,6 +76,7 @@ fn freeside_save(world: &openfnv_world::World) -> Option<LoadedSave> {
         opening: Default::default(),
         script: Default::default(),
         character: Default::default(),
+        weather: Default::default(),
     };
 
     Some(LoadedSave {

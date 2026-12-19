@@ -5,18 +5,30 @@ use openfnv_obscript::{
     ScriptSnapshot,
 };
 use openfnv_save::{
-    ChangedGlobal, SaveOpeningState, SaveScriptState, SavedControls, SavedFurniture,
+    ChangedGlobal, SaveOpeningState, SaveScriptState, SavedActorAi, SavedControls, SavedFurniture,
     SavedLocalValue, SavedLocals, SavedLockState, SavedObjective, SavedQuestState,
     SavedReferenceOverride,
 };
+
+use super::super::ai_state::ActorAiSnapshot;
 
 use super::super::Session;
 
 /// Captures script and opening state for the save document.
 pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningState) {
     let snapshot = session.script.snapshot();
+    let script = save_script_state(session, &snapshot);
+    let opening = save_opening_state(session);
 
-    let script = SaveScriptState {
+    (script, opening)
+}
+
+/// Converts the runtime script snapshot into saved script fields.
+fn save_script_state(
+    session: &Session,
+    snapshot: &openfnv_obscript::ScriptSnapshot,
+) -> SaveScriptState {
+    SaveScriptState {
         globals: snapshot
             .globals
             .iter()
@@ -52,15 +64,29 @@ pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningSta
         talking: snapshot.talking,
         time_multiplier: Some(session.global_time_multiplier),
         audio_ignore_time_multiplier: session.audio_ignore_time_multiplier,
-    };
+    }
+}
 
-    let opening = SaveOpeningState {
+/// Converts opening dialogue, trigger and actor AI state into saved fields.
+fn save_opening_state(session: &Session) -> SaveOpeningState {
+    let actor_ai = session
+        .ai_snapshot()
+        .into_iter()
+        .map(|entry| SavedActorAi {
+            actor: entry.actor,
+            script_package: entry.script_package,
+            package: entry.package,
+            idle: entry.idle,
+            look_target: entry.look_target,
+        })
+        .collect();
+
+    SaveOpeningState {
         said_once: session.dialogue.said_once.iter().copied().collect(),
         exit_conversation_started: session.exit_conversation_started,
         triggers: session.opening_triggers.iter().copied().collect(),
-    };
-
-    (script, opening)
+        actor_ai,
+    }
 }
 
 /// Restores script and opening runtime state from saved fields.
@@ -69,52 +95,79 @@ pub(crate) fn restore_script(
     saved: &SaveScriptState,
     opening: &SaveOpeningState,
 ) {
-    let view = session.script_view();
-
-    if let Some(view) = view {
-        let world = session
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let snapshot = ScriptSnapshot {
-            globals: saved
-                .globals
-                .iter()
-                .map(|global| (global.form, global.value))
-                .collect(),
-            quests: saved.quests.iter().map(restore_quest).collect(),
-            quest_locals: saved.quest_locals.iter().map(restore_locals).collect(),
-            reference_locals: saved.reference_locals.iter().map(restore_locals).collect(),
-            references: saved.references.iter().map(restore_reference).collect(),
-            furniture: saved
-                .furniture
-                .iter()
-                .map(|entry| (entry.actor, entry.furniture))
-                .collect(),
-            controls: openfnv_obscript::DisabledControls {
-                movement: saved.controls.movement,
-                pipboy: saved.controls.pipboy,
-                fighting: saved.controls.fighting,
-                pov: saved.controls.pov,
-                looking: saved.controls.looking,
-                rollover: saved.controls.rollover,
-                sneaking: saved.controls.sneaking,
-            },
-            auto_display_objectives: saved.auto_display_objectives,
-            image_spaces: saved.image_spaces.clone(),
-            player_scale: saved.player_scale,
-            talking: saved.talking,
-        };
-        session.script.restore_snapshot(&world, &view, &snapshot);
+    if let Some(view) = session.script_view() {
+        restore_script_snapshot(session, saved, &view);
     }
 
     if let Some(multiplier) = saved.time_multiplier {
         session.set_global_time_multiplier(multiplier, saved.audio_ignore_time_multiplier);
     }
 
+    restore_opening_state(session, opening);
+}
+
+/// Restores the script runtime snapshot while its current view is available.
+fn restore_script_snapshot(
+    session: &mut Session,
+    saved: &SaveScriptState,
+    view: &openfnv_obscript::ScriptView,
+) {
+    let snapshot = ScriptSnapshot {
+        globals: saved
+            .globals
+            .iter()
+            .map(|global| (global.form, global.value))
+            .collect(),
+        quests: saved.quests.iter().map(restore_quest).collect(),
+        quest_locals: saved.quest_locals.iter().map(restore_locals).collect(),
+        reference_locals: saved.reference_locals.iter().map(restore_locals).collect(),
+        references: saved.references.iter().map(restore_reference).collect(),
+        furniture: saved
+            .furniture
+            .iter()
+            .map(|entry| (entry.actor, entry.furniture))
+            .collect(),
+        controls: openfnv_obscript::DisabledControls {
+            movement: saved.controls.movement,
+            pipboy: saved.controls.pipboy,
+            fighting: saved.controls.fighting,
+            pov: saved.controls.pov,
+            looking: saved.controls.looking,
+            rollover: saved.controls.rollover,
+            sneaking: saved.controls.sneaking,
+        },
+        auto_display_objectives: saved.auto_display_objectives,
+        image_spaces: saved.image_spaces.clone(),
+        player_scale: saved.player_scale,
+        talking: saved.talking,
+    };
+    let world = session
+        .world
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    session.script.restore_snapshot(&world, view, &snapshot);
+}
+
+/// Restores dialogue, trigger and actor AI opening state.
+fn restore_opening_state(session: &mut Session, opening: &SaveOpeningState) {
     session.dialogue.said_once = opening.said_once.iter().copied().collect();
     session.exit_conversation_started = opening.exit_conversation_started;
     session.opening_triggers = opening.triggers.iter().copied().collect();
+
+    let ai = opening
+        .actor_ai
+        .iter()
+        .map(|entry| ActorAiSnapshot {
+            actor: entry.actor,
+            script_package: entry.script_package,
+            package: entry.package,
+            idle: entry.idle,
+            look_target: entry.look_target,
+        })
+        .collect::<Vec<_>>();
+
+    session.restore_ai_snapshot(&ai);
     session.dialogue.active = None;
     session.dialogue.topics.clear();
     session.dialogue.pending.clear();
@@ -217,6 +270,10 @@ fn save_reference(reference: &ReferenceSnapshot) -> SavedReferenceOverride {
 
 /// Rebuilds one reference override snapshot from saved fields.
 fn restore_reference(reference: &SavedReferenceOverride) -> ReferenceSnapshot {
+    let lock = reference
+        .lock
+        .map(|lock| (lock.level, lock.locked, lock.broken_stage));
+
     ReferenceSnapshot {
         form: reference.form,
         scale: reference.scale,
@@ -225,9 +282,7 @@ fn restore_reference(reference: &SavedReferenceOverride) -> ReferenceSnapshot {
         destroyed: reference.destroyed,
         open_state: reference.open_state,
         default_open: reference.default_open,
-        lock: reference
-            .lock
-            .map(|lock| (lock.level, lock.locked, lock.broken_stage)),
+        lock,
         health: reference.health,
         barter_gold: None,
         merchant_container: None,

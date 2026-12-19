@@ -150,6 +150,15 @@ impl ScriptRuntime {
             .and_then(|state| state.transform)
     }
 
+    /// Replaces one reference transform override for AI package movement.
+    pub fn set_reference_transform_override(
+        &mut self,
+        form: FormId,
+        transform: openfnv_data::Transform,
+    ) {
+        self.shared.references.entry(form).or_default().transform = Some(transform);
+    }
+
     /// Returns the furniture reference currently used by an actor.
     #[must_use]
     pub fn current_furniture_ref(&self, actor: FormId) -> Option<FormId> {

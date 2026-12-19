@@ -12,7 +12,10 @@ pub mod collision;
 mod placement;
 pub mod transform;
 
-pub use actor::{BoneRotation, SkinnedVertices, pose_part_nodes, skin_mesh_vertices};
+pub use actor::{
+    BoneRotation, SkinnedVertices, pose_hierarchy_locals, pose_part_nodes, rotate_posed_nodes,
+    skin_mesh_vertices,
+};
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
@@ -28,7 +31,7 @@ pub use placement::{
 };
 pub use transform::{
     PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
-    pose_rotation, reference_transform,
+    pose_rotation, pose_transform, reference_transform,
 };
 
 /// Snapshot of a scene or collider chunk cache shared by trace reporting.

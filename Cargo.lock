@@ -4097,6 +4097,7 @@ dependencies = [
  "openfnv-formats-bsa",
  "openfnv-formats-dds",
  "openfnv-formats-esm",
+ "openfnv-formats-kf",
  "openfnv-formats-nif",
  "openfnv-game",
  "openfnv-host",
@@ -4198,6 +4199,17 @@ dependencies = [
  "openfnv-core",
  "openfnv-test-support",
  "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "openfnv-formats-kf"
+version = "0.1.0"
+dependencies = [
+ "openfnv-assets",
+ "openfnv-core",
+ "openfnv-formats-nif",
+ "openfnv-test-support",
  "thiserror 2.0.21",
 ]
 
@@ -4329,6 +4341,7 @@ dependencies = [
  "openfnv-formats-bsa",
  "openfnv-formats-dds",
  "openfnv-formats-esm",
+ "openfnv-formats-kf",
  "openfnv-formats-nif",
  "openfnv-game",
  "openfnv-loader",

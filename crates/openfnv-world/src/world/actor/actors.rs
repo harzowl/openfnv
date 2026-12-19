@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    ActorBase, Class, Eyes, Faction, FactionRelation, Hair, Perk, Race, RecordKind, VoiceType,
+    ActorBase, Class, Eyes, Faction, FactionRelation, Hair, Idle, Package, Perk, Race, RecordKind,
+    VoiceType,
 };
 
 use crate::error::Result;
@@ -37,6 +38,12 @@ pub(crate) struct ActorComponents {
 
     /// Eye colour records keyed by form.
     pub(crate) eyes: HashMap<FormHandle, Eyes>,
+
+    /// Idle animation records keyed by form.
+    pub(crate) idles: HashMap<FormHandle, Idle>,
+
+    /// AI package records keyed by form.
+    pub(crate) packages: HashMap<FormHandle, Package>,
 }
 
 impl World {
@@ -272,5 +279,82 @@ impl World {
         rows.sort_by_key(|(form, _)| form.raw());
 
         rows
+    }
+}
+
+impl World {
+    /// Stores one decoded `IDLE` component.
+    pub fn set_idle(&mut self, form: FormHandle, value: Idle) -> Result<()> {
+        self.require_kind(form, RecordKind::Idle)?;
+        self.actors.idles.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns an idle record by resolved FormID.
+    #[must_use]
+    pub fn idle_by_form(&self, form: FormId) -> Option<&Idle> {
+        let handle = self.form(form)?;
+
+        self.actors.idles.get(&handle)
+    }
+
+    /// Returns an idle record by case-sensitive editor ID.
+    #[must_use]
+    pub fn idle_by_editor_id(&self, editor_id: &str) -> Option<&Idle> {
+        self.actors
+            .idles
+            .values()
+            .find(|idle| idle.editor_id.as_deref() == Some(editor_id))
+    }
+
+    /// Stores one decoded `PACK` component.
+    pub fn set_package(&mut self, form: FormHandle, value: Package) -> Result<()> {
+        self.require_kind(form, RecordKind::Package)?;
+        self.actors.packages.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a package record by resolved FormID.
+    #[must_use]
+    pub fn package_by_form(&self, form: FormId) -> Option<&Package> {
+        let handle = self.form(form)?;
+
+        self.actors.packages.get(&handle)
+    }
+
+    /// Returns a package record by case-sensitive editor ID.
+    #[must_use]
+    pub fn package_by_editor_id(&self, editor_id: &str) -> Option<&Package> {
+        self.actors
+            .packages
+            .values()
+            .find(|package| package.editor_id.as_deref() == Some(editor_id))
+    }
+
+    /// Returns a package record's form by editor ID.
+    #[must_use]
+    pub fn package_form_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
+        let handle = self
+            .actors
+            .packages
+            .iter()
+            .find(|(_, package)| package.editor_id.as_deref() == Some(editor_id))
+            .map(|(handle, _)| *handle)?;
+
+        self.form_data(handle).map(crate::form::Form::id)
+    }
+
+    /// Returns an idle record's form by case-sensitive editor ID.
+    #[must_use]
+    pub fn idle_form_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
+        let (handle, _) = self
+            .actors
+            .idles
+            .iter()
+            .find(|(_, idle)| idle.editor_id.as_deref() == Some(editor_id))?;
+
+        self.form_data(*handle).map(crate::form::Form::id)
     }
 }

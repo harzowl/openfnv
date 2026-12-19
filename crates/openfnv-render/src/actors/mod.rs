@@ -1,18 +1,21 @@
 //! Runtime placed-actor assembly, skeletal posing and CPU skinning.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_core::{FormId, TransformMatrix};
+use openfnv_formats_kf::KfSequence;
 use openfnv_formats_nif::SceneNode;
-use openfnv_models::{ActorPartKind, Model};
+use openfnv_models::{ActorPartKind, Model, pose_transform};
 
 use crate::material::world::WorldMaterial;
 use crate::{GameAssets, SessionHost};
 
 mod build;
 mod pose;
+pub(crate) mod rig;
 
 /// Published lip-speaking state consumed by runtime actor faces.
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq)]
@@ -80,6 +83,24 @@ pub(super) struct ActorInstance {
 
     /// Mesh parts in actor assembly order.
     pub(super) parts: Vec<ActorPart>,
+
+    /// Fallback idle animation path when no package idle is active.
+    pub(super) default_idle: Option<String>,
+
+    /// Walking locomotion clip path used while moving to a package target.
+    pub(super) walk_idle: Option<String>,
+
+    /// Animation path currently loaded for this actor.
+    pub(super) animation_source: Option<String>,
+
+    /// Parsed animation sequence currently driving this actor.
+    pub(super) animation_sequence: Option<Arc<KfSequence>>,
+
+    /// Application time when the current animation started.
+    pub(super) animation_start: f32,
+
+    /// Whether the current animation loops instead of clamping at its end.
+    pub(super) animation_looping: bool,
 }
 
 /// Runtime actor entity and asset state for the active cell.
@@ -90,6 +111,9 @@ struct ActorSceneState {
 
     /// Spawned actors in reference order.
     actors: Vec<ActorInstance>,
+
+    /// Parsed KF animation files keyed by archive model path.
+    animations: HashMap<String, Option<Arc<KfSequence>>>,
 }
 
 /// Asset stores used while syncing runtime actors.
@@ -178,24 +202,78 @@ fn clear_actors(
 /// Updates every spawned actor to its current idle or dialogue pose.
 fn update_actors(
     host: Option<Res<SessionHost>>,
+    assets: Option<Res<GameAssets>>,
     speech: Option<Res<SpeechFace>>,
     time: Option<Res<Time>>,
-    state: Res<ActorSceneState>,
+    mut state: ResMut<ActorSceneState>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    if host
-        .as_ref()
-        .and_then(|host| host.session.as_ref())
-        .is_none()
-    {
+    let Some(session) = host.as_ref().and_then(|host| host.session.as_ref()) else {
         return;
-    }
+    };
 
     let default_speech = SpeechFace::default();
     let speech = speech.as_deref().unwrap_or(&default_speech);
     let elapsed = time.as_deref().map_or(0.0, |time| time.elapsed_secs());
+    let ActorSceneState {
+        actors, animations, ..
+    } = &mut *state;
 
-    for actor in &state.actors {
+    for actor in actors {
+        if let Some(transform) = session.actor_world_transform(actor.reference) {
+            actor.transform = pose_transform(transform, 1.0);
+        }
+
+        let moving = session.actor_is_moving(actor.reference);
+        let desired = if moving {
+            actor
+                .walk_idle
+                .clone()
+                .or_else(|| actor.default_idle.clone())
+        } else {
+            session
+                .active_actor_idle_model(actor.reference)
+                .or_else(|| actor.default_idle.clone())
+        };
+        let looping = if moving {
+            true
+        } else {
+            session.active_actor_idle_looping(actor.reference)
+        };
+
+        if desired != actor.animation_source || looping != actor.animation_looping {
+            let sequence = desired.as_deref().and_then(|path| {
+                animations
+                    .entry(path.to_string())
+                    .or_insert_with(|| load_animation(assets.as_deref(), path))
+                    .clone()
+            });
+
+            actor.animation_source = desired;
+            actor.animation_sequence = sequence;
+            actor.animation_start = elapsed;
+            actor.animation_looping = looping;
+        }
+
         pose::update_actor(actor, speech, elapsed, &mut meshes);
+    }
+}
+
+/// Loads and parses one KF animation from the shared archives.
+fn load_animation(assets: Option<&GameAssets>, path: &str) -> Option<Arc<KfSequence>> {
+    let assets = assets?;
+    let Some(bytes) = assets.source.read_model(path) else {
+        tracing::warn!(animation = path, "actor animation missing");
+
+        return None;
+    };
+
+    match openfnv_formats_kf::parse(bytes) {
+        Ok(sequence) => Some(Arc::new(sequence)),
+        Err(error) => {
+            tracing::warn!(animation = path, %error, "actor animation failed to parse");
+
+            None
+        }
     }
 }

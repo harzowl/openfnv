@@ -127,6 +127,7 @@ impl Session {
             opening_ui: opening_ui::OpeningUi::default(),
             opening_triggers: HashSet::new(),
             exit_conversation_started: false,
+            ai: super::ai::AiState::default(),
         };
         session.enter_imposter_cell(cell, spawn_position);
         session.push_character_profile();

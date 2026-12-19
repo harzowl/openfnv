@@ -42,6 +42,22 @@ pub fn pose_part_nodes(
     rotations: &[BoneRotation],
 ) -> HashMap<String, TransformMatrix> {
     let mut posed = bind_nodes.clone();
+
+    rotate_posed_nodes(hierarchy, &mut posed, rotations);
+
+    posed
+}
+
+/// Applies model-space bone rotations to an already posed node map.
+///
+/// Pivots are taken from the posed matrix of the rotated bone, falling back
+/// to its canonical bind-pose hierarchy position. Only nodes present in
+/// `posed` are transformed.
+pub fn rotate_posed_nodes(
+    hierarchy: &[SceneNode],
+    posed: &mut HashMap<String, TransformMatrix>,
+    rotations: &[BoneRotation],
+) {
     let hierarchy_indices = hierarchy_indices(hierarchy);
 
     for rotation in rotations {
@@ -50,7 +66,6 @@ pub fn pose_part_nodes(
         };
         let pivot = posed
             .get(&rotation.bone)
-            .or_else(|| bind_nodes.get(&rotation.bone))
             .map(|matrix| matrix.transform_point(Position::ZERO))
             .or_else(|| {
                 hierarchy
@@ -63,15 +78,52 @@ pub fn pose_part_nodes(
         };
 
         let delta = rotation_about(rotation.axis, rotation.angle, pivot);
+        let descendants: Vec<String> = posed
+            .keys()
+            .filter(|name| {
+                hierarchy_indices
+                    .get(name.as_str())
+                    .is_some_and(|&node| is_descendant(hierarchy, node, bone_index))
+            })
+            .cloned()
+            .collect();
 
-        for (name, world) in &mut posed {
-            let Some(&node_index) = hierarchy_indices.get(name.as_str()) else {
-                continue;
-            };
-
-            if is_descendant(hierarchy, node_index, bone_index) {
+        for name in descendants {
+            if let Some(world) = posed.get_mut(&name) {
                 *world = delta.multiply(world);
             }
+        }
+    }
+}
+
+/// Poses a scene hierarchy from map of animated node-local transforms.
+///
+/// Names present in `locals` replace the node's bind-pose local transform.
+/// The returned map contains model-space matrices keyed by node name.
+#[must_use]
+pub fn pose_hierarchy_locals(
+    hierarchy: &[SceneNode],
+    locals: &HashMap<String, TransformMatrix>,
+) -> HashMap<String, TransformMatrix> {
+    let mut worlds: Vec<TransformMatrix> = Vec::with_capacity(hierarchy.len());
+    let mut posed = HashMap::new();
+
+    for node in hierarchy {
+        let local = node
+            .name
+            .as_ref()
+            .and_then(|name| locals.get(name))
+            .copied()
+            .unwrap_or(node.local);
+        let world = node
+            .parent
+            .and_then(|parent| worlds.get(parent).copied())
+            .map_or(local, |parent| parent.multiply(&local));
+
+        worlds.push(world);
+
+        if let Some(name) = &node.name {
+            posed.entry(name.clone()).or_insert(world);
         }
     }
 

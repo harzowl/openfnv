@@ -78,6 +78,7 @@ impl Session {
         self.apply_script_time_multiplier();
         self.apply_script_weather_actions();
         self.apply_script_results();
+        self.update_ai_packages(delta);
     }
 
     /// Applies the latest time multiplier requested by a script command.

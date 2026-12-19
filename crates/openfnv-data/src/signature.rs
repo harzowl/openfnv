@@ -50,6 +50,7 @@ macro_rules! record_kinds {
     };
 }
 
+mod kinds;
 mod script;
 
 pub(crate) use script::*;
@@ -115,6 +116,12 @@ record_kinds! {
     /// `VTYP`; voice type metadata used by actor queries.
     VoiceType => [VTYP],
 
+    /// `IDLE`; actor idle animation definitions.
+    Idle => [IDLE],
+
+    /// `PACK`; AI package definitions.
+    Package => [PACK],
+
     /// Inventory item and container records sharing one item component.
     Item => [
         ARMO, BOOK, CONT, INGR, MISC, WEAP, AMMO, KEYM, ALCH, NOTE, IMOD, CMNY, CCRD, LIGH, CHIP,
@@ -170,17 +177,6 @@ record_kinds! {
 
     /// A record type the typed layer does not decode yet.
     Other => [],
-}
-
-impl RecordKind {
-    /// Returns whether this kind is a placed reference (`REFR`, `ACHR` or `ACRE`).
-    #[must_use]
-    pub const fn is_reference(self) -> bool {
-        matches!(
-            self,
-            Self::Reference | Self::ActorReference | Self::CreatureReference
-        )
-    }
 }
 
 /// Signature used to match `STAT` records.

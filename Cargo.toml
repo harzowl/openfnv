@@ -23,6 +23,7 @@ members = [
   "crates/openfnv-obscript-derive",
   "crates/openfnv-world",
   "crates/openfnv-formats-esm",
+  "crates/openfnv-formats-kf",
   "crates/openfnv-test-support",
   "xtask",
 ]

@@ -360,3 +360,30 @@ fn precipitation_checks_current_and_previous_thresholds() {
     tick_region(&mut state, &world, climate, space, 20.0, 10.006);
     assert!(!state.precipitation(&world, 0x04));
 }
+
+#[test]
+fn snapshot_restores_weather_selection_transition_and_override() {
+    let (world, climate, clear, storm) = state_world();
+    let mut state = WeatherState::with_seed(3);
+
+    tick(&mut state, &world, climate, 10.0);
+    state.set_weather(&world, storm, true, GameTime::from_hours(10.5));
+    tick(&mut state, &world, climate, 10.5);
+    state.trigger_flash(0.75);
+    assert_eq!(state.frame().current, Some(storm));
+    assert_eq!(state.frame().previous, Some(clear));
+    assert_eq!(state.override_weather(), Some(storm));
+
+    let snapshot = state.snapshot(&world);
+    let mut restored = WeatherState::with_seed(99);
+
+    restored.restore(&world, &snapshot);
+
+    assert_eq!(restored.frame(), state.frame());
+    assert_eq!(restored.override_weather(), state.override_weather());
+    assert_eq!(restored.snapshot(&world), snapshot);
+
+    tick(&mut restored, &world, climate, 10.5);
+    tick(&mut state, &world, climate, 10.5);
+    assert_eq!(restored.frame(), state.frame());
+}

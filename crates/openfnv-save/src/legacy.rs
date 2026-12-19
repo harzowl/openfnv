@@ -127,6 +127,7 @@ fn empty_state(place: Place, transform: Transform, globals: Vec<ChangedGlobal>) 
         character: Default::default(),
         script: Default::default(),
         opening: Default::default(),
+        weather: Default::default(),
     }
 }
 

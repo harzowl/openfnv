@@ -21,4 +21,4 @@ pub use form::{Form, FormHandle};
 pub use reference::{Reference, ReferenceHandle};
 pub use world::GameSettingChange;
 pub use world::World;
-pub use world::weather::state::{SkyMode, WeatherFrame, WeatherState};
+pub use world::weather::state::{SkyMode, WeatherFrame, WeatherSnapshot, WeatherState};

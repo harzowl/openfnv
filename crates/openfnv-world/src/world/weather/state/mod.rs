@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use openfnv_core::{GameTime, Seconds};
+use openfnv_core::{FormId, GameTime, Seconds};
 use openfnv_data::Climate;
 
 use crate::cell::CellHandle;
@@ -50,6 +50,46 @@ pub struct WeatherFrame {
     pub percent: f32,
 
     /// Lightning flash strength, from zero through one.
+    pub flash: f32,
+}
+
+/// Saved weather selection, transition and random roll state.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WeatherSnapshot {
+    /// Active climate form.
+    pub climate: Option<FormId>,
+
+    /// Weighted default weather form.
+    pub default_weather: Option<FormId>,
+
+    /// Active weather region form.
+    pub region: Option<FormId>,
+
+    /// Forced override weather form.
+    pub override_weather: Option<FormId>,
+
+    /// Current weather form.
+    pub current: Option<FormId>,
+
+    /// Previous weather form during a transition.
+    pub previous: Option<FormId>,
+
+    /// Game hour when the current weather or refresh started.
+    pub last_update: f32,
+
+    /// Share of the current weather.
+    pub percent: f32,
+
+    /// Accelerated fade share during a script transition.
+    pub sped_up: Option<f32>,
+
+    /// Whether the next update must reroll climate and region weather.
+    pub reroll: bool,
+
+    /// Deterministic roll seed state.
+    pub random: u32,
+
+    /// Lightning flash strength.
     pub flash: f32,
 }
 
@@ -139,6 +179,49 @@ impl WeatherState {
             random: seed,
             flash: 0.0,
         }
+    }
+
+    /// Captures weather selection and transition state as FormIDs.
+    #[must_use]
+    pub fn snapshot(&self, world: &World) -> WeatherSnapshot {
+        let id = |handle: Option<FormHandle>| {
+            handle.and_then(|handle| world.form_data(handle).map(|form| form.id()))
+        };
+
+        WeatherSnapshot {
+            climate: id(self.climate),
+            default_weather: id(self.default_weather),
+            region: id(self.region),
+            override_weather: id(self.override_weather),
+            current: id(self.current),
+            previous: id(self.previous),
+            last_update: self.last_update,
+            percent: self.percent,
+            sped_up: self.sped_up,
+            reroll: self.reroll,
+            random: self.random,
+            flash: self.flash,
+        }
+    }
+
+    /// Restores weather selection and transition state from a snapshot.
+    pub fn restore(&mut self, world: &World, snapshot: &WeatherSnapshot) {
+        let handle = |id: Option<FormId>| id.and_then(|id| world.form(id));
+
+        self.climate = handle(snapshot.climate);
+        self.default_weather = handle(snapshot.default_weather);
+        self.region = handle(snapshot.region);
+        self.override_weather = handle(snapshot.override_weather);
+        self.current = handle(snapshot.current);
+        self.previous = handle(snapshot.previous);
+        self.last_update = snapshot.last_update;
+        self.percent = snapshot.percent;
+        self.sped_up = snapshot.sped_up;
+        self.reroll = snapshot.reroll;
+        self.random = snapshot.random;
+        self.flash = snapshot.flash;
+        self.entered_cell = None;
+        self.entered_worldspace = None;
     }
 
     /// Returns the current, previous and transition share.

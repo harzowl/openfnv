@@ -255,7 +255,43 @@ impl SaveScriptState {
     }
 }
 
-/// Opening-scene dialogue and trigger state stored in a save.
+/// Saved AI package and idle assignment for one placed actor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedActorAi {
+    /// Actor reference owning this state.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub actor: FormId,
+
+    /// Script package assigned through `AddScriptPackage`.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub script_package: Option<FormId>,
+
+    /// Currently selected package.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub package: Option<FormId>,
+
+    /// Current idle animation form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub idle: Option<FormId>,
+
+    /// Reference target selected by `LookAt` until `StopLook`.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub look_target: Option<FormId>,
+}
+
+impl Default for SavedActorAi {
+    fn default() -> Self {
+        Self {
+            actor: FormId::from_raw(0),
+            script_package: None,
+            package: None,
+            idle: None,
+            look_target: None,
+        }
+    }
+}
+
+/// Opening-scene dialogue, trigger and actor AI state stored in a save.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SaveOpeningState {
     /// Dialogue responses that are marked say-once and already played.
@@ -269,12 +305,19 @@ pub struct SaveOpeningState {
     /// Trigger references currently containing the player.
     #[serde(default, with = "crate::serde_fields::form_id_list")]
     pub triggers: Vec<FormId>,
+
+    /// Actor package and idle presentation assignments.
+    #[serde(default)]
+    pub actor_ai: Vec<SavedActorAi>,
 }
 
 impl SaveOpeningState {
     /// Returns whether every opening field is at its default value.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.said_once.is_empty() && !self.exit_conversation_started && self.triggers.is_empty()
+        self.said_once.is_empty()
+            && !self.exit_conversation_started
+            && self.triggers.is_empty()
+            && self.actor_ai.is_empty()
     }
 }

@@ -34,10 +34,11 @@ pub(super) fn save_document(
             place,
             transform,
             globals: Vec::new(),
-            inventory: Default::default(),
-            character: Default::default(),
-            script: Default::default(),
+            weather: Default::default(),
             opening: Default::default(),
+            script: Default::default(),
+            character: Default::default(),
+            inventory: Default::default(),
         },
     }
 }

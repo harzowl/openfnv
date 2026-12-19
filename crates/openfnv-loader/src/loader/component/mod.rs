@@ -78,6 +78,8 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::Class => data::load_class(context)?,
         RecordKind::Perk => data::load_perk(context)?,
         RecordKind::VoiceType => data::load_voice_type(context)?,
+        RecordKind::Idle => data::load_idle(context)?,
+        RecordKind::Package => data::load_package(context)?,
         RecordKind::Item => data::load_item(context)?,
         RecordKind::GameSetting => data::load_game_setting(context)?,
         RecordKind::ImageSpaceModifier => data::load_image_space_modifier(context)?,

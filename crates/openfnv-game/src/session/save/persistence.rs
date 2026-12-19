@@ -3,7 +3,8 @@
 use openfnv_core::Position;
 use openfnv_data::Transform;
 use openfnv_save::{
-    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveState, parse_play_time,
+    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveState, SaveWeatherState,
+    parse_play_time,
 };
 
 use crate::error::{Result, SessionError};
@@ -133,6 +134,11 @@ impl Session {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             self.weather.enter_cell(&world, cell, worldspace, feet);
+
+            if loaded.state.weather.current.is_some() {
+                self.weather
+                    .restore(&world, &snapshot_to_weather(&loaded.state.weather));
+            }
         }
 
         self.enter_imposter_cell(cell, feet);
@@ -194,6 +200,7 @@ impl Session {
         }
 
         let (script, opening) = save_script(self);
+        let weather = weather_to_snapshot(&self.weather.snapshot(&world));
 
         Ok(SaveState {
             place,
@@ -203,6 +210,7 @@ impl Session {
             character: save_character(&self.character_sheet),
             script,
             opening,
+            weather,
         })
     }
 
@@ -276,5 +284,41 @@ impl Session {
             .clone()
             .or_else(|| named.editor_id.clone())
             .unwrap_or_default()
+    }
+}
+
+/// Converts runtime weather snapshot state into saved fields.
+fn weather_to_snapshot(snapshot: &openfnv_world::WeatherSnapshot) -> SaveWeatherState {
+    SaveWeatherState {
+        climate: snapshot.climate,
+        default_weather: snapshot.default_weather,
+        region: snapshot.region,
+        override_weather: snapshot.override_weather,
+        current: snapshot.current,
+        previous: snapshot.previous,
+        last_update: snapshot.last_update,
+        percent: snapshot.percent,
+        sped_up: snapshot.sped_up,
+        reroll: snapshot.reroll,
+        random: snapshot.random,
+        flash: snapshot.flash,
+    }
+}
+
+/// Converts saved weather fields back into a runtime snapshot.
+fn snapshot_to_weather(saved: &SaveWeatherState) -> openfnv_world::WeatherSnapshot {
+    openfnv_world::WeatherSnapshot {
+        climate: saved.climate,
+        default_weather: saved.default_weather,
+        region: saved.region,
+        override_weather: saved.override_weather,
+        current: saved.current,
+        previous: saved.previous,
+        last_update: saved.last_update,
+        percent: saved.percent,
+        sped_up: saved.sped_up,
+        reroll: saved.reroll,
+        random: saved.random,
+        flash: saved.flash,
     }
 }

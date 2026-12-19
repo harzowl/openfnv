@@ -61,6 +61,9 @@ pub mod formats {
     /// Gamebryo NIF containers and scene data.
     pub use openfnv_formats_nif as nif;
 
+    /// Gamebryo KF animation sequences.
+    pub use openfnv_formats_kf as kf;
+
     /// Audio container decoders.
     pub use openfnv_formats_audio as audio;
 }

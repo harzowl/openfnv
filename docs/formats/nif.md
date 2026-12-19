@@ -128,6 +128,12 @@ A shape without a geometry reference, an invalid block reference or nesting deep
 
 `Nif::scene_nodes` walks the same footer-root hierarchy and returns each node's name, parent index, local matrix and bind world matrix. `Nif::parse_skin` reads `NiSkinInstance`/`BSDismemberSkinInstance` bone references and their `NiSkinData` bone transforms and per-vertex `(u16 index, f32 weight)` tables into `MeshSkin`. The runtime actor assembly uses those bind matrices and hierarchy to pose and CPU-skin placed actors.
 
+## Keyframe animations
+
+`openfnv-formats-kf` reads Gamebryo `.kf` files through the NIF container reader and parses the first `NiControllerSequence`. Each 29-byte controlled block records the interpolator and controller references, priority, node name, property type, controller type, controller id and interpolator id. `NiTransformInterpolator` carries a bind transform and optional `NiTransformData` key groups; `NiBSplineCompTransformInterpolator` carries spline and basis references, transform handles and compact dequantization ranges. Rotation, translation and scale keys skip the tangent bytes selected by their stored key type.
+
+Sequence sampling accepts `Seconds` positions and returns local node transforms keyed by controlled node name. `StartLoop`/`EndLoop` text keys define the loop span when present; `sample_loop` wraps that span and `sample_clamped` holds the final pose. Missing animation channels keep the skeleton's bind-pose local component instead of replacing it with NIF sentinel values. The renderer composes sampled locals over the model hierarchy, skins body and head parts, and drives placed actors and the live appearance preview from shipped idle clips. `text_keys_between` exposes crossed event labels for future animation-note consumers.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.

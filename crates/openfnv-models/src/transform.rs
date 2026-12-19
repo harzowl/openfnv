@@ -41,8 +41,9 @@ pub fn pose_rotation(rotation: Rotation) -> RotationMatrix {
     )
 }
 
-/// Builds the column-vector transform of a pose and uniform scale.
-fn pose_transform(transform: Transform, scale: f32) -> TransformMatrix {
+/// Builds the column-vector transform matrix of a pose and uniform scale.
+#[must_use]
+pub fn pose_transform(transform: Transform, scale: f32) -> TransformMatrix {
     let rotation = pose_rotation(transform.rotation);
 
     TransformMatrix::new(

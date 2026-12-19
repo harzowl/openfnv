@@ -13,6 +13,8 @@ pub(crate) use actor::actor_value;
 pub(crate) use actor::appearance;
 pub(crate) use actor::class;
 pub(crate) use actor::faction;
+pub(crate) use actor::idle;
+pub(crate) use actor::package;
 pub(crate) use actor::perk;
 pub(crate) use actor::race;
 pub(crate) use actor::voice_type;

@@ -34,6 +34,7 @@ fn exterior_document() -> SaveDocument {
         character: Default::default(),
         script: Default::default(),
         opening: Default::default(),
+        weather: Default::default(),
         globals: vec![
             ChangedGlobal {
                 form: FormId::from_raw(0x38),

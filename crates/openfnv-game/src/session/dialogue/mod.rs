@@ -5,11 +5,10 @@ mod state;
 mod voice;
 
 use openfnv_core::FormId;
-use openfnv_data::DialogueInfo;
 use openfnv_obscript::ScriptAction;
-use openfnv_world::World;
 
 use super::Session;
+use super::conditions::evaluate_conditions;
 
 pub use lip::{LipError, LipSync, LipWeights, PhonemeChannel};
 pub(crate) use state::DialogueState;
@@ -221,7 +220,14 @@ impl Session {
                 continue;
             }
 
-            if conditions_pass(&mut self.script, &mut guard, &view, &info, speaker, target) {
+            if evaluate_conditions(
+                &mut self.script,
+                &mut guard,
+                &view,
+                &info.conditions,
+                speaker,
+                target,
+            ) {
                 return Some(info_id);
             }
         }
@@ -370,44 +376,4 @@ impl Session {
 
         choices
     }
-}
-
-/// Evaluates every condition on one dialogue response using script conditions.
-fn conditions_pass(
-    script: &mut openfnv_obscript::ScriptRuntime,
-    world: &mut World,
-    view: &openfnv_obscript::ScriptView,
-    info: &DialogueInfo,
-    speaker: FormId,
-    target: FormId,
-) -> bool {
-    let mut passed = true;
-    let mut in_or = false;
-    let mut or_value = false;
-
-    for condition in &info.conditions {
-        let value = script.condition_passes(world, view, condition, Some(speaker), Some(target));
-
-        if !in_or {
-            if condition.is_or() {
-                in_or = true;
-                or_value = value;
-            } else {
-                passed &= value;
-            }
-        } else {
-            or_value |= value;
-
-            if !condition.is_or() {
-                passed &= or_value;
-                in_or = false;
-            }
-        }
-    }
-
-    if in_or {
-        passed &= or_value;
-    }
-
-    passed
 }

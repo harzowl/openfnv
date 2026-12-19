@@ -173,6 +173,10 @@ A container's `CNTO` entries keep item FormID and signed count, and a following 
 
 Display and editor strings are NUL-terminated UTF-8 or Windows-1252; invalid UTF-8 bytes map through the Windows-1252 code page. Lock data in `XLOC` uses the packed nine-byte prefix of level, key and flags; longer payloads also expose the broken-lock stage when present. Cell and placed-reference `XOWN` form links resolve through the load order, a zero owner link clears ownership, and `XRNK` stores the required faction rank with a zero default.
 
+`IDLE` records carry an editor ID, model path from `MODL`, optional parent and previous-sibling links from `ANAM`, and playback metadata from `DATA`: animation group section, looping minimum and maximum counts, replay delay and flags. Retail records may supply a short six-byte `DATA` payload; the loader resolves `ANAM` links and the world indexes idles by form and editor ID.
+
+`PACK` records carry a `PKDT` header, `PLDT` destination location, conditions from `CTDA`, optional schedule and target payloads, procedure bytes and idle selection metadata from `IDLF`, `IDLC`, `IDLT` and `IDLA`. A reference-typed `PLDT` resolves its location link through the load order. Package conditions use the shared condition decoder, which accepts both the 28-byte dialogue form and the 20-byte package form of `CTDA`. `NPC_` and `CREA` bases collect default package links from repeated `PKID` entries in record order. The session evaluates package conditions, moves actors toward location targets, turns them on `LookAt`, and exposes their active package and idle to the renderer.
+
 ### Landscape
 
 A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT` is 1096 bytes: a base height, 1089 signed deltas and three unused bytes. Each sample is the previous height plus its delta, and a row starts from its own west sample rather than the previous row's east sample. The reconstructed value is truncated and multiplied by eight to give world units. Goodsprings (`0x000db00e`) runs from 8112 to 8776 and its south-west corner is 8344, matching the placed references around it.

@@ -148,6 +148,72 @@ impl SaveInventoryState {
     }
 }
 
+/// Saved weather selection, transition and deterministic roll state.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SaveWeatherState {
+    /// Active climate form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub climate: Option<FormId>,
+
+    /// Weighted default weather form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub default_weather: Option<FormId>,
+
+    /// Active weather region form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub region: Option<FormId>,
+
+    /// Forced override weather form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub override_weather: Option<FormId>,
+
+    /// Current weather form.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub current: Option<FormId>,
+
+    /// Previous weather form during a transition.
+    #[serde(default, with = "crate::serde_fields::option_form_id")]
+    pub previous: Option<FormId>,
+
+    /// Game hour when the current weather or refresh started.
+    #[serde(default)]
+    pub last_update: f32,
+
+    /// Share of the current weather.
+    #[serde(default)]
+    pub percent: f32,
+
+    /// Accelerated fade share during a script transition.
+    #[serde(default)]
+    pub sped_up: Option<f32>,
+
+    /// Whether the next update must reroll climate and region weather.
+    #[serde(default)]
+    pub reroll: bool,
+
+    /// Deterministic roll seed state.
+    #[serde(default)]
+    pub random: u32,
+
+    /// Lightning flash strength.
+    #[serde(default)]
+    pub flash: f32,
+}
+
+impl SaveWeatherState {
+    /// Returns whether the weather state carries no meaningful values.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.current.is_none()
+            && self.previous.is_none()
+            && self.override_weather.is_none()
+            && self.last_update == 0.0
+            && self.percent == 0.0
+            && self.flash == 0.0
+            && self.random == 0
+    }
+}
+
 /// Saved player sex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum SavedSex {
@@ -321,6 +387,10 @@ pub struct SaveState {
     /// Opening dialogue and trigger state.
     #[serde(default, skip_serializing_if = "SaveOpeningState::is_empty")]
     pub opening: SaveOpeningState,
+
+    /// Weather selection and transition state.
+    #[serde(default, skip_serializing_if = "SaveWeatherState::is_empty")]
+    pub weather: SaveWeatherState,
 }
 
 /// Legacy name kept for callers that describe the restored state.
