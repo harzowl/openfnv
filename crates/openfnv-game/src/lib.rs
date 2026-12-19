@@ -16,7 +16,7 @@ pub use openfnv_obscript::{
     ActiveActivator, InventoryStack, ScriptLocalsView, ScriptVariableKind, ScriptVariableValue,
     ShowVarsSnapshot,
 };
-pub use session::{Input, Pose, Session, mouse_look};
+pub use session::{Input, MouseMotion, Pose, Session, mouse_look};
 pub use session::{
     TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
     add_window_terrain_snapshot, snapshot_window_terrain,

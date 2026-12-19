@@ -18,7 +18,7 @@ mod player;
 mod save;
 mod world;
 
-pub use player::mouse_look;
+pub use player::{MouseMotion, mouse_look};
 use player::{character_config, player_rotation};
 use world::terrain;
 pub use world::terrain::{

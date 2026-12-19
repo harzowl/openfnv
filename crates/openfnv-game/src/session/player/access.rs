@@ -291,16 +291,37 @@ pub(crate) fn player_rotation(rotation: Rotation) -> Rotation {
     )
 }
 
+/// Mouse motion in screen units for one frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct MouseMotion {
+    /// Horizontal motion, positive to the right.
+    pub horizontal: f32,
+
+    /// Vertical motion, positive down.
+    pub vertical: f32,
+}
+
+impl MouseMotion {
+    /// Builds mouse motion from its named axes.
+    #[must_use]
+    pub const fn new(horizontal: f32, vertical: f32) -> Self {
+        Self {
+            horizontal,
+            vertical,
+        }
+    }
+}
+
 /// Converts accumulated mouse motion into a look delta in radians.
 ///
-/// The host reports X to the right and Y down. Both axes are negated so moving
-/// right turns right and moving down looks down.
+/// The host reports horizontal motion to the right and vertical motion down.
+/// Both axes are negated so moving right turns right and moving down looks down.
 #[must_use]
-pub fn mouse_look(delta_x: f32, delta_y: f32) -> Rotation {
+pub fn mouse_look(motion: MouseMotion) -> Rotation {
     Rotation::new(
-        Radians::new(-delta_y * MOUSE_SENSITIVITY),
+        Radians::new(-motion.vertical * MOUSE_SENSITIVITY),
         Radians::new(0.0),
-        Radians::new(-delta_x * MOUSE_SENSITIVITY),
+        Radians::new(-motion.horizontal * MOUSE_SENSITIVITY),
     )
 }
 
