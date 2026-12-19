@@ -2,12 +2,13 @@
 
 use std::f32::consts::PI;
 
+use bevy::math::Quat;
 use openfnv_data::{Climate, ClimateTiming};
 use openfnv_world::World;
 
 use crate::sky::celestial::moons::{
-    MOON_SHADOW_TEXTURE, MoonKind, MoonsLook, moon_phase, moon_position, moon_shadow_visibility,
-    moon_visibility, phase_texture,
+    FadeAngles, MOON_SHADOW_TEXTURE, MoonKind, MoonsLook, moon_phase, moon_position,
+    moon_shadow_visibility, moon_visibility, phase_texture,
 };
 
 fn climate(flags: u8) -> Climate {
@@ -45,16 +46,19 @@ fn moon_phases_divide_days_and_skip_the_new_moon_texture() {
 
 #[test]
 fn moon_visibility_and_shadow_use_fade_and_early_fade_angles() {
-    assert_eq!(moon_visibility(10.0, 35.0, 20.0), 0.0);
-    assert_eq!(moon_visibility(20.0, 35.0, 20.0), 0.0);
-    assert!((moon_visibility(27.5, 35.0, 20.0) - 0.5).abs() < 1e-6);
-    assert_eq!(moon_visibility(60.0, 35.0, 20.0), 1.0);
-    assert_eq!(moon_visibility(145.0, 35.0, 20.0), 1.0);
-    assert!((moon_visibility(152.5, 35.0, 20.0) - 0.5).abs() < 1e-6);
-    assert_eq!(moon_visibility(170.0, 35.0, 20.0), 0.0);
-    assert!((moon_shadow_visibility(19.75, 20.0, 0.5) - 0.5).abs() < 1e-6);
-    assert_eq!(moon_shadow_visibility(60.0, 20.0, 0.5), 1.0);
-    assert!((moon_shadow_visibility(160.25, 20.0, 0.5) - 0.5).abs() < 1e-6);
+    let fade = FadeAngles::new(35.0, 20.0);
+    let shadow_fade = FadeAngles::new(20.0, 19.5);
+
+    assert_eq!(moon_visibility(10.0, fade), 0.0);
+    assert_eq!(moon_visibility(20.0, fade), 0.0);
+    assert!((moon_visibility(27.5, fade) - 0.5).abs() < 1e-6);
+    assert_eq!(moon_visibility(60.0, fade), 1.0);
+    assert_eq!(moon_visibility(145.0, fade), 1.0);
+    assert!((moon_visibility(152.5, fade) - 0.5).abs() < 1e-6);
+    assert_eq!(moon_visibility(170.0, fade), 0.0);
+    assert!((moon_shadow_visibility(19.75, shadow_fade) - 0.5).abs() < 1e-6);
+    assert_eq!(moon_shadow_visibility(60.0, shadow_fade), 1.0);
+    assert!((moon_shadow_visibility(160.25, shadow_fade) - 0.5).abs() < 1e-6);
 }
 
 #[test]
@@ -77,8 +81,19 @@ fn climate_flags_enable_masser_only_by_default() {
     assert_eq!(masser.size, 94.0);
     assert_eq!(masser.texture, Some("Textures\\Sky\\Masser_full.dds"));
     assert_eq!(masser.shadow_texture, MOON_SHADOW_TEXTURE);
-    assert!((masser.rotation_x - PI / 2.0).abs() < 1e-6);
-    assert!((masser.rotation_z - (-35.0f32).to_radians()).abs() < 1e-6);
+
+    let expected_rotation =
+        Quat::from_rotation_x(PI / 2.0) * Quat::from_rotation_y(-35.0f32.to_radians());
+
+    for (actual, expected) in masser
+        .rotation
+        .to_array()
+        .into_iter()
+        .zip(expected_rotation.to_array())
+    {
+        assert!((actual - expected).abs() < 1e-6, "{actual} vs {expected}");
+    }
+
     assert_eq!(masser.alpha, 1.0);
 }
 

@@ -2,6 +2,7 @@
 
 use std::f32::consts::PI;
 
+use bevy::math::Quat;
 use openfnv_data::Climate;
 use openfnv_world::World;
 
@@ -10,8 +11,7 @@ pub(crate) const MOON_SHADOW_TEXTURE: &str = "Textures\\Sky\\MoonShadow.dds";
 
 /// Engine defaults for the Masser settings.
 const MASSER_DEFAULTS: MoonSettings = MoonSettings {
-    fade_start: 55.0,
-    fade_end: 45.0,
+    fade: FadeAngles::new(55.0, 45.0),
     shadow_early_fade: 0.5,
     speed: 0.25,
     z_offset: 35.0,
@@ -20,22 +20,36 @@ const MASSER_DEFAULTS: MoonSettings = MoonSettings {
 
 /// Engine defaults for the Secunda settings.
 const SECUNDA_DEFAULTS: MoonSettings = MoonSettings {
-    fade_start: 55.0,
-    fade_end: 40.0,
+    fade: FadeAngles::new(55.0, 40.0),
     shadow_early_fade: 0.5,
     speed: 0.3,
     z_offset: 50.0,
     size: 40.0,
 };
 
+/// Start and end angles of one moon fade transition.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FadeAngles {
+    /// Angle where the fade-in completes.
+    start: f32,
+
+    /// Angle where the fade-in starts.
+    end: f32,
+}
+
+impl FadeAngles {
+    /// Builds fade angles from their named boundaries.
+    #[must_use]
+    pub(crate) const fn new(start: f32, end: f32) -> Self {
+        Self { start, end }
+    }
+}
+
 /// One climate moon's settings from game settings with executable defaults.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct MoonSettings {
-    /// Angle where the fade-in completes.
-    fade_start: f32,
-
-    /// Angle where the fade-in starts.
-    fade_end: f32,
+    /// Fade transition angles.
+    fade: FadeAngles,
 
     /// Extra angle for the narrow shadow fade.
     shadow_early_fade: f32,
@@ -94,11 +108,10 @@ pub(crate) struct MoonLook {
     /// Shadow quad opacity, capped by the star fade.
     pub shadow_alpha: f32,
 
-    /// Rotation around the Bevy X axis in radians.
-    pub rotation_x: f32,
-
-    /// Rotation around the Bevy Y axis in radians.
-    pub rotation_z: f32,
+    /// Bevy orbital rotation for the moon root.
+    ///
+    /// The renderer consumes this foreign quaternion at its transform boundary.
+    pub rotation: Quat,
 
     /// Current phase index in `0..8`.
     ///
@@ -173,10 +186,12 @@ fn resolve_one(
 ) -> MoonLook {
     let settings = settings_for(world, kind);
     let position = moon_position(settings.speed, hour, days_passed);
-    let alpha = moon_visibility(position, settings.fade_start, settings.fade_end);
-    let shadow_alpha =
-        moon_shadow_visibility(position, settings.fade_end, settings.shadow_early_fade)
-            .min(stars_alpha);
+    let alpha = moon_visibility(position, settings.fade);
+    let shadow_fade = FadeAngles::new(
+        settings.fade.end,
+        settings.fade.end - settings.shadow_early_fade,
+    );
+    let shadow_alpha = moon_shadow_visibility(position, shadow_fade).min(stars_alpha);
 
     MoonLook {
         kind,
@@ -186,8 +201,8 @@ fn resolve_one(
         size: settings.size,
         alpha,
         shadow_alpha,
-        rotation_x: position * PI / 180.0,
-        rotation_z: -settings.z_offset * PI / 180.0,
+        rotation: Quat::from_rotation_x(position * PI / 180.0)
+            * Quat::from_rotation_y(-settings.z_offset * PI / 180.0),
         phase,
     }
 }
@@ -220,8 +235,10 @@ fn settings_for(world: &World, kind: MoonKind) -> MoonSettings {
         .map_or(defaults.size, |value| value as f32);
 
     MoonSettings {
-        fade_start: float(names.0, defaults.fade_start),
-        fade_end: float(names.1, defaults.fade_end),
+        fade: FadeAngles::new(
+            float(names.0, defaults.fade.start),
+            float(names.1, defaults.fade.end),
+        ),
         shadow_early_fade: float(names.2, defaults.shadow_early_fade),
         speed: float(names.3, defaults.speed),
         z_offset: float(names.4, defaults.z_offset),
@@ -270,17 +287,17 @@ pub(crate) fn moon_position(speed: f32, hour: f32, days_passed: u32) -> f32 {
 
 /// Returns the main moon opacity from its orbital position and fade angles.
 #[must_use]
-pub(crate) fn moon_visibility(position: f32, fade_start: f32, fade_end: f32) -> f32 {
-    let late_start = 180.0 - fade_start;
-    let late_end = 180.0 - fade_end;
+pub(crate) fn moon_visibility(position: f32, fade: FadeAngles) -> f32 {
+    let late_start = 180.0 - fade.start;
+    let late_end = 180.0 - fade.end;
 
     if position > 180.0 {
         0.0
-    } else if position <= fade_start && position >= fade_end {
-        (position - fade_end) / (fade_start - fade_end)
+    } else if position <= fade.start && position >= fade.end {
+        (position - fade.end) / (fade.start - fade.end)
     } else if position >= late_start && position <= late_end {
         (late_end - position) / (late_end - late_start)
-    } else if position > fade_start && position < late_start {
+    } else if position > fade.start && position < late_start {
         1.0
     } else {
         0.0
@@ -289,21 +306,6 @@ pub(crate) fn moon_visibility(position: f32, fade_start: f32, fade_end: f32) -> 
 
 /// Returns the moon shadow opacity from its orbital position.
 #[must_use]
-pub(crate) fn moon_shadow_visibility(position: f32, fade_end: f32, shadow_early_fade: f32) -> f32 {
-    let start = fade_end;
-    let end = fade_end - shadow_early_fade;
-    let late_start = 180.0 - start;
-    let late_end = 180.0 - end;
-
-    if position > 180.0 {
-        0.0
-    } else if position <= start && position >= end {
-        (position - end) / (start - end)
-    } else if position >= late_start && position <= late_end {
-        (late_end - position) / (late_end - late_start)
-    } else if position > start && position < late_start {
-        1.0
-    } else {
-        0.0
-    }
+pub(crate) fn moon_shadow_visibility(position: f32, fade: FadeAngles) -> f32 {
+    moon_visibility(position, fade)
 }

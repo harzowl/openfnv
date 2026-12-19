@@ -235,8 +235,7 @@ fn set_visibility(visual: &MoonVisual, look: &MoonLook, views: &mut MoonViews) {
     let shadow_visible = look.shadow_alpha > 0.0 && visual.shadow_ready;
 
     if let Ok((mut transform, mut visibility)) = views.roots.get_mut(visual.root) {
-        transform.rotation =
-            Quat::from_rotation_x(look.rotation_x) * Quat::from_rotation_y(look.rotation_z);
+        transform.rotation = look.rotation;
         *visibility = if moon_visible || shadow_visible {
             Visibility::Visible
         } else {
