@@ -4,7 +4,7 @@ use std::ops::Range;
 
 mod catalog;
 
-use openfnv_obscript::{CommandArgument, CommandParameterKind, script_command_arguments};
+use openfnv_obscript::{CommandArgument, CommandParameterKind, command_arguments};
 
 use super::text::{char_len, char_slice};
 use super::types::{ActorValueName, Axis, GlobalName};
@@ -210,7 +210,7 @@ fn argument_completion(
         return no_hint(range);
     };
 
-    if let Some(arguments) = script_arguments(spec) {
+    if let Some(arguments) = canonical_arguments(spec) {
         let Some(argument) = arguments.get(argument_index) else {
             return no_hint(range);
         };
@@ -255,10 +255,10 @@ fn argument_optional(spec: &CommandSpec, argument_index: usize) -> bool {
     }
 }
 
-/// Returns the derived script-command argument schema for one table command.
-fn script_arguments(spec: &CommandSpec) -> Option<&'static [CommandArgument]> {
+/// Returns the derived command argument schema for one table command.
+fn canonical_arguments(spec: &CommandSpec) -> Option<&'static [CommandArgument]> {
     match spec.source {
-        CommandSource::Table { command } => script_command_arguments(&command.name),
+        CommandSource::Table { command } => command_arguments(&command.name),
         CommandSource::Set => None,
     }
 }
@@ -309,8 +309,7 @@ const fn parameter_hint_type(kind: CommandParameterKind) -> &'static str {
     match kind {
         CommandParameterKind::Integer | CommandParameterKind::Float => "number",
         CommandParameterKind::String => "text",
-        CommandParameterKind::Reference => "reference",
-        CommandParameterKind::Weather => "weather",
+        CommandParameterKind::Reference | CommandParameterKind::Weather => "reference",
         CommandParameterKind::Axis
         | CommandParameterKind::ActorValue
         | CommandParameterKind::Other { .. } => "value",

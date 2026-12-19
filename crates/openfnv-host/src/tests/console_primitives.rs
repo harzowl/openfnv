@@ -45,7 +45,7 @@ fn console_show_prints_floats_with_four_decimals() {
 
     assert_lines("Show 12.5", &mut host, None, true, &["Value = 12.5000"]);
     assert_lines("TST -2.25", &mut host, None, true, &["Value = -2.2500"]);
-    assert_lines("Show", &mut host, None, false, &["Usage: Show <Float>"]);
+    assert_lines("Show", &mut host, None, false, &["Usage: Show <Value>"]);
     assert_lines(
         "Show nope",
         &mut host,

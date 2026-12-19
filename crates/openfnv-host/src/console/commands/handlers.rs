@@ -1,27 +1,20 @@
-//! Registered console command handlers and table-name dispatch.
+//! Console command dispatch through canonical command definitions.
 
-mod action;
-mod actor;
-mod ownership;
-mod query;
-mod script;
-mod settings;
-mod world;
-
-use std::collections::HashMap;
-use std::sync::OnceLock;
-
-use openfnv_core::FormId;
+use openfnv_core::{FormId, GameTime};
+use openfnv_obscript::{
+    CommandArgument, CommandParameterKind, CommandScope, ConsoleArgument, ScriptError,
+};
 use openfnv_render::RenderSettings;
-use openfnv_world::World;
 
 use super::CommandResult;
-use super::parser::Invocation;
+use super::parser::{Invocation, PLAYER_REFERENCE};
+use super::types::GlobalName;
 use crate::{DataDirectory, SessionHost};
 
-pub(crate) use action::run_set;
+/// Player base form used by ownership arguments when `player` is named.
+const PLAYER_BASE: FormId = FormId::from_raw(0x0000_0007);
 
-/// Host resources handed to one console handler.
+/// Host resources handed to one console command.
 pub(crate) struct ConsoleContext<'a> {
     /// Session receiving command side effects.
     pub(crate) host: &'a mut SessionHost,
@@ -33,59 +26,7 @@ pub(crate) struct ConsoleContext<'a> {
     pub(crate) settings: Option<&'a mut RenderSettings>,
 }
 
-/// Handler entry point receiving parsed invocation data and host resources.
-type HandlerFn = fn(Invocation, ConsoleContext<'_>) -> CommandResult;
-
-/// One command handler registration collected from its definition.
-pub(crate) struct HandlerRegistration {
-    /// Canonical command name matched against table entries.
-    name: &'static str,
-
-    /// Handler entry point receiving parsed invocation data.
-    run: HandlerFn,
-}
-
-impl HandlerRegistration {
-    /// Builds a registration for one named handler function.
-    pub(crate) const fn new(name: &'static str, run: HandlerFn) -> Self {
-        Self { name, run }
-    }
-}
-
-inventory::collect!(HandlerRegistration);
-
-/// Handlers indexed by canonical command name.
-struct HandlerRegistry {
-    /// Registered handlers keyed by their table name.
-    handlers: HashMap<&'static str, &'static HandlerRegistration>,
-}
-
-impl HandlerRegistry {
-    /// Collects handlers and rejects duplicate command names.
-    fn collect() -> Result<Self, &'static str> {
-        let mut handlers = HashMap::new();
-
-        for registration in inventory::iter::<HandlerRegistration> {
-            if handlers.insert(registration.name, registration).is_some() {
-                return Err(registration.name);
-            }
-        }
-
-        Ok(Self { handlers })
-    }
-}
-
-/// Lazily collected handler registry shared by all console runs.
-static REGISTRY: OnceLock<Result<HandlerRegistry, &'static str>> = OnceLock::new();
-
-/// Returns the collected registry or the first duplicate command name.
-fn registry() -> Result<&'static HandlerRegistry, &'static str> {
-    let result = REGISTRY.get_or_init(HandlerRegistry::collect);
-
-    result.as_ref().map_err(|name| *name)
-}
-
-/// Dispatches one parsed invocation to its registered handler.
+/// Dispatches one parsed invocation through its canonical command definition.
 pub(super) fn execute(
     invocation: Invocation,
     host: &mut SessionHost,
@@ -93,64 +34,232 @@ pub(super) fn execute(
     settings: Option<&mut RenderSettings>,
 ) -> CommandResult {
     let name = invocation.command.name.as_str();
-    let registration = match registry() {
-        Ok(registry) => registry.handlers.get(name).copied(),
-        Err(duplicate) => {
-            return CommandResult::error(format!(
-                "Console handler registry error: duplicate {duplicate}."
-            ));
-        }
+    let Some(definition) = openfnv_obscript::command_definition(name) else {
+        return not_implemented(name);
     };
 
-    match registration {
-        Some(registration) => (registration.run)(
-            invocation,
-            ConsoleContext {
-                host,
-                data,
-                settings,
-            },
-        ),
-        // TODO(#405): add handlers for the remaining retail command table entries.
-        None => CommandResult::error(format!("Command \"{name}\" is not implemented.")),
+    if definition.unimplemented {
+        return not_implemented(name);
+    }
+
+    let context = ConsoleContext {
+        host,
+        data,
+        settings,
+    };
+    let arguments = match prepare_arguments(&invocation, definition.arguments, &context) {
+        Ok(arguments) => arguments,
+        Err(result) => return result,
+    };
+
+    dispatch(
+        name,
+        invocation.owner,
+        definition.scope,
+        &arguments,
+        context,
+    )
+}
+
+/// Dispatches one resolved command invocation by definition scope.
+fn dispatch(
+    name: &str,
+    owner: Option<FormId>,
+    scope: CommandScope,
+    arguments: &[ConsoleArgument],
+    context: ConsoleContext<'_>,
+) -> CommandResult {
+    match scope {
+        CommandScope::Console => run_console_scope(name, owner, arguments, context),
+        CommandScope::Script => run_script_scope(name, owner, arguments, context),
+        CommandScope::Parser => not_implemented(name),
     }
 }
 
-/// Builds the standard usage failure for one parsed invocation.
-pub(super) fn usage_error(invocation: &super::parser::Invocation) -> CommandResult {
-    CommandResult::failed(invocation.usage())
+/// Executes one console-scope command definition through the host adapter.
+fn run_console_scope(
+    name: &str,
+    owner: Option<FormId>,
+    arguments: &[ConsoleArgument],
+    context: ConsoleContext<'_>,
+) -> CommandResult {
+    let ConsoleContext {
+        host,
+        data,
+        settings,
+    } = context;
+    let mut runtime = super::host::HostConsole::new(host, data, settings);
+
+    match openfnv_obscript::execute_console_command(name, arguments, owner, &mut runtime) {
+        Some(Ok(outcome)) => outcome,
+        Some(Err(error)) => error_result(name, error),
+        None => not_implemented(name),
+    }
 }
 
-/// Resolves a console form query by hexadecimal FormID or editor-ID lookup.
-pub(super) fn resolve_form_query(
-    session: &openfnv_game::Session,
-    query: &str,
-    known: impl Fn(&World, FormId) -> bool,
-    by_name: impl Fn(&World, &str) -> Option<FormId>,
-) -> Option<FormId> {
-    let hex = query
-        .strip_prefix("0x")
-        .or_else(|| query.strip_prefix("0X"))
-        .unwrap_or(query);
+/// Executes one script-scope command definition through the session runtime.
+fn run_script_scope(
+    name: &str,
+    owner: Option<FormId>,
+    arguments: &[ConsoleArgument],
+    context: ConsoleContext<'_>,
+) -> CommandResult {
+    let ConsoleContext { host, .. } = context;
+    let Some(session) = host.session.as_mut() else {
+        return CommandResult::done();
+    };
 
-    session.with_world(|world| {
-        if let Ok(raw) = u32::from_str_radix(hex, 16) {
-            let id = FormId::from_raw(raw);
-
-            if known(world, id) {
-                return Some(id);
-            }
+    match session.execute_console_command(name, arguments, owner) {
+        Some(Ok(output)) => {
+            CommandResult::ok(output.display.format(output.value).into_iter().collect())
         }
-
-        by_name(world, query)
-    })
+        Some(Err(error)) => error_result(name, error),
+        None => not_implemented(name),
+    }
 }
 
-/// Returns every registered handler name for registry tests.
-#[cfg(test)]
-pub(crate) fn registered_names() -> Vec<&'static str> {
-    inventory::iter::<HandlerRegistration>
-        .into_iter()
-        .map(|registration| registration.name)
-        .collect()
+/// Sets the session clock from a `set gamehour to <value>` statement.
+pub(crate) fn run_set(global: GlobalName, value: f64, host: &mut SessionHost) -> CommandResult {
+    let hours = value as f32;
+
+    if !hours.is_finite() {
+        return CommandResult::error("Invalid numeric value.");
+    }
+
+    match global {
+        GlobalName::GameHour => {
+            if let Some(session) = host.session.as_mut() {
+                session.set_game_hour(GameTime::from_hours(hours));
+            }
+
+            CommandResult::done()
+        }
+    }
+}
+
+/// Builds the standard not-implemented failure for one retail command name.
+fn not_implemented(name: &str) -> CommandResult {
+    CommandResult::error(format!("Command \"{name}\" is not implemented."))
+}
+
+/// Maps one script failure to the console response text.
+fn error_result(name: &str, error: ScriptError) -> CommandResult {
+    match error {
+        ScriptError::MissingReference | ScriptError::MissingOwner => {
+            CommandResult::error("Unknown reference.")
+        }
+        ScriptError::BadArguments => CommandResult::error("Invalid arguments."),
+        ScriptError::UnsupportedCommand { .. } => not_implemented(name),
+        _ => CommandResult::error("Command failed."),
+    }
+}
+
+/// Converts parsed invocation values into resolved command arguments.
+fn prepare_arguments(
+    invocation: &Invocation,
+    schema: &[CommandArgument],
+    context: &ConsoleContext<'_>,
+) -> Result<Vec<ConsoleArgument>, CommandResult> {
+    let mut arguments = Vec::with_capacity(invocation.arguments.len());
+
+    for (index, value) in invocation.arguments.iter().enumerate() {
+        let Some(argument) = schema.get(index) else {
+            return Err(invalid_arguments());
+        };
+
+        arguments.push(prepare_argument(value, argument, context)?);
+    }
+
+    Ok(arguments)
+}
+
+/// Resolves one parsed console value according to its command argument kind.
+fn prepare_argument(
+    value: &super::types::ArgumentValue,
+    argument: &CommandArgument,
+    context: &ConsoleContext<'_>,
+) -> Result<ConsoleArgument, CommandResult> {
+    match argument.kind {
+        CommandParameterKind::Reference => prepare_reference(value, argument, context),
+        CommandParameterKind::Weather => prepare_weather(value, context),
+        CommandParameterKind::String | CommandParameterKind::Other { .. } => {
+            Ok(ConsoleArgument::Text {
+                value: value.text().ok_or_else(invalid_arguments)?.to_string(),
+            })
+        }
+        CommandParameterKind::Integer | CommandParameterKind::Float => {
+            Ok(ConsoleArgument::Number {
+                value: value.number().ok_or_else(invalid_arguments)?,
+            })
+        }
+        CommandParameterKind::Axis => prepare_axis(value),
+        CommandParameterKind::ActorValue => Ok(ConsoleArgument::ActorValue {
+            value: value.actor_value().ok_or_else(invalid_arguments)?,
+        }),
+    }
+}
+
+/// Resolves one form or owner argument to a loaded form ID.
+fn prepare_reference(
+    value: &super::types::ArgumentValue,
+    argument: &CommandArgument,
+    context: &ConsoleContext<'_>,
+) -> Result<ConsoleArgument, CommandResult> {
+    let query = value.text().ok_or_else(invalid_arguments)?;
+    let form = resolve_form(context, query, argument.name == "Owner")
+        .ok_or_else(|| CommandResult::error(format!("Unknown reference: {query}")))?;
+
+    Ok(ConsoleArgument::Reference { reference: form })
+}
+
+/// Resolves one weather argument to a loaded weather form ID.
+fn prepare_weather(
+    value: &super::types::ArgumentValue,
+    context: &ConsoleContext<'_>,
+) -> Result<ConsoleArgument, CommandResult> {
+    let query = value.text().ok_or_else(invalid_arguments)?;
+    let form = resolve_weather(context, query)
+        .ok_or_else(|| CommandResult::error(format!("Weather not found: {query}")))?;
+
+    Ok(ConsoleArgument::Reference { reference: form })
+}
+
+/// Converts one parsed axis token to its script selector byte.
+fn prepare_axis(value: &super::types::ArgumentValue) -> Result<ConsoleArgument, CommandResult> {
+    let axis = value.axis().ok_or_else(invalid_arguments)?;
+    let byte = match axis.label() {
+        "x" => b'X',
+        "y" => b'Y',
+        "z" => b'Z',
+        _ => return Err(invalid_arguments()),
+    };
+
+    Ok(ConsoleArgument::Axis { axis: byte })
+}
+
+/// Builds the standard invalid-arguments failure.
+fn invalid_arguments() -> CommandResult {
+    CommandResult::error("Invalid arguments.")
+}
+
+/// Resolves one console form query against the loaded world.
+fn resolve_form(context: &ConsoleContext<'_>, query: &str, owner_field: bool) -> Option<FormId> {
+    if query.eq_ignore_ascii_case("player") {
+        return Some(if owner_field {
+            PLAYER_BASE
+        } else {
+            PLAYER_REFERENCE
+        });
+    }
+
+    let session = context.host.session.as_ref()?;
+
+    session.with_world(|world| world.form_by_query(query))
+}
+
+/// Resolves one console weather query against the loaded world.
+fn resolve_weather(context: &ConsoleContext<'_>, query: &str) -> Option<FormId> {
+    let session = context.host.session.as_ref()?;
+
+    session.with_world(|world| world.weather_form_by_query(query))
 }

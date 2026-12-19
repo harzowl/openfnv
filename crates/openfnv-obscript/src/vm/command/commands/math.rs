@@ -4,61 +4,84 @@ use crate::ObscriptCommand;
 use crate::error::ScriptError;
 use crate::vm::command::{CommandContext, ExecuteCommand};
 
-/// Defines one degree-based trigonometric command with an inverse arc flag.
-macro_rules! trig_command {
-    ($name:ident, $index:literal, $command:literal, $forward:ident, $inverse:ident, $doc:literal) => {
-        #[doc = $doc]
-        #[derive(Debug, ObscriptCommand)]
-        #[command(index = $index, name = $command)]
-        struct $name {
-            /// Angle in degrees, or a ratio when the arc flag is non-zero.
-            #[arg(number)]
-            degrees: f64,
-
-            /// Optional non-zero flag selecting the inverse function in degrees.
-            #[arg(integer, optional, default = 0)]
-            arc: i32,
-        }
-
-        impl ExecuteCommand for $name {
-            fn execute(self, _context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-                let value = self.degrees as f32;
-                let result = if self.arc == 0 {
-                    value.to_radians().$forward()
-                } else {
-                    value.$inverse().to_degrees()
-                };
-
-                Ok(f64::from(result))
-            }
-        }
+/// Evaluates one degree-based trigonometric command or its inverse.
+fn trig_result(degrees: f64, arc: i32, forward: fn(f32) -> f32, inverse: fn(f32) -> f32) -> f64 {
+    let value = degrees as f32;
+    let result = if arc == 0 {
+        forward(value.to_radians())
+    } else {
+        inverse(value).to_degrees()
     };
+
+    f64::from(result)
 }
 
-trig_command!(
-    Sin,
-    0x21c,
-    "Sin",
-    sin,
-    asin,
-    "Computes the sine of an angle in degrees, or the arcsine in degrees."
-);
-trig_command!(
-    Cos,
-    0x21d,
-    "Cos",
-    cos,
-    acos,
-    "Computes the cosine of an angle in degrees, or the arccosine in degrees."
-);
-trig_command!(
-    Tan,
-    0x21e,
-    "Tan",
-    tan,
-    atan,
-    "Computes the tangent of an angle in degrees, or the arctangent in degrees."
-);
+/// Computes the sine of an angle in degrees, or the arcsine in degrees.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x21c, name = "Sin")]
+struct Sin {
+    /// Angle in degrees, or a ratio when the arc flag is non-zero.
+    #[arg(number)]
+    degrees: f64,
+
+    /// Optional non-zero flag selecting the inverse function in degrees.
+    #[arg(integer, optional, default = 0)]
+    arc: i32,
+}
+
+impl ExecuteCommand for Sin {
+    fn execute(self, _context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(trig_result(self.degrees, self.arc, f32::sin, f32::asin))
+    }
+}
+
+/// Computes the cosine of an angle in degrees, or the arccosine in degrees.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x21d, name = "Cos")]
+struct Cos {
+    /// Angle in degrees, or a ratio when the arc flag is non-zero.
+    #[arg(number)]
+    degrees: f64,
+
+    /// Optional non-zero flag selecting the arccosine in degrees.
+    #[arg(integer, optional, default = 0)]
+    arc_cosine: i32,
+}
+
+impl ExecuteCommand for Cos {
+    fn execute(self, _context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(trig_result(
+            self.degrees,
+            self.arc_cosine,
+            f32::cos,
+            f32::acos,
+        ))
+    }
+}
+
+/// Computes the tangent of an angle in degrees, or the arctangent in degrees.
+#[derive(Debug, ObscriptCommand)]
+#[command(index = 0x21e, name = "Tan")]
+struct Tan {
+    /// Angle in degrees, or a ratio when the arc flag is non-zero.
+    #[arg(number)]
+    degrees: f64,
+
+    /// Optional non-zero flag selecting the arctangent in degrees.
+    #[arg(integer, optional, default = 0)]
+    arc_tangent: i32,
+}
+
+impl ExecuteCommand for Tan {
+    fn execute(self, _context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
+        Ok(trig_result(
+            self.degrees,
+            self.arc_tangent,
+            f32::tan,
+            f32::atan,
+        ))
+    }
+}
 
 /// Computes the square root of one value.
 #[derive(Debug, ObscriptCommand)]

@@ -11,7 +11,7 @@ use openfnv_data::Script;
 /// copied on the first write after a run publishes it. Unchanged runs share
 /// the map with the snapshot and skip republishing.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct Locals {
+pub struct Locals {
     /// Variable values keyed by variable ID; missing IDs read as zero.
     ///
     /// Reference counting lets published snapshots share the map until a write.

@@ -127,7 +127,7 @@ impl<'ast> Visit<'ast> for BoundaryVisitor {
 }
 
 /// Returns the last path segment of an impl's owner type.
-fn self_type_name(ty: &syn::Type) -> Option<String> {
+pub(crate) fn self_type_name(ty: &syn::Type) -> Option<String> {
     let syn::Type::Path(path) = ty else {
         return None;
     };

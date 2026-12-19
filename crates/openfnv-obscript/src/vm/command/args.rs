@@ -11,7 +11,7 @@ use crate::ScriptHost;
 use crate::error::ScriptError;
 
 /// Reads a counted sequence of typed script arguments.
-pub(crate) struct ArgumentReader<'a> {
+pub struct ArgumentReader<'a> {
     /// Cursor over the packed parameter bytes after the count.
     cursor: Cursor<'a>,
 
@@ -24,7 +24,7 @@ pub(crate) struct ArgumentReader<'a> {
 
 impl<'a> ArgumentReader<'a> {
     /// Starts a reader and checks the count against the field shape.
-    pub(crate) fn new(params: &'a [u8], required: u16, total: u16) -> Result<Self, ScriptError> {
+    pub fn new(params: &'a [u8], required: u16, total: u16) -> Result<Self, ScriptError> {
         if params.is_empty() {
             if required == 0 {
                 return Ok(Self {
@@ -52,7 +52,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Returns whether another declared argument remains.
-    pub(crate) fn has_next(&self) -> bool {
+    pub fn has_next(&self) -> bool {
         self.parsed < self.count
     }
 
@@ -68,14 +68,14 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Reads one raw axis selector byte.
-    pub(crate) fn next_axis(&mut self) -> Result<u8, ScriptError> {
+    pub fn next_axis(&mut self) -> Result<u8, ScriptError> {
         self.take_next()?;
 
         self.cursor.u8()
     }
 
     /// Reads one length-prefixed UTF-8 string operand.
-    pub(crate) fn next_string(&mut self) -> Result<String, ScriptError> {
+    pub fn next_string(&mut self) -> Result<String, ScriptError> {
         self.take_next()?;
 
         let length = usize::from(self.cursor.u16()?);
@@ -85,7 +85,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Reads one referenced-object operand and resolves it through the script.
-    pub(crate) fn next_reference(
+    pub fn next_reference(
         &mut self,
         script: &Script,
         locals: &Locals,
@@ -102,7 +102,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Reads one raw two-byte actor-value index operand.
-    pub(crate) fn next_actor_value(&mut self) -> Result<ActorValue, ScriptError> {
+    pub fn next_actor_value(&mut self) -> Result<ActorValue, ScriptError> {
         self.take_next()?;
 
         let raw = i32::from(self.cursor.i16()?);
@@ -111,7 +111,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Reads one numeric operand and evaluates it to `f64`.
-    pub(crate) fn next_number(
+    pub fn next_number(
         &mut self,
         script: &Script,
         locals: &Locals,
@@ -123,7 +123,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Reads one numeric operand and truncates it to an `i32`.
-    pub(crate) fn next_integer(
+    pub fn next_integer(
         &mut self,
         script: &Script,
         locals: &Locals,
@@ -135,7 +135,7 @@ impl<'a> ArgumentReader<'a> {
     }
 
     /// Rejects trailing bytes after all declared fields are decoded.
-    pub(crate) fn finish(self) -> Result<(), ScriptError> {
+    pub fn finish(self) -> Result<(), ScriptError> {
         if self.cursor.is_empty() {
             Ok(())
         } else {

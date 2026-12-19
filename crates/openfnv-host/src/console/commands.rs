@@ -1,7 +1,9 @@
 //! Retail-table-driven console parsing, dispatch and command execution.
 
+mod definitions;
 mod handlers;
 mod help;
+mod host;
 mod parser;
 mod save;
 pub(crate) use openfnv_ui::console::types;
@@ -13,79 +15,7 @@ use crate::{DataDirectory, SessionHost};
 use handlers as command_handlers;
 use parser::ParsedInput;
 
-/// Outcome of one executed console line with its printed lines and status.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct CommandResult {
-    /// Lines printed to the console output buffer.
-    pub(crate) lines: Vec<String>,
-
-    /// Whether the command completed without a failure message.
-    pub(crate) success: bool,
-
-    /// Optional toast queued by host-facing commands.
-    pub(crate) toast: Option<String>,
-
-    /// Whether the command mutated the live settings view.
-    pub(crate) settings_changed: bool,
-
-    /// Whether the command requested closing the console overlay.
-    pub(crate) close_console: bool,
-}
-
-impl CommandResult {
-    /// Builds a successful result carrying optional output lines.
-    pub(crate) fn ok(lines: Vec<String>) -> Self {
-        Self {
-            lines,
-            success: true,
-            toast: None,
-            settings_changed: false,
-            close_console: false,
-        }
-    }
-
-    /// Builds a silent successful result.
-    pub(crate) fn done() -> Self {
-        Self::ok(Vec::new())
-    }
-
-    /// Builds a failed result carrying failure output lines.
-    pub(crate) fn failed(lines: Vec<String>) -> Self {
-        Self {
-            lines,
-            success: false,
-            toast: None,
-            settings_changed: false,
-            close_console: false,
-        }
-    }
-
-    /// Marks that this command mutated the live settings view.
-    pub(crate) fn with_settings_change(mut self) -> Self {
-        self.settings_changed = true;
-
-        self
-    }
-
-    /// Marks that this command requested closing the console overlay.
-    pub(crate) fn with_close_console(mut self) -> Self {
-        self.close_console = true;
-
-        self
-    }
-
-    /// Builds a failed result with one error line.
-    pub(crate) fn error(message: impl Into<String>) -> Self {
-        Self::failed(vec![message.into()])
-    }
-
-    /// Attaches one top-right toast message to this result.
-    pub(crate) fn with_toast(mut self, message: impl Into<String>) -> Self {
-        self.toast = Some(message.into());
-
-        self
-    }
-}
+pub(crate) use openfnv_obscript::ConsoleOutcome as CommandResult;
 
 /// Runs one console line and returns printed output lines.
 ///
@@ -116,12 +46,6 @@ pub(crate) fn execute_line_result(
         Err(error) if error.is_empty() => CommandResult::done(),
         Err(error) => CommandResult::error(error),
     }
-}
-
-/// Returns every registered console handler name for registry tests.
-#[cfg(test)]
-pub(crate) fn registered_handler_names() -> Vec<&'static str> {
-    command_handlers::registered_names()
 }
 
 /// Returns whether a command token resolves in the retail command table.

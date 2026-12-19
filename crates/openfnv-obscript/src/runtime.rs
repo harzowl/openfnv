@@ -14,6 +14,7 @@ use crate::vm::bytecode;
 use crate::vm::locals::Locals;
 
 mod actors;
+mod console;
 mod inventory;
 mod variables;
 

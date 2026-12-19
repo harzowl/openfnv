@@ -1,10 +1,7 @@
-//! Retail table-backed `help` output and handler.
+//! Retail table-backed `help` output.
 
 use openfnv_obscript::{CommandScope, command_table};
 
-use super::CommandResult;
-use super::handlers::{ConsoleContext, HandlerRegistration};
-use super::parser::Invocation;
 use crate::SessionHost;
 
 /// Header printed before console commands in `help` output.
@@ -17,8 +14,7 @@ const SCRIPT_HEADER: &str = "----SCRIPT FUNCTIONS--------------------";
 const SETTINGS_HEADER: &str = "----GAME SETTINGS--------------------";
 
 /// Lists console and script commands matching an optional search string.
-fn run_help(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResult {
-    let query = invocation.text(0).unwrap_or("");
+pub(super) fn lines(host: &SessionHost, query: &str) -> Vec<String> {
     let mut lines = vec![CONSOLE_HEADER.to_string()];
 
     append_scope(&mut lines, CommandScope::Console, query);
@@ -27,14 +23,10 @@ fn run_help(invocation: Invocation, context: ConsoleContext<'_>) -> CommandResul
 
     if !query.is_empty() {
         lines.push(SETTINGS_HEADER.to_string());
-        append_settings(&mut lines, context.host, query);
+        append_settings(&mut lines, host, query);
     }
 
-    CommandResult::ok(lines)
-}
-
-inventory::submit! {
-    HandlerRegistration::new("Help", run_help)
+    lines
 }
 
 /// Appends formatted lines for one command table scope matching the query.

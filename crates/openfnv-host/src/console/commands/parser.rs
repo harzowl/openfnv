@@ -39,35 +39,6 @@ pub(super) struct Invocation {
     pub(super) arguments: Vec<ArgumentValue>,
 }
 
-impl Invocation {
-    /// Returns the text token at one argument position.
-    pub(super) fn text(&self, index: usize) -> Option<&str> {
-        self.arguments.get(index).and_then(ArgumentValue::text)
-    }
-
-    /// Returns the numeric value at one argument position.
-    pub(super) fn number(&self, index: usize) -> Option<f64> {
-        self.arguments.get(index).and_then(ArgumentValue::number)
-    }
-
-    /// Returns the axis at one argument position.
-    pub(super) fn axis(&self, index: usize) -> Option<Axis> {
-        self.arguments.get(index).and_then(ArgumentValue::axis)
-    }
-
-    /// Returns the actor value at one argument position.
-    pub(super) fn actor_value(&self, index: usize) -> Option<ActorValueName> {
-        self.arguments
-            .get(index)
-            .and_then(ArgumentValue::actor_value)
-    }
-
-    /// Returns the usage line for this command when argument data is invalid.
-    pub(super) fn usage(&self) -> Vec<String> {
-        vec![format!("Usage: {}", self.command.syntax())]
-    }
-}
-
 /// Parses one console line using the retail command table metadata.
 pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput, String> {
     let tokens = tokenize(line);
@@ -89,9 +60,11 @@ pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput,
         Some(prefix) => Some(resolve_owner(prefix, host)?),
         None => None,
     };
+    let requires_reference = openfnv_obscript::command_definition(&command.name)
+        .map_or(command.requires_reference, |definition| definition.owner);
     let owner = explicit_owner
         .or_else(|| default_owner(host))
-        .or_else(|| command.requires_reference.then_some(PLAYER_REFERENCE));
+        .or_else(|| requires_reference.then_some(PLAYER_REFERENCE));
     let arguments = parse_arguments(command, &tokens[1..])?;
 
     Ok(ParsedInput::Command {
@@ -200,21 +173,80 @@ fn parse_set(tokens: &[String]) -> Result<ParsedInput, String> {
     Ok(ParsedInput::Set { global, value })
 }
 
-/// Parses positional arguments according to the table parameter descriptors.
-fn parse_arguments(command: &CommandInfo, tokens: &[String]) -> Result<Vec<ArgumentValue>, String> {
-    let required = command
+/// Returns the derived argument schema when a canonical definition exists.
+fn canonical_schema(command: &CommandInfo) -> Option<&'static [openfnv_obscript::CommandArgument]> {
+    openfnv_obscript::command_arguments(&command.name)
+}
+
+/// Formats one command usage line from the canonical definition or table metadata.
+fn command_syntax(command: &CommandInfo) -> String {
+    let Some(arguments) = canonical_schema(command) else {
+        return command.syntax();
+    };
+    let mut text = command.name.clone();
+
+    for argument in arguments {
+        let label = if argument.name.is_empty() {
+            "Value"
+        } else {
+            argument.name
+        };
+
+        if argument.optional {
+            text.push_str(&format!(" [<{label}>]"));
+        } else {
+            text.push_str(&format!(" <{label}>"));
+        }
+    }
+
+    text
+}
+
+/// Returns one positional parameter kind and optionality.
+struct ParameterSpec {
+    /// Argument category used by the parser.
+    kind: CommandParameterKind,
+
+    /// Whether the argument may be omitted.
+    optional: bool,
+}
+
+/// Returns table metadata fallback parameters for commands without a definition.
+fn table_parameters(command: &CommandInfo) -> Vec<ParameterSpec> {
+    command
         .parameters
+        .iter()
+        .map(|parameter| ParameterSpec {
+            kind: parameter.kind,
+            optional: parameter.optional,
+        })
+        .collect()
+}
+
+/// Parses positional arguments according to the canonical schema or table metadata.
+fn parse_arguments(command: &CommandInfo, tokens: &[String]) -> Result<Vec<ArgumentValue>, String> {
+    let schema: Vec<ParameterSpec> = match canonical_schema(command) {
+        Some(arguments) => arguments
+            .iter()
+            .map(|argument| ParameterSpec {
+                kind: argument.kind,
+                optional: argument.optional,
+            })
+            .collect(),
+        None => table_parameters(command),
+    };
+    let required = schema
         .iter()
         .filter(|parameter| !parameter.optional)
         .count();
 
-    if tokens.len() < required || tokens.len() > command.parameters.len() {
-        return Err(format!("Usage: {}", command.syntax()));
+    if tokens.len() < required || tokens.len() > schema.len() {
+        return Err(format!("Usage: {}", command_syntax(command)));
     }
 
     let mut arguments = Vec::with_capacity(tokens.len());
 
-    for (parameter, token) in command.parameters.iter().zip(tokens) {
+    for (parameter, token) in schema.iter().zip(tokens) {
         arguments.push(parse_argument(parameter.kind, token)?);
     }
 

@@ -7,10 +7,13 @@
 //! game session supplies player pose, weather and interior state through
 //! [`ScriptView`] and executes the runtime through [`ScriptRuntime`].
 
+extern crate self as openfnv_obscript;
+
 mod actor_state;
 mod command_parameter;
 mod command_status;
 mod command_table;
+mod console_command;
 mod error;
 mod host;
 mod inventory;
@@ -23,10 +26,16 @@ mod vm;
 pub use openfnv_obscript_derive::ObscriptCommand;
 
 pub use openfnv_data::ActorValue;
+pub use openfnv_data::Script;
 
 pub use command_parameter::{CommandArgument, CommandParameter, CommandParameterKind};
 pub use command_status::{CommandBlocker, CommandStatus};
 pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
+pub use console_command::{
+    CommandDefinition, ConsoleArgument, ConsoleCommand, ConsoleCommandContext,
+    ConsoleCommandOutput, ConsoleCommandRegistration, ConsoleDisplay, ConsoleHost, ConsoleOutcome,
+    ExecuteConsoleCommand,
+};
 
 /// Returns the canonical names of all registered ObScript runtime commands.
 #[must_use]
@@ -34,10 +43,64 @@ pub fn registered_script_commands() -> Vec<&'static str> {
     vm::command::registered_script_commands()
 }
 
+/// Returns the canonical names of all implemented console-only commands.
+#[must_use]
+pub fn registered_console_commands() -> Vec<&'static str> {
+    console_command::registered_console_commands()
+}
+
+/// Returns the canonical names of all declared script commands.
+#[must_use]
+pub fn declared_script_commands() -> Vec<&'static str> {
+    vm::command::declared_script_commands()
+}
+
+/// Returns the canonical names of all declared console-only commands.
+#[must_use]
+pub fn declared_console_commands() -> Vec<&'static str> {
+    console_command::declared_console_commands()
+}
+
 /// Returns the derived argument schema for one registered script command.
 #[must_use]
 pub fn script_command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
     vm::command::script_command_arguments(name)
+}
+
+/// Returns the derived argument schema for any declared command.
+#[must_use]
+pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
+    vm::command::script_command_arguments(name).or_else(|| {
+        console_command::registration(name).map(|registration| registration.definition.arguments)
+    })
+}
+
+/// Returns one declared command definition by canonical name.
+#[must_use]
+pub fn command_definition(name: &str) -> Option<CommandDefinition> {
+    vm::command::script_command_definition(name)
+        .or_else(|| console_command::registration(name).map(|registration| registration.definition))
+}
+
+/// Returns every declared script and console command definition.
+#[must_use]
+pub fn command_definitions() -> Vec<CommandDefinition> {
+    let mut definitions = vm::command::script_command_definitions();
+
+    definitions.extend(console_command::declared_definitions());
+
+    definitions
+}
+
+/// Executes one implemented console-scope command definition.
+#[must_use]
+pub fn execute_console_command(
+    name: &str,
+    args: &[ConsoleArgument],
+    owner: Option<openfnv_core::FormId>,
+    host: &mut dyn ConsoleHost,
+) -> Option<Result<ConsoleOutcome, ScriptError>> {
+    console_command::execute(name, args, owner, host)
 }
 
 pub use error::ScriptError;
@@ -53,3 +116,21 @@ pub use variables::{ScriptLocalsView, ScriptVariableKind, ScriptVariableValue, S
 
 #[cfg(test)]
 mod tests;
+
+/// Derive macro support types, not part of the public API.
+#[doc(hidden)]
+pub mod __command_support {
+    pub use openfnv_data::Script;
+
+    pub use crate::command_parameter::{CommandArgument, CommandParameterKind};
+    pub use crate::console_command::{
+        ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandRegistration,
+        ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
+    };
+    pub use crate::error::ScriptError;
+    pub use crate::vm::command::args::ArgumentReader;
+    pub use crate::vm::command::{
+        CommandContext, CommandMetadata, CommandRegistration, ExecuteCommand, ObscriptCommand,
+    };
+    pub use crate::vm::locals::Locals;
+}

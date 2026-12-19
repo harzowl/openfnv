@@ -49,13 +49,13 @@ fn sets_and_queries_cell_ownership() {
     assert_eq!(
         fixture.call(
             0x118,
-            None,
+            Some(ACTOR_REF),
             &[ref_arg(RefIndex::OWNED_CELL), ref_arg(RefIndex::FACTION)]
         ),
         1.0
     );
     assert_eq!(
-        fixture.call(0x118, None, &[ref_arg(RefIndex::OWNED_CELL)]),
+        fixture.call(0x118, Some(ACTOR_REF), &[ref_arg(RefIndex::OWNED_CELL)]),
         0.0
     );
 
@@ -67,7 +67,7 @@ fn sets_and_queries_cell_ownership() {
     assert_eq!(
         fixture.call(
             0x118,
-            None,
+            Some(ACTOR_REF),
             &[ref_arg(RefIndex::CELL_INT), ref_arg(RefIndex::ACTOR_BASE)]
         ),
         1.0
@@ -75,13 +75,13 @@ fn sets_and_queries_cell_ownership() {
 
     fixture.call(0x119, None, &[ref_arg(RefIndex::CELL_INT)]);
     assert_eq!(
-        fixture.call(0x118, None, &[ref_arg(RefIndex::CELL_INT)]),
+        fixture.call(0x118, Some(ACTOR_REF), &[ref_arg(RefIndex::CELL_INT)]),
         1.0
     );
     assert_eq!(
         fixture.call(
             0x118,
-            None,
+            Some(ACTOR_REF),
             &[ref_arg(RefIndex::CELL_INT), ref_arg(RefIndex::ACTOR_BASE)]
         ),
         0.0

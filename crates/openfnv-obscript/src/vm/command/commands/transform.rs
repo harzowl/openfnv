@@ -34,7 +34,7 @@ impl ExecuteCommand for SetPos {
 
 /// Returns one rotation angle axis of the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x008, name = "GetAngle", owner)]
+#[command(index = 0x008, name = "GetAngle", owner, console_result = axis)]
 struct GetAngle {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]

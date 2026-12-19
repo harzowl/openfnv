@@ -5,7 +5,7 @@ use super::super::prelude::*;
 
 /// Reports whether the caller is an actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x161, name = "IsActor", owner)]
+#[command(index = 0x161, name = "IsActor", owner, console_result = flag)]
 struct IsActor {}
 
 impl ExecuteCommand for IsActor {
@@ -16,7 +16,7 @@ impl ExecuteCommand for IsActor {
 
 /// Reports whether the actor base is a creature.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x040, name = "GetIsCreature", owner)]
+#[command(index = 0x040, name = "GetIsCreature", owner, console_result = flag)]
 struct GetIsCreature {}
 
 impl ExecuteCommand for GetIsCreature {
@@ -27,7 +27,7 @@ impl ExecuteCommand for GetIsCreature {
 
 /// Reports whether a creature belongs to one creature family.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1b6, name = "GetIsCreatureType", owner)]
+#[command(index = 0x1b6, name = "GetIsCreatureType", owner, console_result = flag)]
 struct GetIsCreatureType {
     /// Creature family byte.
     #[arg(integer)]
@@ -45,7 +45,7 @@ impl ExecuteCommand for GetIsCreatureType {
 
 /// Reports whether the actor belongs to a child race.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x16d, name = "IsChild", owner)]
+#[command(index = 0x16d, name = "IsChild", owner, console_result = flag)]
 struct IsChild {}
 
 impl ExecuteCommand for IsChild {
@@ -56,7 +56,7 @@ impl ExecuteCommand for IsChild {
 
 /// Reports whether the actor's race is playable.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0fe, name = "GetIsPlayableRace", owner)]
+#[command(index = 0x0fe, name = "GetIsPlayableRace", owner, console_result = flag)]
 struct GetIsPlayableRace {}
 
 impl ExecuteCommand for GetIsPlayableRace {
@@ -67,7 +67,7 @@ impl ExecuteCommand for GetIsPlayableRace {
 
 /// Reports whether the actor's race matches a race form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x045, name = "GetIsRace", owner)]
+#[command(index = 0x045, name = "GetIsRace", owner, console_result = flag)]
 struct GetIsRace {
     /// Race form compared with the actor base.
     #[arg(reference)]
@@ -82,7 +82,7 @@ impl ExecuteCommand for GetIsRace {
 
 /// Reports whether the actor's class matches a class form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x044, name = "GetIsClass", owner)]
+#[command(index = 0x044, name = "GetIsClass", owner, console_result = flag)]
 struct GetIsClass {
     /// Class form compared with the actor base.
     #[arg(reference)]
@@ -100,7 +100,7 @@ impl ExecuteCommand for GetIsClass {
 
 /// Reports whether the actor's sex matches an engine sex code.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x046, name = "GetIsSex", owner)]
+#[command(index = 0x046, name = "GetIsSex", owner, console_result = flag)]
 struct GetIsSex {
     /// Engine sex code (`0` male, `1` female).
     #[arg(integer)]
@@ -115,7 +115,7 @@ impl ExecuteCommand for GetIsSex {
 
 /// Reports whether the actor's voice type matches a voice-type form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ab, name = "GetIsVoiceType", owner)]
+#[command(index = 0x1ab, name = "GetIsVoiceType", owner, console_result = flag)]
 struct GetIsVoiceType {
     /// Voice-type form compared with the actor base.
     #[arg(reference)]
@@ -133,7 +133,7 @@ impl ExecuteCommand for GetIsVoiceType {
 
 /// Reports whether the caller and another actor share a race.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x02b, name = "SameRace", owner)]
+#[command(index = 0x02b, name = "SameRace", owner, console_result = flag)]
 struct SameRace {
     /// Actor compared with the caller.
     #[arg(reference)]
@@ -151,7 +151,7 @@ impl ExecuteCommand for SameRace {
 
 /// Reports whether the caller and another actor share a sex.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x02c, name = "SameSex", owner)]
+#[command(index = 0x02c, name = "SameSex", owner, console_result = flag)]
 struct SameSex {
     /// Actor compared with the caller.
     #[arg(reference)]
@@ -169,7 +169,7 @@ impl ExecuteCommand for SameSex {
 
 /// Reports whether the caller shares a race with the player.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x086, name = "SameRaceAsPC", owner)]
+#[command(index = 0x086, name = "SameRaceAsPC", owner, console_result = flag)]
 struct SameRaceAsPc {}
 
 impl ExecuteCommand for SameRaceAsPc {
@@ -183,7 +183,7 @@ impl ExecuteCommand for SameRaceAsPc {
 
 /// Reports whether the caller shares a sex with the player.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x087, name = "SameSexAsPC", owner)]
+#[command(index = 0x087, name = "SameSexAsPC", owner, console_result = flag)]
 struct SameSexAsPc {}
 
 impl ExecuteCommand for SameSexAsPc {
@@ -197,7 +197,7 @@ impl ExecuteCommand for SameSexAsPc {
 
 /// Reports whether the player's class matches a class form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x081, name = "GetPCIsClass")]
+#[command(index = 0x081, name = "GetPCIsClass", console_result = flag)]
 struct GetPcIsClass {
     /// Class form compared with the player.
     #[arg(reference)]
@@ -212,7 +212,7 @@ impl ExecuteCommand for GetPcIsClass {
 
 /// Reports whether the player's race matches a race form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x082, name = "GetPCIsRace")]
+#[command(index = 0x082, name = "GetPCIsRace", console_result = flag)]
 struct GetPcIsRace {
     /// Race form compared with the player.
     #[arg(reference)]
@@ -227,7 +227,7 @@ impl ExecuteCommand for GetPcIsRace {
 
 /// Reports whether the player's sex matches an engine sex code.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x083, name = "GetPCIsSex")]
+#[command(index = 0x083, name = "GetPCIsSex", console_result = flag)]
 struct GetPcIsSex {
     /// Engine sex code (`0` male, `1` female).
     #[arg(integer)]
@@ -242,7 +242,7 @@ impl ExecuteCommand for GetPcIsSex {
 
 /// Reports whether the actor's karma alignment matches an alignment code.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1da, name = "GetIsAlignment", owner)]
+#[command(index = 0x1da, name = "GetIsAlignment", owner, console_result = flag)]
 struct GetIsAlignment {
     /// Numeric alignment bucket from evil/very evil through neutral to good.
     #[arg(integer)]
@@ -260,7 +260,7 @@ impl ExecuteCommand for GetIsAlignment {
 
 /// Reports whether the actor is sneaking.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x11e, name = "IsSneaking", owner)]
+#[command(index = 0x11e, name = "IsSneaking", owner, console_result = flag)]
 struct IsSneaking {}
 
 impl ExecuteCommand for IsSneaking {
@@ -271,7 +271,7 @@ impl ExecuteCommand for IsSneaking {
 
 /// Reports whether the actor belongs to an evil faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x139, name = "IsActorEvil", owner)]
+#[command(index = 0x139, name = "IsActorEvil", owner, console_result = flag)]
 struct IsActorEvil {}
 
 impl ExecuteCommand for IsActorEvil {

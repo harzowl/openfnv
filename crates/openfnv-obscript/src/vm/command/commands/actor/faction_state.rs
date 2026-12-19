@@ -4,7 +4,7 @@ use super::super::prelude::*;
 
 /// Returns the actor's minor-crime count across its factions.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x074, name = "GetMinorCrimeCount", owner)]
+#[command(index = 0x074, name = "GetMinorCrimeCount", owner, console_result = integer)]
 struct GetMinorCrimeCount {}
 
 impl ExecuteCommand for GetMinorCrimeCount {
@@ -15,7 +15,7 @@ impl ExecuteCommand for GetMinorCrimeCount {
 
 /// Returns the actor's major-crime count across its factions.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x075, name = "GetMajorCrimeCount", owner)]
+#[command(index = 0x075, name = "GetMajorCrimeCount", owner, console_result = integer)]
 struct GetMajorCrimeCount {}
 
 impl ExecuteCommand for GetMajorCrimeCount {
@@ -26,7 +26,7 @@ impl ExecuteCommand for GetMajorCrimeCount {
 
 /// Clears the player-enemy flag on one faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c9, name = "ClearFactionPlayerEnemyFlag")]
+#[command(index = 0x1c9, name = "ClearFactionPlayerEnemyFlag", console_result = silent)]
 struct ClearFactionPlayerEnemyFlag {
     /// Faction whose player-enemy flag is cleared.
     #[arg(reference)]

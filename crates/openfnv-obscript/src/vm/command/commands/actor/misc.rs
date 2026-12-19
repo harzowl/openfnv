@@ -5,7 +5,7 @@ use super::super::prelude::*;
 
 /// Returns the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x04c, name = "GetDisposition", owner)]
+#[command(index = 0x04c, name = "GetDisposition", owner, console_result = integer)]
 struct GetDisposition {
     /// Actor whose disposition is tested.
     #[arg(reference)]
@@ -22,7 +22,7 @@ impl ExecuteCommand for GetDisposition {
 
 /// Sets the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x184, name = "SetDisposition", owner)]
+#[command(index = 0x184, name = "SetDisposition", owner, console_result = integer)]
 struct SetDisposition {
     /// Actor whose disposition changes.
     #[arg(reference)]
@@ -45,7 +45,7 @@ impl ExecuteCommand for SetDisposition {
 
 /// Adds a delta to the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x053, name = "ModDisposition", owner)]
+#[command(index = 0x053, name = "ModDisposition", owner, console_result = integer)]
 struct ModDisposition {
     /// Actor whose disposition changes.
     #[arg(reference)]
@@ -68,7 +68,7 @@ impl ExecuteCommand for ModDisposition {
 
 /// Reports whether the actor considers the player a friend.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x193, name = "HasFriendDisposition", owner)]
+#[command(index = 0x193, name = "HasFriendDisposition", owner, console_result = flag)]
 struct HasFriendDisposition {}
 
 impl ExecuteCommand for HasFriendDisposition {
@@ -82,7 +82,7 @@ impl ExecuteCommand for HasFriendDisposition {
 
 /// Raises the actor's disposition toward the player to the friend threshold.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x195, name = "FriendDispositionBoost", owner)]
+#[command(index = 0x195, name = "FriendDispositionBoost", owner, console_result = silent)]
 struct FriendDispositionBoost {}
 
 impl ExecuteCommand for FriendDispositionBoost {
@@ -95,7 +95,7 @@ impl ExecuteCommand for FriendDispositionBoost {
 
 /// Adds a perk rank to the actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x176, name = "AddPerk", owner)]
+#[command(index = 0x176, name = "AddPerk", owner, console_result = integer)]
 struct AddPerk {
     /// Perk form added to the actor.
     #[arg(reference)]
@@ -117,7 +117,7 @@ impl ExecuteCommand for AddPerk {
 
 /// Removes a perk from the actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a8, name = "RemovePerk", owner)]
+#[command(index = 0x1a8, name = "RemovePerk", owner, console_result = silent)]
 struct RemovePerk {
     /// Perk form removed from the actor.
     #[arg(reference)]
@@ -139,7 +139,7 @@ impl ExecuteCommand for RemovePerk {
 
 /// Reports whether the actor owns a perk.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c1, name = "HasPerk", owner)]
+#[command(index = 0x1c1, name = "HasPerk", owner, console_result = flag)]
 struct HasPerk {
     /// Perk form checked on the actor.
     #[arg(reference)]
@@ -161,7 +161,7 @@ impl ExecuteCommand for HasPerk {
 
 /// Sets whether the actor ignores friendly hits.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x151, name = "SetIgnoreFriendlyHits", owner)]
+#[command(index = 0x151, name = "SetIgnoreFriendlyHits", owner, console_result = silent)]
 struct SetIgnoreFriendlyHits {
     /// Non-zero makes the actor ignore friendly hits.
     #[arg(integer)]
@@ -180,7 +180,7 @@ impl ExecuteCommand for SetIgnoreFriendlyHits {
 
 /// Returns whether the actor ignores friendly hits.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x152, name = "GetIgnoreFriendlyHits", owner)]
+#[command(index = 0x152, name = "GetIgnoreFriendlyHits", owner, console_result = flag)]
 struct GetIgnoreFriendlyHits {}
 
 impl ExecuteCommand for GetIgnoreFriendlyHits {
@@ -194,7 +194,7 @@ impl ExecuteCommand for GetIgnoreFriendlyHits {
 
 /// Returns the actor's friendly-hit count.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x120, name = "GetFriendHit", owner)]
+#[command(index = 0x120, name = "GetFriendHit", owner, console_result = integer)]
 struct GetFriendHit {}
 
 impl ExecuteCommand for GetFriendHit {
@@ -205,7 +205,7 @@ impl ExecuteCommand for GetFriendHit {
 
 /// Sets the actor's unconscious state.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0f1, name = "SetUnconscious")]
+#[command(index = 0x0f1, name = "SetUnconscious", console_result = silent)]
 struct SetUnconscious {
     /// Non-zero marks the actor unconscious.
     #[arg(integer)]
@@ -224,7 +224,7 @@ impl ExecuteCommand for SetUnconscious {
 
 /// Reports whether the actor is unconscious.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0f2, name = "GetUnconscious", owner)]
+#[command(index = 0x0f2, name = "GetUnconscious", owner, console_result = flag)]
 struct GetUnconscious {}
 
 impl ExecuteCommand for GetUnconscious {
@@ -235,7 +235,7 @@ impl ExecuteCommand for GetUnconscious {
 
 /// Sets whether the actor is a player teammate.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c5, name = "SetPlayerTeammate", owner)]
+#[command(index = 0x1c5, name = "SetPlayerTeammate", owner, console_result = silent)]
 struct SetPlayerTeammate {
     /// Non-zero marks the actor as a teammate.
     #[arg(integer)]
@@ -254,7 +254,7 @@ impl ExecuteCommand for SetPlayerTeammate {
 
 /// Reports whether the actor is a player teammate.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c6, name = "GetPlayerTeammate", owner)]
+#[command(index = 0x1c6, name = "GetPlayerTeammate", owner, console_result = flag)]
 struct GetPlayerTeammate {}
 
 impl ExecuteCommand for GetPlayerTeammate {
@@ -265,7 +265,7 @@ impl ExecuteCommand for GetPlayerTeammate {
 
 /// Counts actors currently marked as player teammates.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c7, name = "GetPlayerTeammateCount")]
+#[command(index = 0x1c7, name = "GetPlayerTeammateCount", console_result = integer)]
 struct GetPlayerTeammateCount {}
 
 impl ExecuteCommand for GetPlayerTeammateCount {
@@ -276,13 +276,13 @@ impl ExecuteCommand for GetPlayerTeammateCount {
 
 /// Toggles player invulnerability for the demigod mode script command.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x24c, name = "ToggleDemigodMode")]
+#[command(index = 0x24c, name = "ToggleDemigodMode", console_result = mode, console_label = "Demigod")]
 struct ToggleDemigodMode {}
 
 impl ExecuteCommand for ToggleDemigodMode {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = context.host.toggle_invulnerable()?;
+        let enabled = context.host.toggle_invulnerable()?;
 
-        Ok(0.0)
+        Ok(flag(enabled))
     }
 }

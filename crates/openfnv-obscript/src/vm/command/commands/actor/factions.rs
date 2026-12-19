@@ -6,7 +6,7 @@ use crate::host::PLAYER_REFERENCE;
 
 /// Reports whether the caller and another actor share a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x02a, name = "SameFaction", owner)]
+#[command(index = 0x02a, name = "SameFaction", owner, console_result = flag)]
 struct SameFaction {
     /// Actor compared with the caller.
     #[arg(reference)]
@@ -24,7 +24,7 @@ impl ExecuteCommand for SameFaction {
 
 /// Reports whether the caller shares a faction with the player.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x085, name = "SameFactionAsPC", owner)]
+#[command(index = 0x085, name = "SameFactionAsPC", owner, console_result = flag)]
 struct SameFactionAsPc {}
 
 impl ExecuteCommand for SameFactionAsPc {
@@ -38,7 +38,7 @@ impl ExecuteCommand for SameFactionAsPc {
 
 /// Reports whether the player belongs to a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x084, name = "GetPCInFaction")]
+#[command(index = 0x084, name = "GetPCInFaction", console_result = flag)]
 struct GetPcInFaction {
     /// Faction form checked for the player.
     #[arg(reference)]
@@ -53,7 +53,7 @@ impl ExecuteCommand for GetPcInFaction {
 
 /// Reports whether the actor belongs to a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x047, name = "GetInFaction", owner)]
+#[command(index = 0x047, name = "GetInFaction", owner, console_result = flag)]
 struct GetInFaction {
     /// Faction form checked for the actor.
     #[arg(reference)]
@@ -70,7 +70,7 @@ impl ExecuteCommand for GetInFaction {
 
 /// Returns the actor's rank in a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x049, name = "GetFactionRank", owner)]
+#[command(index = 0x049, name = "GetFactionRank", owner, console_result = integer)]
 struct GetFactionRank {
     /// Faction form queried for a rank.
     #[arg(reference)]
@@ -87,7 +87,7 @@ impl ExecuteCommand for GetFactionRank {
 
 /// Returns the caller's rank advantage over another actor in a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x03c, name = "GetFactionRankDifference", owner)]
+#[command(index = 0x03c, name = "GetFactionRankDifference", owner, console_result = integer)]
 struct GetFactionRankDifference {
     /// Faction form queried for both ranks.
     #[arg(reference)]
@@ -110,7 +110,7 @@ impl ExecuteCommand for GetFactionRankDifference {
 
 /// Sets the actor's rank in a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x089, name = "SetFactionRank", owner)]
+#[command(index = 0x089, name = "SetFactionRank", owner, console_result = silent)]
 struct SetFactionRank {
     /// Faction form receiving the rank.
     #[arg(reference)]
@@ -133,7 +133,7 @@ impl ExecuteCommand for SetFactionRank {
 
 /// Adds a signed delta to the actor's rank in a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x08a, name = "ModFactionRank", owner)]
+#[command(index = 0x08a, name = "ModFactionRank", owner, console_result = silent)]
 struct ModFactionRank {
     /// Faction form whose rank changes.
     #[arg(reference)]
@@ -156,7 +156,7 @@ impl ExecuteCommand for ModFactionRank {
 
 /// Adds the actor to a faction with a starting rank.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x17f, name = "AddToFaction", owner)]
+#[command(index = 0x17f, name = "AddToFaction", owner, console_result = silent)]
 struct AddToFaction {
     /// Faction form joined by the actor.
     #[arg(reference)]
@@ -179,7 +179,7 @@ impl ExecuteCommand for AddToFaction {
 
 /// Removes the actor from one faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x180, name = "RemoveFromFaction", owner)]
+#[command(index = 0x180, name = "RemoveFromFaction", owner, console_result = silent)]
 struct RemoveFromFaction {
     /// Faction form removed from the actor.
     #[arg(reference)]
@@ -198,7 +198,7 @@ impl ExecuteCommand for RemoveFromFaction {
 
 /// Removes the actor from every faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x214, name = "RemoveFromAllFactions", owner)]
+#[command(index = 0x214, name = "RemoveFromAllFactions", owner, console_result = silent)]
 struct RemoveFromAllFactions {}
 
 impl ExecuteCommand for RemoveFromAllFactions {
