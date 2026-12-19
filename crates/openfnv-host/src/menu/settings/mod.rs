@@ -81,13 +81,8 @@ pub(crate) fn spawn_page(parent: &mut ChildSpawnerCommands<'_>, page: &InGamePag
 fn spawn_control(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl) {
     match &control.kind {
         InGameControlKind::Toggle => spawn_toggle(parent, control),
-        InGameControlKind::Slider {
-            min,
-            max,
-            step,
-            format,
-        } => {
-            slider::spawn(parent, control, *min, *max, *step, *format);
+        InGameControlKind::Slider { range, format } => {
+            slider::spawn(parent, control, *range, *format);
         }
         InGameControlKind::Options { options } => spawn_options(parent, control, options),
     }

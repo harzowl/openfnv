@@ -7,7 +7,7 @@ use openfnv_render::RenderSettings;
 use openfnv_settings::UiValue;
 
 pub use openfnv_ui::settings::{
-    InGameControl, InGameControlKind, InGameOption, InGamePage, InGameSetting,
+    InGameControl, InGameControlKind, InGameOption, InGamePage, InGameSetting, SliderRange,
 };
 
 /// Bevy resource wrapping the generated in-game settings model from `openfnv-ui`.
