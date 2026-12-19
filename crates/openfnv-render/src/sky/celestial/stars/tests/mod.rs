@@ -36,11 +36,11 @@ fn stars_use_far_plane_additive_billboard_material() {
 #[test]
 fn stars_rotation_uses_configured_axis_and_period() {
     let world = World::new();
-    let (axis, angle) = rotation(&world, 0.0, 2);
+    let initial = rotation(&world, 0.0, 2);
 
-    assert_eq!(axis, openfnv_core::Direction::new(0.0, 0.0, 1.0));
-    assert!((angle - std::f32::consts::PI).abs() < 1e-6);
+    assert_eq!(initial.axis, openfnv_core::Direction::new(0.0, 0.0, 1.0));
+    assert!((initial.angle.value() - std::f32::consts::PI).abs() < 1e-6);
 
-    let (_, angle) = rotation(&world, 12.0, 2);
-    assert!((angle - TAU * 2.5 / 4.0).abs() < 1e-6);
+    let later = rotation(&world, 12.0, 2);
+    assert!((later.angle.value() - TAU * 2.5 / 4.0).abs() < 1e-6);
 }
