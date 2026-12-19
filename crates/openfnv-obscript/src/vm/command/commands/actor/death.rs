@@ -11,7 +11,7 @@ fn optional_form(form: FormId) -> Option<FormId> {
 
 /// Reports whether the actor base or reference override marks the actor essential.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x162, name = "IsEssential", owner)]
+#[command(index = 0x162, name = "IsEssential", owner, console_result = flag)]
 struct IsEssential {}
 
 impl ExecuteCommand for IsEssential {
@@ -22,7 +22,7 @@ impl ExecuteCommand for IsEssential {
 
 /// Sets or clears the essential flag on an actor base form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x003, name = "SetEssential")]
+#[command(index = 0x003, name = "SetEssential", console_result = silent)]
 struct SetEssential {
     /// Actor base form whose flag changes.
     #[arg(reference)]
@@ -45,7 +45,7 @@ impl ExecuteCommand for SetEssential {
 
 /// Reports whether a reference has the reference-specific essential override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x272, name = "IsActorRefEssential")]
+#[command(index = 0x272, name = "IsActorRefEssential", console_result = flag)]
 struct IsActorRefEssential {}
 
 impl ExecuteCommand for IsActorRefEssential {
@@ -58,7 +58,7 @@ impl ExecuteCommand for IsActorRefEssential {
 
 /// Sets a reference's essential override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x273, name = "SetActorRefEssential")]
+#[command(index = 0x273, name = "SetActorRefEssential", console_result = silent)]
 struct SetActorRefEssential {
     /// Non-zero makes the reference essential.
     #[arg(integer)]
@@ -79,7 +79,7 @@ impl ExecuteCommand for SetActorRefEssential {
 
 /// Reports whether the actor is dead.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x02e, name = "GetDead", owner)]
+#[command(index = 0x02e, name = "GetDead", owner, console_result = flag)]
 struct GetDead {}
 
 impl ExecuteCommand for GetDead {
@@ -90,7 +90,7 @@ impl ExecuteCommand for GetDead {
 
 /// Counts dead references of one actor base.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x054, name = "GetDeadCount")]
+#[command(index = 0x054, name = "GetDeadCount", console_result = integer)]
 struct GetDeadCount {
     /// Actor base form counted in the dead total.
     #[arg(reference)]
@@ -105,7 +105,7 @@ impl ExecuteCommand for GetDeadCount {
 
 /// Kills the calling actor with an optional killer and limb flags.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x08b, name = "KillActor", owner)]
+#[command(index = 0x08b, name = "KillActor", owner, console_result = silent)]
 struct KillActor {
     /// Optional killer actor reference.
     #[arg(reference, optional, default = FormId::from_raw(0))]
@@ -134,7 +134,7 @@ impl ExecuteCommand for KillActor {
 
 /// Kills every loaded actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x13f, name = "KillAllActors")]
+#[command(index = 0x13f, name = "KillAllActors", console_result = silent)]
 struct KillAllActors {
     /// Optional killer actor reference.
     #[arg(reference, optional, default = FormId::from_raw(0))]
@@ -151,7 +151,7 @@ impl ExecuteCommand for KillAllActors {
 
 /// Resurrects the calling actor and restores health.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x08c, name = "ResurrectActor", owner)]
+#[command(index = 0x08c, name = "ResurrectActor", owner, console_result = silent)]
 struct ResurrectActor {
     /// Optional reset flag retained for actor reset parity.
     #[arg(integer, optional, default = 0)]
@@ -170,7 +170,7 @@ impl ExecuteCommand for ResurrectActor {
 
 /// Returns game-clock hours since the actor died.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x169, name = "GetTimeDead", owner)]
+#[command(index = 0x169, name = "GetTimeDead", owner, console_result = float)]
 struct GetTimeDead {}
 
 impl ExecuteCommand for GetTimeDead {
@@ -183,7 +183,7 @@ impl ExecuteCommand for GetTimeDead {
 
 /// Returns the recorded cause-of-death code, or `-1` when unset.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x18d, name = "GetCauseofDeath", owner)]
+#[command(index = 0x18d, name = "GetCauseofDeath", owner, console_result = integer)]
 struct GetCauseOfDeath {}
 
 impl ExecuteCommand for GetCauseOfDeath {
@@ -194,7 +194,7 @@ impl ExecuteCommand for GetCauseOfDeath {
 
 /// Reports whether another actor killed the caller.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x199, name = "IsKiller", owner)]
+#[command(index = 0x199, name = "IsKiller", owner, console_result = flag)]
 struct IsKiller {
     /// Actor checked as the caller's killer.
     #[arg(reference)]
@@ -212,7 +212,7 @@ impl ExecuteCommand for IsKiller {
 
 /// Reports whether the caller's killer belongs to a form list.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x19a, name = "IsKillerObject", owner)]
+#[command(index = 0x19a, name = "IsKillerObject", owner, console_result = flag)]
 struct IsKillerObject {
     /// Form list containing acceptable killer forms.
     #[arg(reference)]

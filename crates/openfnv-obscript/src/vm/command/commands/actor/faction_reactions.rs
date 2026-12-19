@@ -6,7 +6,7 @@ use crate::host::PLAYER_REFERENCE;
 
 /// Returns the stored reaction modifier between two factions.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0a7, name = "GetFactionReaction")]
+#[command(index = 0x0a7, name = "GetFactionReaction", console_result = integer)]
 struct GetFactionReaction {
     /// Source faction.
     #[arg(reference)]
@@ -27,7 +27,7 @@ impl ExecuteCommand for GetFactionReaction {
 
 /// Sets the reaction modifier between two factions.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0a8, name = "SetFactionReaction")]
+#[command(index = 0x0a8, name = "SetFactionReaction", console_result = silent)]
 struct SetFactionReaction {
     /// Source faction.
     #[arg(reference)]
@@ -54,7 +54,7 @@ impl ExecuteCommand for SetFactionReaction {
 
 /// Adds a delta to the reaction modifier between two factions.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0a9, name = "ModFactionReaction")]
+#[command(index = 0x0a9, name = "ModFactionReaction", console_result = silent)]
 struct ModFactionReaction {
     /// Source faction.
     #[arg(reference)]
@@ -81,7 +81,7 @@ impl ExecuteCommand for ModFactionReaction {
 
 /// Returns an actor's faction relation code toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c2, name = "GetFactionRelation", owner)]
+#[command(index = 0x1c2, name = "GetFactionRelation", owner, console_result = integer)]
 struct GetFactionRelation {
     /// Actor compared against the caller's factions.
     #[arg(reference)]
@@ -101,7 +101,7 @@ impl ExecuteCommand for GetFactionRelation {
 /// Sets reciprocal fight reactions between two factions into enemy or
 /// neutral states depending on the optional flags.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x078, name = "SetEnemy")]
+#[command(index = 0x078, name = "SetEnemy", console_result = silent)]
 struct SetEnemy {
     /// First faction.
     #[arg(reference)]
@@ -136,7 +136,7 @@ impl ExecuteCommand for SetEnemy {
 /// Sets reciprocal fight reactions between two factions into ally or friend
 /// states depending on the optional flags.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x079, name = "SetAlly")]
+#[command(index = 0x079, name = "SetAlly", console_result = silent)]
 struct SetAlly {
     /// First faction.
     #[arg(reference)]
@@ -170,7 +170,7 @@ impl ExecuteCommand for SetAlly {
 
 /// Sets whether the actor ignores crimes.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0ab, name = "IgnoreCrime", owner)]
+#[command(index = 0x0ab, name = "IgnoreCrime", owner, console_result = silent)]
 struct IgnoreCrime {
     /// Non-zero ignores crimes committed by the actor.
     #[arg(integer)]
@@ -189,7 +189,7 @@ impl ExecuteCommand for IgnoreCrime {
 
 /// Returns whether the actor ignores crimes.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c0, name = "GetIgnoreCrime")]
+#[command(index = 0x0c0, name = "GetIgnoreCrime", console_result = flag)]
 struct GetIgnoreCrime {}
 
 impl ExecuteCommand for GetIgnoreCrime {
@@ -202,7 +202,7 @@ impl ExecuteCommand for GetIgnoreCrime {
 
 /// Returns whether the player was expelled from a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c1, name = "GetPCExpelled")]
+#[command(index = 0x0c1, name = "GetPCExpelled", console_result = flag)]
 struct GetPcExpelled {
     /// Faction form checked for the PC flag.
     #[arg(reference)]
@@ -217,7 +217,7 @@ impl ExecuteCommand for GetPcExpelled {
 
 /// Sets the player's expelled flag for a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c2, name = "SetPCExpelled")]
+#[command(index = 0x0c2, name = "SetPCExpelled", console_result = silent)]
 struct SetPcExpelled {
     /// Faction form receiving the flag.
     #[arg(reference)]
@@ -240,7 +240,7 @@ impl ExecuteCommand for SetPcExpelled {
 
 /// Returns whether the player murdered a member of a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c3, name = "GetPCFactionMurder")]
+#[command(index = 0x0c3, name = "GetPCFactionMurder", console_result = flag)]
 struct GetPcFactionMurder {
     /// Faction form checked for the PC flag.
     #[arg(reference)]
@@ -255,7 +255,7 @@ impl ExecuteCommand for GetPcFactionMurder {
 
 /// Sets the player's faction-murder flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c4, name = "SetPCFactionMurder")]
+#[command(index = 0x0c4, name = "SetPCFactionMurder", console_result = silent)]
 struct SetPcFactionMurder {
     /// Faction form receiving the flag.
     #[arg(reference)]
@@ -278,7 +278,7 @@ impl ExecuteCommand for SetPcFactionMurder {
 
 /// Returns whether the player is an enemy of a faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c5, name = "GetPCEnemyofFaction")]
+#[command(index = 0x0c5, name = "GetPCEnemyofFaction", console_result = flag)]
 struct GetPcEnemyOfFaction {
     /// Faction form checked for the PC flag.
     #[arg(reference)]
@@ -293,7 +293,7 @@ impl ExecuteCommand for GetPcEnemyOfFaction {
 
 /// Sets the player's enemy-of-faction flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c6, name = "SetPCEnemyofFaction")]
+#[command(index = 0x0c6, name = "SetPCEnemyofFaction", console_result = silent)]
 struct SetPcEnemyOfFaction {
     /// Faction form receiving the flag.
     #[arg(reference)]
@@ -316,7 +316,7 @@ impl ExecuteCommand for SetPcEnemyOfFaction {
 
 /// Returns whether the player attacked a faction member.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c7, name = "GetPCFactionAttack")]
+#[command(index = 0x0c7, name = "GetPCFactionAttack", console_result = flag)]
 struct GetPcFactionAttack {
     /// Faction form checked for the PC flag.
     #[arg(reference)]
@@ -331,7 +331,7 @@ impl ExecuteCommand for GetPcFactionAttack {
 
 /// Sets the player's faction-attack flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0c8, name = "SetPCFactionAttack")]
+#[command(index = 0x0c8, name = "SetPCFactionAttack", console_result = silent)]
 struct SetPcFactionAttack {
     /// Faction form receiving the flag.
     #[arg(reference)]

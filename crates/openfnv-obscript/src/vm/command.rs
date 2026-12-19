@@ -12,13 +12,13 @@ use openfnv_data::Script;
 use super::bytecode::FIRST_FUNCTION;
 use super::locals::Locals;
 use crate::ScriptHost;
+use crate::console_command::{
+    CommandDefinition, ConsoleArgument, ConsoleCommandOutput, ConsoleDisplay, check_command_owner,
+};
 use crate::error::ScriptError;
 
-/// Decodes one command struct from its packed parameter bytes.
-pub(crate) trait ObscriptCommand: Sized {
-    /// Relative gameplay function index.
-    const INDEX: u16;
-
+/// Metadata shared by every declarative console and script command.
+pub trait CommandMetadata {
     /// Canonical command name used by registry validation.
     const NAME: &'static str;
 
@@ -27,6 +27,12 @@ pub(crate) trait ObscriptCommand: Sized {
 
     /// Derived positional argument schema.
     const ARGS: &'static [crate::CommandArgument];
+}
+
+/// Decodes one command struct from its packed parameter bytes.
+pub trait ObscriptCommand: CommandMetadata + Sized {
+    /// Relative gameplay function index.
+    const INDEX: u16;
 
     /// Reads the command's fields from packed script arguments.
     fn decode(
@@ -35,16 +41,22 @@ pub(crate) trait ObscriptCommand: Sized {
         locals: &Locals,
         host: &mut dyn ScriptHost,
     ) -> Result<Self, ScriptError>;
+
+    /// Reads the command's fields from pre-resolved console arguments.
+    fn decode_console(args: &[ConsoleArgument]) -> Result<Self, ScriptError>;
+
+    /// Returns how a console invocation formats this command's result.
+    fn console_display(&self) -> ConsoleDisplay;
 }
 
 /// Executes one typed command against a script host.
-pub(crate) trait ExecuteCommand {
+pub trait ExecuteCommand {
     /// Runs the command and returns its numeric script result.
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError>;
 }
 
-/// Runtime host and owner passed to a command implementation.
-pub(crate) struct CommandContext<'a> {
+/// Runtime host and owner passed to one command implementation.
+pub struct CommandContext<'a> {
     /// Script host receiving state changes and queries.
     pub(crate) host: &'a mut dyn ScriptHost,
 
@@ -63,30 +75,58 @@ impl CommandContext<'_> {
 type CommandRunner =
     fn(&[u8], &Script, &Locals, &mut dyn ScriptHost, Option<FormId>) -> Result<f64, ScriptError>;
 
+/// Decodes and executes one script command from console arguments.
+type ConsoleRunner = fn(
+    &[ConsoleArgument],
+    Option<FormId>,
+    &mut dyn ScriptHost,
+) -> Result<ConsoleCommandOutput, ScriptError>;
+
 /// One command's runtime registration entry.
-pub(crate) struct CommandRegistration {
+pub struct CommandRegistration {
+    /// Declarative command metadata.
+    definition: CommandDefinition,
+
     /// Relative gameplay function index.
     pub(crate) index: u16,
 
-    /// Canonical command name.
-    pub(crate) name: &'static str,
+    /// Decodes and executes the script bytecode command.
+    run: CommandRunner,
 
-    /// Derived positional argument schema.
-    pub(crate) arguments: &'static [crate::CommandArgument],
-
-    /// Decodes and executes the command.
-    pub(crate) run: CommandRunner,
+    /// Decodes and executes the command from console arguments.
+    run_console: Option<ConsoleRunner>,
 }
 
 impl CommandRegistration {
-    /// Builds a registration for one derived command type.
-    pub(crate) const fn new<T: ObscriptCommand + ExecuteCommand>() -> Self {
+    /// Builds a registration or non-runnable declaration for one command type.
+    const fn from_parts<T: ObscriptCommand>(
+        unimplemented: bool,
+        run: CommandRunner,
+        run_console: Option<ConsoleRunner>,
+    ) -> Self {
         Self {
+            definition: CommandDefinition {
+                scope: crate::CommandScope::Script,
+                opcode: FIRST_FUNCTION + T::INDEX,
+                name: T::NAME,
+                owner: T::OWNER,
+                arguments: T::ARGS,
+                unimplemented,
+            },
             index: T::INDEX,
-            name: T::NAME,
-            arguments: T::ARGS,
-            run: run::<T>,
+            run,
+            run_console,
         }
+    }
+
+    /// Builds a registration for one derived command type.
+    pub const fn new<T: ObscriptCommand + ExecuteCommand>() -> Self {
+        Self::from_parts::<T>(false, run::<T>, Some(run_console::<T>))
+    }
+
+    /// Builds a non-runnable declaration for one derived command type.
+    pub const fn unimplemented<T: ObscriptCommand>() -> Self {
+        Self::from_parts::<T>(true, not_implemented::<T>, None)
     }
 }
 
@@ -94,7 +134,7 @@ inventory::collect!(CommandRegistration);
 
 /// Commands indexed by relative gameplay function number.
 struct CommandRegistry {
-    /// Registered commands by function index.
+    /// Registered implemented commands by function index.
     commands: HashMap<u16, &'static CommandRegistration>,
 }
 
@@ -105,15 +145,17 @@ impl CommandRegistry {
         let mut names = HashSet::new();
 
         for registration in inventory::iter::<CommandRegistration> {
-            if commands.insert(registration.index, registration).is_some() {
-                return Err(ScriptError::DuplicateCommand {
-                    index: registration.index,
+            if !names.insert(registration.definition.name) {
+                return Err(ScriptError::DuplicateCommandName {
+                    name: registration.definition.name,
                 });
             }
 
-            if !names.insert(registration.name) {
-                return Err(ScriptError::DuplicateCommandName {
-                    name: registration.name,
+            if !registration.definition.unimplemented
+                && commands.insert(registration.index, registration).is_some()
+            {
+                return Err(ScriptError::DuplicateCommand {
+                    index: registration.index,
                 });
             }
         }
@@ -152,20 +194,66 @@ pub(crate) fn call_function(
     (registration.run)(params, script, locals, host, owner)
 }
 
-/// Returns the canonical names of all registered runtime commands.
+/// Returns the canonical names of all implemented script commands.
 pub(crate) fn registered_script_commands() -> Vec<&'static str> {
     inventory::iter::<CommandRegistration>
         .into_iter()
-        .map(|registration| registration.name)
+        .filter(|registration| !registration.definition.unimplemented)
+        .map(|registration| registration.definition.name)
         .collect()
 }
 
-/// Returns the derived argument schema for one registered runtime command.
-pub(crate) fn script_command_arguments(name: &str) -> Option<&'static [crate::CommandArgument]> {
+/// Returns the canonical names of all declared script commands.
+pub(crate) fn declared_script_commands() -> Vec<&'static str> {
     inventory::iter::<CommandRegistration>
         .into_iter()
-        .find(|registration| registration.name.eq_ignore_ascii_case(name))
-        .map(|registration| registration.arguments)
+        .map(|registration| registration.definition.name)
+        .collect()
+}
+
+/// Returns the derived argument schema for one declared script command.
+pub(crate) fn script_command_arguments(name: &str) -> Option<&'static [crate::CommandArgument]> {
+    command_registration(name).map(|registration| registration.definition.arguments)
+}
+
+/// Finds one declared script command by canonical name.
+fn command_registration(name: &str) -> Option<&'static CommandRegistration> {
+    inventory::iter::<CommandRegistration>
+        .into_iter()
+        .find(|registration| registration.definition.name.eq_ignore_ascii_case(name))
+}
+
+/// Executes one script command from pre-resolved console arguments.
+pub(crate) fn execute_console_command(
+    name: &str,
+    args: &[ConsoleArgument],
+    owner: Option<FormId>,
+    host: &mut dyn ScriptHost,
+) -> Option<Result<ConsoleCommandOutput, ScriptError>> {
+    let registration = command_registration(name)?;
+
+    if registration.definition.unimplemented {
+        return Some(Err(ScriptError::UnsupportedCommand {
+            code: registration.definition.opcode,
+        }));
+    }
+
+    let run = registration.run_console?;
+
+    Some(run(args, owner, host))
+}
+
+/// Returns the static definition metadata for one declared script command.
+pub(crate) fn script_command_definition(name: &str) -> Option<CommandDefinition> {
+    command_registration(name).map(|registration| registration.definition)
+}
+
+/// Returns every declared script command definition.
+pub(crate) fn script_command_definitions() -> Vec<CommandDefinition> {
+    inventory::iter::<CommandRegistration>
+        .into_iter()
+        .map(|registration| registration.definition)
+        .collect()
 }
 
 /// Returns whether a gameplay function index has a registered command.
@@ -195,4 +283,33 @@ fn run<T: ObscriptCommand + ExecuteCommand>(
     let mut context = CommandContext { host, owner };
 
     command.execute(&mut context)
+}
+
+/// Runs one unimplemented script command through the normal unsupported path.
+fn not_implemented<T: ObscriptCommand>(
+    _params: &[u8],
+    _script: &Script,
+    _locals: &Locals,
+    _host: &mut dyn ScriptHost,
+    _owner: Option<FormId>,
+) -> Result<f64, ScriptError> {
+    Err(ScriptError::UnsupportedCommand {
+        code: FIRST_FUNCTION + T::INDEX,
+    })
+}
+
+/// Runs one decoded script command from console arguments.
+fn run_console<T: ObscriptCommand + ExecuteCommand>(
+    args: &[ConsoleArgument],
+    owner: Option<FormId>,
+    host: &mut dyn ScriptHost,
+) -> Result<ConsoleCommandOutput, ScriptError> {
+    check_command_owner::<T>(owner)?;
+
+    let command = T::decode_console(args)?;
+    let display = command.console_display();
+    let mut context = CommandContext { host, owner };
+    let value = command.execute(&mut context)?;
+
+    Ok(ConsoleCommandOutput { value, display })
 }

@@ -107,6 +107,25 @@ impl Session {
         }
     }
 
+    /// Executes one canonical script command from console arguments.
+    pub fn execute_console_command(
+        &mut self,
+        name: &str,
+        args: &[openfnv_obscript::ConsoleArgument],
+        owner: Option<openfnv_core::FormId>,
+    ) -> Option<Result<openfnv_obscript::ConsoleCommandOutput, openfnv_obscript::ScriptError>> {
+        let result = self.with_script_world(|script, world, view| {
+            script.execute_console_command(world, view, name, args, owner)
+        })?;
+
+        if result.is_some() {
+            self.apply_script_time_multiplier();
+            self.apply_script_weather_actions();
+        }
+
+        result
+    }
+
     /// Updates the default quest script delay from settings.
     pub fn set_quest_script_delay(&mut self, seconds: Seconds) {
         self.script.set_default_delay(seconds);

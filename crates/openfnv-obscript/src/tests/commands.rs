@@ -142,3 +142,12 @@ fn derived_commands_expose_argument_schema() {
     assert_eq!(set[1].name, "Amount");
     assert_eq!(set[1].kind, CommandParameterKind::Integer);
 }
+
+#[test]
+fn unimplemented_script_declarations_are_non_runnable() {
+    let definition = crate::command_definition("SkipAnim").expect("unimplemented declaration");
+
+    assert!(definition.unimplemented);
+    assert_eq!(definition.scope, crate::CommandScope::Script);
+    assert!(!crate::registered_script_commands().contains(&"SkipAnim"));
+}

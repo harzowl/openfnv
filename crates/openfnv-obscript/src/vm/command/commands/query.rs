@@ -32,7 +32,7 @@ impl ExecuteCommand for GetDistance {
 
 /// Returns one position axis of the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x006, name = "GetPos", owner)]
+#[command(index = 0x006, name = "GetPos", owner, console_result = axis)]
 struct GetPos {
     /// Requested `X`, `Y` or `Z` axis byte.
     #[arg(axis)]

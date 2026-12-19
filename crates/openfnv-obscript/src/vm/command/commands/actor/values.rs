@@ -5,7 +5,7 @@ use crate::host::PLAYER_REFERENCE;
 
 /// Reads the computed value for one actor-value index, including runtime layers.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00e, name = "GetActorValue", owner)]
+#[command(index = 0x00e, name = "GetActorValue", owner, console_result = actor_value)]
 struct GetActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -22,7 +22,7 @@ impl ExecuteCommand for GetActorValue {
 
 /// Sets one actor value's base value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x00f, name = "SetActorValue", owner)]
+#[command(index = 0x00f, name = "SetActorValue", owner, console_result = silent)]
 struct SetActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -45,7 +45,7 @@ impl ExecuteCommand for SetActorValue {
 
 /// Adds a permanent delta to one actor value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x010, name = "ModActorValue", owner)]
+#[command(index = 0x010, name = "ModActorValue", owner, console_result = silent)]
 struct ModActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -68,7 +68,7 @@ impl ExecuteCommand for ModActorValue {
 
 /// Adjusts one actor value so its current value equals a target.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x10e, name = "ForceActorValue", owner)]
+#[command(index = 0x10e, name = "ForceActorValue", owner, console_result = silent)]
 struct ForceActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -91,7 +91,7 @@ impl ExecuteCommand for ForceActorValue {
 
 /// Reads one actor value's base value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x115, name = "GetBaseActorValue", owner)]
+#[command(index = 0x115, name = "GetBaseActorValue", owner, console_result = actor_value)]
 struct GetBaseActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -110,7 +110,7 @@ impl ExecuteCommand for GetBaseActorValue {
 
 /// Reads one actor value's permanent value ignoring temporary damage.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1ef, name = "GetPermanentActorValue", owner)]
+#[command(index = 0x1ef, name = "GetPermanentActorValue", owner, console_result = actor_value)]
 struct GetPermanentActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -129,7 +129,7 @@ impl ExecuteCommand for GetPermanentActorValue {
 
 /// Applies temporary damage to one actor value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x181, name = "DamageActorValue", owner)]
+#[command(index = 0x181, name = "DamageActorValue", owner, console_result = silent)]
 struct DamageActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -152,7 +152,7 @@ impl ExecuteCommand for DamageActorValue {
 
 /// Restores temporary damage on one actor value.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x182, name = "RestoreActorValue", owner)]
+#[command(index = 0x182, name = "RestoreActorValue", owner, console_result = silent)]
 struct RestoreActorValue {
     /// Actor value index selected by the compiler.
     #[arg(actor_value)]
@@ -175,7 +175,7 @@ impl ExecuteCommand for RestoreActorValue {
 
 /// Returns current health as a percentage of maximum health.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1af, name = "GetHealthPercentage", owner)]
+#[command(index = 0x1af, name = "GetHealthPercentage", owner, console_result = float, console_label = "HealthPercentage")]
 struct GetHealthPercentage {}
 
 impl ExecuteCommand for GetHealthPercentage {
@@ -188,7 +188,7 @@ impl ExecuteCommand for GetHealthPercentage {
 
 /// Returns current fatigue as a percentage of maximum fatigue.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x080, name = "GetFatiguePercentage", owner)]
+#[command(index = 0x080, name = "GetFatiguePercentage", owner, console_result = float, console_label = "FatiguePercentage")]
 struct GetFatiguePercentage {}
 
 impl ExecuteCommand for GetFatiguePercentage {
@@ -201,7 +201,7 @@ impl ExecuteCommand for GetFatiguePercentage {
 
 /// Restores health and limb conditions to full.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x150, name = "ResetHealth", owner)]
+#[command(index = 0x150, name = "ResetHealth", owner, console_result = silent)]
 struct ResetHealth {}
 
 impl ExecuteCommand for ResetHealth {
@@ -214,7 +214,7 @@ impl ExecuteCommand for ResetHealth {
 
 /// Returns the actor's effective level.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x050, name = "GetLevel", owner)]
+#[command(index = 0x050, name = "GetLevel", owner, console_result = integer, console_label = "level")]
 struct GetLevel {}
 
 impl ExecuteCommand for GetLevel {
@@ -225,7 +225,7 @@ impl ExecuteCommand for GetLevel {
 
 /// Sets level and optional calculation bounds.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x133, name = "SetLevel", owner)]
+#[command(index = 0x133, name = "SetLevel", owner, console_result = silent)]
 struct SetLevel {
     /// Requested actor level before calculation bounds.
     #[arg(integer)]
@@ -263,7 +263,7 @@ impl ExecuteCommand for SetLevel {
 
 /// Modifies one of the player's skill actor values.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x10f, name = "ModPCSkill")]
+#[command(index = 0x10f, name = "ModPCSkill", console_result = silent)]
 struct ModPcSkill {
     /// Skill actor value index.
     #[arg(actor_value)]
@@ -288,7 +288,7 @@ impl ExecuteCommand for ModPcSkill {
 
 /// Modifies one of the player's SPECIAL attributes.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x110, name = "ModPCAttribute")]
+#[command(index = 0x110, name = "ModPCAttribute", console_result = silent)]
 struct ModPcAttribute {
     /// Attribute actor value index.
     #[arg(actor_value)]
@@ -313,7 +313,7 @@ impl ExecuteCommand for ModPcAttribute {
 
 /// Advances one of the player's skills by a point delta.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0d4, name = "AdvancePCSkill")]
+#[command(index = 0x0d4, name = "AdvancePCSkill", console_result = silent)]
 struct AdvancePcSkill {
     /// Skill actor value index.
     #[arg(actor_value)]

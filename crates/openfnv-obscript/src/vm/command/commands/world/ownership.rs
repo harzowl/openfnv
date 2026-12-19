@@ -14,7 +14,7 @@ fn owner_or_player(owner: FormId) -> FormId {
 
 /// Returns whether the calling reference is owned by an actor or faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x116, name = "IsOwner", owner)]
+#[command(index = 0x116, name = "IsOwner", owner, console_result = flag)]
 struct IsOwner {
     /// Optional owner base form; omitted defaults to the player base.
     #[arg(reference, optional, default = NO_FORM)]
@@ -33,7 +33,7 @@ impl ExecuteCommand for IsOwner {
 
 /// Sets the calling reference's runtime owner override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x117, name = "SetOwnership", owner)]
+#[command(index = 0x117, name = "SetOwnership", owner, console_result = silent)]
 struct SetOwnership {
     /// Owner base form; omitted defaults to the player base.
     #[arg(reference, optional, default = NO_FORM)]
@@ -53,7 +53,7 @@ impl ExecuteCommand for SetOwnership {
 
 /// Clears the calling reference's ownership.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x18c, name = "ClearOwnership", owner)]
+#[command(index = 0x18c, name = "ClearOwnership", owner, console_result = silent)]
 struct ClearOwnership {}
 
 impl ExecuteCommand for ClearOwnership {
@@ -66,7 +66,7 @@ impl ExecuteCommand for ClearOwnership {
 
 /// Returns whether a cell is owned by an actor or faction.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x118, name = "IsCellOwner")]
+#[command(index = 0x118, name = "IsCellOwner", owner, console_result = flag)]
 struct IsCellOwner {
     /// Cell whose owner is queried.
     #[arg(reference)]
@@ -88,7 +88,7 @@ impl ExecuteCommand for IsCellOwner {
 
 /// Sets a cell's runtime owner override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x119, name = "SetCellOwnership")]
+#[command(index = 0x119, name = "SetCellOwnership", console_result = silent)]
 struct SetCellOwnership {
     /// Cell receiving the owner.
     #[arg(reference)]
@@ -111,7 +111,7 @@ impl ExecuteCommand for SetCellOwnership {
 
 /// Returns whether the calling actor is in a cell that it owns.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x092, name = "IsInMyOwnedCell", owner)]
+#[command(index = 0x092, name = "IsInMyOwnedCell", owner, console_result = flag)]
 struct IsInMyOwnedCell {}
 
 impl ExecuteCommand for IsInMyOwnedCell {

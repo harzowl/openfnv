@@ -85,3 +85,110 @@ fn boundary_rules_reject_public_service_constructors_without_builders() {
     assert_eq!(messages.len(), 1, "{messages:?}");
     assert!(messages[0].contains("JobQueue::new"), "{}", messages[0]);
 }
+
+const COMMAND_TABLE_FIXTURE: &str = "C\t256\tShow\t\tShow a value\t0\thttps://example.test/Show\timplemented\t\towner\t0\t0\tFloat\nC\t263\tToggleCollisionGeometry\t\tShow collision geometry\t0\thttps://example.test/TCG\tblocked\trenderer\t\nS\t4117\tSkipAnim\t\t\t1\thttps://example.test/SkipAnim\tblocked\trenderer\t\n";
+
+fn scan_source(source: &str) -> commands::Scan {
+    let mut scan = commands::Scan::default();
+
+    commands::scan_file("crates/example/src/lib.rs", source, &mut scan);
+
+    scan
+}
+
+#[test]
+fn command_check_rejects_parallel_registration_paths() {
+    for (source, expected) in [
+        (
+            "fn register() { HandlerRegistration::new(\"Show\", show); }",
+            "parallel HandlerRegistration",
+        ),
+        (
+            "handler!(show, \"Show\", |invocation, context| {});",
+            "parallel command handler macro",
+        ),
+        (
+            "inventory::submit! { crate::Registration::new() }",
+            "direct inventory registration",
+        ),
+    ] {
+        let scan = scan_source(source);
+
+        assert!(
+            scan.failures
+                .iter()
+                .any(|failure| failure.contains(expected)),
+            "{source:?} -> {:?}",
+            scan.failures
+        );
+    }
+}
+
+#[test]
+fn command_check_accepts_canonical_definitions() {
+    let scan = scan_source(
+        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct Show { #[arg(number)] value: f64 }\n",
+    );
+
+    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
+    assert_eq!(scan.definitions.len(), 1);
+    assert_eq!(scan.definitions[0].name, "Show");
+    assert_eq!(scan.definitions[0].scope, "console");
+    assert_eq!(scan.definitions[0].opcode, 256);
+    assert!(commands::check_against_table(&scan.definitions, COMMAND_TABLE_FIXTURE).is_empty());
+}
+
+#[test]
+fn command_check_rejects_duplicate_and_missing_definitions() {
+    let duplicate = scan_source(
+        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct ShowOne { #[arg(number)] value: f64 }\n#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct ShowTwo { #[arg(number)] value: f64 }\n",
+    );
+    let failures = commands::check_against_table(&duplicate.definitions, COMMAND_TABLE_FIXTURE);
+
+    assert!(
+        failures
+            .iter()
+            .any(|failure| failure.contains("duplicate command definition Show")),
+        "{failures:?}"
+    );
+
+    let missing = commands::check_against_table(&[], COMMAND_TABLE_FIXTURE);
+
+    assert!(
+        missing.iter().any(|failure| failure
+            .contains("implemented command Show has no canonical command definition")),
+        "{missing:?}"
+    );
+}
+
+#[test]
+fn command_check_allows_unimplemented_declarations_without_runnable_impl() {
+    let table = "C\t263\tToggleCollisionGeometry\t\tShow collision geometry\t0\thttps://example.test/TCG\tblocked\trenderer\t\n";
+    let scan = scan_source(
+        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 263, name = \"ToggleCollisionGeometry\", unimplemented)]\nstruct ToggleCollisionGeometry {}\n",
+    );
+
+    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
+    assert!(scan.definitions[0].unimplemented);
+    assert!(commands::check_against_table(&scan.definitions, table).is_empty());
+
+    let runnable = scan_source(
+        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 263, name = \"ToggleCollisionGeometry\", unimplemented)]\nstruct ToggleCollisionGeometry {}\nimpl ExecuteConsoleCommand for ToggleCollisionGeometry {}\n",
+    );
+
+    assert!(
+        runnable.failures.iter().any(|failure| failure
+            .contains("unimplemented command ToggleCollisionGeometry has a runnable")),
+        "{:?}",
+        runnable.failures
+    );
+}
+
+#[test]
+fn command_check_ignores_test_only_sources() {
+    let scan = scan_source(
+        "#[cfg(test)]\nmod tests {\n    fn fixture() { handler!(show, \"Show\", |_, _| {}); }\n}\n",
+    );
+
+    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
+}

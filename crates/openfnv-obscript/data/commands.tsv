@@ -1,7 +1,7 @@
 # scope	opcode	name	alias	description	requires_reference	docs_url	status	blocker	owner	parameter type_id, optional, label triples
 # Descriptions include concise fallback text where the retail table is blank.
-C	256	Show	TST	Show global scripts and variables.	0	https://geckwiki.com/index.php?search=Show	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs	2	0	Float
-C	257	ShowVars	SV	Show variables on object. [player->sv]	1	https://geckwiki.com/index.php?search=ShowVars	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
+C	256	Show	TST	Show global scripts and variables.	0	https://geckwiki.com/index.php?search=Show	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_primitives.rs	2	0	Float
+C	257	ShowVars	SV	Show variables on object. [player->sv]	1	https://geckwiki.com/index.php?search=ShowVars	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_primitives.rs
 C	258	ShowQuestVars	SQV	Show quest variables. [svq QuestID]	0	https://geckwiki.com/index.php?search=ShowQuestVars	blocked	quests		14	0	Quest
 C	259	ShowQuests	SQ	List quests.	0	https://geckwiki.com/index.php?search=ShowQuests	blocked	quests	
 C	260	ToggleCombatStats	TCS	Toggle combat stats display.	0	https://geckwiki.com/index.php?search=ToggleCombatStats	blocked	combat	
@@ -13,7 +13,7 @@ C	265	ToggleBorders	TB	Show border lines for each cell.	0	https://geckwiki.com/i
 C	266	ToggleSky	TS	Toggle sky rendering.	0	https://geckwiki.com/index.php?search=ToggleSky	blocked	renderer	
 C	267	ToggleLeaves	TLV	Toggle leaf rendering.	0	https://geckwiki.com/index.php?search=ToggleLeaves	blocked	renderer	
 C	268	ToggleWireframe	TWF	Show the world as wireframe.	0	https://geckwiki.com/index.php?search=ToggleWireframe	blocked	renderer	
-C	269	ToggleCollision	TCL	Toggle collision (no clipping).	0	https://geckwiki.com/index.php?search=ToggleCollision	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs
+C	269	ToggleCollision	TCL	Toggle collision (no clipping).	0	https://geckwiki.com/index.php?search=ToggleCollision	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs
 C	270	ToggleDebugText	TDT	Show debug numbers on the screen.	0	https://geckwiki.com/index.php?search=ToggleDebugText	blocked	renderer	
 C	271	ToggleMenus	TM	Hide all the menus. Used for taking screen shots.	0	https://geckwiki.com/index.php?search=ToggleMenus	blocked	ui	
 C	272	TogglePrimitives	TPR	Toggle primitive rendering.	0	https://geckwiki.com/index.php?search=TogglePrimitives	blocked	renderer	
@@ -22,10 +22,10 @@ C	274	ShowScenegraph	SFSG	Create a window with the full game scene graph, open t
 C	275	ToggleMagicStats	TMS	Toggle magic stats display.	0	https://geckwiki.com/index.php?search=ToggleMagicStats	blocked	renderer	
 C	276	ShowAnim	SA	Show Animation and Actor status.	1	https://geckwiki.com/index.php?search=ShowAnim	blocked	renderer	
 C	277	Show1stPerson	S1ST	Show the 1st person Model from the 3rd person camera. If in 3rd person mode it will show both.	0	https://geckwiki.com/index.php?search=Show1stPerson	blocked	ui	
-C	278	Help		Show this help.	0	https://geckwiki.com/index.php?search=Help	implemented		openfnv-host/src/console/commands/help.rs;openfnv-host/src/tests/console_commands.rs	0	1	String	1	1	Integer
+C	278	Help		Show this help.	0	https://geckwiki.com/index.php?search=Help	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	1	String	1	1	Integer
 C	279	ToggleNavMesh	TNM	Toggle blocked display.	0	https://geckwiki.com/index.php?search=ToggleNavMesh	blocked	ai		1	1	Integer
 C	280	TogglePathLine	TPL	Toggle path display.	0	https://geckwiki.com/index.php?search=TogglePathLine	blocked	ai		0	1	String
-C	281	PickRefByID	PRID	Select a reference by id for the console.	0	https://geckwiki.com/index.php?search=PickRefByID	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs	4	0	ObjectReferenceID
+C	281	PickRefByID	PRID	Select a reference by id for the console.	0	https://geckwiki.com/index.php?search=PickRefByID	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_world.rs	4	0	ObjectReferenceID
 C	282	SetLightingPasses	SLP	4 (0/1) values. amb|diff|tex|spec ex: 1010	0	https://geckwiki.com/index.php?search=SetLightingPasses	blocked	renderer		0	0	String
 C	283	ToggleLODLand	TLL	Toggle distant LOD terrain.	0	https://geckwiki.com/index.php?search=ToggleLODLand	blocked	renderer		0	1	String
 C	284	SetLODObjectDistance	SLOD	Set object LOD distance.	0	https://geckwiki.com/index.php?search=SetLODObjectDistance	blocked	renderer		2	0	Float	2	0	Float
@@ -35,11 +35,11 @@ C	287	HighlightBodyPart	HBP	highlight body part	1	https://geckwiki.com/index.php
 C	288	HighlightAdditionalReference	HAR	highlight a reference	1	https://geckwiki.com/index.php?search=HighlightAdditionalReference	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	289	DeactivateAllHighlights	DAH	remove all VATS highlights	1	https://geckwiki.com/index.php?search=DeactivateAllHighlights	blocked	ui		2	1	Float	2	1	Float	2	1	Float	2	1	Float
 C	290	ToggleGrassUpdate	TGU	Toggle grass updates.	0	https://geckwiki.com/index.php?search=ToggleGrassUpdate	blocked	renderer	
-C	291	CenterOnCell	COC	Teleport to the named cell.	0	https://geckwiki.com/index.php?search=CenterOnCell	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs	0	0	String
-C	292	SetGameSetting	SetGS	Set a game setting value.	0	https://geckwiki.com/index.php?search=SetGameSetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
-C	293	SetINISetting	SetINI	"setting:category" value	0	https://geckwiki.com/index.php?search=SetINISetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
-C	294	GetINISetting	GetINI	"setting:category"	0	https://geckwiki.com/index.php?search=GetINISetting	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs	0	0	String
-C	295	CenterOnExterior	COE	Teleport to exterior cell coordinates.	0	https://geckwiki.com/index.php?search=CenterOnExterior	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs	1	0	Integer	1	0	Integer
+C	291	CenterOnCell	COC	Teleport to the named cell.	0	https://geckwiki.com/index.php?search=CenterOnCell	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_world.rs	0	0	String
+C	292	SetGameSetting	SetGS	Set a game setting value.	0	https://geckwiki.com/index.php?search=SetGameSetting	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
+C	293	SetINISetting	SetINI	"setting:category" value	0	https://geckwiki.com/index.php?search=SetINISetting	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	0	0	String
+C	294	GetINISetting	GetINI	"setting:category"	0	https://geckwiki.com/index.php?search=GetINISetting	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	0	String
+C	295	CenterOnExterior	COE	Teleport to exterior cell coordinates.	0	https://geckwiki.com/index.php?search=CenterOnExterior	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_world.rs	1	0	Integer	1	0	Integer
 C	296	CalcPathToPoint	P2P	Calculate a path to a point.	1	https://geckwiki.com/index.php?search=CalcPathToPoint	blocked	ai	
 C	297	CalcLowPathToPoint	LP2P	ignore locks, allow disabled doors, ignore min use	1	https://geckwiki.com/index.php?search=CalcLowPathToPoint	blocked	ai		1	0	Integer	1	0	Integer	1	0	Integer
 C	298	SetFog		2 floats, start and end depths	0	https://geckwiki.com/index.php?search=SetFog	blocked	renderer		1	0	Integer	1	0	Integer
@@ -57,19 +57,19 @@ C	309	BetaComment	BC	Add comment to [General] 'sBetaCommentFile' file.\n  NOTE: 
 C	310	ToggleCellNode	TCN	Toggle 3D for a Cell child node: 0-Actor, 1-Marker, 2-Land, 3-Water, 4-Static, 5-Active	0	https://geckwiki.com/index.php?search=ToggleCellNode	blocked	renderer		1	0	Integer
 C	311	ToggleTrees	TT	Turn trees on/off	0	https://geckwiki.com/index.php?search=ToggleTrees	blocked	renderer	
 C	312	Verbose	VERBOSE	Toggle verbose combat/AI messages	0	https://geckwiki.com/index.php?search=Verbose	unused		
-C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	implemented		openfnv-host/src/console/commands/handlers/actor/death.rs;openfnv-host/src/tests/console_actors/mod.rs
+C	313	ToggleGodMode	TGM	Toggle God mode	0	https://geckwiki.com/index.php?search=ToggleGodMode	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_actors/mod.rs
 C	314	RefreshShaders	RS	Reload HLSL shaders from disk	0	https://geckwiki.com/index.php?search=RefreshShaders	blocked	renderer	
-C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
+C	315	ToggleScripts	TSCR	Turn Script processing on/off	0	https://geckwiki.com/index.php?search=ToggleScripts	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_primitives.rs
 C	316	ToggleConversations	TCONV	Toggle conversation stats	0	https://geckwiki.com/index.php?search=ToggleConversations	blocked	quests	
 C	317	ToggleFullHelp	TFH	Toggle Full Help	0	https://geckwiki.com/index.php?search=ToggleFullHelp	blocked	ui	
 C	318	ShowQuestLog	SQL	Show Quest Log	0	https://geckwiki.com/index.php?search=ShowQuestLog	blocked	quests		1	1	Integer
 C	319	ShowFullQuestLog	SFQL	Show all log entries for a single quest	0	https://geckwiki.com/index.php?search=ShowFullQuestLog	blocked	quests		14	0	Quest
 C	320	DumpTexturePalette	DTP	Dump texture palette contents to file\n param is sort type   f-filename, s-size, c-count)	0	https://geckwiki.com/index.php?search=DumpTexturePalette	blocked	renderer		0	1	String
 C	321	DumpModelMap	DMM	Dump model map contents to file	0	https://geckwiki.com/index.php?search=DumpModelMap	blocked	ui		0	1	String
-C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	https://geckwiki.com/index.php?search=CenterOnWorld	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs	27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
+C	322	CenterOnWorld	COW	[COW worldname -10 5]	0	https://geckwiki.com/index.php?search=CenterOnWorld	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_world.rs	27	0	WorldSpace	1	0	Cell X	1	0	Cell Y
 C	323	ToggleGrass	TG	Toggle grass display.	0	https://geckwiki.com/index.php?search=ToggleGrass	blocked	renderer	
 C	324	AddFaceAnimNote	AFAN	Add a face animation note.	1	https://geckwiki.com/index.php?search=AddFaceAnimNote	blocked	renderer		0	0	String
-C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs
+C	325	RefreshINI	REFINI	Refresh INI settings from file.	0	https://geckwiki.com/index.php?search=RefreshINI	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs
 C	326	ToggleEmotions	temo	Toggle NPC facial emotions.	0	https://geckwiki.com/index.php?search=ToggleEmotions	blocked	renderer	
 C	327	AddDecal		Add a decal.	0	https://geckwiki.com/index.php?search=AddDecal	blocked	renderer	
 C	328	TestCode		Run engine test code.	0	https://geckwiki.com/index.php?search=TestCode	unused			2	1	Float
@@ -77,8 +77,8 @@ C	329	PlayerSpellBook	psb	Add all spells to player.	0	https://geckwiki.com/index
 C	330	PrintAiList	pai	Printed Ai Lists.	0	https://geckwiki.com/index.php?search=PrintAiList	blocked	ai	
 C	331	ShowQuestTargets	SQT	Show current quest targets	0	https://geckwiki.com/index.php?search=ShowQuestTargets	blocked	quests	
 C	332	HairTint		3 ints, RGB	0	https://geckwiki.com/index.php?search=HairTint	blocked	renderer		1	0	Integer	1	0	Integer	1	0	Integer
-C	333	SaveGame	save	SaveGame <filename>	0	https://geckwiki.com/index.php?search=SaveGame	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
-C	334	LoadGame	load	LoadGame <filename>	0	https://geckwiki.com/index.php?search=LoadGame	implemented		openfnv-host/src/console/commands/handlers/action.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
+C	333	SaveGame	save	SaveGame <filename>	0	https://geckwiki.com/index.php?search=SaveGame	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
+C	334	LoadGame	load	LoadGame <filename>	0	https://geckwiki.com/index.php?search=LoadGame	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs	0	0	String	1	1	Integer
 C	335	TestAllCells	TAC	Test All Cells (0 - stop, 1 - start, 2 - interiors, 3 - current world)	0	https://geckwiki.com/index.php?search=TestAllCells	unused			1	0	Integer
 C	336	RenderTestCell	rtc	runs Render Test on player's current parent cell	0	https://geckwiki.com/index.php?search=RenderTestCell	unused		
 C	337	RenderTestHere	rth	runs Render Test on player's current position	0	https://geckwiki.com/index.php?search=RenderTestHere	unused		
@@ -109,7 +109,7 @@ C	361	ToggleHDRDebug	THD	Toggles HDR debug textures.	0	https://geckwiki.com/inde
 C	362	RevertWorld	rw	Revert the world	0	https://geckwiki.com/index.php?search=RevertWorld	unused		
 C	363	OutputArchiveProfile	oap	Output Archive profile info to a file	0	https://geckwiki.com/index.php?search=OutputArchiveProfile	unused			0	1	String
 C	364	QuitGame	qqq	Exit game without going through menus.	0	https://geckwiki.com/index.php?search=QuitGame	blocked	ui	
-C	365	SaveIniFiles	saveini	Writes all the .ini files.	0	https://geckwiki.com/index.php?search=SaveIniFiles	implemented		openfnv-host/src/console/commands/handlers/settings.rs;openfnv-host/src/tests/console_commands.rs
+C	365	SaveIniFiles	saveini	Writes all the .ini files.	0	https://geckwiki.com/index.php?search=SaveIniFiles	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_commands.rs
 C	366	SetDebugText	sdt	Sets which debug text is shown.	0	https://geckwiki.com/index.php?search=SetDebugText	blocked	renderer		0	1	String	1	1	Integer
 C	367	ToggleLiteBrite	tlb	Toggles lite brite render mode.	0	https://geckwiki.com/index.php?search=ToggleLiteBrite	blocked	renderer	
 C	368	RunMemoryPass	rmp	Runs a cleanup memory pass	0	https://geckwiki.com/index.php?search=RunMemoryPass	unused			1	0	Integer
@@ -155,13 +155,13 @@ C	407	SetCombatActionCost	scc	Sets the cost on a combat action	0	https://geckwik
 C	408	ToggleCombatDebug	tcd	Toggles combat debug info	0	https://geckwiki.com/index.php?search=ToggleCombatDebug	unused			0	1	String
 C	409	ForceGroupStrategy	fgs	Forces a combat group strategy	1	https://geckwiki.com/index.php?search=ForceGroupStrategy	blocked	ai		0	1	String
 C	410	TogglePathingInfoFunction	TPI	Toggle pathing information.	0	https://geckwiki.com/index.php?search=TogglePathingInfoFunction	unused		
-C	411	ShowInventory	inv	Shows reference inventory	1	https://geckwiki.com/index.php?search=ShowInventory	implemented		openfnv-host/src/console/commands/handlers/script.rs;openfnv-host/src/tests/console_primitives.rs
+C	411	ShowInventory	inv	Shows reference inventory	1	https://geckwiki.com/index.php?search=ShowInventory	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_primitives.rs
 C	412	ResetPerformanceTimers	rpt	Resets the performance timers	0	https://geckwiki.com/index.php?search=ResetPerformanceTimers	unused		
 C	413	ToggleDebugDecal	TDD	Toggle debug displays for decal creation : 0-Wireframe, 1-Solid, 2-Occlusion Query, 3-Transform	0	https://geckwiki.com/index.php?search=ToggleDebugDecal	blocked	renderer		1	0	Integer
 C	414	ToggleDecalRendering	TDR	Toggle decal rendering	0	https://geckwiki.com/index.php?search=ToggleDecalRendering	blocked	renderer	
 C	415	SetImageSpaceModifiersEnable	sisme	Set imagespace modifiers enable: 0-Off, 1-On	0	https://geckwiki.com/index.php?search=SetImageSpaceModifiersEnable	blocked	renderer		1	0	Integer
 C	416	SetUFOCamSpeedMult	sucsm	Set speed mult for UFO cam.	0	https://geckwiki.com/index.php?search=SetUFOCamSpeedMult	blocked	physics		2	0	Float
-C	417	DeleteReference	zap	Deletes the specified object ref	1	https://geckwiki.com/index.php?search=DeleteReference	implemented		openfnv-host/src/console/commands/handlers/world.rs;openfnv-host/src/tests/console_world.rs
+C	417	DeleteReference	zap	Deletes the specified object ref	1	https://geckwiki.com/index.php?search=DeleteReference	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_world.rs
 C	418	ToggleTestLight	TTL	Toggle test light (radius, magnitude).	0	https://geckwiki.com/index.php?search=ToggleTestLight	blocked	renderer		2	1	Float	2	1	Float
 C	419	PlaceLocationMarker	plm	PlaceLocationMarker x y z (optional name) (optional color )	0	https://geckwiki.com/index.php?search=PlaceLocationMarker	blocked	renderer		2	0	X	2	0	Y	2	0	Z	0	1	Name	1	1	Color
 C	420	ClearLocationMarkers	clm	Clear location markers.	0	https://geckwiki.com/index.php?search=ClearLocationMarkers	blocked	renderer	
@@ -177,7 +177,7 @@ C	429	ClearScreenBlood	csb	Clear screen blood	0	https://geckwiki.com/index.php?s
 C	430	ScreenBloodTest	tsbTEST	Toggle screen blood debugging	0	https://geckwiki.com/index.php?search=ScreenBloodTest	blocked	renderer	
 C	431	ResetDialogueFlags	rdf	Debug resets SayOnce, TalkedToPc, etc.	0	https://geckwiki.com/index.php?search=ResetDialogueFlags	blocked	quests	
 C	432	ResetAllTerminals	rat	Debug resets all hacked/locked terminals.	0	https://geckwiki.com/index.php?search=ResetAllTerminals	blocked	ui	
-C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	implemented		openfnv-host/src/console/commands/handlers/actor/values.rs;openfnv-host/src/tests/console_actors/mod.rs	5	0	Actor Value
+C	433	GetActorValueInfo	GetAVInfo	Get detailed an actor value info. [player.getav luck]	1	https://geckwiki.com/index.php?search=GetActorValueInfo	implemented		openfnv-host/src/console/commands/definitions.rs;openfnv-host/src/tests/console_actors/mod.rs	5	0	Actor Value
 C	434	CloseAllMenus	cam	Closes all open menus	0	https://geckwiki.com/index.php?search=CloseAllMenus	blocked	ui	
 C	435	ToggleBoundVisGeom	tbvg	Toggles bound visualization for a ref	0	https://geckwiki.com/index.php?search=ToggleBoundVisGeom	blocked	renderer	
 C	436	DebugMilesPS3	dm3	Enumerates Miles samples and streams	0	https://geckwiki.com/index.php?search=DebugMilesPS3	unused		

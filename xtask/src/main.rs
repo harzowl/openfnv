@@ -9,6 +9,7 @@ use agent_rules_checks::Config;
 
 mod api;
 mod boundaries;
+mod commands;
 mod config_doc;
 
 /// Entry point for the xtask binary.
@@ -30,6 +31,7 @@ fn main() -> std::process::ExitCode {
 fn check() -> std::process::ExitCode {
     let mut failures = shared_failures();
     failures.extend(local_api_failures());
+    failures.extend(commands::check(Path::new("."), &roots()));
 
     if let Err(error) = config_doc::check() {
         failures.push(error);

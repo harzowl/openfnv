@@ -5,7 +5,7 @@ use crate::vm::reference::encode_form;
 
 /// Spawns one or more references at the calling reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x025, name = "PlaceAtMe", owner)]
+#[command(index = 0x025, name = "PlaceAtMe", owner, console_result = reference)]
 struct PlaceAtMe {
     /// Base form to instantiate.
     #[arg(reference)]
@@ -41,7 +41,7 @@ impl ExecuteCommand for PlaceAtMe {
 
 /// Spawns references at a health percentage.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1bd, name = "PlaceAtMeHealthPercent", owner)]
+#[command(index = 0x1bd, name = "PlaceAtMeHealthPercent", owner, console_result = reference)]
 struct PlaceAtMeHealthPercent {
     /// Base form to instantiate.
     #[arg(reference)]

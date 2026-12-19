@@ -40,7 +40,7 @@ impl ScriptRuntime {
     }
 
     /// Builds the transient host adapter over the runtime's shared state.
-    fn host_adapter<'a>(
+    pub(crate) fn host_adapter<'a>(
         &'a mut self,
         world: &'a mut World,
         view: &'a ScriptView,

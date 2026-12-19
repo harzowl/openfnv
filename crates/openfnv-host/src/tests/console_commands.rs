@@ -104,7 +104,7 @@ fn console_parser_uses_table_metadata_aliases_and_reference_prefixes() {
     assert_eq!(unimplemented, ["Command \"PlayGroup\" is not implemented."]);
 
     let save_usage = execute_line("save", &mut host, Some(&data));
-    assert_eq!(save_usage, ["Usage: SaveGame <String> [<Integer>]"]);
+    assert_eq!(save_usage, ["Usage: SaveGame <Name> [<Index>]"]);
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn console_handlers_match_command_table_entries() {
     use openfnv_obscript::{CommandStatus, command_table};
 
     let table = command_table();
-    let handlers = crate::console::commands::registered_handler_names();
+    let handlers = openfnv_obscript::registered_console_commands();
     let script_commands = openfnv_obscript::registered_script_commands();
     let mut unique = handlers.clone();
 
@@ -248,5 +248,141 @@ fn console_commands_report_success_and_failure_status() {
             None
         )
         .success
+    );
+}
+
+fn definition_mismatches(
+    definition: &openfnv_obscript::CommandDefinition,
+    entry: &openfnv_obscript::CommandInfo,
+) -> Vec<String> {
+    use openfnv_obscript::CommandStatus;
+
+    let name = &definition.name;
+    let mut failures = Vec::new();
+
+    if entry.name != *name {
+        failures.push(format!("{name}: canonical table name is {}", entry.name));
+    }
+
+    if entry.scope != definition.scope {
+        failures.push(format!("{name}: scope or console table mismatch"));
+    }
+
+    if entry.opcode != definition.opcode {
+        failures.push(format!(
+            "{name}: opcode {} != table {}",
+            definition.opcode, entry.opcode
+        ));
+    }
+
+    if entry.requires_reference != definition.owner {
+        failures.push(format!("{name}: owner flag differs from retail table"));
+    }
+
+    if definition.unimplemented && entry.status == CommandStatus::Implemented {
+        failures.push(format!(
+            "{name}: unimplemented declaration for implemented row"
+        ));
+    }
+
+    failures
+}
+
+fn argument_mismatches(
+    definition: &openfnv_obscript::CommandDefinition,
+    entry: &openfnv_obscript::CommandInfo,
+) -> Vec<String> {
+    if entry.parameters.len() != definition.arguments.len() {
+        return vec![format!(
+            "{}: {} arguments != table {}",
+            definition.name,
+            definition.arguments.len(),
+            entry.parameters.len()
+        )];
+    }
+
+    definition
+        .arguments
+        .iter()
+        .zip(&entry.parameters)
+        .enumerate()
+        .filter(|(_, (derived, table))| derived.optional != table.optional)
+        .map(|(index, (derived, table))| {
+            format!(
+                "{} argument {index} {}: optional {} != table {}",
+                definition.name, derived.name, derived.optional, table.optional
+            )
+        })
+        .collect()
+}
+
+fn coverage_mismatches(
+    definitions: &[openfnv_obscript::CommandDefinition],
+    table: &openfnv_obscript::CommandTable,
+) -> Vec<String> {
+    table
+        .commands()
+        .iter()
+        .filter(|entry| entry.status == openfnv_obscript::CommandStatus::Implemented)
+        .filter(|entry| {
+            !definitions
+                .iter()
+                .any(|definition| definition.name == entry.name && !definition.unimplemented)
+        })
+        .map(|entry| format!("{}: implemented row has no runnable definition", entry.name))
+        .collect()
+}
+
+#[test]
+fn declarative_command_definitions_cover_retail_implemented_rows() {
+    use openfnv_obscript::{command_definitions, command_table};
+    use std::collections::HashSet;
+
+    let table = command_table();
+    let definitions = command_definitions();
+    let mut names = HashSet::new();
+    let mut mismatches = Vec::new();
+
+    for definition in &definitions {
+        if !names.insert(definition.name) {
+            mismatches.push(format!("{}: duplicate definition", definition.name));
+        }
+
+        let Some(entry) = table.find(definition.name) else {
+            mismatches.push(format!("{}: not in retail table", definition.name));
+            continue;
+        };
+
+        mismatches.extend(definition_mismatches(definition, entry));
+        mismatches.extend(argument_mismatches(definition, entry));
+    }
+
+    mismatches.extend(coverage_mismatches(&definitions, table));
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+}
+
+#[test]
+fn unimplemented_declarations_are_known_but_non_runnable() {
+    use openfnv_obscript::{
+        command_definition, registered_console_commands, registered_script_commands,
+    };
+
+    for name in ["ToggleCollisionGeometry", "SkipAnim"] {
+        let definition = command_definition(name).expect("unimplemented declaration");
+        assert!(definition.unimplemented, "{name} should be unimplemented");
+        assert!(!registered_console_commands().contains(&name), "{name}");
+        assert!(!registered_script_commands().contains(&name), "{name}");
+    }
+
+    let (mut app, _directory, _data) = save_app();
+    let mut host = app.world_mut().resource_mut::<SessionHost>();
+
+    assert_eq!(
+        execute_line("ToggleCollisionGeometry", &mut host, None),
+        ["Command \"ToggleCollisionGeometry\" is not implemented."]
+    );
+    assert_eq!(
+        execute_line("SkipAnim", &mut host, None),
+        ["Command \"SkipAnim\" is not implemented."]
     );
 }

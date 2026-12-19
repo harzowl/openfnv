@@ -6466,6 +6466,7 @@ version = "0.1.0"
 dependencies = [
  "agent-rules-checks",
  "openfnv-settings",
+ "proc-macro2",
  "syn 3.0.10",
 ]
 

@@ -92,14 +92,14 @@ impl ExecuteCommand for SetQuestDelay {
 
 /// Requests a weather change with an override flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x104, name = "SetWeather")]
+#[command(index = 0x104, name = "SetWeather", console_result = silent)]
 struct SetWeather {
     /// Weather reference to switch to.
-    #[arg(reference)]
+    #[arg(weather)]
     weather: FormId,
 
-    /// Non-zero value overrides competing weather changes.
-    #[arg(number)]
+    /// Optional non-zero value overriding competing weather changes.
+    #[arg(number, optional, default = 0.0)]
     flag: f64,
 }
 
@@ -113,16 +113,20 @@ impl ExecuteCommand for SetWeather {
 
 /// Immediately forces a weather form.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x12d, name = "ForceWeather")]
+#[command(index = 0x12d, name = "ForceWeather", console_result = silent)]
 struct ForceWeather {
     /// Weather reference to force.
-    #[arg(reference)]
+    #[arg(weather)]
     weather: FormId,
+
+    /// Optional non-zero value pinning the forced weather override.
+    #[arg(integer, optional, default = 0)]
+    flag: i32,
 }
 
 impl ExecuteCommand for ForceWeather {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.force_weather(self.weather, false)?;
+        context.host.force_weather(self.weather, self.flag != 0)?;
 
         Ok(0.0)
     }
@@ -130,7 +134,7 @@ impl ExecuteCommand for ForceWeather {
 
 /// Releases a pinned weather override.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x158, name = "ReleaseWeatherOverride")]
+#[command(index = 0x158, name = "ReleaseWeatherOverride", console_result = silent)]
 struct ReleaseWeatherOverride {}
 
 impl ExecuteCommand for ReleaseWeatherOverride {

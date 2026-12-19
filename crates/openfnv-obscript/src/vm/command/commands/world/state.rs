@@ -74,7 +74,7 @@ impl ExecuteCommand for SetOpenState {
 
 /// Locks the calling reference at an optional level.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x072, name = "Lock", owner)]
+#[command(index = 0x072, name = "Lock", owner, console_result = silent)]
 struct Lock {
     /// Byte from `XLOC`; nonzero values replace the existing lockpick difficulty.
     #[arg(integer, optional, default = 0)]
@@ -97,7 +97,7 @@ impl ExecuteCommand for Lock {
 
 /// Unlocks the calling reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x073, name = "UnLock", owner)]
+#[command(index = 0x073, name = "UnLock", owner, console_result = silent)]
 struct UnLock {
     /// Optional positive as-owner flag.
     #[arg(integer, optional, default = 0)]

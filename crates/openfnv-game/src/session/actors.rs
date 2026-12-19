@@ -22,7 +22,7 @@ impl Session {
     }
 
     /// Runs one script host edit under the session world write lock.
-    fn with_script_world<R>(
+    pub(super) fn with_script_world<R>(
         &mut self,
         edit: impl FnOnce(&mut ScriptRuntime, &mut World, &ScriptView) -> R,
     ) -> Option<R> {
@@ -176,7 +176,7 @@ impl Session {
     }
 
     /// Applies a player SpeedMult override to movement speed when present.
-    fn sync_player_speed_multiplier(&mut self) {
+    pub(super) fn sync_player_speed_multiplier(&mut self) {
         let player = FormId::from_raw(0x14);
         let value = self.with_world(|world| {
             self.script

@@ -180,6 +180,120 @@ fn names_overlap(left: &openfnv_data::Named, right: &openfnv_data::Named) -> boo
 
 /// Returns whether a cell name matches either the editor ID or display name.
 fn cell_matches_name(editor_id: Option<&str>, name: Option<&str>, query: &str) -> bool {
+    form_name_matches(editor_id, name, query)
+}
+
+impl World {
+    /// Resolves a FormID, reference name, cell name or named record query.
+    #[must_use]
+    pub fn form_by_query(&self, query: &str) -> Option<FormId> {
+        if let Some(id) = parse_form_query(query)
+            && self.form(id).is_some()
+        {
+            return Some(id);
+        }
+
+        if let Some(id) = self.reference_by_editor_id(query) {
+            return Some(id);
+        }
+
+        if let Some(handle) = self.cell_by_editor_id(query)
+            && let Some(cell) = self.cell(handle)
+            && let Some(form) = self.form_data(cell.form())
+        {
+            return Some(form.id());
+        }
+
+        self.forms().find_map(|(handle, form)| {
+            if !self.form_query_matches(handle, form.kind(), query) {
+                return None;
+            }
+
+            self.form_data(handle).map(|form| form.id())
+        })
+    }
+
+    /// Resolves a weather form by FormID or editor ID.
+    #[must_use]
+    pub fn weather_form_by_query(&self, query: &str) -> Option<FormId> {
+        if let Some(id) = parse_form_query(query)
+            && self
+                .form(id)
+                .and_then(|handle| self.weather_data(handle))
+                .is_some()
+        {
+            return Some(id);
+        }
+
+        self.weather_by_editor_id(query)
+    }
+
+    /// Tests one loaded form's naming fields against a console query.
+    fn form_query_matches(&self, handle: FormHandle, kind: RecordKind, query: &str) -> bool {
+        let Some(id) = self.form_data(handle).map(|form| form.id()) else {
+            return false;
+        };
+
+        match kind {
+            RecordKind::ActorBase => self.actor_base_by_form(id).is_some_and(|actor| {
+                form_name_matches(actor.editor_id.as_deref(), actor.name.as_deref(), query)
+            }),
+            RecordKind::Faction => self.faction_by_form(id).is_some_and(|faction| {
+                form_name_matches(faction.editor_id.as_deref(), faction.name.as_deref(), query)
+            }),
+            RecordKind::Race => self.race_by_form(id).is_some_and(|race| {
+                form_name_matches(race.editor_id.as_deref(), race.name.as_deref(), query)
+            }),
+            RecordKind::Class => self.class_by_form(id).is_some_and(|class| {
+                form_name_matches(class.editor_id.as_deref(), class.name.as_deref(), query)
+            }),
+            RecordKind::Perk => self.perk_by_form(id).is_some_and(|perk| {
+                form_name_matches(perk.editor_id.as_deref(), perk.name.as_deref(), query)
+            }),
+            RecordKind::VoiceType => self
+                .voice_type_by_form(id)
+                .is_some_and(|voice| form_name_matches(voice.editor_id.as_deref(), None, query)),
+            RecordKind::Item => self.item_by_form(id).is_some_and(|item| {
+                form_name_matches(item.editor_id.as_deref(), item.name.as_deref(), query)
+            }),
+            RecordKind::Weather => self.weather_data(handle).is_some_and(|weather| {
+                form_name_matches(weather.editor_id.as_deref(), None, query)
+            }),
+            RecordKind::Worldspace => self.worldspace_data(handle).is_some_and(|worldspace| {
+                form_name_matches(
+                    worldspace.named.editor_id.as_deref(),
+                    worldspace.named.name.as_deref(),
+                    query,
+                )
+            }),
+            RecordKind::Global => self
+                .global_data(handle)
+                .is_some_and(|global| form_name_matches(global.editor_id.as_deref(), None, query)),
+            _ => false,
+        }
+    }
+}
+
+/// Parses an optional-`0x` hexadecimal form query.
+fn parse_form_query(query: &str) -> Option<FormId> {
+    let digits = query
+        .strip_prefix("0x")
+        .or_else(|| query.strip_prefix("0X"))
+        .unwrap_or(query);
+
+    if digits.is_empty()
+        || !digits
+            .chars()
+            .all(|character| character.is_ascii_hexdigit())
+    {
+        return None;
+    }
+
+    u32::from_str_radix(digits, 16).ok().map(FormId::from_raw)
+}
+
+/// Returns whether one record's editor or display name matches a query.
+fn form_name_matches(editor_id: Option<&str>, name: Option<&str>, query: &str) -> bool {
     [editor_id, name]
         .into_iter()
         .flatten()
