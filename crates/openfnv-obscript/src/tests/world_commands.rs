@@ -2,5 +2,6 @@
 
 mod fixture;
 mod lifecycle;
+mod ownership;
 mod query;
 mod state;

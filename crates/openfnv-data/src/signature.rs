@@ -378,6 +378,12 @@ pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
 /// Linked reference subrecord.
 pub(crate) const XLKR: Signature = Signature::new(*b"XLKR");
 
+/// Reference or cell ownership form subrecord.
+pub(crate) const XOWN: Signature = Signature::new(*b"XOWN");
+
+/// Reference or cell ownership faction rank subrecord.
+pub(crate) const XRNK: Signature = Signature::new(*b"XRNK");
+
 /// Reference lock data subrecord.
 pub(crate) const XLOC: Signature = Signature::new(*b"XLOC");
 

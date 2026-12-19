@@ -6,8 +6,8 @@ use openfnv_data::{RecordKind, RegionPoint};
 use super::super::error::ScriptError;
 use super::adapter::effective_transform;
 use super::world_support::{
-    RecordDefaults, optional_reference_field, record_defaults, reference_base, reference_cell,
-    require_target,
+    RecordDefaults, in_my_owned_cell, optional_reference_field, record_defaults, reference_base,
+    reference_cell, require_reference, require_target,
 };
 use super::{HostAdapter, PLAYER_REFERENCE, ScriptAngles, WorldQueryHost};
 
@@ -287,5 +287,26 @@ impl WorldQueryHost for HostAdapter<'_> {
         };
 
         Ok(value.worldspace == Some(space_id) && value.contains(point))
+    }
+
+    fn reference_owner(&self, form: FormId) -> Result<Option<FormId>, ScriptError> {
+        if form != PLAYER_REFERENCE {
+            require_reference(self.world, form)?;
+        }
+
+        Ok(self.world.reference_owner(form))
+    }
+
+    fn cell_owner(&self, cell: FormId) -> Result<Option<FormId>, ScriptError> {
+        let handle = self
+            .world
+            .cell_by_id(cell)
+            .ok_or(ScriptError::MissingReference)?;
+
+        Ok(self.world.cell_owner(handle))
+    }
+
+    fn is_in_my_owned_cell(&self, form: FormId) -> Result<bool, ScriptError> {
+        in_my_owned_cell(self.world, self.shared, self.view, form)
     }
 }

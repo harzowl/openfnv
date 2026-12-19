@@ -7,6 +7,7 @@ use openfnv_world::World;
 use super::ScriptRuntime;
 use crate::host::{
     ActorHost, HostAdapter, PLAYER_REFERENCE, ScriptView, WorldEditHost, actor_support,
+    in_my_owned_cell,
 };
 
 impl ScriptRuntime {
@@ -264,6 +265,17 @@ impl ScriptRuntime {
     #[must_use]
     pub fn actor_is_unconscious(&self, world: &World, form: FormId) -> Option<bool> {
         self.actor_flag(world, form, |state| state.unconscious)
+    }
+
+    /// Returns whether an actor is in a cell owned by that actor.
+    #[must_use]
+    pub fn actor_is_in_my_owned_cell(
+        &self,
+        world: &World,
+        view: &ScriptView,
+        form: FormId,
+    ) -> bool {
+        in_my_owned_cell(world, &self.shared, view, form).unwrap_or(false)
     }
 
     /// Returns whether the actor ignores crimes.

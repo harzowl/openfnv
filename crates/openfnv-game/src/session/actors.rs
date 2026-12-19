@@ -155,6 +155,14 @@ impl Session {
         self.with_world(|world| self.script.actor_is_unconscious(world, form))
     }
 
+    /// Returns whether an actor is in a cell owned by that actor.
+    #[must_use]
+    pub fn actor_is_in_my_owned_cell(&self, form: FormId) -> Option<bool> {
+        let view = self.script_view()?;
+
+        Some(self.with_world(|world| self.script.actor_is_in_my_owned_cell(world, &view, form)))
+    }
+
     /// Returns whether an actor ignores crimes.
     #[must_use]
     pub fn actor_ignores_crime(&self, form: FormId) -> Option<bool> {

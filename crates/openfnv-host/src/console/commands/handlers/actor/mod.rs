@@ -84,7 +84,7 @@ fn owner_or_player(invocation: &Invocation) -> FormId {
 }
 
 /// Resolves one required form argument from the active session.
-fn form_arg(
+pub(super) fn form_arg(
     context: &ConsoleContext<'_>,
     invocation: &Invocation,
     index: usize,
@@ -289,7 +289,7 @@ fn form_matches(world: &World, handle: openfnv_world::FormHandle, query: &str) -
 }
 
 /// Converts one script error into a console failure result.
-fn script_failure(error: openfnv_obscript::ScriptError) -> CommandResult {
+pub(super) fn script_failure(error: openfnv_obscript::ScriptError) -> CommandResult {
     let message = match error {
         openfnv_obscript::ScriptError::MissingReference
         | openfnv_obscript::ScriptError::MissingOwner => "Unknown reference.",

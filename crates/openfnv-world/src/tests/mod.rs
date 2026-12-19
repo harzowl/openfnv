@@ -12,6 +12,7 @@ mod editing;
 mod image_space;
 mod index;
 mod items;
+mod ownership;
 mod references;
 mod region;
 mod weather;

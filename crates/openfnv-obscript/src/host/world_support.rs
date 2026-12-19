@@ -5,8 +5,8 @@ use openfnv_data::{LockData, Transform};
 use openfnv_world::{CellHandle, World};
 
 use super::super::error::ScriptError;
-use super::super::state::LockState;
-use super::{HostAdapter, PLAYER_REFERENCE};
+use super::super::state::{LockState, SharedState};
+use super::{HostAdapter, PLAYER_REFERENCE, ScriptView, actor_support};
 
 /// Radius of the ring used for extra references placed by one spawn command.
 pub(super) const SPAWN_RING_RADIUS: f32 = 100.0;
@@ -75,7 +75,7 @@ impl HostAdapter<'_> {
 }
 
 /// Rejects non-player forms that are not placed references.
-pub(super) fn require_reference(world: &World, form: FormId) -> Result<(), ScriptError> {
+pub(crate) fn require_reference(world: &World, form: FormId) -> Result<(), ScriptError> {
     if world.has_reference(form) {
         Ok(())
     } else {
@@ -149,6 +149,39 @@ pub(super) fn record_defaults(world: &World, form: FormId) -> Result<RecordDefau
         open_by_default: world.reference_open_by_default(form).unwrap_or(false),
         lock: world.reference_lock_data(form),
     })
+}
+
+/// Returns whether an actor's parent cell recognizes that actor as its owner.
+pub(crate) fn in_my_owned_cell(
+    world: &World,
+    shared: &SharedState,
+    view: &ScriptView,
+    form: FormId,
+) -> Result<bool, ScriptError> {
+    if !actor_support::target_is_actor(world, form) {
+        return Ok(false);
+    }
+
+    let Some(cell) = reference_cell(world, view, form)? else {
+        return Ok(false);
+    };
+    let Some(owner) = world.cell_owner(cell) else {
+        return Ok(false);
+    };
+    let base = if form == PLAYER_REFERENCE {
+        Some(actor_support::PLAYER_BASE)
+    } else {
+        world.reference_base(form)
+    };
+
+    if base == Some(owner) {
+        return Ok(true);
+    }
+
+    let required = world.cell_owner_rank(cell).unwrap_or(0);
+    let rank = actor_support::faction_rank(world, shared, form, owner);
+
+    Ok(rank >= required)
 }
 
 /// Returns a spawn position for one placed reference in a ring.

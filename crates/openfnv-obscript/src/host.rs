@@ -30,6 +30,7 @@ pub use actor_query::ActorQueryHost;
 pub(crate) use adapter::{HostAdapter, perform_move};
 pub(crate) use inventory::ensure_inventory;
 pub use world::{WorldEditHost, WorldHost, WorldQueryHost};
+pub(crate) use world_support::in_my_owned_cell;
 
 /// Script-level form ID that names the player reference in compiled data.
 pub(crate) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);

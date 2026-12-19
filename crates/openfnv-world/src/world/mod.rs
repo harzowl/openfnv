@@ -7,6 +7,7 @@ pub(crate) mod form_type;
 pub(crate) mod image_space;
 pub(crate) mod index;
 pub(crate) mod items;
+pub(crate) mod ownership;
 pub(crate) mod query;
 pub(crate) mod region;
 pub(crate) mod scripting;
@@ -130,6 +131,18 @@ pub struct World {
 
     /// Runtime water-type remaps keyed by the original water form.
     water_remaps: HashMap<FormId, FormId>,
+
+    /// Runtime reference owner overrides keyed by reference form.
+    ///
+    /// An outer entry with `None` clears the record owner instead of falling
+    /// back to it.
+    reference_owner_overrides: HashMap<FormId, Option<FormId>>,
+
+    /// Runtime cell owner overrides keyed by cell handle.
+    cell_owner_overrides: HashMap<CellHandle, FormId>,
+
+    /// Temporary public-place state set by owner unlock side effects.
+    cell_temp_public: HashMap<CellHandle, bool>,
 }
 
 impl World {
@@ -435,56 +448,6 @@ impl World {
         self.index_reference(reference);
 
         Ok(())
-    }
-
-    /// Removes a reference and its form header.
-    pub fn remove_reference(&mut self, reference: ReferenceHandle) -> Option<Reference> {
-        let (form, cell) = {
-            let value = self.references.get(reference)?;
-
-            (value.form(), value.cell())
-        };
-
-        self.unindex_reference(reference);
-
-        if let Some(cell) = self.cells.get_mut(cell) {
-            cell.remove(reference);
-        }
-
-        let value = self.references.remove(reference)?;
-        self.by_reference_form.remove(&value.form());
-        self.remove_form(form);
-
-        Some(value)
-    }
-
-    /// Removes a cell and cascades to its references.
-    pub fn remove_cell(&mut self, cell: CellHandle) -> Option<Cell> {
-        let (worldspace, references) = {
-            let value = self.cells.get(cell)?;
-
-            (value.worldspace(), value.references().to_vec())
-        };
-
-        for reference in &references {
-            self.remove_reference_bucket(*reference, worldspace);
-        }
-
-        self.unindex_cell(cell);
-
-        let value = self.cells.remove(cell)?;
-        let form = value.form();
-        self.by_cell_form.remove(&form);
-        self.remove_form(form);
-
-        for reference in references {
-            if let Some(removed) = self.references.remove(reference) {
-                self.by_reference_form.remove(&removed.form());
-                self.remove_form(removed.form());
-            }
-        }
-
-        Some(value)
     }
 
     /// Also drops the ID index entry so the ID can be reused.
