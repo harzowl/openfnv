@@ -13,6 +13,7 @@
 | [0009](0009-object-model-and-bevy-boundary.md)                | Object model and Bevy boundary                    | Accepted                    |
 | [0015](0015-engine-settings-generation.md)                    | Generate engine settings from one schema          | Accepted                    |
 | [0016](0016-own-settings-and-ini-provenance.md)               | Own game settings and record INI provenance       | Accepted                    |
+| [0017](0017-audio-and-video-implementation.md)                | Choose the audio and video implementation         | Accepted                    |
 
 A new ADR is added when a decision is costly to reverse, surprising without context, and the result of a real trade-off. The investigation lives in the issue; the ADR is the durable summary.
 

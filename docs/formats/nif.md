@@ -126,6 +126,8 @@ A shape's own property overrides an inherited one. The shader's texture-set refe
 
 A shape without a geometry reference, an invalid block reference or nesting deeper than 64 levels fails the build.
 
+`Nif::scene_nodes` walks the same footer-root hierarchy and returns each node's name, parent index, local matrix and bind world matrix. `Nif::parse_skin` reads `NiSkinInstance`/`BSDismemberSkinInstance` bone references and their `NiSkinData` bone transforms and per-vertex `(u16 index, f32 weight)` tables into `MeshSkin`. The runtime actor assembly uses those bind matrices and hierarchy to pose and CPU-skin placed actors.
+
 ## Footer
 
 After the block bodies, a `u32` root count and one `u32` block index per root. The footer is the reliable scene root list; block zero is not necessarily the root.
