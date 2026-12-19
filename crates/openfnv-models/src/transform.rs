@@ -1,7 +1,7 @@
 //! Reference transforms for placed models.
 
-use openfnv_core::{Position, RotationMatrix, RotationRow, TransformMatrix, TransformRow};
-use openfnv_data::{CollectionPlacement, Reference, Rotation};
+use openfnv_core::{RotationMatrix, RotationRow, TransformMatrix, TransformRow};
+use openfnv_data::{CollectionPlacement, Reference, Rotation, Transform};
 use openfnv_formats_nif::{Mesh, Scene};
 
 /// Multiplies two column-vector 4x4 matrices stored row-major.
@@ -17,21 +17,13 @@ pub fn multiply(left: &TransformMatrix, right: &TransformMatrix) -> TransformMat
 /// X * Y * Z order. Scale is uniform and is applied before translation.
 #[must_use]
 pub fn reference_transform(reference: &Reference) -> TransformMatrix {
-    pose_transform(
-        reference.transform.position,
-        reference.transform.rotation,
-        reference.scale,
-    )
+    pose_transform(reference.transform, reference.scale)
 }
 
 /// Builds a collection part's local transform, relative to its collection reference.
 #[must_use]
 pub fn placement_transform(placement: &CollectionPlacement) -> TransformMatrix {
-    pose_transform(
-        placement.transform.position,
-        placement.transform.rotation,
-        placement.scale,
-    )
+    pose_transform(placement.transform, placement.scale)
 }
 
 /// Builds the 3 by 3 column-vector rotation of an Euler pose.
@@ -49,14 +41,14 @@ pub fn pose_rotation(rotation: Rotation) -> RotationMatrix {
     )
 }
 
-/// Builds the column-vector transform of a position, Euler rotation and uniform scale.
-fn pose_transform(position: Position, rotation: Rotation, scale: f32) -> TransformMatrix {
-    let rotation = pose_rotation(rotation);
+/// Builds the column-vector transform of a pose and uniform scale.
+fn pose_transform(transform: Transform, scale: f32) -> TransformMatrix {
+    let rotation = pose_rotation(transform.rotation);
 
     TransformMatrix::new(
-        scaled_row(rotation.first_row, scale, position.x),
-        scaled_row(rotation.second_row, scale, position.y),
-        scaled_row(rotation.third_row, scale, position.z),
+        scaled_row(rotation.first_row, scale, transform.position.x),
+        scaled_row(rotation.second_row, scale, transform.position.y),
+        scaled_row(rotation.third_row, scale, transform.position.z),
         TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
