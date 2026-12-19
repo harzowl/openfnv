@@ -79,6 +79,11 @@ fn assert_autosave_loaded(session: &mut Session, checkpoints: &Checkpoints) {
     assert_eq!(session.character().special().strength, 5);
     assert!(session.character().tags().is_empty());
     assert_eq!(session.character().sex(), Sex::Female);
+    assert_eq!(
+        session.tutorial_flags(),
+        checkpoints.autosave_tutorial_flags
+    );
+    assert!(!session.tutorial_flags().is_empty());
 
     let doc = FormId::from_raw(0x0010_4c0f);
     assert_eq!(

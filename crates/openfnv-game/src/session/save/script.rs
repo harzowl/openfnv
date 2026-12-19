@@ -86,6 +86,7 @@ fn save_opening_state(session: &Session) -> SaveOpeningState {
         exit_conversation_started: session.exit_conversation_started,
         triggers: session.opening_triggers.iter().copied().collect(),
         actor_ai,
+        tutorial_flags: session.tutorial_flags(),
     }
 }
 
@@ -174,6 +175,7 @@ fn restore_opening_state(session: &mut Session, opening: &SaveOpeningState) {
     session.dialogue.follow_up.clear();
     session.dialogue.next_topics.clear();
     session.opening_ui = Default::default();
+    session.opening_ui.seen_messages = opening.tutorial_flags.iter().copied().collect();
 }
 
 /// Converts one runtime quest snapshot into saved quest fields.

@@ -96,14 +96,8 @@ impl Session {
     /// the speaker's voice-type folder.
     #[must_use]
     pub fn active_dialogue_voice_asset(&self) -> Option<DialogueVoiceAsset> {
-        // TODO(#529): sequence multi-response voice lines and advance on voice
-        // completion instead of showing all lines at once.
         let line = self.dialogue.active.as_ref()?;
-        let response_number = line
-            .lines
-            .first()
-            .map(|response| response.response_number.max(1))
-            .unwrap_or(1);
+        let response_number = line.current_line()?.response_number.max(1);
         let plugin_index = usize::from(line.info.plugin_id().raw());
         let plugin = self.plugins.get(plugin_index)?;
 

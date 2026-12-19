@@ -1,6 +1,6 @@
 //! Character-creation and opening message modals driven by script actions.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use openfnv_core::FormId;
 use openfnv_data::ActorValue;
@@ -165,6 +165,9 @@ pub(crate) struct OpeningUi {
 
     /// Whether a script requested an autosave.
     pub(crate) autosave_requested: bool,
+
+    /// Message forms already shown by the opening tutorial flow.
+    pub(crate) seen_messages: BTreeSet<FormId>,
 }
 
 /// Converts an appearance preset index to a display label.
@@ -226,6 +229,9 @@ impl OpeningUi {
                 let Some(data) = world.message_by_form(*message) else {
                     return;
                 };
+
+                self.seen_messages.insert(*message);
+
                 let buttons = data
                     .buttons
                     .iter()
@@ -337,6 +343,11 @@ impl OpeningUi {
             }
             _ => {}
         }
+    }
+
+    /// Returns sorted message forms shown by tutorial message boxes.
+    pub(crate) fn tutorial_flags(&self) -> Vec<FormId> {
+        self.seen_messages.iter().copied().collect()
     }
 
     /// Shows the next queued message when no modal is open.

@@ -309,6 +309,10 @@ pub struct SaveOpeningState {
     /// Actor package and idle presentation assignments.
     #[serde(default)]
     pub actor_ai: Vec<SavedActorAi>,
+
+    /// Message forms already shown by opening tutorial message boxes.
+    #[serde(default, with = "crate::serde_fields::form_id_list")]
+    pub tutorial_flags: Vec<FormId>,
 }
 
 impl SaveOpeningState {
@@ -319,5 +323,6 @@ impl SaveOpeningState {
             && !self.exit_conversation_started
             && self.triggers.is_empty()
             && self.actor_ai.is_empty()
+            && self.tutorial_flags.is_empty()
     }
 }

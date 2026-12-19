@@ -89,3 +89,13 @@ pub struct ActorFaction {
     /// Signed rank byte, or `-1` when absent.
     pub rank: i8,
 }
+
+/// One base inventory stack stored on an actor base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActorItem {
+    /// Item or container form from `CNTO`.
+    pub item: FormId,
+
+    /// Signed stack count from `CNTO`.
+    pub count: i32,
+}

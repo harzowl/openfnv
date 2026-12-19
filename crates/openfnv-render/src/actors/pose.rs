@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use openfnv_core::{Direction, Position, Seconds, TransformMatrix};
 use openfnv_formats_nif::Mesh as NifMesh;
+use openfnv_game::LipWeights;
 use openfnv_models::{ActorPartKind, BoneRotation, pose_part_nodes, rotate_posed_nodes};
 
 use super::rig;
@@ -36,6 +37,11 @@ pub(super) fn update_actor(
         0.0
     };
     let rotations = actor_rotations(talking, time, actor.phase);
+    let weights = if talking {
+        speech.weights
+    } else {
+        LipWeights::default()
+    };
     let hierarchy_pose = animated_hierarchy(actor, talking, mouth_open, time);
     let head_bone = hierarchy_pose
         .as_ref()
@@ -43,16 +49,42 @@ pub(super) fn update_actor(
         .or_else(|| head_bone_world(actor, &rotations));
 
     for part in &actor.parts {
-        update_part(
+        let context = PartPose {
             actor,
             part,
-            &rotations,
-            hierarchy_pose.as_ref(),
-            head_bone.as_ref(),
+            rotations: &rotations,
+            hierarchy_pose: hierarchy_pose.as_ref(),
+            head_bone: head_bone.as_ref(),
             mouth_open,
-            meshes,
-        );
+            weights: &weights,
+        };
+
+        update_part(&context, meshes);
     }
+}
+
+/// Render pose inputs for one actor mesh part.
+struct PartPose<'a> {
+    /// Actor owning this mesh part.
+    actor: &'a ActorInstance,
+
+    /// Mesh part being updated.
+    part: &'a ActorPart,
+
+    /// Procedural fallback rotations.
+    rotations: &'a [BoneRotation],
+
+    /// Sampled skeleton matrices when a clip is active.
+    hierarchy_pose: Option<&'a HashMap<String, TransformMatrix>>,
+
+    /// Posed head bone matrix for attached face parts.
+    head_bone: Option<&'a TransformMatrix>,
+
+    /// Mouth-open scalar for fallback jaw drop and talking motion.
+    mouth_open: f32,
+
+    /// Sampled phoneme weights driving facial morphs.
+    weights: &'a LipWeights,
 }
 
 /// Samples the actor's active clip and layers dialogue head motion over it.
@@ -146,15 +178,8 @@ fn head_bone_world(actor: &ActorInstance, rotations: &[BoneRotation]) -> Option<
 }
 
 /// Updates one actor part's vertices and normals.
-fn update_part(
-    actor: &ActorInstance,
-    part: &ActorPart,
-    rotations: &[BoneRotation],
-    hierarchy_pose: Option<&HashMap<String, TransformMatrix>>,
-    head_bone: Option<&TransformMatrix>,
-    mouth_open: f32,
-    meshes: &mut Assets<Mesh>,
-) {
+fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
+    let part = context.part;
     let Some(model) = part.model.scene() else {
         return;
     };
@@ -164,17 +189,31 @@ fn update_part(
     let Some(mut mesh) = meshes.get_mut(&part.mesh_handle) else {
         return;
     };
+    let morphed = part
+        .morphs
+        .as_ref()
+        .and_then(|morphs| morphs.morphed_positions(&source.geometry.positions, context.weights));
+    let source_positions = morphed.as_deref().unwrap_or(&source.geometry.positions);
+    let jaw_drop = part.lower_jaw && morphed.is_none();
     let (positions, normals) =
         if part.kind == ActorPartKind::Face || part.kind == ActorPartKind::Hair {
             attachment_vertices(
-                actor,
+                context.actor,
                 source,
-                head_bone,
-                part.lower_jaw && mouth_open > 0.0,
-                mouth_open,
+                source_positions,
+                context.head_bone,
+                jaw_drop && context.mouth_open > 0.0,
+                context.mouth_open,
             )
         } else {
-            skinned_part_vertices(actor, part, source, rotations, hierarchy_pose)
+            skinned_part_vertices(
+                context.actor,
+                part,
+                source,
+                source_positions,
+                context.rotations,
+                context.hierarchy_pose,
+            )
         };
 
     write_mesh_attributes(&mut mesh, &positions, &normals);
@@ -185,6 +224,7 @@ fn skinned_part_vertices(
     actor: &ActorInstance,
     part: &ActorPart,
     source: &NifMesh,
+    source_positions: &[Position],
     rotations: &[BoneRotation],
     hierarchy_pose: Option<&HashMap<String, TransformMatrix>>,
 ) -> (Vec<Position>, Vec<Direction>) {
@@ -192,7 +232,7 @@ fn skinned_part_vertices(
         Some(pose) => rig::posed_bind_nodes(&part.model, Some(pose)),
         None => pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations),
     };
-    let skinned = rig::skinned_vertices(source, &posed);
+    let skinned = rig::skinned_vertices(source, source_positions, &posed);
     let positions = skinned
         .positions
         .iter()
@@ -211,6 +251,7 @@ fn skinned_part_vertices(
 fn attachment_vertices(
     actor: &ActorInstance,
     source: &NifMesh,
+    source_positions: &[Position],
     head_bone: Option<&TransformMatrix>,
     lower_jaw: bool,
     mouth_open: f32,
@@ -221,9 +262,7 @@ fn attachment_vertices(
     } else {
         0.0
     };
-    let positions = source
-        .geometry
-        .positions
+    let positions = source_positions
         .iter()
         .map(|position| {
             let local = attach.transform_point(*position);

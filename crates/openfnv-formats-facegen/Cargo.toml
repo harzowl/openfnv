@@ -1,0 +1,18 @@
+[package]
+name = "openfnv-formats-facegen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+thiserror.workspace = true
+
+[dev-dependencies]
+openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
+openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
+
+[lints]
+workspace = true

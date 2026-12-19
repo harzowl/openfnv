@@ -7,7 +7,9 @@ use openfnv_formats_esm::Signature;
 use crate::bytes::{f32_value, i32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::records::item_extra::decode as decode_extra;
-use crate::signature::{BIPL, BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL, SCRI};
+use crate::signature::{
+    BIPL, BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL, MOD3, MODL, SCRI,
+};
 
 /// One item stack stored in a container's base record.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,6 +75,12 @@ pub struct Item {
     /// Optional `BIPL` form-list link used for supplemental biped models.
     pub biped_model_list: Option<FormId>,
 
+    /// Male armor biped model path from `MODL`, or first general model path.
+    pub biped_model: Option<String>,
+
+    /// Female armor biped model path from `MOD3`, when present.
+    pub female_biped_model: Option<String>,
+
     /// Attached script form from `SCRI`, when present.
     pub script: Option<FormId>,
 
@@ -113,6 +121,8 @@ impl Item {
             BIPL => {
                 self.biped_model_list = Some(FormId::from_raw(u32_value(subrecord, payload)?));
             }
+            MODL => self.biped_model = Some(text(subrecord, payload)?),
+            MOD3 => self.female_biped_model = Some(text(subrecord, payload)?),
             SCRI => self.script = Some(FormId::from_raw(u32_value(subrecord, payload)?)),
             ENIT => self.decode_enit_value(payload)?,
             DAT2 => self.decode_ammo_extra(payload)?,

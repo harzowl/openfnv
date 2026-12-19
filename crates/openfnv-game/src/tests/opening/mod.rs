@@ -2,6 +2,7 @@
 
 mod ai;
 mod checks;
+mod presentation;
 mod text;
 
 use std::path::Path;
@@ -45,6 +46,7 @@ struct Checkpoints {
     objective_trace: Vec<(i32, Vec<String>, bool)>,
     topic_menus: usize,
     hardcore_choice: usize,
+    autosave_tutorial_flags: Vec<FormId>,
 }
 
 impl Checkpoints {
@@ -61,6 +63,7 @@ impl Checkpoints {
             objective_trace: Vec::new(),
             topic_menus: 0,
             hardcore_choice,
+            autosave_tutorial_flags: Vec::new(),
         }
     }
 }
@@ -244,6 +247,7 @@ fn drive_checkpoint_saves(
         if !checkpoints.saved_autosave {
             session.save(&checkpoints.autosave).expect("autosave save");
             checkpoints.saved_autosave = true;
+            checkpoints.autosave_tutorial_flags = session.tutorial_flags();
         }
     }
 }

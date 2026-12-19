@@ -29,7 +29,7 @@ The order matters: the character move reads the colliders from the previous step
 
 The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global, reference and actor overrides across frames. `Session::edit_actors` runs console actor edits through the same actor host surface as compiled scripts and syncs a player `SpeedMult` value into movement speed; the session also exposes actor-value, health, death, faction, disposition, perk and flag queries to the host. See [ObScript](obscript.md).
 
-Opening AI actions select actor packages from package conditions, move actors toward reference destinations, apply `LookAt` facing and expose active idle metadata and looping state to the renderer. Package and idle state, along with current reference transforms, survive save and load through the opening snapshot.
+Opening AI actions select actor packages from package conditions, move actors toward reference destinations, apply `LookAt` facing and expose active idle metadata and looping state to the renderer. Dialogue response views advance through each response line of a multi-line info and expose the active line's subtitle text, response sound and response-indexed voice asset. Package, idle and tutorial message state, along with current reference transforms, survive save and load through the opening snapshot.
 
 ## Input
 

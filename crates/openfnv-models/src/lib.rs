@@ -14,7 +14,7 @@ pub mod transform;
 
 pub use actor::{
     BoneRotation, SkinnedVertices, pose_hierarchy_locals, pose_part_nodes, rotate_posed_nodes,
-    skin_mesh_vertices,
+    skin_mesh_positions, skin_mesh_vertices,
 };
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
@@ -25,9 +25,9 @@ pub use collision::{
     static_colliders_around_cached, static_colliders_around_cancellable,
 };
 pub use placement::{
-    ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_head_model,
-    cell_reference_placements, hair_actor_part, race_actor_models, race_actor_parts,
-    reference_placements,
+    ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_equipment_parts,
+    actor_head_model, cell_reference_placements, hair_actor_part, race_actor_models,
+    race_actor_parts, reference_placements,
 };
 pub use transform::{
     PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,

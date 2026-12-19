@@ -335,3 +335,70 @@ fn doc_mouth_attaches_to_the_head_bone() {
 
     assert!(min_z > 105.0 && max_z < 130.0, "mouth z {min_z}..{max_z}");
 }
+
+#[test]
+fn doc_head_tri_morphs_align_with_retail_head_mesh() {
+    let Some((_world, assets)) = load_retail_world_and_assets() else {
+        return;
+    };
+    let tri_bytes = assets
+        .read_model(r"Characters\Head\headhuman.tri")
+        .expect("tri bytes");
+    let tri = openfnv_formats_facegen::TriFile::parse(&tri_bytes).expect("parse tri");
+    let cache = ModelCache::default();
+    let model = cache
+        .model(&assets, r"Characters\Head\headhuman.nif")
+        .expect("head model");
+    let mesh = &model.scene().expect("scene").meshes[0];
+    let positions = &mesh.geometry.positions;
+
+    assert_eq!(tri.vertex_count(), positions.len());
+    assert_eq!(tri.vertex(0), Some(tri.vertex(0).expect("first vertex")));
+
+    let aah = tri.morph("Aah").expect("Aah morph");
+    let moved = aah
+        .iter()
+        .filter(|delta| delta.x != 0.0 || delta.y != 0.0 || delta.z != 0.0)
+        .count();
+
+    assert!(moved > 100, "Aah moves {moved} vertices");
+
+    let first = positions[0];
+    let tri_first = tri.vertex(0).expect("tri first");
+    let distance = ((first.x - tri_first.x).powi(2)
+        + (first.y - tri_first.y).powi(2)
+        + (first.z - tri_first.z).powi(2))
+    .sqrt();
+
+    assert!(
+        distance < 1.0,
+        "tri and NIF head bind spaces differ: {distance}"
+    );
+}
+
+#[test]
+fn doc_actor_wears_shipped_field_hand_outfit_geometry() {
+    let Some((world, assets)) = load_retail_world_and_assets() else {
+        return;
+    };
+    let doc = world
+        .reference_by_editor_id("DocMitchellREF")
+        .expect("Doc reference");
+    let base = world.reference_actor_base(doc).expect("Doc actor base");
+    let parts = openfnv_models::actor_equipment_parts(&world, base, false);
+
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].kind, openfnv_models::ActorPartKind::Equipment);
+    assert_eq!(
+        parts[0].model.to_ascii_lowercase(),
+        r"armor\republicans\republican_02.nif"
+    );
+
+    let cache = ModelCache::default();
+    let model = cache
+        .model(&assets, &parts[0].model)
+        .expect("field hand outfit model");
+    let scene = model.scene().expect("outfit scene");
+
+    assert!(!scene.meshes.is_empty());
+}

@@ -24,7 +24,7 @@ The decoder rejects short input, bad magic, unsupported versions, files above 64
 - Dynamic inventory state: holder stacks with item, count, condition, equipped flag and optional owner/leveled-list source; item value overrides; reference barter gold, merchant container and minimal-use overrides; the player sold-stolen total and power-armor flag.
 - Character identity and creation state: name, sex, race, SPECIAL, tag skills, traits, Hardcore, level, XP and committed appearance preset selections.
 - Script runtime state: changed globals, quest stages and objectives, script locals, reference overrides, furniture assignments, disabled controls, image-space modifiers, player scale, speaking state and time multipliers.
-- Opening state: say-once responses, exit-conversation flag, active trigger references and each actor's script package, selected package, idle and look target.
+- Opening state: say-once responses, exit-conversation flag, active trigger references, shown tutorial message forms and each actor's script package, selected package, idle and look target.
 - Weather state: active climate, default and regional picks, forced override, current/previous transition, fade share, roll seed and flash strength. Package destinations are recomputed from the saved package form when loaded.
 
 `Header::new` fills the save number, player name, location and formatted play time using the current character sheet.

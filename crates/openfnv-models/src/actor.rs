@@ -136,13 +136,26 @@ pub fn skin_mesh_vertices(
     mesh: &Mesh,
     posed_nodes: &HashMap<String, TransformMatrix>,
 ) -> SkinnedVertices {
-    let Some(skin) = mesh.skin.as_ref() else {
-        return plain_world_vertices(mesh);
-    };
-    let mut positions = Vec::with_capacity(mesh.geometry.positions.len());
-    let mut normals = Vec::with_capacity(mesh.geometry.positions.len());
+    skin_mesh_positions(mesh, &mesh.geometry.positions, posed_nodes)
+}
 
-    for (index, position) in mesh.geometry.positions.iter().enumerate() {
+/// Skins supplied model-space vertex positions with posed bone matrices.
+///
+/// The positions slice must match the mesh vertex count; callers use this to
+/// apply facial morph deltas before skinning.
+#[must_use]
+pub fn skin_mesh_positions(
+    mesh: &Mesh,
+    source_positions: &[Position],
+    posed_nodes: &HashMap<String, TransformMatrix>,
+) -> SkinnedVertices {
+    let Some(skin) = mesh.skin.as_ref() else {
+        return plain_world_vertices(mesh, source_positions);
+    };
+    let mut positions = Vec::with_capacity(source_positions.len());
+    let mut normals = Vec::with_capacity(source_positions.len());
+
+    for (index, position) in source_positions.iter().enumerate() {
         let (skinned_position, skinned_normal) =
             skin_vertex(mesh, skin, index, *position, posed_nodes);
 
@@ -251,11 +264,9 @@ fn skin_contribution(
 }
 
 /// Builds model-space vertices for an unskinned mesh using its scene transform.
-fn plain_world_vertices(mesh: &Mesh) -> SkinnedVertices {
+fn plain_world_vertices(mesh: &Mesh, source_positions: &[Position]) -> SkinnedVertices {
     SkinnedVertices {
-        positions: mesh
-            .geometry
-            .positions
+        positions: source_positions
             .iter()
             .map(|position| mesh.world.transform_point(*position))
             .collect(),

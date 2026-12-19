@@ -8,11 +8,12 @@ use openfnv_core::{FormId, TransformMatrix};
 use openfnv_formats_nif::Mesh as NifMesh;
 use openfnv_game::Session;
 use openfnv_models::{
-    ActorPartKind, Model, ModelCache, RaceActorPart, actor_head_model, hair_actor_part,
-    race_actor_parts, reference_transform,
+    ActorPartKind, Model, ModelCache, RaceActorPart, actor_equipment_parts, actor_head_model,
+    hair_actor_part, race_actor_parts, reference_transform,
 };
 use openfnv_world::World;
 
+use super::morphs::FaceMorphs;
 use super::{ActorAssetStores, ActorInstance, ActorPart};
 use crate::scene::assets::{
     load_texture_handle, material_from_scene, mesh_from_vertices, resolve_actor_texture_path,
@@ -113,6 +114,8 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
     {
         parts.push(part);
     }
+
+    parts.extend(actor_equipment_parts(world, base, female));
 
     let eye_texture = actor
         .eyes
@@ -240,6 +243,14 @@ fn build_part(
         ))
         .id();
     let lower_jaw = input.part.kind == ActorPartKind::Face && is_lower_jaw_part(&input.part.model);
+    let morphs = match input.part.kind {
+        ActorPartKind::Head | ActorPartKind::Face => FaceMorphs::load(
+            source,
+            &input.part.model,
+            input.mesh.geometry.positions.len(),
+        ),
+        ActorPartKind::Body | ActorPartKind::Hair | ActorPartKind::Equipment => None,
+    };
 
     Some(ActorPart {
         kind: input.part.kind,
@@ -250,6 +261,7 @@ fn build_part(
         model: input.model,
         mesh_index: input.mesh_index,
         lower_jaw,
+        morphs,
     })
 }
 

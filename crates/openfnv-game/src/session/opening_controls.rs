@@ -106,6 +106,12 @@ impl Session {
         self.opening_ui.modal.is_some()
     }
 
+    /// Returns message forms already shown by the opening tutorial flow.
+    #[must_use]
+    pub fn tutorial_flags(&self) -> Vec<FormId> {
+        self.opening_ui.tutorial_flags()
+    }
+
     /// Returns and clears a script-requested autosave flag.
     pub fn take_autosave_request(&mut self) -> bool {
         std::mem::take(&mut self.opening_ui.autosave_requested)

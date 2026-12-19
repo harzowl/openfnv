@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use openfnv_core::TransformMatrix;
 use openfnv_formats_kf::KfPose;
 use openfnv_formats_nif::{Mesh as NifMesh, SceneNode};
-use openfnv_models::{Model, SkinnedVertices, pose_hierarchy_locals, skin_mesh_vertices};
+use openfnv_models::{Model, SkinnedVertices, pose_hierarchy_locals};
 
 /// Poses a skeleton hierarchy from one sampled KF clip.
 ///
@@ -53,10 +53,11 @@ pub(crate) fn posed_bind_nodes(
     nodes
 }
 
-/// Skins one NIF mesh with the supplied model-space bone matrices.
+/// Skins one NIF mesh with supplied model-space positions and bone matrices.
 pub(crate) fn skinned_vertices(
     mesh: &NifMesh,
+    positions: &[openfnv_core::Position],
     pose: &HashMap<String, TransformMatrix>,
 ) -> SkinnedVertices {
-    skin_mesh_vertices(mesh, pose)
+    openfnv_models::skin_mesh_positions(mesh, positions, pose)
 }

@@ -7,8 +7,8 @@ use crate::bytes::{i32_value, text, u32_value as read_u32};
 use crate::error::{DataError, Result};
 use crate::records::actor_value::ActorValue;
 use crate::signature::{
-    ACBS, CNAM, CREA, DATA, DNAM, EDID, ENAM, FULL, HNAM, INAM, MODL, PKID, RNAM, SCRI, SNAM, TPLT,
-    VTCK,
+    ACBS, CNAM, CNTO, CREA, DATA, DNAM, EDID, ENAM, FULL, HNAM, INAM, MODL, PKID, RNAM, SCRI, SNAM,
+    TPLT, VTCK,
 };
 
 /// Number of bytes in one `ACBS` payload.
@@ -44,7 +44,7 @@ const FLAG_PC_LEVEL_MULT: u32 = 0x0000_0080;
 /// `TESHealthForm` initializer value used when a base record omits `DATA`.
 const DEFAULT_HEALTH: i32 = 100;
 
-pub use super::actor_base_types::{ActorAttributes, ActorFaction, ActorSkill};
+pub use super::actor_base_types::{ActorAttributes, ActorFaction, ActorItem, ActorSkill};
 
 /// Configuration fields from `NPC_` and `CREA` actor base records.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -135,6 +135,9 @@ pub struct ActorBase {
 
     /// Default AI package list from `PKID`, in record order.
     pub packages: Vec<FormId>,
+
+    /// Base inventory stacks from `CNTO`, in record order.
+    pub items: Vec<ActorItem>,
 }
 
 impl ActorBase {
@@ -186,6 +189,7 @@ impl ActorBase {
             HNAM => self.hair = Some(link(field, data)?),
             ENAM => self.eyes = Some(link(field, data)?),
             PKID => self.packages.push(link(field, data)?),
+            CNTO => self.items.push(decode_item(field, data)?),
             _ => {}
         }
 
@@ -410,6 +414,22 @@ impl ActorBase {
 
         level.max(1) as u32
     }
+}
+
+/// Reads one eight-byte actor-base inventory stack from `CNTO`.
+fn decode_item(signature: Signature, data: &[u8]) -> Result<ActorItem> {
+    if data.len() < 8 {
+        return Err(DataError::WrongSize {
+            signature,
+            size: data.len(),
+            expected: 8,
+        });
+    }
+
+    Ok(ActorItem {
+        item: link(signature, &data[..4])?,
+        count: i32_value(signature, &data[4..8])?,
+    })
 }
 
 /// Reads a four-byte form link from a subrecord.

@@ -8,12 +8,14 @@ use bevy::prelude::*;
 use openfnv_core::{FormId, TransformMatrix};
 use openfnv_formats_kf::KfSequence;
 use openfnv_formats_nif::SceneNode;
+use openfnv_game::LipWeights;
 use openfnv_models::{ActorPartKind, Model, pose_transform};
 
 use crate::material::world::WorldMaterial;
 use crate::{GameAssets, SessionHost};
 
 mod build;
+mod morphs;
 mod pose;
 pub(crate) mod rig;
 
@@ -25,6 +27,9 @@ pub struct SpeechFace {
 
     /// Mouth-open amount in `0..=1`, sampled from the active lip clip.
     pub mouth_open: f32,
+
+    /// Per-phoneme and modifier weights sampled from the active lip clip.
+    pub weights: LipWeights,
 }
 
 /// Identifies the loaded cell and world revision used to build actors.
@@ -65,6 +70,9 @@ pub(super) struct ActorPart {
 
     /// Whether this face part follows the lower-jaw mouth opening.
     pub(super) lower_jaw: bool,
+
+    /// Companion FaceGen speech morphs when the mesh supplies a `.tri` file.
+    pub(super) morphs: Option<Arc<morphs::FaceMorphs>>,
 }
 
 /// One spawned placed actor and its presentation state.

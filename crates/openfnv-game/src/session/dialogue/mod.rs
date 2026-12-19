@@ -25,6 +25,17 @@ impl Session {
         self.dialogue.active.as_ref()
     }
 
+    /// Advances the active info record to its next response line.
+    ///
+    /// Returns `false` when the active response already shows its last line.
+    pub fn advance_dialogue_response(&mut self) -> bool {
+        let Some(line) = self.dialogue.active.as_mut() else {
+            return false;
+        };
+
+        line.advance_response()
+    }
+
     /// Returns the selectable dialogue topics currently offered.
     #[must_use]
     pub fn dialogue_topics(&self) -> &[DialogueTopicChoice] {
@@ -247,14 +258,11 @@ impl Session {
         else {
             return;
         };
-        let text = info
-            .lines
-            .iter()
-            .map(|line| line.text.trim())
-            .filter(|line| !line.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n");
-        let sound = info.lines.iter().find_map(|line| line.sound);
+        let first_line = info.lines.first();
+        let text = first_line
+            .map(|line| line.text.trim().to_string())
+            .unwrap_or_default();
+        let sound = first_line.and_then(|line| line.sound);
 
         if info.is_say_once() {
             self.dialogue.said_once.insert(info_id);
@@ -270,6 +278,7 @@ impl Session {
             text,
             lines: info.lines.clone(),
             sound,
+            response_index: 0,
         });
         self.dialogue.follow_up = info.follow_up_infos.clone();
         self.dialogue.follow_topic = Some(topic);

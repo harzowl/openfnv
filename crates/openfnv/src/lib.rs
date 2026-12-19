@@ -64,6 +64,9 @@ pub mod formats {
     /// Gamebryo KF animation sequences.
     pub use openfnv_formats_kf as kf;
 
+    /// FaceGen morph sidecar files.
+    pub use openfnv_formats_facegen as facegen;
+
     /// Audio container decoders.
     pub use openfnv_formats_audio as audio;
 }

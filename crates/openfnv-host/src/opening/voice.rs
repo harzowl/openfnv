@@ -5,7 +5,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use openfnv_audio::AudioHost;
 use openfnv_core::{FormId, Seconds};
-use openfnv_game::LipSync;
+use openfnv_game::{LipSync, LipWeights};
 
 use crate::{GameAssets, SessionHost};
 
@@ -37,8 +37,8 @@ struct VoiceLineKey {
     /// Response form whose line is currently active.
     info: FormId,
 
-    /// One-based response index in the active response record.
-    response: u8,
+    /// Zero-based response line index in the active info record.
+    index: usize,
 }
 
 impl OpeningVoice {
@@ -159,21 +159,26 @@ fn read_line_assets(
     LineAssetBytes { voice, lip }
 }
 
-/// Completes a single-response line when its voice clip drains.
+/// Advances response lines or closes the dialogue when voice playback drains.
 fn finish_drained_line(
     session: &mut openfnv_game::Session,
     voice: &mut OpeningVoice,
     focus: Option<&mut super::OpeningFocus>,
 ) -> bool {
-    if !voice.finished()
-        || !session
-            .active_dialogue_line()
-            .is_some_and(|line| line.lines.len() == 1)
-    {
+    if !voice.finished() || session.active_dialogue_line().is_none() {
         return false;
     }
 
     voice.playing = false;
+
+    if session.advance_dialogue_response() {
+        if let Some(focus) = focus {
+            focus.selected = 0;
+        }
+
+        return true;
+    }
+
     session.advance_dialogue();
 
     if let Some(focus) = focus {
@@ -190,10 +195,7 @@ fn line_key(session: &openfnv_game::Session) -> Option<VoiceLineKey> {
     Some(VoiceLineKey {
         speaker: line.speaker,
         info: line.info,
-        response: line
-            .lines
-            .first()
-            .map_or(1, |response| response.response_number),
+        index: line.response_index,
     })
 }
 
@@ -202,6 +204,7 @@ fn clear_face(face: Option<&mut openfnv_render::SpeechFace>) {
     if let Some(face) = face {
         face.speaker = None;
         face.mouth_open = 0.0;
+        face.weights = LipWeights::default();
     }
 }
 
@@ -214,6 +217,7 @@ fn publish_face(
     if let Some(face) = face {
         face.speaker = Some(key.speaker);
         face.mouth_open = weights.map_or(0.0, |weights| weights.jaw_open());
+        face.weights = weights.unwrap_or_default();
     }
 }
 
@@ -277,16 +281,18 @@ mod tests {
         let key = VoiceLineKey {
             speaker: FormId::from_raw(0x100),
             info: FormId::from_raw(0x200),
-            response: 1,
+            index: 0,
         };
         let mut face = openfnv_render::SpeechFace::default();
 
         publish_face(Some(&mut face), key, None);
         assert_eq!(face.speaker, Some(FormId::from_raw(0x100)));
         assert_eq!(face.mouth_open, 0.0);
+        assert_eq!(face.weights, LipWeights::default());
 
         clear_face(Some(&mut face));
         assert_eq!(face.speaker, None);
         assert_eq!(face.mouth_open, 0.0);
+        assert_eq!(face.weights, LipWeights::default());
     }
 }

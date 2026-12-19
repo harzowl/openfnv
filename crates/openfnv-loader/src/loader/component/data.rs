@@ -130,6 +130,10 @@ pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
         membership.faction = context.resolve(membership.faction)?;
     }
 
+    for entry in &mut data.items {
+        entry.item = context.resolve(entry.item)?;
+    }
+
     context.world.set_actor_base(context.form, data)?;
 
     Ok(())

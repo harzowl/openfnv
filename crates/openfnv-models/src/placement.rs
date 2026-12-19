@@ -1,7 +1,7 @@
 //! Shared static and collection model placements from world references.
 
 use openfnv_core::{FormId, TransformMatrix};
-use openfnv_data::RecordKind;
+use openfnv_data::{ItemKind, RecordKind};
 use openfnv_world::World;
 
 use crate::transform::{multiply, placement_transform, reference_transform};
@@ -52,6 +52,9 @@ pub enum ActorPartKind {
 
     /// Hair style mesh attached to the head bone.
     Hair,
+
+    /// Worn armor or clothing mesh skinned with the actor body.
+    Equipment,
 }
 
 /// One bind-pose model of a placed humanoid actor.
@@ -189,6 +192,40 @@ pub fn actor_head_model(parts: &[RaceActorPart]) -> Option<&str> {
         .iter()
         .find(|part| part.kind == ActorPartKind::Head)
         .map(|part| part.model.as_str())
+}
+
+/// Returns the first renderable worn-armor biped model from an actor base.
+#[must_use]
+pub fn actor_equipment_parts(world: &World, actor: FormId, female: bool) -> Vec<RaceActorPart> {
+    let Some(base) = world.actor_base_by_form(actor) else {
+        return Vec::new();
+    };
+
+    for entry in &base.items {
+        let Some(item) = world.item_by_form(entry.item) else {
+            continue;
+        };
+
+        if item.kind != ItemKind::Armor {
+            continue;
+        }
+
+        let model = if female {
+            item.female_biped_model.as_deref()
+        } else {
+            item.biped_model.as_deref()
+        };
+
+        if let Some(model) = model.filter(|model| is_renderable_actor_model(model)) {
+            return vec![RaceActorPart {
+                kind: ActorPartKind::Equipment,
+                model: model.to_string(),
+                bone_attachment: None,
+            }];
+        }
+    }
+
+    Vec::new()
 }
 
 /// Builds one actor hair part attached to the supplied head model.

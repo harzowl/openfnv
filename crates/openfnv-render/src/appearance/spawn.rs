@@ -208,7 +208,7 @@ fn preview_skinned_vertices(
     posed: Option<&HashMap<String, TransformMatrix>>,
 ) -> Vec<Vertex> {
     let nodes = rig::posed_bind_nodes(model, posed);
-    let skinned = rig::skinned_vertices(source, &nodes);
+    let skinned = rig::skinned_vertices(source, &source.geometry.positions, &nodes);
     let mut vertices = Vertex::from_mesh_with_world(source, &TransformMatrix::IDENTITY);
 
     for (index, vertex) in vertices.iter_mut().enumerate() {
@@ -274,7 +274,7 @@ fn apply_preview_tint(material: &mut WorldMaterial, kind: ActorPartKind, appeara
 
             [shade, shade, shade]
         }
-        ActorPartKind::Face => return,
+        ActorPartKind::Face | ActorPartKind::Equipment => return,
     };
     let base = material.base_mut();
     let color = base.base_color.to_srgba();

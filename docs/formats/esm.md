@@ -177,6 +177,12 @@ Display and editor strings are NUL-terminated UTF-8 or Windows-1252; invalid UTF
 
 `PACK` records carry a `PKDT` header, `PLDT` destination location, conditions from `CTDA`, optional schedule and target payloads, procedure bytes and idle selection metadata from `IDLF`, `IDLC`, `IDLT` and `IDLA`. A reference-typed `PLDT` resolves its location link through the load order. Package conditions use the shared condition decoder, which accepts both the 28-byte dialogue form and the 20-byte package form of `CTDA`. `NPC_` and `CREA` bases collect default package links from repeated `PKID` entries in record order. The session evaluates package conditions, moves actors toward location targets, turns them on `LookAt`, and exposes their active package and idle to the renderer.
 
+Armor (`ARMO`) records store model collections numbered as `MODL`, `MOD2`, `MOD3`
+and `MOD4`; the item decoder keeps the first collection path as the male biped model
+and the third as the female biped model. Actor bases retain repeated `CNTO` inventory
+stacks; the loader resolves their item links and the placed-actor renderer uses the
+first renderable armor item as the actor's worn outfit geometry.
+
 ### Landscape
 
 A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT` is 1096 bytes: a base height, 1089 signed deltas and three unused bytes. Each sample is the previous height plus its delta, and a row starts from its own west sample rather than the previous row's east sample. The reconstructed value is truncated and multiplied by eight to give world units. Goodsprings (`0x000db00e`) runs from 8112 to 8776 and its south-west corner is 8344, matching the placed references around it.

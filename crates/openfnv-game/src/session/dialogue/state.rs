@@ -20,14 +20,46 @@ pub struct DialogueLineView {
     /// Response info form.
     pub info: FormId,
 
-    /// Combined spoken text of every response line.
+    /// Spoken text of the active response line.
     pub text: String,
 
     /// Individual response lines with emotion and sound metadata.
     pub lines: Vec<DialogueResponseLine>,
 
-    /// Voice sound form from the first matching response line.
+    /// Voice sound form from the active response line.
     pub sound: Option<FormId>,
+
+    /// Zero-based index of the response line currently displayed.
+    pub response_index: usize,
+}
+
+impl DialogueLineView {
+    /// Returns the response line selected by `response_index`.
+    #[must_use]
+    pub fn current_line(&self) -> Option<&DialogueResponseLine> {
+        self.lines.get(self.response_index)
+    }
+
+    /// Returns the trimmed text of the active response line.
+    #[must_use]
+    pub fn current_text(&self) -> &str {
+        self.current_line().map_or("", |line| line.text.trim())
+    }
+
+    /// Advances to the next response line and returns whether one existed.
+    pub fn advance_response(&mut self) -> bool {
+        let next = self.response_index + 1;
+
+        let Some(line) = self.lines.get(next) else {
+            return false;
+        };
+
+        self.response_index = next;
+        self.text = line.text.trim().to_string();
+        self.sound = line.sound;
+
+        true
+    }
 }
 
 /// Camera eye and look target for the active dialogue shot.
@@ -120,4 +152,47 @@ pub(crate) struct DialogueState {
 
     /// Topic choices attached to the current response.
     pub(crate) next_topics: Vec<FormId>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(text: &str, response_number: u8, sound: Option<FormId>) -> DialogueResponseLine {
+        DialogueResponseLine {
+            text: text.to_string(),
+            emotion_type: 0,
+            emotion_value: 0,
+            response_number,
+            response_flags: 0,
+            sound,
+        }
+    }
+
+    #[test]
+    fn advances_response_lines_and_updates_text_and_sound() {
+        let first = FormId::from_raw(0x100);
+        let second = FormId::from_raw(0x200);
+        let mut view = DialogueLineView {
+            speaker: FormId::from_raw(1),
+            target: FormId::from_raw(2),
+            topic: FormId::from_raw(3),
+            info: FormId::from_raw(4),
+            text: " First ".trim().to_string(),
+            lines: vec![
+                line(" First ", 1, Some(first)),
+                line("Second", 2, Some(second)),
+            ],
+            sound: Some(first),
+            response_index: 0,
+        };
+
+        assert_eq!(view.current_text(), "First");
+        assert!(view.advance_response());
+        assert_eq!(view.response_index, 1);
+        assert_eq!(view.text, "Second");
+        assert_eq!(view.sound, Some(second));
+        assert!(!view.advance_response());
+        assert_eq!(view.current_text(), "Second");
+    }
 }

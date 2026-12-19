@@ -21,7 +21,7 @@ pub use openfnv_core::{
     Acceleration, ByteRgba, Degrees, Direction, Extents, GameTime, GameUnits, GameUnitsPerSecond,
     Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
 };
-pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorSkill};
+pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorItem, ActorSkill};
 pub use records::actor_value::ActorValue;
 pub use records::appearance::{Eyes, Hair};
 pub use records::armor_addon::ArmorAddon;

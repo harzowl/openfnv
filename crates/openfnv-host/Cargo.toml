@@ -44,6 +44,7 @@ workspace = true
 
 [dev-dependencies]
 openfnv-formats-esm = { version = "0.1.0", path = "../openfnv-formats-esm" }
+openfnv-formats-facegen = { version = "0.1.0", path = "../openfnv-formats-facegen" }
 openfnv-loader = { version = "0.1.0", path = "../openfnv-loader" }
 openfnv-test-support = { version = "0.1.0", path = "../openfnv-test-support" }
 tempfile.workspace = true

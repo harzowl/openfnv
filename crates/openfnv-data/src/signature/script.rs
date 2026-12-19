@@ -88,3 +88,6 @@ pub(crate) const IDLA: Signature = Signature::new(*b"IDLA");
 
 /// Actor default package list entry subrecord.
 pub(crate) const PKID: Signature = Signature::new(*b"PKID");
+
+/// Third model collection path subrecord used for armor female biped models.
+pub(crate) const MOD3: Signature = Signature::new(*b"MOD3");

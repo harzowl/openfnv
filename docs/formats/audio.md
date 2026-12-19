@@ -70,7 +70,15 @@ little-endian `f32` phoneme weights (Aah, BigAah, BMP, ChJSh, Dst, EEE, Eh, FV, 
 Oh, OohQ, R, Th, W) followed by 17 modifier weights. Sampling interpolates adjacent
 frames and returns silence past the final frame. The game's three dialogue head
 exaggeration settings scale modifier entries 14, 15 and 16; the decoder keeps raw
-weights, and applying those settings is tracked by `TODO(#529)`. The opening host publishes a provisional jaw-open scalar from the open-vowel channels to runtime actor mouths; replacing that scalar with per-phoneme `.tri` morph channels is tracked by `TODO(#529)` and #29.
+weights, and applying those settings is tracked by `TODO(#529)`.
+
+The opening host advances multi-response response records one line at a time when
+each voice clip drains, updating subtitle text and resolving that response number's
+voice and lip asset. It publishes every sampled phoneme weight on the rendered speaker
+face. The renderer matches those channels against the companion FaceGen `.tri`
+differential morph labels (including the `Eee` to `Ee` and `Bmp` to `BMP` aliases) and
+applies the scaled per-vertex deltas to head and mouth meshes before skinning. The
+jaw-open scalar remains a fallback for meshes without a `.tri` sidecar.
 
 ## Mixer and playback
 
