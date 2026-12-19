@@ -12,4 +12,4 @@ permissions:
 jobs:
   labels:
     name: Labels
-    uses: harzowl/agent-rules/.github/workflows/labels.yml@ff49ce469125867a21c2dcc34b3bbb12f137c12c
+    uses: harzowl/agent-rules/.github/workflows/labels.yml@a84513198fc83b834a9c93de1cf58bcde43bff47
