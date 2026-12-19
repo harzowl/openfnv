@@ -134,6 +134,7 @@ fn inventory_world() -> (World, FormId) {
                 editor_id: Some("TestDoor".to_string()),
                 model: Some("door.nif".to_string()),
                 script: None,
+                bounds: None,
             },
         )
         .expect("door");

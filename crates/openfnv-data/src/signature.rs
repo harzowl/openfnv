@@ -389,6 +389,12 @@ pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
 /// Reference special render flags.
 pub(crate) const XSRF: Signature = Signature::new(*b"XSRF");
 
+/// Base object local bounds subrecord.
+pub(crate) const OBND: Signature = Signature::new(*b"OBND");
+
+/// Placed reference collision primitive subrecord.
+pub(crate) const XPRM: Signature = Signature::new(*b"XPRM");
+
 /// A model-path subrecord, used by statics and the climate night-sky model.
 pub(crate) const MODL: Signature = Signature::new(*b"MODL");
 

@@ -25,6 +25,7 @@ pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorIte
 pub use records::actor_value::ActorValue;
 pub use records::appearance::{Eyes, Hair};
 pub use records::armor_addon::ArmorAddon;
+pub use records::bounds::{ObjectBounds, PrimitiveKind, ReferencePrimitive};
 pub use records::class::Class;
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
 pub use records::dialogue::{DialogueCondition, DialogueInfo, DialogueResponseLine, DialogueTopic};

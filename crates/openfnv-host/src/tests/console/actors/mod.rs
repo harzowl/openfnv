@@ -155,6 +155,7 @@ fn seed_references(world: &mut World, cell: FormId) {
                 editor_id: Some("ConsoleStatic".to_string()),
                 model: None,
                 script: None,
+                bounds: None,
             },
         )
         .expect("static");

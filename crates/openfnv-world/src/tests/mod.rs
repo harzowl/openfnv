@@ -35,6 +35,7 @@ fn static_value() -> Static {
         editor_id: Some("Rock".to_string()),
         model: Some("meshes\\rocks\\rock.nif".to_string()),
         script: None,
+        bounds: None,
     }
 }
 

@@ -30,15 +30,7 @@ pub fn placement_transform(placement: &CollectionPlacement) -> TransformMatrix {
 ///
 /// It follows the same clockwise X, Y, Z composition as [`reference_transform`].
 pub fn pose_rotation(rotation: Rotation) -> RotationMatrix {
-    let (sx, cx) = rotation.pitch.sin_cos();
-    let (sy, cy) = rotation.roll.sin_cos();
-    let (sz, cz) = rotation.yaw.sin_cos();
-
-    RotationMatrix::new(
-        RotationRow::new(cy * cz, cy * sz, -sy),
-        RotationRow::new(cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy),
-        RotationRow::new(sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy),
-    )
+    rotation.matrix()
 }
 
 /// Builds the column-vector transform matrix of a pose and uniform scale.

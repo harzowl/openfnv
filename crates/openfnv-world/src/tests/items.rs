@@ -148,6 +148,7 @@ fn resolves_script_attachments_on_items_statics_actors_and_references() {
                 editor_id: Some("ScriptedBase".to_string()),
                 model: None,
                 script: Some(id(0x810)),
+                bounds: None,
             },
         )
         .expect("static");

@@ -21,3 +21,14 @@ fn defaults_to_zero() {
     assert_eq!(Rotation::default(), Rotation::ZERO);
     assert_eq!(Rotation::yaw(Radians::new(1.5)).pitch, 0.0);
 }
+
+#[test]
+fn builds_clockwise_euler_xyz_matrix() {
+    let quarter_turn = std::f32::consts::FRAC_PI_2;
+    let matrix = Rotation::yaw(Radians::new(quarter_turn)).matrix();
+    let rotated = matrix.apply_position(crate::Position::new(1.0, 0.0, 0.0));
+
+    assert!(rotated.x.abs() < 1e-5);
+    assert!((rotated.y + 1.0).abs() < 1e-5);
+    assert!(rotated.z.abs() < 1e-5);
+}

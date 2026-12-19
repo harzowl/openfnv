@@ -44,6 +44,7 @@ fn register_static(world: &mut World, raw: u32, script: Option<u32>) {
                 editor_id: Some("ScriptedBase".to_string()),
                 model: Some("base.nif".to_string()),
                 script: script.map(FormId::from_raw),
+                bounds: None,
             },
         )
         .expect("static");

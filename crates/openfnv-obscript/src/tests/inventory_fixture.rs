@@ -195,6 +195,7 @@ fn seed_references(world: &mut World) {
         editor_id: Some("TestDoor".to_string()),
         model: Some("door.nif".to_string()),
         script: None,
+        bounds: None,
     };
     let door_handle = world.form(DOOR_BASE).expect("door form");
     world.set_static(door_handle, door).expect("door");

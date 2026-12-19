@@ -6,22 +6,10 @@ use openfnv_world::World;
 use super::Session;
 use super::dialogue::PendingDialogue;
 
+mod triggers;
+
 /// Player reference form used by script dialogue and activation events.
 const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
-
-// Trigger and interaction radii in game units. Activator bounds are not
-// decoded yet, so opening triggers use fixed radii around their placed
-// references until the real trigger bounds are read.
-// TODO(#529): replace these stand-in trigger radii with decoded activator bounds.
-
-/// Interaction radius around the couch trigger reference.
-const COUCH_RADIUS: f32 = 190.0;
-
-/// Interaction radius around the Vig-o-matic tester reference.
-const VIGOR_RADIUS: f32 = 220.0;
-
-/// Interaction radius around the house exit trigger reference.
-const EXIT_RADIUS: f32 = 320.0;
 
 /// Resolved opening scene references used by triggers and interactions.
 #[derive(Debug, Clone, Copy)]
@@ -112,8 +100,8 @@ impl Session {
         };
 
         self.update_couch_and_chair(&refs, player);
-        self.update_proximity_trigger(refs.vigor_trigger, player, VIGOR_RADIUS);
-        self.update_proximity_trigger(refs.exit_trigger, player, EXIT_RADIUS);
+        self.update_proximity_trigger(refs.vigor_trigger, player);
+        self.update_proximity_trigger(refs.exit_trigger, player);
         self.maybe_start_outro_conversation(&refs);
     }
 
@@ -136,10 +124,7 @@ impl Session {
         let Some(couch_trigger) = refs.couch_trigger else {
             return;
         };
-        let Some(trigger_pos) = self.reference_position(couch_trigger) else {
-            return;
-        };
-        let inside = planar_distance(player, trigger_pos) <= COUCH_RADIUS;
+        let inside = self.trigger_contains(couch_trigger, player);
 
         if inside {
             if let Some(couch) = refs.couch {
@@ -164,14 +149,11 @@ impl Session {
     }
 
     /// Fires OnTriggerEnter and OnTriggerLeave for one proximity trigger volume.
-    fn update_proximity_trigger(&mut self, trigger: Option<FormId>, player: Position, radius: f32) {
+    fn update_proximity_trigger(&mut self, trigger: Option<FormId>, player: Position) {
         let Some(trigger) = trigger else {
             return;
         };
-        let Some(position) = self.reference_position(trigger) else {
-            return;
-        };
-        let inside = planar_distance(player, position) <= radius;
+        let inside = self.trigger_contains(trigger, player);
         let was_inside = self.opening_triggers.contains(&trigger);
 
         if inside && !was_inside {
@@ -231,15 +213,8 @@ impl Session {
 
     /// Returns a reference's effective world position from script overrides or records.
     fn reference_position(&self, reference: FormId) -> Option<Position> {
-        self.with_world(|world| {
-            if let Some(transform) = self.script.reference_transform_override(reference) {
-                return Some(transform.position);
-            }
-
-            world
-                .reference_transform(reference)
-                .map(|transform| transform.position)
-        })
+        self.effective_reference_transform(reference)
+            .map(|transform| transform.position)
     }
 
     /// Activates the best opening interaction target under the player's reach.

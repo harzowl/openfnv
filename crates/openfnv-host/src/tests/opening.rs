@@ -14,6 +14,8 @@ use openfnv_world::World;
 
 use super::*;
 
+mod trigger_tests;
+
 /// Polls the collision worker until its first prepared world arrives.
 fn wait_for_collision(
     service: &mut crate::collision_service::CollisionService,

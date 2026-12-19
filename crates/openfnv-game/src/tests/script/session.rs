@@ -176,6 +176,7 @@ fn add_rain_reference(world: &mut World, cell: CellHandle) {
                 editor_id: Some("TestRain".to_string()),
                 model: Some("test\\rain.nif".to_string()),
                 script: None,
+                bounds: None,
             },
         )
         .expect("activator");

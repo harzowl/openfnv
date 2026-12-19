@@ -250,3 +250,49 @@ fn decodes_race_hair_and_eye_colour_lists() {
     );
     assert_eq!(race.eye_colors, [FormId::from_raw(0x0100_0d00)]);
 }
+
+#[test]
+fn decodes_static_object_bounds() {
+    let mut obnd = Vec::new();
+
+    for value in [-80i16, -104, -140, 80, 104, 140] {
+        obnd.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let stat = Static::decode(fields([(b"OBND", &obnd)])).expect("static");
+    let bounds = stat.bounds.expect("object bounds");
+
+    assert_eq!(bounds.min, crate::Position::new(-80.0, -104.0, -140.0));
+    assert_eq!(bounds.max, crate::Position::new(80.0, 104.0, 140.0));
+    assert_eq!(bounds.center(), crate::Position::ZERO);
+    assert_eq!(
+        bounds.half_extents(),
+        crate::Extents::new(80.0, 104.0, 140.0)
+    );
+}
+
+#[test]
+fn decodes_reference_primitive_bounds() {
+    let base = 0x0000_0800u32.to_le_bytes();
+    let data = transform();
+    let mut xprm = Vec::new();
+
+    for value in [80.41f32, 104.69, 140.0, 0.8, 0.3, 0.2, 0.15] {
+        xprm.extend_from_slice(&value.to_le_bytes());
+    }
+
+    xprm.extend_from_slice(&1u32.to_le_bytes());
+
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([(b"NAME", &base), (b"DATA", &data), (b"XPRM", &xprm)]),
+    )
+    .expect("reference");
+    let primitive = reference.primitive.expect("primitive");
+
+    assert_eq!(primitive.kind, crate::PrimitiveKind::Box);
+    assert_eq!(
+        primitive.half_extents,
+        crate::Extents::new(80.41, 104.69, 140.0)
+    );
+}

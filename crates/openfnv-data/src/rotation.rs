@@ -1,6 +1,6 @@
 //! Euler rotations in the original X, Y, Z order.
 
-use openfnv_core::Radians;
+use openfnv_core::{Radians, RotationMatrix, RotationRow};
 
 /// A rotation owned as one orientation value in radians.
 ///
@@ -46,5 +46,21 @@ impl Rotation {
             roll: 0.0,
             yaw: yaw.value(),
         }
+    }
+}
+
+impl Rotation {
+    /// Builds the clockwise Euler X, Y, Z column-vector rotation matrix.
+    #[must_use]
+    pub fn matrix(self) -> RotationMatrix {
+        let (sx, cx) = self.pitch.sin_cos();
+        let (sy, cy) = self.roll.sin_cos();
+        let (sz, cz) = self.yaw.sin_cos();
+
+        RotationMatrix::new(
+            RotationRow::new(cy * cz, cy * sz, -sy),
+            RotationRow::new(cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy),
+            RotationRow::new(sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy),
+        )
     }
 }

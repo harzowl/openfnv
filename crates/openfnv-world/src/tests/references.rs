@@ -2,8 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{
-    Cell as CellData, EnableParent, Position, RecordKind, Reference as ReferenceData, Rotation,
-    Transform,
+    Cell as CellData, EnableParent, Extents, ObjectBounds, Position, PrimitiveKind, RecordKind,
+    Reference as ReferenceData, ReferencePrimitive, Rotation, Static, Transform,
 };
 
 use crate::{CellHandle, FormHandle, World};
@@ -174,4 +174,35 @@ fn filters_persistent_references_by_position_and_state() {
         world.references_in_window(cell, 0),
         [cell_ref, persistent_ref]
     );
+}
+
+#[test]
+fn exposes_reference_primitive_and_base_object_bounds() {
+    let (mut world, _space, stat, cell) = exterior();
+    let bounds = ObjectBounds {
+        min: Position::new(-80.0, -104.0, -140.0),
+        max: Position::new(80.0, 104.0, 140.0),
+    };
+    world
+        .set_static(
+            stat,
+            Static {
+                bounds: Some(bounds),
+                ..Static::default()
+            },
+        )
+        .expect("static");
+
+    let primitive = ReferencePrimitive {
+        kind: PrimitiveKind::Box,
+        half_extents: Extents::new(80.0, 104.0, 140.0),
+    };
+    let mut value = reference(FormId::from_raw(0x801), 10.0, 20.0);
+    value.primitive = Some(primitive);
+    place(&mut world, 0xa00, stat, cell, value);
+
+    let form = FormId::from_raw(0xa00);
+
+    assert_eq!(world.reference_primitive(form), Some(primitive));
+    assert_eq!(world.reference_base_bounds(form), Some(bounds));
 }

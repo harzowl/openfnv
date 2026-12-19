@@ -3,10 +3,13 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::{RecordFlags, Signature};
 
+use super::bounds::ReferencePrimitive;
 use crate::bytes::{f32_value, i32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XOWN, XRNK, XSCL, XSRF, XTEL};
+use crate::signature::{
+    DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XOWN, XPRM, XRNK, XSCL, XSRF, XTEL,
+};
 use crate::transform::Transform;
 use openfnv_core::{Position, Radians};
 
@@ -54,6 +57,9 @@ pub struct Reference {
 
     /// Required faction rank from `XRNK`, defaulting to zero.
     pub faction_rank: i32,
+
+    /// Collision primitive bounds from `XPRM`, when present.
+    pub primitive: Option<ReferencePrimitive>,
 }
 
 /// Lock level, key form and initial lock flag from `XLOC`.
@@ -88,6 +94,7 @@ impl Default for Reference {
             lock: None,
             owner: None,
             faction_rank: 0,
+            primitive: None,
         }
     }
 }
@@ -141,6 +148,7 @@ impl Reference {
         let mut lock = None;
         let mut owner = None;
         let mut faction_rank = 0;
+        let mut primitive = None;
 
         for (signature, data) in fields {
             match signature {
@@ -158,6 +166,7 @@ impl Reference {
                     ));
                 }
                 XSCL => scale = f32_value(signature, data)?,
+                XPRM => primitive = Some(ReferencePrimitive::decode(signature, data)?),
                 XSRF => special_render_flags = u32_value(signature, data)?,
                 XESP => {
                     if data.len() < ENABLE_PARENT_BYTES {
@@ -245,6 +254,7 @@ impl Reference {
             lock,
             owner,
             faction_rank,
+            primitive,
         })
     }
 

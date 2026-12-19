@@ -312,7 +312,7 @@ pub(super) fn decode_pending(
         }
 
         match decode_record(library, &mut sources, record)? {
-            DecodedRecord::Payload { payload } => batch.payloads.push(payload),
+            DecodedRecord::Payload { payload } => batch.payloads.push(*payload),
             DecodedRecord::SkippedLandscape => batch.skipped_landscapes += 1,
             DecodedRecord::SkippedReference => batch.skipped_references += 1,
         }
@@ -329,7 +329,7 @@ enum DecodedRecord {
     /// A decoded payload ready for validation and application.
     Payload {
         /// The decoded payload waiting for validation and application.
-        payload: DecodedPayload,
+        payload: Box<DecodedPayload>,
     },
 
     /// A corrupt landscape was skipped.
@@ -366,7 +366,9 @@ fn decode_record(
                 data,
             };
 
-            Ok(DecodedRecord::Payload { payload })
+            Ok(DecodedRecord::Payload {
+                payload: Box::new(payload),
+            })
         }
         DeferredKind::Reference => {
             let Some(data) = decode_reference(library, source, plugin, &record.info, record.form)?
@@ -381,7 +383,9 @@ fn decode_record(
                 data,
             };
 
-            Ok(DecodedRecord::Payload { payload })
+            Ok(DecodedRecord::Payload {
+                payload: Box::new(payload),
+            })
         }
     }
 }

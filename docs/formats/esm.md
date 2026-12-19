@@ -183,6 +183,11 @@ and the third as the female biped model. Actor bases retain repeated `CNTO` inve
 stacks; the loader resolves their item links and the placed-actor renderer uses the
 first renderable armor item as the actor's worn outfit geometry.
 
+Statics, doors and activators decode `OBND` into local minimum and maximum bounds.
+Placed references decode the 32-byte `XPRM` collision primitive layout into its box
+or sphere half extents and type word; opening trigger containment uses those
+primitives first and the base object bounds as a fallback.
+
 ### Landscape
 
 A cell's `LAND` record stores a 33 by 33 sample grid at 128-unit spacing. `VHGT` is 1096 bytes: a base height, 1089 signed deltas and three unused bytes. Each sample is the previous height plus its delta, and a row starts from its own west sample rather than the previous row's east sample. The reconstructed value is truncated and multiplied by eight to give world units. Goodsprings (`0x000db00e`) runs from 8112 to 8776 and its south-west corner is 8344, matching the placed references around it.

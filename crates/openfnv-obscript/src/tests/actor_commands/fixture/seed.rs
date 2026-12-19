@@ -342,6 +342,7 @@ pub(super) fn seed_world_objects(world: &mut World) {
                 editor_id: Some("TestStatic".to_string()),
                 model: None,
                 script: None,
+                bounds: None,
             },
         )
         .expect("static");

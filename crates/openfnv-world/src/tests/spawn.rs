@@ -16,6 +16,7 @@ fn base(world: &mut World, raw: u32, kind: RecordKind, editor_id: Option<&str>) 
                     editor_id: editor_id.map(str::to_string),
                     model: None,
                     script: None,
+                    bounds: None,
                 },
             )
             .expect("static");

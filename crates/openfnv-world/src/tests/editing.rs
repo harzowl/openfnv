@@ -185,6 +185,7 @@ fn reports_form_type_codes_and_signatures() {
                 editor_id: Some("TestStatic".to_string()),
                 model: None,
                 script: None,
+                bounds: None,
             },
         )
         .expect("static");

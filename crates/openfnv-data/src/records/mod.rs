@@ -28,6 +28,7 @@ pub(crate) use script::message;
 pub(crate) use script::quest;
 pub(crate) use weather::climate;
 pub(crate) use weather::weather_types;
+pub(crate) use world::bounds;
 pub(crate) use world::cell;
 pub(crate) use world::landscape;
 pub(crate) use world::reference;

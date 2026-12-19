@@ -1,5 +1,6 @@
 //! Cell, reference, region, landscape and world-object records.
 
+pub(crate) mod bounds;
 pub(crate) mod cell;
 pub(crate) mod landscape;
 pub(crate) mod reference;

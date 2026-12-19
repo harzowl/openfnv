@@ -1,7 +1,7 @@
 //! Cell-name, reference identity and worldspace lookup helpers for scripts.
 
 use openfnv_core::FormId;
-use openfnv_data::RecordKind;
+use openfnv_data::{ObjectBounds, RecordKind, ReferencePrimitive};
 
 use crate::cell::CellHandle;
 use crate::form::FormHandle;
@@ -160,6 +160,22 @@ impl World {
         let reference = self.reference_by_form(handle)?;
 
         self.reference(reference)?.data().lock
+    }
+
+    /// Returns a reference's decoded `XPRM` collision primitive, when present.
+    #[must_use]
+    pub fn reference_primitive(&self, form: FormId) -> Option<ReferencePrimitive> {
+        self.reference_record(form)?.primitive
+    }
+
+    /// Returns the `OBND` bounds of a reference's base static, door or activator.
+    #[must_use]
+    pub fn reference_base_bounds(&self, form: FormId) -> Option<ObjectBounds> {
+        let handle = self.form(form)?;
+        let reference = self.reference_by_form(handle)?;
+        let base = self.reference(reference)?.base();
+
+        self.static_data(base).and_then(|data| data.bounds)
     }
 }
 
