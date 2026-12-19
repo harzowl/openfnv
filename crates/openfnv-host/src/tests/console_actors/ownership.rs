@@ -17,7 +17,8 @@ fn console_ownership_commands_update_reference_and_cell_owner() {
         ok_empty(host, "clearownership");
         ok_line(host, "isowner", "IsOwner = 0");
 
-        ok_empty(host, "setcellownership 00000abc TestFaction");
+        ok_empty(host, "setcellownership HostTest TestFaction");
+        ok_line(host, "iscellowner HostTest TestFaction", "IsCellOwner = 1");
         ok_line(host, "iscellowner 00000abc TestFaction", "IsCellOwner = 1");
         ok_line(host, "iscellowner 00000abc", "IsCellOwner = 0");
         ok_empty(host, "setcellownership 00000abc");

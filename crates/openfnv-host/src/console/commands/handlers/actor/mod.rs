@@ -221,6 +221,13 @@ fn resolve_in_world(world: &World, query: &str) -> Option<FormId> {
         return Some(id);
     }
 
+    if let Some(handle) = world.cell_by_editor_id(query)
+        && let Some(cell) = world.cell(handle)
+        && let Some(form) = world.form_data(cell.form())
+    {
+        return Some(form.id());
+    }
+
     for (handle, form) in world.forms() {
         if form_matches(world, handle, query) {
             return Some(form.id());
