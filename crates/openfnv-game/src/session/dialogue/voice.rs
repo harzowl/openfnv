@@ -1,25 +1,9 @@
 //! Speaker names and voice asset path resolution for active dialogue.
 
-use openfnv_core::{FormId, Position};
-use openfnv_data::Transform;
+use openfnv_core::FormId;
 use openfnv_world::World;
 
-use super::{DialogueCameraView, DialogueLineView, DialogueVoiceAsset, PLAYER_REFERENCE, Session};
-
-/// Provisional speaker head height above the feet in game units.
-///
-/// TODO(#529): derive the head anchor from the actor skeleton and match the
-/// retail dialogue camera distance, side offset and framing from captures.
-const DIALOGUE_HEAD_HEIGHT: f32 = 108.0;
-
-/// Provisional camera distance from the speaker along the speaker-to-target line.
-const DIALOGUE_CAMERA_DISTANCE: f32 = 155.0;
-
-/// Provisional horizontal camera offset to frame the speaker at three quarters.
-const DIALOGUE_CAMERA_SIDE: f32 = 32.0;
-
-/// Provisional camera rise above the speaker head anchor.
-const DIALOGUE_CAMERA_RISE: f32 = 12.0;
+use super::{DialogueLineView, DialogueVoiceAsset, PLAYER_REFERENCE, Session};
 
 impl Session {
     /// Returns the speaker display name resolved from the loaded actor record.
@@ -36,57 +20,6 @@ impl Session {
                 .and_then(|actor| actor.name.clone())
         })
         .unwrap_or_else(|| "Speaker".to_string())
-    }
-
-    /// Returns the dialogue camera shot for the active line.
-    ///
-    /// The shot frames the speaker from the target-facing side. Returns
-    /// `None` when no line is active or the speaker has no world transform.
-    #[must_use]
-    pub fn dialogue_camera(&self) -> Option<DialogueCameraView> {
-        let line = self.dialogue.active.as_ref()?;
-        let speaker = self.dialogue_actor_ground(line.speaker)?;
-        let target = self.dialogue_actor_ground(line.target)?;
-        let forward = horizontal_direction(speaker, target, self.dialogue_facing(line.speaker));
-        let head = Position::new(speaker.x, speaker.y, speaker.z + DIALOGUE_HEAD_HEIGHT);
-        let side = (-forward.1, forward.0);
-        let eye = Position::new(
-            head.x + forward.0 * DIALOGUE_CAMERA_DISTANCE + side.0 * DIALOGUE_CAMERA_SIDE,
-            head.y + forward.1 * DIALOGUE_CAMERA_DISTANCE + side.1 * DIALOGUE_CAMERA_SIDE,
-            head.z + DIALOGUE_CAMERA_RISE,
-        );
-        let target = Position::new(head.x, head.y, head.z - 6.0);
-
-        Some(DialogueCameraView { eye, target })
-    }
-
-    /// Returns the feet position of the player or a placed dialogue actor.
-    fn dialogue_actor_ground(&self, actor: FormId) -> Option<Position> {
-        if actor == PLAYER_REFERENCE {
-            let pose = self.pose()?;
-
-            return Some(Position::new(
-                pose.transform.position.x,
-                pose.transform.position.y,
-                pose.transform.position.z - pose.center_height,
-            ));
-        }
-
-        self.dialogue_reference_transform(actor)
-            .map(|transform| transform.position)
-    }
-
-    /// Returns the effective transform of a placed dialogue actor.
-    fn dialogue_reference_transform(&self, actor: FormId) -> Option<Transform> {
-        self.actor_world_transform(actor)
-    }
-
-    /// Returns the horizontal facing vector of a placed dialogue actor.
-    fn dialogue_facing(&self, actor: FormId) -> Option<(f32, f32)> {
-        let transform = self.dialogue_reference_transform(actor)?;
-        let yaw = transform.rotation.yaw;
-
-        Some((-yaw.sin(), yaw.cos()))
     }
 
     /// Resolves the active line's voice and lip-sync archive paths.
@@ -154,32 +87,6 @@ impl Session {
         world
             .voice_type_by_form(voice_form)
             .and_then(|voice| voice.editor_id.clone())
-    }
-}
-
-/// Returns the speaker's horizontal facing vector, falling back to the
-/// speaker-to-target direction when the facing is degenerate.
-fn horizontal_direction(
-    speaker: Position,
-    target: Position,
-    facing: Option<(f32, f32)>,
-) -> (f32, f32) {
-    if let Some((fx, fy)) = facing {
-        let length = (fx * fx + fy * fy).sqrt();
-
-        if length > 1e-3 {
-            return (fx / length, fy / length);
-        }
-    }
-
-    let dx = target.x - speaker.x;
-    let dy = target.y - speaker.y;
-    let length = (dx * dx + dy * dy).sqrt();
-
-    if length > 1e-3 {
-        (dx / length, dy / length)
-    } else {
-        (0.0, 1.0)
     }
 }
 

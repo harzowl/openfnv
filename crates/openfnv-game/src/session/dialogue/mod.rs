@@ -1,5 +1,6 @@
 //! Dialogue selection, topic links and subtitle/voice state for the opening scene.
 
+mod focus;
 mod lip;
 mod state;
 mod voice;
@@ -13,7 +14,10 @@ use super::conditions::evaluate_conditions;
 pub use lip::{LipError, LipSync, LipWeights, PhonemeChannel};
 pub(crate) use state::DialogueState;
 pub(crate) use state::PendingDialogue;
-pub use state::{DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset};
+pub use state::{
+    DialogueCameraView, DialogueFocusTarget, DialogueLineView, DialogueTopicChoice,
+    DialogueVoiceAsset,
+};
 
 /// Player reference form used in script dialogue commands.
 const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
@@ -23,6 +27,32 @@ impl Session {
     #[must_use]
     pub fn active_dialogue_line(&self) -> Option<&DialogueLineView> {
         self.dialogue.active.as_ref()
+    }
+
+    /// Returns the reference whose head the dialogue focus camera frames.
+    #[must_use]
+    pub fn dialogue_focus_speaker(&self) -> Option<FormId> {
+        if let Some(line) = self.dialogue.active.as_ref() {
+            return Some(line.speaker);
+        }
+
+        if !self.dialogue.topics.is_empty() {
+            return self.dialogue.speaker;
+        }
+
+        None
+    }
+
+    /// Publishes the speaker head bound computed by the asset host.
+    pub fn set_dialogue_focus_target(&mut self, target: Option<DialogueFocusTarget>) {
+        let changed_speaker = self.dialogue.focus_target.map(|current| current.speaker)
+            != target.map(|next| next.speaker);
+
+        if changed_speaker {
+            self.dialogue.focus.reset();
+        }
+
+        self.dialogue.focus_target = target;
     }
 
     /// Advances the active info record to its next response line.

@@ -76,6 +76,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         debug::panel::cycle::interact_weather_cycle,
                         session_settings::apply,
                         opening::autosave_on_request,
+                        opening::update_focus,
                         step_session,
                         session_settings::store_clock,
                         start_collision_worker,

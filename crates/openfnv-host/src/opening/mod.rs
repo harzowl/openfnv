@@ -1,6 +1,7 @@
 //! Opening scene modal UI, dialogue subtitles and input handling.
 
 mod autosave;
+mod focus;
 mod format;
 mod input;
 mod layout;
@@ -8,6 +9,10 @@ mod view;
 mod voice;
 
 pub(crate) use autosave::autosave_on_request;
+
+#[cfg(test)]
+pub(crate) use focus::focus_target_for_speaker;
+pub(crate) use focus::update as update_focus;
 pub(crate) use input::interact;
 pub(crate) use layout::setup;
 pub(crate) use view::update;

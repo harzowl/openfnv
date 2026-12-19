@@ -9,6 +9,7 @@
 pub mod actor;
 mod cache;
 pub mod collision;
+mod focus;
 mod placement;
 pub mod transform;
 
@@ -24,6 +25,7 @@ pub use collision::{
     snapshot_colliders_in_window, static_colliders, static_colliders_around,
     static_colliders_around_cached, static_colliders_around_cancellable,
 };
+pub use focus::{ActorHeadFocus, actor_base_head_focus};
 pub use placement::{
     ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_equipment_parts,
     actor_head_model, cell_reference_placements, hair_actor_part, race_actor_models,

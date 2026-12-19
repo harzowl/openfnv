@@ -14,6 +14,7 @@ use openfnv_world::World;
 
 use super::*;
 
+mod focus_tests;
 mod trigger_tests;
 
 /// Polls the collision worker until its first prepared world arrives.
@@ -191,19 +192,6 @@ fn opening_dialogue_resolves_and_decodes_retail_voice_and_lip_assets() {
 
     assert_eq!(speaker, "Doc Mitchell");
 
-    let camera = session.dialogue_camera().expect("dialogue camera");
-    let doc = session
-        .opening_reference_position("DocMitchellREF")
-        .expect("Doc position");
-    let planar = ((camera.eye.x - doc.x).powi(2) + (camera.eye.y - doc.y).powi(2)).sqrt();
-
-    assert!(planar > 100.0, "dialogue camera too close: {planar}");
-    assert!(
-        camera.target.z > doc.z + 90.0 && camera.eye.z > camera.target.z,
-        "camera {:?} speaker {:?}",
-        camera,
-        doc
-    );
     assert!(
         asset
             .voice_path

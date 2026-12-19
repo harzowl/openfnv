@@ -15,8 +15,8 @@ use crate::character::CharacterSheet;
 
 use crate::error::{Result, SessionError};
 pub use dialogue::{
-    DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset, LipError,
-    LipSync, LipWeights, PhonemeChannel,
+    DialogueCameraView, DialogueFocusTarget, DialogueLineView, DialogueTopicChoice,
+    DialogueVoiceAsset, LipError, LipSync, LipWeights, PhonemeChannel,
 };
 pub use input::{Input, Pose};
 pub use opening_ui::{
@@ -307,6 +307,8 @@ impl Session {
         if !controls.looking {
             self.apply_look(input.look);
         }
+
+        self.update_dialogue_camera(delta);
 
         let elapsed = delta.value();
         let scaled_elapsed = elapsed * self.simulation_time_multiplier();

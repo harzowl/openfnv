@@ -90,6 +90,10 @@ pub(crate) fn update_camera(
     let Ok(mut projection) = projection.single_mut() else {
         return;
     };
+    let dialogue = host
+        .session
+        .as_ref()
+        .and_then(openfnv_game::Session::dialogue_camera);
     let (fov_degrees, near, far) = host.session.as_ref().map_or(
         (
             DEFAULT_HORIZONTAL_FOV,
@@ -98,7 +102,7 @@ pub(crate) fn update_camera(
         ),
         |session| {
             (
-                session.camera_fov_degrees(),
+                dialogue.map_or(session.camera_fov_degrees(), |view| view.fov_degrees),
                 session.camera_near(),
                 session.camera_far(),
             )
@@ -111,10 +115,6 @@ pub(crate) fn update_camera(
         perspective.far = projection_far(far);
     }
 
-    let dialogue = host
-        .session
-        .as_ref()
-        .and_then(openfnv_game::Session::dialogue_camera);
     let (eye, look) = match dialogue {
         Some(view) => (view.eye, view.target),
         None => (eye_position(&pose), look_target(&pose)),

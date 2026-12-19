@@ -15,13 +15,14 @@ Crossing a grid border updates the cell; `reset_static_collision` drops the old 
 ## Step order
 
 1. Apply the look delta to the player rotation. This runs on every host frame, including frames where the clock returns no fixed step.
-2. Advance the game hour by the host delta and the `TimeScale` rate.
-3. Advance the fixed-step clock by the host delta. The clock clamps and returns zero to three fixed steps.
-4. For each step, map the input axes through the player yaw and move the capsule with the step quantum.
-5. Step physics with the same quantum.
-6. On a use request, activate the load door under the view.
-7. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
-8. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather, transition percentage, player cell and frame delta; weather commands requested by scripts and a player `SpeedMult` override are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
+2. Update the dialogue focus camera: ease horizontal FOV toward `min(fDefaultFOV, atan(fDlgFocus * head_radius / distance) * 100)` over `fDialogZoomInSeconds` and turn the player heading and pitch toward the speaker head centre raised by `fDlgLookAdj`, using the retail start and stop thresholds and `fDlgLookMult`. The host supplies the head centre and radius from the speaker skeleton's `Bip01 Head` anchor and head-mesh bounds.
+3. Advance the game hour by the host delta and the `TimeScale` rate.
+4. Advance the fixed-step clock by the host delta. The clock clamps and returns zero to three fixed steps.
+5. For each step, map the input axes through the player yaw and move the capsule with the step quantum.
+6. Step physics with the same quantum.
+7. On a use request, activate the load door under the view.
+8. Update the current cell from the grid square under the capsule. When it changes, the host rebuilds terrain and static collision for the new window.
+9. Advance the weather transition and run due quest scripts for the frame delta. The script host sees the player's feet, record rotation, interior state, rain and snow conditions, current weather, transition percentage, player cell and frame delta; weather commands requested by scripts and a player `SpeedMult` override are applied after the script run, and `active_weather_activators` exposes enabled script activators for the renderer.
 
 The order matters: the character move reads the colliders from the previous step, then the physics step commits the kinematic position, and scripts run against the updated cell and weather.
 
@@ -29,7 +30,7 @@ The order matters: the character move reads the colliders from the previous step
 
 The session owns `openfnv_obscript::ScriptRuntime`. It schedules start-game-enabled quest scripts, drives the compiled script subset through a host adapter and keeps local, global, reference and actor overrides across frames. `Session::edit_actors` runs console actor edits through the same actor host surface as compiled scripts and syncs a player `SpeedMult` value into movement speed; the session also exposes actor-value, health, death, faction, disposition, perk and flag queries to the host. See [ObScript](obscript.md).
 
-Opening AI actions select actor packages from package conditions, move actors toward reference destinations, apply `LookAt` facing and expose active idle metadata and looping state to the renderer. Opening trigger containment uses each placed reference's decoded `XPRM` box or sphere primitive (falling back to the base `OBND` bounds) against the player capsule segment, so the couch, Vig-o-matic and exit volumes match their shipped extents instead of fixed radii. Dialogue response views advance through each response line of a multi-line info and expose the active line's subtitle text, response sound and response-indexed voice asset. Package, idle and tutorial message state, along with current reference transforms, survive save and load through the opening snapshot.
+Opening AI actions select actor packages from package conditions, move actors toward reference destinations, apply `LookAt` facing and expose active idle metadata and looping state to the renderer. Opening trigger containment uses each placed reference's decoded `XPRM` box or sphere primitive (falling back to the base `OBND` bounds) against the player capsule segment, so the couch, Vig-o-matic and exit volumes match their shipped extents instead of fixed radii. Dialogue response views advance through each response line of a multi-line info and expose the active line's subtitle text, response sound and response-indexed voice asset. The dialogue camera keeps the player's first-person eye and uses the host-published speaker head bound for retail focus zoom and turning; `DialogueCameraView` carries the resulting horizontal FOV to the renderer. Package, idle and tutorial message state, along with current reference transforms, survive save and load through the opening snapshot.
 
 ## Input
 

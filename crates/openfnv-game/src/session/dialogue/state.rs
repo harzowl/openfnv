@@ -62,7 +62,7 @@ impl DialogueLineView {
     }
 }
 
-/// Camera eye and look target for the active dialogue shot.
+/// Camera eye, look target and field of view for the active dialogue shot.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DialogueCameraView {
     /// World-space camera eye.
@@ -70,6 +70,22 @@ pub struct DialogueCameraView {
 
     /// World-space point the camera looks at.
     pub target: Position,
+
+    /// Horizontal field of view in degrees after dialogue zoom.
+    pub fov_degrees: f32,
+}
+
+/// Speaker head bounding sphere used by the retail focus camera.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DialogueFocusTarget {
+    /// Reference form whose head is framed.
+    pub speaker: FormId,
+
+    /// World-space head bound centre.
+    pub center: Position,
+
+    /// World-space head bound radius.
+    pub radius: f32,
 }
 
 /// Archive paths for the active dialogue line's voice and lip assets.
@@ -152,6 +168,12 @@ pub(crate) struct DialogueState {
 
     /// Topic choices attached to the current response.
     pub(crate) next_topics: Vec<FormId>,
+
+    /// Speaker head target supplied by the asset host.
+    pub(crate) focus_target: Option<DialogueFocusTarget>,
+
+    /// Retail dialogue focus camera zoom and turn state.
+    pub(crate) focus: super::focus::DialogueFocusState,
 }
 
 #[cfg(test)]

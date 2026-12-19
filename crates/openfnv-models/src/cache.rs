@@ -7,7 +7,7 @@ use std::sync::Condvar;
 
 use openfnv_assets::AssetSource;
 use openfnv_core::TransformMatrix;
-use openfnv_formats_nif::{Nif, Scene, SceneNode};
+use openfnv_formats_nif::{Bound, Nif, Scene, SceneNode};
 
 use crate::collision::shapes::{LocalColliders, colliders_from_nif};
 
@@ -49,6 +49,9 @@ pub struct Model {
 
     /// Scene-node hierarchy rooted at the NIF footer roots.
     hierarchy: Vec<SceneNode>,
+
+    /// Root node `BSBound` box in NIF space, when present.
+    bound: Option<Bound>,
 }
 
 impl Model {
@@ -80,6 +83,12 @@ impl Model {
     #[must_use]
     pub fn bind_nodes(&self) -> &HashMap<String, TransformMatrix> {
         &self.nodes
+    }
+
+    /// Returns the root `BSBound` box in model space, when present.
+    #[must_use]
+    pub fn bound(&self) -> Option<Bound> {
+        self.bound
     }
 }
 
@@ -247,6 +256,7 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
     let source = assets.read_model(path)?;
     let nif = Nif::from_shared_bytes(Arc::clone(&source)).ok()?;
     let scene = nif.build_scene().ok();
+    let bound = nif.bound();
     let colliders = colliders_from_nif(&nif);
     let hierarchy = nif.scene_nodes().unwrap_or_default();
     let nodes = if hierarchy.is_empty() {
@@ -267,6 +277,7 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
         colliders,
         nodes,
         hierarchy,
+        bound,
     }))
 }
 
