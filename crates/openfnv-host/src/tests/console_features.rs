@@ -60,6 +60,27 @@ fn console_shift_tab_cycles_completion_backwards() {
 }
 
 #[test]
+fn console_completion_cycles_with_shift_and_ctrl_arrows() {
+    let mut app = open_console();
+    send_text(&mut app, "player.getpos ");
+
+    let chords = [
+        ([KeyCode::ShiftLeft, KeyCode::ArrowDown], "player.getpos x"),
+        (
+            [KeyCode::ControlLeft, KeyCode::ArrowDown],
+            "player.getpos y",
+        ),
+        ([KeyCode::ShiftLeft, KeyCode::ArrowUp], "player.getpos x"),
+        ([KeyCode::ControlLeft, KeyCode::ArrowUp], "player.getpos z"),
+    ];
+
+    for (keys, expected) in chords {
+        press_chord(&mut app, &keys);
+        assert_eq!(app.world().resource::<ConsoleState>().input(), expected);
+    }
+}
+
+#[test]
 fn console_ui_renders_colored_spans_outline_and_shift_tab() {
     let mut app = open_console();
     send_text(&mut app, "player.getpos ");
