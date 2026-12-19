@@ -6,6 +6,8 @@ Follow the shared rules in the pinned `docs/agent-rules` submodule: read [`docs/
 
 Follow shared [git, issues and pull requests](docs/agent-rules/rules/general/git.md) rules. OpenFNV's pre-push hook requires a branch named `<type>/<issue>-<slug>` with an issue number; branch types are listed in the shared git rules.
 
+Pull request titles follow the shared [pull request title rule](docs/agent-rules/rules/general/git.md#pull-requests). The `pr-title` workflow checks every pull request title for every author, including title edits.
+
 ## Labels
 
 Wayfinder labels are used for the map and its decision tickets:
@@ -59,9 +61,9 @@ git config core.hooksPath .githooks
 
 The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the parity ledger and the `xtask` repository rules. Workspace Rustdoc generation is reserved for future release CI/CD and is not part of the default hooks or pull request checks.
 
-The pre-push hook rejects pushes to `main` and `master`, rejects branch names that do not match the pattern, and blocks a push when the pinned `docs/agent-rules` submodule is behind upstream `main`. It fails closed when the pin cannot be checked. It does not run the checks itself; maintainer pull requests run the reusable workflows only when the `ci:run` label is added, while pull requests from anyone else run them by default. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny`, workspace nextest and workspace doc tests. The Format workflow installs the same tools directly; it does not use Nix.
+The pre-push hook rejects pushes to `main` and `master`, rejects branch names that do not match the pattern, and blocks a push when the pinned `docs/agent-rules` submodule is behind upstream `main`. It fails closed when the pin cannot be checked. It does not run the checks itself; maintainer pull requests run the reusable checks only when the `ci:run` label is added, while pull requests from anyone else run them by default. The hosted `pr-title` workflow is not gated by `ci:run`; local hooks cannot inspect pull request metadata. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny`, workspace nextest and workspace doc tests. The Format workflow installs the same tools directly; it does not use Nix.
 
-A pull request authored by an owner, member or collaborator does not run the check workflows unless it carries the `ci:run` label; agents do not add the label unless the maintainer asks. A docs-only change skips lint and tests as described in [CI](docs/ci.md).
+A pull request authored by an owner, member or collaborator does not run the check workflows unless it carries the `ci:run` label; agents do not add the label unless the maintainer asks. PR title validation runs regardless of author or label. A docs-only change skips lint and tests as described in [CI](docs/ci.md).
 
 ## Parity ledger
 
