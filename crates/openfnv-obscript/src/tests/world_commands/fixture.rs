@@ -8,6 +8,8 @@ use openfnv_data::{
 };
 use openfnv_world::World;
 
+mod ownership;
+
 use super::super::scheduler::view;
 use super::super::script_with_body;
 use crate::ScriptView;
@@ -33,6 +35,11 @@ pub(super) const WATER_SOURCE: FormId = FormId::from_raw(0x0000_0840);
 pub(super) const WATER_TARGET: FormId = FormId::from_raw(0x0000_0841);
 pub(super) const REGION: FormId = FormId::from_raw(0x0000_0850);
 pub(super) const STATIC_BASE: FormId = FormId::from_raw(0x0000_0810);
+pub(super) const PLAYER_BASE: FormId = FormId::from_raw(0x0000_0007);
+pub(super) const ACTOR_BASE: FormId = FormId::from_raw(0x0000_0815);
+pub(super) const FACTION: FormId = FormId::from_raw(0x0000_0835);
+pub(super) const ACTOR_REF: FormId = FormId::from_raw(0x0000_0a04);
+pub(super) const OWNED_CELL: FormId = FormId::from_raw(0x0000_0902);
 pub(super) const ZERO: FormId = FormId::from_raw(0);
 
 /// Script-reference table indices for fixture forms.
@@ -54,6 +61,10 @@ impl RefIndex {
     pub(super) const STATIC_BASE: u16 = 14;
     pub(super) const ZERO: u16 = 15;
     pub(super) const D: u16 = 16;
+    pub(super) const PLAYER_BASE: u16 = 17;
+    pub(super) const FACTION: u16 = 18;
+    pub(super) const ACTOR_BASE: u16 = 19;
+    pub(super) const OWNED_CELL: u16 = 21;
 }
 
 fn named(editor_id: &str) -> Named {
@@ -317,6 +328,11 @@ fn references() -> Vec<ScriptReference> {
         STATIC_BASE,
         ZERO,
         D,
+        PLAYER_BASE,
+        FACTION,
+        ACTOR_BASE,
+        ACTOR_REF,
+        OWNED_CELL,
     ]
     .into_iter()
     .map(|form| ScriptReference::Form { form })
@@ -330,6 +346,7 @@ pub(super) fn fixture() -> WorldFixture {
     seed_region(&mut world);
     seed_exterior_references(&mut world);
     seed_interior_reference(&mut world);
+    ownership::seed_ownership(&mut world);
 
     let script = script_with_body(Vec::new(), references());
     let locals = Locals::from_script(&script);

@@ -351,7 +351,7 @@ S	4238	GetWalkSpeed	GetWalk		1	https://geckwiki.com/index.php/GetWalkSpeed	block
 S	4239	GetCurrentAIProcedure			1	https://geckwiki.com/index.php/GetCurrentAIProcedure	blocked	ai	
 S	4240	GetTrespassWarningLevel			1	https://geckwiki.com/index.php/GetTrespassWarningLevel	blocked	ai	
 S	4241	IsTrespassing			1	https://geckwiki.com/index.php/IsTrespassing	blocked	ai	
-S	4242	IsInMyOwnedCell			1	https://geckwiki.com/index.php/IsInMyOwnedCell	blocked	ownership	
+S	4242	IsInMyOwnedCell		Checks whether the calling actor is in a cell it owns.	1	https://geckwiki.com/index.php/IsInMyOwnedCell	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs
 S	4243	GetWindSpeed			0	https://geckwiki.com/index.php/GetWindSpeed	blocked	renderer	
 S	4244	GetCurrentWeatherPercent	getweatherpct	Get the current weather transition percent.	0	https://geckwiki.com/index.php/GetCurrentWeatherPercent	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs
 S	4245	GetIsCurrentWeather	getweather	Check the active weather form.	0	https://geckwiki.com/index.php/GetIsCurrentWeather	implemented		openfnv-obscript/src/vm/command/commands/query.rs;openfnv-obscript/src/tests/mod.rs	33	0	Weather ID
@@ -483,10 +483,10 @@ S	4370	GetArmorRatingUpperBody		Returns worn upper-body armor class.	1	https://g
 S	4371	GetParentRef		Returns the reference's enable-state parent reference.	1	https://geckwiki.com/index.php/GetParentRef	implemented		openfnv-obscript/src/vm/command/commands/world/query.rs;openfnv-obscript/src/tests/world_commands.rs
 S	4372	PlayBink			0	https://geckwiki.com/index.php/PlayBink	blocked	renderer		0	0	String	1	1	Integer	1	1	Integer	1	1	Integer	1	1	Integer
 S	4373	GetBaseActorValue	GetBaseAV	Get a base actor value. [player.getbaseav luck]	1	https://geckwiki.com/index.php/GetBaseActorValue	implemented		openfnv-obscript/src/vm/command/commands/actor/values.rs;openfnv-obscript/src/tests/actor_commands.rs	5	0	Actor Value
-S	4374	IsOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsOwner	blocked	ownership		35	1	Owner
-S	4375	SetOwnership			1	https://geckwiki.com/index.php/SetOwnership	blocked	ownership		35	1	Owner
-S	4376	IsCellOwner		get the ownership of the ref	1	https://geckwiki.com/index.php/IsCellOwner	blocked	ownership		9	0	Cell	35	1	Owner
-S	4377	SetCellOwnership			0	https://geckwiki.com/index.php/SetCellOwnership	blocked	ownership		9	0	Cell	35	1	Owner
+S	4374	IsOwner		Checks whether the calling reference is owned by an NPC or faction base form.	1	https://geckwiki.com/index.php/IsOwner	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs	35	1	Owner
+S	4375	SetOwnership		Sets the calling reference's owner to an NPC or faction base form.	1	https://geckwiki.com/index.php/SetOwnership	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs	35	1	Owner
+S	4376	IsCellOwner		Checks whether a cell is owned by an NPC or faction base form.	1	https://geckwiki.com/index.php/IsCellOwner	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs	9	0	Cell	35	1	Owner
+S	4377	SetCellOwnership		Sets a cell's owner to an NPC or faction base form.	0	https://geckwiki.com/index.php/SetCellOwnership	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs	9	0	Cell	35	1	Owner
 S	4378	IsHorseStolen		Returns whether a horse is stolen; always false.	1	https://geckwiki.com/index.php/IsHorseStolen	implemented		openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs
 S	4379	SetCellFullName			0	https://geckwiki.com/index.php/SetCellFullName	blocked	ui		9	0	Cell	49	0	Message
 S	4380	SetActorFullName			1	https://geckwiki.com/index.php/SetActorFullName	blocked	leveled_actors		49	0	Message
@@ -601,7 +601,7 @@ S	4488	IsPC1stPerson	pc1st	Is the player playing in 1st person mode?	0	https://g
 S	4489	PurgeCellBuffers	pcb	Forcibly unloads all unattached cells in cell buffers.	0	https://geckwiki.com/index.php/PurgeCellBuffers	blocked	renderer	
 S	4490	PushActorAway			1	https://geckwiki.com/index.php/PushActorAway	blocked	physics		4	0	ObjectReferenceID	1	0	Integer
 S	4491	SetActorsAI			1	https://geckwiki.com/index.php/SetActorsAI	blocked	ai		1	0	Integer
-S	4492	ClearOwnership			1	https://geckwiki.com/index.php/ClearOwnership	blocked	ownership	
+S	4492	ClearOwnership		Clears the calling reference's ownership.	1	https://geckwiki.com/index.php/ClearOwnership	implemented		openfnv-obscript/src/vm/command/commands/world/ownership.rs;openfnv-obscript/src/tests/world_commands/ownership.rs
 S	4493	GetCauseofDeath		What killed the actor	1	https://geckwiki.com/index.php/GetCauseofDeath	implemented		openfnv-obscript/src/vm/command/commands/actor/death.rs;openfnv-obscript/src/tests/actor_commands.rs
 S	4494	IsLimbGone		Is BGSBodyPart::LIMB_ENUM been dismembered	1	https://geckwiki.com/index.php/IsLimbGone	blocked	combat		1	0	Integer	1	1	Integer
 S	4495	IsWeaponInList		Is the current weapon in the form list	1	https://geckwiki.com/index.php/IsWeaponInList	blocked	combat		37	0	Form List

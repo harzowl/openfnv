@@ -132,6 +132,47 @@ fn decodes_compact_lock_data() {
 }
 
 #[test]
+fn decodes_reference_and_cell_ownership() {
+    let base = 0x900u32.to_le_bytes();
+    let transform = [0.0f32; 6].map(f32::to_le_bytes).concat();
+    let owner = 0x801u32.to_le_bytes();
+    let rank = (-2i32).to_le_bytes();
+
+    let reference = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([
+            (b"NAME", &base),
+            (b"DATA", &transform),
+            (b"XOWN", &owner),
+            (b"XRNK", &rank),
+        ]),
+    )
+    .expect("reference");
+
+    assert_eq!(reference.owner, Some(FormId::from_raw(0x801)));
+    assert_eq!(reference.faction_rank, -2);
+
+    let zero = 0u32.to_le_bytes();
+    let unowned = Reference::decode(
+        RecordFlags::from_raw(0),
+        fields([(b"NAME", &base), (b"DATA", &transform), (b"XOWN", &zero)]),
+    )
+    .expect("unowned reference");
+    assert_eq!(unowned.owner, None);
+    assert_eq!(unowned.faction_rank, 0);
+
+    let cell = Cell::decode(fields([(b"XOWN", &owner), (b"XRNK", &rank)])).expect("cell");
+    assert_eq!(cell.owner, Some(FormId::from_raw(0x801)));
+    assert_eq!(cell.faction_rank, -2);
+    assert_eq!(
+        Cell::decode(fields([(b"XOWN", &zero)]))
+            .expect("cell")
+            .owner,
+        None
+    );
+}
+
+#[test]
 fn classifies_doors_and_water_separately() {
     assert_eq!(
         RecordKind::from_signature(sig(b"DOOR")),

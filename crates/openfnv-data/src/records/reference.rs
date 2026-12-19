@@ -3,10 +3,10 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::{RecordFlags, Signature};
 
-use crate::bytes::{f32_value, text, transform, u32_value};
+use crate::bytes::{f32_value, i32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
-use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XSCL, XSRF, XTEL};
+use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XOWN, XRNK, XSCL, XSRF, XTEL};
 use crate::transform::Transform;
 use openfnv_core::{Position, Radians};
 
@@ -48,6 +48,12 @@ pub struct Reference {
 
     /// Lock configuration from `XLOC`, when present.
     pub lock: Option<LockData>,
+
+    /// Owner form from `XOWN`, when present.
+    pub owner: Option<FormId>,
+
+    /// Required faction rank from `XRNK`, defaulting to zero.
+    pub faction_rank: i32,
 }
 
 /// Lock level, key form and initial lock flag from `XLOC`.
@@ -80,6 +86,8 @@ impl Default for Reference {
             linked_ref: None,
             open_by_default: false,
             lock: None,
+            owner: None,
+            faction_rank: 0,
         }
     }
 }
@@ -131,6 +139,8 @@ impl Reference {
         let mut linked_ref = None;
         let mut open_by_default = false;
         let mut lock = None;
+        let mut owner = None;
+        let mut faction_rank = 0;
 
         for (signature, data) in fields {
             match signature {
@@ -165,6 +175,11 @@ impl Reference {
                 }
                 XLKR => linked_ref = Some(FormId::from_raw(u32_value(signature, data)?)),
                 ONAM => open_by_default = true,
+                XOWN => {
+                    let raw = u32_value(signature, data)?;
+                    owner = (raw != 0).then(|| FormId::from_raw(raw));
+                }
+                XRNK => faction_rank = i32_value(signature, data)?,
                 XLOC => {
                     if data.len() < 9 {
                         return Err(DataError::WrongSize {
@@ -228,6 +243,8 @@ impl Reference {
             linked_ref,
             open_by_default,
             lock,
+            owner,
+            faction_rank,
         })
     }
 

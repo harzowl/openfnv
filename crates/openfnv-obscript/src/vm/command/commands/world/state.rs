@@ -80,7 +80,7 @@ struct Lock {
     #[arg(integer, optional, default = 0)]
     level: i32,
 
-    /// Optional non-zero as-owner flag.
+    /// Optional positive as-owner flag.
     #[arg(integer, optional, default = 0)]
     as_owner: i32,
 }
@@ -89,7 +89,7 @@ impl ExecuteCommand for Lock {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .lock_reference(context.owner()?, self.level, self.as_owner != 0)?;
+            .lock_reference(context.owner()?, self.level, self.as_owner > 0)?;
 
         Ok(0.0)
     }
@@ -99,7 +99,7 @@ impl ExecuteCommand for Lock {
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x073, name = "UnLock", owner)]
 struct UnLock {
-    /// Optional non-zero as-owner flag.
+    /// Optional positive as-owner flag.
     #[arg(integer, optional, default = 0)]
     as_owner: i32,
 }
@@ -108,7 +108,7 @@ impl ExecuteCommand for UnLock {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .unlock_reference(context.owner()?, self.as_owner != 0)?;
+            .unlock_reference(context.owner()?, self.as_owner > 0)?;
 
         Ok(0.0)
     }

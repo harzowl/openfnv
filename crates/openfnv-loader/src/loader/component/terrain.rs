@@ -71,6 +71,7 @@ pub(super) fn load_cell(context: &mut ComponentLoad<'_>) -> Result<()> {
 
     data.climate = context.resolve_link(data.climate)?;
     data.image_space = context.resolve_link(data.image_space)?;
+    data.owner = context.resolve_link(data.owner)?;
 
     let worldspace = group::worldspace(context.plugin.groups(), context.info.group)
         .map(|label| context.resolve(label))

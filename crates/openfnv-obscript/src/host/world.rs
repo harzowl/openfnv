@@ -73,6 +73,21 @@ pub trait WorldQueryHost {
 
     /// Reports whether the player currently occupies a region.
     fn player_in_region(&self, region: FormId) -> Result<bool, ScriptError>;
+
+    /// Returns a reference's effective direct owner when present.
+    fn reference_owner(&self, _form: FormId) -> Result<Option<FormId>, ScriptError> {
+        Ok(None)
+    }
+
+    /// Returns a cell's effective owner when present.
+    fn cell_owner(&self, _cell: FormId) -> Result<Option<FormId>, ScriptError> {
+        Ok(None)
+    }
+
+    /// Returns whether an actor is in a cell owned by that actor.
+    fn is_in_my_owned_cell(&self, _form: FormId) -> Result<bool, ScriptError> {
+        Ok(false)
+    }
 }
 
 /// World edits and reference lifecycle operations available to script commands.
@@ -138,4 +153,13 @@ pub trait WorldEditHost {
 
     /// Records the last exterior door activated by the player.
     fn set_last_exterior_door(&mut self, door: FormId) -> Result<(), ScriptError>;
+
+    /// Sets a reference's runtime owner override.
+    fn set_reference_owner(&mut self, form: FormId, owner: FormId) -> Result<(), ScriptError>;
+
+    /// Clears a reference's ownership.
+    fn clear_reference_owner(&mut self, form: FormId) -> Result<(), ScriptError>;
+
+    /// Sets a cell's runtime owner override.
+    fn set_cell_owner(&mut self, cell: FormId, owner: FormId) -> Result<(), ScriptError>;
 }

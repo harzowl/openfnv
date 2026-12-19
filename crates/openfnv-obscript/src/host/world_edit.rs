@@ -70,8 +70,9 @@ impl WorldEditHost for HostAdapter<'_> {
         next.locked = true;
         self.shared.references.entry(form).or_default().lock = Some(next);
 
-        // TODO(#479): propagate as-owner public state to connected cells.
-        let _ = as_owner;
+        if as_owner {
+            self.set_connected_cells_public(form, false);
+        }
 
         Ok(())
     }
@@ -83,10 +84,11 @@ impl WorldEditHost for HostAdapter<'_> {
             lock.locked = false;
             lock.broken_stage = 0;
             self.shared.references.entry(form).or_default().lock = Some(lock);
-        }
 
-        // TODO(#479): propagate as-owner public state to connected cells.
-        let _ = as_owner;
+            if as_owner {
+                self.set_connected_cells_public(form, true);
+            }
+        }
 
         Ok(())
     }
@@ -209,6 +211,69 @@ impl WorldEditHost for HostAdapter<'_> {
             (door.raw() != 0 && self.world.form(door).is_some()).then_some(door);
 
         Ok(())
+    }
+
+    fn set_reference_owner(&mut self, form: FormId, owner: FormId) -> Result<(), ScriptError> {
+        require_target(self.world, form)?;
+        self.world.set_reference_owner(form, Some(owner));
+
+        Ok(())
+    }
+
+    fn clear_reference_owner(&mut self, form: FormId) -> Result<(), ScriptError> {
+        require_target(self.world, form)?;
+        self.world.set_reference_owner(form, None);
+
+        Ok(())
+    }
+
+    fn set_cell_owner(&mut self, cell: FormId, owner: FormId) -> Result<(), ScriptError> {
+        let handle = self
+            .world
+            .cell_by_id(cell)
+            .ok_or(ScriptError::MissingReference)?;
+
+        if !self.world.set_cell_owner(handle, owner) {
+            return Err(ScriptError::MissingReference);
+        }
+
+        Ok(())
+    }
+}
+
+impl HostAdapter<'_> {
+    /// Updates temporary public state on owned cells connected through a load door.
+    fn set_connected_cells_public(&mut self, form: FormId, public: bool) {
+        let cells = {
+            let Some((reference, _)) = self.reference_of(form) else {
+                return;
+            };
+            let Some(link) = reference.data().teleport else {
+                return;
+            };
+            let source = reference.cell();
+            let destination = self
+                .world
+                .form(link.door)
+                .and_then(|handle| self.world.reference_by_form(handle))
+                .and_then(|handle| self.world.reference(handle))
+                .map(openfnv_world::Reference::cell);
+            let mut cells = vec![source];
+
+            if let Some(destination) = destination
+                && destination != source
+            {
+                cells.push(destination);
+            }
+
+            cells.retain(|cell| self.world.cell_owner(*cell).is_some());
+
+            cells
+        };
+
+        for cell in cells {
+            self.world.set_cell_temp_public(cell, public);
+        }
     }
 }
 

@@ -106,6 +106,7 @@ pub(crate) fn decode_reference(
     }
 
     data.linked_ref = data.linked_ref.map(&mut resolve).transpose()?;
+    data.owner = data.owner.map(&mut resolve).transpose()?;
 
     Ok(Some(data))
 }

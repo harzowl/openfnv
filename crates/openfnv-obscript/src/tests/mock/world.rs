@@ -172,4 +172,16 @@ impl WorldEditHost for MockHost {
     fn set_last_exterior_door(&mut self, _door: FormId) -> Result<(), ScriptError> {
         Ok(())
     }
+
+    fn set_reference_owner(&mut self, _form: FormId, _owner: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn clear_reference_owner(&mut self, _form: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn set_cell_owner(&mut self, _cell: FormId, _owner: FormId) -> Result<(), ScriptError> {
+        Ok(())
+    }
 }

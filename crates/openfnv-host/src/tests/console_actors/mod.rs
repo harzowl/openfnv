@@ -2,6 +2,7 @@
 
 mod death;
 mod identity;
+mod ownership;
 mod social;
 mod values;
 
