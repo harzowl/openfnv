@@ -25,9 +25,7 @@ fn previous_weather_blends_by_the_transition_percent() {
     let mixed = blend_pair(
         colors(255),
         Some(colors(0)),
-        WeatherSlot::Day,
-        WeatherSlot::Day,
-        1.0,
+        WeatherBlend::new(WeatherSlot::Day, WeatherSlot::Day, 1.0),
         0.25,
     );
 

@@ -187,7 +187,7 @@ impl SkyLook {
         let extension = world
             .game_setting_float("fDaytimeColorExtension")
             .unwrap_or(DAYTIME_EXTENSION);
-        let (first, second, weight) = timing.blend_with_extension(hour, extension);
+        let blend = timing.blend_with_extension(hour, extension);
         let flash = if previous.is_none() {
             frame.flash.clamp(0.0, 1.0)
         } else {
@@ -206,8 +206,7 @@ impl SkyLook {
             (0.0, 0.0)
         };
         let limits = weather.weather_data.lightning_color();
-        let cloud_layer_at =
-            |index: usize| cloud_layer(weather, previous, percent, index, first, second, weight);
+        let cloud_layer_at = |index: usize| cloud_layer(weather, previous, percent, index, blend);
         let mut clouds = CloudLayerSet {
             first_layer: cloud_layer_at(0),
             second_layer: cloud_layer_at(1),
@@ -218,9 +217,7 @@ impl SkyLook {
             blend_pair(
                 weather.sun,
                 previous.map(|weather| weather.sun),
-                first,
-                second,
-                weight,
+                blend,
                 percent,
             ),
             0.0,
@@ -244,9 +241,7 @@ impl SkyLook {
             blend_pair(
                 weather.fog,
                 previous.map(|weather| weather.fog),
-                first,
-                second,
-                weight,
+                blend,
                 percent,
             ),
             0.0,
@@ -271,9 +266,7 @@ impl SkyLook {
             blend_pair(
                 weather.stars,
                 previous.map(|weather| weather.stars),
-                first,
-                second,
-                weight,
+                blend,
                 percent,
             ),
             0.0,
@@ -302,9 +295,7 @@ impl SkyLook {
                     blend_pair(
                         weather.sky_upper,
                         previous.map(|weather| weather.sky_upper),
-                        first,
-                        second,
-                        weight,
+                        blend,
                         percent,
                     ),
                     0.0,
@@ -314,9 +305,7 @@ impl SkyLook {
                     blend_pair(
                         weather.horizon,
                         previous.map(|weather| weather.horizon),
-                        first,
-                        second,
-                        weight,
+                        blend,
                         percent,
                     ),
                     0.0,
@@ -326,9 +315,7 @@ impl SkyLook {
                     blend_pair(
                         weather.sky_lower,
                         previous.map(|weather| weather.sky_lower),
-                        first,
-                        second,
-                        weight,
+                        blend,
                         percent,
                     ),
                     0.0,
@@ -339,9 +326,7 @@ impl SkyLook {
                     blend_pair(
                         weather.ambient,
                         previous.map(|weather| weather.ambient),
-                        first,
-                        second,
-                        weight,
+                        blend,
                         percent,
                     ),
                     flash * flash_ambient,
@@ -351,9 +336,7 @@ impl SkyLook {
                     blend_pair(
                         weather.sunlight,
                         previous.map(|weather| weather.sunlight),
-                        first,
-                        second,
-                        weight,
+                        blend,
                         percent,
                     ),
                     flash * flash_directional,

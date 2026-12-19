@@ -7,6 +7,7 @@ use openfnv_data::{
 };
 
 use crate::sky::celestial::sun::Timing;
+pub(crate) use crate::sky::celestial::sun::WeatherBlend;
 
 /// Sky colours from the active weather, as normalized retail channel values.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,16 +80,11 @@ impl Sky {
 }
 
 /// Blends two palette slots in the retail color space.
-pub(crate) fn blend(
-    colors: WeatherColors,
-    first: WeatherSlot,
-    second: WeatherSlot,
-    weight: f32,
-) -> Rgb {
-    let first = color(colors.get(first));
-    let second = color(colors.get(second));
+pub(crate) fn blend_colors(colors: WeatherColors, mix: WeatherBlend) -> Rgb {
+    let first = color(colors.get(mix.first));
+    let second = color(colors.get(mix.second));
 
-    mix_rgb(first, second, weight)
+    mix_rgb(first, second, mix.weight)
 }
 
 /// Mixes two normalized RGB colours by `weight`.
@@ -106,16 +102,14 @@ fn mix_rgb(first: Rgb, second: Rgb, weight: f32) -> Rgb {
 pub(crate) fn blend_pair(
     current: WeatherColors,
     previous: Option<WeatherColors>,
-    first: WeatherSlot,
-    second: WeatherSlot,
-    weight: f32,
+    mix: WeatherBlend,
     percent: f32,
 ) -> Rgb {
-    let current = blend(current, first, second, weight);
+    let current = blend_colors(current, mix);
     let Some(previous) = previous else {
         return current;
     };
-    let previous = blend(previous, first, second, weight);
+    let previous = blend_colors(previous, mix);
 
     mix_rgb(current, previous, percent)
 }
@@ -197,16 +191,12 @@ impl Timing {
 
     /// Returns the two adjacent slots with the default daytime extension.
     #[cfg(test)]
-    pub(crate) fn blend(self, hour: f32) -> (WeatherSlot, WeatherSlot, f32) {
+    pub(crate) fn blend(self, hour: f32) -> WeatherBlend {
         self.blend_with_extension(hour, DAYTIME_EXTENSION)
     }
 
     /// Returns the two adjacent slots and the first slot's weight.
-    pub(crate) fn blend_with_extension(
-        self,
-        hour: f32,
-        extension: f32,
-    ) -> (WeatherSlot, WeatherSlot, f32) {
+    pub(crate) fn blend_with_extension(self, hour: f32, extension: f32) -> WeatherBlend {
         let sunrise_begin = (self.sunrise_begin - extension).max(0.0);
         let sunset_end = (self.sunset_end + extension).min(LAST_HOUR);
 
@@ -215,14 +205,14 @@ impl Timing {
             let middle = sunrise_begin + half;
 
             if hour < middle {
-                return (
+                return WeatherBlend::new(
                     WeatherSlot::Sunrise,
                     WeatherSlot::Night,
                     1.0 - (middle - hour) / half,
                 );
             }
 
-            return (
+            return WeatherBlend::new(
                 WeatherSlot::Sunrise,
                 WeatherSlot::Day,
                 1.0 - (hour - middle) / half,
@@ -232,7 +222,7 @@ impl Timing {
         if hour >= self.sunrise_end && hour <= NOON {
             let span = NOON - self.sunrise_end;
 
-            return (
+            return WeatherBlend::new(
                 WeatherSlot::HighNoon,
                 WeatherSlot::Day,
                 1.0 - (NOON - hour) / span,
@@ -242,7 +232,7 @@ impl Timing {
         if hour > NOON && hour <= self.sunset_begin {
             let span = self.sunset_begin - NOON;
 
-            return (
+            return WeatherBlend::new(
                 WeatherSlot::Day,
                 WeatherSlot::HighNoon,
                 1.0 - (self.sunset_begin - hour) / span,
@@ -254,21 +244,21 @@ impl Timing {
             let middle = self.sunset_begin + half;
 
             if hour < middle {
-                return (
+                return WeatherBlend::new(
                     WeatherSlot::Sunset,
                     WeatherSlot::Day,
                     1.0 - (middle - hour) / half,
                 );
             }
 
-            return (
+            return WeatherBlend::new(
                 WeatherSlot::Sunset,
                 WeatherSlot::Night,
                 1.0 - (hour - middle) / half,
             );
         }
 
-        (WeatherSlot::Night, WeatherSlot::Night, 1.0)
+        WeatherBlend::new(WeatherSlot::Night, WeatherSlot::Night, 1.0)
     }
 }
 
@@ -308,9 +298,7 @@ pub(crate) fn cloud_layer(
     previous: Option<&Weather>,
     percent: f32,
     index: usize,
-    first: WeatherSlot,
-    second: WeatherSlot,
-    weight: f32,
+    blend: WeatherBlend,
 ) -> CloudLayer {
     let wind = f32::from(weather.weather_data.wind_speed()) / 255.0;
     let source = cloud_source(weather, index);
@@ -328,7 +316,7 @@ pub(crate) fn cloud_layer(
             .clone()
             .filter(|path| !path.is_empty()),
         texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
-        color: cloud_color(weather, previous, percent, index, first, second, weight),
+        color: cloud_color(weather, previous, percent, index, blend),
         speed: speed * MAX_CLOUD_SPEED * wind,
     }
 }
@@ -340,17 +328,15 @@ fn cloud_color(
     previous: Option<&Weather>,
     percent: f32,
     index: usize,
-    first: WeatherSlot,
-    second: WeatherSlot,
-    weight: f32,
+    blend: WeatherBlend,
 ) -> Rgb {
-    let mut current_first = cloud_color_at(weather, index, first);
-    let mut current_second = cloud_color_at(weather, index, second);
+    let mut current_first = cloud_color_at(weather, index, blend.first);
+    let mut current_second = cloud_color_at(weather, index, blend.second);
     let Some(previous) = previous else {
-        return blend_cloud_slots(current_first, current_second, weight);
+        return blend_cloud_slots(current_first, current_second, blend.weight);
     };
-    let mut previous_first = cloud_color_at(previous, index, first);
-    let mut previous_second = cloud_color_at(previous, index, second);
+    let mut previous_first = cloud_color_at(previous, index, blend.first);
+    let mut previous_second = cloud_color_at(previous, index, blend.second);
 
     if is_black(current_first) {
         current_first = previous_first;
@@ -368,8 +354,8 @@ fn cloud_color(
         previous_second = current_second;
     }
 
-    let current = blend_cloud_slots(current_first, current_second, weight);
-    let previous = blend_cloud_slots(previous_first, previous_second, weight);
+    let current = blend_cloud_slots(current_first, current_second, blend.weight);
+    let previous = blend_cloud_slots(previous_first, previous_second, blend.weight);
 
     mix_rgb(current, previous, percent)
 }

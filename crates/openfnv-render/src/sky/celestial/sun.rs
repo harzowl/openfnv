@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use openfnv_core::{Direction, Position, Rgb};
-use openfnv_data::{CellLighting, Climate, Weather};
+use openfnv_data::{CellLighting, Climate, Weather, WeatherSlot};
 use openfnv_world::World;
 
 use crate::scene::assets::to_bevy_direction;
@@ -50,7 +50,32 @@ pub(crate) struct Timing {
     pub(crate) sunset_begin: f32,
 
     /// Last blended sunset hour.
-    pub(crate) sunset_end: f32,
+    pub sunset_end: f32,
+}
+
+/// Time-slot pair and first-slot weight for one weather blend.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct WeatherBlend {
+    /// First slot in the blend.
+    pub(crate) first: WeatherSlot,
+
+    /// Second slot in the blend.
+    pub(crate) second: WeatherSlot,
+
+    /// Share assigned to the first slot.
+    pub(crate) weight: f32,
+}
+
+impl WeatherBlend {
+    /// Builds a weather blend from its slot pair and weight.
+    #[must_use]
+    pub(crate) const fn new(first: WeatherSlot, second: WeatherSlot, weight: f32) -> Self {
+        Self {
+            first,
+            second,
+            weight,
+        }
+    }
 }
 
 /// One current and previous weather pair with its transition share.
