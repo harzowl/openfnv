@@ -166,6 +166,7 @@ fn console_cell_travel_commands_switch_cells_and_close_console() {
 
     assert_travel(&mut host, "coe 5 6", SECOND_EXTERIOR);
     assert_travel(&mut host, "coc Saloon", INTERIOR);
+    assert_travel(&mut host, "coc Goodsprings", SECOND_EXTERIOR);
     assert_travel(&mut host, "cow Wasteland 3 4", 0x0000_0abc);
     assert_travel(&mut host, "cow 00000800 5 6", SECOND_EXTERIOR);
     assert_travel(&mut host, "coc Wasteland", 0x0000_0abc);

@@ -9,10 +9,14 @@ use super::access::player_rotation;
 use super::{Session, terrain};
 
 impl Session {
-    /// Centers the player on an interior cell or worldspace by editor ID or name.
+    /// Centers the player on an interior or exterior cell, or a worldspace, by editor ID or name.
     pub fn center_on_cell(&mut self, name: &str) -> bool {
         let cell = self.with_world_cell(|world| {
             if let Some(cell) = world.interior_cell_by_editor_id(name) {
+                return Some(cell);
+            }
+
+            if let Some(cell) = world.cell_by_editor_id(name) {
                 return Some(cell);
             }
 
