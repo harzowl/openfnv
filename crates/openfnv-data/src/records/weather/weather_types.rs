@@ -314,9 +314,12 @@ impl WeatherData {
 
     /// Returns a copy with the precipitation threshold bytes replaced.
     #[must_use]
-    pub const fn with_precipitation_thresholds(mut self, begin: u8, end: u8) -> Self {
-        self.raw[6] = begin;
-        self.raw[7] = end;
+    pub const fn with_precipitation_thresholds(
+        mut self,
+        thresholds: PrecipitationThresholds,
+    ) -> Self {
+        self.raw[6] = thresholds.begin;
+        self.raw[7] = thresholds.end;
 
         self
     }
@@ -348,6 +351,24 @@ impl WeatherData {
     }
 }
 
+/// Current and previous weather precipitation fade thresholds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PrecipitationThresholds {
+    /// Current weather fade-in threshold byte.
+    pub begin: u8,
+
+    /// Previous weather fade-out threshold byte.
+    pub end: u8,
+}
+
+impl PrecipitationThresholds {
+    /// Builds precipitation thresholds from their named boundaries.
+    #[must_use]
+    pub const fn new(begin: u8, end: u8) -> Self {
+        Self { begin, end }
+    }
+}
+
 /// Scales one byte as an unsigned fraction of 255 into `minimum..=maximum`.
 fn scaled_byte(value: u8, maximum: f32, minimum: f32) -> f32 {
     f32::from(value) / 255.0 * (maximum - minimum) + minimum
@@ -356,7 +377,8 @@ fn scaled_byte(value: u8, maximum: f32, minimum: f32) -> f32 {
 /// Exterior fog distances and falloff powers from `FNAM`.
 ///
 /// The first two pairs are near/far day and night distances; the last two
-/// values are the day and night falloff powers.
+/// values are the day and night falloff powers. The fields mirror the record
+/// encoding; the renderer resolves them into `FogValues` for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WeatherFog {
     /// Near distance during the day.

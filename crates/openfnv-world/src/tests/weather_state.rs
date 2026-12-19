@@ -335,7 +335,7 @@ fn precipitation_checks_current_and_previous_thresholds() {
     let rainy = named_weather(&mut world, 0x840, "Rainy");
     let data = openfnv_data::WeatherData::default()
         .with_flags(0x04)
-        .with_precipitation_thresholds(128, 128);
+        .with_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128));
     world
         .set_weather(
             rainy,
