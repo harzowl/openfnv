@@ -132,17 +132,68 @@ fn console_completion_popup_is_per_argument() {
 
     console.clear_input();
     console.insert_input("fw ");
-    assert!(console.completion_popup().is_none());
+
+    let popup = console.completion_popup().expect("weather hint popup");
+    assert_eq!(popup.candidates, ["<Weather: reference>"]);
+    assert_eq!(popup.selectable, [false]);
 
     console.clear_input();
     console.insert_input("setav ");
 
-    let candidates = console
-        .completion_popup()
-        .expect("argument popup")
-        .candidates;
-    assert!(candidates.len() > 1);
-    assert!(candidates.iter().any(|value| value == "speedmult"));
+    let popup = console.completion_popup().expect("argument popup");
+    assert!(popup.candidates.len() > 1);
+    assert!(popup.candidates.iter().any(|value| value == "speedmult"));
+    assert!(popup.selectable.iter().all(|selectable| *selectable));
+}
+
+#[test]
+fn console_disabled_argument_hints_are_not_selectable() {
+    let mut console = ConsoleState::default();
+    console.insert_input("player.setav health ");
+
+    let hint = console.completion_hint().expect("health amount hint");
+    assert_eq!(hint.candidates, ["<Amount: number>"]);
+    assert_eq!(hint.selectable, [false]);
+
+    let popup = console.completion_popup().expect("hint popup");
+    assert_eq!(popup.candidates, ["<Amount: number>"]);
+    assert_eq!(popup.selectable, [false]);
+
+    console.hover_completion_row(0);
+    assert!(!console.complete());
+    assert!(!console.complete_backwards());
+    assert!(!console.click_completion_row(0));
+    assert_eq!(console.input(), "player.setav health ");
+
+    console.clear_input();
+    console.insert_input("player.placeatmehealthpercent ");
+    assert_eq!(
+        console.completion_hint().expect("base hint").candidates,
+        ["<Base: reference>"]
+    );
+    console.insert_input("00104C0C ");
+    assert_eq!(
+        console.completion_hint().expect("percent hint").candidates,
+        ["<HealthPercent: number>"]
+    );
+    console.insert_input("50 ");
+    assert_eq!(
+        console.completion_hint().expect("count hint").candidates,
+        ["<SpawnCount: number>"]
+    );
+    console.insert_input("1 ");
+    assert_eq!(
+        console.completion_hint().expect("offset hint").candidates,
+        ["<Offset: number>"]
+    );
+    console.insert_input("0 ");
+    assert_eq!(
+        console
+            .completion_hint()
+            .expect("direction hint")
+            .candidates,
+        ["<Orientation: number>"]
+    );
 }
 
 #[test]

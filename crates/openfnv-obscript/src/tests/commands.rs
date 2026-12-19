@@ -97,3 +97,48 @@ fn registered_script_commands_are_implemented_table_entries() {
 fn command_registry_is_unique_and_complete() {
     crate::vm::command::validate_registry().expect("command registry");
 }
+
+#[test]
+fn derived_commands_expose_argument_schema() {
+    use crate::{CommandArgument, CommandParameterKind};
+
+    let arguments =
+        crate::script_command_arguments("PlaceAtMeHealthPercent").expect("derived argument schema");
+
+    assert_eq!(
+        arguments,
+        [
+            CommandArgument {
+                name: "Base",
+                kind: CommandParameterKind::Reference,
+                optional: false,
+            },
+            CommandArgument {
+                name: "HealthPercent",
+                kind: CommandParameterKind::Float,
+                optional: false,
+            },
+            CommandArgument {
+                name: "SpawnCount",
+                kind: CommandParameterKind::Integer,
+                optional: true,
+            },
+            CommandArgument {
+                name: "Offset",
+                kind: CommandParameterKind::Integer,
+                optional: true,
+            },
+            CommandArgument {
+                name: "Orientation",
+                kind: CommandParameterKind::Integer,
+                optional: true,
+            },
+        ]
+    );
+
+    let set = crate::script_command_arguments("SetActorValue").expect("set schema");
+    assert_eq!(set[0].kind, CommandParameterKind::ActorValue);
+    assert_eq!(set[0].name, "Value");
+    assert_eq!(set[1].name, "Amount");
+    assert_eq!(set[1].kind, CommandParameterKind::Integer);
+}

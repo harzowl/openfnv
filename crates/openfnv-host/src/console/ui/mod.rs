@@ -55,6 +55,9 @@ pub(crate) const SUGGESTION_FONT_SIZE: f32 = CONSOLE_FONT_SIZE;
 /// Dimmer color for suggestion popup command descriptions.
 pub(crate) const SUGGESTION_DESCRIPTION_COLOR: Color = Color::srgba(0.78, 0.78, 0.78, 0.88);
 
+/// Muted color for disabled argument type hints in the suggestion popup.
+pub(crate) const SUGGESTION_DISABLED_COLOR: Color = Color::srgba(0.56, 0.56, 0.56, 0.82);
+
 /// Horizontal text inset inside the suggestion popup in logical pixels.
 pub(super) const POPUP_PADDING_X: f32 = 8.0;
 
@@ -102,6 +105,10 @@ pub(crate) struct ConsoleResizeHandle;
 /// Suggestion candidate list area with pointer-hover coordinates.
 #[derive(Component)]
 pub(crate) struct ConsoleSuggestionList;
+
+/// Text node rendering candidate rows in the suggestion popup.
+#[derive(Component)]
+pub(crate) struct ConsoleSuggestionText;
 
 /// One pooled circular success/failure marker in the scrollback gutter.
 #[derive(Component)]

@@ -4,9 +4,11 @@ use bevy::prelude::*;
 
 use super::super::completion::CompletionPopup;
 use super::{
-    CONSOLE_FONT_SIZE, CONSOLE_LINE_HEIGHT, ConsoleNodeKind, POPUP_PADDING_X, SUGGESTION_FONT_SIZE,
-    set_display,
+    CONSOLE_FONT_SIZE, CONSOLE_LINE_HEIGHT, ConsoleInputSpan, ConsoleNodeKind,
+    ConsoleSuggestionText, ConsoleTextKind, POPUP_PADDING_X, SUGGESTION_DISABLED_COLOR,
+    SUGGESTION_FONT_SIZE, set_display,
 };
+use crate::console::ConsoleState;
 
 /// Computed suggestion popup text and row geometry for one render pass.
 pub(super) struct PopupLayout {
@@ -30,6 +32,9 @@ pub(super) struct PopupLayout {
 
     /// Row index of the selected candidate within the visible window.
     selected_row: Option<usize>,
+
+    /// Whether every visible row is a disabled type hint.
+    pub(super) disabled: bool,
 }
 
 impl PopupLayout {
@@ -43,6 +48,7 @@ impl PopupLayout {
             description_column: 0,
             row_count: 0,
             selected_row: None,
+            disabled: false,
         }
     }
 }
@@ -58,10 +64,11 @@ pub(super) fn layout(popup: Option<&CompletionPopup>) -> PopupLayout {
         .min(total.saturating_sub(CompletionPopup::max_rows()));
     let end = (start + CompletionPopup::max_rows()).min(total);
     let rows = popup.candidates.get(start..end).unwrap_or(&[]);
-    let selected_row = popup
-        .selected
-        .checked_sub(start)
-        .filter(|row| *row < rows.len());
+    let selected_row = popup.selected.checked_sub(start).filter(|row| {
+        *row < rows.len() && popup.selectable.get(start + *row).copied().unwrap_or(false)
+    });
+    let disabled =
+        !rows.is_empty() && (start..end).all(|index| popup.selectable.get(index) == Some(&false));
     let descriptions: Vec<String> = rows
         .iter()
         .enumerate()
@@ -102,6 +109,7 @@ pub(super) fn layout(popup: Option<&CompletionPopup>) -> PopupLayout {
         description_column,
         row_count: rows.len(),
         selected_row,
+        disabled,
     }
 }
 
@@ -133,6 +141,59 @@ pub(super) struct PopupGeometry {
 
     /// Left offset of the description column inside the candidate list.
     pub(super) description_left: f32,
+}
+
+/// Renders hint text, muted state and popup geometry for the current input.
+pub(super) fn render(
+    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
+    texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
+    colors: &mut Query<&mut TextColor, (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>)>,
+    console: &ConsoleState,
+    cell_width: f32,
+    gutter_width: f32,
+) {
+    let popup = layout(console.completion_popup().as_ref());
+    let geometry = geometry(&popup, console.input_view_start(), cell_width, gutter_width);
+    let hint_color = if popup.disabled {
+        SUGGESTION_DISABLED_COLOR
+    } else {
+        Color::WHITE
+    };
+
+    for mut color in colors.iter_mut() {
+        if color.0 != hint_color {
+            color.0 = hint_color;
+        }
+    }
+
+    for (mut text, kind) in texts.iter_mut() {
+        match *kind {
+            ConsoleTextKind::SuggestionList => update_text(&mut text, &popup.text),
+            ConsoleTextKind::SuggestionDescription => {
+                update_text(&mut text, &popup.description_text);
+            }
+            _ => {}
+        }
+    }
+
+    for (mut node, kind) in nodes.iter_mut() {
+        if matches!(
+            *kind,
+            ConsoleNodeKind::SuggestionPopup
+                | ConsoleNodeKind::SuggestionList
+                | ConsoleNodeKind::SuggestionHighlight
+                | ConsoleNodeKind::SuggestionDescription
+        ) {
+            update_node(&mut node, *kind, &popup, geometry);
+        }
+    }
+}
+
+/// Writes one popup text field only when its content changed.
+fn update_text(text: &mut Text, value: &str) {
+    if text.0 != value {
+        text.0 = value.to_string();
+    }
 }
 
 /// Applies suggestion popup visibility, height and selected-row geometry.
@@ -217,5 +278,31 @@ pub(super) fn geometry(
         left: gutter_width + column * cell_width,
         width,
         description_left: POPUP_PADDING_X + layout.description_column as f32 * suggestion_cell,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::console::completion::CompletionPopup;
+
+    #[test]
+    fn disabled_argument_hint_has_no_selection_highlight() {
+        let popup = CompletionPopup {
+            candidates: vec!["<Amount: number>".to_string()],
+            descriptions: vec![String::new()],
+            selectable: vec![false],
+            selected: 0,
+            anchor: 0,
+            window_start: 0,
+        };
+        let layout = layout(Some(&popup));
+
+        assert!(layout.disabled);
+        assert_eq!(layout.selected_row, None);
+
+        let mut node = Node::default();
+        update_highlight(&mut node, &layout);
+        assert_eq!(node.display, Display::None);
     }
 }

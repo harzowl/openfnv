@@ -101,6 +101,7 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
                         Color::WHITE,
                         ConsoleTextKind::SuggestionList,
                     ),
+                    ConsoleSuggestionText,
                     absolute_node(Val::Px(POPUP_PADDING_X), Val::Px(0.0)),
                 ));
                 list.spawn((
