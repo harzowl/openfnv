@@ -9,7 +9,7 @@ fn optional_form(form: FormId) -> Option<FormId> {
     (form.raw() != 0).then_some(form)
 }
 
-/// Reports whether the actor base carries the essential flag.
+/// Reports whether the actor base or reference override marks the actor essential.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x162, name = "IsEssential", owner)]
 struct IsEssential {}
@@ -43,7 +43,7 @@ impl ExecuteCommand for SetEssential {
     }
 }
 
-/// Reports whether a reference has ref-specific essential state.
+/// Reports whether a reference has the reference-specific essential override.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x272, name = "IsActorRefEssential")]
 struct IsActorRefEssential {}

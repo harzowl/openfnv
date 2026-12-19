@@ -144,6 +144,21 @@ fn loads_the_base_plugin() {
 }
 
 #[test]
+fn loads_placed_actor_and_creature_references() {
+    let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
+        return;
+    };
+
+    for kind in [RecordKind::ActorReference, RecordKind::CreatureReference] {
+        assert!(world.references().any(|(_, reference)| {
+            world
+                .form_data(reference.form())
+                .is_some_and(|data| data.kind() == kind)
+        }));
+    }
+}
+
+#[test]
 fn resolves_reference_enable_parents() {
     let Some((world, _)) = load_set(&["FalloutNV.esm"]) else {
         return;

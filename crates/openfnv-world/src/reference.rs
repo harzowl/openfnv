@@ -9,7 +9,7 @@ use crate::form::FormHandle;
 /// A handle to one placed reference.
 pub type ReferenceHandle = Handle<Reference>;
 
-/// A `REFR` instantiated in the world, linked to its cell and base form.
+/// A placed reference (`REFR`, `ACHR` or `ACRE`) instantiated in the world, linked to its cell and base form.
 pub struct Reference {
     /// Own header; its ID keys the world's reference index.
     form: FormHandle,
@@ -20,7 +20,7 @@ pub struct Reference {
     /// Cell whose ordered list currently contains the reference.
     cell: CellHandle,
 
-    /// Decoded `REFR` fields, including the transform.
+    /// Decoded reference fields, including the transform.
     data: ReferenceData,
 }
 

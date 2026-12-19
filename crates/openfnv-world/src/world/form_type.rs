@@ -3,9 +3,39 @@
 use openfnv_core::FormId;
 use openfnv_data::RecordKind;
 
+use crate::error::{Result, WorldError};
+use crate::form::FormHandle;
 use crate::world::World;
 
 impl World {
+    /// Rejects stale handles and kinds that would not accept the component.
+    pub(crate) fn require_kind(&self, form: FormHandle, expected: RecordKind) -> Result<()> {
+        let value = self.forms.get(form).ok_or(WorldError::StaleForm)?;
+
+        if value.kind() != expected {
+            return Err(WorldError::WrongKind {
+                expected,
+                actual: value.kind(),
+            });
+        }
+
+        Ok(())
+    }
+
+    /// Rejects stale handles and records that are not placed references.
+    pub(crate) fn require_reference_kind(&self, form: FormHandle) -> Result<()> {
+        let value = self.forms.get(form).ok_or(WorldError::StaleForm)?;
+
+        if !value.kind().is_reference() {
+            return Err(WorldError::WrongKind {
+                expected: RecordKind::Reference,
+                actual: value.kind(),
+            });
+        }
+
+        Ok(())
+    }
+
     /// Returns the engine form-type code for one loaded form.
     #[must_use]
     pub fn form_type_id(&self, form: FormId) -> Option<u32> {
@@ -74,6 +104,8 @@ const fn record_form_type(kind: RecordKind) -> u32 {
         RecordKind::Worldspace => 65,
         RecordKind::Cell => 57,
         RecordKind::Reference => 58,
+        RecordKind::ActorReference => 59,
+        RecordKind::CreatureReference => 60,
         RecordKind::Landscape => 66,
         RecordKind::LandTexture => 18,
         RecordKind::TextureSet => 4,
@@ -111,6 +143,8 @@ const fn record_signature(kind: RecordKind) -> &'static str {
         RecordKind::Worldspace => "WRLD",
         RecordKind::Cell => "CELL",
         RecordKind::Reference => "REFR",
+        RecordKind::ActorReference => "ACHR",
+        RecordKind::CreatureReference => "ACRE",
         RecordKind::Landscape => "LAND",
         RecordKind::LandTexture => "LTEX",
         RecordKind::TextureSet => "TXST",

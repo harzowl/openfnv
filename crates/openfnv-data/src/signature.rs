@@ -128,6 +128,12 @@ record_kinds! {
     /// `REFR`; an object placed in a cell.
     Reference => [REFR],
 
+    /// `ACHR`; an actor placed in a cell.
+    ActorReference => [ACHR],
+
+    /// `ACRE`; a creature placed in a cell.
+    CreatureReference => [ACRE],
+
     /// `LAND`; terrain heights, normals and layers.
     Landscape => [LAND],
 
@@ -145,6 +151,17 @@ record_kinds! {
 
     /// A record type the typed layer does not decode yet.
     Other => [],
+}
+
+impl RecordKind {
+    /// Returns whether this kind is a placed reference (`REFR`, `ACHR` or `ACRE`).
+    #[must_use]
+    pub const fn is_reference(self) -> bool {
+        matches!(
+            self,
+            Self::Reference | Self::ActorReference | Self::CreatureReference
+        )
+    }
 }
 
 /// Signature used to match `STAT` records.
@@ -284,6 +301,12 @@ const TXST: Signature = Signature::new(*b"TXST");
 
 /// Signature used to match `REFR` records.
 const REFR: Signature = Signature::new(*b"REFR");
+
+/// Signature used to match placed-actor `ACHR` records.
+const ACHR: Signature = Signature::new(*b"ACHR");
+
+/// Signature used to match placed-creature `ACRE` records.
+const ACRE: Signature = Signature::new(*b"ACRE");
 
 /// The editor-ID subrecord.
 pub(crate) const EDID: Signature = Signature::new(*b"EDID");

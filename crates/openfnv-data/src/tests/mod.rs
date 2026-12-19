@@ -281,6 +281,18 @@ fn maps_supported_record_signatures() {
         Some(RecordKind::Reference)
     );
     assert_eq!(
+        RecordKind::from_signature(sig(b"ACHR")),
+        Some(RecordKind::ActorReference)
+    );
+    assert_eq!(
+        RecordKind::from_signature(sig(b"ACRE")),
+        Some(RecordKind::CreatureReference)
+    );
+    assert!(RecordKind::Reference.is_reference());
+    assert!(RecordKind::ActorReference.is_reference());
+    assert!(RecordKind::CreatureReference.is_reference());
+    assert!(!RecordKind::ActorBase.is_reference());
+    assert_eq!(
         RecordKind::from_signature(sig(b"LTEX")),
         Some(RecordKind::LandTexture)
     );

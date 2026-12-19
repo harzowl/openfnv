@@ -49,6 +49,14 @@ pub(crate) fn both_actors(world: &World, left: FormId, right: FormId) -> bool {
     target_is_actor(world, left) && target_is_actor(world, right)
 }
 
+/// Returns one reference's stored essential override when it has been set.
+pub(crate) fn essential_override(shared: &SharedState, form: FormId) -> Option<bool> {
+    shared
+        .actors
+        .get(&form)
+        .and_then(|state| state.essential_override)
+}
+
 /// Validates two targets and reports whether both are actor references.
 pub(crate) fn actor_pair(world: &World, left: FormId, right: FormId) -> Result<bool, ScriptError> {
     Ok(require_actor(world, left)? && require_actor(world, right)?)

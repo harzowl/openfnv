@@ -312,6 +312,24 @@ fn resolves_reference_actor_queries_and_form_type_ids() {
     assert_eq!(world.form_type_signature(id(0x843)), Some("CLAS"));
     assert_eq!(world.form_type_signature(id(0x845)), Some("PERK"));
     assert_eq!(world.form_type_signature(id(0x844)), Some("VTYP"));
+
+    for (raw, kind, type_id, signature) in [
+        (0x847, RecordKind::ActorReference, 59, "ACHR"),
+        (0x848, RecordKind::CreatureReference, 60, "ACRE"),
+    ] {
+        let reference_form = add(&mut world, raw, kind);
+        world
+            .place_reference(
+                reference_form,
+                base_handle,
+                cell,
+                reference_value(id(0x840)),
+            )
+            .expect("actor reference");
+        assert_eq!(world.form_type_id(id(raw)), Some(type_id));
+        assert_eq!(world.form_type_signature(id(raw)), Some(signature));
+        assert!(world.has_reference(id(raw)));
+    }
 }
 
 fn actor_world() -> (World, crate::CellHandle) {

@@ -7,10 +7,18 @@ fn console_essential_and_death_commands() {
     with_actor(|host| {
         select_actor(host);
         ok_line(host, "isessential", "IsEssential = 0");
+        ok_line(host, "isactorrefessential", "IsActorRefEssential = 0");
         ok_empty(host, "setessential TestActor 1");
         ok_line(host, "isessential", "IsEssential = 1");
+        ok_line(host, "isactorrefessential", "IsActorRefEssential = 0");
         ok_empty(host, "setessential TestActor 0");
         ok_line(host, "isessential", "IsEssential = 0");
+        ok_empty(host, "setactorrefessential 1");
+        ok_line(host, "isessential", "IsEssential = 1");
+        ok_line(host, "isactorrefessential", "IsActorRefEssential = 1");
+        ok_empty(host, "setactorrefessential 0");
+        ok_line(host, "isessential", "IsEssential = 0");
+        ok_line(host, "isactorrefessential", "IsActorRefEssential = 0");
         ok_line(host, "getdead", "GetDead = 0");
         ok_empty(host, "kill player");
         ok_line(host, "getdead", "GetDead = 1");
