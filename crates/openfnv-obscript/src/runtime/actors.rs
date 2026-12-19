@@ -5,7 +5,9 @@ use openfnv_data::ActorValue;
 use openfnv_world::World;
 
 use super::ScriptRuntime;
-use crate::host::{ActorHost, HostAdapter, PLAYER_REFERENCE, ScriptView, actor_support};
+use crate::host::{
+    ActorHost, HostAdapter, PLAYER_REFERENCE, ScriptView, WorldEditHost, actor_support,
+};
 
 impl ScriptRuntime {
     /// Runs one actor command or query against runtime actor state.
@@ -19,15 +21,36 @@ impl ScriptRuntime {
         view: &ScriptView,
         edit: impl FnOnce(&mut dyn ActorHost) -> R,
     ) -> R {
-        let mut host = HostAdapter {
+        let mut host = self.host_adapter(world, view);
+
+        edit(&mut host)
+    }
+
+    /// Runs one world edit through the same script host adapter.
+    pub fn edit_world<R>(
+        &mut self,
+        world: &mut World,
+        view: &ScriptView,
+        edit: impl FnOnce(&mut dyn WorldEditHost) -> R,
+    ) -> R {
+        let mut host = self.host_adapter(world, view);
+
+        edit(&mut host)
+    }
+
+    /// Builds the transient host adapter over the runtime's shared state.
+    fn host_adapter<'a>(
+        &'a mut self,
+        world: &'a mut World,
+        view: &'a ScriptView,
+    ) -> HostAdapter<'a> {
+        HostAdapter {
             world,
             view,
             shared: &mut self.shared,
             seconds_passed: 0.0,
             processor_count: 1,
-        };
-
-        edit(&mut host)
+        }
     }
 
     /// Returns one current actor value when the form names an actor.
