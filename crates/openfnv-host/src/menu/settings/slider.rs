@@ -4,7 +4,7 @@ use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::in_game::{InGameControl, InGameSetting};
+use crate::in_game::{InGameControl, InGameSetting, SliderRange};
 use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND};
 use agent_config::UiFormat;
 use openfnv_render::RenderSettings;
@@ -25,14 +25,8 @@ pub(crate) struct InGameSliderTrack {
     /// Runtime setting changed by dragging.
     pub(crate) setting: InGameSetting,
 
-    /// Smallest slider value.
-    pub(crate) min: f32,
-
-    /// Largest slider value.
-    pub(crate) max: f32,
-
-    /// Value increment applied after rounding.
-    pub(crate) step: f32,
+    /// Bounds and increment for the slider.
+    range: SliderRange,
 }
 
 /// The filled portion of an in-game slider.
@@ -41,11 +35,8 @@ pub(crate) struct InGameSliderFill {
     /// Runtime setting shown by the fill.
     pub(crate) setting: InGameSetting,
 
-    /// Smallest slider value.
-    min: f32,
-
-    /// Largest slider value.
-    max: f32,
+    /// Bounds and increment for the slider.
+    range: SliderRange,
 }
 
 /// The compact reset button beside a slider track.
@@ -72,9 +63,7 @@ pub(crate) struct InGameSliderText {
 pub(crate) fn spawn(
     parent: &mut ChildSpawnerCommands<'_>,
     control: &InGameControl,
-    min: f32,
-    max: f32,
-    step: f32,
+    range: SliderRange,
     format: UiFormat,
 ) {
     parent
@@ -85,8 +74,8 @@ pub(crate) fn spawn(
             ..Node::default()
         })
         .with_children(|column| {
-            spawn_header(column, control, step, format);
-            spawn_track(column, control.setting, min, max, step);
+            spawn_header(column, control, range.step, format);
+            spawn_track(column, control.setting, range);
         });
 }
 
@@ -121,13 +110,7 @@ fn spawn_header(
 }
 
 /// Spawns a slider track and its reset button row.
-fn spawn_track(
-    parent: &mut ChildSpawnerCommands<'_>,
-    setting: InGameSetting,
-    min: f32,
-    max: f32,
-    step: f32,
-) {
+fn spawn_track(parent: &mut ChildSpawnerCommands<'_>, setting: InGameSetting, range: SliderRange) {
     parent
         .spawn(Node {
             width: Val::Percent(100.0),
@@ -145,18 +128,13 @@ fn spawn_track(
                 },
                 BackgroundColor(TRACK_BACKGROUND),
                 RelativeCursorPosition::default(),
-                InGameSliderTrack {
-                    setting,
-                    min,
-                    max,
-                    step,
-                },
+                InGameSliderTrack { setting, range },
             ))
             .with_children(|track| {
                 track.spawn((
                     slider_fill_node(),
                     BackgroundColor(ACTIVE_BACKGROUND),
-                    InGameSliderFill { setting, min, max },
+                    InGameSliderFill { setting, range },
                 ));
             });
             spawn_reset_button(row, setting);
@@ -241,7 +219,7 @@ pub(crate) fn interact(
         return;
     };
     let fraction = (normalized.x + 0.5).clamp(0.0, 1.0);
-    let value = value_from_fraction(fraction, track.min, track.max, track.step);
+    let value = value_from_fraction(fraction, track.range);
 
     settings.set_in_ui_value(setting.section, setting.field, UiValue::Number { value });
 }
@@ -327,7 +305,7 @@ pub(crate) fn update<F: QueryFilter>(
         else {
             continue;
         };
-        let width = Val::Percent(fraction_from_value(value, marker.min, marker.max) * 100.0);
+        let width = Val::Percent(fraction_from_value(value, marker.range) * 100.0);
 
         if node.width != width {
             node.width = width;
@@ -336,17 +314,17 @@ pub(crate) fn update<F: QueryFilter>(
 }
 
 /// Maps a normalized slider fraction to a snapped value.
-pub(crate) fn value_from_fraction(fraction: f32, min: f32, max: f32, step: f32) -> f32 {
-    let raw = min + fraction.clamp(0.0, 1.0) * (max - min);
-    let step = step.max(f32::EPSILON);
-    let snapped = min + ((raw - min) / step).round() * step;
+pub(crate) fn value_from_fraction(fraction: f32, range: SliderRange) -> f32 {
+    let raw = range.min + fraction.clamp(0.0, 1.0) * (range.max - range.min);
+    let step = range.step.max(f32::EPSILON);
+    let snapped = range.min + ((raw - range.min) / step).round() * step;
 
-    snapped.clamp(min, max)
+    snapped.clamp(range.min, range.max)
 }
 
 /// Maps a value to a clamped normalized slider fraction.
-pub(crate) fn fraction_from_value(value: f32, min: f32, max: f32) -> f32 {
-    ((value - min) / (max - min)).clamp(0.0, 1.0)
+pub(crate) fn fraction_from_value(value: f32, range: SliderRange) -> f32 {
+    ((value - range.min) / (range.max - range.min)).clamp(0.0, 1.0)
 }
 
 /// Formats a slider value as a number or `hh:mm` clock time.

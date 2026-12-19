@@ -132,14 +132,8 @@ pub enum InGameControlKind {
 
     /// A bounded numeric slider.
     Slider {
-        /// Smallest value.
-        min: f32,
-
-        /// Largest value.
-        max: f32,
-
-        /// Increment between allowed slider values.
-        step: f32,
+        /// Bounds and increment for the slider.
+        range: SliderRange,
 
         /// How the current value is formatted.
         format: UiFormat,
@@ -150,6 +144,27 @@ pub enum InGameControlKind {
         /// Buttons in declaration order.
         options: Vec<InGameOption>,
     },
+}
+
+/// Bounds and increment for one numeric slider.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SliderRange {
+    /// Smallest value.
+    pub min: f32,
+
+    /// Largest value.
+    pub max: f32,
+
+    /// Increment between allowed slider values.
+    pub step: f32,
+}
+
+impl SliderRange {
+    /// Builds a slider range from its bounds and increment.
+    #[must_use]
+    pub const fn new(min: f32, max: f32, step: f32) -> Self {
+        Self { min, max, step }
+    }
 }
 
 /// One button option for an `Options` control.
@@ -206,9 +221,7 @@ fn control_kind(field: &FieldMeta, ui: UiControl) -> Option<InGameControlKind> {
             };
 
             Some(InGameControlKind::Slider {
-                min: range.min,
-                max: range.max,
-                step: range.step,
+                range: SliderRange::new(range.min, range.max, range.step),
                 format: field.format.unwrap_or(UiFormat::Number),
             })
         }
