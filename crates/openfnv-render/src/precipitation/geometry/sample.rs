@@ -7,6 +7,7 @@ use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationMesh, PrecipitationTransform, PrecipitationVolume,
 };
 
+use super::Bounds;
 use super::PrecipitationVertex;
 use super::template::Template;
 
@@ -36,24 +37,6 @@ const INVERSE_SQRT_GUESS: u32 = 0x5f37_59df;
 
 /// Wraps a signed count into zero through `len - 1`.
 const HALF_OFFSET: f32 = 0.5;
-
-/// Bounds used for wrapping and depth fade in the vertex shader.
-pub(super) struct Bounds {
-    /// Minimum corner in system space.
-    pub(super) min: Position,
-
-    /// Maximum corner in system space.
-    pub(super) max: Position,
-}
-
-impl Bounds {
-    /// Extends the z range through the velocity sweep over one lifetime.
-    pub(super) fn extend_z(&mut self, velocity_z: f32, life_span: f32, translation_z: f32) {
-        let end = translation_z + velocity_z * life_span;
-        self.min.z = translation_z.min(end);
-        self.max.z = translation_z.max(end);
-    }
-}
 
 /// Microsoft C runtime default seed for the shared process random stream.
 pub(crate) const CRT_RANDOM_SEED: u32 = 1;

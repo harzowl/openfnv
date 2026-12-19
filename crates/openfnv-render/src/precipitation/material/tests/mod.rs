@@ -1,4 +1,4 @@
-use openfnv_core::{Acceleration, Direction, Offset, RotationMatrix, RotationRow};
+use openfnv_core::{Acceleration, Basis, Direction, Offset, RotationMatrix, RotationRow};
 use openfnv_formats_nif::{
     PrecipitationBillboard, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
     PrecipitationVolume,
@@ -53,7 +53,7 @@ fn assert_camera_basis(
     expected_right: Vec4,
     expected_up: Vec4,
 ) {
-    material.set_camera_basis(right, up);
+    material.set_camera_basis(Basis::new(right, up, Direction::new(0.0, 1.0, 0.0)));
 
     assert_eq!(material.uniform().cam_right, expected_right);
     assert_eq!(material.uniform().cam_up, expected_up);

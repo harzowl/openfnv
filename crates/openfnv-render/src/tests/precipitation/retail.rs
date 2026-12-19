@@ -31,12 +31,12 @@ fn builds_the_retail_dlc_rain_models_when_available() {
 
     assert_eq!(geometry.particle_count, 300);
     assert_eq!(geometry.vertices.len(), 300 * 4);
-    approx(geometry.min_position.x, -768.0);
-    approx(geometry.max_position.x, 768.0);
-    approx(geometry.min_position.y, -768.0);
-    approx(geometry.max_position.y, 768.0);
-    assert!(geometry.min_position.z <= 0.0 && geometry.min_position.z >= -1.5001);
-    assert!(geometry.max_position.z >= 0.0 && geometry.max_position.z <= 1.5001);
+    approx(geometry.bounds.min.x, -768.0);
+    approx(geometry.bounds.max.x, 768.0);
+    approx(geometry.bounds.min.y, -768.0);
+    approx(geometry.bounds.max.y, 768.0);
+    assert!(geometry.bounds.min.z <= 0.0 && geometry.bounds.min.z >= -1.5001);
+    assert!(geometry.bounds.max.z >= 0.0 && geometry.bounds.max.z <= 1.5001);
 
     let speed =
         (geometry.velocity.x.powi(2) + geometry.velocity.y.powi(2) + geometry.velocity.z.powi(2))

@@ -19,6 +19,25 @@ use openfnv_formats_nif::{
 use sample::{sampled_particles, volume_bounds, volume_velocity};
 use template::{build_template, repeat_indices};
 
+/// Minimum and maximum wrap corners in system space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Bounds {
+    /// Minimum corner in system space.
+    pub(crate) min: Position,
+
+    /// Maximum corner in system space.
+    pub(crate) max: Position,
+}
+
+impl Bounds {
+    /// Extends the z range through the velocity sweep over one lifetime.
+    pub(crate) fn extend_z(&mut self, velocity_z: f32, life_span: f32, translation_z: f32) {
+        let end = translation_z + velocity_z * life_span;
+        self.min.z = translation_z.min(end);
+        self.max.z = translation_z.max(end);
+    }
+}
+
 /// One vertex passed to the precipitation shader.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PrecipitationVertex {
@@ -77,11 +96,8 @@ pub(crate) struct PrecipitationGeometry {
     /// Model-space placement of the particle-system node.
     pub(crate) placement: PrecipitationTransform,
 
-    /// Minimum wrap bounds in system space.
-    pub(crate) min_position: Position,
-
-    /// Maximum wrap bounds in system space.
-    pub(crate) max_position: Position,
+    /// Wrap bounds in system space.
+    pub(crate) bounds: Bounds,
 
     /// Capped particle count generated for the template.
     pub(crate) particle_count: u16,
@@ -150,8 +166,7 @@ pub(crate) fn build_geometry_with_random(
         life_span: system.emitter.life_span,
         grow_fade: system.grow_fade,
         placement: system.placement,
-        min_position: bounds.min,
-        max_position: bounds.max,
+        bounds,
         particle_count: count,
         vertices,
         indices,

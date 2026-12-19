@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
-use openfnv_core::{Direction, Offset, Position};
+use openfnv_core::{Basis, Offset, Position};
 use openfnv_formats_nif::PrecipitationTransform;
 use openfnv_game::ActiveActivator;
 
@@ -137,16 +137,14 @@ impl ScriptedPrecipitation {
         assets: &mut PrecipitationAssets<'_, '_>,
         seconds: f32,
         frame_seconds: f32,
-        camera_right: Direction,
-        camera_up: Direction,
-        camera_forward: Direction,
+        camera: Basis,
     ) {
         for entry in &mut self.entries {
             update_root_simulations(
                 &mut assets.meshes,
                 &mut entry.root,
                 frame_seconds,
-                camera_forward,
+                camera.forward,
             );
             super::apply_materials(
                 &mut assets.materials,
@@ -154,8 +152,7 @@ impl ScriptedPrecipitation {
                 1.0,
                 seconds,
                 frame_seconds,
-                camera_right,
-                camera_up,
+                camera,
             );
         }
     }

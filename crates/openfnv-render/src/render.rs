@@ -9,7 +9,7 @@ use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 use openfnv_assets::AssetSource;
-use openfnv_core::{Direction, Position, Rgb};
+use openfnv_core::{Basis, Direction, Position, Rgb};
 use openfnv_models::ModelCache;
 
 use crate::SessionHost;
@@ -160,13 +160,13 @@ pub(crate) fn eye_position(pose: &openfnv_game::Pose) -> Position {
     )
 }
 
-/// Returns camera right, up and forward directions in game axes.
-pub(crate) fn camera_axes(rotation: Quat) -> (Direction, Direction, Direction) {
+/// Returns the camera basis in game axes.
+pub(crate) fn camera_axes(rotation: Quat) -> Basis {
     let right = rotation * Vec3::X;
     let up = rotation * Vec3::Y;
     let forward = rotation * Vec3::NEG_Z;
 
-    (
+    Basis::new(
         from_bevy_direction([right.x, right.y, right.z]),
         from_bevy_direction([up.x, up.y, up.z]),
         from_bevy_direction([forward.x, forward.y, forward.z]),

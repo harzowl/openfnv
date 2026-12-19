@@ -33,8 +33,8 @@ fn builds_quad_templates_and_particle_seeds() {
     assert_eq!(geometry.vertices.len(), 8);
     assert_eq!(geometry.indices, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     approx_vec(geometry.velocity, [0.0, 0.0, 4.0]);
-    approx_vec(geometry.min_position, [-4.0, -3.0, 100.0]);
-    approx_vec(geometry.max_position, [4.0, 3.0, 104.0]);
+    approx_vec(geometry.bounds.min, [-4.0, -3.0, 100.0]);
+    approx_vec(geometry.bounds.max, [4.0, 3.0, 104.0]);
 
     for particle in 0..2 {
         let base = particle * 4;
@@ -127,8 +127,8 @@ fn rotates_velocity_and_applies_emitter_translation() {
     let geometry = build_system(&system);
 
     approx_vec(geometry.velocity, [0.0, 0.0, 2.0]);
-    approx_vec(geometry.min_position, [-1.0, -1.0, 7.0]);
-    approx_vec(geometry.max_position, [1.0, 1.0, 9.0]);
+    approx_vec(geometry.bounds.min, [-1.0, -1.0, 7.0]);
+    approx_vec(geometry.bounds.max, [1.0, 1.0, 9.0]);
     approx_vec(geometry.spawn_origin, [5.0, 6.0, 7.0]);
     approx_vec(geometry.spawn_x, [0.0, -2.0, 0.0]);
     approx_vec(geometry.spawn_y, [2.0, 0.0, 0.0]);
@@ -158,8 +158,8 @@ fn samples_sphere_and_cylinder_volumes() {
 
     assert!(!geometry.spawn_box);
     assert_eq!(geometry.spawn_x, Offset::ZERO);
-    approx_vec(geometry.min_position, [-5.0, -5.0, 0.0]);
-    approx_vec(geometry.max_position, [5.0, 5.0, 0.0]);
+    approx_vec(geometry.bounds.min, [-5.0, -5.0, 0.0]);
+    approx_vec(geometry.bounds.max, [5.0, 5.0, 0.0]);
 
     for particle in 0..3 {
         let seed = geometry.vertices[particle * 4].seed;
@@ -180,8 +180,8 @@ fn samples_sphere_and_cylinder_volumes() {
 
     let geometry = build_system(&cylinder_system);
 
-    approx_vec(geometry.min_position, [-4.0, -4.0, 0.0]);
-    approx_vec(geometry.max_position, [4.0, 4.0, 0.0]);
+    approx_vec(geometry.bounds.min, [-4.0, -4.0, 0.0]);
+    approx_vec(geometry.bounds.max, [4.0, 4.0, 0.0]);
 
     for particle in 0..3 {
         let seed = geometry.vertices[particle * 4].seed;
