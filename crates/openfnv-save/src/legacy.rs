@@ -76,7 +76,10 @@ fn version_at(bytes: &[u8]) -> Result<u32> {
     ]))
 }
 
-/// Decodes the fixed version 1 cell, position and rotation debug save.
+/// Decodes the fixed version 1 debug save from its flat position and rotation bytes.
+///
+/// The legacy bytes are an explicit encoding boundary; runtime state uses
+/// `Transform` and `Rotation` owners.
 fn decode_v1(bytes: &[u8]) -> Result<SaveDocument> {
     if bytes.len() != LEGACY_V1_LEN {
         return Err(SaveError::malformed(format!(
@@ -194,7 +197,7 @@ fn decode_legacy_place(reader: &mut LegacyReader<'_>) -> Result<Place> {
     }
 }
 
-/// Reads the legacy six-float transform record.
+/// Reads the legacy six-float transform record from its encoding boundary.
 fn decode_legacy_transform(reader: &mut LegacyReader<'_>) -> Result<Transform> {
     let position = Position::new(reader.f32()?, reader.f32()?, reader.f32()?);
     let rotation = Rotation {

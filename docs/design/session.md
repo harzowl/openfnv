@@ -41,7 +41,7 @@ The session resolves `XTEL` to the linked reference, switches to the destination
 
 The session holds the character at the destination until the prepared collision world swaps in, so the player cannot fall through an unloaded interior floor. The host then rebuilds collision and the scene. Interior cells have no landscape, so the window has no terrain. Console cell travel uses the same arrival path with the destination cell's entry pose, resolving interior cells or worldspaces by editor ID/name and exterior cells by grid coordinates.
 
-The look delta is a `Rotation` in radians. The host multiplies the mouse motion by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
+The look delta is a `Rotation` in radians. The host passes `MouseMotion` with horizontal and vertical axes; `mouse_look` multiplies it by `fMouseSensitivity` (default `0.002`) before it reaches the session. Yaw wraps to `[-pi, pi)` and pitch clamps to `+/-1.553343` radians (89 degrees), the limits from `MobileObject::SetLooking`. Roll is not driven by the mouse.
 
 ## Save and load
 
