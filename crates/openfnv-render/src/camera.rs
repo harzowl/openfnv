@@ -3,7 +3,6 @@
 use bevy::camera::{Camera3d, Exposure, Hdr, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::prelude::*;
-use openfnv_data::Rotation;
 
 use crate::SessionHost;
 use crate::image_space::post::ImageSpaceUniform;
@@ -113,7 +112,7 @@ pub(crate) fn update_camera(
     }
 
     let eye = eye_position(&pose);
-    let look = look_target(eye, pose.transform.rotation);
+    let look = look_target(&pose);
     let bevy_eye = to_bevy(eye);
     let bevy_look = to_bevy(look);
 
@@ -125,11 +124,10 @@ pub(crate) fn update_camera(
     }
 }
 
-/// Returns the point 1000 units along the pose rotation.
-pub(crate) fn look_target(
-    eye: openfnv_core::Position,
-    rotation: Rotation,
-) -> openfnv_core::Position {
+/// Returns the point 1000 units along the pose's eye view.
+pub(crate) fn look_target(pose: &openfnv_game::Pose) -> openfnv_core::Position {
+    let eye = eye_position(pose);
+    let rotation = pose.transform.rotation;
     let (yaw_sine, yaw_cosine) = rotation.yaw.sin_cos();
     let (pitch_sine, pitch_cosine) = rotation.pitch.sin_cos();
 
