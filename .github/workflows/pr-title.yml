@@ -1,0 +1,13 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Title
+    uses: harzowl/agent-rules/.github/workflows/pr-title.yml@a84513198fc83b834a9c93de1cf58bcde43bff47
