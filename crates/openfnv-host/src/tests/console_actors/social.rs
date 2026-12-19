@@ -35,7 +35,13 @@ fn console_actor_flag_commands() {
         select_actor(host);
         ok_empty(host, "setplayerteammate 1");
         ok_line(host, "getplayerteammate", "GetPlayerTeammate = 1");
-        ok_empty(host, "01000904.setunconscious 1");
+        ok_empty(host, "\"01000904\".setunconscious 1");
         ok_line(host, "getunconscious", "GetUnconscious = 1");
+        ok_line(host, "player.getunconscious", "GetUnconscious = 0");
+        ok_empty(host, "setunconscious 0");
+        ok_line(host, "getunconscious", "GetUnconscious = 0");
+        ok_empty(host, "setunconscious 1");
+        ok_line(host, "getunconscious", "GetUnconscious = 1");
+        ok_line(host, "player.getunconscious", "GetUnconscious = 0");
     });
 }
