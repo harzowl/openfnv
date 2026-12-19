@@ -1,4 +1,4 @@
-//! Command hints and Tab completion derived from the retail command table.
+//! Command hints and Tab completion derived from the declarative command registry.
 
 use std::ops::Range;
 

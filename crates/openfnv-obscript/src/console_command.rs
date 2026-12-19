@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use openfnv_core::FormId;
 use openfnv_data::ActorValue;
 
-use crate::command_parameter::CommandArgument;
+use crate::command_definition::CommandDefinition;
 use crate::error::ScriptError;
 use crate::vm::command::CommandMetadata;
 
@@ -331,14 +331,11 @@ impl ConsoleCommandRegistration {
         run: Option<ConsoleRunner>,
     ) -> Self {
         Self {
-            definition: CommandDefinition {
-                scope: crate::CommandScope::Console,
-                opcode: T::OPCODE,
-                name: T::NAME,
-                owner: T::OWNER,
-                arguments: T::ARGS,
+            definition: CommandDefinition::from_metadata::<T>(
+                crate::CommandScope::Console,
+                T::OPCODE,
                 unimplemented,
-            },
+            ),
             run,
         }
     }
@@ -355,28 +352,6 @@ impl ConsoleCommandRegistration {
 }
 
 inventory::collect!(ConsoleCommandRegistration);
-
-/// One declarative command definition exposed to parsers and checks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CommandDefinition {
-    /// Retail table that owns the definition.
-    pub scope: crate::CommandScope,
-
-    /// Retail opcode in the table's code space.
-    pub opcode: u16,
-
-    /// Canonical command name.
-    pub name: &'static str,
-
-    /// Whether execution requires an owning reference.
-    pub owner: bool,
-
-    /// Derived positional argument schema.
-    pub arguments: &'static [CommandArgument],
-
-    /// Whether the definition is explicit non-runnable state.
-    pub unimplemented: bool,
-}
 
 /// Runs one typed console command after enforcing its owner requirement.
 fn run_console<T: ConsoleCommand + ExecuteConsoleCommand>(
@@ -396,60 +371,52 @@ fn run_console<T: ConsoleCommand + ExecuteConsoleCommand>(
 struct ConsoleRegistry {
     /// Implemented commands indexed by lowercase canonical name.
     implemented: std::collections::HashMap<String, &'static ConsoleCommandRegistration>,
-
-    /// All declared definitions indexed by lowercase canonical name.
-    declared: std::collections::HashMap<String, &'static ConsoleCommandRegistration>,
 }
 
 /// Lazily collected console command registry.
 static REGISTRY: OnceLock<Result<ConsoleRegistry, &'static str>> = OnceLock::new();
 
-/// Collects console definitions and rejects duplicate opcodes or names.
+/// Collects console definitions in opcode order and rejects conflicting entries.
 fn registry() -> Result<&'static ConsoleRegistry, &'static str> {
     REGISTRY
         .get_or_init(|| {
-            let mut implemented = std::collections::HashMap::new();
-            let mut declared = std::collections::HashMap::new();
-            let mut opcodes = HashSet::new();
-            let mut names = HashSet::new();
+            let mut registrations: Vec<&'static ConsoleCommandRegistration> =
+                inventory::iter::<ConsoleCommandRegistration>().collect();
 
-            for registration in inventory::iter::<ConsoleCommandRegistration> {
+            registrations.sort_by_key(|registration| registration.definition.opcode);
+
+            let mut implemented = std::collections::HashMap::new();
+            let mut declared: std::collections::HashMap<
+                String,
+                &'static ConsoleCommandRegistration,
+            > = std::collections::HashMap::new();
+            let mut opcodes = HashSet::new();
+
+            for registration in registrations {
                 let definition = &registration.definition;
+                let key = definition.name.to_ascii_lowercase();
 
                 if !opcodes.insert(definition.opcode) {
                     return Err(definition.name);
                 }
 
-                if !names.insert(definition.name.to_ascii_lowercase()) {
+                if let Some(existing) = declared.get(&key)
+                    && (!existing.definition.unimplemented || !definition.unimplemented)
+                {
                     return Err(definition.name);
                 }
 
-                declared.insert(
-                    definition.name.to_ascii_lowercase(),
-                    registration as &'static ConsoleCommandRegistration,
-                );
+                declared.entry(key.clone()).or_insert(registration);
 
                 if !definition.unimplemented {
-                    implemented.insert(definition.name.to_ascii_lowercase(), registration);
+                    implemented.insert(key, registration);
                 }
             }
 
-            Ok(ConsoleRegistry {
-                implemented,
-                declared,
-            })
+            Ok(ConsoleRegistry { implemented })
         })
         .as_ref()
         .map_err(|name| *name)
-}
-
-/// Finds one declared console command definition by canonical name.
-pub(crate) fn registration(name: &str) -> Option<&'static ConsoleCommandRegistration> {
-    registry()
-        .ok()?
-        .declared
-        .get(&name.to_ascii_lowercase())
-        .copied()
 }
 
 /// Returns every declared console-scope command definition.

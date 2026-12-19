@@ -8,7 +8,7 @@ fn assert_owner_paths(root: &std::path::Path, owner: &str) {
 }
 
 #[test]
-fn command_table_audit_is_complete() {
+fn command_declaration_registry_audit_is_complete() {
     use crate::{CommandScope, CommandStatus};
 
     let table = crate::command_table();
@@ -51,8 +51,16 @@ fn command_table_audit_is_complete() {
     }
 
     let total = implemented + blocked + unused + parser;
+
     assert_eq!(total, table.commands().len());
-    assert!(implemented > 0 && blocked > 0 && unused > 0 && parser == 16);
+    assert_eq!(implemented, 226);
+    assert_eq!(blocked, 551);
+    assert_eq!(unused, 68);
+    assert_eq!(parser, 16);
+    assert_eq!(total, 861);
+    assert_eq!(table.console_commands().count(), 205);
+    assert_eq!(table.script_commands().count(), 640);
+    assert_eq!(table.parser_keywords().count(), 16);
 }
 
 #[test]
@@ -73,7 +81,7 @@ fn console_and_implemented_commands_have_descriptions() {
 }
 
 #[test]
-fn registered_script_commands_are_implemented_table_entries() {
+fn registered_script_commands_are_implemented_declarations() {
     use crate::CommandStatus;
 
     let table = crate::command_table();
@@ -150,4 +158,134 @@ fn unimplemented_script_declarations_are_non_runnable() {
     assert!(definition.unimplemented);
     assert_eq!(definition.scope, crate::CommandScope::Script);
     assert!(!crate::registered_script_commands().contains(&"SkipAnim"));
+}
+
+#[test]
+fn command_table_lookup_is_case_insensitive_and_alias_aware() {
+    let table = crate::command_table();
+
+    let setav = table.find_script("setav").expect("script alias lookup");
+    assert_eq!(setav.name, "SetActorValue");
+    assert_eq!(setav.alias, "SetAV");
+    assert!(setav.requires_reference);
+    assert_eq!(setav.status, crate::CommandStatus::Implemented);
+
+    let tcl = table.find_console("TCL").expect("console alias lookup");
+    assert_eq!(tcl.name, "ToggleCollision");
+    assert_eq!(
+        tcl.help_line(),
+        "ToggleCollision (TCL) -> Toggle collision (no clipping)."
+    );
+    assert_eq!(
+        table.find("FORCEWEATHER").map(|entry| entry.name.as_str()),
+        Some("ForceWeather")
+    );
+    assert_eq!(
+        table.find_parser("scn").map(|entry| entry.name.as_str()),
+        Some("ScriptName")
+    );
+    assert_eq!(
+        table.find_parser(".").map(|entry| entry.name.as_str()),
+        Some(".")
+    );
+}
+
+#[test]
+fn command_table_keeps_parser_scope_separate_and_duplicates_deterministic() {
+    let table = crate::command_table();
+
+    assert!(table.find("Begin").is_none());
+    assert_eq!(
+        table.find_parser("Begin").map(|entry| entry.opcode),
+        Some(16)
+    );
+    assert_eq!(
+        table
+            .find_console("ShowScenegraph")
+            .map(|entry| entry.opcode),
+        Some(273)
+    );
+    assert_eq!(
+        table
+            .find_console("OutputMemStats")
+            .map(|entry| entry.opcode),
+        Some(350)
+    );
+    assert_eq!(
+        table.find_script("srm").map(|entry| entry.name.as_str()),
+        Some("ShowRepairMenu")
+    );
+
+    let definition = crate::command_definition("Begin").expect("parser declaration");
+    assert_eq!(definition.scope, crate::CommandScope::Parser);
+    assert_eq!(definition.status, crate::CommandStatus::Parser);
+    assert!(definition.unimplemented);
+}
+
+#[test]
+fn blocked_declarations_expose_fallback_parameters() {
+    let table = crate::command_table();
+    let table_entry = table
+        .find_script("PlayGroup")
+        .expect("blocked script command");
+    let definition = crate::command_definition("PlayGroup").expect("blocked declaration");
+
+    assert_eq!(definition.status, crate::CommandStatus::Blocked);
+    assert_eq!(definition.blocker, Some(crate::CommandBlocker::Renderer));
+    assert!(definition.unimplemented);
+    assert!(crate::command_arguments("PlayGroup").is_none());
+    assert_eq!(table_entry.parameters.len(), 2);
+    assert_eq!(
+        table_entry.parameters[0].kind,
+        crate::CommandParameterKind::Other { type_id: 10 }
+    );
+    assert_eq!(table_entry.parameters[0].label, "Animation Group");
+    assert_eq!(
+        table_entry.parameters[1].kind,
+        crate::CommandParameterKind::Integer
+    );
+    assert_eq!(table_entry.syntax(), "PlayGroup <Animation Group> <Flags>");
+    assert_eq!(
+        table
+            .find_console("ToggleCollisionGeometry")
+            .map(|entry| entry.alias.as_str()),
+        Some("TCG")
+    );
+}
+
+#[test]
+fn command_table_rows_follow_scope_and_opcode_order() {
+    use crate::CommandScope;
+
+    let table = crate::command_table();
+
+    assert_eq!(
+        table
+            .commands()
+            .first()
+            .map(|entry| (entry.scope, entry.opcode)),
+        Some((CommandScope::Console, 256))
+    );
+    assert_eq!(
+        table
+            .commands()
+            .last()
+            .map(|entry| (entry.scope, entry.opcode)),
+        Some((CommandScope::Parser, 31))
+    );
+
+    for pair in table.commands().windows(2) {
+        let left = (scope_rank(pair[0].scope), pair[0].opcode);
+        let right = (scope_rank(pair[1].scope), pair[1].opcode);
+
+        assert!(left < right, "out-of-order entries");
+    }
+}
+
+fn scope_rank(scope: crate::CommandScope) -> u8 {
+    match scope {
+        crate::CommandScope::Console => 0,
+        crate::CommandScope::Script => 1,
+        crate::CommandScope::Parser => 2,
+    }
 }

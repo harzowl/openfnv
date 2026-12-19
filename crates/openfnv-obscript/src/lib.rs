@@ -10,6 +10,7 @@
 extern crate self as openfnv_obscript;
 
 mod actor_state;
+mod command_definition;
 mod command_parameter;
 mod command_status;
 mod command_table;
@@ -17,6 +18,7 @@ mod console_command;
 mod error;
 mod host;
 mod inventory;
+mod parser_command;
 mod random;
 mod runtime;
 mod state;
@@ -28,13 +30,15 @@ pub use openfnv_obscript_derive::ObscriptCommand;
 pub use openfnv_data::ActorValue;
 pub use openfnv_data::Script;
 
-pub use command_parameter::{CommandArgument, CommandParameter, CommandParameterKind};
+pub use command_definition::CommandDefinition;
+pub use command_parameter::{
+    CommandArgument, CommandParameter, CommandParameterDescriptor, CommandParameterKind,
+};
 pub use command_status::{CommandBlocker, CommandStatus};
 pub use command_table::{CommandInfo, CommandScope, CommandTable, command_table};
 pub use console_command::{
-    CommandDefinition, ConsoleArgument, ConsoleCommand, ConsoleCommandContext,
-    ConsoleCommandOutput, ConsoleCommandRegistration, ConsoleDisplay, ConsoleHost, ConsoleOutcome,
-    ExecuteConsoleCommand,
+    ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandOutput,
+    ConsoleCommandRegistration, ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
 };
 
 /// Returns the canonical names of all registered ObScript runtime commands.
@@ -67,29 +71,37 @@ pub fn script_command_arguments(name: &str) -> Option<&'static [CommandArgument]
     vm::command::script_command_arguments(name)
 }
 
-/// Returns the derived argument schema for any declared command.
+/// Returns the derived argument schema for any runnable declared command.
 #[must_use]
 pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
-    vm::command::script_command_arguments(name).or_else(|| {
-        console_command::registration(name).map(|registration| registration.definition.arguments)
-    })
+    let table = command_table();
+    let definition = table
+        .script_definition(name)
+        .or_else(|| table.console_definition(name))?;
+
+    if definition.unimplemented || definition.scope == CommandScope::Parser {
+        return None;
+    }
+
+    Some(definition.arguments)
 }
 
 /// Returns one declared command definition by canonical name.
 #[must_use]
 pub fn command_definition(name: &str) -> Option<CommandDefinition> {
-    vm::command::script_command_definition(name)
-        .or_else(|| console_command::registration(name).map(|registration| registration.definition))
+    let table = command_table();
+
+    table
+        .script_definition(name)
+        .or_else(|| table.console_definition(name))
+        .or_else(|| table.parser_definition(name))
+        .copied()
 }
 
-/// Returns every declared script and console command definition.
+/// Returns every declared script, console and parser command definition.
 #[must_use]
 pub fn command_definitions() -> Vec<CommandDefinition> {
-    let mut definitions = vm::command::script_command_definitions();
-
-    definitions.extend(console_command::declared_definitions());
-
-    definitions
+    command_table().definitions().to_vec()
 }
 
 /// Executes one implemented console-scope command definition.
@@ -122,12 +134,16 @@ mod tests;
 pub mod __command_support {
     pub use openfnv_data::Script;
 
-    pub use crate::command_parameter::{CommandArgument, CommandParameterKind};
+    pub use crate::command_parameter::{
+        CommandArgument, CommandParameterDescriptor, CommandParameterKind,
+    };
+    pub use crate::command_status::{CommandBlocker, CommandStatus};
     pub use crate::console_command::{
         ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandRegistration,
         ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
     };
     pub use crate::error::ScriptError;
+    pub use crate::parser_command::{ParserCommand, ParserCommandRegistration};
     pub use crate::vm::command::args::ArgumentReader;
     pub use crate::vm::command::{
         CommandContext, CommandMetadata, CommandRegistration, ExecuteCommand, ObscriptCommand,

@@ -1,4 +1,4 @@
-//! Retail-table-backed console input parser and command invocation resolver.
+//! Declarative-registry-backed console input parser and command invocation resolver.
 
 use openfnv_core::FormId;
 use openfnv_obscript::{CommandInfo, CommandParameterKind, command_table};
@@ -27,7 +27,7 @@ pub(super) enum ParsedInput {
     },
 }
 
-/// One resolved command invocation from the retail command table.
+/// One resolved command invocation from the declarative command registry.
 pub(super) struct Invocation {
     /// Matching table entry.
     pub(super) command: &'static CommandInfo,
@@ -39,7 +39,7 @@ pub(super) struct Invocation {
     pub(super) arguments: Vec<ArgumentValue>,
 }
 
-/// Parses one console line using the retail command table metadata.
+/// Parses one console line using declarative command metadata.
 pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput, String> {
     let tokens = tokenize(line);
 
@@ -178,7 +178,7 @@ fn canonical_schema(command: &CommandInfo) -> Option<&'static [openfnv_obscript:
     openfnv_obscript::command_arguments(&command.name)
 }
 
-/// Formats one command usage line from the canonical definition or table metadata.
+/// Formats one command usage line from the canonical definition or fallback parameters.
 fn command_syntax(command: &CommandInfo) -> String {
     let Some(arguments) = canonical_schema(command) else {
         return command.syntax();
@@ -211,7 +211,7 @@ struct ParameterSpec {
     optional: bool,
 }
 
-/// Returns table metadata fallback parameters for commands without a definition.
+/// Returns declaration fallback parameters for non-runnable commands.
 fn table_parameters(command: &CommandInfo) -> Vec<ParameterSpec> {
     command
         .parameters
@@ -223,7 +223,7 @@ fn table_parameters(command: &CommandInfo) -> Vec<ParameterSpec> {
         .collect()
 }
 
-/// Parses positional arguments according to the canonical schema or table metadata.
+/// Parses positional arguments according to the canonical schema or fallback parameters.
 fn parse_arguments(command: &CommandInfo, tokens: &[String]) -> Result<Vec<ArgumentValue>, String> {
     let schema: Vec<ParameterSpec> = match canonical_schema(command) {
         Some(arguments) => arguments

@@ -5,7 +5,7 @@ use super::super::prelude::*;
 
 /// Returns the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x04c, name = "GetDisposition", owner, console_result = integer)]
+#[command(index = 0x04c, name = "GetDisposition", owner, console_result = integer, description = "Returns disposition toward another actor.", docs = "https://geckwiki.com/index.php/GetDisposition", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetDisposition {
     /// Actor whose disposition is tested.
     #[arg(reference)]
@@ -22,7 +22,7 @@ impl ExecuteCommand for GetDisposition {
 
 /// Sets the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x184, name = "SetDisposition", owner, console_result = integer)]
+#[command(index = 0x184, name = "SetDisposition", owner, console_result = integer, alias = "SetDisp", description = "Sets the dispostion with modifiers", docs = "https://geckwiki.com/index.php/SetDisposition", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetDisposition {
     /// Actor whose disposition changes.
     #[arg(reference)]
@@ -45,7 +45,7 @@ impl ExecuteCommand for SetDisposition {
 
 /// Adds a delta to the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x053, name = "ModDisposition", owner, console_result = integer)]
+#[command(index = 0x053, name = "ModDisposition", owner, console_result = integer, description = "Adjusts disposition toward another actor.", docs = "https://geckwiki.com/index.php/ModDisposition", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct ModDisposition {
     /// Actor whose disposition changes.
     #[arg(reference)]
@@ -68,7 +68,7 @@ impl ExecuteCommand for ModDisposition {
 
 /// Reports whether the actor considers the player a friend.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x193, name = "HasFriendDisposition", owner, console_result = flag)]
+#[command(index = 0x193, name = "HasFriendDisposition", owner, console_result = flag, description = "Checks whether the actor has friend disposition.", docs = "https://geckwiki.com/index.php/HasFriendDisposition", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct HasFriendDisposition {}
 
 impl ExecuteCommand for HasFriendDisposition {
@@ -82,7 +82,7 @@ impl ExecuteCommand for HasFriendDisposition {
 
 /// Raises the actor's disposition toward the player to the friend threshold.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x195, name = "FriendDispositionBoost", owner, console_result = silent)]
+#[command(index = 0x195, name = "FriendDispositionBoost", owner, console_result = silent, description = "Raises disposition toward friend status.", docs = "https://geckwiki.com/index.php/FriendDispositionBoost", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct FriendDispositionBoost {}
 
 impl ExecuteCommand for FriendDispositionBoost {
@@ -95,7 +95,7 @@ impl ExecuteCommand for FriendDispositionBoost {
 
 /// Adds a perk rank to the actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x176, name = "AddPerk", owner, console_result = integer)]
+#[command(index = 0x176, name = "AddPerk", owner, console_result = integer, description = "Adds a perk rank to the actor.", docs = "https://geckwiki.com/index.php/AddPerk", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct AddPerk {
     /// Perk form added to the actor.
     #[arg(reference)]
@@ -117,7 +117,7 @@ impl ExecuteCommand for AddPerk {
 
 /// Removes a perk from the actor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1a8, name = "RemovePerk", owner, console_result = silent)]
+#[command(index = 0x1a8, name = "RemovePerk", owner, console_result = silent, description = "Removes a perk from the actor.", docs = "https://geckwiki.com/index.php/RemovePerk", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct RemovePerk {
     /// Perk form removed from the actor.
     #[arg(reference)]
@@ -139,7 +139,7 @@ impl ExecuteCommand for RemovePerk {
 
 /// Reports whether the actor owns a perk.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c1, name = "HasPerk", owner, console_result = flag)]
+#[command(index = 0x1c1, name = "HasPerk", owner, console_result = flag, description = "Checks whether the actor has a perk.", docs = "https://geckwiki.com/index.php/HasPerk", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct HasPerk {
     /// Perk form checked on the actor.
     #[arg(reference)]
@@ -161,7 +161,7 @@ impl ExecuteCommand for HasPerk {
 
 /// Sets whether the actor ignores friendly hits.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x151, name = "SetIgnoreFriendlyHits", owner, console_result = silent)]
+#[command(index = 0x151, name = "SetIgnoreFriendlyHits", owner, console_result = silent, alias = "sifh", description = "Set whether an actor should ignore friendly hits (0-no, 1-yes)", docs = "https://geckwiki.com/index.php/SetIgnoreFriendlyHits", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetIgnoreFriendlyHits {
     /// Non-zero makes the actor ignore friendly hits.
     #[arg(integer)]
@@ -180,7 +180,7 @@ impl ExecuteCommand for SetIgnoreFriendlyHits {
 
 /// Returns whether the actor ignores friendly hits.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x152, name = "GetIgnoreFriendlyHits", owner, console_result = flag)]
+#[command(index = 0x152, name = "GetIgnoreFriendlyHits", owner, console_result = flag, alias = "gifh", description = "See if an actor is ignoring friendly hits", docs = "https://geckwiki.com/index.php/GetIgnoreFriendlyHits", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetIgnoreFriendlyHits {}
 
 impl ExecuteCommand for GetIgnoreFriendlyHits {
@@ -194,7 +194,7 @@ impl ExecuteCommand for GetIgnoreFriendlyHits {
 
 /// Returns the actor's friendly-hit count.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x120, name = "GetFriendHit", owner, console_result = integer)]
+#[command(index = 0x120, name = "GetFriendHit", owner, console_result = integer, description = "Returns the actor friendly hit count.", docs = "https://geckwiki.com/index.php/GetFriendHit", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetFriendHit {}
 
 impl ExecuteCommand for GetFriendHit {
@@ -205,7 +205,7 @@ impl ExecuteCommand for GetFriendHit {
 
 /// Sets the actor's unconscious state.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0f1, name = "SetUnconscious", console_result = silent)]
+#[command(index = 0x0f1, name = "SetUnconscious", console_result = silent, description = "A value of 1 will be unconscious.", docs = "https://geckwiki.com/index.php/SetUnconscious", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetUnconscious {
     /// Non-zero marks the actor unconscious.
     #[arg(integer)]
@@ -224,7 +224,7 @@ impl ExecuteCommand for SetUnconscious {
 
 /// Reports whether the actor is unconscious.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0f2, name = "GetUnconscious", owner, console_result = flag)]
+#[command(index = 0x0f2, name = "GetUnconscious", owner, console_result = flag, description = "Returns 1 if is unconscious.", docs = "https://geckwiki.com/index.php/GetUnconscious", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetUnconscious {}
 
 impl ExecuteCommand for GetUnconscious {
@@ -235,7 +235,7 @@ impl ExecuteCommand for GetUnconscious {
 
 /// Sets whether the actor is a player teammate.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c5, name = "SetPlayerTeammate", owner, console_result = silent)]
+#[command(index = 0x1c5, name = "SetPlayerTeammate", owner, console_result = silent, description = "Sets whether the actor is a player teammate.", docs = "https://geckwiki.com/index.php/SetPlayerTeammate", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetPlayerTeammate {
     /// Non-zero marks the actor as a teammate.
     #[arg(integer)]
@@ -254,7 +254,7 @@ impl ExecuteCommand for SetPlayerTeammate {
 
 /// Reports whether the actor is a player teammate.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c6, name = "GetPlayerTeammate", owner, console_result = flag)]
+#[command(index = 0x1c6, name = "GetPlayerTeammate", owner, console_result = flag, description = "Checks whether the actor is a player teammate.", docs = "https://geckwiki.com/index.php/GetPlayerTeammate", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetPlayerTeammate {}
 
 impl ExecuteCommand for GetPlayerTeammate {
@@ -265,7 +265,7 @@ impl ExecuteCommand for GetPlayerTeammate {
 
 /// Counts actors currently marked as player teammates.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1c7, name = "GetPlayerTeammateCount", console_result = integer)]
+#[command(index = 0x1c7, name = "GetPlayerTeammateCount", console_result = integer, description = "Counts player teammates.", docs = "https://geckwiki.com/index.php/GetPlayerTeammateCount", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct GetPlayerTeammateCount {}
 
 impl ExecuteCommand for GetPlayerTeammateCount {
@@ -276,7 +276,7 @@ impl ExecuteCommand for GetPlayerTeammateCount {
 
 /// Toggles player invulnerability for the demigod mode script command.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x24c, name = "ToggleDemigodMode", console_result = mode, console_label = "Demigod")]
+#[command(index = 0x24c, name = "ToggleDemigodMode", console_result = mode, console_label = "Demigod", alias = "TDM", description = "Toggles player invulnerability.", docs = "https://geckwiki.com/index.php/ToggleDemigodMode", audit = "openfnv-obscript/src/vm/command/commands/actor/misc.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct ToggleDemigodMode {}
 
 impl ExecuteCommand for ToggleDemigodMode {

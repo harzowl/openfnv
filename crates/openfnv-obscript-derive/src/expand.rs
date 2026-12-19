@@ -4,6 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
 
+use crate::metadata::metadata_impl;
 use crate::model::{ArgKind, Command, CommandScope, ConsoleResultKind, Field};
 
 /// Expands one parsed command into an implementation and registration.
@@ -11,22 +12,7 @@ pub(crate) fn expand(command: Command) -> syn::Result<TokenStream> {
     match command.scope {
         CommandScope::Script => expand_script(command),
         CommandScope::Console => expand_console(command),
-    }
-}
-
-/// Builds the shared command metadata implementation.
-fn metadata_impl(command: &Command) -> TokenStream {
-    let name = &command.name;
-    let command_name = &command.command_name;
-    let owner = command.owner;
-    let arguments = argument_schema(command);
-
-    quote! {
-        impl ::openfnv_obscript::__command_support::CommandMetadata for #name {
-            const NAME: &'static str = #command_name;
-            const OWNER: bool = #owner;
-            const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] = &[#(#arguments),*];
-        }
+        CommandScope::Parser => expand_parser(command),
     }
 }
 
@@ -51,6 +37,25 @@ fn expand_console(command: Command) -> syn::Result<TokenStream> {
     Ok(quote! {
         #generated
         #registration
+    })
+}
+
+/// Expands one parser-keyword declaration.
+fn expand_parser(command: Command) -> syn::Result<TokenStream> {
+    let name = &command.name;
+    let opcode = command.opcode;
+    let metadata = metadata_impl(&command);
+
+    Ok(quote! {
+        #metadata
+
+        impl ::openfnv_obscript::__command_support::ParserCommand for #name {
+            const OPCODE: u16 = #opcode;
+        }
+
+        inventory::submit! {
+            ::openfnv_obscript::__command_support::ParserCommandRegistration::unimplemented::<#name>()
+        }
     })
 }
 
@@ -123,69 +128,6 @@ fn console_command_impl(command: &Command) -> syn::Result<TokenStream> {
             ) -> Result<Self, ::openfnv_obscript::ScriptError> #console_decode
         }
     })
-}
-
-/// Generates one public argument descriptor per derived command field.
-fn argument_schema(command: &Command) -> Vec<TokenStream> {
-    command
-        .fields
-        .iter()
-        .map(|field| {
-            let name = argument_name(&field.ident);
-            let kind = argument_kind(field.kind);
-            let optional = field.optional;
-
-            quote! {
-                ::openfnv_obscript::__command_support::CommandArgument {
-                    name: #name,
-                    kind: #kind,
-                    optional: #optional,
-                }
-            }
-        })
-        .collect()
-}
-
-/// Converts a snake_case field identifier to its PascalCase hint name.
-fn argument_name(ident: &Ident) -> String {
-    let text = ident.to_string();
-    let mut name = String::with_capacity(text.len());
-
-    for part in text.split('_').filter(|part| !part.is_empty()) {
-        let mut chars = part.chars();
-
-        if let Some(first) = chars.next() {
-            name.extend(first.to_uppercase());
-            name.extend(chars.flat_map(char::to_lowercase));
-        }
-    }
-
-    name
-}
-
-/// Maps one derive argument kind to its public parameter category.
-fn argument_kind(kind: ArgKind) -> TokenStream {
-    match kind {
-        ArgKind::Axis => quote!(::openfnv_obscript::__command_support::CommandParameterKind::Axis),
-        ArgKind::Reference => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::Reference)
-        }
-        ArgKind::Weather => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::Weather)
-        }
-        ArgKind::String => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::String)
-        }
-        ArgKind::Number => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::Float)
-        }
-        ArgKind::Integer => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::Integer)
-        }
-        ArgKind::ActorValue => {
-            quote!(::openfnv_obscript::__command_support::CommandParameterKind::ActorValue)
-        }
-    }
 }
 
 /// Generates the script bytecode decoder body.

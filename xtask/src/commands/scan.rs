@@ -8,8 +8,10 @@ use syn::Item;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use super::parse::{has_obscript_derive, has_test_attribute, item_attrs, parse_command_attribute};
-use super::{Definition, Scan};
+use super::Scan;
+use super::parse::{
+    definition_from, has_obscript_derive, has_test_attribute, item_attrs, parse_command_attributes,
+};
 
 /// One local definition record used for unimplemented-impl validation.
 struct LocalDefinition {
@@ -145,7 +147,7 @@ impl FileVisitor<'_> {
             return;
         };
 
-        let parsed = match parse_command_attribute(command_attr) {
+        let parsed = match parse_command_attributes(&structure.attrs) {
             Ok(parsed) => parsed,
             Err(message) => {
                 self.scan.failures.push(format!(
@@ -158,22 +160,15 @@ impl FileVisitor<'_> {
             }
         };
         let line = command_attr.span().start().line;
+        let definition = definition_from(parsed, self.path.clone(), line);
 
         self.local_definitions.push(LocalDefinition {
             type_name: structure.ident.to_string(),
-            name: parsed.name.clone(),
+            name: definition.name.clone(),
             line,
-            unimplemented: parsed.unimplemented,
+            unimplemented: definition.unimplemented,
         });
-        self.scan.definitions.push(Definition {
-            name: parsed.name,
-            scope: parsed.scope,
-            opcode: parsed.opcode,
-            owner: parsed.owner,
-            unimplemented: parsed.unimplemented,
-            path: self.path.clone(),
-            line,
-        });
+        self.scan.definitions.push(definition);
     }
 
     /// Records one runnable command implementation trait owner.

@@ -1,6 +1,5 @@
 //! Retail-table-driven console parsing, dispatch and command execution.
 
-mod definitions;
 mod handlers;
 mod help;
 mod host;
@@ -48,7 +47,7 @@ pub(crate) fn execute_line_result(
     }
 }
 
-/// Returns whether a command token resolves in the retail command table.
+/// Returns whether a command token resolves in the declarative command registry.
 pub(crate) fn command_is_known(token: &str) -> bool {
     let table = command_table();
 

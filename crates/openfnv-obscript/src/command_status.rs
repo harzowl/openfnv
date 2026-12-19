@@ -1,7 +1,7 @@
-//! Audit status and prerequisite classification for command-table rows.
+//! Audit status and prerequisite classification for declared commands.
 
-/// Audit status of one retail command-table entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Audit status of one declared command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommandStatus {
     /// Registered by a console handler or ObScript runtime command.
     Implemented,
@@ -16,21 +16,8 @@ pub enum CommandStatus {
     Parser,
 }
 
-impl CommandStatus {
-    /// Parses a metadata status field.
-    pub(crate) fn parse(value: &str) -> Result<Self, ()> {
-        match value {
-            "implemented" => Ok(Self::Implemented),
-            "blocked" => Ok(Self::Blocked),
-            "unused" => Ok(Self::Unused),
-            "parser" => Ok(Self::Parser),
-            _ => Err(()),
-        }
-    }
-}
-
-/// Prerequisite subsystem that blocks one command-table entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Prerequisite subsystem that blocks one declared command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommandBlocker {
     /// Inventory, equipment, weapons and containers.
     Inventory,
@@ -82,29 +69,6 @@ pub enum CommandBlocker {
 }
 
 impl CommandBlocker {
-    /// Parses a blocker token from the metadata table.
-    pub(crate) fn parse(value: &str) -> Result<Self, ()> {
-        match value {
-            "inventory" => Ok(Self::Inventory),
-            "quests" => Ok(Self::Quests),
-            "combat" => Ok(Self::Combat),
-            "ai" => Ok(Self::Ai),
-            "ui" => Ok(Self::Ui),
-            "renderer" => Ok(Self::Renderer),
-            "audio" => Ok(Self::Audio),
-            "physics" => Ok(Self::Physics),
-            "world" => Ok(Self::World),
-            "settings" => Ok(Self::Settings),
-            "script" => Ok(Self::Script),
-            "attachments" => Ok(Self::Attachments),
-            "ownership" => Ok(Self::Ownership),
-            "crime" => Ok(Self::Crime),
-            "progression" => Ok(Self::Progression),
-            "leveled_actors" => Ok(Self::LeveledActors),
-            _ => Err(()),
-        }
-    }
-
     /// Returns the dedicated prerequisite issue number for this blocker.
     #[must_use]
     pub const fn issue(self) -> u32 {

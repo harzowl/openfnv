@@ -9,7 +9,14 @@ use crate::vm::reference::encode_form;
 
 /// Returns the owning reference's barter gold.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x108, name = "GetBarterGold", owner)]
+#[command(
+    index = 0x108,
+    name = "GetBarterGold",
+    owner,
+    description = "Returns a reference barter gold.",
+    docs = "https://geckwiki.com/index.php/GetBarterGold",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetBarterGold {}
 
 impl ExecuteCommand for GetBarterGold {
@@ -20,7 +27,14 @@ impl ExecuteCommand for GetBarterGold {
 
 /// Sets the owning reference's barter gold.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x107, name = "SetBarterGold", owner)]
+#[command(
+    index = 0x107,
+    name = "SetBarterGold",
+    owner,
+    description = "Sets a reference barter gold.",
+    docs = "https://geckwiki.com/index.php/SetBarterGold",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct SetBarterGold {
     /// New barter gold amount.
     #[arg(integer)]
@@ -37,7 +51,14 @@ impl ExecuteCommand for SetBarterGold {
 
 /// Adds a delta to the owning reference's barter gold.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x106, name = "ModBarterGold", owner)]
+#[command(
+    index = 0x106,
+    name = "ModBarterGold",
+    owner,
+    description = "Adjusts a reference barter gold.",
+    docs = "https://geckwiki.com/index.php/ModBarterGold",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct ModBarterGold {
     /// Delta applied to barter gold.
     #[arg(integer)]
@@ -54,7 +75,13 @@ impl ExecuteCommand for ModBarterGold {
 
 /// Returns the player's cumulative amount sold stolen.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0be, name = "GetAmountSoldStolen")]
+#[command(
+    index = 0x0be,
+    name = "GetAmountSoldStolen",
+    description = "Returns total value sold as stolen.",
+    docs = "https://geckwiki.com/index.php/GetAmountSoldStolen",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetAmountSoldStolen {}
 
 impl ExecuteCommand for GetAmountSoldStolen {
@@ -65,7 +92,13 @@ impl ExecuteCommand for GetAmountSoldStolen {
 
 /// Adds a delta to the player's cumulative amount sold stolen.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0bf, name = "ModAmountSoldStolen")]
+#[command(
+    index = 0x0bf,
+    name = "ModAmountSoldStolen",
+    description = "Adjusts total value sold as stolen.",
+    docs = "https://geckwiki.com/index.php/ModAmountSoldStolen",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct ModAmountSoldStolen {
     /// Delta applied to the sold-stolen total.
     #[arg(integer)]
@@ -82,7 +115,14 @@ impl ExecuteCommand for ModAmountSoldStolen {
 
 /// Returns the owning item reference's container, or zero when not contained.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x0cf, name = "GetContainer", owner)]
+#[command(
+    index = 0x0cf,
+    name = "GetContainer",
+    owner,
+    description = "Returns the script container reference.",
+    docs = "https://geckwiki.com/index.php/GetContainer",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct GetContainer {}
 
 impl ExecuteCommand for GetContainer {
@@ -95,7 +135,14 @@ impl ExecuteCommand for GetContainer {
 
 /// Assigns a merchant container to the owning reference.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1b7, name = "SetMerchantContainer", owner)]
+#[command(
+    index = 0x1b7,
+    name = "SetMerchantContainer",
+    owner,
+    description = "Sets a reference merchant container.",
+    docs = "https://geckwiki.com/index.php/SetMerchantContainer",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct SetMerchantContainer {
     /// Merchant container reference to assign.
     #[arg(reference)]
@@ -114,7 +161,14 @@ impl ExecuteCommand for SetMerchantContainer {
 
 /// Clears the owning reference's merchant container.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x1b8, name = "RemoveMerchantContainer", owner)]
+#[command(
+    index = 0x1b8,
+    name = "RemoveMerchantContainer",
+    owner,
+    description = "Clears a reference merchant container.",
+    docs = "https://geckwiki.com/index.php/RemoveMerchantContainer",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct RemoveMerchantContainer {}
 
 impl ExecuteCommand for RemoveMerchantContainer {
@@ -129,7 +183,14 @@ impl ExecuteCommand for RemoveMerchantContainer {
 
 /// Sets a door reference's minimal-use flag.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x228, name = "SetMinimalUse", owner)]
+#[command(
+    index = 0x228,
+    name = "SetMinimalUse",
+    owner,
+    description = "Sets a door minimal-use flag.",
+    docs = "https://geckwiki.com/index.php/SetMinimalUse",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct SetMinimalUse {
     /// Non-zero enables minimal use.
     #[arg(integer)]
@@ -148,7 +209,13 @@ impl ExecuteCommand for SetMinimalUse {
 
 /// Sets whether the player can use power armor.
 #[derive(Debug, ObscriptCommand)]
-#[command(index = 0x229, name = "SetPCCanUsePowerArmor")]
+#[command(
+    index = 0x229,
+    name = "SetPCCanUsePowerArmor",
+    description = "Sets whether the player can use power armor.",
+    docs = "https://geckwiki.com/index.php/SetPCCanUsePowerArmor",
+    audit = "openfnv-obscript/src/vm/command/commands/inventory.rs;openfnv-obscript/src/tests/inventory.rs"
+)]
 struct SetPCCanUsePowerArmor {
     /// Non-zero allows power armor use.
     #[arg(integer)]

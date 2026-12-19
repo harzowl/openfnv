@@ -86,7 +86,32 @@ fn boundary_rules_reject_public_service_constructors_without_builders() {
     assert!(messages[0].contains("JobQueue::new"), "{}", messages[0]);
 }
 
-const COMMAND_TABLE_FIXTURE: &str = "C\t256\tShow\t\tShow a value\t0\thttps://example.test/Show\timplemented\t\towner\t0\t0\tFloat\nC\t263\tToggleCollisionGeometry\t\tShow collision geometry\t0\thttps://example.test/TCG\tblocked\trenderer\t\nS\t4117\tSkipAnim\t\t\t1\thttps://example.test/SkipAnim\tblocked\trenderer\t\n";
+fn definition_source(attributes: &str, name: &str) -> String {
+    format!("#[derive(Debug, ObscriptCommand)]\n#[command({attributes})]\nstruct {name} {{}}\n")
+}
+
+fn show_definition() -> String {
+    definition_source(
+        "console, opcode = 256, name = \"Show\", description = \"Show a value.\", docs = \"https://example.test/Show\", audit = \"owner;test\"",
+        "Show",
+    )
+}
+
+fn blocked_definition(
+    opcode: u16,
+    name: &str,
+    alias: &str,
+    description: &str,
+    documentation: &str,
+    blocker: &str,
+) -> String {
+    definition_source(
+        &format!(
+            "console, opcode = {opcode}, name = \"{name}\", alias = \"{alias}\", description = \"{description}\", docs = \"{documentation}\", unimplemented, blocked = {blocker}"
+        ),
+        name,
+    )
+}
 
 fn scan_source(source: &str) -> commands::Scan {
     let mut scan = commands::Scan::default();
@@ -126,55 +151,99 @@ fn command_check_rejects_parallel_registration_paths() {
 
 #[test]
 fn command_check_accepts_canonical_definitions() {
-    let scan = scan_source(
-        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct Show { #[arg(number)] value: f64 }\n",
-    );
+    let scan = scan_source(&show_definition());
 
     assert!(scan.failures.is_empty(), "{:?}", scan.failures);
     assert_eq!(scan.definitions.len(), 1);
     assert_eq!(scan.definitions[0].name, "Show");
     assert_eq!(scan.definitions[0].scope, "console");
     assert_eq!(scan.definitions[0].opcode, 256);
-    assert!(commands::check_against_table(&scan.definitions, COMMAND_TABLE_FIXTURE).is_empty());
+    assert_eq!(scan.definitions[0].alias, "");
+    assert_eq!(scan.definitions[0].status, "implemented");
+    assert!(commands::validate_definitions(&scan.definitions).is_empty());
+}
+
+fn validation_failures(source: &str) -> Vec<String> {
+    let scan = scan_source(source);
+
+    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
+
+    commands::validate_definitions(&scan.definitions)
+}
+
+fn assert_failure(failures: &[String], needle: &str) {
+    assert!(
+        failures.iter().any(|failure| failure.contains(needle)),
+        "missing {needle:?} in {failures:?}"
+    );
 }
 
 #[test]
-fn command_check_rejects_duplicate_and_missing_definitions() {
-    let duplicate = scan_source(
-        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct ShowOne { #[arg(number)] value: f64 }\n#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 256, name = \"Show\")]\nstruct ShowTwo { #[arg(number)] value: f64 }\n",
+fn command_check_rejects_duplicate_and_inconsistent_definitions() {
+    let duplicate = format!(
+        "{}{}",
+        show_definition(),
+        show_definition().replace("opcode = 256", "opcode = 257")
     );
-    let failures = commands::check_against_table(&duplicate.definitions, COMMAND_TABLE_FIXTURE);
+    let failures = validation_failures(&duplicate);
+
+    assert_failure(&failures, "duplicate command definition Show");
+
+    let duplicate_code = format!(
+        "{}{}",
+        show_definition(),
+        show_definition().replace("name = \"Show\"", "name = \"ShowTwo\"")
+    );
+    let failures = validation_failures(&duplicate_code);
+
+    assert_failure(&failures, "duplicate console opcode 256");
+}
+
+#[test]
+fn command_check_rejects_metadata_and_status_mismatches() {
+    let malformed = definition_source(
+        "console, opcode = 256, name = \"Show\", description = \"\", docs = \"http://example.test/Show\", audit = \"owner\", unimplemented, unused",
+        "Show",
+    );
+    let failures = validation_failures(&malformed);
+
+    assert_failure(&failures, "needs an https documentation URL");
+    assert_failure(&failures, "needs a description");
+    assert_failure(&failures, "cannot declare audit paths");
+
+    let contradictory = scan_source(&definition_source(
+        "console, opcode = 256, name = \"Show\", docs = \"https://example.test/Show\", blocked = renderer, unused",
+        "Show",
+    ));
 
     assert!(
-        failures
+        contradictory
+            .failures
             .iter()
-            .any(|failure| failure.contains("duplicate command definition Show")),
-        "{failures:?}"
-    );
-
-    let missing = commands::check_against_table(&[], COMMAND_TABLE_FIXTURE);
-
-    assert!(
-        missing.iter().any(|failure| failure
-            .contains("implemented command Show has no canonical command definition")),
-        "{missing:?}"
+            .any(|failure| failure.contains("blocked and unused commands must be unimplemented")),
+        "{:?}",
+        contradictory.failures
     );
 }
 
 #[test]
-fn command_check_allows_unimplemented_declarations_without_runnable_impl() {
-    let table = "C\t263\tToggleCollisionGeometry\t\tShow collision geometry\t0\thttps://example.test/TCG\tblocked\trenderer\t\n";
-    let scan = scan_source(
-        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 263, name = \"ToggleCollisionGeometry\", unimplemented)]\nstruct ToggleCollisionGeometry {}\n",
+fn command_check_rejects_unimplemented_declarations_with_runnable_impl() {
+    let blocked = definition_source(
+        "console, opcode = 263, name = \"ToggleCollisionGeometry\", description = \"Show collision geometry.\", docs = \"https://example.test/TCG\", unimplemented, blocked = renderer, parameters = [(0, 0, \"String\")]",
+        "ToggleCollisionGeometry",
     );
+    let scan = scan_source(&blocked);
 
     assert!(scan.failures.is_empty(), "{:?}", scan.failures);
     assert!(scan.definitions[0].unimplemented);
-    assert!(commands::check_against_table(&scan.definitions, table).is_empty());
+    assert_eq!(scan.definitions[0].status, "blocked");
+    assert_eq!(scan.definitions[0].blocker.as_deref(), Some("renderer"));
+    assert_eq!(scan.definitions[0].parameters.len(), 1);
+    assert!(commands::validate_definitions(&scan.definitions).is_empty());
 
-    let runnable = scan_source(
-        "#[derive(Debug, ObscriptCommand)]\n#[command(console, opcode = 263, name = \"ToggleCollisionGeometry\", unimplemented)]\nstruct ToggleCollisionGeometry {}\nimpl ExecuteConsoleCommand for ToggleCollisionGeometry {}\n",
-    );
+    let runnable = scan_source(&format!(
+        "{blocked}impl ExecuteConsoleCommand for ToggleCollisionGeometry {{}}\n"
+    ));
 
     assert!(
         runnable.failures.iter().any(|failure| failure
@@ -182,6 +251,83 @@ fn command_check_allows_unimplemented_declarations_without_runnable_impl() {
         "{:?}",
         runnable.failures
     );
+}
+
+#[test]
+fn command_check_allows_retail_duplicate_names_and_aliases() {
+    let definitions = [
+        blocked_definition(
+            273,
+            "ShowScenegraph",
+            "SSG",
+            "Scene graph.",
+            "https://example.test/SSG",
+            "renderer",
+        ),
+        blocked_definition(
+            274,
+            "ShowScenegraph",
+            "SFSG",
+            "Scene graph focused.",
+            "https://example.test/SFSG",
+            "renderer",
+        ),
+        blocked_definition(
+            275,
+            "ShowRepairMenu",
+            "srm",
+            "Show repair menu.",
+            "https://example.test/SRM",
+            "ui",
+        ),
+        blocked_definition(
+            276,
+            "ShowRouletteMenu",
+            "srm",
+            "Show roulette menu.",
+            "https://example.test/SRoulette",
+            "ui",
+        ),
+    ]
+    .concat();
+
+    assert!(validation_failures(&definitions).is_empty());
+}
+
+#[test]
+fn command_check_rejects_runnable_alias_collisions() {
+    let duplicate_source = show_definition()
+        .replace("opcode = 256", "opcode = 257")
+        .replace("name = \"Show\"", "name = \"ShowOther\", alias = \"Show\"");
+    let failures = validation_failures(&format!("{}{duplicate_source}", show_definition()));
+
+    assert_failure(&failures, "duplicate command alias Show");
+}
+
+#[test]
+fn command_check_rejects_fallback_parameters_on_implemented_commands() {
+    let source = show_definition().replace(
+        "audit = \"owner;test\"",
+        "audit = \"owner;test\", parameters = [(0, 0, \"Value\")]",
+    );
+    let failures = validation_failures(&source);
+
+    assert_failure(
+        &failures,
+        "declares fallback parameters on an implemented entry",
+    );
+}
+
+#[test]
+fn command_check_rejects_missing_documentation_and_audit_paths() {
+    let source = definition_source(
+        "console, opcode = 256, name = \"Show\", description = \"Show a value.\"",
+        "Show",
+    );
+    let failures = validation_failures(&source);
+
+    assert_failure(&failures, "needs an https documentation URL");
+    assert_failure(&failures, "needs owner and test audit paths");
 }
 
 #[test]
