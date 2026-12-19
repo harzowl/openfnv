@@ -31,6 +31,12 @@ A setting is declared once. Its schema derive owns the config surfaces, help, ge
 
 Hand-written consumer code may implement the field's semantic effect by reading the field from the settings type. If a setting needs new shared behavior, extend the derive or schema metadata instead of adding another per-field match or constructor argument.
 
+## Command definitions
+
+Follow the shared [one edit point](docs/agent-rules/rules/general/working-style.md#one-edit-point) rule. In OpenFNV, the canonical declaration is `#[derive(ObscriptCommand)]`: script commands live in `openfnv-obscript` and console-only commands live in `openfnv-host`. A console or script command is defined once through that declaration; its metadata, name, aliases, owner requirement, argument names and types, parsing, dispatch and registration come from the definition and the retail command table. Do not add a second definition path for a command - no standalone handler registration, bespoke parser, hand-written argument list or one-off name or dispatch special case, including for commands such as `coc`. If the shared definition cannot express a command's needs, extend the shared definition mechanism and migrate commands to it instead of adding an alternative path. Commands not implemented yet use the derive's non-runnable `unimplemented` declaration, which retains metadata and argument schema without registering a handler.
+
+Review: every command has one canonical definition, and no command supplies a parallel metadata, argument, parser, dispatch or registration path.
+
 ## Rust project rules
 
 Follow shared [Rust style](docs/agent-rules/rules/rust/style.md), [Rustdoc](docs/agent-rules/rules/rust/rustdoc.md), [module layout](docs/agent-rules/rules/rust/layout.md) and [function ownership](docs/agent-rules/rules/rust/function-ownership.md).
