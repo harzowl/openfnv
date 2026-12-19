@@ -39,6 +39,31 @@ fn debug_hdr_sliders_override_the_final_uniform() {
 }
 
 #[test]
+fn exposure_bounds_clamp_minimum_and_order_maximum() {
+    let look = ImageSpaceLook::default();
+    let graphics = openfnv_settings::Graphics::default();
+    let mut debug = openfnv_settings::Debug {
+        hdr_override: true,
+        hdr_min_exposure: -1.0,
+        hdr_max_exposure: 0.2,
+        ..openfnv_settings::Debug::default()
+    };
+
+    let uniform = ImageSpaceUniform::from_look_with_debug(look, &graphics, &debug);
+
+    assert_near(uniform.exposure.x, 0.01);
+    assert_near(uniform.exposure.y, 0.2);
+
+    debug.hdr_min_exposure = 3.0;
+    debug.hdr_max_exposure = 0.3;
+
+    let ordered = ImageSpaceUniform::from_look_with_debug(look, &graphics, &debug);
+
+    assert_near(ordered.exposure.x, 3.0);
+    assert_near(ordered.exposure.y, 3.0);
+}
+
+#[test]
 fn hdr_exposure_brightens_dark_views_and_darkens_bright_views() {
     assert!((hdr_exposure(0.35, 1.4) - 2.0).abs() < 1e-6);
     assert!((hdr_exposure(0.7, 1.4) - 2.0).abs() < 1e-6);

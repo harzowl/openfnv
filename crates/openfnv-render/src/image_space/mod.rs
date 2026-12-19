@@ -3,6 +3,7 @@
 pub(crate) mod bloom;
 pub(crate) mod pass;
 pub(crate) mod post;
+mod slots;
 
 use openfnv_core::{Rgba, Seconds};
 use openfnv_data::{
@@ -10,8 +11,26 @@ use openfnv_data::{
 };
 use openfnv_world::{CellHandle, World};
 
-use crate::sky::atmosphere::color::{LAST_HOUR, NOON};
 use crate::sky::celestial::sun::Timing;
+use slots::slot_blend;
+
+/// Luminance ramp bounds for the resolved image-space look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct LuminanceRamp {
+    /// Lower luminance ramp bound.
+    pub min: f32,
+
+    /// Upper luminance ramp bound.
+    pub max: f32,
+}
+
+impl LuminanceRamp {
+    /// Builds ramp bounds from their named limits.
+    #[must_use]
+    pub(crate) const fn new(min: f32, max: f32) -> Self {
+        Self { min, max }
+    }
+}
 
 /// Resolved screen grade for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,11 +84,8 @@ pub(crate) struct ImageSpaceLook {
     /// Effective sky-shader brightness after weather modifiers.
     pub sky_brightness: f32,
 
-    /// Lower luminance ramp bound.
-    pub luminance_ramp_min: f32,
-
-    /// Upper luminance ramp bound.
-    pub luminance_ramp_max: f32,
+    /// Luminance ramp bounds.
+    pub luminance_ramp: LuminanceRamp,
 
     /// Sunlight multiplier used by outdoor lit shaders.
     pub sunlight_dimmer: f32,
@@ -99,8 +115,7 @@ impl Default for ImageSpaceLook {
             bright_scale: 2.25,
             bright_clamp: 0.225,
             sky_brightness: 1.0,
-            luminance_ramp_min: 0.0,
-            luminance_ramp_max: 0.0,
+            luminance_ramp: LuminanceRamp::new(0.0, 0.0),
             sunlight_dimmer: 1.5,
             grass_dimmer: 1.5,
             tree_dimmer: 1.0,
@@ -109,19 +124,6 @@ impl Default for ImageSpaceLook {
             shader_constants: 0,
         }
     }
-}
-
-/// Selected image-space slots and the first slot's share.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct SlotBlend {
-    /// Slot receiving `weight` of the blended strength.
-    first: WeatherSlot,
-
-    /// Adjacent slot receiving the remaining strength, when blending.
-    second: Option<WeatherSlot>,
-
-    /// Share of the strength assigned to the first slot.
-    weight: f32,
 }
 
 /// Hour, climate boundaries and extension used to select weather slots.
@@ -294,8 +296,7 @@ impl ImageSpaceLook {
             bright_scale: first.bright_scale,
             bright_clamp: first.bright_clamp,
             sky_brightness: first.sky_brightness,
-            luminance_ramp_min: first.luminance_ramp_min,
-            luminance_ramp_max: first.luminance_ramp_max,
+            luminance_ramp: LuminanceRamp::new(first.luminance_ramp_min, first.luminance_ramp_max),
             sunlight_dimmer: first.sunlight_dimmer,
             grass_dimmer: first.grass_dimmer,
             tree_dimmer: first.tree_dimmer,
@@ -349,123 +350,5 @@ fn combine_fade(weather: Rgba) -> Rgba {
         weather.green * alpha / alpha,
         weather.blue * alpha / alpha,
         alpha,
-    )
-}
-
-/// Selects the time-slot pair and first-slot weight used by image space.
-///
-/// This follows the image-space weather path's own transition branches,
-/// which place the day/high-noon slots in the opposite order to the colour
-/// palette blend around noon.
-fn slot_blend(hour: f32, timing: Timing, extension: f32) -> SlotBlend {
-    let start = (timing.sunrise_begin - extension).max(0.0);
-    let end = (timing.sunset_end + extension).min(LAST_HOUR);
-
-    if hour > start && hour < timing.sunrise_end {
-        return sunrise_blend(hour, start, timing.sunrise_end);
-    }
-
-    if hour > timing.sunrise_end && hour < NOON {
-        return between_blend(
-            hour,
-            timing.sunrise_end,
-            NOON,
-            WeatherSlot::Day,
-            WeatherSlot::HighNoon,
-        );
-    }
-
-    if NOON < hour && hour < timing.sunset_begin {
-        return between_blend(
-            hour,
-            NOON,
-            timing.sunset_begin,
-            WeatherSlot::HighNoon,
-            WeatherSlot::Day,
-        );
-    }
-
-    if hour > timing.sunset_begin && hour < end {
-        return sunset_blend(hour, timing.sunset_begin, end);
-    }
-
-    let slot = if hour >= end || hour <= start {
-        WeatherSlot::Night
-    } else {
-        WeatherSlot::Day
-    };
-
-    SlotBlend {
-        first: slot,
-        second: None,
-        weight: 1.0,
-    }
-}
-
-/// Blends a named edge slot into the night or day slot across `start..end`.
-fn edge_blend(
-    hour: f32,
-    start: f32,
-    end: f32,
-    first: WeatherSlot,
-    first_other: WeatherSlot,
-    second_other: WeatherSlot,
-) -> SlotBlend {
-    let half = (end - start) * 0.5;
-    let middle = start + half;
-
-    if hour < middle {
-        return SlotBlend {
-            first,
-            second: Some(first_other),
-            weight: 1.0 - (middle - hour) / half,
-        };
-    }
-
-    SlotBlend {
-        first,
-        second: Some(second_other),
-        weight: 1.0 - (hour - middle) / half,
-    }
-}
-
-/// Blends the sunrise, night and day slots around sunrise.
-fn sunrise_blend(hour: f32, start: f32, end: f32) -> SlotBlend {
-    edge_blend(
-        hour,
-        start,
-        end,
-        WeatherSlot::Sunrise,
-        WeatherSlot::Night,
-        WeatherSlot::Day,
-    )
-}
-
-/// Blends two adjacent daylight slots linearly over `start..end`.
-fn between_blend(
-    hour: f32,
-    start: f32,
-    end: f32,
-    first: WeatherSlot,
-    second: WeatherSlot,
-) -> SlotBlend {
-    let span = end - start;
-
-    SlotBlend {
-        first,
-        second: Some(second),
-        weight: 1.0 - (end - hour) / span,
-    }
-}
-
-/// Blends the sunset, day and night slots around sunset.
-fn sunset_blend(hour: f32, start: f32, end: f32) -> SlotBlend {
-    edge_blend(
-        hour,
-        start,
-        end,
-        WeatherSlot::Sunset,
-        WeatherSlot::Day,
-        WeatherSlot::Night,
     )
 }
