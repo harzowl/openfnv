@@ -85,9 +85,12 @@ jaw-open scalar remains a fallback for meshes without a `.tri` sidecar.
 
 The mixer keeps category gains for master, footsteps, voice, effects, music and radio,
 applies primary and secondary gains, resamples voice buffers linearly on the output
-clock and mixes into the output channel layout. Native output failure falls back to the
-null sink. Dialogue playback starts the active line's voice clip when the line changes
-and stops it when the line or conversation ends.
+clock and mixes into the output channel layout. Native output requests a callback
+period of at least 2048 frames and scales with the sample rate to cover roughly 40 ms,
+clamped to the device's supported buffer range, so scheduler jitter does not produce
+underruns; devices that reject a fixed buffer fall back to their default buffer. Native
+output failure falls back to the null sink. Dialogue playback starts the active line's
+voice clip when the line changes and stops it when the line or conversation ends.
 
 `TODO(#418)`: the full retail category defaults, internal 7.1 bus, attenuation,
 virtualisation, reverb sends, cache policy and non-linear resampler remain open. The
