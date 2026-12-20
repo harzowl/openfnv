@@ -16,6 +16,7 @@ use super::*;
 
 mod appearance_parts_tests;
 mod appearance_tests;
+mod doc_navigation_tests;
 mod equipment_tests;
 mod focus_tests;
 mod furniture_tests;
@@ -61,9 +62,9 @@ fn doc_house_session_with_collision() -> Option<(Session, FormId)> {
     let data_dir = path.parent().map(PathBuf::from)?;
     let cell = FormId::from_raw(0x0010_3df9);
     let collision_world = load_retail_world(&path)?;
-    let assets = AssetSource::open(data_dir).ok()?;
+    let collision_assets = Arc::new(AssetSource::open(&data_dir).ok()?);
     let mut service = crate::collision_service::CollisionService::builder()
-        .assets(Arc::new(assets))
+        .assets(collision_assets)
         .world(Arc::new(RwLock::new(collision_world)))
         .models(Arc::new(ModelCache::default()))
         .build()
@@ -75,6 +76,9 @@ fn doc_house_session_with_collision() -> Option<(Session, FormId)> {
     let mut session = Session::new(session_world, cell, 0).ok()?;
 
     assert!(session.replace_physics(physics, cell));
+
+    let assets = AssetSource::open(data_dir).ok()?;
+    crate::furniture_markers::apply(&mut session, &assets, &ModelCache::default());
 
     Some((session, cell))
 }

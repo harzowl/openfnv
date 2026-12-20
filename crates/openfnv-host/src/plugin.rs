@@ -13,6 +13,7 @@ use crate::SessionHost;
 use crate::collision_service::CollisionService;
 use crate::console::{self, ConsoleState};
 use crate::debug;
+use crate::furniture_markers;
 use crate::input::{look_rotation, map_input};
 use crate::menu::{self, StartMenu};
 use crate::opening;
@@ -77,6 +78,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         session_settings::apply,
                         opening::autosave_on_request,
                         opening::update_focus,
+                        furniture_markers::sync,
                         step_session,
                         session_settings::store_clock,
                         start_collision_worker,

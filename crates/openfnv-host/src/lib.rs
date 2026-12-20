@@ -8,6 +8,7 @@
 mod collision_service;
 mod console;
 mod debug;
+mod furniture_markers;
 mod in_game;
 mod input;
 mod menu;
