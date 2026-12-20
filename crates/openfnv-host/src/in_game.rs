@@ -20,7 +20,7 @@ pub struct InGameSettings {
 impl InGameSettings {
     /// Builds pages and controls from the resolved settings schema.
     #[must_use]
-    pub fn from_sections(sections: &'static [agent_config::SectionMeta]) -> Self {
+    pub fn from_sections(sections: &'static [repo_tools::config::SectionMeta]) -> Self {
         Self {
             model: openfnv_ui::settings::InGameSettings::from_sections(sections),
         }
@@ -28,7 +28,7 @@ impl InGameSettings {
 
     /// Builds the hidden debug panel's linked controls from the debug section.
     #[must_use]
-    pub(crate) fn debug_pages(sections: &'static [agent_config::SectionMeta]) -> Self {
+    pub(crate) fn debug_pages(sections: &'static [repo_tools::config::SectionMeta]) -> Self {
         Self {
             model: openfnv_ui::settings::InGameSettings::debug_pages(sections),
         }

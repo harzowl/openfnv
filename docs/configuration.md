@@ -3,7 +3,7 @@
 # OpenFNV configuration
 
 OpenFNV reads its settings from `openfnv.toml` in the platform config directory.
-The default is `<config-dir>/openfnv/openfnv.toml`; a missing default file is ignored.
+The default is `<config-dir>/openfnv/openfnv.toml`; a missing default file is created from the compiled defaults.
 The schema rejects unknown keys by dotted path.
 
 ## Precedence
