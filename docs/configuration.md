@@ -239,6 +239,21 @@ Default delay between quest script updates in seconds.
 Quests with their own non-zero script delay keep that delay. This
 setting supplies the default and the startup stagger scale.
 
+### `gameplay.crosshair`
+
+- Legacy field: `bCrossHair`
+- TOML: `gameplay.crosshair`
+- Override: `--set gameplay.crosshair=<VALUE>`
+- Default: true
+- In-app control: `toggle`
+- In-app page: `Gameplay`
+
+Whether the HUD crosshair reticle is visible.
+
+Mirrors the retail `bCrossHair` display option and its HUD visibility
+flag. Turning it off hides the reticle while leaving all other HUD
+state unchanged.
+
 ## Display
 
 Monitor and window presentation options.

@@ -84,7 +84,7 @@ Unknown commands print `Script command "<name>" not found.`. Commands declared w
 
 ## Reticle
 
-The host draws the retail reticle with the shipped `Interface\HUD\glow_crosshair.dds` texture, switching to `glow_crosshair_filled.dds` while `Session::activation_target` returns an activatable reference under the view. The image is 64 by 64 HUD units at x = 2, y = 9 inside the 63 by 75 `ReticleCenter` tile, centred with the HUD's three-unit centre offset and scaled by the window height over the HUD's 960-unit reference height. The reticle is hidden while the menu or console is open. Missing textures log a warning and leave an empty image handle.
+The host draws the retail reticle with the shipped `Interface\HUD\glow_crosshair.dds` texture, switching to `glow_crosshair_filled.dds` while `Session::crosshair_target` returns an enabled interactable under the view, including load doors, containers, terminals, activators, furniture, items and actors. The image is 64 by 64 HUD units at x = 2, y = 9 inside the 63 by 75 `ReticleCenter` tile, centred with the HUD's three-unit centre offset and scaled by the window height over the HUD's 960-unit reference height. The reticle is hidden by the start menu, debug panel, opening modals, active dialogue or topic menu, disabled movement controls and the `gameplay.crosshair` setting (`bCrossHair`); the developer console leaves it visible like the retail HUD. Missing textures log a warning and leave an empty image handle.
 
 ## Diagnostics
 
