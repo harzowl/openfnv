@@ -14,6 +14,8 @@ use openfnv_world::World;
 
 use super::*;
 
+mod appearance_parts_tests;
+mod appearance_tests;
 mod equipment_tests;
 mod focus_tests;
 mod furniture_tests;

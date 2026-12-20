@@ -1,7 +1,9 @@
 //! Retail worn-equipment selection and model coverage checks.
 
 use openfnv_core::FormId;
-use openfnv_models::{ActorPartKind, ModelCache, actor_equipment_parts, equipment_parts_for_items};
+use openfnv_models::{
+    ActorPartKind, ModelCache, actor_equipment, actor_equipment_parts, equipment_parts_for_items,
+};
 
 use super::load_retail_world_and_assets;
 
@@ -43,9 +45,12 @@ fn doc_worn_equipment_includes_outfit_and_armor_addon_models() {
     };
     let doc = world.reference_by_editor_id("DocMitchellREF").expect("Doc");
     let base = world.reference_base(doc).expect("Doc base");
+    let equipment = actor_equipment(&world, base, false);
     let parts = actor_equipment_parts(&world, base, false);
     let models = lowercase_models(&parts);
 
+    assert_eq!(equipment.occupied_slots, 0x1c);
+    assert!(!equipment.wearing_headgear());
     assert_eq!(parts.len(), 3, "{models:?}");
     assert!(
         parts
@@ -68,13 +73,15 @@ fn easy_pete_wears_hat_and_outfit_with_held_weapon() {
         .reference_by_editor_id("EasyPeteREF")
         .expect("Easy Pete");
     let base = world.reference_base(pete).expect("Easy Pete base");
-    let parts = actor_equipment_parts(&world, base, false);
+    let equipment = actor_equipment(&world, base, false);
+    let parts = equipment.parts.clone();
     let models = lowercase_models(&parts);
     let weapon = parts
         .iter()
         .find(|part| part.kind == ActorPartKind::Weapon)
         .expect("dynamite weapon part");
 
+    assert!(equipment.wearing_headgear());
     assert!(models.contains(&r"armor\headgear\cowboyhat\cowboyhat2.nif".to_string()));
     assert!(models.contains(&r"armor\republicans\republican_02.nif".to_string()));
     assert_eq!(
