@@ -90,32 +90,24 @@ pub fn reference_placements(
     let imposter = reference.data().is_imposter();
 
     match form.kind() {
-        RecordKind::Static | RecordKind::Door | RecordKind::Furniture => {
-            push_static_placement(world, reference, owner, imposter, out);
-        }
         RecordKind::StaticCollection => {
             collection_placements(world, reference, owner, imposter, out);
+
+            return;
         }
         RecordKind::ActorBase => {
             actor_placements(world, reference, owner, imposter, out);
+
+            return;
         }
         _ => {}
     }
-}
 
-/// Appends one static or door reference's model placement.
-fn push_static_placement(
-    world: &World,
-    reference: &openfnv_world::Reference,
-    owner: FormId,
-    imposter: bool,
-    out: &mut Vec<ModelPlacement>,
-) {
-    let Some(model) = static_model(world, reference.base()) else {
+    let Some(model) = world.model_path(reference.base()) else {
         return;
     };
 
-    if is_debug_model(model) {
+    if !is_renderable_world_model(model) {
         return;
     }
 
@@ -372,11 +364,11 @@ fn collection_placements(
         let Some(form) = world.form(part.base) else {
             continue;
         };
-        let Some(model) = static_model(world, form) else {
+        let Some(model) = world.model_path(form) else {
             continue;
         };
 
-        if is_debug_model(model) {
+        if !is_renderable_world_model(model) {
             continue;
         }
 
@@ -393,6 +385,16 @@ fn collection_placements(
     }
 }
 
+/// Returns whether a model path names a renderable NIF placement.
+///
+/// SpeedTree `.spt` models and editor-only marker geometry are skipped here;
+/// vegetation rendering is tracked by #30.
+fn is_renderable_world_model(model: &str) -> bool {
+    let normalized = model.replace('/', "\\").to_ascii_lowercase();
+
+    normalized.ends_with(".nif") && !is_debug_model(model)
+}
+
 /// Returns whether a model path names editor-only marker geometry.
 ///
 /// Marker statics use root-level `Marker*.nif` models or models under the
@@ -407,30 +409,5 @@ fn is_debug_model(model: &str) -> bool {
         || file.starts_with("marker")
 }
 
-/// Returns a static form's model path, or `None` when it has no static component.
-fn static_model(world: &World, form: openfnv_world::FormHandle) -> Option<&str> {
-    world
-        .static_data(form)
-        .and_then(|stat| stat.model.as_deref())
-        .or_else(|| {
-            world
-                .furniture_data(form)
-                .and_then(|furniture| furniture.model.as_deref())
-        })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::is_debug_model;
-
-    #[test]
-    fn skips_marker_models_and_keeps_visible_models() {
-        assert!(is_debug_model("MarkerXHeading.nif"));
-        assert!(is_debug_model("marker_audio.NIF"));
-        assert!(is_debug_model("Markers\\furnituremarker01.nif"));
-        assert!(!is_debug_model("Architecture\\Goodsprings\\House.NIF"));
-        assert!(!is_debug_model(
-            "Effects\\Ambient\\Industrial\\IndFXLightRays01.NIF"
-        ));
-    }
-}
+mod tests;
