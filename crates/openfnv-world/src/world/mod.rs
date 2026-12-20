@@ -161,13 +161,19 @@ impl World {
         Ok(handle)
     }
 
-    /// Accepts `STAT`, `MSTT`, `DOOR` and `ACTI` forms; rejects every other kind.
+    /// Accepts model-bearing object forms; rejects every other kind.
     pub fn set_static(&mut self, form: FormHandle, value: Static) -> Result<()> {
         let kind = self.forms.get(form).ok_or(WorldError::StaleForm)?.kind();
 
         if !matches!(
             kind,
-            RecordKind::Static | RecordKind::Door | RecordKind::Activator
+            RecordKind::Static
+                | RecordKind::Door
+                | RecordKind::Activator
+                | RecordKind::TalkingActivator
+                | RecordKind::Terminal
+                | RecordKind::PlaceableWater
+                | RecordKind::Tree
         ) {
             return Err(WorldError::WrongKind {
                 expected: RecordKind::Static,
@@ -180,10 +186,32 @@ impl World {
         Ok(())
     }
 
-    /// `None` when the form has no static, door or activator model.
+    /// `None` when the form has no static model component.
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
         self.statics.get(&form)
+    }
+
+    /// Returns the model path carried by a base form, when one is decoded.
+    ///
+    /// Actor bases resolve their race parts separately, and static collections
+    /// expand their parts rather than contributing one model.
+    #[must_use]
+    pub fn model_path(&self, form: FormHandle) -> Option<&str> {
+        self.statics
+            .get(&form)
+            .and_then(|value| value.model.as_deref())
+            .or_else(|| {
+                self.furniture
+                    .get(&form)
+                    .and_then(|value| value.model.as_deref())
+            })
+            .or_else(|| {
+                self.inventory
+                    .items
+                    .get(&form)
+                    .and_then(|item| item.model())
+            })
     }
 
     /// Requires a `FURN` form.

@@ -92,6 +92,12 @@ pub struct Item {
 }
 
 impl Item {
+    /// Returns the general model path from `MODL`, or the male biped model for armor.
+    #[must_use]
+    pub fn model(&self) -> Option<&str> {
+        self.biped_model.as_deref()
+    }
+
     /// Decodes one item or container subrecord stream for its record family.
     pub fn decode<'a>(
         kind: ItemKind,

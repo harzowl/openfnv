@@ -53,6 +53,7 @@ macro_rules! record_kinds {
 mod kinds;
 mod script;
 
+pub(crate) use kinds::{CCRD, CHIP, CMNY, IMOD, LIGH, PWAT, TACT, TERM, TREE};
 pub(crate) use script::*;
 
 record_kinds! {
@@ -70,6 +71,18 @@ record_kinds! {
 
     /// `ACTI`; activates an object and uses the static model component.
     Activator => [ACTI],
+
+    /// `TACT`; talking activator using the static model component.
+    TalkingActivator => [TACT],
+
+    /// `TERM`; terminal using the static model component.
+    Terminal => [TERM],
+
+    /// `PWAT`; placeable water using the static model component.
+    PlaceableWater => [PWAT],
+
+    /// `TREE`; SpeedTree model path and placement bounds.
+    Tree => [TREE],
 
     /// `WATR`; water type records used by remapping commands.
     Water => [WATR],
@@ -286,21 +299,6 @@ pub(crate) const ALCH: Signature = Signature::new(*b"ALCH");
 
 /// Note item record signature.
 pub(crate) const NOTE: Signature = Signature::new(*b"NOTE");
-
-/// Weapon mod item record signature.
-pub(crate) const IMOD: Signature = Signature::new(*b"IMOD");
-
-/// Caravan money item record signature.
-pub(crate) const CMNY: Signature = Signature::new(*b"CMNY");
-
-/// Caravan card item record signature.
-pub(crate) const CCRD: Signature = Signature::new(*b"CCRD");
-
-/// Light item record signature.
-pub(crate) const LIGH: Signature = Signature::new(*b"LIGH");
-
-/// Casino chip item record signature.
-pub(crate) const CHIP: Signature = Signature::new(*b"CHIP");
 
 /// The game-setting record signature.
 const GMST: Signature = Signature::new(*b"GMST");

@@ -1,4 +1,4 @@
-//! Static model records shared by statics, doors and activators.
+//! Static model records shared by object types with a placed model component.
 
 use openfnv_formats_esm::Signature;
 
@@ -7,7 +7,8 @@ use crate::error::Result;
 use crate::records::world::bounds::ObjectBounds;
 use crate::signature::{EDID, MODL, OBND, SCRI};
 
-/// A `STAT` model reference; doors and activators reuse the same fields.
+/// A placed object model; statics, doors, activators, terminals and other
+/// model-bearing object records reuse the same fields.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Static {
     /// Editor ID from `EDID`.

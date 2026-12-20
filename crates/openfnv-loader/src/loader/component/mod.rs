@@ -58,7 +58,13 @@ impl ComponentLoad<'_> {
 /// Routes one decoded record kind to its owning component handler.
 pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<()> {
     match kind {
-        RecordKind::Static | RecordKind::Door | RecordKind::Activator => {
+        RecordKind::Static
+        | RecordKind::Door
+        | RecordKind::Activator
+        | RecordKind::TalkingActivator
+        | RecordKind::Terminal
+        | RecordKind::PlaceableWater
+        | RecordKind::Tree => {
             terrain::load_static(context)?;
         }
         RecordKind::Furniture => terrain::load_furniture(context)?,

@@ -335,3 +335,21 @@ fn decodes_furniture_records_with_bounds_markers_and_script() {
         Some(RecordKind::Furniture)
     );
 }
+
+#[test]
+fn maps_model_bearing_object_signatures() {
+    for (signature, kind) in [
+        (b"ACTI", RecordKind::Activator),
+        (b"TACT", RecordKind::TalkingActivator),
+        (b"TERM", RecordKind::Terminal),
+        (b"PWAT", RecordKind::PlaceableWater),
+        (b"TREE", RecordKind::Tree),
+        (b"FURN", RecordKind::Furniture),
+    ] {
+        assert_eq!(
+            RecordKind::from_signature(Signature::new(*signature)),
+            Some(kind),
+            "{signature:?}"
+        );
+    }
+}
