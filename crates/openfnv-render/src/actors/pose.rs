@@ -217,8 +217,14 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
     let morphed = part
         .morphs
         .as_ref()
-        .and_then(|morphs| morphs.morphed_positions(&source.geometry.positions, context.weights));
-    let source_positions = morphed.as_deref().unwrap_or(&source.geometry.positions);
+        .and_then(|morphs| morphs.morphed_mesh(source, context.weights));
+    let (source_positions, source_normals) = morphed.as_ref().map_or(
+        (
+            source.geometry.positions.as_slice(),
+            source.geometry.normals.as_slice(),
+        ),
+        |morphed| (morphed.positions.as_slice(), morphed.normals.as_slice()),
+    );
     let jaw_drop = part.lower_jaw && morphed.is_none();
     let equipment_bone = equipment_attachment_bone(
         part.kind,
@@ -228,16 +234,17 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
     );
     let attached =
         matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair) || equipment_bone.is_some();
-    let attachment_bone = match part.kind {
-        ActorPartKind::Face | ActorPartKind::Hair => context.head_bone,
-        ActorPartKind::Equipment | ActorPartKind::Weapon => equipment_bone,
-        _ => None,
+    let attachment_bone = if matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair) {
+        context.head_bone
+    } else {
+        equipment_bone
     };
     let (positions, normals) = if attached {
         attachment_vertices(
             context.actor,
             source,
             source_positions,
+            source_normals,
             attachment_bone,
             jaw_drop && context.mouth_open > 0.0,
             context.mouth_open,
@@ -248,11 +255,11 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
             part,
             source,
             source_positions,
+            source_normals,
             context.rotations,
             context.hierarchy_pose,
         )
     };
-
     write_mesh_attributes(&mut mesh, &positions, &normals);
 }
 
@@ -279,6 +286,7 @@ fn skinned_part_vertices(
     part: &ActorPart,
     source: &NifMesh,
     source_positions: &[Position],
+    source_normals: &[Direction],
     rotations: &[BoneRotation],
     hierarchy_pose: Option<&HashMap<String, TransformMatrix>>,
 ) -> (Vec<Position>, Vec<Direction>) {
@@ -286,7 +294,8 @@ fn skinned_part_vertices(
         Some(pose) => rig::posed_bind_nodes(&part.model, Some(pose)),
         None => pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations),
     };
-    let skinned = rig::skinned_vertices(source, source_positions, &posed);
+    let skinned =
+        rig::skinned_vertices_with_normals(source, source_positions, source_normals, &posed);
     let positions = skinned
         .positions
         .iter()
@@ -306,6 +315,7 @@ fn attachment_vertices(
     actor: &ActorInstance,
     source: &NifMesh,
     source_positions: &[Position],
+    source_normals: &[Direction],
     head_bone: Option<&TransformMatrix>,
     lower_jaw: bool,
     mouth_open: f32,
@@ -325,9 +335,7 @@ fn attachment_vertices(
             actor.transform.transform_point(dropped)
         })
         .collect();
-    let normals = source
-        .geometry
-        .normals
+    let normals = source_normals
         .iter()
         .map(|normal| {
             normalize(

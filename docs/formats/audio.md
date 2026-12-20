@@ -77,7 +77,8 @@ each voice clip drains, updating subtitle text and resolving that response numbe
 voice and lip asset. It publishes every sampled phoneme weight on the rendered speaker
 face. The renderer matches those channels against the companion FaceGen `.tri`
 differential morph labels (including the `Eee` to `Ee` and `Bmp` to `BMP` aliases) and
-applies the scaled per-vertex deltas to head and mouth meshes before skinning. The
+applies the scaled per-vertex deltas to head and mouth meshes before skinning and
+recomputes the morphed vertex normals from the mesh triangle indices. The
 jaw-open scalar remains a fallback for meshes without a `.tri` sidecar.
 
 ## Mixer and playback

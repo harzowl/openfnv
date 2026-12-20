@@ -61,3 +61,13 @@ pub(crate) fn skinned_vertices(
 ) -> SkinnedVertices {
     openfnv_models::skin_mesh_positions(mesh, positions, pose)
 }
+
+/// Skins one NIF mesh with supplied model-space positions and normals.
+pub(crate) fn skinned_vertices_with_normals(
+    mesh: &NifMesh,
+    positions: &[openfnv_core::Position],
+    normals: &[openfnv_core::Direction],
+    pose: &HashMap<String, TransformMatrix>,
+) -> SkinnedVertices {
+    openfnv_models::skin_mesh_positions_and_normals(mesh, positions, normals, pose)
+}

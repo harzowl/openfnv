@@ -7,6 +7,9 @@ use openfnv_core::{
 };
 use openfnv_formats_nif::{Mesh, SceneNode};
 
+#[cfg(test)]
+mod tests;
+
 /// One bone rotation applied in model space around the bone's current pivot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoneRotation {
@@ -149,21 +152,44 @@ pub fn skin_mesh_positions(
     source_positions: &[Position],
     posed_nodes: &HashMap<String, TransformMatrix>,
 ) -> SkinnedVertices {
+    skin_mesh_positions_and_normals(mesh, source_positions, &mesh.geometry.normals, posed_nodes)
+}
+
+/// Skins supplied model-space positions and normals with posed bone matrices.
+///
+/// Facial morphs recompute normals from the morphed topology before this call.
+#[must_use]
+pub fn skin_mesh_positions_and_normals(
+    mesh: &Mesh,
+    source_positions: &[Position],
+    source_normals: &[Direction],
+    posed_nodes: &HashMap<String, TransformMatrix>,
+) -> SkinnedVertices {
     let Some(skin) = mesh.skin.as_ref() else {
-        return plain_world_vertices(mesh, source_positions);
+        return plain_world_vertices(mesh, source_positions, source_normals);
     };
     let mut positions = Vec::with_capacity(source_positions.len());
     let mut normals = Vec::with_capacity(source_positions.len());
 
     for (index, position) in source_positions.iter().enumerate() {
+        let source_normal = source_normal(mesh, source_normals, index);
         let (skinned_position, skinned_normal) =
-            skin_vertex(mesh, skin, index, *position, posed_nodes);
+            skin_vertex(mesh, skin, index, *position, source_normal, posed_nodes);
 
         positions.push(skinned_position);
         normals.push(skinned_normal);
     }
 
     SkinnedVertices { positions, normals }
+}
+
+/// Returns the supplied source normal or the authored mesh normal fallback.
+fn source_normal(mesh: &Mesh, source_normals: &[Direction], index: usize) -> Direction {
+    source_normals
+        .get(index)
+        .copied()
+        .or_else(|| mesh.geometry.normals.get(index).copied())
+        .unwrap_or(Direction::new(0.0, 1.0, 0.0))
 }
 
 /// One bone's weighted contribution to a skinned vertex.
@@ -184,6 +210,7 @@ fn skin_vertex(
     skin: &openfnv_formats_nif::MeshSkin,
     index: usize,
     position: Position,
+    source_normal: Direction,
     posed_nodes: &HashMap<String, TransformMatrix>,
 ) -> (Position, Direction) {
     let weights = skin.weights.get(index).map(Vec::as_slice).unwrap_or(&[]);
@@ -192,7 +219,7 @@ fn skin_vertex(
     let mut total = 0.0f32;
 
     for weight in weights {
-        let Some(entry) = skin_contribution(mesh, skin, index, position, posed_nodes, weight)
+        let Some(entry) = skin_contribution(skin, position, source_normal, posed_nodes, weight)
         else {
             continue;
         };
@@ -226,21 +253,15 @@ fn skin_vertex(
 
     (
         mesh.world.transform_point(position),
-        mesh.geometry
-            .normals
-            .get(index)
-            .map_or(Direction::new(0.0, 1.0, 0.0), |value| {
-                mesh.world.transform_direction(*value).normalized()
-            }),
+        mesh.world.transform_direction(source_normal).normalized(),
     )
 }
 
 /// Computes one bone weight's contribution to a vertex.
 fn skin_contribution(
-    mesh: &Mesh,
     skin: &openfnv_formats_nif::MeshSkin,
-    index: usize,
     position: Position,
+    source_normal: Direction,
     posed_nodes: &HashMap<String, TransformMatrix>,
     weight: &openfnv_formats_nif::SkinWeight,
 ) -> Option<SkinContribution> {
@@ -248,13 +269,7 @@ fn skin_contribution(
     let name = bone.name.as_deref()?;
     let bone_world = posed_nodes.get(name)?;
     let matrix = bone_world.multiply(&bone.inverse_bind);
-    let normal = mesh
-        .geometry
-        .normals
-        .get(index)
-        .map_or(Direction::new(0.0, 1.0, 0.0), |value| {
-            matrix.transform_direction(*value).normalized()
-        });
+    let normal = matrix.transform_direction(source_normal).normalized();
 
     Some(SkinContribution {
         position: matrix.transform_point(position),
@@ -264,17 +279,22 @@ fn skin_contribution(
 }
 
 /// Builds model-space vertices for an unskinned mesh using its scene transform.
-fn plain_world_vertices(mesh: &Mesh, source_positions: &[Position]) -> SkinnedVertices {
+fn plain_world_vertices(
+    mesh: &Mesh,
+    source_positions: &[Position],
+    source_normals: &[Direction],
+) -> SkinnedVertices {
     SkinnedVertices {
         positions: source_positions
             .iter()
             .map(|position| mesh.world.transform_point(*position))
             .collect(),
-        normals: mesh
-            .geometry
-            .normals
-            .iter()
-            .map(|normal| mesh.world.transform_direction(*normal).normalized())
+        normals: (0..source_positions.len())
+            .map(|index| {
+                mesh.world
+                    .transform_direction(source_normal(mesh, source_normals, index))
+                    .normalized()
+            })
             .collect(),
     }
 }
@@ -352,102 +372,4 @@ fn is_descendant(hierarchy: &[SceneNode], node: usize, ancestor: usize) -> bool 
     }
 
     false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use openfnv_core::TransformRow;
-    use openfnv_formats_nif::{GeometryData, Material, MeshSkin, SceneNode, SkinBone, SkinWeight};
-
-    fn translation(x: f32, y: f32, z: f32) -> TransformMatrix {
-        TransformMatrix::new(
-            TransformRow::new(1.0, 0.0, 0.0, x),
-            TransformRow::new(0.0, 1.0, 0.0, y),
-            TransformRow::new(0.0, 0.0, 1.0, z),
-            TransformRow::new(0.0, 0.0, 0.0, 1.0),
-        )
-    }
-
-    fn node(name: &str, parent: Option<usize>, world: TransformMatrix) -> SceneNode {
-        SceneNode {
-            name: Some(name.to_string()),
-            parent,
-            local: TransformMatrix::IDENTITY,
-            world,
-        }
-    }
-
-    #[test]
-    fn bone_rotation_moves_descendants_around_the_bone_pivot() {
-        let hierarchy = vec![
-            node("Bip01", None, TransformMatrix::IDENTITY),
-            node("UpperArm", Some(0), translation(1.0, 0.0, 0.0)),
-            node("Hand", Some(1), translation(2.0, 0.0, 0.0)),
-            node("Other", Some(0), translation(0.0, 3.0, 0.0)),
-        ];
-        let bind_nodes = hierarchy
-            .iter()
-            .filter_map(|item| item.name.clone().map(|name| (name, item.world)))
-            .collect();
-        let rotations = [BoneRotation {
-            bone: "UpperArm".to_string(),
-            axis: Direction::new(0.0, 0.0, 1.0),
-            angle: std::f32::consts::FRAC_PI_2,
-        }];
-        let posed = pose_part_nodes(&bind_nodes, &hierarchy, &rotations);
-        let hand = posed
-            .get("Hand")
-            .expect("hand")
-            .transform_point(Position::ZERO);
-        let other = posed
-            .get("Other")
-            .expect("other")
-            .transform_point(Position::ZERO);
-
-        assert!((hand.x - 1.0).abs() < 1e-5, "{hand:?}");
-        assert!((hand.y - 1.0).abs() < 1e-5, "{hand:?}");
-        assert!(hand.z.abs() < 1e-5, "{hand:?}");
-        assert!((other.y - 3.0).abs() < 1e-5, "{other:?}");
-    }
-
-    #[test]
-    fn skinning_applies_pose_and_falls_back_for_unskinned_meshes() {
-        let skin = MeshSkin {
-            bones: vec![SkinBone {
-                name: Some("UpperArm".to_string()),
-                inverse_bind: TransformMatrix::IDENTITY,
-            }],
-            weights: vec![vec![SkinWeight {
-                bone: 0,
-                weight: 1.0,
-            }]],
-        };
-        let mesh = Mesh {
-            name: Some("Arm".to_string()),
-            world: TransformMatrix::IDENTITY,
-            geometry: GeometryData {
-                positions: vec![Position::new(1.0, 0.0, 0.0)],
-                normals: vec![Direction::new(1.0, 0.0, 0.0)],
-                ..GeometryData::default()
-            },
-            material: Material::default(),
-            segments: Vec::new(),
-            skin: Some(skin),
-        };
-        let posed = HashMap::from([("UpperArm".to_string(), translation(0.0, 0.0, 5.0))]);
-        let skinned = skin_mesh_vertices(&mesh, &posed);
-
-        assert_eq!(skinned.positions[0], Position::new(1.0, 0.0, 5.0));
-        assert_eq!(skinned.normals[0], Direction::new(1.0, 0.0, 0.0));
-
-        let unskinned = Mesh {
-            skin: None,
-            world: translation(0.0, 2.0, 0.0),
-            ..mesh
-        };
-        let plain = skin_mesh_vertices(&unskinned, &posed);
-
-        assert_eq!(plain.positions[0], Position::new(1.0, 2.0, 0.0));
-    }
 }

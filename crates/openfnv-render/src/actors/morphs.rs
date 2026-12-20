@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use openfnv_assets::AssetSource;
-use openfnv_core::{Offset, Position};
+use openfnv_core::{Direction, Offset, Position};
 use openfnv_formats_facegen::TriFile;
+use openfnv_formats_nif::Mesh as NifMesh;
 use openfnv_game::{LipWeights, PhonemeChannel};
 
 /// Bound differential morph deltas for one lip phoneme channel.
@@ -14,6 +15,15 @@ struct MorphTarget {
 
     /// Per-vertex model-space offsets for this morph.
     deltas: Vec<Offset>,
+}
+
+/// Morphed model-space mesh positions and topology-recomputed normals.
+pub(super) struct MorphedMesh {
+    /// Morphed model-space vertex positions.
+    pub(super) positions: Vec<Position>,
+
+    /// Normals recomputed from the morphed triangle topology.
+    pub(super) normals: Vec<Direction>,
 }
 
 /// Loaded facial morph targets for one actor head or mouth mesh.
@@ -81,6 +91,22 @@ impl FaceMorphs {
         }))
     }
 
+    /// Applies active phoneme morphs and recomputes normals from the morphed triangles.
+    pub(super) fn morphed_mesh(
+        &self,
+        source: &NifMesh,
+        weights: &LipWeights,
+    ) -> Option<MorphedMesh> {
+        let positions = self.morphed_positions(&source.geometry.positions, weights)?;
+        let normals = recomputed_normals(
+            &positions,
+            &source.geometry.indices,
+            &source.geometry.normals,
+        );
+
+        Some(MorphedMesh { positions, normals })
+    }
+
     /// Applies active phoneme weights to base positions when any weight is set.
     pub(super) fn morphed_positions(
         &self,
@@ -117,6 +143,67 @@ impl FaceMorphs {
 
         Some(positions)
     }
+}
+
+/// Recomputes area-weighted vertex normals from morphed triangle positions.
+fn recomputed_normals(
+    positions: &[Position],
+    indices: &[u32],
+    authored: &[Direction],
+) -> Vec<Direction> {
+    let mut sums = vec![Direction::new(0.0, 0.0, 0.0); positions.len()];
+
+    for triangle in indices.as_chunks::<3>().0 {
+        let (Some(a), Some(b), Some(c)) = (
+            position_at(positions, triangle[0]),
+            position_at(positions, triangle[1]),
+            position_at(positions, triangle[2]),
+        ) else {
+            continue;
+        };
+        let ab = a.offset_to(b);
+        let ac = a.offset_to(c);
+        let normal = Direction::new(
+            ab.y * ac.z - ab.z * ac.y,
+            ab.z * ac.x - ab.x * ac.z,
+            ab.x * ac.y - ab.y * ac.x,
+        );
+
+        for index in triangle {
+            if let Some(sum) = usize::try_from(*index)
+                .ok()
+                .and_then(|index| sums.get_mut(index))
+            {
+                sum.x += normal.x;
+                sum.y += normal.y;
+                sum.z += normal.z;
+            }
+        }
+    }
+
+    sums.into_iter()
+        .enumerate()
+        .map(|(index, sum)| {
+            let length_sq = sum.x * sum.x + sum.y * sum.y + sum.z * sum.z;
+
+            if length_sq > 1.0e-12 {
+                sum.normalized()
+            } else {
+                authored
+                    .get(index)
+                    .copied()
+                    .unwrap_or(Direction::new(0.0, 1.0, 0.0))
+                    .normalized()
+            }
+        })
+        .collect()
+}
+
+/// Returns one vertex position by triangle index.
+fn position_at(positions: &[Position], index: u32) -> Option<Position> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| positions.get(index).copied())
 }
 
 /// Converts a `.nif` model path into its companion `.tri` path.
@@ -187,9 +274,7 @@ mod tests {
         );
 
         // LipWeights has no direct setter; sample a synthetic frame via decode.
-        let frame = synthetic_lip(aah_weight(0.5));
-        let lip = openfnv_game::LipSync::decode(&frame).expect("decode lip");
-        weights = lip.weights_at(openfnv_core::Seconds::ZERO);
+        weights = aah_weights(0.5);
 
         let morphed = morphs
             .morphed_positions(&[Position::ZERO], &weights)
@@ -198,6 +283,101 @@ mod tests {
         assert!((morphed[0].x - 0.5).abs() < 0.001);
         assert!((morphed[0].y + 1.0).abs() < 0.001);
         assert!((morphed[0].z - 1.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn recomputes_normals_for_morphed_triangles_and_keeps_fallbacks() {
+        let mesh = NifMesh {
+            name: None,
+            world: openfnv_core::TransformMatrix::IDENTITY,
+            geometry: openfnv_formats_nif::GeometryData {
+                positions: vec![
+                    Position::new(0.0, 0.0, 0.0),
+                    Position::new(2.0, 0.0, 0.0),
+                    Position::new(0.0, 2.0, 0.0),
+                ],
+                normals: vec![Direction::new(0.0, 0.0, 1.0); 3],
+                indices: vec![0, 1, 2],
+                ..openfnv_formats_nif::GeometryData::default()
+            },
+            material: openfnv_formats_nif::Material::default(),
+            segments: Vec::new(),
+            skin: None,
+        };
+        let morphs = FaceMorphs {
+            vertex_count: 3,
+            targets: vec![MorphTarget {
+                channel: PhonemeChannel::Aah,
+                deltas: vec![Offset::ZERO, Offset::ZERO, Offset::new(0.0, 0.0, 2.0)],
+            }],
+        };
+        let weights = aah_weights(1.0);
+        let morphed = morphs.morphed_mesh(&mesh, &weights).expect("morphed mesh");
+        let expected = Direction::new(0.0, -1.0, 1.0).normalized();
+
+        assert!((morphed.positions[2].z - 2.0).abs() < 1e-5);
+        assert!(morphed.normals.iter().all(|normal| {
+            normal.x * expected.x + normal.y * expected.y + normal.z * expected.z > 0.999
+        }));
+        assert!(morphed.normals[0] != Direction::new(0.0, 0.0, 1.0));
+
+        let fallback = recomputed_normals(
+            &[Position::ZERO, Position::ZERO, Position::ZERO],
+            &[0, 1, 2],
+            &[Direction::new(0.0, 1.0, 0.0); 3],
+        );
+
+        assert_eq!(fallback[0], Direction::new(0.0, 1.0, 0.0));
+    }
+
+    #[test]
+    fn retail_head_morph_recomputes_normals_when_available() {
+        let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+            return;
+        };
+        let Some(parent) = path.parent() else {
+            return;
+        };
+        let Ok(assets) = AssetSource::open(parent) else {
+            return;
+        };
+        let cache = openfnv_models::ModelCache::default();
+        let Some(model) = cache.model(&assets, r"Characters\Head\headhuman.nif") else {
+            return;
+        };
+        let mesh = &model.scene().expect("head scene").meshes[0];
+        let morphs = FaceMorphs::load(
+            &assets,
+            r"Characters\Head\headhuman.nif",
+            mesh.geometry.positions.len(),
+        )
+        .expect("head morphs");
+        let weights = aah_weights(1.0);
+        let morphed = morphs.morphed_mesh(mesh, &weights).expect("morphed mesh");
+        let changed = morphed
+            .normals
+            .iter()
+            .zip(&mesh.geometry.normals)
+            .filter(|(morphed, authored)| {
+                (morphed.x - authored.x).abs()
+                    + (morphed.y - authored.y).abs()
+                    + (morphed.z - authored.z).abs()
+                    > 0.01
+            })
+            .count();
+
+        assert!(changed > 100, "changed morph normals: {changed}");
+        assert!(morphed.normals.iter().all(|normal| {
+            let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
+            (length - 1.0).abs() < 1e-3
+        }));
+    }
+
+    fn aah_weights(value: f32) -> LipWeights {
+        let frame = synthetic_lip(aah_weight(value));
+        let lip = openfnv_game::LipSync::decode(&frame).expect("decode lip");
+
+        lip.weights_at(openfnv_core::Seconds::ZERO)
     }
 
     fn aah_weight(value: f32) -> Vec<f32> {

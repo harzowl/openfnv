@@ -16,7 +16,7 @@ pub mod transform;
 
 pub use actor::{
     BoneRotation, SkinnedVertices, pose_hierarchy_locals, pose_part_nodes, rotate_posed_nodes,
-    skin_mesh_positions, skin_mesh_vertices,
+    skin_mesh_positions, skin_mesh_positions_and_normals, skin_mesh_vertices,
 };
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
