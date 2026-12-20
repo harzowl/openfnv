@@ -117,6 +117,19 @@ fn snapshot_cell_actors(session: &Session, cell: FormId) -> Vec<ActorSnapshot> {
     snapshots
 }
 
+/// Returns the default idle and walking clip paths for an actor skeleton.
+pub(super) fn locomotion_paths(skeleton: Option<&str>, female: bool) -> (String, String) {
+    let model_dir = skeleton
+        .and_then(|path| path.rsplit_once('\\').map(|(dir, _)| dir))
+        .filter(|dir| !dir.is_empty())
+        .unwrap_or("Characters\\_Male");
+    let default_idle = format!("{model_dir}\\locomotion\\mtidle.kf");
+    let sex_dir = if female { "female" } else { "male" };
+    let walk_idle = format!("{model_dir}\\locomotion\\{sex_dir}\\mtforward.kf");
+
+    (default_idle, walk_idle)
+}
+
 /// Builds one snapshot from a placed reference's actor base and race data.
 fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option<ActorSnapshot> {
     let base = world
@@ -135,12 +148,7 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
         .and_then(|form| world.eyes_by_form(form))
         .and_then(|eyes| eyes.texture.clone());
 
-    let default_idle = "Characters\\_Male\\locomotion\\mtidle.kf".to_string();
-    let walk_idle = if female {
-        "Characters\\_Male\\locomotion\\female\\mtforward.kf".to_string()
-    } else {
-        "Characters\\_Male\\locomotion\\mtforward.kf".to_string()
-    };
+    let (default_idle, walk_idle) = locomotion_paths(actor.model.as_deref(), female);
 
     Some(ActorSnapshot {
         reference: owner,
@@ -200,6 +208,7 @@ fn spawn_actor(
         animation_source: None,
         animation_sequence: None,
         animation_start: 0.0,
+        animation_speed: 1.0,
         animation_looping: true,
     })
 }
@@ -249,4 +258,24 @@ fn build_actor_parts(
     }
 
     parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::locomotion_paths;
+
+    #[test]
+    fn locomotion_paths_use_the_sex_subfolder_for_walking_clips() {
+        assert_eq!(
+            locomotion_paths(Some(r"Characters\_Male\skeleton.nif"), false),
+            (
+                r"Characters\_Male\locomotion\mtidle.kf".to_string(),
+                r"Characters\_Male\locomotion\male\mtforward.kf".to_string(),
+            )
+        );
+        assert_eq!(
+            locomotion_paths(Some(r"Characters\_Male\skeleton.nif"), true).1,
+            r"Characters\_Male\locomotion\female\mtforward.kf"
+        );
+    }
 }

@@ -80,6 +80,9 @@ pub struct Session {
     /// Player capsule.
     character: Character,
 
+    /// Fixed-step character controllers for moving placed actors.
+    actor_characters: std::collections::BTreeMap<FormId, Character>,
+
     /// Cell containing the player; replaced on teleport.
     cell: CellHandle,
 
@@ -301,10 +304,15 @@ impl Session {
             return;
         }
 
+        let dialogue_open = self.dialogue.active.is_some() || !self.dialogue.topics.is_empty();
         let controls = self.script.player_controls();
-        let input = gate_input(input, controls);
+        let input = if dialogue_open {
+            Input::default()
+        } else {
+            gate_input(input, controls)
+        };
 
-        if !controls.looking {
+        if !controls.looking && !dialogue_open {
             self.apply_look(input.look);
         }
 
@@ -338,8 +346,7 @@ impl Session {
             );
             self.jump_requested = false;
             self.update_cell();
-            self.update_weather();
-            self.update_scripts(Seconds::new(scaled_elapsed));
+            self.finish_skipped_step(scaled_elapsed);
 
             return;
         }
@@ -348,9 +355,7 @@ impl Session {
         self.update_swimming();
 
         if self.physics_pending {
-            self.update_cell();
-            self.update_weather();
-            self.update_scripts(Seconds::new(scaled_elapsed));
+            self.finish_skipped_step(scaled_elapsed);
 
             return;
         }
@@ -371,11 +376,14 @@ impl Session {
                 speed_scale,
                 plan.quantum,
             );
+            self.update_ai_packages(plan.quantum);
             self.physics.step(plan.quantum);
         }
 
         if plan.steps > 0 {
             self.jump_requested = false;
+        } else {
+            self.update_ai_packages(Seconds::new(0.0));
         }
 
         if input.activate {
@@ -385,6 +393,14 @@ impl Session {
         self.update_cell();
         self.update_weather();
         self.update_scripts(Seconds::new(scaled_elapsed));
+    }
+
+    /// Advances world and script state when fixed movement steps are skipped.
+    fn finish_skipped_step(&mut self, scaled_elapsed: f32) {
+        self.update_cell();
+        self.update_weather();
+        self.update_scripts(Seconds::new(scaled_elapsed));
+        self.update_ai_packages(Seconds::new(0.0));
     }
 
     /// Returns the non-negative time multiplier used for simulation steps.

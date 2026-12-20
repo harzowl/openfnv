@@ -56,6 +56,8 @@ impl Session {
                     target,
                     idle: entry.idle,
                     look_target: entry.look_target,
+                    path: Vec::new(),
+                    path_index: 0,
                 },
             );
         }

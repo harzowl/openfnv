@@ -7,4 +7,4 @@ mod physics;
 
 pub(crate) use access::player_rotation;
 pub use access::{MouseMotion, mouse_look};
-pub(crate) use character::character_config;
+pub(crate) use character::{actor_character_config, character_config, walk_speed_for};

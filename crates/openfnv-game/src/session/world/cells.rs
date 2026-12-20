@@ -245,6 +245,7 @@ impl Session {
         };
 
         let gravity = openfnv_core::Acceleration::new(0.0, 0.0, self.character.config().gravity);
+        let actors = self.capture_actor_characters();
         self.physics = PhysicsWorld::new(gravity);
 
         let terrain = {
@@ -265,6 +266,9 @@ impl Session {
         self.character = self
             .physics
             .add_character(position, *self.character.config());
+        self.restore_actor_characters(actors);
+        self.sync_actor_characters();
+        self.physics.refresh_queries();
     }
 
     /// Moves the current cell to the grid square under the character.

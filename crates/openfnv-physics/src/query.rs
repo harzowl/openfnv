@@ -37,6 +37,47 @@ pub struct SweepHit {
 }
 
 impl PhysicsWorld {
+    /// Returns whether a character capsule at `center` overlaps world geometry.
+    #[must_use]
+    pub fn capsule_overlaps(&self, character: &Character, center: Position) -> bool {
+        let pose = Pose::from_translation(to_rapier_position(center));
+        let pipeline = self.character_query_pipeline(character);
+
+        pipeline
+            .intersect_shape(pose, &character.shape)
+            .next()
+            .is_some()
+    }
+
+    /// Returns whether a character capsule can sweep straight between two centres.
+    #[must_use]
+    pub fn capsule_path_clear(&self, character: &Character, from: Position, to: Position) -> bool {
+        let delta = from.offset_to(to);
+        let distance = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
+
+        if distance <= 1.0e-3 {
+            return true;
+        }
+
+        let direction = Direction::new(delta.x / distance, delta.y / distance, delta.z / distance);
+        let Some(direction) = to_rapier_direction(direction) else {
+            return true;
+        };
+        let start = Pose::from_translation(to_rapier_position(from));
+        let options = ShapeCastOptions {
+            max_time_of_impact: distance,
+            target_distance: 0.0,
+            stop_at_penetration: true,
+            compute_impact_geometry_on_penetration: true,
+        };
+
+        match self.cast_shape_ignoring(character, &[], &start, direction, &character.shape, options)
+        {
+            None => true,
+            Some((_, hit)) => hit.time_of_impact >= distance - 1.0e-3,
+        }
+    }
+
     /// Casts a ray through collision and returns the first hit.
     ///
     /// The queried character's own capsule and sensors are ignored.

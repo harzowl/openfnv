@@ -68,3 +68,24 @@ fn equipment_attachment_uses_named_bone_then_hand_fallback() {
         None
     );
 }
+
+#[test]
+fn retail_walk_clip_root_translation_is_removed_for_controller_motion() {
+    let Some(plugin) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+        return;
+    };
+    let Some(data_dir) = plugin.parent() else {
+        return;
+    };
+    let assets = openfnv_assets::AssetSource::open(data_dir).expect("archives");
+    let bytes = assets
+        .read_model(r"Characters\_Male\locomotion\male\mtforward.kf")
+        .expect("male walk clip");
+    let sequence = openfnv_formats_kf::parse(bytes).expect("parse walk clip");
+    let root = sequence.accum_root.clone().expect("accumulation root");
+    let pose = sample_actor_animation(&sequence, Seconds::new(0.4), true);
+    let sampled = pose.node(&root).expect("root track");
+
+    assert!(!sampled.translation_valid, "root translation stays active");
+    assert!(sampled.rotation_valid, "root rotation was removed");
+}

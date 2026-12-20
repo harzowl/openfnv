@@ -43,15 +43,29 @@ fn keyed_interpolator(keys: TransformKeys) -> TransformInterpolator {
     }
 }
 
-/// Builds a two-key head track sequence for loop and clamp tests.
-fn head_track_sequence() -> KfSequence {
+/// Builds one text key at an absolute time.
+fn text_key(time: f32, text: &str) -> TextKey {
+    TextKey {
+        time,
+        text: text.to_string(),
+    }
+}
+
+/// Builds one single-track sequence with the supplied translation keys.
+fn translation_sequence(
+    name: &str,
+    node: &str,
+    stop_time: f32,
+    translations: Vec<Vec3Key>,
+    text_keys: Vec<TextKey>,
+) -> KfSequence {
     let interpolator = keyed_interpolator(TransformKeys {
         rotations: Vec::new(),
-        translations: vec![vec_key(0.0, 0.0, 0.0, 0.0), vec_key(10.0, 10.0, 0.0, 0.0)],
+        translations,
         scales: Vec::new(),
     });
     let track = ControllerTrack {
-        node: "Bip01 Head".to_string(),
+        node: node.to_string(),
         priority: 10,
         controller_type: Some("NiTransformController".to_string()),
         interpolator_id: None,
@@ -59,33 +73,32 @@ fn head_track_sequence() -> KfSequence {
     };
 
     KfSequence {
-        name: "Test".to_string(),
+        name: name.to_string(),
         start_time: 0.0,
-        stop_time: 10.0,
-        duration: 10.0,
+        stop_time,
+        duration: stop_time,
         cycle_type: 0,
         frequency: 1.0,
-        accum_root: Some("Bip01".to_string()),
+        accum_root: Some(node.to_string()),
         tracks: vec![track],
-        text_keys: vec![
-            TextKey {
-                time: 0.0,
-                text: "start".to_string(),
-            },
-            TextKey {
-                time: 2.0,
-                text: "StartLoop".to_string(),
-            },
-            TextKey {
-                time: 4.0,
-                text: "EndLoop".to_string(),
-            },
-            TextKey {
-                time: 10.0,
-                text: "end".to_string(),
-            },
-        ],
+        text_keys,
     }
+}
+
+/// Builds a two-key head track sequence for loop and clamp tests.
+fn head_track_sequence() -> KfSequence {
+    translation_sequence(
+        "Test",
+        "Bip01 Head",
+        10.0,
+        vec![vec_key(0.0, 0.0, 0.0, 0.0), vec_key(10.0, 10.0, 0.0, 0.0)],
+        vec![
+            text_key(0.0, "start"),
+            text_key(2.0, "StartLoop"),
+            text_key(4.0, "EndLoop"),
+            text_key(10.0, "end"),
+        ],
+    )
 }
 
 #[test]
@@ -220,6 +233,25 @@ fn sequence_loop_uses_marker_keys_and_clamp_holds_the_end() {
     assert_eq!(events.len(), 2);
 }
 
+/// Builds a sequence whose accumulator root translates over its loop span.
+fn root_track_sequence() -> KfSequence {
+    translation_sequence(
+        "Walk",
+        "Bip01",
+        4.0,
+        vec![vec_key(0.0, 0.0, 0.0, 0.0), vec_key(4.0, 0.0, 20.0, 0.0)],
+        vec![text_key(2.0, "StartLoop"), text_key(4.0, "EndLoop")],
+    )
+}
+
+#[test]
+fn root_speed_uses_the_accumulation_root_loop_span() {
+    let sequence = root_track_sequence();
+    let speed = sequence.root_speed().expect("root speed");
+
+    assert!((speed - 5.0).abs() < 1.0e-4, "{speed}");
+}
+
 #[test]
 fn sentinel_transform_channels_fall_back_to_identity_matrix() {
     let transform = KfTransform {
@@ -298,4 +330,32 @@ fn parses_retail_opening_kf_assets_when_available() {
     ] {
         assert_retail_animation(&assets, path);
     }
+}
+
+#[test]
+fn retail_walk_clips_parse_with_expected_root_motion() {
+    let Some(plugin) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
+        return;
+    };
+    let data_dir = plugin.parent().expect("data directory");
+    let Ok(assets) = openfnv_assets::AssetSource::open(data_dir) else {
+        return;
+    };
+
+    let male = assets
+        .read_model(r"Characters\_Male\locomotion\male\mtforward.kf")
+        .expect("male walk clip");
+    let male = parse(male).expect("parse male walk clip");
+    let speed = male.root_speed().expect("male root speed");
+
+    assert!((speed - 85.26).abs() < 0.5, "male root speed {speed}");
+
+    let female = assets
+        .read_model(r"Characters\_Male\locomotion\female\mtforward.kf")
+        .expect("female walk clip");
+    let female = parse(female).expect("parse female walk clip");
+
+    assert!(female.duration > 1.0, "{}", female.duration);
+    assert!(female.cycles());
+    assert_eq!(female.root_speed(), None);
 }

@@ -101,6 +101,7 @@ impl Session {
             cells,
             physics,
             character,
+            actor_characters: std::collections::BTreeMap::new(),
             cell,
             cell_id,
             worldspace,
@@ -131,6 +132,7 @@ impl Session {
         };
         session.enter_imposter_cell(cell, spawn_position);
         session.push_character_profile();
+        session.sync_actor_characters();
 
         Ok(session)
     }

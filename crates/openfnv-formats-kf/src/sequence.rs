@@ -108,6 +108,29 @@ impl KfSequence {
         self.cycle_type == 0
     }
 
+    /// Returns the authored root speed from the accumulator-root track.
+    ///
+    /// The distance between the root translation at the loop bounds divided by
+    /// the span gives the clip's natural ground speed in game units per second.
+    #[must_use]
+    pub fn root_speed(&self) -> Option<f32> {
+        let root = self.accum_root.as_deref()?;
+        let (start, end) = self.loop_range();
+        let span = end - start;
+
+        if span <= f32::EPSILON || !span.is_finite() {
+            return None;
+        }
+
+        let first = self.sample_at(start).nodes.get(root)?.translation;
+        let last = self.sample_at(end).nodes.get(root)?.translation;
+        let distance =
+            ((last.x - first.x).powi(2) + (last.y - first.y).powi(2) + (last.z - first.z).powi(2))
+                .sqrt();
+
+        (distance > 1.0e-4).then_some(distance / span)
+    }
+
     /// Samples the sequence with its loop span wrapped from zero.
     #[must_use]
     pub fn sample_loop(&self, elapsed: Seconds) -> KfPose {

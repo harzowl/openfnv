@@ -1,23 +1,28 @@
-//! AI package selection, travel movement and active idle presentation.
+//! AI package selection, travel state, facing and active idle presentation.
 
 use std::collections::BTreeMap;
 
-use openfnv_core::{FormId, Position, Radians, Seconds};
-use openfnv_data::{DialogueCondition, Package, Rotation, Transform};
+use openfnv_core::{FormId, Position, Seconds};
+use openfnv_data::{DialogueCondition, Package, Transform};
 use openfnv_obscript::ScriptAction;
 
 use super::Session;
 use super::conditions::evaluate_conditions;
+use super::player::walk_speed_for;
+
+mod facing;
+mod movement;
+mod path;
 
 /// Player reference form used by package conditions.
 const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
 
-/// Distance at which a package destination counts as reached.
+/// Distance at which a package destination counts as reached when the
+/// package does not specify a larger approach radius.
 const ARRIVAL_RADIUS: f32 = 16.0;
 
-/// Provisional walking speed for package travel, in game units per second.
-// TODO(#415): derive package locomotion speed from the actor and package.
-const PACKAGE_WALK_SPEED: f32 = 120.0;
+/// Retail human turning speed in degrees per second.
+const TURN_SPEED_DEGREES_PER_SECOND: f32 = 90.0;
 
 /// One actor's selected package, destination and active idle.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -36,6 +41,12 @@ pub(crate) struct ActorAiState {
 
     /// Optional reference the actor is told to look at.
     pub(crate) look_target: Option<FormId>,
+
+    /// Planned obstacle-aware route as feet positions.
+    pub(crate) path: Vec<Position>,
+
+    /// Index of the current waypoint in `path`.
+    pub(crate) path_index: usize,
 }
 
 /// Session-owned AI package state keyed by actor reference.
@@ -86,21 +97,25 @@ impl Session {
         }
     }
 
-    /// Advances package travel movement for all actors by one frame delta.
+    /// Advances package travel, facing and active idles for one frame delta.
     pub(crate) fn update_ai_packages(&mut self, delta: Seconds) {
         let delta = delta.value();
 
         if !delta.is_finite() || delta <= 0.0 {
+            self.apply_dialogue_facing();
+
             return;
         }
 
         let actors: Vec<FormId> = self.ai.actors.keys().copied().collect();
 
         for actor in actors {
-            self.apply_look_target(actor);
+            self.apply_look_target(actor, delta);
             self.move_package_actor(actor, delta);
             self.sync_actor_furniture(actor);
         }
+
+        self.apply_dialogue_facing();
     }
 
     /// Assigns or clears an actor's furniture reference from its package target.
@@ -125,11 +140,9 @@ impl Session {
     /// Returns the furniture reference targeted by an actor's active package.
     fn active_furniture_target(&self, actor: FormId) -> Option<FormId> {
         let package = self.active_actor_package(actor)?;
+        let target = self.package_reference(package)?;
 
         self.with_world(|world| {
-            let target = world
-                .package_by_form(package)
-                .and_then(|package| package.location.reference())?;
             let base = world.reference_base(target)?;
 
             world.furniture_by_form(base).map(|_| target)
@@ -143,37 +156,6 @@ impl Session {
                 .reference_base(reference)
                 .is_some_and(|base| world.furniture_by_form(base).is_some())
         })
-    }
-
-    /// Turns an actor toward its look-at reference, when one is set.
-    fn apply_look_target(&mut self, actor: FormId) {
-        let Some(target) = self.actor_look_target(actor) else {
-            return;
-        };
-        let (Some(transform), Some(target)) = (
-            self.actor_world_transform(actor),
-            self.actor_world_transform(target),
-        ) else {
-            return;
-        };
-        let dx = target.position.x - transform.position.x;
-        let dy = target.position.y - transform.position.y;
-
-        if dx * dx + dy * dy > f32::EPSILON {
-            self.turn_actor(actor, transform, dx, dy);
-        }
-    }
-
-    /// Sets an actor's yaw toward a planar direction and saves the override.
-    fn turn_actor(&mut self, actor: FormId, mut transform: Transform, dx: f32, dy: f32) {
-        let yaw = (-dx).atan2(dy);
-        transform.rotation = Rotation::new(
-            Radians::new(0.0),
-            Radians::new(transform.rotation.roll),
-            Radians::new(yaw),
-        );
-        self.script
-            .set_reference_transform_override(actor, transform);
     }
 
     /// Returns the currently selected package for an actor.
@@ -222,8 +204,23 @@ impl Session {
         };
         let dx = target.x - transform.position.x;
         let dy = target.y - transform.position.y;
+        let radius = self.actor_arrival_radius(actor);
 
-        dx * dx + dy * dy > ARRIVAL_RADIUS * ARRIVAL_RADIUS
+        dx * dx + dy * dy > radius * radius
+    }
+
+    /// Returns the approach radius for an actor's active package.
+    pub(super) fn actor_arrival_radius(&self, actor: FormId) -> f32 {
+        self.active_actor_package(actor)
+            .and_then(|package| {
+                self.with_world(|world| {
+                    world
+                        .package_by_form(package)
+                        .map(|package| package.location.radius)
+                })
+            })
+            .filter(|radius| *radius > 0)
+            .map_or(ARRIVAL_RADIUS, |radius| radius as f32)
     }
 
     /// Returns an actor's effective reference transform including script and AI overrides.
@@ -234,6 +231,16 @@ impl Session {
         }
 
         self.with_world(|world| world.reference_transform(actor))
+    }
+
+    /// Returns the actor's current ground movement speed in game units per second.
+    #[must_use]
+    pub fn actor_move_speed(&self, actor: FormId) -> f32 {
+        if let Some(character) = self.actor_characters.get(&actor) {
+            return character.move_speed();
+        }
+
+        self.with_world(|world| walk_speed_for(world, 100.0))
     }
 
     /// Returns the actor's package destination, when one is active.
@@ -249,6 +256,16 @@ impl Session {
             .actors
             .get(&actor)
             .and_then(|state| state.look_target)
+    }
+
+    /// Returns the route waypoints currently planned for an actor.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn actor_path(&self, actor: FormId) -> &[Position] {
+        self.ai
+            .actors
+            .get(&actor)
+            .map_or(&[], |state| state.path.as_slice())
     }
 
     /// Returns mutable AI state for one actor, creating an empty record.
@@ -269,6 +286,8 @@ impl Session {
             state.package = None;
             state.target = None;
             state.idle = None;
+            state.path.clear();
+            state.path_index = 0;
 
             return;
         };
@@ -277,6 +296,17 @@ impl Session {
         state.package = Some(candidate.form);
         state.target = target;
         state.idle = candidate.package.idles.first().copied();
+        state.path.clear();
+        state.path_index = 0;
+    }
+
+    /// Resolves one package's destination reference form.
+    fn package_reference(&self, package: FormId) -> Option<FormId> {
+        self.with_world(|world| {
+            world
+                .package_by_form(package)
+                .and_then(|package| package.location.reference())
+        })
     }
 
     /// Resolves a package's destination reference to its world position.
@@ -290,6 +320,18 @@ impl Session {
             .reference()
             .and_then(|reference| self.actor_world_transform(reference))
             .map(|transform| transform.position)
+    }
+
+    /// Resolves the active package's destination reference heading, when present.
+    pub(super) fn package_target_yaw(&self, actor: FormId) -> Option<f32> {
+        let package = self.active_actor_package(actor)?;
+        let reference = self.package_reference(package)?;
+
+        self.with_world(|world| {
+            world
+                .reference_transform(reference)
+                .map(|transform| transform.rotation.yaw)
+        })
     }
 
     /// Collects candidate packages in priority order for one actor.
@@ -349,32 +391,5 @@ impl Session {
     /// Resolves one idle editor ID to a loaded idle form.
     fn resolve_idle_editor_id(&self, editor_id: &str) -> Option<FormId> {
         self.with_world(|world| world.idle_form_by_editor_id(editor_id))
-    }
-
-    /// Moves one actor toward its package destination.
-    fn move_package_actor(&mut self, actor: FormId, delta: f32) {
-        let (Some(target), Some(mut transform)) = (
-            self.ai.actors.get(&actor).and_then(|state| state.target),
-            self.actor_world_transform(actor),
-        ) else {
-            return;
-        };
-        let dx = target.x - transform.position.x;
-        let dy = target.y - transform.position.y;
-        let distance = (dx * dx + dy * dy).sqrt();
-
-        if distance <= ARRIVAL_RADIUS {
-            return;
-        }
-
-        let step = (PACKAGE_WALK_SPEED * delta).min(distance);
-        let scale = step / distance;
-
-        transform.position = Position::new(
-            transform.position.x + dx * scale,
-            transform.position.y + dy * scale,
-            transform.position.z,
-        );
-        self.turn_actor(actor, transform, dx, dy);
     }
 }

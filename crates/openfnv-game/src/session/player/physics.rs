@@ -79,14 +79,17 @@ impl Session {
         };
 
         let config = *self.character.config();
+        let actors = self.capture_actor_characters();
         self.physics = physics;
 
         let mut character = self.physics.add_character(position, config);
         character.copy_vertical_motion_from(&self.character);
         self.character = character;
-        self.physics.refresh_queries();
         self.cell = cell;
         self.cell_id = cell_id;
+        self.restore_actor_characters(actors);
+        self.sync_actor_characters();
+        self.physics.refresh_queries();
         self.physics_pending = false;
 
         true

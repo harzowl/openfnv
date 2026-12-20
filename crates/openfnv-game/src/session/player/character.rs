@@ -21,13 +21,13 @@ const DEFAULT_JUMP_SWIMMING_MULTIPLIER: f32 = 2.0;
 /// Player actor-value SpeedMult before equipment and condition modifiers.
 const DEFAULT_SPEED_MULTIPLIER: f32 = 100.0;
 
-/// Builds the player's character tuning from loaded settings and skeleton bounds.
-pub(crate) fn character_config(
+/// Builds the shared humanoid character tuning for one speed.
+fn build_character_config(
     world: &World,
     half_extents: Extents,
     actor_scale: f32,
+    move_speed: f32,
 ) -> CharacterConfig {
-    let move_speed = move_speed_for(world, DEFAULT_SPEED_MULTIPLIER);
     let jump_height =
         crate::character::game_setting_or(world, "fJumpHeightMin", DEFAULT_JUMP_HEIGHT);
     let swimming_multiplier = crate::character::game_setting_or(
@@ -45,12 +45,50 @@ pub(crate) fn character_config(
     )
 }
 
+/// Builds the player's character tuning from loaded settings and skeleton bounds.
+pub(crate) fn character_config(
+    world: &World,
+    half_extents: Extents,
+    actor_scale: f32,
+) -> CharacterConfig {
+    build_character_config(
+        world,
+        half_extents,
+        actor_scale,
+        move_speed_for(world, DEFAULT_SPEED_MULTIPLIER),
+    )
+}
+
+/// Builds non-player actor tuning using the retail walking speed.
+pub(crate) fn actor_character_config(
+    world: &World,
+    half_extents: Extents,
+    actor_scale: f32,
+) -> CharacterConfig {
+    let mut config = build_character_config(
+        world,
+        half_extents,
+        actor_scale,
+        walk_speed_for(world, DEFAULT_SPEED_MULTIPLIER),
+    );
+
+    // TODO(#545): verify actor vertical physics and falls against retail,
+    // while package travel seats actors on the ground and uses planar collision.
+    config.gravity = 0.0;
+
+    config
+}
+
 /// Computes ground speed from the loaded GMST values and a SpeedMult value.
 pub(crate) fn move_speed_for(world: &World, speed_multiplier: f32) -> f32 {
+    walk_speed_for(world, speed_multiplier)
+        * crate::character::game_setting_or(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER)
+}
+
+/// Computes walking speed from the loaded base speed and a SpeedMult value.
+pub(crate) fn walk_speed_for(world: &World, speed_multiplier: f32) -> f32 {
     let base_speed =
         crate::character::game_setting_or(world, "fMoveBaseSpeed", DEFAULT_MOVE_BASE_SPEED);
-    let run_multiplier =
-        crate::character::game_setting_or(world, "fMoveRunMult", DEFAULT_MOVE_RUN_MULTIPLIER);
 
-    base_speed * speed_multiplier * 0.01 * run_multiplier
+    base_speed * speed_multiplier * 0.01
 }

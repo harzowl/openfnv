@@ -108,6 +108,17 @@ pub struct DialogueTopicChoice {
     pub text: String,
 }
 
+/// Whether the active dialogue request may offer a topic menu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum DialogueMode {
+    /// World speech from `SayTo`; never opens the dialogue menu.
+    #[default]
+    Speech,
+
+    /// Interactive conversation that may offer topics.
+    Conversation,
+}
+
 /// Queued topic request from a script or package.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PendingDialogue {
@@ -133,6 +144,12 @@ pub(crate) enum PendingDialogue {
 
         /// Optional topic; `None` starts with the greeting topic.
         topic: Option<FormId>,
+    },
+
+    /// Player-initiated talk with an actor.
+    Talk {
+        /// Actor the player is talking to.
+        speaker: FormId,
     },
 }
 
@@ -168,6 +185,21 @@ pub(crate) struct DialogueState {
 
     /// Topic choices attached to the current response.
     pub(crate) next_topics: Vec<FormId>,
+
+    /// Whether the current request is world speech or interactive conversation.
+    pub(crate) mode: DialogueMode,
+
+    /// Whether the current greeting started from player-initiated talk.
+    pub(crate) player_talk: bool,
+
+    /// Whether the active response ends the conversation after its lines.
+    pub(crate) close_after_line: bool,
+
+    /// Known topics added by the player or completed responses.
+    pub(crate) known_topics: BTreeSet<FormId>,
+
+    /// Topics added by the active response, applied when it ends.
+    pub(crate) add_topics: Vec<FormId>,
 
     /// Speaker head target supplied by the asset host.
     pub(crate) focus_target: Option<DialogueFocusTarget>,

@@ -104,12 +104,8 @@ fn animated_hierarchy(
     time: f32,
 ) -> Option<HashMap<String, TransformMatrix>> {
     let sequence = actor.animation_sequence.as_ref()?;
-    let elapsed = Seconds::new((time - actor.animation_start).max(0.0));
-    let sampled = if sequence.cycles() && actor.animation_looping {
-        sequence.sample_loop(elapsed)
-    } else {
-        sequence.sample_clamped(elapsed)
-    };
+    let elapsed = Seconds::new((time - actor.animation_start).max(0.0) * actor.animation_speed);
+    let sampled = sample_actor_animation(sequence, elapsed, actor.animation_looping);
     let mut posed = rig::hierarchy_pose(&actor.hierarchy, &sampled);
 
     if talking {
@@ -121,6 +117,29 @@ fn animated_hierarchy(
     }
 
     Some(posed)
+}
+
+/// Samples one actor clip and removes its controller-owned root translation.
+fn sample_actor_animation(
+    sequence: &openfnv_formats_kf::KfSequence,
+    elapsed: Seconds,
+    looping: bool,
+) -> openfnv_formats_kf::KfPose {
+    let mut sampled = if sequence.cycles() && looping {
+        sequence.sample_loop(elapsed)
+    } else {
+        sequence.sample_clamped(elapsed)
+    };
+
+    if let Some(root) = sequence.accum_root.as_deref()
+        && let Some(transform) = sampled.nodes.get_mut(root)
+    {
+        // The actor controller owns world movement, so the clip's accumulated
+        // root translation must not move the skeleton a second time.
+        transform.translation_valid = false;
+    }
+
+    sampled
 }
 
 /// Returns procedural idle and talking rotations for one actor.

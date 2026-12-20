@@ -91,15 +91,25 @@ fn opening_doc_packages_move_and_face_their_targets() {
 
     assert!((target.x - arrived.x).hypot(target.y - arrived.y) <= 16.5);
 
-    session.handle_ai_action(&ScriptAction::LookAt {
-        actor: doc,
-        target: chair,
-    });
-    session.update_ai_packages(Seconds::new(0.001));
+    assert_doc_faces_target(&mut session, doc, chair, chair_position);
+}
+
+/// Turns Doc toward a target with LookAt and asserts the settled heading.
+fn assert_doc_faces_target(
+    session: &mut Session,
+    doc: FormId,
+    target: FormId,
+    target_position: Position,
+) {
+    session.handle_ai_action(&ScriptAction::LookAt { actor: doc, target });
+
+    for _ in 0..10 {
+        session.update_ai_packages(Seconds::new(0.5));
+    }
 
     assert_faces(
         session.actor_world_transform(doc).expect("doc transform"),
-        chair_position,
+        target_position,
     );
 }
 

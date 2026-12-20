@@ -1,5 +1,7 @@
 //! Session tests with a synthetic cell and the retail cell.
 
+mod ai;
+mod dialogue;
 mod interior;
 mod inventory;
 mod lip;
@@ -7,6 +9,7 @@ mod opening;
 mod player;
 mod save;
 mod script;
+mod support;
 mod world;
 
 use std::f32::consts::{PI, TAU};

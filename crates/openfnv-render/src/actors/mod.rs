@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use openfnv_core::{FormId, TransformMatrix};
 use openfnv_formats_kf::KfSequence;
 use openfnv_formats_nif::SceneNode;
-use openfnv_game::LipWeights;
+use openfnv_game::{LipWeights, Session};
 use openfnv_models::{ActorPartKind, Model, pose_transform};
 
 use crate::material::world::WorldMaterial;
@@ -120,6 +120,9 @@ pub(super) struct ActorInstance {
 
     /// Application time when the current animation started.
     pub(super) animation_start: f32,
+
+    /// Playback speed multiplier for the current animation.
+    pub(super) animation_speed: f32,
 
     /// Whether the current animation loops instead of clamping at its end.
     pub(super) animation_looping: bool,
@@ -246,38 +249,75 @@ fn update_actors(
             actor.transform = pose_transform(transform, 1.0);
         }
 
-        let moving = session.actor_is_moving(actor.reference);
-        let desired = if moving {
-            actor
-                .walk_idle
-                .clone()
-                .or_else(|| actor.default_idle.clone())
-        } else {
-            session
-                .active_actor_idle_model(actor.reference)
-                .or_else(|| actor.default_idle.clone())
-        };
-        let looping = if moving {
-            true
-        } else {
-            session.active_actor_idle_looping(actor.reference)
-        };
-
-        if desired != actor.animation_source || looping != actor.animation_looping {
-            let sequence = desired.as_deref().and_then(|path| {
-                animations
-                    .entry(path.to_string())
-                    .or_insert_with(|| load_animation(assets.as_deref(), path))
-                    .clone()
-            });
-
-            actor.animation_source = desired;
-            actor.animation_sequence = sequence;
-            actor.animation_start = elapsed;
-            actor.animation_looping = looping;
-        }
-
+        update_actor_animation(session, actor, assets.as_deref(), animations, elapsed);
         pose::update_actor(actor, speech, elapsed, &mut meshes);
+    }
+}
+
+/// Selects and loads the animation clip for one actor this frame.
+fn update_actor_animation(
+    session: &Session,
+    actor: &mut ActorInstance,
+    assets: Option<&GameAssets>,
+    animations: &mut HashMap<String, Option<Arc<KfSequence>>>,
+    elapsed: f32,
+) {
+    let moving = session.actor_is_moving(actor.reference);
+    let desired = if moving {
+        actor
+            .walk_idle
+            .clone()
+            .or_else(|| actor.default_idle.clone())
+    } else {
+        session
+            .active_actor_idle_model(actor.reference)
+            .or_else(|| actor.default_idle.clone())
+    };
+    let looping = if moving {
+        true
+    } else {
+        session.active_actor_idle_looping(actor.reference)
+    };
+
+    if desired == actor.animation_source && looping == actor.animation_looping {
+        return;
+    }
+
+    let sequence = desired.as_deref().and_then(|path| {
+        animations
+            .entry(path.to_string())
+            .or_insert_with(|| load_animation(assets, path))
+            .clone()
+    });
+    let speed = if moving {
+        actor_animation_speed(session, actor.reference, sequence.as_deref())
+    } else {
+        1.0
+    };
+
+    actor.animation_source = desired;
+    actor.animation_sequence = sequence;
+    actor.animation_start = elapsed;
+    actor.animation_speed = speed;
+    actor.animation_looping = looping;
+}
+
+/// Computes playback speed that matches a walking clip's authored root speed.
+fn actor_animation_speed(
+    session: &Session,
+    reference: FormId,
+    sequence: Option<&KfSequence>,
+) -> f32 {
+    let walk_speed = session.actor_move_speed(reference);
+    let clip_speed = sequence
+        .and_then(KfSequence::root_speed)
+        .filter(|speed| *speed > f32::EPSILON)
+        .unwrap_or(walk_speed);
+
+    if clip_speed > f32::EPSILON {
+        walk_speed / clip_speed
+    } else {
+        1.0
     }
 }
 

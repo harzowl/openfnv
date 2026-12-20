@@ -325,24 +325,60 @@ impl PhysicsWorld {
             return (position, grounded);
         }
 
-        let Some((_, hit)) = self.cast_character(
+        let Some(snap) = self.ground_snap_hit(character, position) else {
+            return (position, grounded);
+        };
+
+        position -= Vector::Y * snap;
+
+        (position, true)
+    }
+
+    /// Finds a walkable support below a capsule centre and returns the snap distance.
+    fn ground_snap_hit(&self, character: &Character, position: Vector) -> Option<f32> {
+        let (_, hit) = self.cast_character(
             character,
             &[],
             position,
             -Vector::Y,
             character.config.ground_snap_distance + character.config.contact_skin,
-        ) else {
-            return (position, grounded);
-        };
+        )?;
 
         if hit.normal1.y < character.config.slope_cosine {
-            return (position, grounded);
+            return None;
         }
 
-        let snap = (hit.time_of_impact - character.config.contact_skin).max(0.0);
-        position -= Vector::Y * snap;
+        Some((hit.time_of_impact - character.config.contact_skin).max(0.0))
+    }
 
-        (position, true)
+    /// Seats a falling or newly created character on nearby ground.
+    ///
+    /// Returns whether a walkable support was found within the ground snap
+    /// distance. The capsule centre and grounded state are updated on success.
+    pub fn ground_character(&mut self, character: &mut Character) -> bool {
+        let Some(position) = self.bodies.get(character.body).map(RigidBody::translation) else {
+            return false;
+        };
+        let Some(snap) = self.ground_snap_hit(character, position) else {
+            character.grounded = false;
+
+            return false;
+        };
+        let grounded = position - Vector::Y * snap;
+
+        if let Some(body) = self.bodies.get_mut(character.body) {
+            body.set_translation(grounded, true);
+            body.set_next_kinematic_translation(grounded);
+        }
+
+        if let Some(collider) = self.colliders.get_mut(character.collider) {
+            collider.set_translation(grounded);
+        }
+
+        character.vertical_velocity = 0.0;
+        character.grounded = true;
+
+        true
     }
 
     /// Moves a character and returns its new state.
@@ -375,6 +411,7 @@ impl PhysicsWorld {
         let (position, grounded) = self.snap_character(character, position, was_grounded, grounded);
 
         if let Some(body) = self.bodies.get_mut(character.body) {
+            body.set_translation(position, true);
             body.set_next_kinematic_translation(position);
         }
 
