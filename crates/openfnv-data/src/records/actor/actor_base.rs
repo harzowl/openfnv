@@ -5,11 +5,13 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{i32_value, text, u32_value as read_u32};
 use crate::error::{DataError, Result};
+use crate::records::actor::appearance::FaceGenValues;
 use crate::records::actor_value::ActorValue;
 use crate::signature::{
-    ACBS, CNAM, CNTO, CREA, DATA, DNAM, EDID, ENAM, FULL, HNAM, INAM, MODL, PKID, RNAM, SCRI, SNAM,
-    TPLT, VTCK,
+    ACBS, CNAM, CNTO, CREA, DATA, DNAM, EDID, ENAM, FGGA, FGGS, FGTS, FULL, HCLR, HNAM, INAM, MODL,
+    PKID, RNAM, SCRI, SNAM, TPLT, VTCK,
 };
+use openfnv_core::ByteRgba;
 
 /// Number of bytes in one `ACBS` payload.
 const ACBS_BYTES: usize = 24;
@@ -133,6 +135,12 @@ pub struct ActorBase {
     /// Default eye colour from `ENAM`.
     pub eyes: Option<FormId>,
 
+    /// Hair tint colour from `HCLR`.
+    pub hair_color: Option<ByteRgba>,
+
+    /// FaceGen shape and texture offsets from `FGGS`, `FGGA` and `FGTS`.
+    pub facegen: FaceGenValues,
+
     /// Default AI package list from `PKID`, in record order.
     pub packages: Vec<FormId>,
 
@@ -188,6 +196,21 @@ impl ActorBase {
             MODL => self.model = Some(text(field, data)?),
             HNAM => self.hair = Some(link(field, data)?),
             ENAM => self.eyes = Some(link(field, data)?),
+            HCLR => {
+                if data.len() < 3 {
+                    return Err(DataError::WrongSize {
+                        signature: HCLR,
+                        size: data.len(),
+                        expected: 3,
+                    });
+                }
+
+                self.hair_color = Some(ByteRgba::new(data[0], data[1], data[2], 0xff));
+            }
+
+            FGGS | FGGA | FGTS => {
+                self.facegen.apply_field(field, data)?;
+            }
             PKID => self.packages.push(link(field, data)?),
             CNTO => self.items.push(decode_item(field, data)?),
             _ => {}

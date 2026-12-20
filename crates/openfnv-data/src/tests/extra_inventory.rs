@@ -80,12 +80,14 @@ fn decodes_armor_addons_and_actor_bases() {
     let addon = ArmorAddon::decode(fields([
         (b"EDID", b"TestAddon\0"),
         (b"FULL", b"Test Addon\0"),
+        (b"BMDT", &[0x10, 0, 0, 0, 0x10, 0, 0, 0]),
         (b"MODL", b"armor\\male.nif\0"),
         (b"MOD3", b"armor\\female.nif\0"),
     ]))
     .expect("armor addon");
     assert_eq!(addon.editor_id.as_deref(), Some("TestAddon"));
     assert_eq!(addon.name.as_deref(), Some("Test Addon"));
+    assert_eq!(addon.biped_slots, 0x10);
     assert_eq!(addon.biped_model.as_deref(), Some("armor\\male.nif"));
     assert_eq!(
         addon.female_biped_model.as_deref(),
@@ -182,6 +184,14 @@ fn full_actor_base() -> ActorBase {
     let mut snam = 0x0100_0900u32.to_le_bytes().to_vec();
     snam.extend_from_slice(&[2, 0, 0, 0]);
 
+    let mut fggs = 1.0f32.to_le_bytes().to_vec();
+    fggs.extend_from_slice(&2.0f32.to_le_bytes());
+
+    let fgga = 3.0f32.to_le_bytes().to_vec();
+    let mut fgts = 4.0f32.to_le_bytes().to_vec();
+    fgts.extend_from_slice(&5.0f32.to_le_bytes());
+    fgts.extend_from_slice(&6.0f32.to_le_bytes());
+
     ActorBase::decode(fields([
         (b"ACBS", &acbs),
         (b"DATA", &data),
@@ -194,6 +204,10 @@ fn full_actor_base() -> ActorBase {
         (b"CNAM", &0x0100_0905u32.to_le_bytes()),
         (b"HNAM", &0x0100_0906u32.to_le_bytes()),
         (b"ENAM", &0x0100_0907u32.to_le_bytes()),
+        (b"HCLR", &[191, 183, 183, 0]),
+        (b"FGGS", &fggs),
+        (b"FGGA", &fgga),
+        (b"FGTS", &fgts),
     ]))
     .expect("actor")
 }
@@ -224,6 +238,13 @@ fn decodes_actor_base_fields_and_creature_data() {
     assert_eq!(actor.class, Some(FormId::from_raw(0x0100_0905)));
     assert_eq!(actor.hair, Some(FormId::from_raw(0x0100_0906)));
     assert_eq!(actor.eyes, Some(FormId::from_raw(0x0100_0907)));
+    assert_eq!(
+        actor.hair_color,
+        Some(openfnv_core::ByteRgba::new(191, 183, 183, 255))
+    );
+    assert_eq!(actor.facegen.symmetric_shape, [1.0, 2.0]);
+    assert_eq!(actor.facegen.asymmetric_shape, [3.0]);
+    assert_eq!(actor.facegen.symmetric_texture, [4.0, 5.0, 6.0]);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Luck), 7.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Barter), 1.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Health), 321.0);

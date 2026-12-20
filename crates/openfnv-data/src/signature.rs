@@ -53,7 +53,7 @@ macro_rules! record_kinds {
 mod kinds;
 mod script;
 
-pub(crate) use kinds::{CCRD, CHIP, CMNY, IMOD, LIGH, PWAT, TACT, TERM, TREE};
+pub(crate) use kinds::*;
 pub(crate) use script::*;
 
 record_kinds! {

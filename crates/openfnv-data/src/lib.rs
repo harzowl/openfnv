@@ -23,7 +23,7 @@ pub use openfnv_core::{
 };
 pub use records::actor_base::{ActorAttributes, ActorBase, ActorFaction, ActorItem, ActorSkill};
 pub use records::actor_value::ActorValue;
-pub use records::appearance::{Eyes, Hair};
+pub use records::appearance::{Eyes, FaceGenValues, Hair};
 pub use records::armor_addon::ArmorAddon;
 pub use records::bounds::{ObjectBounds, PrimitiveKind, ReferencePrimitive};
 pub use records::class::Class;

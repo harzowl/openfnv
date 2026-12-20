@@ -129,8 +129,24 @@ pub(crate) fn f32_array<const N: usize>(signature: Signature, data: &[u8]) -> Re
     Ok(values)
 }
 
+/// Reads a list of little-endian floats from a subrecord payload.
+pub(crate) fn f32_list(signature: Signature, data: &[u8]) -> Result<Vec<f32>> {
+    Ok(four_byte_chunks(signature, data)?
+        .iter()
+        .map(|chunk| f32::from_le_bytes(*chunk))
+        .collect())
+}
+
 /// Reads a list of little-endian form links from a subrecord payload.
 pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
+    Ok(four_byte_chunks(signature, data)?
+        .iter()
+        .map(|chunk| FormId::from_raw(u32::from_le_bytes(*chunk)))
+        .collect())
+}
+
+/// Splits a subrecord payload into four-byte words or reports its size.
+fn four_byte_chunks(signature: Signature, data: &[u8]) -> Result<&[[u8; 4]]> {
     if !data.len().is_multiple_of(4) {
         return Err(DataError::WrongSize {
             signature,
@@ -139,12 +155,7 @@ pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId
         });
     }
 
-    Ok(data
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|chunk| FormId::from_raw(u32::from_le_bytes(*chunk)))
-        .collect())
+    Ok(data.as_chunks::<4>().0)
 }
 
 /// Reads exactly `N` bytes or reports the stored length.

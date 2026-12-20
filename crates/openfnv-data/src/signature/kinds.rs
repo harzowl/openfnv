@@ -31,6 +31,18 @@ pub(crate) const LIGH: Signature = Signature::new(*b"LIGH");
 /// Casino chip item record signature.
 pub(crate) const CHIP: Signature = Signature::new(*b"CHIP");
 
+/// Symmetric FaceGen shape-coordinate subrecord.
+pub(crate) const FGGS: Signature = Signature::new(*b"FGGS");
+
+/// Asymmetric FaceGen shape-coordinate subrecord.
+pub(crate) const FGGA: Signature = Signature::new(*b"FGGA");
+
+/// FaceGen texture-coordinate subrecord.
+pub(crate) const FGTS: Signature = Signature::new(*b"FGTS");
+
+/// NPC hair colour subrecord.
+pub(crate) const HCLR: Signature = Signature::new(*b"HCLR");
+
 impl RecordKind {
     /// Returns whether this kind is a placed reference (`REFR`, `ACHR` or `ACRE`).
     #[must_use]

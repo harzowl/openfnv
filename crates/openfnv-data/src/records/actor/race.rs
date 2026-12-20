@@ -6,7 +6,11 @@ use openfnv_formats_esm::Signature;
 use crate::{
     bytes::{text, u32_value},
     error::{DataError, Result},
-    signature::{DATA, EDID, ENAM, FNAM, FULL, HNAM, INDX, MNAM, MODL, NAM0, NAM1, VTCK},
+    records::actor::appearance::FaceGenValues,
+    signature::{
+        DATA, EDID, ENAM, FGGA, FGGS, FGTS, FNAM, FULL, HNAM, ICON, INDX, MNAM, MODL, NAM0, NAM1,
+        VTCK,
+    },
 };
 
 /// Offset of the race flags word within `DATA`.
@@ -25,7 +29,7 @@ const FLAG_PLAYABLE: u32 = 0x0000_0001;
 const FLAG_CHILD: u32 = 0x0000_0004;
 
 /// A decoded `RACE` record used by actor classification and race queries.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Race {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
@@ -59,6 +63,12 @@ pub struct Race {
 
     /// Selectable eye colour forms from the race `ENAM` list.
     pub eye_colors: Vec<FormId>,
+
+    /// Male FaceGen shape and texture coordinates.
+    pub male_facegen: FaceGenValues,
+
+    /// Female FaceGen shape and texture coordinates.
+    pub female_facegen: FaceGenValues,
 }
 
 /// One indexed race head or body model slot.
@@ -69,6 +79,9 @@ pub struct RacePart {
 
     /// Model path from `MODL`, when the slot carries a model.
     pub model: Option<String>,
+
+    /// Skin texture path from `ICON`, when present.
+    pub texture: Option<String>,
 }
 
 /// Which race model list the decoder is currently filling.
@@ -106,6 +119,7 @@ impl Race {
         let mut race = Self::default();
         let mut phase = PartPhase::None;
         let mut side = PartSide::None;
+        let mut facegen_side = PartSide::None;
 
         for (signature, data) in fields {
             race.apply(signature, data)?;
@@ -119,10 +133,19 @@ impl Race {
             } else if signature == HNAM || signature == ENAM {
                 phase = PartPhase::FaceGen;
                 side = PartSide::None;
+                facegen_side = PartSide::None;
                 race.apply_facegen_list(signature, data)?;
-            } else if signature == MNAM && phase != PartPhase::FaceGen {
+            } else if phase == PartPhase::FaceGen {
+                if signature == MNAM {
+                    facegen_side = PartSide::Male;
+                } else if signature == FNAM {
+                    facegen_side = PartSide::Female;
+                } else if matches!(signature, FGGS | FGGA | FGTS) {
+                    race.apply_facegen_field(facegen_side, signature, data)?;
+                }
+            } else if signature == MNAM {
                 side = PartSide::Male;
-            } else if signature == FNAM && phase != PartPhase::FaceGen {
+            } else if signature == FNAM {
                 side = PartSide::Female;
             } else if phase == PartPhase::Head || phase == PartPhase::Body {
                 race.apply_part_field(phase, side, signature, data)?;
@@ -130,6 +153,23 @@ impl Race {
         }
 
         Ok(race)
+    }
+
+    /// Applies one FaceGen coordinate array to the selected sex side.
+    fn apply_facegen_field(
+        &mut self,
+        side: PartSide,
+        signature: Signature,
+        chunk: &[u8],
+    ) -> Result<()> {
+        let target = match side {
+            PartSide::Male => &mut self.male_facegen,
+            PartSide::Female => &mut self.female_facegen,
+            PartSide::None => return Ok(()),
+        };
+        target.apply_field(signature, chunk)?;
+
+        Ok(())
     }
 
     /// Applies one race subrecord.
@@ -171,10 +211,16 @@ impl Race {
             INDX => parts.push(RacePart {
                 index: u32_value(INDX, chunk)?,
                 model: None,
+                texture: None,
             }),
             MODL => {
                 if let Some(part) = parts.last_mut() {
                     part.model = Some(text(MODL, chunk)?);
+                }
+            }
+            ICON => {
+                if let Some(part) = parts.last_mut() {
+                    part.texture = Some(text(ICON, chunk)?);
                 }
             }
             _ => {}

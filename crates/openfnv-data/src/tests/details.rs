@@ -1,7 +1,7 @@
 //! Reference teleport, interior lighting and record-kind detail tests.
 
 use super::*;
-use crate::{Cell, Eyes, Hair};
+use crate::{ActorBase, Cell, DataError, Eyes, Hair};
 
 #[test]
 fn decodes_a_reference_teleport() {
@@ -352,4 +352,73 @@ fn maps_model_bearing_object_signatures() {
             "{signature:?}"
         );
     }
+}
+
+#[test]
+fn decodes_race_icons_and_facegen_arrays() {
+    let race = crate::Race::decode(fields([
+        (b"NAM0", b""),
+        (b"MNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\HeadHuman.NIF\0"),
+        (b"ICON", b"Characters\\Male\\HeadHumanOld.dds\0"),
+        (b"INDX", &1u32.to_le_bytes()),
+        (b"ICON", b"Characters\\Head\\EarsHuman.dds\0"),
+        (b"FNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"Characters\\Head\\HeadFemale.NIF\0"),
+        (b"ICON", b"Characters\\Female\\HeadHumanOld.dds\0"),
+        (b"NAM1", b""),
+        (b"MNAM", b""),
+        (b"INDX", &0u32.to_le_bytes()),
+        (b"MODL", b"characters\\_Male\\UpperBody.nif\0"),
+        (b"ICON", b"Characters\\Male\\UpperBodyMale.dds\0"),
+        (b"HNAM", &0u32.to_le_bytes()),
+        (b"ENAM", &0u32.to_le_bytes()),
+        (b"MNAM", b""),
+        (b"FGGS", &floats(&[1.0, 2.0])),
+        (b"FGGA", &floats(&[3.0])),
+        (b"FGTS", &floats(&[4.0])),
+        (b"FNAM", b""),
+        (b"FGGS", &floats(&[5.0])),
+        (b"FGGA", &floats(&[6.0])),
+        (b"FGTS", &floats(&[7.0])),
+    ]))
+    .expect("race");
+
+    assert_eq!(
+        race.male_head_parts[0].texture.as_deref(),
+        Some("Characters\\Male\\HeadHumanOld.dds")
+    );
+    assert_eq!(race.male_head_parts[1].model, None);
+    assert_eq!(
+        race.male_head_parts[1].texture.as_deref(),
+        Some("Characters\\Head\\EarsHuman.dds")
+    );
+    assert_eq!(
+        race.female_head_parts[0].texture.as_deref(),
+        Some("Characters\\Female\\HeadHumanOld.dds")
+    );
+    assert_eq!(race.male_facegen.symmetric_shape, [1.0, 2.0]);
+    assert_eq!(race.male_facegen.asymmetric_shape, [3.0]);
+    assert_eq!(race.female_facegen.symmetric_texture, [7.0]);
+    assert_eq!(race.male_body_parts.len(), 1);
+}
+
+/// Serializes floats as little-endian FaceGen coordinate payload bytes.
+fn floats(values: &[f32]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(values.len() * 4);
+
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+
+    bytes
+}
+
+#[test]
+fn rejects_odd_sized_facegen_coordinate_payloads() {
+    let error = ActorBase::decode(fields([(b"FGGS", &[0u8; 6])])).expect_err("short fggs");
+
+    assert!(matches!(error, DataError::WrongSize { expected: 4, .. }));
 }
