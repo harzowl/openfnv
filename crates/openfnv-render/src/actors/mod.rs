@@ -15,7 +15,9 @@ use crate::material::world::WorldMaterial;
 use crate::{GameAssets, SessionHost};
 
 mod build;
+mod facegen;
 mod morphs;
+mod part;
 mod pose;
 pub(crate) mod rig;
 
@@ -68,6 +70,12 @@ pub(super) struct ActorPart {
     /// Index of the source mesh in the model scene.
     pub(super) mesh_index: usize,
 
+    /// Shape-morphed bind-pose positions when a FaceGen `.egm` sidecar applied.
+    pub(super) shape_positions: Option<Vec<openfnv_core::Position>>,
+
+    /// Normals recomputed from the shape-morphed positions.
+    pub(super) shape_normals: Option<Vec<openfnv_core::Direction>>,
+
     /// Whether this face part follows the lower-jaw mouth opening.
     pub(super) lower_jaw: bool,
 
@@ -91,6 +99,9 @@ pub(super) struct ActorInstance {
 
     /// Canonical skeleton hierarchy used for descendant propagation.
     pub(super) hierarchy: Vec<SceneNode>,
+
+    /// Inverse-bind matrix of the head skin bone for attached face parts.
+    pub(super) head_inverse_bind: Option<TransformMatrix>,
 
     /// Mesh parts in actor assembly order.
     pub(super) parts: Vec<ActorPart>,

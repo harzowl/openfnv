@@ -47,7 +47,11 @@ pub(super) fn update_actor(
     let head_bone = bones
         .get("Bip01 Head")
         .copied()
-        .or_else(|| head_bone_world(actor, &rotations));
+        .or_else(|| head_bone_world(actor, &rotations))
+        .map(|world| match actor.head_inverse_bind {
+            Some(inverse) => world.multiply(&inverse),
+            None => world,
+        });
 
     for part in &actor.parts {
         let context = PartPose {
@@ -214,31 +218,24 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
     let Some(mut mesh) = meshes.get_mut(&part.mesh_handle) else {
         return;
     };
-    let morphed = part
-        .morphs
+    let base_positions = part
+        .shape_positions
+        .as_deref()
+        .unwrap_or(source.geometry.positions.as_slice());
+    let base_normals = part
+        .shape_normals
+        .as_deref()
+        .unwrap_or(source.geometry.normals.as_slice());
+    let morphed = part.morphs.as_ref().and_then(|morphs| {
+        morphs.morphed_mesh(source, base_positions, base_normals, context.weights)
+    });
+    let (source_positions, source_normals) = morphed
         .as_ref()
-        .and_then(|morphs| morphs.morphed_mesh(source, context.weights));
-    let (source_positions, source_normals) = morphed.as_ref().map_or(
-        (
-            source.geometry.positions.as_slice(),
-            source.geometry.normals.as_slice(),
-        ),
-        |morphed| (morphed.positions.as_slice(), morphed.normals.as_slice()),
-    );
+        .map_or((base_positions, base_normals), |morphed| {
+            (morphed.positions.as_slice(), morphed.normals.as_slice())
+        });
     let jaw_drop = part.lower_jaw && morphed.is_none();
-    let equipment_bone = equipment_attachment_bone(
-        part.kind,
-        part.bone.as_deref(),
-        context.bones,
-        context.head_bone,
-    );
-    let attached =
-        matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair) || equipment_bone.is_some();
-    let attachment_bone = if matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair) {
-        context.head_bone
-    } else {
-        equipment_bone
-    };
+    let (attached, attachment_bone) = part_attachment(context, part);
     let (positions, normals) = if attached {
         attachment_vertices(
             context.actor,
@@ -261,6 +258,27 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
         )
     };
     write_mesh_attributes(&mut mesh, &positions, &normals);
+}
+
+/// Resolves whether one part attaches to a bone and which bone matrix it uses.
+fn part_attachment<'a>(
+    context: &'a PartPose<'a>,
+    part: &ActorPart,
+) -> (bool, Option<&'a TransformMatrix>) {
+    let is_head_attached = matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair);
+
+    if is_head_attached {
+        return (true, context.head_bone);
+    }
+
+    let equipment = equipment_attachment_bone(
+        part.kind,
+        part.bone.as_deref(),
+        context.bones,
+        context.head_bone,
+    );
+
+    (equipment.is_some(), equipment)
 }
 
 /// Resolves the skeleton bone matrix used by a bone-attached equipment part.
@@ -365,74 +383,4 @@ fn write_mesh_attributes(mesh: &mut Mesh, positions: &[Position], normals: &[Dir
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn translate_matrix(x: f32, y: f32, z: f32) -> TransformMatrix {
-        let mut matrix = TransformMatrix::IDENTITY;
-
-        matrix.first_row.w = x;
-        matrix.second_row.w = y;
-        matrix.third_row.w = z;
-
-        matrix
-    }
-
-    #[test]
-    fn weapon_bone_follows_hand_rotations() {
-        let hand_world = translate_matrix(10.0, 0.0, 0.0);
-        let weapon_world = translate_matrix(15.0, 0.0, 0.0);
-        let hierarchy = vec![
-            SceneNode {
-                name: Some("Bip01 R Hand".to_string()),
-                parent: None,
-                local: hand_world,
-                world: hand_world,
-            },
-            SceneNode {
-                name: Some("Weapon".to_string()),
-                parent: Some(0),
-                local: translate_matrix(5.0, 0.0, 0.0),
-                world: weapon_world,
-            },
-        ];
-        let rotation = BoneRotation {
-            bone: "Bip01 R Hand".to_string(),
-            axis: Direction::new(0.0, 0.0, 1.0),
-            angle: std::f32::consts::FRAC_PI_2,
-        };
-        let bones = pose_skeleton_bones(&hierarchy, &[rotation], None);
-        let point = bones
-            .get("Weapon")
-            .expect("weapon bone")
-            .transform_point(Position::ZERO);
-
-        assert!((point.x - 10.0).abs() < 1e-4, "{point:?}");
-        assert!((point.y - 5.0).abs() < 1e-4, "{point:?}");
-    }
-
-    #[test]
-    fn equipment_attachment_uses_named_bone_then_hand_fallback() {
-        let weapon = translate_matrix(15.0, 0.0, 0.0);
-        let hand = translate_matrix(10.0, 0.0, 0.0);
-        let head = translate_matrix(0.0, 0.0, 112.0);
-        let bones = HashMap::from([
-            ("Weapon".to_string(), weapon),
-            ("Bip01 R Hand".to_string(), hand),
-            ("Bip01 Head".to_string(), head),
-        ]);
-
-        assert_eq!(
-            equipment_attachment_bone(ActorPartKind::Weapon, Some("Weapon"), &bones, Some(&head)),
-            Some(&weapon)
-        );
-        assert_eq!(
-            equipment_attachment_bone(ActorPartKind::Weapon, Some("Missing"), &bones, Some(&head)),
-            Some(&hand)
-        );
-        assert_eq!(
-            equipment_attachment_bone(ActorPartKind::Equipment, None, &bones, Some(&head)),
-            None
-        );
-    }
-}
+mod tests;

@@ -8,6 +8,8 @@ use openfnv_formats_facegen::TriFile;
 use openfnv_formats_nif::Mesh as NifMesh;
 use openfnv_game::{LipWeights, PhonemeChannel};
 
+use super::facegen::{MorphedMesh, recomputed_normals, sidecar_path};
+
 /// Bound differential morph deltas for one lip phoneme channel.
 struct MorphTarget {
     /// Lip channel driving this differential morph.
@@ -15,15 +17,6 @@ struct MorphTarget {
 
     /// Per-vertex model-space offsets for this morph.
     deltas: Vec<Offset>,
-}
-
-/// Morphed model-space mesh positions and topology-recomputed normals.
-pub(super) struct MorphedMesh {
-    /// Morphed model-space vertex positions.
-    pub(super) positions: Vec<Position>,
-
-    /// Normals recomputed from the morphed triangle topology.
-    pub(super) normals: Vec<Direction>,
 }
 
 /// Loaded facial morph targets for one actor head or mouth mesh.
@@ -95,14 +88,12 @@ impl FaceMorphs {
     pub(super) fn morphed_mesh(
         &self,
         source: &NifMesh,
+        base_positions: &[Position],
+        base_normals: &[Direction],
         weights: &LipWeights,
     ) -> Option<MorphedMesh> {
-        let positions = self.morphed_positions(&source.geometry.positions, weights)?;
-        let normals = recomputed_normals(
-            &positions,
-            &source.geometry.indices,
-            &source.geometry.normals,
-        );
+        let positions = self.morphed_positions(base_positions, weights)?;
+        let normals = recomputed_normals(&positions, &source.geometry.indices, base_normals);
 
         Some(MorphedMesh { positions, normals })
     }
@@ -145,80 +136,9 @@ impl FaceMorphs {
     }
 }
 
-/// Recomputes area-weighted vertex normals from morphed triangle positions.
-fn recomputed_normals(
-    positions: &[Position],
-    indices: &[u32],
-    authored: &[Direction],
-) -> Vec<Direction> {
-    let mut sums = vec![Direction::new(0.0, 0.0, 0.0); positions.len()];
-
-    for triangle in indices.as_chunks::<3>().0 {
-        let (Some(a), Some(b), Some(c)) = (
-            position_at(positions, triangle[0]),
-            position_at(positions, triangle[1]),
-            position_at(positions, triangle[2]),
-        ) else {
-            continue;
-        };
-        let ab = a.offset_to(b);
-        let ac = a.offset_to(c);
-        let normal = Direction::new(
-            ab.y * ac.z - ab.z * ac.y,
-            ab.z * ac.x - ab.x * ac.z,
-            ab.x * ac.y - ab.y * ac.x,
-        );
-
-        for index in triangle {
-            if let Some(sum) = usize::try_from(*index)
-                .ok()
-                .and_then(|index| sums.get_mut(index))
-            {
-                sum.x += normal.x;
-                sum.y += normal.y;
-                sum.z += normal.z;
-            }
-        }
-    }
-
-    sums.into_iter()
-        .enumerate()
-        .map(|(index, sum)| {
-            let length_sq = sum.x * sum.x + sum.y * sum.y + sum.z * sum.z;
-
-            if length_sq > 1.0e-12 {
-                sum.normalized()
-            } else {
-                authored
-                    .get(index)
-                    .copied()
-                    .unwrap_or(Direction::new(0.0, 1.0, 0.0))
-                    .normalized()
-            }
-        })
-        .collect()
-}
-
-/// Returns one vertex position by triangle index.
-fn position_at(positions: &[Position], index: u32) -> Option<Position> {
-    usize::try_from(index)
-        .ok()
-        .and_then(|index| positions.get(index).copied())
-}
-
 /// Converts a `.nif` model path into its companion `.tri` path.
 fn tri_path_for(model_path: &str) -> Option<String> {
-    let lower = model_path.to_ascii_lowercase();
-
-    if !lower.ends_with(".nif") {
-        return None;
-    }
-
-    let mut path = model_path[..model_path.len() - 4].to_string();
-
-    path.push_str(".tri");
-
-    Some(path)
+    sidecar_path(model_path, ".tri")
 }
 
 /// Maps one `.tri` speech label to its `.lip` phoneme channel.
@@ -312,7 +232,14 @@ mod tests {
             }],
         };
         let weights = aah_weights(1.0);
-        let morphed = morphs.morphed_mesh(&mesh, &weights).expect("morphed mesh");
+        let morphed = morphs
+            .morphed_mesh(
+                &mesh,
+                &mesh.geometry.positions,
+                &mesh.geometry.normals,
+                &weights,
+            )
+            .expect("morphed mesh");
         let expected = Direction::new(0.0, -1.0, 1.0).normalized();
 
         assert!((morphed.positions[2].z - 2.0).abs() < 1e-5);
@@ -353,7 +280,14 @@ mod tests {
         )
         .expect("head morphs");
         let weights = aah_weights(1.0);
-        let morphed = morphs.morphed_mesh(mesh, &weights).expect("morphed mesh");
+        let morphed = morphs
+            .morphed_mesh(
+                mesh,
+                &mesh.geometry.positions,
+                &mesh.geometry.normals,
+                &weights,
+            )
+            .expect("morphed mesh");
         let changed = morphed
             .normals
             .iter()

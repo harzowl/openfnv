@@ -8,6 +8,7 @@ pub(crate) mod fade;
 pub(crate) mod imposter;
 pub(crate) mod spawn;
 pub(crate) mod stream;
+pub(crate) mod textures;
 pub(crate) mod worker;
 pub(crate) mod world;
 

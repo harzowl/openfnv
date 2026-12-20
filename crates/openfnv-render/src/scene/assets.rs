@@ -12,12 +12,17 @@ use crate::terrain::material::{
     ATTRIBUTE_TERRAIN_WEIGHTS_3,
 };
 use bevy::asset::RenderAssetUsages;
-use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use bevy::pbr::StandardMaterial;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, Face, TextureDimension, TextureFormat};
-use openfnv_formats_dds::{Dds, PixelFormat};
+use bevy::render::render_resource::Face;
+
+pub(crate) use super::textures::{
+    ActorTextureCache, is_eye_mesh, load_actor_texture_handle, load_texture_handle,
+    resolve_actor_texture_path, tint_material,
+};
+pub use super::textures::{image_from_bytes, image_from_shared_bytes};
+pub(crate) use super::textures::{image_from_dds, image_from_dds_linear};
 
 /// Builds one Bevy mesh from extracted vertices.
 ///
@@ -145,44 +150,6 @@ pub(crate) fn source_scene_mesh(material: RenderMaterial, textured: bool) -> Sce
     }
 }
 
-/// Resolves one actor mesh texture path, honouring an eye-colour override.
-pub(crate) fn resolve_actor_texture_path<'a>(
-    mesh: &'a openfnv_formats_nif::Mesh,
-    eye_texture: Option<&'a str>,
-    face_part: bool,
-) -> Option<&'a str> {
-    let is_eye = face_part
-        && mesh
-            .name
-            .as_deref()
-            .is_some_and(|name| name.to_ascii_lowercase().contains("eye"));
-
-    if is_eye && let Some(path) = eye_texture {
-        return Some(path);
-    }
-
-    mesh.material
-        .textures
-        .as_ref()?
-        .paths
-        .iter()
-        .find(|path| !path.is_empty())
-        .map(String::as_str)
-}
-
-/// Loads one archive texture into the Bevy image store.
-pub(crate) fn load_texture_handle(
-    source: &openfnv_assets::AssetSource,
-    path: &str,
-    images: &mut Assets<Image>,
-) -> Option<Handle<Image>> {
-    let bytes = source.read_archive_path(path)?;
-    let dds = Dds::from_shared_bytes(bytes).ok()?;
-    let image = image_from_dds(&dds)?;
-
-    Some(images.add(image))
-}
-
 /// Builds a world material from extracted render state.
 ///
 /// Texture handles are passed separately so a prepared mesh can name its
@@ -276,120 +243,6 @@ fn cull_mode(material: &RenderMaterial) -> Option<Face> {
         CullMode::None => None,
         CullMode::Back => Some(Face::Back),
         CullMode::Front => Some(Face::Front),
-    }
-}
-
-/// Decodes DDS bytes into a Bevy image for a runtime UI or scene resource.
-pub fn image_from_bytes(bytes: &[u8]) -> Option<Image> {
-    let dds = Dds::from_bytes(bytes.to_vec()).ok()?;
-
-    image_from_dds(&dds)
-}
-
-/// Decodes shared DDS bytes into a Bevy image without copying the payload.
-pub fn image_from_shared_bytes(bytes: std::sync::Arc<[u8]>) -> Option<Image> {
-    let dds = Dds::from_shared_bytes(bytes).ok()?;
-
-    image_from_dds(&dds)
-}
-
-/// Converts one DDS texture to a Bevy image.
-///
-/// Keeps every mip level, expands 24-bit pixels to RGBA and samples with
-/// repeat addressing. Colour textures are uploaded with sRGB decoding.
-pub(crate) fn image_from_dds(dds: &Dds) -> Option<Image> {
-    image_from_dds_format(dds, true)
-}
-
-/// Converts one DDS data texture to a linear Bevy image.
-///
-/// Normal maps and noise maps hold numeric data rather than display colour
-/// and keep their stored channel values without sRGB decoding.
-pub(crate) fn image_from_dds_linear(dds: &Dds) -> Option<Image> {
-    image_from_dds_format(dds, false)
-}
-
-/// Converts one DDS texture with selectable sRGB sampling.
-fn image_from_dds_format(dds: &Dds, srgb: bool) -> Option<Image> {
-    let format = texture_format(dds.format(), srgb)?;
-
-    if dds.levels().is_empty() {
-        return None;
-    }
-
-    let mut data = Vec::new();
-
-    for level in dds.levels() {
-        let bytes = dds.data().get(level.offset..level.offset + level.size)?;
-
-        if matches!(
-            dds.format(),
-            PixelFormat::Uncompressed { bytes_per_pixel: 3 }
-        ) {
-            for pixel in bytes.as_chunks::<3>().0 {
-                data.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
-            }
-        } else {
-            data.extend_from_slice(bytes);
-        }
-    }
-
-    let mut image = Image::new_uninit(
-        Extent3d {
-            width: dds.width(),
-            height: dds.height(),
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        format,
-        RenderAssetUsages::default(),
-    );
-    image.texture_descriptor.mip_level_count = dds.levels().len() as u32;
-    image.data = Some(data);
-    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-        address_mode_u: ImageAddressMode::Repeat,
-        address_mode_v: ImageAddressMode::Repeat,
-        address_mode_w: ImageAddressMode::Repeat,
-        mag_filter: ImageFilterMode::Linear,
-        min_filter: ImageFilterMode::Linear,
-        mipmap_filter: ImageFilterMode::Linear,
-        ..ImageSamplerDescriptor::default()
-    });
-
-    Some(image)
-}
-
-/// Maps a DDS pixel format onto a Bevy texture format.
-///
-/// Returns `None` for channel layouts Bevy cannot consume directly. `srgb`
-/// selects sRGB sampling for colour textures; data textures stay linear.
-fn texture_format(format: PixelFormat, srgb: bool) -> Option<TextureFormat> {
-    match format {
-        PixelFormat::Dxt1 => Some(if srgb {
-            TextureFormat::Bc1RgbaUnormSrgb
-        } else {
-            TextureFormat::Bc1RgbaUnorm
-        }),
-        PixelFormat::Dxt3 => Some(if srgb {
-            TextureFormat::Bc2RgbaUnormSrgb
-        } else {
-            TextureFormat::Bc2RgbaUnorm
-        }),
-        PixelFormat::Dxt5 => Some(if srgb {
-            TextureFormat::Bc3RgbaUnormSrgb
-        } else {
-            TextureFormat::Bc3RgbaUnorm
-        }),
-        PixelFormat::Ati1 => Some(TextureFormat::Bc4RUnorm),
-        PixelFormat::Ati2 => Some(TextureFormat::Bc5RgUnorm),
-        PixelFormat::Uncompressed {
-            bytes_per_pixel: 3 | 4,
-        } => Some(if srgb {
-            TextureFormat::Rgba8UnormSrgb
-        } else {
-            TextureFormat::Rgba8Unorm
-        }),
-        PixelFormat::Uncompressed { .. } => None,
     }
 }
 

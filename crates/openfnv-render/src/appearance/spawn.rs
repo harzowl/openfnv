@@ -10,13 +10,16 @@ use openfnv_core::{Seconds, TransformMatrix};
 use openfnv_formats_kf::parse;
 use openfnv_formats_nif::Mesh as NifMesh;
 use openfnv_game::Appearance;
-use openfnv_models::{ActorPartKind, Model, ModelCache, RaceActorPart, multiply};
+use openfnv_models::{
+    ActorPartKind, Model, ModelCache, RaceActorPart, actor_mesh_visible, multiply,
+};
 
 use super::{AppearancePreviewState, PREVIEW_LAYER, PreviewActor, PreviewStores};
 use crate::actors::rig;
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{
     load_texture_handle, material_from_scene, mesh_from_scene, resolve_actor_texture_path,
+    tint_material,
 };
 use crate::scene::world::SceneMesh;
 use crate::{GameAssets, RenderMaterial, Vertex};
@@ -43,6 +46,9 @@ struct PreviewBuild<'a> {
 
     /// Sampled skeleton pose for the preview idle.
     posed: Option<&'a HashMap<String, TransformMatrix>>,
+
+    /// Inverse-bind matrix of the head skin bone for attached face parts.
+    head_inverse_bind: Option<TransformMatrix>,
 }
 
 /// Owned preview entity and asset targets receiving new meshes.
@@ -81,12 +87,19 @@ pub(super) fn spawn_actor<'w>(
     let source = Arc::clone(&assets.source);
     let cache = assets.model_cache_handle();
     let posed = preview_pose(&source, &cache);
+    let head_inverse_bind = actor
+        .parts
+        .iter()
+        .find(|part| part.kind == ActorPartKind::Head)
+        .and_then(|part| cache.model(&source, &part.model))
+        .and_then(|model| model.inverse_bind("Bip01 Head"));
     let build = PreviewBuild {
         source: &source,
         cache: &cache,
         actor,
         appearance,
         posed: posed.as_ref(),
+        head_inverse_bind,
     };
     let mut output = PreviewOutput {
         state,
@@ -114,9 +127,19 @@ fn spawn_preview_part(
     let Some(scene) = model.scene() else {
         return;
     };
-    let attachment = preview_attachment(part, build.source, build.cache);
+    let mut attachment = preview_attachment(part, build.source, build.cache);
+
+    if matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair)
+        && let (Some(transform), Some(inverse)) = (&mut attachment, build.head_inverse_bind)
+    {
+        *transform = transform.multiply(&inverse);
+    }
 
     for mesh in &scene.meshes {
+        if !actor_mesh_visible(part.kind, mesh.name.as_deref(), false) {
+            continue;
+        }
+
         let sources = PreviewMeshSource {
             model: &model,
             mesh,
@@ -138,8 +161,9 @@ fn spawn_preview_mesh(
     let source_mesh = sources.mesh;
     let texture_path = resolve_actor_texture_path(
         source_mesh,
+        part.kind,
+        part.texture.as_deref(),
         build.actor.eye_texture.as_deref(),
-        part.kind == ActorPartKind::Face,
     );
     let texture = texture_path
         .and_then(|path| load_texture_handle(build.source, path, &mut output.stores.images));
@@ -174,10 +198,14 @@ fn preview_vertices(
     let source_mesh = sources.mesh;
 
     if part.kind == ActorPartKind::Face || part.kind == ActorPartKind::Hair {
-        let bone = build
+        let posed_head = build
             .posed
-            .and_then(|nodes| nodes.get("Bip01 Head").copied())
-            .or(sources.attachment);
+            .and_then(|nodes| nodes.get("Bip01 Head"))
+            .map(|world| match build.head_inverse_bind {
+                Some(inverse) => multiply(world, &inverse),
+                None => *world,
+            });
+        let bone = posed_head.or(sources.attachment);
         let world = bone.map_or(source_mesh.world, |bone| {
             multiply(&bone, &source_mesh.world)
         });
@@ -263,28 +291,17 @@ fn spawn_preview_entity(
 /// TODO(#29): replace these tint multipliers with FaceGen `.egm`/`.egt`
 /// mode evaluation and generated skin/hair textures.
 fn apply_preview_tint(material: &mut WorldMaterial, kind: ActorPartKind, appearance: Appearance) {
-    let tint = match kind {
-        ActorPartKind::Hair => {
-            let color = appearance.hair_color;
-
-            [color.red, color.green, color.blue].map(|value| f32::from(value) / 255.0)
-        }
+    let color = match kind {
+        ActorPartKind::Hair => appearance.hair_color,
         ActorPartKind::Head | ActorPartKind::Body => {
-            let shade = 1.0 - 0.07 * f32::from(appearance.skin_tone.min(5));
+            let shade = ((1.0 - 0.07 * f32::from(appearance.skin_tone.min(5))) * 255.0) as u8;
 
-            [shade, shade, shade]
+            openfnv_core::ByteRgba::new(shade, shade, shade, 255)
         }
         ActorPartKind::Face | ActorPartKind::Equipment | ActorPartKind::Weapon => return,
     };
-    let base = material.base_mut();
-    let color = base.base_color.to_srgba();
 
-    base.base_color = Color::srgba(
-        color.red * tint[0],
-        color.green * tint[1],
-        color.blue * tint[2],
-        color.alpha,
-    );
+    tint_material(material, color);
 }
 
 /// Converts one NIF mesh and prepared vertices into the renderer scene-mesh form.

@@ -4,30 +4,28 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
-use openfnv_core::{FormId, TransformMatrix};
-use openfnv_formats_nif::Mesh as NifMesh;
+use openfnv_core::{ByteRgba, FormId, TransformMatrix};
+use openfnv_data::FaceGenValues;
 use openfnv_game::Session;
 use openfnv_models::{
-    ActorPartKind, Model, ModelCache, RaceActorPart, actor_equipment_parts, actor_head_model,
-    hair_actor_part, race_actor_parts, reference_transform,
+    ActorPartKind, ModelCache, RaceActorPart, actor_facegen_values, actor_hair_color,
+    actor_render_parts, race_body_facegen_model, reference_transform,
 };
 use openfnv_world::World;
 
-use super::morphs::FaceMorphs;
+use super::facegen::FaceGenCache;
+use super::part::{PartBuild, build_part};
 use super::{ActorAssetStores, ActorInstance, ActorPart};
-use crate::scene::assets::{
-    load_texture_handle, material_from_scene, mesh_from_vertices, resolve_actor_texture_path,
-    source_scene_mesh,
-};
-use crate::{GameAssets, RenderMaterial, Vertex};
+use crate::GameAssets;
+use crate::scene::assets::ActorTextureCache;
 
 /// One placed actor captured from the world before asset loading.
-struct ActorSnapshot {
+pub(super) struct ActorSnapshot {
     /// Placed reference FormID.
     reference: FormId,
 
     /// Reference model-to-world transform.
-    transform: TransformMatrix,
+    pub(super) transform: TransformMatrix,
 
     /// Skeleton model path when the actor base names one.
     skeleton: Option<String>,
@@ -36,7 +34,19 @@ struct ActorSnapshot {
     parts: Vec<RaceActorPart>,
 
     /// Eye texture path selected from the actor's eye-colour record.
-    eye_texture: Option<String>,
+    pub(super) eye_texture: Option<String>,
+
+    /// Hair tint from the actor base record.
+    pub(super) hair_color: ByteRgba,
+
+    /// Combined race and actor FaceGen shape/texture coordinates.
+    pub(super) facegen: FaceGenValues,
+
+    /// Whether equipped headwear selects the hat hair variant.
+    pub(super) wearing_headgear: bool,
+
+    /// Race body FaceGen texture-model path for skin modulation.
+    pub(super) body_facegen_model: Option<String>,
 
     /// Default locomotion idle path for the actor's sex.
     default_idle: Option<String>,
@@ -56,10 +66,22 @@ pub(super) fn spawn_cell_actors(
     let source = assets.source.clone();
     let cache = assets.model_cache_handle();
     let snapshots = snapshot_cell_actors(session, cell);
+    let mut facegen_cache = FaceGenCache::default();
+    let mut texture_cache = ActorTextureCache::default();
 
     snapshots
         .into_iter()
-        .filter_map(|snapshot| spawn_actor(commands, &source, &cache, snapshot, stores))
+        .filter_map(|snapshot| {
+            spawn_actor(
+                commands,
+                &source,
+                &cache,
+                snapshot,
+                &mut facegen_cache,
+                &mut texture_cache,
+                stores,
+            )
+        })
         .collect()
 }
 
@@ -106,17 +128,8 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
     let owner = world
         .form_data(reference.form())
         .map(openfnv_world::Form::id)?;
-    let mut parts = race_actor_parts(world, race, female);
-    let head = actor_head_model(&parts).map(str::to_string);
-
-    if let (Some(head), Some(hair)) = (head, actor.hair)
-        && let Some(part) = hair_actor_part(world, hair, &head)
-    {
-        parts.push(part);
-    }
-
-    parts.extend(actor_equipment_parts(world, base, female));
-
+    let (parts, equipment) = actor_render_parts(world, base)?;
+    let wearing_headgear = equipment.wearing_headgear();
     let eye_texture = actor
         .eyes
         .and_then(|form| world.eyes_by_form(form))
@@ -135,6 +148,10 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
         skeleton: actor.model.clone(),
         parts,
         eye_texture,
+        hair_color: actor_hair_color(world, base),
+        facegen: actor_facegen_values(world, base, female),
+        wearing_headgear,
+        body_facegen_model: race_body_facegen_model(world, race, female),
         default_idle: Some(default_idle),
         walk_idle: Some(walk_idle),
     })
@@ -146,6 +163,8 @@ fn spawn_actor(
     source: &AssetSource,
     cache: &ModelCache,
     snapshot: ActorSnapshot,
+    facegen_cache: &mut FaceGenCache,
+    texture_cache: &mut ActorTextureCache,
     stores: &mut ActorAssetStores<'_>,
 ) -> Option<ActorInstance> {
     let hierarchy = snapshot
@@ -154,6 +173,47 @@ fn spawn_actor(
         .and_then(|path| cache.model(source, path))
         .map(|model| model.hierarchy().to_vec())
         .unwrap_or_default();
+    let parts = build_actor_parts(
+        commands,
+        source,
+        cache,
+        &snapshot,
+        facegen_cache,
+        texture_cache,
+        stores,
+    );
+    let head_inverse_bind = parts
+        .iter()
+        .find(|part| part.kind == ActorPartKind::Head)
+        .and_then(|part| part.model.inverse_bind("Bip01 Head"));
+
+    Some(ActorInstance {
+        reference: snapshot.reference,
+        transform: snapshot.transform,
+        phase: f32::from(snapshot.reference.plugin_id().raw()) * 0.37
+            + (snapshot.reference.object_id().raw() % 628) as f32 / 100.0,
+        hierarchy,
+        head_inverse_bind,
+        parts,
+        default_idle: snapshot.default_idle,
+        walk_idle: snapshot.walk_idle,
+        animation_source: None,
+        animation_sequence: None,
+        animation_start: 0.0,
+        animation_looping: true,
+    })
+}
+
+/// Builds every render part of one actor snapshot.
+fn build_actor_parts(
+    commands: &mut Commands,
+    source: &AssetSource,
+    cache: &ModelCache,
+    snapshot: &ActorSnapshot,
+    facegen_cache: &mut FaceGenCache,
+    texture_cache: &mut ActorTextureCache,
+    stores: &mut ActorAssetStores<'_>,
+) -> Vec<ActorPart> {
     let mut parts = Vec::new();
 
     for part in &snapshot.parts {
@@ -173,111 +233,20 @@ fn spawn_actor(
                 mesh_index,
                 mesh: source_mesh,
             };
-            let Some(built) = build_part(commands, source, &snapshot, input, stores) else {
-                continue;
-            };
 
-            parts.push(built);
+            if let Some(built) = build_part(
+                commands,
+                source,
+                snapshot,
+                input,
+                facegen_cache,
+                texture_cache,
+                stores,
+            ) {
+                parts.push(built);
+            }
         }
     }
 
-    Some(ActorInstance {
-        reference: snapshot.reference,
-        transform: snapshot.transform,
-        phase: f32::from(snapshot.reference.plugin_id().raw()) * 0.37
-            + (snapshot.reference.object_id().raw() % 628) as f32 / 100.0,
-        hierarchy,
-        parts,
-        default_idle: snapshot.default_idle,
-        walk_idle: snapshot.walk_idle,
-        animation_source: None,
-        animation_sequence: None,
-        animation_start: 0.0,
-        animation_looping: true,
-    })
-}
-
-/// Inputs for building one source mesh of an actor part.
-struct PartBuild<'a> {
-    /// Actor part role and model path.
-    part: &'a RaceActorPart,
-
-    /// Parsed part model owning the source mesh.
-    model: Arc<Model>,
-
-    /// Index of the source mesh in the model scene.
-    mesh_index: usize,
-
-    /// Source NIF mesh.
-    mesh: &'a NifMesh,
-}
-
-/// Builds one actor mesh part, its material, texture and entity.
-fn build_part(
-    commands: &mut Commands,
-    source: &AssetSource,
-    snapshot: &ActorSnapshot,
-    input: PartBuild<'_>,
-    stores: &mut ActorAssetStores<'_>,
-) -> Option<ActorPart> {
-    let path = resolve_actor_texture_path(
-        input.mesh,
-        snapshot.eye_texture.as_deref(),
-        input.part.kind == ActorPartKind::Face,
-    );
-    let image = path.and_then(|path| load_texture_handle(source, path, &mut stores.images));
-    let render_material = RenderMaterial::from_nif(&input.mesh.material);
-    let scene_mesh = source_scene_mesh(render_material, image.is_some());
-    let material = material_from_scene(&scene_mesh, std::slice::from_ref(&image));
-    let material_handle = stores.materials.add(material);
-    let world = snapshot.transform.multiply(&input.mesh.world);
-    let vertices = Vertex::from_mesh_with_world(input.mesh, &world);
-    let bevy_mesh = mesh_from_vertices(&vertices, &input.mesh.geometry.indices, |color| color)?;
-    let mesh_handle = stores.meshes.add(bevy_mesh);
-    let entity = commands
-        .spawn((
-            Mesh3d(mesh_handle.clone()),
-            MeshMaterial3d(material_handle.clone()),
-            Transform::IDENTITY,
-            Visibility::Visible,
-        ))
-        .id();
-    let lower_jaw = input.part.kind == ActorPartKind::Face && is_lower_jaw_part(&input.part.model);
-    let morphs = match input.part.kind {
-        ActorPartKind::Head | ActorPartKind::Face => FaceMorphs::load(
-            source,
-            &input.part.model,
-            input.mesh.geometry.positions.len(),
-        ),
-        ActorPartKind::Body
-        | ActorPartKind::Hair
-        | ActorPartKind::Equipment
-        | ActorPartKind::Weapon => None,
-    };
-
-    Some(ActorPart {
-        kind: input.part.kind,
-        entity,
-        mesh_handle,
-        material_handle,
-        image_handle: image,
-        model: input.model,
-        mesh_index: input.mesh_index,
-        lower_jaw,
-        morphs,
-        bone: input
-            .part
-            .bone_attachment
-            .as_ref()
-            .map(|attachment| attachment.bone.clone()),
-    })
-}
-
-/// Returns whether an actor part model follows the lower-jaw opening.
-fn is_lower_jaw_part(model: &str) -> bool {
-    let lower = model.to_ascii_lowercase();
-
-    lower.contains("mouthhuman")
-        || lower.contains("teethlowerhuman")
-        || lower.contains("tonguehuman")
+    parts
 }
