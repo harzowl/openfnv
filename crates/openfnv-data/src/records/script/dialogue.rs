@@ -7,8 +7,8 @@ use super::record::Script;
 use crate::bytes::{f32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{
-    CTDA, DATA, EDID, FULL, LNAM, NAM1, NEXT, PNAM, QSTI, SCDA, SCHR, SCRO, SCRV, SCTX, SCVR, SLSD,
-    SNAM, TCFU, TCLT, TRDT,
+    CTDA, DATA, EDID, FULL, LNAM, NAM1, NAME, NEXT, PNAM, QSTI, SCDA, SCHR, SCRO, SCRV, SCTX, SCVR,
+    SLSD, SNAM, TCFU, TCLT, TRDT,
 };
 
 /// One compiled condition from a `CTDA` subrecord.
@@ -160,17 +160,25 @@ impl DialogueTopic {
                 PNAM if data.len() >= 4 => topic.priority = f32_value(signature, data)?,
                 DATA => {
                     topic.topic_type = data.first().copied().unwrap_or(0);
-
-                    if data.len() >= 2 {
-                        topic.flags = u16::from_le_bytes([data[0], data[1]]);
-                        topic.topic_type = if data.len() >= 4 { data[3] } else { data[0] };
-                    }
+                    topic.flags = u16::from(data.get(1).copied().unwrap_or(0));
                 }
                 _ => {}
             }
         }
 
         Ok(topic)
+    }
+
+    /// Returns whether this topic is offered in the top-level topic list.
+    #[must_use]
+    pub const fn is_top_level(&self) -> bool {
+        self.flags & 0x0002 != 0
+    }
+
+    /// Returns whether this topic is a remapped rumour.
+    #[must_use]
+    pub const fn is_remapped_rumors(&self) -> bool {
+        self.flags & 0x0001 != 0
     }
 }
 
@@ -227,6 +235,9 @@ pub struct DialogueInfo {
 
     /// Listener animation idle from the response `LNAM`.
     pub listener_animation: Option<FormId>,
+
+    /// Topics added to the player's known topics from `NAME`.
+    pub add_topics: Vec<FormId>,
 }
 
 /// Decodes the 24-byte `TRDT` response data payload.
@@ -307,6 +318,13 @@ impl DialogueInfo {
                         info.follow_up_infos.push(FormId::from_raw(raw));
                     }
                 }
+                NAME if data.len() >= 4 => {
+                    let raw = u32_value(NAME, data)?;
+
+                    if raw != 0 {
+                        info.add_topics.push(FormId::from_raw(raw));
+                    }
+                }
                 CTDA => info.conditions.push(DialogueCondition::decode(data)?),
                 SCHR => {
                     if script_fields
@@ -352,13 +370,13 @@ impl DialogueInfo {
     /// Returns whether the response lists random lines.
     #[must_use]
     pub const fn is_random(&self) -> bool {
-        self.data.flags & 0x0200 != 0
+        self.data.flags & 0x0002 != 0
     }
 
     /// Returns whether the response is a goodbye line.
     #[must_use]
     pub const fn is_goodbye(&self) -> bool {
-        self.data.flags & 0x0100 != 0
+        self.data.flags & 0x0001 != 0
     }
 
     /// Returns the first spoken line text, or an empty string.

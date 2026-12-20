@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::fields;
-use crate::{DataError, DialogueInfo, Quest, Script, ScriptReference};
+use crate::{DataError, DialogueInfo, DialogueTopic, Quest, Script, ScriptReference};
 
 fn script_header() -> Vec<u8> {
     let mut data = vec![0u8; 20];
@@ -223,4 +223,29 @@ fn rejects_truncated_trdt_payloads() {
             ..
         }
     ));
+}
+
+#[test]
+fn decodes_dialogue_topic_data_and_info_flags_and_added_topics() {
+    let topic = DialogueTopic::decode(fields([
+        (b"DATA", &[3, 2, 0, 0]),
+        (b"FULL", b"Top level\0"),
+    ]))
+    .expect("topic");
+
+    assert_eq!(topic.topic_type, 3);
+    assert_eq!(topic.flags, 0x0002);
+    assert!(topic.is_top_level());
+    assert!(!topic.is_remapped_rumors());
+
+    let added = 0x0010_1234u32.to_le_bytes();
+    let info = DialogueInfo::decode(
+        Some(FormId::from_raw(0x0010_5531)),
+        fields([(b"DATA", &[0, 0, 1, 0]), (b"NAME", &added)]),
+    )
+    .expect("info");
+
+    assert!(info.is_goodbye());
+    assert!(!info.is_random());
+    assert_eq!(info.add_topics, [FormId::from_raw(0x0010_1234)]);
 }

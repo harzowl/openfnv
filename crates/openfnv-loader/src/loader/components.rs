@@ -215,6 +215,10 @@ pub(crate) fn decode_dialogue_info(
         *follow_up = Loader::resolve(plugin, load_order, *follow_up)?;
     }
 
+    for topic in &mut response.add_topics {
+        *topic = Loader::resolve(plugin, load_order, *topic)?;
+    }
+
     if let Some(animation) = response.speaker_animation.as_mut() {
         *animation = Loader::resolve(plugin, load_order, *animation)?;
     }

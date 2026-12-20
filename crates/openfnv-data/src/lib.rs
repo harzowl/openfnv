@@ -28,7 +28,9 @@ pub use records::armor_addon::ArmorAddon;
 pub use records::bounds::{ObjectBounds, PrimitiveKind, ReferencePrimitive};
 pub use records::class::Class;
 pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
-pub use records::dialogue::{DialogueCondition, DialogueInfo, DialogueResponseLine, DialogueTopic};
+pub use records::dialogue::{
+    DialogueCondition, DialogueInfo, DialogueInfoData, DialogueResponseLine, DialogueTopic,
+};
 pub use records::faction::{Faction, FactionRank, FactionReaction, FactionRelation};
 pub use records::form_list::FormList;
 pub use records::furniture::Furniture;
