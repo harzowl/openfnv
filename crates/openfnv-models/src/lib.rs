@@ -7,6 +7,7 @@
 //! on the Bevy renderer.
 
 pub mod actor;
+mod appearance;
 mod cache;
 pub mod collision;
 mod equipment;
@@ -18,6 +19,10 @@ pub use actor::{
     BoneRotation, SkinnedVertices, pose_hierarchy_locals, pose_part_nodes, rotate_posed_nodes,
     skin_mesh_positions, skin_mesh_positions_and_normals, skin_mesh_vertices,
 };
+pub use appearance::{
+    actor_facegen_values, actor_hair_color, actor_mesh_visible, actor_render_parts,
+    race_body_facegen_model,
+};
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalColliders, LocalShape};
 pub use collision::{
@@ -26,7 +31,10 @@ pub use collision::{
     snapshot_colliders_in_window, static_colliders, static_colliders_around,
     static_colliders_around_cached, static_colliders_around_cancellable,
 };
-pub use equipment::{actor_equipment_parts, equipment_parts_for_items};
+pub use equipment::{
+    WornEquipment, actor_equipment, actor_equipment_parts, equipment_for_items,
+    equipment_parts_for_items,
+};
 pub use focus::{ActorHeadFocus, actor_base_head_focus};
 pub use placement::{
     ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_head_model,

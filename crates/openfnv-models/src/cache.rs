@@ -90,6 +90,19 @@ impl Model {
     pub fn bound(&self) -> Option<Bound> {
         self.bound
     }
+
+    /// Returns the inverse-bind matrix of one named skeleton bone.
+    #[must_use]
+    pub fn inverse_bind(&self, bone: &str) -> Option<TransformMatrix> {
+        self.scene.as_ref()?.meshes.iter().find_map(|mesh| {
+            let skin = mesh.skin.as_ref()?;
+
+            skin.bones
+                .iter()
+                .find(|entry| entry.name.as_deref() == Some(bone))
+                .map(|entry| entry.inverse_bind)
+        })
+    }
 }
 
 /// Thread-safe bounded cache of parsed models shared by streaming workers.

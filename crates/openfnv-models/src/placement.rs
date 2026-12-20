@@ -69,6 +69,12 @@ pub struct RaceActorPart {
     /// Archive model path of the part.
     pub model: String,
 
+    /// Race-part skin texture path from the source race record.
+    pub texture: Option<String>,
+
+    /// Biped slot index replaced by this race body part, when applicable.
+    pub biped_slot: Option<u8>,
+
     /// Skeleton bone the part attaches to, when it follows a bone.
     pub bone_attachment: Option<BoneAttachment>,
 }
@@ -196,7 +202,8 @@ pub fn hair_actor_part(
     hair_style: FormId,
     head_model: &str,
 ) -> Option<RaceActorPart> {
-    let model = world.hair_by_form(hair_style)?.model.as_deref()?;
+    let hair = world.hair_by_form(hair_style)?;
+    let model = hair.model.as_deref()?;
 
     if !is_renderable_actor_model(model) {
         return None;
@@ -205,6 +212,8 @@ pub fn hair_actor_part(
     Some(RaceActorPart {
         kind: ActorPartKind::Hair,
         model: model.to_string(),
+        texture: hair.icon.clone(),
+        biped_slot: None,
         bone_attachment: Some(BoneAttachment {
             model: head_model.to_string(),
             bone: "Bip01 Head".to_string(),
@@ -236,14 +245,14 @@ pub fn race_actor_parts(world: &World, race: FormId, female: bool) -> Vec<RaceAc
     } else {
         (&race.male_head_parts, &race.male_body_parts)
     };
-    let head_model = head_parts
+    let head_part = head_parts
         .iter()
         .find(|part| part.index == 0)
-        .and_then(|part| part.model.as_deref())
-        .filter(|model| is_renderable_actor_model(model));
+        .filter(|part| part.model.as_deref().is_some_and(is_renderable_actor_model));
+    let head_model = head_part.and_then(|part| part.model.as_deref());
     let mut parts = Vec::new();
 
-    push_head_part(&mut parts, head_model);
+    push_head_part(&mut parts, head_part);
     push_face_parts(&mut parts, head_parts, head_model);
     push_body_parts(&mut parts, body_parts);
 
@@ -251,14 +260,19 @@ pub fn race_actor_parts(world: &World, race: FormId, female: bool) -> Vec<RaceAc
 }
 
 /// Appends the base head mesh when it names a renderable model.
-fn push_head_part(parts: &mut Vec<RaceActorPart>, head_model: Option<&str>) {
-    let Some(model) = head_model else {
+fn push_head_part(parts: &mut Vec<RaceActorPart>, head: Option<&openfnv_data::RacePart>) {
+    let Some(head) = head else {
+        return;
+    };
+    let Some(model) = head.model.as_deref() else {
         return;
     };
 
     parts.push(RaceActorPart {
         kind: ActorPartKind::Head,
         model: model.to_string(),
+        texture: head.texture.clone(),
+        biped_slot: None,
         bone_attachment: None,
     });
 }
@@ -285,6 +299,8 @@ fn push_face_parts(
         parts.push(RaceActorPart {
             kind: ActorPartKind::Face,
             model: model.to_string(),
+            texture: part.texture.clone(),
+            biped_slot: None,
             bone_attachment: Some(BoneAttachment {
                 model: head.to_string(),
                 bone: "Bip01 Head".to_string(),
@@ -308,6 +324,8 @@ fn push_body_parts(parts: &mut Vec<RaceActorPart>, body_parts: &[openfnv_data::R
             parts.push(RaceActorPart {
                 kind: ActorPartKind::Body,
                 model: model.to_string(),
+                texture: part.texture.clone(),
+                biped_slot: u8::try_from(part.index + 2).ok(),
                 bone_attachment: None,
             });
         }

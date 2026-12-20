@@ -7,7 +7,8 @@ use openfnv_data::{
 };
 use openfnv_world::{CellHandle, FormHandle, ReferenceHandle, World};
 
-use super::{is_debug_model, is_visible_world_model, reference_placements};
+use super::{ActorPartKind, is_debug_model, is_visible_world_model, reference_placements};
+use crate::actor_mesh_visible;
 
 /// Adds one synthetic form with the supplied raw ID and kind.
 fn add(world: &mut World, raw: u32, kind: RecordKind) -> FormHandle {
@@ -158,4 +159,42 @@ fn places_speed_tree_records() {
     let reference = place(&mut world, base, cell, 0xa00);
 
     assert_eq!(placed_models(&world, reference), ["Trees\\WhiteOak01.spt"]);
+}
+
+#[test]
+fn hides_dismemberment_caps_and_selects_complementary_hair_variants() {
+    for name in [
+        "MeatCapBody:0",
+        "MeatCapLimbs:0",
+        "MeatCapNeckHead:0",
+        "bodycaps",
+        "limbcaps",
+        "meathead01",
+        "meatneck01",
+    ] {
+        assert!(!actor_mesh_visible(ActorPartKind::Body, Some(name), false));
+        assert!(!actor_mesh_visible(
+            ActorPartKind::Equipment,
+            Some(name),
+            false
+        ));
+    }
+
+    assert!(actor_mesh_visible(
+        ActorPartKind::Head,
+        Some("HeadMale"),
+        false
+    ));
+    assert!(actor_mesh_visible(
+        ActorPartKind::Hair,
+        Some("NoHat"),
+        false
+    ));
+    assert!(!actor_mesh_visible(ActorPartKind::Hair, Some("Hat"), false));
+    assert!(!actor_mesh_visible(
+        ActorPartKind::Hair,
+        Some("NoHat"),
+        true
+    ));
+    assert!(actor_mesh_visible(ActorPartKind::Hair, Some("Hat"), true));
 }

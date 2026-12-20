@@ -6,11 +6,47 @@ use openfnv_world::World;
 
 use crate::placement::{ActorPartKind, BoneAttachment, RaceActorPart, is_renderable_actor_model};
 
-/// Returns renderable worn equipment for an actor base's default inventory.
+/// Biped slots covering the head or hair for hair-mesh selection.
+const HEAD_COVER_SLOTS: u32 = (1 << 0) | (1 << 1) | (1 << 9) | (1 << 10) | (1 << 14);
+
+/// Worn equipment parts and the biped slots they replace.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WornEquipment {
+    /// Worn armor, addon and held-weapon parts in selection order.
+    pub parts: Vec<RaceActorPart>,
+
+    /// Biped slot bits occupied by worn equipment.
+    pub occupied_slots: u32,
+}
+
+impl WornEquipment {
+    /// Returns whether worn headwear changes the selected hair mesh.
+    #[must_use]
+    pub const fn wearing_headgear(&self) -> bool {
+        self.occupied_slots & HEAD_COVER_SLOTS != 0
+    }
+
+    /// Returns whether worn equipment replaces one biped slot.
+    #[must_use]
+    pub const fn occupies(&self, slot: u8) -> bool {
+        slot < 32 && self.occupied_slots & (1u32 << slot) != 0
+    }
+
+    /// Removes race body parts whose biped slot worn equipment replaces.
+    #[must_use]
+    pub fn filter_replaced(&self, parts: Vec<RaceActorPart>) -> Vec<RaceActorPart> {
+        parts
+            .into_iter()
+            .filter(|part| part.biped_slot.is_none_or(|slot| !self.occupies(slot)))
+            .collect()
+    }
+}
+
+/// Returns renderable worn equipment and replaced slots for an actor base.
 #[must_use]
-pub fn actor_equipment_parts(world: &World, actor: FormId, female: bool) -> Vec<RaceActorPart> {
+pub fn actor_equipment(world: &World, actor: FormId, female: bool) -> WornEquipment {
     let Some(base) = world.actor_base_by_form(actor) else {
-        return Vec::new();
+        return WornEquipment::default();
     };
     let items: Vec<FormId> = base
         .items
@@ -19,19 +55,24 @@ pub fn actor_equipment_parts(world: &World, actor: FormId, female: bool) -> Vec<
         .map(|entry| entry.item)
         .collect();
 
-    equipment_parts_for_items(world, &items, female, base.model.as_deref())
+    equipment_for_items(world, &items, female, base.model.as_deref())
 }
 
-/// Selects non-conflicting worn armor, its addon models and the first held weapon.
+/// Returns renderable worn equipment parts for an actor base's default inventory.
 #[must_use]
-pub fn equipment_parts_for_items(
+pub fn actor_equipment_parts(world: &World, actor: FormId, female: bool) -> Vec<RaceActorPart> {
+    actor_equipment(world, actor, female).parts
+}
+
+/// Selects non-conflicting worn armor, addon models, replaced slots and the first held weapon.
+#[must_use]
+pub fn equipment_for_items(
     world: &World,
     items: &[FormId],
     female: bool,
     skeleton: Option<&str>,
-) -> Vec<RaceActorPart> {
-    let mut parts = Vec::new();
-    let mut occupied_slots = 0u32;
+) -> WornEquipment {
+    let mut equipment = WornEquipment::default();
     let mut weapon_selected = false;
 
     for item_form in items {
@@ -41,46 +82,63 @@ pub fn equipment_parts_for_items(
 
         match item.kind {
             ItemKind::Armor => {
-                apply_armor_item(world, item, female, &mut parts, &mut occupied_slots);
+                apply_armor_item(world, item, female, &mut equipment);
             }
             ItemKind::Weapon if !weapon_selected => {
-                weapon_selected = push_weapon_part(item, skeleton, &mut parts);
+                weapon_selected = push_weapon_part(item, skeleton, &mut equipment.parts);
             }
             _ => {}
         }
     }
 
-    parts
+    equipment
+}
+
+/// Returns renderable worn equipment parts for an explicit item list.
+#[must_use]
+pub fn equipment_parts_for_items(
+    world: &World,
+    items: &[FormId],
+    female: bool,
+    skeleton: Option<&str>,
+) -> Vec<RaceActorPart> {
+    equipment_for_items(world, items, female, skeleton).parts
 }
 
 /// Appends one armor item and its addon models when its slots are free.
-fn apply_armor_item(
-    world: &World,
-    item: &Item,
-    female: bool,
-    parts: &mut Vec<RaceActorPart>,
-    occupied_slots: &mut u32,
-) {
-    if item.biped_slots != 0 && *occupied_slots & item.biped_slots != 0 {
+fn apply_armor_item(world: &World, item: &Item, female: bool, equipment: &mut WornEquipment) {
+    if item.biped_slots != 0 && equipment.occupied_slots & item.biped_slots != 0 {
         return;
     }
 
-    let before = parts.len();
+    let before = equipment.parts.len();
 
-    push_equipment_model(parts, armor_model(item, female));
+    push_equipment_model(&mut equipment.parts, armor_model(item, female));
+
+    if equipment.parts.len() > before {
+        equipment.occupied_slots |= item.biped_slots;
+    }
 
     if let Some(list_form) = item.biped_model_list
         && let Some(list) = world.form_list_by_form(list_form)
     {
         for addon_form in &list.forms {
-            if let Some(addon) = world.armor_addon_by_form(*addon_form) {
-                push_equipment_model(parts, addon_model(addon, female));
+            let Some(addon) = world.armor_addon_by_form(*addon_form) else {
+                continue;
+            };
+
+            if addon.biped_slots != 0 && equipment.occupied_slots & addon.biped_slots != 0 {
+                continue;
+            }
+
+            let before = equipment.parts.len();
+
+            push_equipment_model(&mut equipment.parts, addon_model(addon, female));
+
+            if equipment.parts.len() > before {
+                equipment.occupied_slots |= addon.biped_slots;
             }
         }
-    }
-
-    if parts.len() > before {
-        *occupied_slots |= item.biped_slots;
     }
 }
 
@@ -100,6 +158,8 @@ fn push_weapon_part(item: &Item, skeleton: Option<&str>, parts: &mut Vec<RaceAct
     parts.push(RaceActorPart {
         kind: ActorPartKind::Weapon,
         model: model.to_string(),
+        texture: None,
+        biped_slot: None,
         bone_attachment: Some(BoneAttachment {
             model: skeleton.to_string(),
             bone: "Weapon".to_string(),
@@ -148,6 +208,8 @@ fn push_equipment_model(parts: &mut Vec<RaceActorPart>, model: Option<&str>) {
     parts.push(RaceActorPart {
         kind: ActorPartKind::Equipment,
         model: model.to_string(),
+        texture: None,
+        biped_slot: None,
         bone_attachment: None,
     });
 }
