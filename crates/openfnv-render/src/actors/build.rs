@@ -249,7 +249,10 @@ fn build_part(
             &input.part.model,
             input.mesh.geometry.positions.len(),
         ),
-        ActorPartKind::Body | ActorPartKind::Hair | ActorPartKind::Equipment => None,
+        ActorPartKind::Body
+        | ActorPartKind::Hair
+        | ActorPartKind::Equipment
+        | ActorPartKind::Weapon => None,
     };
 
     Some(ActorPart {
@@ -262,6 +265,11 @@ fn build_part(
         mesh_index: input.mesh_index,
         lower_jaw,
         morphs,
+        bone: input
+            .part
+            .bone_attachment
+            .as_ref()
+            .map(|attachment| attachment.bone.clone()),
     })
 }
 

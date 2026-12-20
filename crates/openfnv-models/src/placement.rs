@@ -1,7 +1,7 @@
 //! Shared static and collection model placements from world references.
 
 use openfnv_core::{FormId, TransformMatrix};
-use openfnv_data::{ItemKind, RecordKind};
+use openfnv_data::RecordKind;
 use openfnv_world::World;
 
 use crate::transform::{multiply, placement_transform, reference_transform};
@@ -55,6 +55,9 @@ pub enum ActorPartKind {
 
     /// Worn armor or clothing mesh skinned with the actor body.
     Equipment,
+
+    /// Held weapon mesh attached to the actor weapon bone.
+    Weapon,
 }
 
 /// One bind-pose model of a placed humanoid actor.
@@ -194,40 +197,6 @@ pub fn actor_head_model(parts: &[RaceActorPart]) -> Option<&str> {
         .map(|part| part.model.as_str())
 }
 
-/// Returns the first renderable worn-armor biped model from an actor base.
-#[must_use]
-pub fn actor_equipment_parts(world: &World, actor: FormId, female: bool) -> Vec<RaceActorPart> {
-    let Some(base) = world.actor_base_by_form(actor) else {
-        return Vec::new();
-    };
-
-    for entry in &base.items {
-        let Some(item) = world.item_by_form(entry.item) else {
-            continue;
-        };
-
-        if item.kind != ItemKind::Armor {
-            continue;
-        }
-
-        let model = if female {
-            item.female_biped_model.as_deref()
-        } else {
-            item.biped_model.as_deref()
-        };
-
-        if let Some(model) = model.filter(|model| is_renderable_actor_model(model)) {
-            return vec![RaceActorPart {
-                kind: ActorPartKind::Equipment,
-                model: model.to_string(),
-                bone_attachment: None,
-            }];
-        }
-    }
-
-    Vec::new()
-}
-
 /// Builds one actor hair part attached to the supplied head model.
 #[must_use]
 pub fn hair_actor_part(
@@ -354,7 +323,7 @@ fn push_body_parts(parts: &mut Vec<RaceActorPart>, body_parts: &[openfnv_data::R
 }
 
 /// Returns whether a race part path names a renderable NIF mesh.
-fn is_renderable_actor_model(model: &str) -> bool {
+pub(crate) fn is_renderable_actor_model(model: &str) -> bool {
     let normalized = model.replace('/', "\\").to_ascii_lowercase();
 
     !is_debug_model(model) && normalized.ends_with(".nif")

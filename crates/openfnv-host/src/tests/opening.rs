@@ -14,6 +14,7 @@ use openfnv_world::World;
 
 use super::*;
 
+mod equipment_tests;
 mod focus_tests;
 mod trigger_tests;
 
@@ -376,17 +377,19 @@ fn doc_actor_wears_shipped_field_hand_outfit_geometry() {
         .expect("Doc reference");
     let base = world.reference_actor_base(doc).expect("Doc actor base");
     let parts = openfnv_models::actor_equipment_parts(&world, base, false);
+    let outfit = parts
+        .iter()
+        .find(|part| {
+            part.model
+                .eq_ignore_ascii_case(r"armor\republicans\republican_02.nif")
+        })
+        .expect("field hand outfit part");
 
-    assert_eq!(parts.len(), 1);
-    assert_eq!(parts[0].kind, openfnv_models::ActorPartKind::Equipment);
-    assert_eq!(
-        parts[0].model.to_ascii_lowercase(),
-        r"armor\republicans\republican_02.nif"
-    );
+    assert_eq!(outfit.kind, openfnv_models::ActorPartKind::Equipment);
 
     let cache = ModelCache::default();
     let model = cache
-        .model(&assets, &parts[0].model)
+        .model(&assets, &outfit.model)
         .expect("field hand outfit model");
     let scene = model.scene().expect("outfit scene");
 

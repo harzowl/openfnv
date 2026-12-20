@@ -274,7 +274,7 @@ fn apply_preview_tint(material: &mut WorldMaterial, kind: ActorPartKind, appeara
 
             [shade, shade, shade]
         }
-        ActorPartKind::Face | ActorPartKind::Equipment => return,
+        ActorPartKind::Face | ActorPartKind::Equipment | ActorPartKind::Weapon => return,
     };
     let base = material.base_mut();
     let color = base.base_color.to_srgba();

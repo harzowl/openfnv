@@ -109,6 +109,7 @@ fn stores_leveled_lists_armor_addons_and_actor_bases() {
     let addon = ArmorAddon {
         editor_id: Some("TestAddon".to_string()),
         name: Some("Test Addon".to_string()),
+        ..ArmorAddon::default()
     };
     world
         .set_armor_addon(addon_form, addon.clone())

@@ -73,6 +73,9 @@ pub(super) struct ActorPart {
 
     /// Companion FaceGen speech morphs when the mesh supplies a `.tri` file.
     pub(super) morphs: Option<Arc<morphs::FaceMorphs>>,
+
+    /// Skeleton bone this part attaches to, when it follows one.
+    pub(super) bone: Option<String>,
 }
 
 /// One spawned placed actor and its presentation state.

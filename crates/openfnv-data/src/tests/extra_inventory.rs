@@ -80,10 +80,17 @@ fn decodes_armor_addons_and_actor_bases() {
     let addon = ArmorAddon::decode(fields([
         (b"EDID", b"TestAddon\0"),
         (b"FULL", b"Test Addon\0"),
+        (b"MODL", b"armor\\male.nif\0"),
+        (b"MOD3", b"armor\\female.nif\0"),
     ]))
     .expect("armor addon");
     assert_eq!(addon.editor_id.as_deref(), Some("TestAddon"));
     assert_eq!(addon.name.as_deref(), Some("Test Addon"));
+    assert_eq!(addon.biped_model.as_deref(), Some("armor\\male.nif"));
+    assert_eq!(
+        addon.female_biped_model.as_deref(),
+        Some("armor\\female.nif")
+    );
 
     let mut acbs = vec![0u8; 24];
     acbs[0..4].copy_from_slice(&0x0000_0080u32.to_le_bytes());

@@ -4,7 +4,7 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::text;
 use crate::error::Result;
-use crate::signature::{EDID, FULL};
+use crate::signature::{EDID, FULL, MOD3, MODL};
 
 /// Display naming fields of an `ARMA` armor addon record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,6 +14,12 @@ pub struct ArmorAddon {
 
     /// Display name from `FULL`.
     pub name: Option<String>,
+
+    /// Male biped model path from `MODL`.
+    pub biped_model: Option<String>,
+
+    /// Female biped model path from `MOD3`.
+    pub female_biped_model: Option<String>,
 }
 
 impl ArmorAddon {
@@ -25,6 +31,8 @@ impl ArmorAddon {
             match subrecord {
                 EDID => addon.editor_id = Some(text(subrecord, payload)?),
                 FULL => addon.name = Some(text(subrecord, payload)?),
+                MODL => addon.biped_model = Some(text(subrecord, payload)?),
+                MOD3 => addon.female_biped_model = Some(text(subrecord, payload)?),
                 _ => {}
             }
         }

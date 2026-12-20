@@ -65,6 +65,8 @@ fn form_list_record() -> Vec<u8> {
 fn addon_record() -> Vec<u8> {
     let mut addon = tag(b"EDID", b"TestAddon\0");
     addon.extend_from_slice(&tag(b"FULL", b"Test Addon\0"));
+    addon.extend_from_slice(&tag(b"MODL", b"armor\\male.nif\0"));
+    addon.extend_from_slice(&tag(b"MOD3", b"armor\\female.nif\0"));
 
     record(b"ARMA", 0x833, 0, addon)
 }
@@ -166,7 +168,18 @@ fn loads_items_containers_and_form_lists() {
     assert_eq!(armor.script, Some(id(0x837)));
 
     let addon = world.armor_addon_by_form(id(0x833)).expect("addon");
-    assert_eq!(addon.name.as_deref(), Some("Test Addon"));
+    assert_eq!(
+        (
+            addon.name.as_deref(),
+            addon.biped_model.as_deref(),
+            addon.female_biped_model.as_deref()
+        ),
+        (
+            Some("Test Addon"),
+            Some("armor\\male.nif"),
+            Some("armor\\female.nif")
+        )
+    );
 
     let leveled = world.leveled_item_by_form(id(0x835)).expect("leveled item");
     assert_eq!(leveled.chance_none, 10);

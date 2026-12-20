@@ -187,6 +187,7 @@ fn seed_biped_models(world: &mut World) {
             openfnv_data::ArmorAddon {
                 editor_id: Some("TestAddon".to_string()),
                 name: Some("Test Addon".to_string()),
+                ..openfnv_data::ArmorAddon::default()
             },
         )
         .expect("armor addon");

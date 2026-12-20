@@ -179,9 +179,12 @@ Display and editor strings are NUL-terminated UTF-8 or Windows-1252; invalid UTF
 
 Armor (`ARMO`) records store model collections numbered as `MODL`, `MOD2`, `MOD3`
 and `MOD4`; the item decoder keeps the first collection path as the male biped model
-and the third as the female biped model. Actor bases retain repeated `CNTO` inventory
-stacks; the loader resolves their item links and the placed-actor renderer uses the
-first renderable armor item as the actor's worn outfit geometry.
+and the third as the female biped model. Armor addon (`ARMA`) records decode their
+matching `MODL` male and `MOD3` female biped models. Actor bases retain repeated
+`CNTO` inventory stacks; the loader resolves their item links, and worn-equipment
+selection expands each armor's `BIPL` addon list for gloves and other pieces while
+skipping armor whose biped slots are already occupied. The first renderable weapon in
+the inventory contributes its `MODL` model attached to the skeleton `Weapon` bone.
 
 Statics, doors and activators decode `OBND` into local minimum and maximum bounds.
 Placed references decode the 32-byte `XPRM` collision primitive layout into its box
