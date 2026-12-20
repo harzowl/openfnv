@@ -23,9 +23,8 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 openfnv = { version = "0.1.0", path = "../../crates/openfnv" }
 openfnv-settings = { version = "0.1.0", path = "../../crates/openfnv-settings" }
+repo-tools = { version = "0.1.0", path = "../../docs/repo-kit/helpers/rust/repo-tools" }
 tracing.workspace = true
-tracing-appender.workspace = true
-tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

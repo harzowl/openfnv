@@ -84,11 +84,11 @@ Possible values:
 - Environment: `OPENFNV_TRACE_OUT`
 - TOML: `diagnostics.trace_out`
 - Override: `--set diagnostics.trace_out=<VALUE>`
-- Default: a timestamped file under <data-dir>/traces/
+- Default: a timestamped file under <data-dir>/logs/traces/
 
 Where `--trace` writes the report; a missing parent directory is created.
 
-Defaults to a timestamped file under the data directory's `traces/`.
+Defaults to a timestamped file under the data directory's `logs/traces/`.
 
 ```sh
 openfnv --trace-out trace.json

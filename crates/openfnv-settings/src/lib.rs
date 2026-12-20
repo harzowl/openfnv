@@ -85,7 +85,7 @@ pub struct Paths {
     /// ```sh
     /// openfnv --game-data-dir "/path/to/Fallout New Vegas/Data"
     /// ```
-    #[config(cli, env, required)]
+    #[config(cli, env, secret, required)]
     pub game_data_dir: PathBuf,
 
     /// Directory for logs, saves and trace reports.
@@ -99,6 +99,7 @@ pub struct Paths {
     #[config(
         cli,
         env,
+        secret,
         default = repo_tools::config::default_data_dir("openfnv"),
         default_text = "platform data directory"
     )]
@@ -127,12 +128,17 @@ pub struct Diagnostics {
 
     /// Where `--trace` writes the report; a missing parent directory is created.
     ///
-    /// Defaults to a timestamped file under the data directory's `traces/`.
+    /// Defaults to a timestamped file under the data directory's `logs/traces/`.
     ///
     /// ```sh
     /// openfnv --trace-out trace.json
     /// ```
-    #[config(cli, env, default_text = "a timestamped file under <data-dir>/traces/")]
+    #[config(
+        cli,
+        env,
+        secret,
+        default_text = "a timestamped file under <data-dir>/logs/traces/"
+    )]
     pub trace_out: Option<PathBuf>,
 }
 

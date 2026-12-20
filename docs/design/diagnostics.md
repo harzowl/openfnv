@@ -11,7 +11,8 @@ form, `OPENFNV_TRACE` the environment alias and `diagnostics.trace` the TOML key
 
 ## Logs
 
-The file is `OpenFNV.log` in the OpenFNV data directory:
+The daily file is `openfnv-<UTC date>.log` under `logs/` in the OpenFNV data
+directory (for example `logs/openfnv-2026-12-20.log`):
 
 | Platform | Default data directory                               |
 | -------- | ---------------------------------------------------- |
@@ -20,13 +21,16 @@ The file is `OpenFNV.log` in the OpenFNV data directory:
 | Windows  | `%LOCALAPPDATA%\openfnv`                             |
 | Fallback | `$TMPDIR/openfnv`                                    |
 
-Set `--data-dir` or `OPENFNV_DATA_DIR` to override it. The writer is non-blocking and rolls
-daily, so a slow disk does not stall the frame thread. Console output mirrors
-the same events on stderr. Set `RUST_LOG` to override the filter for a run.
+Set `--data-dir` or `OPENFNV_DATA_DIR` to override it. The shared
+`repo_tools::trace` writer is non-blocking and rotates on the UTC date
+boundary, so a slow disk does not stall the frame thread. Console output
+mirrors the same events on stderr. Set `RUST_LOG` to override the filter for a
+run.
 
-The panic hook logs the panic through `tracing` before the default handler
-prints it. Bevy's `LogPlugin` is disabled so the app owns the subscriber and
-the hook. Crash reports and minidumps stay local; there is no telemetry.
+The shared trace runtime installs the panic hook that logs the panic through
+`tracing` before the default handler prints it. Bevy's `LogPlugin` is disabled
+so the app owns the subscriber and the hook. Crash reports and minidumps stay
+local; there is no telemetry.
 Expected startup data failures print one `error:` line to stderr and exit with
 status 2 instead of panicking, without printing host paths.
 
@@ -61,9 +65,9 @@ cargo run --release -p openfnv-app -- \
   --trace all
 ```
 
-The report is written under `traces/` in the data directory. The file name is
-printed at startup; set `--trace-out` or `OPENFNV_TRACE_OUT` to choose another
-path. Open the JSON in <https://ui.perfetto.dev> or `chrome://tracing`.
+The report is written under `logs/traces/` in the data directory. The file
+name is printed at startup; set `--trace-out` or `OPENFNV_TRACE_OUT` to choose
+another path. Open the JSON in <https://ui.perfetto.dev> or `chrome://tracing`.
 
 `--trace` selects a group. A bare `--trace` means `all`. The generated
 [configuration reference](../configuration.md#diagnostics) lists the current

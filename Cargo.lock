@@ -4082,9 +4082,8 @@ dependencies = [
  "bevy",
  "openfnv",
  "openfnv-settings",
+ "repo-tools",
  "tracing",
- "tracing-appender",
- "tracing-subscriber",
 ]
 
 [[package]]

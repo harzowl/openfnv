@@ -32,7 +32,7 @@ Options:
       --trace-out <TRACE_OUT>
           Where `--trace` writes the report; a missing parent directory is created.
           
-          Default: a timestamped file under <data-dir>/traces/.
+          Default: a timestamped file under <data-dir>/logs/traces/.
           
           [env: OPENFNV_TRACE_OUT]
 

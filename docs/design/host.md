@@ -88,8 +88,9 @@ The host draws the retail reticle with the shipped `Interface\HUD\glow_crosshair
 
 ## Diagnostics
 
-The app writes a console log and a daily file log under the OpenFNV data
-directory. `--trace` adds a Chrome Trace Event Format report; see
+The app writes a console log and a daily `<program>-<UTC date>.log` file under
+the OpenFNV data directory's `logs/` folder via the shared `repo_tools::trace`
+runtime. `--trace` adds a Chrome Trace Event Format report; see
 [diagnostics](diagnostics.md). The report path is printed at startup and can be
 overridden with `--trace-out`. The default filter logs state transitions and
 cell/batch boundaries; per-frame detail stays at trace level and costs nothing
