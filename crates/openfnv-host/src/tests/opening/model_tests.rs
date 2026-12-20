@@ -79,9 +79,8 @@ fn opening_doc_house_places_every_model_bearing_reference() {
         let Some(model) = world.model_path(base) else {
             continue;
         };
-        let lower = model.to_ascii_lowercase();
 
-        if !lower.ends_with(".nif") || lower.contains("marker") {
+        if model.to_ascii_lowercase().contains("marker") {
             continue;
         }
 
@@ -100,4 +99,30 @@ fn opening_doc_house_places_every_model_bearing_reference() {
 
     assert!(checked > 250, "checked only {checked} references");
     assert!(missing.is_empty(), "missing placements: {missing:?}");
+}
+
+#[test]
+fn retail_tree_references_are_placed_with_their_speed_tree_models() {
+    let Some((world, _assets)) = load_retail_world_and_assets() else {
+        return;
+    };
+    let reference = world
+        .references()
+        .find_map(|(_, reference)| {
+            let base = reference.base();
+            let data = world.form_data(base)?;
+
+            (data.kind() == RecordKind::Tree).then_some(reference)
+        })
+        .expect("tree reference");
+    let mut placements = Vec::new();
+
+    reference_placements(&world, reference, &mut placements);
+
+    assert!(
+        placements
+            .iter()
+            .any(|placement| placement.model.to_ascii_lowercase().ends_with(".spt")),
+        "missing tree placement"
+    );
 }

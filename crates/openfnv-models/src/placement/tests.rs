@@ -7,7 +7,7 @@ use openfnv_data::{
 };
 use openfnv_world::{CellHandle, FormHandle, ReferenceHandle, World};
 
-use super::{is_debug_model, is_renderable_world_model, reference_placements};
+use super::{is_debug_model, is_visible_world_model, reference_placements};
 
 /// Adds one synthetic form with the supplied raw ID and kind.
 fn add(world: &mut World, raw: u32, kind: RecordKind) -> FormHandle {
@@ -73,7 +73,8 @@ fn skips_marker_models_and_keeps_visible_models() {
     assert!(!is_debug_model(
         "Effects\\Ambient\\Industrial\\IndFXLightRays01.NIF"
     ));
-    assert!(!is_renderable_world_model("Trees\\WhiteOak01.spt"));
+    assert!(is_visible_world_model("Trees\\WhiteOak01.spt"));
+    assert!(!is_visible_world_model("MarkerXHeading.nif"));
 }
 
 #[test]
@@ -142,7 +143,7 @@ fn places_furniture_and_item_models() {
 }
 
 #[test]
-fn skips_speed_tree_records_until_vegetation_rendering_lands() {
+fn places_speed_tree_records() {
     let (mut world, base, cell) = scene(RecordKind::Tree);
     world
         .set_static(
@@ -156,5 +157,5 @@ fn skips_speed_tree_records_until_vegetation_rendering_lands() {
 
     let reference = place(&mut world, base, cell, 0xa00);
 
-    assert!(placed_models(&world, reference).is_empty());
+    assert_eq!(placed_models(&world, reference), ["Trees\\WhiteOak01.spt"]);
 }

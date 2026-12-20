@@ -107,7 +107,7 @@ pub fn reference_placements(
         return;
     };
 
-    if !is_renderable_world_model(model) {
+    if !is_visible_world_model(model) {
         return;
     }
 
@@ -368,7 +368,7 @@ fn collection_placements(
             continue;
         };
 
-        if !is_renderable_world_model(model) {
+        if !is_visible_world_model(model) {
             continue;
         }
 
@@ -385,14 +385,13 @@ fn collection_placements(
     }
 }
 
-/// Returns whether a model path names a renderable NIF placement.
+/// Returns whether a model path names a visible world placement.
 ///
-/// SpeedTree `.spt` models and editor-only marker geometry are skipped here;
-/// vegetation rendering is tracked by #30.
-fn is_renderable_world_model(model: &str) -> bool {
-    let normalized = model.replace('/', "\\").to_ascii_lowercase();
-
-    normalized.ends_with(".nif") && !is_debug_model(model)
+/// Editor-only marker geometry is skipped. Other model paths, including
+/// SpeedTree `.spt` trees, are placed; NIF consumers skip unsupported models
+/// until vegetation rendering lands under #30.
+fn is_visible_world_model(model: &str) -> bool {
+    !is_debug_model(model)
 }
 
 /// Returns whether a model path names editor-only marker geometry.
