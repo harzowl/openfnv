@@ -89,3 +89,26 @@ fn invalid_plugin_exits_cleanly_without_host_paths() {
     );
     assert!(!stderr.contains(&*game_data.to_string_lossy()), "{stderr}");
 }
+
+#[test]
+fn startup_writes_dated_log_file() {
+    let root = temp_case("daily-log");
+    let data_dir = root.join("app-data");
+    let stderr = run_app(&root, &root.join("game-data-missing"), &data_dir);
+    let expected = data_dir.join("logs").join(format!(
+        "openfnv-{}.log",
+        repo_tools::trace::current_utc_date()
+    ));
+
+    assert!(
+        expected.is_file(),
+        "expected daily log at {}; stderr: {stderr}",
+        expected.display()
+    );
+
+    let log = fs::read_to_string(&expected).expect("read daily log");
+
+    assert!(log.contains("logging started"), "{log}");
+
+    let _ = fs::remove_dir_all(&root);
+}

@@ -14,26 +14,28 @@ use openfnv::host::{
 };
 use openfnv::render::RenderSettings;
 use openfnv_settings::{ConfigError, Settings};
+use repo_tools::config::Loaded;
 
 mod startup;
 mod trace;
 
 fn main() -> ExitCode {
-    let settings = match load_settings() {
-        Ok(settings) => settings,
+    let loaded = match load_settings() {
+        Ok(loaded) => loaded,
         Err(error) => return fail(error),
     };
-    let logging = match trace::init(&settings) {
-        Ok(logging) => logging,
-        Err(error) => return fail(error),
-    };
+    let Loaded {
+        settings,
+        guards,
+        audit: _,
+    } = loaded;
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
-    let loaded = tracing::info_span!("startup").in_scope(|| startup::load_world(&settings));
-    let (startup_world, assets) = match loaded {
+    let loaded_world = tracing::info_span!("startup").in_scope(|| startup::load_world(&settings));
+    let (startup_world, assets) = match loaded_world {
         Ok(loaded) => loaded,
         Err(error) => {
-            drop(logging);
+            drop(guards);
 
             return fail(error);
         }
@@ -60,7 +62,7 @@ fn main() -> ExitCode {
                     }),
                     ..WindowPlugin::default()
                 })
-                // The app owns the subscriber and panic hook.
+                // The app owns the shared repo_tools subscriber and panic hook.
                 .disable::<bevy::log::LogPlugin>(),
         )
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
@@ -70,9 +72,9 @@ fn main() -> ExitCode {
         .insert_resource(GameAssets::new(assets));
 
     install_settings(&mut app, settings);
-    trace::add_frame_timer(&mut app);
+    trace::add_frame_timer(&mut app, guards.as_ref());
     app.run();
-    drop(logging);
+    drop(guards);
 
     ExitCode::SUCCESS
 }
@@ -83,10 +85,10 @@ fn install_settings(app: &mut App, settings: Settings) {
         .insert_resource(InGameSettings::from_sections(Settings::SECTIONS));
 }
 
-/// Loads settings or exits with help or a CLI parse error.
-fn load_settings() -> Result<Settings, ConfigError> {
-    match Settings::load() {
-        Ok(settings) => Ok(settings),
+/// Loads settings and initializes shared trace support, or exits with clap's status.
+fn load_settings() -> Result<Loaded<Settings>, ConfigError> {
+    match Settings::builder().trace_with(trace::options).load() {
+        Ok(loaded) => Ok(loaded),
         Err(ConfigError::Cli { source }) => source.exit(),
         Err(error) => Err(error),
     }
