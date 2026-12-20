@@ -31,17 +31,21 @@ impl Session {
     }
 
     /// Returns the reference whose head the dialogue focus camera frames.
+    ///
+    /// Only player-initiated conversations open the dialogue menu that drives
+    /// the focus camera; scripted speech keeps the player's view unchanged and
+    /// the camera always frames the conversation partner.
     #[must_use]
     pub fn dialogue_focus_speaker(&self) -> Option<FormId> {
-        if let Some(line) = self.dialogue.active.as_ref() {
-            return Some(line.speaker);
+        if !self.dialogue.player_talk {
+            return None;
         }
 
-        if !self.dialogue.topics.is_empty() {
-            return self.dialogue.speaker;
+        if self.dialogue.active.is_none() && self.dialogue.topics.is_empty() {
+            return None;
         }
 
-        None
+        self.dialogue.speaker
     }
 
     /// Publishes the speaker head bound computed by the asset host.

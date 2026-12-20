@@ -3,17 +3,22 @@
 use openfnv_obscript::ScriptAction;
 
 use super::super::walk;
-use super::{PLAYER, fixture_session};
+use super::{DialogueIds, PLAYER, fixture_session};
 
-#[test]
-fn say_to_speech_never_opens_the_dialogue_menu() {
-    let (mut session, ids) = fixture_session(0, true);
-
+/// Runs one scripted SayTo greeting from the fixture speaker to the player.
+fn say_greeting(session: &mut crate::Session, ids: DialogueIds) {
     session.handle_dialogue_action(&ScriptAction::SayTo {
         speaker: ids.speaker,
         target: PLAYER,
         topic: ids.greeting,
     });
+}
+
+#[test]
+fn say_to_speech_never_opens_the_dialogue_menu() {
+    let (mut session, ids) = fixture_session(0, true);
+
+    say_greeting(&mut session, ids);
     assert!(session.active_dialogue_line().is_some());
     assert!(session.advance_dialogue());
     assert!(session.dialogue_topics().is_empty());
@@ -99,4 +104,40 @@ fn dialogue_suppresses_player_movement_until_it_closes() {
         (after.x - during.x).hypot(after.y - during.y) > 10.0,
         "movement did not resume after dialogue: {during:?} -> {after:?}"
     );
+}
+
+#[test]
+fn scripted_speech_never_takes_over_the_dialogue_focus_camera() {
+    let (mut session, context) = fixture_session(0, true);
+
+    say_greeting(&mut session, context);
+    assert!(session.active_dialogue_line().is_some());
+    assert_eq!(session.dialogue_focus_speaker(), None);
+
+    session.advance_dialogue();
+    assert_eq!(session.dialogue_focus_speaker(), None);
+    assert!(session.dialogue_topics().is_empty());
+
+    session.start_conversation_with(context.speaker, PLAYER, Some(context.greeting));
+    assert_eq!(session.dialogue_focus_speaker(), None);
+    session.advance_dialogue();
+    assert_eq!(session.dialogue_focus_speaker(), None);
+}
+
+#[test]
+fn player_talk_focuses_the_conversation_partner_for_the_whole_conversation() {
+    let (mut session, ids) = fixture_session(0, true);
+
+    session.talk_to(ids.speaker);
+    assert_eq!(session.dialogue_focus_speaker(), Some(ids.speaker));
+
+    session.advance_dialogue();
+    assert!(session.dialogue_menu_open());
+    assert_eq!(session.dialogue_focus_speaker(), Some(ids.speaker));
+
+    session.choose_dialogue_topic(0);
+    assert_eq!(session.dialogue_focus_speaker(), Some(ids.speaker));
+
+    session.advance_dialogue();
+    assert_eq!(session.dialogue_focus_speaker(), None);
 }

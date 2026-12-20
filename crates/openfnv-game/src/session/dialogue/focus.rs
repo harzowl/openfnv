@@ -202,9 +202,7 @@ impl Session {
 
     /// Updates the active dialogue focus camera for one frame.
     pub(crate) fn update_dialogue_camera(&mut self, delta: Seconds) {
-        let open = self.dialogue.active.is_some() || !self.dialogue.topics.is_empty();
-
-        if !open {
+        if self.dialogue_focus_speaker().is_none() {
             self.dialogue.focus.reset();
             self.dialogue.focus_target = None;
 
@@ -240,10 +238,6 @@ impl Session {
     /// Returns the active dialogue focus camera view, when one has a target.
     #[must_use]
     pub fn dialogue_camera(&self) -> Option<DialogueCameraView> {
-        if self.dialogue.active.is_none() && self.dialogue.topics.is_empty() {
-            return None;
-        }
-
         let target = self.dialogue.focus_target?;
         let speaker = self.dialogue_focus_speaker()?;
 

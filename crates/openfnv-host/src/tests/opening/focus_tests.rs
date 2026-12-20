@@ -7,6 +7,21 @@ use openfnv_models::ModelCache;
 
 use super::{doc_house_session_with_collision, load_retail_world_and_assets};
 
+/// Builds a Doc Mitchell house session with collision and game assets.
+fn doc_house_session_and_assets() -> Option<(Session, AssetSource)> {
+    let (session, _cell) = doc_house_session_with_collision()?;
+    let (_world, assets) = load_retail_world_and_assets()?;
+
+    Some((session, assets))
+}
+
+/// Advances a session by a number of client frames.
+fn step_frames(session: &mut Session, frames: usize) {
+    for _ in 0..frames {
+        session.step(Input::default(), Seconds::new(0.1));
+    }
+}
+
 /// Returns the first frame's player eye position.
 fn eye_of(session: &Session) -> Position {
     let pose = session.pose().expect("pose");
@@ -36,7 +51,7 @@ fn view_alignment(camera: &DialogueCameraView, point: Position) -> f32 {
 
 /// Verifies the Doc head bound and returns the derived world focus target.
 fn doc_focus_target(session: &Session, assets: &AssetSource) -> DialogueFocusTarget {
-    let speaker = session.active_dialogue_line().expect("active line").speaker;
+    let speaker = session.dialogue_focus_speaker().expect("focus speaker");
     let cache = ModelCache::default();
     let base = session
         .with_world(|world| world.reference_base(speaker))
@@ -78,10 +93,7 @@ fn assert_camera_on_target(session: &mut Session, target: DialogueFocusTarget) {
     let point = Position::new(target.center.x, target.center.y, target.center.z - 5.0);
 
     session.set_dialogue_focus_target(Some(target));
-
-    for _ in 0..16 {
-        session.step(Input::default(), Seconds::new(0.1));
-    }
+    step_frames(session, 16);
 
     let camera = session.dialogue_camera().expect("dialogue camera");
     let eye = eye_of(session);
@@ -102,18 +114,44 @@ fn assert_camera_on_target(session: &mut Session, target: DialogueFocusTarget) {
 
 #[test]
 fn doc_dialogue_camera_uses_skeleton_head_anchor_and_retail_framing() {
-    let Some((mut session, _cell)) = doc_house_session_with_collision() else {
+    let Some((mut session, assets)) = doc_house_session_and_assets() else {
         return;
     };
-    let Some((_world, assets)) = load_retail_world_and_assets() else {
-        return;
-    };
-    let (_, asset) = super::first_opening_dialogue(&mut session).expect("first dialogue line");
+    let doc = session
+        .with_world(|world| world.reference_by_editor_id("DocMitchellREF"))
+        .expect("Doc reference");
+
+    session.talk_to(doc);
+    assert!(session.active_dialogue_line().is_some(), "player talk line");
+    assert_eq!(session.dialogue_focus_speaker(), Some(doc));
+
     let target = doc_focus_target(&session, &assets);
 
     assert_camera_on_target(&mut session, target);
-    assert!(asset.voice_path.ends_with(".ogg"));
 
     session.set_dialogue_focus_target(None);
     assert!(session.dialogue_camera().is_none());
+}
+
+#[test]
+fn scripted_opening_speech_does_not_take_over_the_camera() {
+    let Some((mut session, assets)) = doc_house_session_and_assets() else {
+        return;
+    };
+    let (_, asset) = super::first_opening_dialogue(&mut session).expect("first dialogue line");
+    let line = session.active_dialogue_line().expect("active line").speaker;
+    let cache = ModelCache::default();
+
+    assert_eq!(session.dialogue_focus_speaker(), None);
+
+    if let Some(target) = crate::opening::focus_target_for_speaker(&session, &assets, &cache, line)
+    {
+        session.set_dialogue_focus_target(Some(target));
+    }
+
+    step_frames(&mut session, 16);
+
+    assert_eq!(session.dialogue_focus_speaker(), None);
+    assert!(session.dialogue_camera().is_none());
+    assert!(asset.voice_path.ends_with(".ogg"));
 }
