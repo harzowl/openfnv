@@ -1,21 +1,5 @@
 #!/usr/bin/env sh
 set -eu
 
-# Run under the pinned toolchain when Nix is available and the dev shell is not
-# already active. The flake's Rust version is the one CI uses.
-if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1; then
-    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
-fi
-
-staged=$(git diff --cached --name-only --diff-filter=ACM)
-
-tools/format.sh
-
-if [ -n "$staged" ]; then
-    # shellcheck disable=SC2086
-    git add -- $staged
-fi
-
-tools/format.sh --check
-python3 tools/parity/ledger.py check
-cargo run --quiet --package xtask -- check
+root=$(git rev-parse --show-toplevel)
+exec "$root/docs/repo-kit/helpers/shell/hooks/body/pre-commit" "$@"
