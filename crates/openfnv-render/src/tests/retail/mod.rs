@@ -453,4 +453,5 @@ fn builds_static_colliders_for_goodsprings() {
 }
 
 mod imposter;
+mod materials;
 mod worker;

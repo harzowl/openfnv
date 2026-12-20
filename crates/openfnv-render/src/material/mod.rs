@@ -12,6 +12,16 @@ use crate::state::{
 /// Shader flag 2 bit 22: disable transparency multisampling for this material.
 const NO_TRANSPARENCY_MULTISAMPLING: u32 = 0x0040_0000;
 
+/// Hair shader flag in the first shader flag word.
+///
+/// Hair geometry uses alpha testing with the engine's hair reference instead
+/// of the NIF blend state. The retail setup clears blending and switches the
+/// alpha test reference to `0x80` for materials carrying this flag.
+const HAIR_SHADER_FLAG: u32 = 0x0004_0000;
+
+/// Alpha test reference applied to hair shader materials.
+const HAIR_ALPHA_TEST_REFERENCE: u8 = 0x80;
+
 /// One NIF material's state and texture paths, flattened for the pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderMaterial {
@@ -55,12 +65,31 @@ impl RenderMaterial {
             },
             _ => BlendMode::Opaque,
         };
-        let alpha_test = material.alpha.and_then(|alpha| {
+        let mut alpha_test = material.alpha.and_then(|alpha| {
             alpha.alpha_test().then_some(AlphaTest {
                 function: Compare::from_raw(alpha.test_function()),
                 threshold: alpha.threshold,
             })
         });
+        let is_hair = material
+            .shader
+            .as_ref()
+            .is_some_and(|shader| shader.shader_flags & HAIR_SHADER_FLAG != 0);
+
+        if is_hair && let Some(alpha) = material.alpha {
+            // Hair shaders use a fixed alpha test reference and disable the
+            // NIF blend state, discarding fragments below the cutoff.
+            alpha_test = Some(AlphaTest {
+                function: Compare::from_raw(alpha.test_function()),
+                threshold: HAIR_ALPHA_TEST_REFERENCE,
+            });
+        }
+
+        let blend = if is_hair && material.alpha.is_some() {
+            BlendMode::Opaque
+        } else {
+            blend
+        };
         let depth = match material.zbuffer {
             Some(zbuffer) => DepthState {
                 test: zbuffer.test(),

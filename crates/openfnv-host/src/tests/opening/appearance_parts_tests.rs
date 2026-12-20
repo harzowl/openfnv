@@ -1,6 +1,7 @@
 //! Retail actor part visibility, skin flags and skinned head attachments.
 
 use openfnv_models::{ActorPartKind, ModelCache, actor_render_parts, race_actor_parts};
+use openfnv_render::{BlendMode, Compare, RenderMaterial};
 
 use super::appearance_tests::{DocAppearance, doc_appearance, mesh_visibility};
 use super::{doc_actor_fixture, load_retail_world_and_assets};
@@ -194,4 +195,39 @@ fn easy_pete_uses_the_same_part_assembly_and_headgear_hair_selection() {
     }
 
     assert_eq!(hair_checked, 1);
+}
+
+#[test]
+fn doc_hair_uses_the_retail_alpha_cutout_material() {
+    let Some(fixture) = doc_appearance() else {
+        return;
+    };
+    let DocAppearance {
+        world,
+        assets,
+        base,
+        ..
+    } = fixture;
+    let (parts, _) = actor_render_parts(&world, base).expect("Doc render parts");
+    let hair = parts
+        .iter()
+        .find(|part| part.kind == ActorPartKind::Hair)
+        .expect("Doc hair part");
+    let cache = ModelCache::default();
+    let model = cache.model(&assets, &hair.model).expect("hair model");
+    let scene = model.scene().expect("hair scene");
+    let mut checked = 0usize;
+
+    for mesh in &scene.meshes {
+        let material = RenderMaterial::from_nif(&mesh.material);
+
+        assert_eq!(material.state.blend, BlendMode::Opaque);
+
+        let test = material.state.alpha_test.expect("hair alpha test");
+        assert_eq!(test.function, Compare::Greater);
+        assert_eq!(test.threshold, 0x80);
+        checked += 1;
+    }
+
+    assert_eq!(checked, 2);
 }

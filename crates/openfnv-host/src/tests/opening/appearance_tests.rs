@@ -53,7 +53,7 @@ pub(super) struct DocAppearance {
 /// Loads Doc Mitchell's retail actor base and race identity.
 pub(super) fn doc_appearance() -> Option<DocAppearance> {
     let (world, assets) = load_retail_world_and_assets()?;
-    let (actor, base) = actor_base(&world, "DocMitchell");
+    let (actor, base) = actor_base(&world, "DocMitchellREF");
     let race = actor.race?;
     let female = actor.is_female();
     let facegen = actor_facegen_values(&world, base, female);

@@ -123,6 +123,31 @@ fn maps_blend_and_alpha_test() {
 }
 
 #[test]
+fn hair_shader_uses_the_retail_cutout_alpha_state() {
+    let mut hair_shader = shader(1);
+    hair_shader.shader_flags = 0x8204_0101;
+
+    let flags = 0x0001 | (6 << 1) | (7 << 5) | (4 << 10);
+    let material = RenderMaterial::from_nif(&Material {
+        shader: Some(hair_shader),
+        alpha: Some(Alpha {
+            flags,
+            threshold: 0,
+        }),
+        ..Material::default()
+    });
+
+    assert_eq!(material.state.blend, BlendMode::Opaque);
+    assert_eq!(
+        material.state.alpha_test,
+        Some(crate::AlphaTest {
+            function: Compare::Greater,
+            threshold: 0x80,
+        })
+    );
+}
+
+#[test]
 fn reads_the_no_transparency_multisampling_flag() {
     let material = Material {
         no_lighting: Some(no_lighting(0x0040_0000)),
