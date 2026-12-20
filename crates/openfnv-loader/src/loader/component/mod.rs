@@ -61,6 +61,7 @@ pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<
         RecordKind::Static | RecordKind::Door | RecordKind::Activator => {
             terrain::load_static(context)?;
         }
+        RecordKind::Furniture => terrain::load_furniture(context)?,
         RecordKind::StaticCollection => terrain::load_static_collection(context)?,
         RecordKind::Worldspace => terrain::load_worldspace(context)?,
         RecordKind::Weather => weather::load_weather(context)?,

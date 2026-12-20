@@ -91,3 +91,6 @@ pub(crate) const PKID: Signature = Signature::new(*b"PKID");
 
 /// Third model collection path subrecord used for armor female biped models.
 pub(crate) const MOD3: Signature = Signature::new(*b"MOD3");
+
+/// Furniture base record signature.
+pub(crate) const FURN: Signature = Signature::new(*b"FURN");

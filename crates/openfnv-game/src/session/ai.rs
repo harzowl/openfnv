@@ -99,7 +99,50 @@ impl Session {
         for actor in actors {
             self.apply_look_target(actor);
             self.move_package_actor(actor, delta);
+            self.sync_actor_furniture(actor);
         }
+    }
+
+    /// Assigns or clears an actor's furniture reference from its package target.
+    fn sync_actor_furniture(&mut self, actor: FormId) {
+        let target = self.active_furniture_target(actor);
+        let desired = target.filter(|_| !self.actor_is_moving(actor));
+        let current = self.script.current_furniture_ref(actor);
+
+        if desired == current {
+            return;
+        }
+
+        if desired.is_none()
+            && !current.is_some_and(|reference| self.is_furniture_reference(reference))
+        {
+            return;
+        }
+
+        self.script.set_furniture_ref(actor, desired);
+    }
+
+    /// Returns the furniture reference targeted by an actor's active package.
+    fn active_furniture_target(&self, actor: FormId) -> Option<FormId> {
+        let package = self.active_actor_package(actor)?;
+
+        self.with_world(|world| {
+            let target = world
+                .package_by_form(package)
+                .and_then(|package| package.location.reference())?;
+            let base = world.reference_base(target)?;
+
+            world.furniture_by_form(base).map(|_| target)
+        })
+    }
+
+    /// Returns whether a placed reference uses a furniture base record.
+    fn is_furniture_reference(&self, reference: FormId) -> bool {
+        self.with_world(|world| {
+            world
+                .reference_base(reference)
+                .is_some_and(|base| world.furniture_by_form(base).is_some())
+        })
     }
 
     /// Turns an actor toward its look-at reference, when one is set.

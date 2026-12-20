@@ -20,9 +20,6 @@ struct OpeningRefs {
     /// Couch furniture reference used after the SPECIAL test.
     couch: Option<FormId>,
 
-    /// Chair furniture reference used during the outro.
-    chair: Option<FormId>,
-
     /// Trigger volume around the couch.
     couch_trigger: Option<FormId>,
 
@@ -77,7 +74,6 @@ impl Session {
         self.with_world(|world| OpeningRefs {
             doc: world.reference_by_editor_id("DocMitchellREF"),
             couch: world.reference_by_editor_id("DocMitchellCouchREF"),
-            chair: world.reference_by_editor_id("DocMitchellChairREF"),
             couch_trigger: reference_by_base_editor(world, "VCG01DocMitchellCouchTrigger"),
             chair_trigger: reference_by_base_editor(world, "VCG01DocMitchellChairTrigger"),
             vigor_trigger: reference_by_base_editor(world, "VCG01VigorTesterTrigger"),
@@ -105,20 +101,18 @@ impl Session {
         self.maybe_start_outro_conversation(&refs);
     }
 
-    /// Runs the couch and chair trigger scripts and updates their furniture state.
+    /// Runs furniture trigger scripts for actors inside their decoded volumes.
     fn update_couch_and_chair(&mut self, refs: &OpeningRefs, player: Position) {
-        let stage = self.opening_quest_stage("VCG01").unwrap_or(0);
-
-        if stage >= 80
-            && let (Some(doc), Some(chair)) = (refs.doc, refs.chair)
+        if let Some(chair_trigger) = refs.chair_trigger
+            && let Some(doc) = refs.doc
+            && let Some(doc_position) = self.reference_position(doc)
+            && self.trigger_contains_capsule(
+                chair_trigger,
+                doc_position,
+                self.character.config().actor_height(),
+            )
         {
-            self.with_script_world(|script, _world, _view| {
-                script.set_furniture_ref(doc, Some(chair));
-            });
-
-            if let Some(chair_trigger) = refs.chair_trigger {
-                self.run_reference_block(chair_trigger, 24, refs.doc);
-            }
+            self.run_reference_block(chair_trigger, 24, Some(doc));
         }
 
         let Some(couch_trigger) = refs.couch_trigger else {
@@ -127,10 +121,14 @@ impl Session {
         let inside = self.trigger_contains(couch_trigger, player);
 
         if inside {
-            if let Some(couch) = refs.couch {
-                self.with_script_world(|script, _world, _view| {
-                    script.set_furniture_ref(PLAYER_REFERENCE, Some(couch));
-                });
+            if let Some(couch) = refs.couch
+                && self
+                    .with_world(|world| world.reference_base(couch))
+                    .is_some_and(|base| {
+                        self.with_world(|world| world.furniture_by_form(base).is_some())
+                    })
+            {
+                self.script.set_furniture_ref(PLAYER_REFERENCE, Some(couch));
             }
 
             self.run_reference_block(couch_trigger, 24, Some(PLAYER_REFERENCE));
@@ -141,9 +139,7 @@ impl Session {
                 .is_some();
 
             if had_furniture {
-                self.with_script_world(|script, _world, _view| {
-                    script.set_furniture_ref(PLAYER_REFERENCE, None);
-                });
+                self.script.set_furniture_ref(PLAYER_REFERENCE, None);
             }
         }
     }

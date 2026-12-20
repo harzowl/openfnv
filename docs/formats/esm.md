@@ -186,6 +186,11 @@ selection expands each armor's `BIPL` addon list for gloves and other pieces whi
 skipping armor whose biped slots are already occupied. The first renderable weapon in
 the inventory contributes its `MODL` model attached to the skeleton `Weapon` bone.
 
+Furniture (`FURN`) records decode their display name, `MODL` model path, `OBND`
+bounds, raw `MNAM` marker flags and optional `SCRI` script link. Their models join
+static scene placement and collision, and their decoded base records identify
+furniture references targeted by AI packages.
+
 Statics, doors and activators decode `OBND` into local minimum and maximum bounds.
 Placed references decode the 32-byte `XPRM` collision primitive layout into its box
 or sphere half extents and type word; opening trigger containment uses those

@@ -2,6 +2,7 @@
 
 pub(crate) mod bounds;
 pub(crate) mod cell;
+pub(crate) mod furniture;
 pub(crate) mod landscape;
 pub(crate) mod reference;
 pub(crate) mod region;

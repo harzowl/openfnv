@@ -30,6 +30,7 @@ pub(crate) use weather::climate;
 pub(crate) use weather::weather_types;
 pub(crate) use world::bounds;
 pub(crate) use world::cell;
+pub(crate) use world::furniture;
 pub(crate) use world::landscape;
 pub(crate) use world::reference;
 pub(crate) use world::region;

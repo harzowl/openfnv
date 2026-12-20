@@ -65,6 +65,9 @@ record_kinds! {
     /// `DOOR`; shares the static model component.
     Door => [DOOR],
 
+    /// `FURN`; furniture base model and marker flags.
+    Furniture => [FURN],
+
     /// `ACTI`; activates an object and uses the static model component.
     Activator => [ACTI],
 
@@ -425,8 +428,7 @@ pub(crate) const SNAM: Signature = Signature::new(*b"SNAM");
 /// The climate weather-list subrecord.
 pub(crate) const WLST: Signature = Signature::new(*b"WLST");
 
-/// A subrecord whose meaning depends on the record: a worldspace climate or a
-/// weather cloud-layer texture.
+/// A subrecord shared by worldspace climate and weather cloud-layer texture.
 pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
 
 /// A weather cloud-layer texture.

@@ -116,3 +116,62 @@ fn assert_faces(transform: openfnv_data::Transform, target: Position) {
         assert!(alignment > 0.99, "alignment {alignment}");
     }
 }
+
+/// Starts VCG01 at one stage through the script runtime.
+fn set_vcg01_stage(session: &mut Session, stage: i32) {
+    session.with_script_world(|script, world, _view| {
+        let quest = world
+            .quests()
+            .find_map(|(handle, quest)| {
+                (quest.editor_id.as_deref() == Some("VCG01"))
+                    .then(|| world.form_data(handle).map(|form| form.id()))
+                    .flatten()
+            })
+            .expect("VCG01 quest");
+        script.start_quest(world, quest);
+        script.set_stage(world, quest, stage);
+    });
+}
+
+#[test]
+fn doc_furniture_follows_furniture_package_and_clears_when_leaving() {
+    let Some((mut session, _cell)) = doc_session() else {
+        return;
+    };
+    let (doc, chair) = doc_and_chair(&session);
+    let chair_package = session
+        .with_world(|world| world.package_form_by_editor_id("VCG01DocMitchellTravelToExamSpot"))
+        .expect("chair package");
+    let exit_package = session
+        .with_world(|world| world.package_form_by_editor_id("VCG01DocMitchellTravelToExit"))
+        .expect("exit package");
+
+    set_vcg01_stage(&mut session, 80);
+    session.handle_ai_action(&ScriptAction::ResetAi { actor: doc });
+
+    assert_eq!(session.active_actor_package(doc), Some(chair_package));
+    assert_eq!(
+        session.with_script_world(|script, _world, _view| script.current_furniture_ref(doc)),
+        Some(None)
+    );
+
+    for _ in 0..200 {
+        session.update_ai_packages(Seconds::new(1.0));
+    }
+
+    assert!(!session.actor_is_moving(doc));
+    assert_eq!(
+        session.with_script_world(|script, _world, _view| script.current_furniture_ref(doc)),
+        Some(Some(chair))
+    );
+
+    set_vcg01_stage(&mut session, 110);
+    session.handle_ai_action(&ScriptAction::ResetAi { actor: doc });
+    session.update_ai_packages(Seconds::new(1.0));
+
+    assert_eq!(session.active_actor_package(doc), Some(exit_package));
+    assert_eq!(
+        session.with_script_world(|script, _world, _view| script.current_furniture_ref(doc)),
+        Some(None)
+    );
+}

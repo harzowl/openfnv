@@ -90,7 +90,7 @@ pub fn reference_placements(
     let imposter = reference.data().is_imposter();
 
     match form.kind() {
-        RecordKind::Static | RecordKind::Door => {
+        RecordKind::Static | RecordKind::Door | RecordKind::Furniture => {
             push_static_placement(world, reference, owner, imposter, out);
         }
         RecordKind::StaticCollection => {
@@ -412,6 +412,11 @@ fn static_model(world: &World, form: openfnv_world::FormHandle) -> Option<&str> 
     world
         .static_data(form)
         .and_then(|stat| stat.model.as_deref())
+        .or_else(|| {
+            world
+                .furniture_data(form)
+                .and_then(|furniture| furniture.model.as_deref())
+        })
 }
 
 #[cfg(test)]

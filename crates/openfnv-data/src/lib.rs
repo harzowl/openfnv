@@ -31,6 +31,7 @@ pub use records::climate::{Climate, ClimateTiming, ClimateWeather, SunTextures};
 pub use records::dialogue::{DialogueCondition, DialogueInfo, DialogueResponseLine, DialogueTopic};
 pub use records::faction::{Faction, FactionRank, FactionReaction, FactionRelation};
 pub use records::form_list::FormList;
+pub use records::furniture::Furniture;
 pub use records::idle::Idle;
 pub use records::image_space::{
     ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceModifier,

@@ -1,6 +1,8 @@
 //! Static, cell and terrain component handlers.
 
-use openfnv_data::{Cell, LandTexture, Static, StaticCollection, TextureSet, Worldspace};
+use openfnv_data::{
+    Cell, Furniture, LandTexture, Static, StaticCollection, TextureSet, Worldspace,
+};
 
 use crate::error::{LoadError, Result};
 use crate::loader::Loader;
@@ -17,6 +19,17 @@ pub(super) fn load_static(context: &mut ComponentLoad<'_>) -> Result<()> {
     )?;
     data.script = context.resolve_link(data.script)?;
     context.world.set_static(context.form, data)?;
+
+    Ok(())
+}
+
+/// Decodes a furniture base record and resolves its script link.
+pub(super) fn load_furniture(context: &mut ComponentLoad<'_>) -> Result<()> {
+    let fields = context.subrecords()?;
+    let mut furniture =
+        Furniture::decode(fields.iter().map(|entry| (entry.signature(), entry.data())))?;
+    furniture.script = context.resolve_link(furniture.script)?;
+    context.world.set_furniture(context.form, furniture)?;
 
     Ok(())
 }

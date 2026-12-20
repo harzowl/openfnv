@@ -16,6 +16,7 @@ use super::*;
 
 mod equipment_tests;
 mod focus_tests;
+mod furniture_tests;
 mod trigger_tests;
 
 /// Polls the collision worker until its first prepared world arrives.

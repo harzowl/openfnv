@@ -11,8 +11,8 @@ use std::collections::HashMap;
 
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{
-    Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
-    Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
+    Cell as CellData, Climate, Furniture, GameSetting, Global, ImageSpace, ImageSpaceModifier,
+    LandTexture, Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
     StaticCollection, TextureSet, Weather, Worldspace,
 };
 
@@ -59,6 +59,9 @@ pub struct World {
 
     /// Model paths for statics and doors, keyed by form.
     statics: HashMap<FormHandle, Static>,
+
+    /// Furniture base data, keyed by form.
+    furniture: HashMap<FormHandle, Furniture>,
 
     /// Static-collection parts, keyed by form.
     static_collections: HashMap<FormHandle, StaticCollection>,
@@ -181,6 +184,27 @@ impl World {
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
         self.statics.get(&form)
+    }
+
+    /// Requires a `FURN` form.
+    pub fn set_furniture(&mut self, form: FormHandle, value: Furniture) -> Result<()> {
+        self.require_kind(form, RecordKind::Furniture)?;
+        self.furniture.insert(form, value);
+
+        Ok(())
+    }
+
+    /// Returns a furniture record by form handle.
+    #[must_use]
+    pub fn furniture_data(&self, form: FormHandle) -> Option<&Furniture> {
+        self.furniture.get(&form)
+    }
+
+    /// Returns a furniture record by resolved FormID.
+    #[must_use]
+    pub fn furniture_by_form(&self, form: FormId) -> Option<&Furniture> {
+        self.form(form)
+            .and_then(|handle| self.furniture.get(&handle))
     }
 
     /// Requires an `SCOL` form.

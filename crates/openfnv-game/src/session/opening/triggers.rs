@@ -102,12 +102,23 @@ impl Session {
         self.with_world(|world| world.reference_transform(reference))
     }
 
-    /// Checks whether a world position lies inside a decoded trigger volume.
+    /// Checks whether the player capsule lies inside a decoded trigger volume.
     pub(super) fn trigger_contains(&self, trigger: FormId, player: Position) -> bool {
+        let height = self.character.config().actor_height();
+
+        self.trigger_contains_capsule(trigger, player, height)
+    }
+
+    /// Checks whether a capsule at a feet position intersects a decoded trigger volume.
+    pub(super) fn trigger_contains_capsule(
+        &self,
+        trigger: FormId,
+        feet: Position,
+        height: f32,
+    ) -> bool {
         let Some(transform) = self.effective_reference_transform(trigger) else {
             return false;
         };
-        let height = self.character.config().actor_height();
         let scale = self
             .with_world(|world| world.reference_base_scale(trigger))
             .unwrap_or(1.0);
@@ -124,7 +135,7 @@ impl Session {
                         half_extents: extents,
                         sphere: false,
                     }
-                    .contains_capsule(player, height);
+                    .contains_capsule(feet, height);
                 }
                 PrimitiveKind::Sphere => {
                     return TriggerVolume {
@@ -133,7 +144,7 @@ impl Session {
                         half_extents: extents,
                         sphere: true,
                     }
-                    .contains_capsule(player, height);
+                    .contains_capsule(feet, height);
                 }
                 PrimitiveKind::None | PrimitiveKind::Unknown => {}
             }
@@ -155,6 +166,6 @@ impl Session {
             half_extents: scale_extents(bounds.half_extents(), scale),
             sphere: false,
         }
-        .contains_capsule(player, height)
+        .contains_capsule(feet, height)
     }
 }

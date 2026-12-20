@@ -296,3 +296,42 @@ fn decodes_reference_primitive_bounds() {
         crate::Extents::new(80.41, 104.69, 140.0)
     );
 }
+
+#[test]
+fn decodes_furniture_records_with_bounds_markers_and_script() {
+    let mut obnd = Vec::new();
+
+    for value in [-128i16, -84, -50, 128, 84, 50] {
+        obnd.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let furniture = crate::Furniture::decode(fields([
+        (b"EDID", b"VCG01DocMitchellCouch\0"),
+        (b"FULL", b"Ruined Couch\0"),
+        (b"MODL", b"Furniture\\Suburban\\SubCouchDirty01.NIF\0"),
+        (b"OBND", &obnd),
+        (b"MNAM", &[4, 0, 0, 0x40]),
+        (b"SCRI", &0x0010_55b4u32.to_le_bytes()),
+    ]))
+    .expect("furniture");
+
+    assert_eq!(
+        furniture.editor_id.as_deref(),
+        Some("VCG01DocMitchellCouch")
+    );
+    assert_eq!(furniture.name.as_deref(), Some("Ruined Couch"));
+    assert_eq!(
+        furniture.model.as_deref(),
+        Some("Furniture\\Suburban\\SubCouchDirty01.NIF")
+    );
+    assert_eq!(furniture.marker_flags, [4, 0, 0, 0x40]);
+    assert_eq!(furniture.script, Some(FormId::from_raw(0x0010_55b4)));
+    assert_eq!(
+        furniture.bounds.map(|bounds| bounds.half_extents()),
+        Some(crate::Extents::new(128.0, 84.0, 50.0))
+    );
+    assert_eq!(
+        RecordKind::from_signature(Signature::new(*b"FURN")),
+        Some(RecordKind::Furniture)
+    );
+}
