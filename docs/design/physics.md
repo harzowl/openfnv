@@ -21,7 +21,7 @@ This design follows [ADR 0012](../adr/0012-physics-backend-and-character-contrac
 
 `openfnv-physics` currently implements the fixed-step clock, the packed filter decision, a Rapier world with static and dynamic boxes, terrain triangle meshes and a kinematic capsule character. The NIF reader extracts the static `bhkCollisionObject` -> `bhkRigidBody` chain for convex hulls, analytic spheres and capsules, and packed triangle meshes, unwrapping MOPP. The physics world turns each shape into the matching fixed Rapier collider rather than sampling primitives into hulls.
 
-The app builds them from the `STAT`/`MSTT` NIFs of the exterior cell window sized by `graphics.grids_to_load`, scales Havok dimensions by seven and adds them to the session; a collider cache keeps parsed models across cell changes. Tests pin a character landing on a hull and on a mesh.
+The app builds them from the placed NIF models of the exterior cell window sized by `graphics.grids_to_load` — including statics, movable statics, doors, furniture, activators, terminals, placeable water and item or clutter models — scales Havok dimensions by seven and adds them to the session; a collider cache keeps parsed models across cell changes. Tests pin a character landing on a hull and on a mesh.
 
 `SCOL` collections expand their part placements onto the same collider path; box shapes become convex hulls, and sphere and capsule shapes keep analytic Rapier primitives on the same path. A `bhkRigidBodyT` offset composes under the target node transform, with its Havok translation scaled to game units. Wrapper and list shapes follow. The public surface is Z-up like the game; Rapier's Y-up space is an implementation detail.
 

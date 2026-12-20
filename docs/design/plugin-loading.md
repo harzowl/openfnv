@@ -7,7 +7,7 @@
 A load has three passes over the plugin's records:
 
 1. Add a form header for every record. Unsupported record types get `RecordKind::Other`; they still exist for references and saves.
-2. Decode the supported components: statics, doors and activators (`STAT`, `MSTT`, `DOOR`, `ACTI`), static collections, worldspaces, weather, climates, regions, globals, game settings, image-space records, cells, landscapes, landscape textures and texture sets, scripts (`SCPT`), quests (`QUST`), actor bases (`NPC_`, `CREA`), factions (`FACT`), races (`RACE`), classes (`CLAS`), perks (`PERK`) and voice types (`VTYP`). Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
+2. Decode the supported components: model-bearing object records (`STAT`, `MSTT`, `DOOR`, `ACTI`, `TACT`, `TERM`, `PWAT`, `TREE` and `FURN`), static collections, worldspaces, weather, climates, regions, globals, game settings, image-space records, cells, landscapes, landscape textures and texture sets, scripts (`SCPT`), quests (`QUST`), actor bases (`NPC_`, `CREA`), factions (`FACT`), races (`RACE`), classes (`CLAS`), perks (`PERK`) and voice types (`VTYP`). Cells find their worldspace through the enclosing world-children group; landscapes attach to the cell in their cell-children group.
 3. Decode and place `REFR`, `ACHR` and `ACRE` records. A reference finds its cell through the enclosing cell-children group, resolves its base form and enable-state parent and checks that the base exists.
 
 The passes make file order irrelevant for references that point at forms later in the file, matching the data handler's separation of form loading from reference construction.

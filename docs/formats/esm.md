@@ -134,6 +134,7 @@ An `XXXX` subrecord carries a `u32` extended size for the subrecord that follows
 | `MSTT`                                                                                                                 | `EDID`, `MODL` model path; the `DATA` flags are ignored                                                                                                                                                           |
 | `DOOR`                                                                                                                 | `EDID`, `MODL` model path                                                                                                                                                                                         |
 | `ACTI`                                                                                                                 | `EDID`, `MODL` model path; shares the static component with doors and statics                                                                                                                                     |
+| `TACT`, `TERM`, `PWAT`, `TREE`                                                                                         | `EDID`, `MODL` model path and `OBND` bounds; share the static model component; `TREE` paths name SpeedTree `.spt` models                                                                                          |
 | `WRLD`                                                                                                                 | `EDID`, `FULL`, `DATA` flags, `CNAM` climate, `INAM` image space, `WNAM` parent, `PNAM` parent flags, `NAMD` default land and water heights                                                                       |
 | `WTHR`                                                                                                                 | `EDID`, `NAM0` colour groups, `DNAM`/`CNAM`/`ANAM`/`BNAM` cloud textures, `ONAM`, `PNAM`, `LNAM`, `DATA`, `FNAM`, `HNAM`, `INAM`, `MODL`, `SNAM`                                                                  |
 | `CLMT`                                                                                                                 | `EDID`, `WLST` weather entries, `TNAM`, `FNAM`/`GNAM` sun textures, `MODL` night-sky model                                                                                                                        |
@@ -163,7 +164,7 @@ Item records map to `ItemKind` families by signature and engine form type. `ARMO
 
 A container's `CNTO` entries keep item FormID and signed count, and a following `COED` attaches optional owner FormID, global or rank word and condition fraction. The loader resolves contained item and owner links through the load order. `FLST` records keep their ordered `LNAM` entries with the same load-order resolution, and armor or weapon `BIPL` links resolve to their biped model lists. Scriptable item records keep an `SCRI` script FormID that the loader resolves.
 
-`LVLI` records keep their chance-none byte or `LVLG` global, selection flags for all-below, per-item-count and use-all behavior, and ordered entries with level, item, count and optional `COED` extra data; the loader resolves each entry item, owner and chance global. `ARMA` provides display names for form-list children.
+`LVLI` records keep their chance-none byte or `LVLG` global, selection flags for all-below, per-item-count and use-all behavior, and ordered entries with level, item, count and optional `COED` extra data; the loader resolves each entry item, owner and chance global. `ARMA` provides display names for form-list children. For every item family, `MODL` supplies the general placed model path (the male biped model for armor), so placed clutter, containers, lights, ingestibles and weapons reuse the static model placement path.
 
 ### Actors and factions
 
@@ -191,10 +192,14 @@ bounds, raw `MNAM` marker flags and optional `SCRI` script link. Their models jo
 static scene placement and collision, and their decoded base records identify
 furniture references targeted by AI packages.
 
-Statics, doors and activators decode `OBND` into local minimum and maximum bounds.
+Static-model object records decode `OBND` into local minimum and maximum bounds.
 Placed references decode the 32-byte `XPRM` collision primitive layout into its box
 or sphere half extents and type word; opening trigger containment uses those
-primitives first and the base object bounds as a fallback.
+primitives first and the base object bounds as a fallback. Any placed reference
+whose base form resolves a renderable NIF model path contributes that model to scene
+and collision placement; static collections expand their parts and actor bases use
+their race parts instead. `TREE` records decode their SpeedTree `.spt` path but stay
+out of NIF placement until #30.
 
 ### Landscape
 

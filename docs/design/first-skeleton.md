@@ -12,7 +12,7 @@ This design follows [ADR 0013](../adr/0013-first-walking-skeleton.md).
 | Archives   | Meshes, Textures, Textures2, Misc, plus loose files  |
 | References | 156 total: 124 `STAT`, 32 other                      |
 
-The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `SCOL`. `MSTT` renders through the static `MODL` path; `SCOL` expands its `ONAM`/`DATA` parts and keeps every placement. `ACTI`, `CONT`, `DOOR`, `LIGH` and `SOUN` are logged and skipped.
+The 32 other references are `ACTI`, `CONT`, `DOOR`, `LIGH`, `SOUN`, `MSTT` and `SCOL`. `MSTT` renders through the static `MODL` path; `SCOL` expands its `ONAM`/`DATA` parts and keeps every placement. The first skeleton logged and skipped unsupported kinds; model-bearing object and item records now share the placed-model path, while `SOUN` remains non-rendering.
 
 ## Systems
 
