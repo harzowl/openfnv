@@ -36,6 +36,7 @@ pub use equipment::{
     equipment_parts_for_items,
 };
 pub use focus::{ActorHeadFocus, actor_base_head_focus};
+pub use openfnv_formats_nif::FurnitureMarker;
 pub use placement::{
     ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_head_model,
     cell_reference_placements, hair_actor_part, race_actor_models, race_actor_parts,

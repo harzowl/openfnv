@@ -7,7 +7,7 @@ use std::sync::Condvar;
 
 use openfnv_assets::AssetSource;
 use openfnv_core::TransformMatrix;
-use openfnv_formats_nif::{Bound, Nif, Scene, SceneNode};
+use openfnv_formats_nif::{Bound, FurnitureMarker, Nif, Scene, SceneNode};
 
 use crate::collision::shapes::{LocalColliders, colliders_from_nif};
 
@@ -52,6 +52,9 @@ pub struct Model {
 
     /// Root node `BSBound` box in NIF space, when present.
     bound: Option<Bound>,
+
+    /// Furniture placement markers in model space.
+    furniture_markers: Vec<FurnitureMarker>,
 }
 
 impl Model {
@@ -89,6 +92,12 @@ impl Model {
     #[must_use]
     pub fn bound(&self) -> Option<Bound> {
         self.bound
+    }
+
+    /// Returns the model's furniture placement markers.
+    #[must_use]
+    pub fn furniture_markers(&self) -> &[FurnitureMarker] {
+        &self.furniture_markers
     }
 
     /// Returns the inverse-bind matrix of one named skeleton bone.
@@ -272,6 +281,7 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
     let bound = nif.bound();
     let colliders = colliders_from_nif(&nif);
     let hierarchy = nif.scene_nodes().unwrap_or_default();
+    let furniture_markers = nif.furniture_markers().unwrap_or_default();
     let nodes = if hierarchy.is_empty() {
         nif.named_node_world_matrices().unwrap_or_default()
     } else {
@@ -291,6 +301,7 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
         nodes,
         hierarchy,
         bound,
+        furniture_markers,
     }))
 }
 
