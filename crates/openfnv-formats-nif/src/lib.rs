@@ -36,6 +36,7 @@ pub use precipitation::{
     PrecipitationVolume, is_snow_model,
 };
 pub use scene::data::{Material, Mesh, Scene};
+pub use scene::furniture::FurnitureMarker;
 pub use scene::geometry::GeometryData;
 pub use scene::shape::{Segment, Shape};
 pub use scene::skeleton::SceneNode;

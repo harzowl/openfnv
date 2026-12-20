@@ -438,3 +438,23 @@ fn retail_head_skin_bind_pose_matches_scene_transform() {
 
     assert!(max_error < 0.001, "bind error {max_error}");
 }
+
+#[test]
+fn parses_retail_furniture_markers() {
+    let Some(nif) = retail_nif(r"meshes\furniture\suburban\subchairdirty01.nif") else {
+        return;
+    };
+    let markers = nif.furniture_markers().expect("furniture markers");
+
+    assert_eq!(markers.len(), 3);
+    assert!((markers[0].position.x + 53.747).abs() < 0.01);
+    assert!((markers[0].position.y - 7.548).abs() < 0.01);
+    assert!((markers[0].position.z + 35.557).abs() < 0.01);
+    assert!((markers[0].heading - std::f32::consts::FRAC_PI_2).abs() < 0.01);
+    assert_eq!(markers[0].kind, 11);
+    assert!((markers[1].heading - std::f32::consts::PI * 1.5).abs() < 0.01);
+    assert_eq!(markers[1].kind, 12);
+    assert!((markers[2].position.y - 62.787).abs() < 0.01);
+    assert!((markers[2].heading - std::f32::consts::PI).abs() < 0.01);
+    assert_eq!(markers[2].kind, 14);
+}

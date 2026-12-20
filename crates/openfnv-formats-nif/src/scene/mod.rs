@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 pub(crate) mod data;
+pub(crate) mod furniture;
 pub(crate) mod geometry;
 pub(crate) mod shape;
 pub(crate) mod skeleton;
