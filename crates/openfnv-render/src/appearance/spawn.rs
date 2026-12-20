@@ -127,13 +127,7 @@ fn spawn_preview_part(
     let Some(scene) = model.scene() else {
         return;
     };
-    let mut attachment = preview_attachment(part, build.source, build.cache);
-
-    if matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair)
-        && let (Some(transform), Some(inverse)) = (&mut attachment, build.head_inverse_bind)
-    {
-        *transform = transform.multiply(&inverse);
-    }
+    let attachment = preview_part_attachment(part, build);
 
     for mesh in &scene.meshes {
         if !actor_mesh_visible(part.kind, mesh.name.as_deref(), false) {
@@ -148,6 +142,22 @@ fn spawn_preview_part(
 
         spawn_preview_mesh(commands, build, part, &sources, output);
     }
+}
+
+/// Resolves the preview attachment matrix for one actor part.
+fn preview_part_attachment(
+    part: &RaceActorPart,
+    build: &PreviewBuild<'_>,
+) -> Option<TransformMatrix> {
+    let mut attachment = preview_attachment(part, build.source, build.cache);
+
+    if matches!(part.kind, ActorPartKind::Face | ActorPartKind::Hair)
+        && let (Some(transform), Some(inverse)) = (&mut attachment, build.head_inverse_bind)
+    {
+        *transform = transform.multiply(&inverse);
+    }
+
+    attachment
 }
 
 /// Builds one preview mesh, its material and its render entity.
@@ -205,12 +215,11 @@ fn preview_vertices(
                 Some(inverse) => multiply(world, &inverse),
                 None => *world,
             });
-        let bone = posed_head.or(sources.attachment);
-        let world = bone.map_or(source_mesh.world, |bone| {
-            multiply(&bone, &source_mesh.world)
-        });
+        let transform = posed_head
+            .or(sources.attachment)
+            .unwrap_or(TransformMatrix::IDENTITY);
 
-        return Vertex::from_mesh_with_world(source_mesh, &world);
+        return Vertex::from_mesh_with_world(source_mesh, &transform);
     }
 
     preview_skinned_vertices(sources.model, source_mesh, build.posed)
@@ -312,5 +321,109 @@ fn preview_scene_mesh(mesh: &NifMesh, vertices: Vec<Vertex>, textured: bool) -> 
         material: RenderMaterial::from_nif(&mesh.material),
         texture: textured.then_some(0),
         terrain: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openfnv_models::race_actor_parts;
+    use openfnv_test_support::{bounds_inside, point_bounds};
+
+    #[test]
+    fn preview_face_parts_align_with_the_skinned_head() {
+        let Some((world, assets, _cell)) = crate::tests::retail::goodsprings_world() else {
+            return;
+        };
+        let cache = ModelCache::default();
+        let reference = world
+            .reference_by_editor_id("DocMitchellREF")
+            .expect("Doc reference");
+        let base = world.reference_base(reference).expect("Doc base");
+        let actor_base = world.actor_base_by_form(base).expect("Doc actor base");
+        let race = actor_base.race.expect("Doc race");
+        let parts = race_actor_parts(&world, race, actor_base.is_female());
+        let head_inverse_bind = parts
+            .iter()
+            .find(|part| part.kind == ActorPartKind::Head)
+            .and_then(|part| cache.model(&assets, &part.model))
+            .and_then(|model| model.inverse_bind("Bip01 Head"));
+        let posed = preview_pose(&assets, &cache);
+        let preview_actor = PreviewActor {
+            parts,
+            eye_texture: None,
+        };
+        let build = PreviewBuild {
+            source: &assets,
+            cache: &cache,
+            actor: &preview_actor,
+            appearance: Appearance::default(),
+            posed: posed.as_ref(),
+            head_inverse_bind,
+        };
+
+        assert_preview_faces_inside_head(&build, &cache, &assets);
+    }
+
+    /// Checks every preview face mesh against the skinned head bounds.
+    fn assert_preview_faces_inside_head(
+        build: &PreviewBuild<'_>,
+        cache: &ModelCache,
+        assets: &AssetSource,
+    ) {
+        let head_part = build
+            .actor
+            .parts
+            .iter()
+            .find(|part| part.kind == ActorPartKind::Head)
+            .expect("head part");
+        let head_model = cache.model(assets, &head_part.model).expect("head model");
+        let head_mesh = &head_model.scene().expect("head scene").meshes[0];
+        let head_bounds = preview_mesh_bounds(build, head_part, &head_model, head_mesh, None);
+        let mut checked = 0usize;
+
+        for part in &build.actor.parts {
+            if part.kind != ActorPartKind::Face {
+                continue;
+            }
+
+            let model = cache.model(assets, &part.model).expect("face model");
+            let scene = model.scene().expect("face scene");
+            let attachment = preview_part_attachment(part, build);
+
+            for mesh in &scene.meshes {
+                let inside = preview_mesh_bounds(build, part, &model, mesh, attachment);
+
+                assert!(
+                    bounds_inside(inside, head_bounds, 1.5),
+                    "preview face {} outside head bounds: {inside:?} head {head_bounds:?}",
+                    part.model
+                );
+                checked += 1;
+            }
+        }
+
+        assert!(checked >= 5, "checked {checked} preview face meshes");
+    }
+
+    /// Builds one preview mesh and returns its model-space point bounds.
+    fn preview_mesh_bounds(
+        build: &PreviewBuild<'_>,
+        part: &RaceActorPart,
+        model: &Model,
+        mesh: &NifMesh,
+        attachment: Option<TransformMatrix>,
+    ) -> (openfnv_core::Position, openfnv_core::Position) {
+        let vertices = preview_vertices(
+            build,
+            part,
+            &PreviewMeshSource {
+                model,
+                mesh,
+                attachment,
+            },
+        );
+
+        point_bounds(vertices.into_iter().map(|vertex| vertex.position))
     }
 }

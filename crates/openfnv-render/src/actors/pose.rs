@@ -119,7 +119,7 @@ fn animated_hierarchy(
     Some(posed)
 }
 
-/// Samples one actor clip and removes its controller-owned root translation.
+/// Samples one actor clip and holds its accumulation root at its start pose.
 fn sample_actor_animation(
     sequence: &openfnv_formats_kf::KfSequence,
     elapsed: Seconds,
@@ -131,12 +131,16 @@ fn sample_actor_animation(
         sequence.sample_clamped(elapsed)
     };
 
-    if let Some(root) = sequence.accum_root.as_deref()
-        && let Some(transform) = sampled.nodes.get_mut(root)
-    {
+    if let Some(root) = sequence.accum_root.as_deref() {
         // The actor controller owns world movement, so the clip's accumulated
         // root translation must not move the skeleton a second time.
-        transform.translation_valid = false;
+        let start = Seconds::new(sequence.loop_range().0);
+
+        if let Some(held) = sequence.sample(start).node(root)
+            && let Some(transform) = sampled.nodes.get_mut(root)
+        {
+            *transform = held;
+        }
     }
 
     sampled
@@ -258,7 +262,6 @@ fn update_part(context: &PartPose<'_>, meshes: &mut Assets<Mesh>) {
     let (positions, normals) = if attached {
         attachment_vertices(
             context.actor,
-            source,
             source_positions,
             source_normals,
             attachment_bone,
@@ -350,14 +353,13 @@ fn skinned_part_vertices(
 /// Produces world vertices for a face or hair part attached to the head bone.
 fn attachment_vertices(
     actor: &ActorInstance,
-    source: &NifMesh,
     source_positions: &[Position],
     source_normals: &[Direction],
     head_bone: Option<&TransformMatrix>,
     lower_jaw: bool,
     mouth_open: f32,
 ) -> (Vec<Position>, Vec<Direction>) {
-    let attach = head_bone.map_or(source.world, |bone| bone.multiply(&source.world));
+    let attach = head_bone.copied().unwrap_or(TransformMatrix::IDENTITY);
     let jaw_drop = if lower_jaw {
         mouth_open * JAW_OPEN_UNITS
     } else {

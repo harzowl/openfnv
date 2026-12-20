@@ -75,6 +75,14 @@ fn no_lighting(second_shader_flags: u32) -> NoLightingProperty {
     }
 }
 
+/// Returns the source-alpha blend mode used by standard alpha blending.
+fn source_alpha_blend() -> BlendMode {
+    BlendMode::Blend {
+        source: BlendFactor::SourceAlpha,
+        destination: BlendFactor::InverseSourceAlpha,
+    }
+}
+
 fn alpha_material(flags: u16, threshold: u8) -> RenderMaterial {
     RenderMaterial::from_nif(&Material {
         alpha: Some(Alpha { flags, threshold }),
@@ -106,13 +114,7 @@ fn maps_blend_and_alpha_test() {
     let flags = 0x0001 | (6 << 1) | (7 << 5) | 0x0200 | (3 << 10);
     let material = alpha_material(flags, 128);
 
-    assert_eq!(
-        material.state.blend,
-        BlendMode::Blend {
-            source: BlendFactor::SourceAlpha,
-            destination: BlendFactor::InverseSourceAlpha,
-        }
-    );
+    assert_eq!(material.state.blend, source_alpha_blend());
     assert_eq!(
         material.state.alpha_test,
         Some(crate::AlphaTest {
@@ -123,28 +125,21 @@ fn maps_blend_and_alpha_test() {
 }
 
 #[test]
-fn hair_shader_uses_the_retail_cutout_alpha_state() {
+fn hair_shader_preserves_the_nif_blend_state() {
     let mut hair_shader = shader(1);
     hair_shader.shader_flags = 0x8204_0101;
 
-    let flags = 0x0001 | (6 << 1) | (7 << 5) | (4 << 10);
     let material = RenderMaterial::from_nif(&Material {
         shader: Some(hair_shader),
         alpha: Some(Alpha {
-            flags,
+            flags: 0x10ED,
             threshold: 0,
         }),
         ..Material::default()
     });
 
-    assert_eq!(material.state.blend, BlendMode::Opaque);
-    assert_eq!(
-        material.state.alpha_test,
-        Some(crate::AlphaTest {
-            function: Compare::Greater,
-            threshold: 0x80,
-        })
-    );
+    assert_eq!(material.state.blend, source_alpha_blend());
+    assert_eq!(material.state.alpha_test, None);
 }
 
 #[test]

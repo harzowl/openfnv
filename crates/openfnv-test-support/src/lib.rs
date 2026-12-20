@@ -83,6 +83,46 @@ pub fn assert_close(actual: f32, expected: f32, tolerance: f32) {
     );
 }
 
+/// Returns the minimum and maximum corners enclosing a point iterator.
+#[must_use]
+pub fn point_bounds(points: impl IntoIterator<Item = Position>) -> (Position, Position) {
+    let mut min = Position::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+    let mut max = Position::new(f32::NEG_INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
+    let mut any = false;
+
+    for point in points {
+        any = true;
+        min.x = min.x.min(point.x);
+        min.y = min.y.min(point.y);
+        min.z = min.z.min(point.z);
+        max.x = max.x.max(point.x);
+        max.y = max.y.max(point.y);
+        max.z = max.z.max(point.z);
+    }
+
+    assert!(any, "empty point bounds");
+
+    (min, max)
+}
+
+/// Returns whether one bounds box lies inside another expanded by `margin`.
+#[must_use]
+pub fn bounds_inside(
+    inner: (Position, Position),
+    outer: (Position, Position),
+    margin: f32,
+) -> bool {
+    let (min, max) = inner;
+    let (outer_min, outer_max) = outer;
+
+    min.x >= outer_min.x - margin
+        && max.x <= outer_max.x + margin
+        && min.y >= outer_min.y - margin
+        && max.y <= outer_max.y + margin
+        && min.z >= outer_min.z - margin
+        && max.z <= outer_max.z + margin
+}
+
 /// Asserts corresponding components of two vectors are equal within
 /// `tolerance`.
 pub fn assert_close_vec(actual: Position, expected: Position, tolerance: f32) {

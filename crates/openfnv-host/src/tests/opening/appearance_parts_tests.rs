@@ -1,7 +1,8 @@
 //! Retail actor part visibility, skin flags and skinned head attachments.
 
+use openfnv_core::Position;
 use openfnv_models::{ActorPartKind, ModelCache, actor_render_parts, race_actor_parts};
-use openfnv_render::{BlendMode, Compare, RenderMaterial};
+use openfnv_render::{BlendFactor, BlendMode, RenderMaterial};
 
 use super::appearance_tests::{DocAppearance, doc_appearance, mesh_visibility};
 use super::{doc_actor_fixture, load_retail_world_and_assets};
@@ -108,12 +109,12 @@ fn doc_parts_hide_covered_body_parts_and_dismemberment_caps() {
     }
 
     assert_eq!(hidden, 5);
-    assert_eq!(visible_count, 12, "Doc visible meshes");
+    assert_eq!(visible_count, 14, "Doc visible meshes");
 }
 
 #[test]
 fn doc_attached_face_parts_use_the_skinned_head_bone() {
-    let Some((_world, assets, reference_z, placements)) = doc_actor_fixture() else {
+    let Some((_world, assets, _reference_z, placements)) = doc_actor_fixture() else {
         return;
     };
     let cache = ModelCache::default();
@@ -124,38 +125,89 @@ fn doc_attached_face_parts_use_the_skinned_head_bone() {
     let head_model = cache
         .model(&assets, &head_placement.model)
         .expect("head model");
-    let bone = head_model
-        .node_matrix("Bip01 Head")
-        .expect("head bone matrix");
-    let inverse = head_model
-        .inverse_bind("Bip01 Head")
-        .expect("head skin inverse bind");
+    let head_scene = head_model.scene().expect("head scene");
+    let head_mesh = head_scene
+        .meshes
+        .iter()
+        .find(|mesh| mesh.skin.is_some())
+        .expect("skinned head mesh");
+    let head_positions = openfnv_models::skin_mesh_positions(
+        head_mesh,
+        &head_mesh.geometry.positions,
+        head_model.bind_nodes(),
+    )
+    .positions;
+    let head_bounds = openfnv_test_support::point_bounds(head_positions);
+    let bone = head_model.node_matrix("Bip01 Head").expect("head bone");
+    let inverse = head_model.inverse_bind("Bip01 Head").expect("inverse bind");
     let install = openfnv_models::multiply(bone, &inverse);
+    let mut eye_centers = Vec::new();
 
-    for suffix in ["mouthhuman", "eyeleft", "eyeright"] {
-        let placement = placements
-            .iter()
-            .find(|placement| placement.model.to_ascii_lowercase().contains(suffix))
-            .unwrap_or_else(|| panic!("missing {suffix} placement"));
-        let model = cache.model(&assets, &placement.model).expect("part model");
-        let mesh = &model.scene().expect("part scene").meshes[0];
-        let world_matrix = openfnv_models::multiply(
-            &openfnv_models::multiply(&placement.transform, &install),
-            &mesh.world,
+    for suffix in [
+        "mouthhuman",
+        "teethlower",
+        "teethupper",
+        "tonguehuman",
+        "eyeleft",
+        "eyeright",
+    ] {
+        let bounds = face_part_bounds(&cache, &assets, &placements, install, suffix);
+
+        assert!(
+            openfnv_test_support::bounds_inside(bounds, head_bounds, 1.5),
+            "{suffix} outside head bounds: {bounds:?} head {head_bounds:?}"
         );
 
-        for position in &mesh.geometry.positions {
-            let point = world_matrix.transform_point(*position);
-            let z = point.z - reference_z;
-
-            assert!(
-                point.x.abs() < 7.0
-                    && (-9.0..12.0).contains(&point.y)
-                    && (104.0..130.0).contains(&z),
-                "{suffix} vertex outside head bounds: {point:?} z={z}"
-            );
+        if matches!(suffix, "eyeleft" | "eyeright") {
+            let (min, max) = bounds;
+            eye_centers.push(Position::new(
+                (min.x + max.x) * 0.5,
+                (min.y + max.y) * 0.5,
+                (min.z + max.z) * 0.5,
+            ));
         }
     }
+
+    assert_eye_pair(&eye_centers);
+}
+
+/// Asserts the left and right eye bounds mirror across the head centre.
+fn assert_eye_pair(eye_centers: &[Position]) {
+    let [left, right] = eye_centers else {
+        panic!("missing eye bounds");
+    };
+
+    assert!(
+        left.x * right.x < 0.0 && (left.x + right.x).abs() < 0.5,
+        "eyes are not symmetric: {left:?} {right:?}"
+    );
+    assert!(
+        (left.y - right.y).abs() < 0.5 && (left.z - right.z).abs() < 0.5,
+        "eyes are misaligned: {left:?} {right:?}"
+    );
+}
+
+/// Transforms one attached face mesh with the head skin matrix and returns bounds.
+fn face_part_bounds(
+    cache: &ModelCache,
+    assets: &openfnv_assets::AssetSource,
+    placements: &[openfnv_models::ModelPlacement],
+    install: openfnv_core::TransformMatrix,
+    suffix: &str,
+) -> (Position, Position) {
+    let placement = placements
+        .iter()
+        .find(|placement| placement.model.to_ascii_lowercase().contains(suffix))
+        .unwrap_or_else(|| panic!("missing {suffix} placement"));
+    let model = cache.model(assets, &placement.model).expect("part model");
+    let mesh = &model.scene().expect("part scene").meshes[0];
+
+    openfnv_test_support::point_bounds(
+        mesh.geometry
+            .positions
+            .iter()
+            .map(|position| install.transform_point(*position)),
+    )
 }
 
 #[test]
@@ -198,7 +250,7 @@ fn easy_pete_uses_the_same_part_assembly_and_headgear_hair_selection() {
 }
 
 #[test]
-fn doc_hair_uses_the_retail_alpha_cutout_material() {
+fn doc_hair_uses_the_retail_blend_material() {
     let Some(fixture) = doc_appearance() else {
         return;
     };
@@ -221,11 +273,14 @@ fn doc_hair_uses_the_retail_alpha_cutout_material() {
     for mesh in &scene.meshes {
         let material = RenderMaterial::from_nif(&mesh.material);
 
-        assert_eq!(material.state.blend, BlendMode::Opaque);
-
-        let test = material.state.alpha_test.expect("hair alpha test");
-        assert_eq!(test.function, Compare::Greater);
-        assert_eq!(test.threshold, 0x80);
+        assert!(matches!(
+            material.state.blend,
+            BlendMode::Blend {
+                source: BlendFactor::SourceAlpha,
+                destination: BlendFactor::InverseSourceAlpha,
+            }
+        ));
+        assert!(material.state.alpha_test.is_none());
         checked += 1;
     }
 

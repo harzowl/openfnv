@@ -73,6 +73,7 @@ pub fn equipment_for_items(
     skeleton: Option<&str>,
 ) -> WornEquipment {
     let mut equipment = WornEquipment::default();
+    let mut addon_lists = Vec::new();
     let mut weapon_selected = false;
 
     for item_form in items {
@@ -80,15 +81,23 @@ pub fn equipment_for_items(
             continue;
         };
 
-        match item.kind {
-            ItemKind::Armor => {
-                apply_armor_item(world, item, female, &mut equipment);
-            }
+        let addons = match item.kind {
+            ItemKind::Armor => select_armor_item(world, item, female, &mut equipment),
             ItemKind::Weapon if !weapon_selected => {
                 weapon_selected = push_weapon_part(item, skeleton, &mut equipment.parts);
+
+                None
             }
-            _ => {}
+            _ => None,
+        };
+
+        if let Some(addons) = addons {
+            addon_lists.push(addons);
         }
+    }
+
+    for addons in addon_lists {
+        apply_armor_addons(world, &addons, female, &mut equipment);
     }
 
     equipment
@@ -105,10 +114,15 @@ pub fn equipment_parts_for_items(
     equipment_for_items(world, items, female, skeleton).parts
 }
 
-/// Appends one armor item and its addon models when its slots are free.
-fn apply_armor_item(world: &World, item: &Item, female: bool, equipment: &mut WornEquipment) {
+/// Selects one armor item's main model and returns its addon list when accepted.
+fn select_armor_item(
+    world: &World,
+    item: &Item,
+    female: bool,
+    equipment: &mut WornEquipment,
+) -> Option<Vec<FormId>> {
     if item.biped_slots != 0 && equipment.occupied_slots & item.biped_slots != 0 {
-        return;
+        return None;
     }
 
     let before = equipment.parts.len();
@@ -119,25 +133,37 @@ fn apply_armor_item(world: &World, item: &Item, female: bool, equipment: &mut Wo
         equipment.occupied_slots |= item.biped_slots;
     }
 
-    if let Some(list_form) = item.biped_model_list
-        && let Some(list) = world.form_list_by_form(list_form)
-    {
-        for addon_form in &list.forms {
-            let Some(addon) = world.armor_addon_by_form(*addon_form) else {
-                continue;
-            };
+    let addons = item
+        .biped_model_list
+        .and_then(|list_form| world.form_list_by_form(list_form))
+        .map(|list| list.forms.clone())
+        .unwrap_or_default();
 
-            if addon.biped_slots != 0 && equipment.occupied_slots & addon.biped_slots != 0 {
-                continue;
-            }
+    Some(addons)
+}
 
-            let before = equipment.parts.len();
+/// Appends accepted armor addon models whose slots remain free.
+fn apply_armor_addons(
+    world: &World,
+    addon_forms: &[FormId],
+    female: bool,
+    equipment: &mut WornEquipment,
+) {
+    for addon_form in addon_forms {
+        let Some(addon) = world.armor_addon_by_form(*addon_form) else {
+            continue;
+        };
 
-            push_equipment_model(&mut equipment.parts, addon_model(addon, female));
+        if addon.biped_slots != 0 && equipment.occupied_slots & addon.biped_slots != 0 {
+            continue;
+        }
 
-            if equipment.parts.len() > before {
-                equipment.occupied_slots |= addon.biped_slots;
-            }
+        let before = equipment.parts.len();
+
+        push_equipment_model(&mut equipment.parts, addon_model(addon, female));
+
+        if equipment.parts.len() > before {
+            equipment.occupied_slots |= addon.biped_slots;
         }
     }
 }
