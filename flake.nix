@@ -65,7 +65,7 @@
             ++ (with pkgs; [
               ffmpeg
               jq
-              python3
+              (python3.withPackages (ps: [ ps.mistune ]))
               vulkan-tools
             ]);
 

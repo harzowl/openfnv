@@ -17,3 +17,5 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check
 cargo nextest run --workspace
 cargo test --workspace --doc
+
+docs/repo-kit/helpers/shell/agent-reminder.sh
