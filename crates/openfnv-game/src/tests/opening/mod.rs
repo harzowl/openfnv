@@ -4,6 +4,7 @@ mod ai;
 mod checks;
 mod presentation;
 mod text;
+mod trace;
 
 use std::path::Path;
 
@@ -47,6 +48,7 @@ struct Checkpoints {
     topic_menus: usize,
     hardcore_choice: usize,
     autosave_tutorial_flags: Vec<FormId>,
+    trace: trace::OpeningTrace,
 }
 
 impl Checkpoints {
@@ -64,6 +66,7 @@ impl Checkpoints {
             topic_menus: 0,
             hardcore_choice,
             autosave_tutorial_flags: Vec::new(),
+            trace: trace::OpeningTrace::default(),
         }
     }
 }
@@ -99,6 +102,7 @@ fn drive_dialogue(session: &mut Session, checkpoints: &mut Checkpoints) -> bool 
         let text = line.text.clone();
 
         if checkpoints.dialogue_text.last() != Some(&text) {
+            checkpoints.trace.dialogue(&text);
             checkpoints.dialogue_text.push(text);
         }
 
@@ -108,6 +112,7 @@ fn drive_dialogue(session: &mut Session, checkpoints: &mut Checkpoints) -> bool 
     }
 
     if !session.dialogue_topics().is_empty() {
+        checkpoints.trace.topics(session, 0);
         checkpoints.topic_menus += 1;
         session.choose_dialogue_topic(0);
 
@@ -121,6 +126,7 @@ fn drive_dialogue(session: &mut Session, checkpoints: &mut Checkpoints) -> bool 
 fn drive_modal(session: &mut Session, modal: OpeningModal, checkpoints: &mut Checkpoints) {
     match modal {
         OpeningModal::Message { modal } => {
+            checkpoints.trace.message(&modal.title, &modal.buttons);
             assert!(!modal.title.contains('&'));
             assert!(!modal.body.contains('&'));
             checkpoints.dialogue_text.push(format!(
@@ -139,8 +145,12 @@ fn drive_modal(session: &mut Session, modal: OpeningModal, checkpoints: &mut Che
             );
             session.confirm_opening_message(button);
         }
-        OpeningModal::Name { .. } => drive_name_modal(session, checkpoints),
+        OpeningModal::Name { .. } => {
+            checkpoints.trace.modal("name");
+            drive_name_modal(session, checkpoints);
+        }
         OpeningModal::Appearance { modal } => {
+            checkpoints.trace.modal("appearance");
             checkpoints
                 .dialogue_text
                 .push("APPEARANCE MODAL".to_string());
@@ -155,12 +165,19 @@ fn drive_modal(session: &mut Session, modal: OpeningModal, checkpoints: &mut Che
             assert!(session.confirm_opening_appearance());
         }
         OpeningModal::Special { .. } => {
+            checkpoints.trace.modal("special");
             checkpoints.dialogue_text.push("SPECIAL MODAL".to_string());
             assert!(session.opening_special_adjust(0, 5));
             assert!(session.confirm_opening_special());
         }
-        OpeningModal::Tags { modal } => drive_tags_modal(session, &modal, checkpoints),
-        OpeningModal::Traits { modal } => drive_traits_modal(session, &modal, checkpoints),
+        OpeningModal::Tags { modal } => {
+            checkpoints.trace.modal("tags");
+            drive_tags_modal(session, &modal, checkpoints);
+        }
+        OpeningModal::Traits { modal } => {
+            checkpoints.trace.modal("traits");
+            drive_traits_modal(session, &modal, checkpoints);
+        }
     }
 }
 
@@ -236,6 +253,7 @@ fn drive_checkpoint_saves(
     if stage.is_some_and(|stage| stage >= 105) && stage != Some(200) && !checkpoints.saved_creation
     {
         session.save(&checkpoints.creation).expect("creation save");
+        checkpoints.trace.save("creation", session, stage);
         checkpoints.saved_creation = true;
     }
 
@@ -246,6 +264,7 @@ fn drive_checkpoint_saves(
 
         if !checkpoints.saved_autosave {
             session.save(&checkpoints.autosave).expect("autosave save");
+            checkpoints.trace.save("autosave", session, stage);
             checkpoints.saved_autosave = true;
             checkpoints.autosave_tutorial_flags = session.tutorial_flags();
         }
@@ -260,6 +279,7 @@ fn play_opening(
     hardcore_choice: usize,
 ) -> Checkpoints {
     let mut checkpoints = Checkpoints::new(directory, hardcore_choice);
+    checkpoints.trace.start(session, cell);
 
     for _frame in 0..5000 {
         let stage = session.opening_quest_stage("VCG01");
@@ -273,6 +293,7 @@ fn play_opening(
                 session.displayed_objectives(),
                 session.auto_display_objectives(),
             ));
+            checkpoints.trace.stage(session, stage);
         }
 
         drive_checkpoint_saves(session, stage, &mut checkpoints);
@@ -293,6 +314,8 @@ fn play_opening(
             break;
         }
     }
+
+    checkpoints.trace.finish(session);
 
     checkpoints
 }
@@ -315,6 +338,7 @@ fn exit_reached(
     {
         if !checkpoints.saved_exit {
             session.save(&checkpoints.exit).expect("exit save");
+            checkpoints.trace.save("exit", session, stage);
             checkpoints.saved_exit = true;
         }
 
@@ -397,4 +421,23 @@ fn opening_resumes_from_the_stage55_autosave() {
     assert_final_scene(&mut resumed);
     assert!(resumed_checkpoints.saved_creation && resumed_checkpoints.saved_exit);
     assert_starting_inventory(&mut resumed);
+}
+
+#[test]
+fn opening_state_trace_matches_oracle_fixture() {
+    let Some((session, _temp, checkpoints)) = run_retail_opening(1) else {
+        return;
+    };
+    let actual = checkpoints.trace.render();
+    let fixture_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/opening-goodsprings.trace.jsonl");
+
+    if std::env::var_os("OPENFNV_UPDATE_TRACE").is_some() {
+        std::fs::write(&fixture_path, &actual).expect("update opening trace fixture");
+    }
+
+    let expected = std::fs::read_to_string(&fixture_path).expect("opening trace fixture");
+
+    assert_eq!(expected, actual);
+    assert_eq!(session.opening_quest_stage("VCG01"), Some(200));
 }

@@ -1,0 +1,97 @@
+{"event":"start","cell":"0x00103df9","stage":0,"controls":0}
+{"event":"stage","stage":0,"hud":false,"controls":0,"objectives":[]}
+{"event":"stage","stage":1,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"You're awake. How about that."}
+{"event":"stage","stage":5,"hud":false,"controls":79,"objectives":[]}
+{"event":"stage","stage":7,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"Whoa, easy there. Easy. You been out cold a couple of days now."}
+{"event":"stage","stage":8,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"Why don't you just relax a second? Get your bearings."}
+{"event":"stage","stage":10,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"Let's see what the damage is. How about your name? Can you tell me your name?"}
+{"event":"modal","screen":"name"}
+{"event":"dialogue","text":"Huh. Can't say it's what I'd have picked for you. But if that's your name, that's your name."}
+{"event":"stage","stage":25,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"I'm Doc Mitchell. Welcome to Goodsprings."}
+{"event":"dialogue","text":"Now, I hope you don't mind, but I had to go rooting around there in your noggin to pull all the bits of lead out."}
+{"event":"stage","stage":30,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"I take pride in my needlework, but you'd better tell me if I left anything out of place."}
+{"event":"dialogue","text":"How'd I do?"}
+{"event":"stage","stage":36,"hud":false,"controls":79,"objectives":[]}
+{"event":"modal","screen":"appearance"}
+{"event":"stage","stage":40,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"Well, I got most of it right, anyway. Stuff that mattered."}
+{"event":"stage","stage":45,"hud":false,"controls":79,"objectives":[]}
+{"event":"dialogue","text":"Okay. No sense keeping you in bed anymore. Let's see if we can get you on your feet."}
+{"event":"dialogue","text":"Good. Why don't you walk down to the end of the room? Over by that vigor tester machine there."}
+{"event":"stage","stage":55,"hud":true,"controls":70,"objectives":["Walk to the Vit-o-matic Vigor Tester."]}
+{"event":"save","checkpoint":"autosave","stage":55,"cell":"0x00103df9"}
+{"event":"dialogue","text":"Take it slow now. It ain't a race."}
+{"event":"message","title":"Movement","buttons":[]}
+{"event":"dialogue","text":"Looking good so far. Go ahead and give the vigor tester a try. We'll learn right quick if you got back all your faculties."}
+{"event":"stage","stage":60,"hud":true,"controls":70,"objectives":["Use the Vit-o-matic Vigor Tester."]}
+{"event":"modal","screen":"special"}
+{"event":"stage","stage":65,"hud":true,"controls":70,"objectives":[]}
+{"event":"message","title":"Jumping","buttons":[]}
+{"event":"message","title":"","buttons":[]}
+{"event":"dialogue","text":"Surprised anybody'd want to tangle with you. Heck, you could go Deathclaw hunting with a switch."}
+{"event":"stage","stage":79,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"Well, we know your vitals are good."}
+{"event":"dialogue","text":"But that don't mean them bullets didn't leave you nuttier than a Bighorner dropping."}
+{"event":"stage","stage":80,"hud":true,"controls":70,"objectives":["Sit down on the couch in Doc Mitchell's living room."]}
+{"event":"dialogue","text":"What do you say you take a seat on my couch and we go through a couple questions? See if your dogs are still barking."}
+{"event":"dialogue","text":"All right. I'm gonna say a word. I want you to say the first thing that comes to mind."}
+{"event":"topics","pick":0,"choices":["Cat.","Feed.","Newspaper.","Train.","Kick.","Dinner."]}
+{"event":"dialogue","text":"House."}
+{"event":"topics","pick":0,"choices":["Shelter.","Burglarize.","Renovate.","Target.","Investment.","Demolish."]}
+{"event":"dialogue","text":"Night."}
+{"event":"topics","pick":0,"choices":["Campfire.","Dream.","Shroud.","Sleep.","Treasure.","Silencer."]}
+{"event":"dialogue","text":"Enemy."}
+{"event":"topics","pick":0,"choices":["Bribe.","Crush.","Stab.","Swiss cheese.","Vaporize.","Reasonable."]}
+{"event":"dialogue","text":"Light."}
+{"event":"topics","pick":0,"choices":["Dark.","Heavy.","Beam.","Flash.","Inspiration.","Torch."]}
+{"event":"dialogue","text":"Mother."}
+{"event":"topics","pick":0,"choices":["Caretaker.","Genes.","Cookie jar.","Tantrum.","Tattle.","Regret.","Human shield."]}
+{"event":"dialogue","text":"Okay. Now I got a few statements. I want you to tell me how much they sound like something you'd say."}
+{"event":"topics","pick":0,"choices":["Strongly agree.","Agree.","No opinion.","Disagree.","Strongly disagree."]}
+{"event":"dialogue","text":"\"I ain't given to relying on others for support.\""}
+{"event":"topics","pick":0,"choices":["Strongly agree.","Agree.","No opinion.","Disagree.","Strongly disagree."]}
+{"event":"dialogue","text":"\"I'm always fixing to be the center of attention.\""}
+{"event":"topics","pick":0,"choices":["Strongly agree.","Agree.","No opinion.","Disagree.","Strongly disagree."]}
+{"event":"dialogue","text":"\"I'm slow to embrace new ideas.\""}
+{"event":"topics","pick":0,"choices":["Strongly agree.","Agree.","No opinion.","Disagree.","Strongly disagree."]}
+{"event":"dialogue","text":"\"I charge in to deal with my problems head-on.\""}
+{"event":"topics","pick":0,"choices":["Strongly agree.","Agree.","No opinion.","Disagree.","Strongly disagree."]}
+{"event":"dialogue","text":"Almost done here. What do you say you have a look at this? Tell me what you see."}
+{"event":"topics","pick":0,"choices":["A broken chain.","A chemical reaction.","A shadow in a doorframe.","An oozing wound.","An angry two-headed ant."]}
+{"event":"dialogue","text":"Okay. How about this one?"}
+{"event":"topics","pick":0,"choices":["I see a priceless work of art.","It's some piece of space-age technology.","A ship at sea.","I'm too embarrassed to say what it looks like."]}
+{"event":"dialogue","text":"Last one."}
+{"event":"topics","pick":0,"choices":["A light in the darkness.","A bearded man.","A mushroom cloud.","A head on a pillow."]}
+{"event":"stage","stage":85,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"Well, that's all she wrote."}
+{"event":"modal","screen":"tags"}
+{"event":"stage","stage":90,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"Before I turn you loose, I need one more thing from you."}
+{"event":"stage","stage":95,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"I got a form for you to fill out, so I can get a sense of your medical history."}
+{"event":"stage","stage":98,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"Just a formality. Ain't like I expect to find you got a family history of getting shot in the head."}
+{"event":"stage","stage":100,"hud":true,"controls":70,"objectives":[]}
+{"event":"modal","screen":"traits"}
+{"event":"stage","stage":102,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"All right. I guess that about does it."}
+{"event":"stage","stage":110,"hud":true,"controls":70,"objectives":["Follow Doc Mitchell to the exit."]}
+{"event":"save","checkpoint":"creation","stage":110,"cell":"0x00103df9"}
+{"event":"dialogue","text":"Come with me. I'll see you out."}
+{"event":"dialogue","text":"Here. These are yours. Was all you had on you when you was brought in."}
+{"event":"stage","stage":115,"hud":true,"controls":70,"objectives":[]}
+{"event":"dialogue","text":"Well, if you're heading back out there, you ought to have this."}
+{"event":"dialogue","text":"And put this on, too, so the locals don't pick on you for lacking modesty. Was my wife's."}
+{"event":"topics","pick":0,"choices":["Thanks for patching me up, Doc.","You shouldn't have gone through my stuff."]}
+{"event":"dialogue","text":"Don't mention it. It's what I'm here for."}
+{"event":"dialogue","text":"You should talk to Sunny Smiles before you leave town. She can help you learn to fend for yourself in the desert. She'll likely be at the saloon."}
+{"event":"message","title":"Hardcore Mode","buttons":["No (Recommended)","Yes"]}
+{"event":"stage","stage":200,"hud":false,"controls":68,"objectives":["Talk to Sunny Smiles in the Prospector Saloon.","Find the men who tried to kill you.","Inquire about your delivery assignment with the administrator of the Mojave Express in Primm.","(Optional) Talk to Victor in Goodsprings about your rescue."]}
+{"event":"save","checkpoint":"exit","stage":200,"cell":"0x000daebb"}
+{"event":"final","cell":"0x000daebb","cell_editor":"Goodsprings","worldspace":"0x000da726","stage_vcg01":200,"stage_vmq01":10,"hour":8.000,"hud":false,"hardcore":true,"name":"Vault","female":true,"tags":["MeleeWeapons","Speech","Survival"],"traits":["0x000ed568","0x00135ec4"],"position":[-73162.93,1312.43,8750.43],"inventory":{"pipboy":1,"pipboy_glove":1,"vault_suit":1,"courier_note":1,"stimpak":4,"caps":18,"lockpick":6}}

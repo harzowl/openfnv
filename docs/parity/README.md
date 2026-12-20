@@ -41,6 +41,13 @@ The first three run in CI. The retail-oracle tier runs where a legal game instal
 
 Every covered function names its test in the ledger. The rules are [ADR 0006](../adr/0006-per-function-parity-evidence.md) and [ADR 0007](../adr/0007-visual-comparison-is-diagnostic.md).
 
+## Opening state trace
+
+The opening slice has a committed ordered state trace fixture and comparison
+test covering character creation, every VCG01 stage and objective, dialogue and
+topic presentation, checkpoints and the final Goodsprings cell state. See
+[opening-state-trace.md](opening-state-trace.md).
+
 ## Current state
 
 The map is [issue #1](https://github.com/harzowl/openfnv/issues/1). The ledger is [issue #2](https://github.com/harzowl/openfnv/issues/2).

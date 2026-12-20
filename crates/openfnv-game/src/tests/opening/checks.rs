@@ -6,17 +6,20 @@ use crate::{Session, Sex};
 
 use super::Checkpoints;
 
+/// Counts one item form across a reference's inventory stacks.
+pub(super) fn item_count(stacks: &[openfnv_obscript::InventoryStack], item: u32) -> i32 {
+    stacks
+        .iter()
+        .filter(|stack| stack.item.raw() == item)
+        .map(|stack| stack.count)
+        .sum()
+}
+
 /// Counts starting items carried by the player after the opening.
 pub(super) fn assert_starting_inventory(session: &mut Session) {
     let player = FormId::from_raw(0x0000_0014);
     let stacks = session.inventory(player);
-    let count = |item: u32| {
-        stacks
-            .iter()
-            .filter(|stack| stack.item.raw() == item)
-            .map(|stack| stack.count)
-            .sum::<i32>()
-    };
+    let count = |item: u32| item_count(&stacks, item);
 
     assert_eq!(count(0x0001_5038), 1, "Pip-Boy");
     assert_eq!(count(0x0002_5b83), 1, "Pip-Boy glove");
