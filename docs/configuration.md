@@ -48,7 +48,7 @@ Defaults to the platform data directory and is created on first run.
 
 ```toml
 [paths]
-data_dir = "/home/user/.local/share/openfnv"
+data_dir = "/path/to/openfnv-data"
 ```
 
 ## Diagnostics
@@ -91,7 +91,7 @@ Where `--trace` writes the report; a missing parent directory is created.
 Defaults to a timestamped file under the data directory's `traces/`.
 
 ```sh
-openfnv --trace-out /tmp/OpenFNV-trace.json
+openfnv --trace-out trace.json
 ```
 
 ## Debug

@@ -1,0 +1,38 @@
+preset = "rust-workspace"
+submodule_path = "docs/repo-kit"
+synced_ref = "3ba718e6ab63570a5a417069434366fdc77deccf"
+languages = ["rust"]
+managed = [
+  "tools/check.sh",
+  "tools/format.sh",
+  "tools/check-rust.sh",
+  ".githooks/pre-commit",
+  ".githooks/pre-push",
+  ".github/workflows/labels.yml",
+  ".github/workflows/pr-title.yml",
+  ".github/workflows/repo-kit-outdated.yml",
+  ".github/ISSUE_TEMPLATE/config.yml",
+  ".github/PULL_REQUEST_TEMPLATE.md",
+  "hygiene.toml",
+  "taplo.toml",
+  ".cargo/config.toml",
+  ".prettierrc.json",
+]
+repo_owned = [
+  "flake.nix",
+  "deny.toml",
+  "xtask/Cargo.toml",
+  "xtask/src/main.rs",
+  "tools/lint.sh",
+  "tools/README.md",
+  ".github/workflows/format.yml",
+  ".github/workflows/lint.yml",
+  ".github/workflows/tests.yml",
+  ".github/ISSUE_TEMPLATE/bug.yml",
+  ".github/ISSUE_TEMPLATE/enhancement.yml",
+  ".github/ISSUE_TEMPLATE/parity.yml",
+  ".github/labels.toml",
+  "rust-toolchain.toml",
+  ".githooks/commit-msg",
+]
+local_hooks = [".repo-kit/checks.d"]

@@ -94,7 +94,7 @@ pub struct Paths {
     ///
     /// ```toml
     /// [paths]
-    /// data_dir = "/home/user/.local/share/openfnv"
+    /// data_dir = "/path/to/openfnv-data"
     /// ```
     #[config(
         cli,
@@ -130,7 +130,7 @@ pub struct Diagnostics {
     /// Defaults to a timestamped file under the data directory's `traces/`.
     ///
     /// ```sh
-    /// openfnv --trace-out /tmp/OpenFNV-trace.json
+    /// openfnv --trace-out trace.json
     /// ```
     #[config(cli, env, default_text = "a timestamped file under <data-dir>/traces/")]
     pub trace_out: Option<PathBuf>,

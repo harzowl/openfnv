@@ -10,7 +10,7 @@ Runs the full local check: the same commands as the CI workflows, inside the pin
 tools/check.sh
 ```
 
-`tools/format.sh` wraps the shared formatting helper in the `docs/repo-kit` submodule. `tools/lint.sh` runs the lint commands invoked by the reusable lint workflow.
+`tools/format.sh` wraps the shared formatting helper in the `docs/repo-kit` submodule. `tools/check.sh` delegates to the shared check entrypoint; repository-specific parity, layout, test and nextest steps live in `.repo-kit/checks.d/`, and `.repo-kit/hooks/lint-commands.sh` is the shared source for `tools/lint.sh` and the check hook.
 
 ## Directory layout
 
