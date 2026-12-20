@@ -1,6 +1,6 @@
 # DDS textures
 
-Fallout: New Vegas stores textures as DirectDraw Surface files, usually inside BSA archives. The reader in [`openfnv-formats-dds`](../../crates/openfnv-formats-dds/) parses the header, recognises the shipped pixel formats and computes mip offsets. It does not decode pixels; the renderer uploads the block data directly.
+Fallout: New Vegas stores textures as DirectDraw Surface files, usually inside BSA archives. The reader in [`openfnv-formats-dds`](../../crates/openfnv-formats-dds/) parses the header, recognises the shipped pixel formats and computes mip offsets. The renderer uploads block data directly for ordinary textures; base mip levels also decode to RGBA8 for CPU composition such as FaceGen skin modulation.
 
 ## Header
 
@@ -46,6 +46,10 @@ Level sizes and offsets use checked arithmetic. A width, height or depth whose s
 
 Cubemap `caps 2` bits do not add faces to the computed layout; the reader treats the payload as one mip chain and preserves any extra face bytes in `data()`. A `DX10` four-character code, which carries extended array and cubemap counts after the fixed header, is rejected as an unsupported format before the extension is read.
 
+## Base pixel decoding
+
+`Dds::decode_base_rgba8` decodes the base mip level to tightly packed RGBA8 without colour-space conversion. BC1 uses four-colour endpoints when the first endpoint is larger and the three-colour transparent mode otherwise; BC2 and BC3 force four-colour blocks and combine explicit or interpolated alpha with the colour block. BC3 alpha uses the eight-value and six-value modes from the endpoint ordering. Uncompressed 24-bit pixels expand to opaque RGBA and 32-bit pixels copy through. BC4, BC5 and other byte widths reject decoding as unsupported. Blocks past an odd edge dimension are not written outside the image.
+
 ## Reader
 
 ```rust
@@ -65,4 +69,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Tests
 
-Synthetic textures cover DXT1, DXT3, DXT5, ATI1, ATI2 and uncompressed data, mip offsets and every rejection. Hardening tests cover absurd dimensions and depth, the 32-level mip boundary, cubemap trailing bytes, rejected `DX10` array headers, truncation at header and mip boundaries, mip-layout round-trips and seeded byte mutations. The env-gated real test takes the first DDS from a locally owned `Fallout - Textures.bsa` and parses it. No game data is committed.
+Synthetic textures cover DXT1, DXT3, DXT5, ATI1, ATI2 and uncompressed data, mip offsets, base RGBA8 decoding for the supported colour formats and every rejection. Hardening tests cover absurd dimensions and depth, the 32-level mip boundary, cubemap trailing bytes, rejected `DX10` array headers, truncation at header and mip boundaries, mip-layout round-trips and seeded byte mutations. The env-gated real test takes the first DDS from a locally owned `Fallout - Textures.bsa` and parses it. No game data is committed.
