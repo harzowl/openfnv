@@ -1,5 +1,5 @@
-use agent_config::{FieldMeta, SectionMeta, UiControl, UiOverride};
 use openfnv_ui::settings::field_page;
+use repo_tools::config::{FieldMeta, SectionMeta, UiControl, UiOverride};
 
 use super::*;
 

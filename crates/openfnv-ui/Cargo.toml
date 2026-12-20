@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-agent-config = { version = "0.1.0", path = "../../docs/repo-kit/helpers/rust/agent-config" }
+repo-tools = { version = "0.1.0", path = "../../docs/repo-kit/helpers/rust/repo-tools" }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-obscript = { version = "0.1.0", path = "../openfnv-obscript" }
 openfnv-save = { version = "0.1.0", path = "../openfnv-save" }

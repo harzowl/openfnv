@@ -1,6 +1,6 @@
 //! Compatibility access for commands that name original INI settings.
 
-use agent_config::{FieldMeta, SectionMeta};
+use repo_tools::config::{FieldMeta, SectionMeta};
 
 use crate::{Antialiasing, Settings, UiValue};
 

@@ -1,6 +1,6 @@
 //! View-distance and level-of-detail settings with retail provenance.
 
-use agent_config::AgentConfig;
+use repo_tools::config::AgentConfig;
 
 /// Draw distances, object fades and terrain level-of-detail thresholds.
 ///
@@ -185,7 +185,7 @@ mod tests {
     use crate::Settings;
 
     /// Returns one field from the generated `lod` settings section.
-    fn lod_field(key: &str) -> &'static agent_config::FieldMeta {
+    fn lod_field(key: &str) -> &'static repo_tools::config::FieldMeta {
         let section = Settings::SECTIONS
             .iter()
             .find(|section| section.key == "lod")

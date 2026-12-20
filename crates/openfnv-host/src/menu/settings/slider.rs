@@ -6,9 +6,9 @@ use bevy::ui::RelativeCursorPosition;
 
 use crate::in_game::{InGameControl, InGameSetting, SliderRange};
 use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND};
-use agent_config::UiFormat;
 use openfnv_render::RenderSettings;
 use openfnv_settings::UiValue;
+use repo_tools::config::UiFormat;
 
 /// Height of a slider track in logical pixels.
 const SLIDER_HEIGHT: f32 = 18.0;

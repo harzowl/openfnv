@@ -1,6 +1,6 @@
 //! Generated in-game settings page and control models.
 
-use agent_config::{FieldMeta, SectionMeta, UiControl, UiFormat, UiOverride, title_case};
+use repo_tools::config::{FieldMeta, SectionMeta, UiControl, UiFormat, UiOverride, title_case};
 
 /// In-game pages built from config sections linked with `in_ui`.
 #[derive(Debug, Clone, Default)]

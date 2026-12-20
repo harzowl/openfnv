@@ -1,10 +1,10 @@
 //! Settings schema tests.
 
-use agent_config::clap::ColorChoice;
+use repo_tools::config::clap::ColorChoice;
 
 use super::*;
 
-fn settings_field(section_key: &str, field_key: &str) -> &'static agent_config::FieldMeta {
+fn settings_field(section_key: &str, field_key: &str) -> &'static repo_tools::config::FieldMeta {
     let section = Settings::SECTIONS
         .iter()
         .find(|section| section.key == section_key)
@@ -85,7 +85,7 @@ fn ui_overrides_and_slider_metadata_are_preserved() {
         .find(|section| section.key == "graphics")
         .expect("graphics section");
     assert_eq!(graphics.in_ui, Some("Graphics"));
-    assert_eq!(graphics.ui, Some(agent_config::UiControl::Toggle));
+    assert_eq!(graphics.ui, Some(repo_tools::config::UiControl::Toggle));
 
     let field = |key: &str| {
         graphics
@@ -96,18 +96,21 @@ fn ui_overrides_and_slider_metadata_are_preserved() {
     };
     assert!(field("inherited").in_ui.is_none());
     assert!(field("inherited").ui.is_none());
-    assert_eq!(field("hidden").in_ui, Some(agent_config::UiOverride::Hide));
+    assert_eq!(
+        field("hidden").in_ui,
+        Some(repo_tools::config::UiOverride::Hide)
+    );
     assert_eq!(
         field("moved").in_ui,
-        Some(agent_config::UiOverride::Page { page: "Display" })
+        Some(repo_tools::config::UiOverride::Page { page: "Display" })
     );
     assert_eq!(
         field("brightness").ui,
-        Some(agent_config::UiControl::Slider)
+        Some(repo_tools::config::UiControl::Slider)
     );
     assert_eq!(
         field("brightness").range,
-        Some(agent_config::UiRange {
+        Some(repo_tools::config::UiRange {
             min: 0.0,
             max: 1.0,
             step: 0.1
@@ -144,16 +147,16 @@ fn graphics_links_to_the_in_game_page() {
         .expect("graphics section");
     assert_eq!(graphics.in_ui, Some("Graphics"));
     assert!(graphics.fields.iter().any(|field| {
-        field.key == "antialiasing" && field.ui == Some(agent_config::UiControl::Options)
+        field.key == "antialiasing" && field.ui == Some(repo_tools::config::UiControl::Options)
     }));
     assert!(graphics.fields.iter().any(|field| {
         field.key == "bloom"
-            && field.ui == Some(agent_config::UiControl::Toggle)
+            && field.ui == Some(repo_tools::config::UiControl::Toggle)
             && field.conflicts == ["auto_exposure"]
     }));
     assert!(graphics.fields.iter().any(|field| {
         field.key == "auto_exposure"
-            && field.ui == Some(agent_config::UiControl::Toggle)
+            && field.ui == Some(repo_tools::config::UiControl::Toggle)
             && field.conflicts == ["bloom"]
     }));
     assert!(
@@ -168,7 +171,7 @@ fn graphics_links_to_the_in_game_page() {
         .find(|section| section.key == "debug")
         .expect("debug section");
     assert!(debug.fields.iter().any(|field| {
-        field.key == "game_hour" && field.format == Some(agent_config::UiFormat::Clock)
+        field.key == "game_hour" && field.format == Some(repo_tools::config::UiFormat::Clock)
     }));
     assert!(debug.in_ui.is_none());
 
@@ -178,7 +181,7 @@ fn graphics_links_to_the_in_game_page() {
         .expect("display section");
     assert_eq!(display.in_ui, Some("Display"));
     assert!(display.fields.iter().any(|field| {
-        field.key == "vsync" && field.ui == Some(agent_config::UiControl::Toggle)
+        field.key == "vsync" && field.ui == Some(repo_tools::config::UiControl::Toggle)
     }));
 }
 
@@ -202,7 +205,7 @@ fn grids_to_load_is_config_only_and_records_the_original_key() {
     assert!(field.config);
     assert_eq!(field.default, Some("5"));
     assert_eq!(field.legacy_field, Some("uGridsToLoad"));
-    assert_eq!(field.in_ui, Some(agent_config::UiOverride::Hide));
+    assert_eq!(field.in_ui, Some(repo_tools::config::UiOverride::Hide));
     assert_eq!(field.long, None);
     assert_eq!(field.env, None);
 }
@@ -216,7 +219,7 @@ fn precipitation_defaults_on_and_records_the_original_key() {
     assert!(field.config);
     assert_eq!(field.default, Some("true"));
     assert_eq!(field.legacy_field, Some("bPrecipitation"));
-    assert_eq!(field.ui, Some(agent_config::UiControl::Toggle));
+    assert_eq!(field.ui, Some(repo_tools::config::UiControl::Toggle));
     assert_eq!(field.in_ui, None);
     assert_eq!(
         settings.in_ui_value("graphics", "precipitation"),
@@ -303,13 +306,13 @@ fn debug_hdr_overrides_start_off_with_schema_sliders() {
     assert!((settings.debug.hdr_max_exposure - 2.0).abs() < f32::EPSILON);
 
     let toggle = settings_field("debug", "hdr_override");
-    assert_eq!(toggle.ui, Some(agent_config::UiControl::Toggle));
+    assert_eq!(toggle.ui, Some(repo_tools::config::UiControl::Toggle));
 
     let slider = settings_field("debug", "hdr_target_luminance");
-    assert_eq!(slider.ui, Some(agent_config::UiControl::Slider));
+    assert_eq!(slider.ui, Some(repo_tools::config::UiControl::Slider));
     assert_eq!(
         slider.range,
-        Some(agent_config::UiRange {
+        Some(repo_tools::config::UiRange {
             min: 0.1,
             max: 4.0,
             step: 0.05,
@@ -345,7 +348,7 @@ fn enum_metadata_carries_the_ui_label() {
     let labels = field
         .values
         .iter()
-        .map(agent_config::ValueMeta::display_label)
+        .map(repo_tools::config::ValueMeta::display_label)
         .collect::<Vec<_>>();
     assert_eq!(labels, ["Off", "2x", "4x", "8x"]);
 }

@@ -23,8 +23,8 @@
 
 use std::path::PathBuf;
 
-use agent_config::{AgentConfig, AgentValueEnum};
-pub use agent_config::{ConfigError, UiValue};
+use repo_tools::config::{AgentConfig, AgentValueEnum};
+pub use repo_tools::config::{ConfigError, UiValue};
 
 mod legacy;
 mod lod;
@@ -99,7 +99,7 @@ pub struct Paths {
     #[config(
         cli,
         env,
-        default = agent_config::default_data_dir("openfnv"),
+        default = repo_tools::config::default_data_dir("openfnv"),
         default_text = "platform data directory"
     )]
     pub data_dir: PathBuf,

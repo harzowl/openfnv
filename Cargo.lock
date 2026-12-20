@@ -100,32 +100,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "agent-config"
-version = "0.1.0"
-dependencies = [
- "agent-config-derive",
- "clap",
- "etcetera",
- "serde",
- "serial_test",
- "strsim",
- "temp-env",
- "tempfile",
- "thiserror 2.0.21",
- "toml 0.8.23",
- "trybuild",
-]
-
-[[package]]
-name = "agent-config-derive"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4224,7 +4198,6 @@ dependencies = [
 name = "openfnv-host"
 version = "0.1.0"
 dependencies = [
- "agent-config",
  "bevy",
  "bon",
  "openfnv-assets",
@@ -4243,6 +4216,7 @@ dependencies = [
  "openfnv-test-support",
  "openfnv-ui",
  "openfnv-world",
+ "repo-tools",
  "tempfile",
  "tracing",
 ]
@@ -4348,7 +4322,7 @@ dependencies = [
 name = "openfnv-settings"
 version = "0.1.0"
 dependencies = [
- "agent-config",
+ "repo-tools",
  "serde",
 ]
 
@@ -4365,10 +4339,10 @@ dependencies = [
 name = "openfnv-ui"
 version = "0.1.0"
 dependencies = [
- "agent-config",
  "openfnv-core",
  "openfnv-obscript",
  "openfnv-save",
+ "repo-tools",
  "tracing",
 ]
 
@@ -4880,6 +4854,36 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "repo-kit-checks"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "repo-tools"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "etcetera",
+ "repo-tools-derive",
+ "serde",
+ "serial_test",
+ "strsim",
+ "temp-env",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+ "trybuild",
+]
+
+[[package]]
+name = "repo-tools-derive"
 version = "0.1.0"
 dependencies = [
  "proc-macro2",
