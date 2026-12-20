@@ -48,6 +48,7 @@ struct Checkpoints {
     topic_menus: usize,
     hardcore_choice: usize,
     autosave_tutorial_flags: Vec<FormId>,
+    notifications: Vec<String>,
     trace: trace::OpeningTrace,
 }
 
@@ -66,6 +67,7 @@ impl Checkpoints {
             topic_menus: 0,
             hardcore_choice,
             autosave_tutorial_flags: Vec::new(),
+            notifications: Vec::new(),
             trace: trace::OpeningTrace::default(),
         }
     }
@@ -300,6 +302,12 @@ fn play_opening(
         drive_walking_checkpoints(session, stage, idle);
         session.step(Input::default(), Seconds::new(1.0 / 60.0));
         checkpoints.actions.extend(session.take_script_actions());
+        checkpoints.notifications.extend(
+            session
+                .take_opening_notifications()
+                .into_iter()
+                .map(|message| message.title),
+        );
 
         if drive_dialogue(session, &mut checkpoints) {
             continue;
@@ -387,6 +395,25 @@ fn opening_runs_the_wakeup_sequence_from_retail_scripts() {
     assert_modal_sequence(&checkpoints);
     assert_objective_stages(&checkpoints);
     assert_checkpoint_loads(&mut session, &checkpoints);
+    assert!(
+        checkpoints
+            .notifications
+            .iter()
+            .any(|title| title == "Movement")
+    );
+    assert!(
+        checkpoints
+            .notifications
+            .iter()
+            .any(|title| title == "Jumping")
+    );
+    assert!(
+        !checkpoints
+            .dialogue_text
+            .iter()
+            .any(|line| line.starts_with("MESSAGE: Movement")
+                || line.starts_with("MESSAGE: Jumping"))
+    );
 
     let (mut fresh, _) = doc_session().expect("retail world must be available");
     assert_checkpoint_loads(&mut fresh, &checkpoints);

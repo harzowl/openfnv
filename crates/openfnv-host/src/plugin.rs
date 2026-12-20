@@ -89,6 +89,7 @@ impl Plugin for OpenFnvSessionPlugin {
                         menu::update::update,
                         opening::update_voice,
                         opening::update,
+                        opening::forward_notifications,
                         debug::panel::update_visibility,
                         debug::panel::update_tabs,
                         menu::settings::update,

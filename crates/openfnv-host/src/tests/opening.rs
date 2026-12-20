@@ -20,6 +20,7 @@ mod equipment_tests;
 mod focus_tests;
 mod furniture_tests;
 mod model_tests;
+mod notifications;
 mod support;
 mod trigger_tests;
 

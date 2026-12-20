@@ -6,7 +6,7 @@ use openfnv_data::GameSettingValue;
 use crate::error::ScriptError;
 use crate::{
     ActorFactionEditHost, ActorFactionQueryHost, ActorQueryHost, ActorStateEditHost,
-    ActorValueEditHost, InventoryHost, ScriptAngles, ScriptCoreHost, ScriptHost,
+    ActorValueEditHost, DisabledControls, InventoryHost, ScriptAngles, ScriptCoreHost, ScriptHost,
 };
 
 mod world;
@@ -33,6 +33,7 @@ pub(super) struct MockHost {
     pub(super) set_weather: Option<(FormId, bool)>,
     pub(super) force_weather: Option<(FormId, bool)>,
     pub(super) released: bool,
+    pub(super) controls: DisabledControls,
 }
 
 impl Default for MockHost {
@@ -63,6 +64,7 @@ impl Default for MockHost {
             set_weather: None,
             force_weather: None,
             released: false,
+            controls: DisabledControls::default(),
         }
     }
 }
@@ -354,7 +356,15 @@ impl InventoryHost for MockHost {
     }
 }
 
-impl ScriptHost for MockHost {}
+impl ScriptHost for MockHost {
+    fn player_controls(&self) -> DisabledControls {
+        self.controls
+    }
+
+    fn set_player_controls(&mut self, controls: DisabledControls) {
+        self.controls = controls;
+    }
+}
 
 impl MockHost {
     /// Writes one position or angle component by script axis byte.

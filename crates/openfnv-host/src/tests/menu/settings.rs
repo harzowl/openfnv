@@ -44,6 +44,7 @@ fn settings_pages_are_generated_from_linked_sections() {
         "Precipitation",
         "Auto Exposure",
         "Vsync",
+        "Crosshair",
     ] {
         assert!(labels.iter().any(|text| text == label), "{labels:?}");
     }
@@ -51,7 +52,7 @@ fn settings_pages_are_generated_from_linked_sections() {
     assert!(!labels.iter().any(|text| text == "Debug"));
     assert_eq!(
         component_count_under::<InGameToggleTrack>(&mut app, root),
-        4
+        5
     );
     assert_eq!(
         component_count_under::<InGameOptionButton>(&mut app, root),

@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 
 use crate::GameAssets;
-use crate::console::ConsoleState;
+use crate::debug::DebugUi;
 use crate::menu::StartMenu;
 
 /// Default reticle texture path in the game archives.
@@ -194,15 +194,23 @@ pub(crate) struct ReticleViews<'w, 's> {
 pub(crate) fn update(
     host: Option<Res<crate::SessionHost>>,
     menu: Option<Res<StartMenu>>,
-    console: Option<Res<ConsoleState>>,
+    debug_ui: Option<Res<DebugUi>>,
+    settings: Option<Res<openfnv_render::RenderSettings>>,
     textures: Option<Res<ReticleTextures>>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut views: ReticleViews<'_, '_>,
 ) {
-    let modal = crate::menu::is_modal_open(menu.as_deref(), console.as_deref());
+    let session = host.as_deref().and_then(|host| host.session.as_ref());
+    let settings_visible = settings
+        .as_deref()
+        .is_none_or(|settings| settings.settings().gameplay.crosshair);
+    let host_visible = !menu.as_deref().is_some_and(StartMenu::is_open)
+        && !debug_ui.as_deref().is_some_and(|ui| ui.panel_visible);
+    let session_visible = session.is_none_or(|session| session.crosshair_visible());
+    let visible = settings_visible && host_visible && session_visible;
 
     for (mut node, mut visibility) in &mut views.roots {
-        crate::ui::set_visibility(!modal, &mut node, &mut visibility);
+        crate::ui::set_visibility(visible, &mut node, &mut visibility);
     }
 
     let size = windows
@@ -211,11 +219,7 @@ pub(crate) fn update(
     let width = size.x;
     let height = size.y;
     let shape = layout(width, height);
-    let filled = !modal
-        && host
-            .as_deref()
-            .and_then(|host| host.session.as_ref())
-            .is_some_and(|session| session.activation_target().is_some());
+    let filled = visible && session.is_some_and(|session| session.crosshair_filled());
 
     for (mut image_node, mut node, mut marker) in &mut views.images {
         let next_handle = textures.as_deref().map(|textures| textures.handle(filled));

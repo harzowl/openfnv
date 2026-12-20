@@ -337,3 +337,45 @@ fn opening_commands_decode_message_sex_and_sayto_shapes() {
     let _ = FormId::from_raw(0);
     let _ = MockHost::default();
 }
+
+#[test]
+fn player_control_commands_apply_retail_default_arguments() {
+    let (_, script, locals, mut host) = command_fixture();
+
+    call_command(
+        FIRST_FUNCTION + 0x061,
+        None,
+        &params(&[]),
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("DisablePlayerControls defaults");
+    assert!(host.controls.movement);
+    assert!(host.controls.pipboy);
+    assert!(host.controls.fighting);
+    assert!(!host.controls.pov);
+    assert!(!host.controls.looking);
+    assert!(!host.controls.rollover);
+    assert!(!host.controls.sneaking);
+
+    host.controls = openfnv_obscript::DisabledControls {
+        movement: true,
+        pipboy: true,
+        fighting: true,
+        pov: true,
+        looking: true,
+        rollover: true,
+        sneaking: true,
+    };
+    call_command(
+        FIRST_FUNCTION + 0x060,
+        None,
+        &params(&[]),
+        &script,
+        &locals,
+        &mut host,
+    )
+    .expect("EnablePlayerControls defaults");
+    assert_eq!(host.controls, openfnv_obscript::DisabledControls::default());
+}

@@ -210,6 +210,19 @@ pub struct Gameplay {
     /// setting supplies the default and the startup stagger scale.
     #[config(default = 5.0, legacy_field = "fQuestScriptDelayTime")]
     pub quest_script_delay: f32,
+
+    /// Whether the HUD crosshair reticle is visible.
+    ///
+    /// Mirrors the retail `bCrossHair` display option and its HUD visibility
+    /// flag. Turning it off hides the reticle while leaving all other HUD
+    /// state unchanged.
+    #[config(
+        default = true,
+        ui = "toggle",
+        in_ui = "Gameplay",
+        legacy_field = "bCrossHair"
+    )]
+    pub crosshair: bool,
 }
 
 /// Monitor and window presentation options.

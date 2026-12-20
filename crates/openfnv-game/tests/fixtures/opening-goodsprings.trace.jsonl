@@ -27,13 +27,10 @@
 {"event":"stage","stage":55,"hud":true,"controls":70,"objectives":["Walk to the Vit-o-matic Vigor Tester."]}
 {"event":"save","checkpoint":"autosave","stage":55,"cell":"0x00103df9"}
 {"event":"dialogue","text":"Take it slow now. It ain't a race."}
-{"event":"message","title":"Movement","buttons":[]}
 {"event":"dialogue","text":"Looking good so far. Go ahead and give the vigor tester a try. We'll learn right quick if you got back all your faculties."}
 {"event":"stage","stage":60,"hud":true,"controls":70,"objectives":["Use the Vit-o-matic Vigor Tester."]}
 {"event":"modal","screen":"special"}
 {"event":"stage","stage":65,"hud":true,"controls":70,"objectives":[]}
-{"event":"message","title":"Jumping","buttons":[]}
-{"event":"message","title":"","buttons":[]}
 {"event":"dialogue","text":"Surprised anybody'd want to tangle with you. Heck, you could go Deathclaw hunting with a switch."}
 {"event":"stage","stage":79,"hud":true,"controls":70,"objectives":[]}
 {"event":"dialogue","text":"Well, we know your vitals are good."}

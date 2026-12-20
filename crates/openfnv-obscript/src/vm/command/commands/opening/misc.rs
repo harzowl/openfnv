@@ -30,31 +30,31 @@ macro_rules! control_bits {
 )]
 struct EnablePlayerControls {
     /// Non-zero re-enables movement input.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     movement: i32,
 
     /// Non-zero re-enables Pip-Boy access.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     pipboy: i32,
 
     /// Non-zero re-enables fighting controls.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     fighting: i32,
 
     /// Non-zero re-enables point-of-view switching.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     pov: i32,
 
     /// Non-zero re-enables camera looking.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     looking: i32,
 
     /// Non-zero re-enables rollover text.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     rollover: i32,
 
     /// Non-zero re-enables sneaking.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     sneaking: i32,
 }
 
@@ -79,15 +79,15 @@ impl ExecuteCommand for EnablePlayerControls {
 )]
 struct DisablePlayerControls {
     /// Non-zero locks movement input.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     movement: i32,
 
     /// Non-zero blocks Pip-Boy access.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     pipboy: i32,
 
     /// Non-zero locks fighting controls.
-    #[arg(integer, optional, default = 0)]
+    #[arg(integer, optional, default = 1)]
     fighting: i32,
 
     /// Non-zero blocks point-of-view switching.

@@ -25,7 +25,7 @@ pub struct MessageModal {
     /// Button captions.
     pub buttons: Vec<String>,
 
-    /// Whether the script polls `GetButtonPressed` for this message.
+    /// Whether the script polls `GetButtonPressed` for this message box.
     pub waits_for_script: bool,
 }
 
@@ -163,6 +163,9 @@ pub(crate) struct OpeningUi {
     /// Message boxes queued behind the current modal.
     pub(crate) queued_messages: VecDeque<MessageModal>,
 
+    /// Non-modal tutorial notifications waiting for the host to display.
+    pub(crate) notifications: VecDeque<MessageModal>,
+
     /// Whether a script requested an autosave.
     pub(crate) autosave_requested: bool,
 
@@ -237,7 +240,7 @@ impl OpeningUi {
                     .iter()
                     .map(|text| resolve_message_text(world, text))
                     .collect::<Vec<_>>();
-                let waits_for_script = buttons.len() > 1;
+                let is_message_box = data.flags & 1 != 0;
                 let modal = MessageModal {
                     form: Some(*message),
                     title: data
@@ -251,8 +254,14 @@ impl OpeningUi {
                         .map(|text| resolve_message_text(world, text))
                         .unwrap_or_default(),
                     buttons,
-                    waits_for_script,
+                    waits_for_script: is_message_box,
                 };
+
+                if !is_message_box {
+                    self.notifications.push_back(modal);
+
+                    return;
+                }
 
                 if self.modal.is_none() {
                     self.modal = Some(OpeningModal::Message { modal });
@@ -348,6 +357,11 @@ impl OpeningUi {
     /// Returns sorted message forms shown by tutorial message boxes.
     pub(crate) fn tutorial_flags(&self) -> Vec<FormId> {
         self.seen_messages.iter().copied().collect()
+    }
+
+    /// Drains non-modal notifications queued since the last call.
+    pub(crate) fn take_notifications(&mut self) -> Vec<MessageModal> {
+        self.notifications.drain(..).collect()
     }
 
     /// Shows the next queued message when no modal is open.

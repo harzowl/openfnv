@@ -12,7 +12,7 @@ use super::super::add_setting;
 use super::super::{Input, streaming_world, world};
 use crate::Session;
 
-fn teleport_reference(
+pub(super) fn teleport_reference(
     base: FormId,
     position: Position,
     teleport: Option<Teleport>,
@@ -126,7 +126,7 @@ fn replace_with_hulls(session: &mut Session, hulls: &[Hull]) {
     assert!(session.replace_physics(physics, cell));
 }
 
-fn replace_with_hull(
+pub(super) fn replace_with_hull(
     session: &mut Session,
     owner: Option<FormId>,
     center: Position,

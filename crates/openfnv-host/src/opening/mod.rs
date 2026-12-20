@@ -5,6 +5,7 @@ mod focus;
 mod format;
 mod input;
 mod layout;
+mod notifications;
 mod view;
 mod voice;
 
@@ -15,6 +16,7 @@ pub(crate) use focus::focus_target_for_speaker;
 pub(crate) use focus::update as update_focus;
 pub(crate) use input::interact;
 pub(crate) use layout::setup;
+pub(crate) use notifications::forward_notifications;
 pub(crate) use view::update;
 pub(crate) use voice::{OpeningVoice, update as update_voice};
 

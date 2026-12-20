@@ -37,14 +37,15 @@ fn f4_panel_spawns_debug_hdr_and_settings_controls() {
         "Precipitation",
         "Auto Exposure",
         "Vsync",
+        "Crosshair",
     ] {
         assert!(labels.iter().any(|text| text == label), "{labels:?}");
     }
 
-    assert_eq!(component_count_under::<TabButton>(&mut app, root), 3);
+    assert_eq!(component_count_under::<TabButton>(&mut app, root), 4);
     assert_eq!(
         component_count_under::<InGameToggleTrack>(&mut app, root),
-        6
+        7
     );
     assert_eq!(
         component_count_under::<InGameSliderTrack>(&mut app, root),

@@ -9,7 +9,8 @@ use openfnv_world::World;
 
 use super::{advance, app, flat_cell};
 use crate::SessionHost;
-use crate::ui::reticle::{ReticleImage, ReticleLayout, layout, texture_path};
+use crate::menu::StartMenu;
+use crate::ui::reticle::{ReticleImage, ReticleLayout, ReticleRoot, layout, texture_path};
 
 #[test]
 fn reticle_uses_the_retail_textures_and_template_layout() {
@@ -163,6 +164,65 @@ fn retail_reticle_textures_decode_when_available() {
             (64, 64)
         );
     }
+}
+
+fn reticle_visible(app: &mut App) -> bool {
+    let node = app
+        .world_mut()
+        .query_filtered::<&Node, With<ReticleRoot>>()
+        .single(app.world())
+        .expect("reticle root");
+
+    node.display != Display::None
+}
+
+#[test]
+fn reticle_hide_rules_follow_the_host_and_gameplay_settings() {
+    let mut app = app();
+    app.insert_resource(openfnv_render::RenderSettings::default());
+    app.update();
+    assert!(reticle_visible(&mut app));
+
+    app.world_mut()
+        .resource_mut::<crate::debug::DebugUi>()
+        .panel_visible = true;
+    advance(&mut app, 1.0 / 60.0);
+    assert!(!reticle_visible(&mut app));
+
+    app.world_mut()
+        .resource_mut::<crate::debug::DebugUi>()
+        .panel_visible = false;
+    advance(&mut app, 1.0 / 60.0);
+    assert!(reticle_visible(&mut app));
+
+    app.world_mut()
+        .resource_mut::<StartMenu>()
+        .open_title(None, None);
+    advance(&mut app, 1.0 / 60.0);
+    assert!(!reticle_visible(&mut app));
+
+    app.world_mut().resource_mut::<StartMenu>().close();
+    advance(&mut app, 1.0 / 60.0);
+    assert!(reticle_visible(&mut app));
+
+    app.world_mut()
+        .resource_mut::<openfnv_render::RenderSettings>()
+        .settings_mut()
+        .gameplay
+        .crosshair = false;
+    advance(&mut app, 1.0 / 60.0);
+    assert!(!reticle_visible(&mut app));
+
+    app.world_mut()
+        .resource_mut::<openfnv_render::RenderSettings>()
+        .settings_mut()
+        .gameplay
+        .crosshair = true;
+    app.world_mut()
+        .resource_mut::<crate::console::ConsoleState>()
+        .set_open(true);
+    advance(&mut app, 1.0 / 60.0);
+    assert!(reticle_visible(&mut app));
 }
 
 mod screenshot;

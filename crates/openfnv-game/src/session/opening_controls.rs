@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::Session;
-use super::opening_ui::{OpeningModal, appearance_options};
+use super::opening_ui::{MessageModal, OpeningModal, appearance_options};
 use crate::character::{Appearance, CharacterSheet, Sex};
 
 impl Session {
@@ -112,6 +112,11 @@ impl Session {
         self.opening_ui.tutorial_flags()
     }
 
+    /// Drains non-modal opening notifications queued for the HUD.
+    pub fn take_opening_notifications(&mut self) -> Vec<MessageModal> {
+        self.opening_ui.take_notifications()
+    }
+
     /// Returns and clears a script-requested autosave flag.
     pub fn take_autosave_request(&mut self) -> bool {
         std::mem::take(&mut self.opening_ui.autosave_requested)
@@ -123,11 +128,11 @@ impl Session {
             return false;
         };
 
-        if modal.waits_for_script
-            && let Some(button) = button
-        {
-            self.script
-                .set_button_pressed(i32::try_from(button).unwrap_or(0));
+        if modal.waits_for_script {
+            let pressed = button
+                .or_else(|| (modal.buttons.len() <= 1).then_some(0))
+                .map_or(0, |button| i32::try_from(button).unwrap_or(0));
+            self.script.set_button_pressed(pressed);
         }
 
         self.opening_ui.show_next_message();

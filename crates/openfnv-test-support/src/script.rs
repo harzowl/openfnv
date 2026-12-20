@@ -83,3 +83,26 @@ pub fn string_arg(value: &str) -> Vec<u8> {
 pub fn actor_value_arg(value: u16) -> Vec<u8> {
     value.to_le_bytes().to_vec()
 }
+
+/// Wraps compiled statements in a quest-script Begin/End bytecode body.
+#[must_use]
+pub fn begin_end_bytecode(statements: &[Vec<u8>]) -> Vec<u8> {
+    let mut body = Vec::new();
+
+    for statement in statements {
+        body.extend_from_slice(statement);
+    }
+
+    body.extend_from_slice(&line(None, 0x11, &[]));
+
+    let body_len = u32::try_from(body.len()).expect("bytecode size");
+
+    let mut begin_bytes = 0i16.to_le_bytes().to_vec();
+    begin_bytes.extend_from_slice(&body_len.to_le_bytes());
+
+    let mut bytecode = line(None, 0x1d, &[]);
+    bytecode.extend_from_slice(&line(None, 0x10, &begin_bytes));
+    bytecode.extend_from_slice(&body);
+
+    bytecode
+}

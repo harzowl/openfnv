@@ -1,7 +1,7 @@
 //! The reference under the crosshair and load-door activation.
 
 use openfnv_core::{Direction, FormId, GameUnits, Offset, Position};
-use openfnv_data::RecordKind;
+use openfnv_data::{ItemKind, RecordKind};
 use openfnv_world::ReferenceHandle;
 
 use super::super::Session;
@@ -95,14 +95,86 @@ impl Session {
     /// an activation target.
     #[must_use]
     pub fn activation_target(&self) -> Option<ReferenceHandle> {
+        let picked = self.picked_reference()?;
+
+        self.can_activate(picked).then_some(picked)
+    }
+
+    /// Returns the reference under the view ray before activation filtering.
+    fn picked_reference(&self) -> Option<ReferenceHandle> {
         let (origin, direction) = self.view_ray()?;
         let length = self.activation_pick_length();
         let radius = self.activation_pick_radius();
         let exact = self.exact_pick(origin, direction, length);
         let fuzzy = self.fuzzy_pick(origin, direction, length, radius);
-        let chosen = self.choose_pick(exact, fuzzy)?;
 
-        self.can_activate(chosen.0).then_some(chosen.0)
+        self.choose_pick(exact, fuzzy).map(|chosen| chosen.0)
+    }
+
+    /// Returns the interactable reference under the crosshair, or `None`.
+    ///
+    /// Retail fills the reticle for any enabled reference with an activation
+    /// action, not only load doors. Disabled non-actors and world geometry
+    /// leave the default reticle.
+    #[must_use]
+    pub fn crosshair_target(&self) -> Option<ReferenceHandle> {
+        let picked = self.picked_reference()?;
+
+        self.crosshair_interactable(picked).then_some(picked)
+    }
+
+    /// Returns whether the reticle is filled for the current view target.
+    #[must_use]
+    pub fn crosshair_filled(&self) -> bool {
+        self.crosshair_target().is_some()
+    }
+
+    /// Returns whether the reticle hides for the current session state.
+    ///
+    /// Retail hides the reticle for dialogue, blocking menus and disabled
+    /// movement controls. Normal exploration, including no target, keeps it
+    /// visible.
+    #[must_use]
+    pub fn crosshair_visible(&self) -> bool {
+        !self.opening_modal_open()
+            && self.active_dialogue_line().is_none()
+            && !self.dialogue_menu_open()
+            && !self.disabled_controls().movement
+    }
+
+    /// Returns whether one picked reference counts as an activation target.
+    fn crosshair_interactable(&self, reference: ReferenceHandle) -> bool {
+        let world = self.read_world();
+        let Some(entry) = world.reference(reference) else {
+            return false;
+        };
+
+        if !world.reference_enabled(reference) {
+            return false;
+        }
+
+        if entry.data().teleport.is_some() {
+            return true;
+        }
+
+        let base_handle = entry.base();
+        let Some(form) = world.form_data(base_handle) else {
+            return false;
+        };
+
+        match form.kind() {
+            RecordKind::Door
+            | RecordKind::Furniture
+            | RecordKind::Activator
+            | RecordKind::TalkingActivator
+            | RecordKind::Terminal
+            | RecordKind::PlaceableWater => true,
+            RecordKind::Item => world
+                .item_data(base_handle)
+                .is_none_or(|item| item.kind != ItemKind::Light),
+            RecordKind::ActorBase => true,
+            _ => false,
+        }
     }
 
     /// Returns the activation pick reach from the game settings.
