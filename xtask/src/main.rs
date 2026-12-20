@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_rules_checks::Config;
+use repo_kit_checks::Config;
 
 mod api;
 mod boundaries;
@@ -50,7 +50,7 @@ fn check() -> std::process::ExitCode {
     std::process::ExitCode::FAILURE
 }
 
-/// Runs the shared `agent-rules` Rust checks with OpenFNV roots and spellings.
+/// Runs the shared `repo-kit` Rust checks with OpenFNV roots and spellings.
 fn shared_failures() -> Vec<String> {
     let generated_spellings = openfnv_settings::Settings::SECTIONS
         .iter()
@@ -69,7 +69,7 @@ fn shared_failures() -> Vec<String> {
         ..Config::default()
     };
 
-    agent_rules_checks::check(&config)
+    repo_kit_checks::check(&config)
 }
 
 /// Returns the OpenFNV source roots scanned by xtask.

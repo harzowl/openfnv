@@ -2,7 +2,7 @@
 
 This folder is the agent-only layer for OpenFNV. Rules that humans also need belong in `CONTRIBUTING.md` or `docs/`, not here. This folder links to shared docs; it does not duplicate them.
 
-Shared rules for every repository live in the pinned `docs/agent-rules` submodule. Read [`docs/agent-rules/rules/README.md`](../../docs/agent-rules/rules/README.md) first, then the OpenFNV-specific files in this order:
+Shared rules for every repository live in the pinned `docs/repo-kit` submodule. Read [`docs/repo-kit/rules/README.md`](../../docs/repo-kit/rules/README.md) first, then the OpenFNV-specific files in this order:
 
 1. [STYLE.md](../../STYLE.md) — OpenFNV code, settings and diagnostic style.
 2. [CONTRIBUTING.md](../../CONTRIBUTING.md) — OpenFNV labels, reference, parity, hooks and ledger rules.
@@ -44,7 +44,7 @@ Local working memory lives in `.scratch/` at the repository root, which is gitig
 
 ## Commits
 
-Follow the shared commit rules in [`docs/agent-rules/rules/general/git.md`](../../docs/agent-rules/rules/general/git.md). OpenFNV scopes are listed in [CONTRIBUTING.md](../../CONTRIBUTING.md#commits).
+Follow the shared commit rules in [`docs/repo-kit/rules/general/git.md`](../../docs/repo-kit/rules/general/git.md). OpenFNV scopes are listed in [CONTRIBUTING.md](../../CONTRIBUTING.md#commits).
 
 A data-to-frame change stacks commits in dependency order: `feat(data): decode X`, `feat(world): store X`, `feat(loader): load X`, `feat(render): draw X`, `test(render): exercise X on retail data`, `docs: describe X`, `chore(parity): mark X`. Keep parity ledger rows in their own `chore(parity):` commit.
 
@@ -58,7 +58,7 @@ A data-to-frame change stacks commits in dependency order: `feat(data): decode X
 
 ## Code and dependencies
 
-Follow shared dependency and Rust rules in [`docs/agent-rules/rules/README.md`](../../docs/agent-rules/rules/README.md).
+Follow shared dependency and Rust rules in [`docs/repo-kit/rules/README.md`](../../docs/repo-kit/rules/README.md).
 
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Apply shared scalability and robustness rules while keeping valid retail-file regressions passing. Behavioural parity constrains every optimisation: scalability changes may alter memory, concurrency and timing, but not observable retail-file behaviour.
@@ -80,4 +80,4 @@ Follow shared dependency and Rust rules in [`docs/agent-rules/rules/README.md`](
 
 ## Tools
 
-Follow the shared Python tool rules in [`docs/agent-rules/rules/python/tools.md`](../../docs/agent-rules/rules/python/tools.md). OpenFNV parity harnesses, dataset scans, evidence writers and comparisons go under `tools/`, not into the Rust workspace or the game binary. Tools are read-only with respect to the game installation and must not print host paths. Use `tools/trace_report.py` for Trace Event Format reports; do not paste one-off Python into the shell for trace analysis.
+Follow the shared Python tool rules in [`docs/repo-kit/rules/python/tools.md`](../../docs/repo-kit/rules/python/tools.md). OpenFNV parity harnesses, dataset scans, evidence writers and comparisons go under `tools/`, not into the Rust workspace or the game binary. Tools are read-only with respect to the game installation and must not print host paths. Use `tools/trace_report.py` for Trace Event Format reports; do not paste one-off Python into the shell for trace analysis.

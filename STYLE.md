@@ -1,10 +1,10 @@
 # Style
 
-OpenFNV-specific style rules. Shared code, documentation and review style live in the pinned `docs/agent-rules` submodule: read [`docs/agent-rules/rules/README.md`](docs/agent-rules/rules/README.md) first. Run `tools/check.sh` and `cargo run -p xtask -- check` before sending a change. Contribution workflow and parity evidence live in [CONTRIBUTING.md](CONTRIBUTING.md).
+OpenFNV-specific style rules. Shared code, documentation and review style live in the pinned `docs/repo-kit` submodule: read [`docs/repo-kit/rules/README.md`](docs/repo-kit/rules/README.md) first. Run `tools/check.sh` and `cargo run -p xtask -- check` before sending a change. Contribution workflow and parity evidence live in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## General
 
-Follow shared general rules, including [working style](docs/agent-rules/rules/general/working-style.md), [review](docs/agent-rules/rules/general/review.md), [documentation](docs/agent-rules/rules/general/docs.md), [security](docs/agent-rules/rules/general/security.md), [dependencies](docs/agent-rules/rules/general/dependencies.md), [scalability](docs/agent-rules/rules/general/scalability.md) and [directory layout](docs/agent-rules/rules/general/layout.md).
+Follow shared general rules, including [working style](docs/repo-kit/rules/general/working-style.md), [review](docs/repo-kit/rules/general/review.md), [documentation](docs/repo-kit/rules/general/docs.md), [security](docs/repo-kit/rules/general/security.md), [dependencies](docs/repo-kit/rules/general/dependencies.md), [scalability](docs/repo-kit/rules/general/scalability.md) and [directory layout](docs/repo-kit/rules/general/layout.md).
 
 - Reference and asset rules live in [CONTRIBUTING.md](CONTRIBUTING.md#reference-policy).
 - Every numeric gameplay constant has a source: a public documented default, a reference initializer or formula confirmed against the retail game, or a recorded retail measurement. Mark a provisional value and track it. No round-number guesses.
@@ -12,7 +12,7 @@ Follow shared general rules, including [working style](docs/agent-rules/rules/ge
 
 ## Scalability and robustness
 
-Follow shared [scalability and robustness](docs/agent-rules/rules/general/scalability.md) rules. Behavioural parity constrains every optimisation.
+Follow shared [scalability and robustness](docs/repo-kit/rules/general/scalability.md) rules. Behavioural parity constrains every optimisation.
 
 Scalability changes may alter memory, concurrency and timing, but not observable retail-file behaviour: load order, FormID resolution, override precedence, archive search order, cell and window contents, reference lifetime, script timing, collision geometry, error handling or saved state. An optimisation that changes observable behaviour is a parity bug, not a performance fix.
 
@@ -33,13 +33,13 @@ Hand-written consumer code may implement the field's semantic effect by reading 
 
 ## Command definitions
 
-Follow the shared [one edit point](docs/agent-rules/rules/general/working-style.md#one-edit-point) rule. In OpenFNV, the canonical declaration is `#[derive(ObscriptCommand)]` in `openfnv-obscript` for script commands, console commands and parser keywords. The host console supplies `ConsoleHost` operations for console definitions; it never declares a command separately. A command is defined once through that declaration; its metadata, name, alias, description, documentation link, status, blocker, owner requirement, argument schema or fallback parameters, parsing, dispatch and registration come from that declaration. Do not add a second definition path or metadata source for a command - no standalone handler registration, bespoke parser, hand-written argument list, external metadata fallback or one-off name or dispatch special case, including for commands such as `coc`. If the shared definition cannot express a command's needs, extend the shared definition mechanism and migrate commands to it instead of adding an alternative path. Non-runnable declarations use `unimplemented` with `blocked = <subsystem>`, `unused` or `parser` scope; fallback `parameters = [(type_id, optional, "Label"), ...]` carries parameter descriptors for declarations without typed fields, and implemented declarations derive their schema from `#[arg(...)]` fields.
+Follow the shared [one edit point](docs/repo-kit/rules/general/working-style.md#one-edit-point) rule. In OpenFNV, the canonical declaration is `#[derive(ObscriptCommand)]` in `openfnv-obscript` for script commands, console commands and parser keywords. The host console supplies `ConsoleHost` operations for console definitions; it never declares a command separately. A command is defined once through that declaration; its metadata, name, alias, description, documentation link, status, blocker, owner requirement, argument schema or fallback parameters, parsing, dispatch and registration come from that declaration. Do not add a second definition path or metadata source for a command - no standalone handler registration, bespoke parser, hand-written argument list, external metadata fallback or one-off name or dispatch special case, including for commands such as `coc`. If the shared definition cannot express a command's needs, extend the shared definition mechanism and migrate commands to it instead of adding an alternative path. Non-runnable declarations use `unimplemented` with `blocked = <subsystem>`, `unused` or `parser` scope; fallback `parameters = [(type_id, optional, "Label"), ...]` carries parameter descriptors for declarations without typed fields, and implemented declarations derive their schema from `#[arg(...)]` fields.
 
 Review: every command has one canonical definition, and no command supplies a parallel metadata, argument, parser, dispatch, registration or fallback table path.
 
 ## Rust project rules
 
-Follow shared [Rust style](docs/agent-rules/rules/rust/style.md), [Rustdoc](docs/agent-rules/rules/rust/rustdoc.md), [module layout](docs/agent-rules/rules/rust/layout.md) and [function ownership](docs/agent-rules/rules/rust/function-ownership.md).
+Follow shared [Rust style](docs/repo-kit/rules/rust/style.md), [Rustdoc](docs/repo-kit/rules/rust/rustdoc.md), [module layout](docs/repo-kit/rules/rust/layout.md) and [function ownership](docs/repo-kit/rules/rust/function-ownership.md).
 
 - `directory_layout.toml` configures the shared directory layout check over `crates`, `apps`, `xtask` and `tools`. Split directories over the direct source-file budget or containing numbered sibling chunks by semantic subsystem or test domain; keep any exemptions explicit and reviewed. `tools/lint.sh` and `tools/check.sh` run the check.
 
@@ -60,7 +60,7 @@ Name things by the game concept they represent. A struct should read the same in
 
 ## Service construction and constants
 
-Follow shared [encapsulation](docs/agent-rules/rules/general/encapsulation.md) rules.
+Follow shared [encapsulation](docs/repo-kit/rules/general/encapsulation.md) rules.
 
 - OpenFNV uses `bon` for bounded services, workers and queues. Builders require their injected handles or worker closure at compile time and accept an optional owned policy; `JobService`, `KeyedService`, `SceneService`, `CollisionService`, `TerrainLodService` and `SaveCatalog` follow this pattern.
 - Defaults live in owning policy types such as `JobPolicy::default()` and `SaveCatalogPolicy::default()`. Callers override only deliberate fields through the policy builder and never pass default queue sizes or retry counts to a raw constructor.
@@ -73,7 +73,7 @@ Data-driven UI state lives in `openfnv-ui`; the Bevy host only adapts input, lay
 
 ## Generated references
 
-Follow shared [generated reference](docs/agent-rules/rules/general/docs.md#generated-references) rules.
+Follow shared [generated reference](docs/repo-kit/rules/general/docs.md#generated-references) rules.
 
 - The settings schema lives in `crates/openfnv-settings`; the generated [configuration reference](docs/configuration.md) lists the current sections.
 - After changing a setting, run `cargo run -p xtask -- config-doc`. The normal gate checks that `docs/configuration.md` matches the schema; a stale file fails `xtask check`.
@@ -100,7 +100,7 @@ Settings and writable files follow [ADR 0016](docs/adr/0016-own-settings-and-ini
 
 ## Tests
 
-Follow shared [testing](docs/agent-rules/rules/general/testing.md) rules. OpenFNV test tiers and evidence:
+Follow shared [testing](docs/repo-kit/rules/general/testing.md) rules. OpenFNV test tiers and evidence:
 
 - Unit tests cover pure logic and each parser rule.
 - Property and fuzz tests cover formats and hostile input.
@@ -117,4 +117,4 @@ Follow shared [testing](docs/agent-rules/rules/general/testing.md) rules. OpenFN
 
 ## Tools
 
-Follow shared [Python tool](docs/agent-rules/rules/python/tools.md) rules. OpenFNV development tools live in `tools/`; parity harnesses, dataset scans, evidence writers, fingerprints and comparisons go under `tools/`, not into a Rust crate or the game binary. Use `tools/trace_report.py` for Trace Event Format reports. See [tools/README.md](tools/README.md).
+Follow shared [Python tool](docs/repo-kit/rules/python/tools.md) rules. OpenFNV development tools live in `tools/`; parity harnesses, dataset scans, evidence writers, fingerprints and comparisons go under `tools/`, not into a Rust crate or the game binary. Use `tools/trace_report.py` for Trace Event Format reports. See [tools/README.md](tools/README.md).
