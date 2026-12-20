@@ -272,6 +272,11 @@ fn add_reference_placements(
     }
 }
 
+/// Returns whether a model path is a SpeedTree asset skipped until #30.
+fn is_speedtree_model(path: &str) -> bool {
+    path.to_ascii_lowercase().ends_with(".spt")
+}
+
 /// Places one model with the shared model cache and accumulates its statics.
 pub(in crate::scene) fn place_model(
     assets: &AssetSource,
@@ -280,6 +285,10 @@ pub(in crate::scene) fn place_model(
     result: &mut Statics,
 ) {
     if placement.actor {
+        return;
+    }
+
+    if is_speedtree_model(&placement.model) {
         return;
     }
 
