@@ -10,14 +10,14 @@ Runs the full local check: the same commands as the CI workflows, inside the pin
 tools/check.sh
 ```
 
-`tools/format.sh` wraps the shared formatting helper in the `docs/agent-rules` submodule. `tools/lint.sh` runs the lint commands invoked by the reusable lint workflow.
+`tools/format.sh` wraps the shared formatting helper in the `docs/repo-kit` submodule. `tools/lint.sh` runs the lint commands invoked by the reusable lint workflow.
 
 ## Directory layout
 
 The shared directory layout checker runs from `tools/check.sh` and `tools/lint.sh` with `directory_layout.toml`. It enforces the direct source-file budget and rejects numbered sibling chunks unless the owning directory is explicitly exempt. Run it directly with:
 
 ```sh
-python3 docs/agent-rules/helpers/python/directory_layout.py --root . --config directory_layout.toml
+python3 docs/repo-kit/helpers/python/directory_layout.py --root . --config directory_layout.toml
 ```
 
 ## Parity guard

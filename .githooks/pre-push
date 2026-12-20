@@ -30,10 +30,10 @@ while read -r local_ref _ remote_ref _; do
     fi
 done
 
-if [ -x docs/agent-rules/helpers/shell/agent-rules ]; then
-    docs/agent-rules/helpers/shell/agent-rules check-push || status=1
+if [ -x docs/repo-kit/helpers/shell/repo-kit ]; then
+    docs/repo-kit/helpers/shell/repo-kit check-push || status=1
 else
-    echo "push blocked: docs/agent-rules is not initialized; run git submodule update --init" >&2
+    echo "push blocked: docs/repo-kit is not initialized; run git submodule update --init" >&2
     status=1
 fi
 
