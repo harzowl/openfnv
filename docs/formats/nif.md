@@ -59,6 +59,8 @@ A null reference is `0xFFFFFFFF`. String and block indices are validated. The re
 
 `Nif::bound` reads the first root node's `BSBound` extra data: a name string index, the box centre and its half extents. The player skeleton carries a centre at `(0, 0, 66.22)` with half extents `(23.10, 17.64, 66.22)`, which sizes the character controller at startup.
 
+`Nif::furniture_markers` reads `BSFurnitureMarker` extra data from scene nodes: each 16-byte entry stores a model-space position, heading in thousandths of a radian and marker kind byte.
+
 ## Geometry data
 
 `Nif::parse_geometry_data` reads `NiTriShapeData` and `NiTriStripsData`:
