@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use openfnv_core::{Offset, Position};
 
+use crate::cursor::{Cursor, invalid, printable, read_scaled_offset};
 use crate::error::{FaceGenError, Result};
 
 /// Magic bytes at the start of a FaceGen triangle file.
@@ -251,15 +252,7 @@ fn read_differential_morphs(
         let mut deltas = Vec::with_capacity(header.vertices);
 
         for _ in 0..header.vertices {
-            let x = cursor.i16("morph delta")?;
-            let y = cursor.i16("morph delta")?;
-            let z = cursor.i16("morph delta")?;
-
-            deltas.push(Offset {
-                x: f32::from(x) * scale,
-                y: f32::from(y) * scale,
-                z: f32::from(z) * scale,
-            });
+            deltas.push(read_scaled_offset(cursor, scale)?);
         }
 
         morphs.insert(label.to_ascii_lowercase(), deltas);
@@ -315,130 +308,4 @@ fn non_negative(cursor: &mut Cursor<'_>, field: &'static str) -> Result<usize> {
     let value = cursor.i32(field)?;
 
     usize::try_from(value).map_err(|_| invalid("negative count in header"))
-}
-
-/// Builds a generic invalid-data error.
-fn invalid(detail: &str) -> FaceGenError {
-    FaceGenError::InvalidData {
-        detail: detail.to_string(),
-    }
-}
-
-/// Formats magic bytes for an error message.
-fn printable(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|byte| {
-            if byte.is_ascii_graphic() || *byte == b' ' {
-                char::from(*byte)
-            } else {
-                '?'
-            }
-        })
-        .collect()
-}
-
-/// Bounds-checked little-endian reader over the complete file.
-struct Cursor<'a> {
-    /// Complete file bytes being decoded.
-    bytes: &'a [u8],
-
-    /// Number of bytes consumed so far.
-    position: usize,
-}
-
-impl<'a> Cursor<'a> {
-    /// Starts a reader at byte zero of the file.
-    const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, position: 0 }
-    }
-
-    /// Returns unread byte count.
-    const fn remaining(&self) -> usize {
-        self.bytes.len().saturating_sub(self.position)
-    }
-
-    /// Reads a little-endian `i16`.
-    fn i16(&mut self, field: &'static str) -> Result<i16> {
-        let value = self.array::<2>(field)?;
-
-        Ok(i16::from_le_bytes(value))
-    }
-
-    /// Reads a little-endian `i32`.
-    fn i32(&mut self, field: &'static str) -> Result<i32> {
-        let value = self.array::<4>(field)?;
-
-        Ok(i32::from_le_bytes(value))
-    }
-
-    /// Reads a little-endian `f32`.
-    fn f32(&mut self, field: &'static str) -> Result<f32> {
-        let value = self.array::<4>(field)?;
-
-        Ok(f32::from_le_bytes(value))
-    }
-
-    /// Reads a length-prefixed label and strips its trailing terminator.
-    fn label(&mut self, field: &'static str) -> Result<String> {
-        let length = self.i32(field)?;
-
-        if length < 0 {
-            return Err(invalid("negative string length"));
-        }
-
-        let bytes = self.take(length as usize, field)?;
-        let bytes = bytes.strip_suffix(&[0]).unwrap_or(bytes);
-
-        Ok(String::from_utf8_lossy(bytes).into_owned())
-    }
-
-    /// Borrows the next `length` bytes.
-    fn take(&mut self, length: usize, field: &'static str) -> Result<&'a [u8]> {
-        let end = self
-            .position
-            .checked_add(length)
-            .ok_or_else(|| self.truncated(field))?;
-
-        let bytes = self
-            .bytes
-            .get(self.position..end)
-            .ok_or_else(|| self.truncated(field))?;
-
-        self.position = end;
-
-        Ok(bytes)
-    }
-
-    /// Advances by `length` bytes.
-    fn skip(&mut self, length: usize, field: &'static str) -> Result<()> {
-        self.take(length, field).map(|_| ())
-    }
-
-    /// Verifies that `length` bytes remain before a table allocation or read.
-    fn ensure(&self, length: usize, field: &'static str) -> Result<()> {
-        if length > self.remaining() {
-            return Err(self.truncated(field));
-        }
-
-        Ok(())
-    }
-
-    /// Reads one fixed-size byte array.
-    fn array<const N: usize>(&mut self, field: &'static str) -> Result<[u8; N]> {
-        let bytes = self.take(N, field)?;
-        let mut value = [0u8; N];
-
-        value.copy_from_slice(bytes);
-
-        Ok(value)
-    }
-
-    /// Builds an end-of-file error at the current offset.
-    const fn truncated(&self, field: &'static str) -> FaceGenError {
-        FaceGenError::Truncated {
-            offset: self.position,
-            field,
-        }
-    }
 }
