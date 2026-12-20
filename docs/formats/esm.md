@@ -198,8 +198,8 @@ or sphere half extents and type word; opening trigger containment uses those
 primitives first and the base object bounds as a fallback. Any placed reference
 whose base form resolves a renderable NIF model path contributes that model to scene
 and collision placement; static collections expand their parts and actor bases use
-their race parts instead. `TREE` records decode their SpeedTree `.spt` path but stay
-out of NIF placement until #30.
+their race parts instead. `TREE` records place their decoded SpeedTree `.spt` path; NIF consumers
+skip non-NIF models until #30.
 
 ### Landscape
 
