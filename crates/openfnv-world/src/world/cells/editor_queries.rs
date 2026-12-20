@@ -168,14 +168,16 @@ impl World {
         self.reference_record(form)?.primitive
     }
 
-    /// Returns the `OBND` bounds of a reference's base static, door or activator.
+    /// Returns the `OBND` bounds of a reference's base record.
     #[must_use]
     pub fn reference_base_bounds(&self, form: FormId) -> Option<ObjectBounds> {
         let handle = self.form(form)?;
         let reference = self.reference_by_form(handle)?;
         let base = self.reference(reference)?.base();
 
-        self.static_data(base).and_then(|data| data.bounds)
+        self.static_data(base)
+            .and_then(|data| data.bounds)
+            .or_else(|| self.furniture_data(base).and_then(|data| data.bounds))
     }
 }
 
