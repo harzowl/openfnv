@@ -1,5 +1,6 @@
 //! Synthetic and retail DDS tests.
 
+mod decode;
 mod hardening;
 
 use openfnv_formats_bsa::Archive;

@@ -1,5 +1,6 @@
 //! The DDS header parser and mip layout.
 
+pub(crate) mod decode;
 pub(crate) mod format;
 
 use std::path::Path;

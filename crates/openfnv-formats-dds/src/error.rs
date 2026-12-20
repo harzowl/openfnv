@@ -76,6 +76,10 @@ pub enum DdsError {
         count: u32,
     },
 
+    /// The pixel layout cannot be decoded as RGBA8.
+    #[error("DDS pixel decoding is not supported for this format")]
+    UnsupportedDecoding,
+
     /// The payload is shorter than the mip levels require.
     #[error("DDS payload is {actual} bytes, mip levels need {expected}")]
     Truncated {
