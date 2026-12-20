@@ -88,6 +88,7 @@ impl Session {
         drop(guard);
 
         if started {
+            self.opening_started = true;
             self.apply_script_results();
         }
 

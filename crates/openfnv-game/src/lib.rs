@@ -23,10 +23,10 @@ pub use openfnv_obscript::{
 };
 pub use session::{
     AppearanceModal, DialogueCameraView, DialogueFocusTarget, DialogueLineView,
-    DialogueTopicChoice, DialogueVoiceAsset, Input, LipError, LipSync, LipWeights, MessageModal,
-    MouseMotion, NameModal, OpeningModal, PhonemeChannel, Pose, Session, SpecialModal, TagsModal,
-    TraitsModal, eye_color_label, face_preset_label, hair_style_label, mouse_look, race_label,
-    sex_label, skin_tone_label, special_attribute, special_label,
+    DialogueTopicChoice, DialogueVoiceAsset, FurnitureMarker, Input, LipError, LipSync, LipWeights,
+    MessageModal, MouseMotion, NameModal, OpeningModal, PhonemeChannel, Pose, Session,
+    SpecialModal, TagsModal, TraitsModal, eye_color_label, face_preset_label, hair_style_label,
+    mouse_look, race_label, sex_label, skin_tone_label, special_attribute, special_label,
 };
 pub use session::{
     TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,

@@ -45,15 +45,19 @@ impl Session {
         self.ai = AiState::default();
 
         for entry in saved {
-            let target = entry
-                .package
-                .and_then(|package| self.package_destination(package));
+            let package_data = entry.package.and_then(|package| {
+                self.with_world(|world| world.package_by_form(package).cloned())
+            });
+            let (target, target_yaw) = package_data.as_ref().map_or((None, None), |package| {
+                self.resolve_package_destination(entry.actor, package)
+            });
             self.ai.actors.insert(
                 entry.actor,
                 ActorAiState {
                     script_package: entry.script_package,
                     package: entry.package,
                     target,
+                    target_yaw,
                     idle: entry.idle,
                     look_target: entry.look_target,
                     path: Vec::new(),
@@ -61,25 +65,5 @@ impl Session {
                 },
             );
         }
-    }
-
-    /// Resolves one saved package's destination from the current world state.
-    fn package_destination(&self, package: FormId) -> Option<openfnv_core::Position> {
-        self.with_world(|world| {
-            let reference = world
-                .package_by_form(package)
-                .and_then(|record| record.location.reference());
-
-            reference.and_then(|reference| {
-                self.script
-                    .reference_transform_override(reference)
-                    .map(|transform| transform.position)
-                    .or_else(|| {
-                        world
-                            .reference_transform(reference)
-                            .map(|transform| transform.position)
-                    })
-            })
-        })
     }
 }

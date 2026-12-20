@@ -152,6 +152,7 @@ fn restore_script_snapshot(
 
 /// Restores dialogue, trigger and actor AI opening state.
 fn restore_opening_state(session: &mut Session, opening: &SaveOpeningState) {
+    session.opening_started = true;
     session.dialogue.said_once = opening.said_once.iter().copied().collect();
     session.exit_conversation_started = opening.exit_conversation_started;
     session.opening_triggers = opening.triggers.iter().copied().collect();

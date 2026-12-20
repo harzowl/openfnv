@@ -127,8 +127,10 @@ impl Session {
             dialogue: dialogue::DialogueState::default(),
             opening_ui: opening_ui::OpeningUi::default(),
             opening_triggers: HashSet::new(),
+            opening_started: false,
             exit_conversation_started: false,
             ai: super::ai::AiState::default(),
+            furniture_markers: std::collections::BTreeMap::new(),
         };
         session.enter_imposter_cell(cell, spawn_position);
         session.push_character_profile();

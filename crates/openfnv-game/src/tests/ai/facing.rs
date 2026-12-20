@@ -27,7 +27,7 @@ fn actors_turn_at_the_retail_rate_and_face_arrival_heading() {
     session.update_ai_packages(Seconds::new(0.25));
 
     let yaw_after_quarter = actor_yaw(&session, actor);
-    let expected_heading = (-120.0f32).atan2(120.0);
+    let expected_heading = 120.0f32.atan2(120.0);
 
     assert!(
         (yaw_after_quarter - expected_heading).abs() > 0.2,

@@ -123,6 +123,12 @@ impl Session {
         }
     }
 
+    /// Returns the FormID of the cell currently containing the player.
+    #[must_use]
+    pub const fn active_cell_id(&self) -> openfnv_core::FormId {
+        self.cell_id
+    }
+
     /// Returns the current cell and pose, including the eye and centre offsets.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {

@@ -27,7 +27,7 @@ fn assert_aligned(session: &Session, actor: FormId, target: FormId) {
 
     assert!((dx * dx + dy * dy).sqrt() > 1.0);
 
-    let facing = (-source.rotation.yaw.sin(), source.rotation.yaw.cos());
+    let facing = (source.rotation.yaw.sin(), source.rotation.yaw.cos());
     let length = dx.hypot(dy);
     let alignment = (facing.0 * dx + facing.1 * dy) / length;
 

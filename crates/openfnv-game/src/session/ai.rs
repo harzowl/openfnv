@@ -10,16 +10,15 @@ use super::Session;
 use super::conditions::evaluate_conditions;
 use super::player::walk_speed_for;
 
+mod destination;
 mod facing;
 mod movement;
 mod path;
 
+pub use destination::FurnitureMarker;
+
 /// Player reference form used by package conditions.
 const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
-
-/// Distance at which a package destination counts as reached when the
-/// package does not specify a larger approach radius.
-const ARRIVAL_RADIUS: f32 = 16.0;
 
 /// Retail human turning speed in degrees per second.
 const TURN_SPEED_DEGREES_PER_SECOND: f32 = 90.0;
@@ -35,6 +34,9 @@ pub(crate) struct ActorAiState {
 
     /// World-space destination from the selected package location.
     pub(crate) target: Option<Position>,
+
+    /// Arrival heading from the selected package location, when present.
+    pub(crate) target_yaw: Option<f32>,
 
     /// Idle selected by the current package, when any.
     pub(crate) idle: Option<FormId>,
@@ -209,20 +211,6 @@ impl Session {
         dx * dx + dy * dy > radius * radius
     }
 
-    /// Returns the approach radius for an actor's active package.
-    pub(super) fn actor_arrival_radius(&self, actor: FormId) -> f32 {
-        self.active_actor_package(actor)
-            .and_then(|package| {
-                self.with_world(|world| {
-                    world
-                        .package_by_form(package)
-                        .map(|package| package.location.radius)
-                })
-            })
-            .filter(|radius| *radius > 0)
-            .map_or(ARRIVAL_RADIUS, |radius| radius as f32)
-    }
-
     /// Returns an actor's effective reference transform including script and AI overrides.
     #[must_use]
     pub fn actor_world_transform(&self, actor: FormId) -> Option<Transform> {
@@ -247,6 +235,12 @@ impl Session {
     #[must_use]
     pub fn actor_package_target(&self, actor: FormId) -> Option<Position> {
         self.ai.actors.get(&actor).and_then(|state| state.target)
+    }
+
+    /// Returns the furniture reference an actor currently occupies, when any.
+    #[must_use]
+    pub fn actor_furniture_ref(&self, actor: FormId) -> Option<FormId> {
+        self.script.current_furniture_ref(actor)
     }
 
     /// Returns an actor's current look-at target, when set.
@@ -285,16 +279,18 @@ impl Session {
             let state = self.ai_state_mut(actor);
             state.package = None;
             state.target = None;
+            state.target_yaw = None;
             state.idle = None;
             state.path.clear();
             state.path_index = 0;
 
             return;
         };
-        let target = self.package_target(actor, &candidate.package);
+        let (target, target_yaw) = self.resolve_package_destination(actor, &candidate.package);
         let state = self.ai_state_mut(actor);
         state.package = Some(candidate.form);
         state.target = target;
+        state.target_yaw = target_yaw;
         state.idle = candidate.package.idles.first().copied();
         state.path.clear();
         state.path_index = 0;
@@ -306,31 +302,6 @@ impl Session {
             world
                 .package_by_form(package)
                 .and_then(|package| package.location.reference())
-        })
-    }
-
-    /// Resolves a package's destination reference to its world position.
-    fn package_target(&self, actor: FormId, package: &Package) -> Option<Position> {
-        if actor == PLAYER_REFERENCE {
-            return None;
-        }
-
-        package
-            .location
-            .reference()
-            .and_then(|reference| self.actor_world_transform(reference))
-            .map(|transform| transform.position)
-    }
-
-    /// Resolves the active package's destination reference heading, when present.
-    pub(super) fn package_target_yaw(&self, actor: FormId) -> Option<f32> {
-        let package = self.active_actor_package(actor)?;
-        let reference = self.package_reference(package)?;
-
-        self.with_world(|world| {
-            world
-                .reference_transform(reference)
-                .map(|transform| transform.rotation.yaw)
         })
     }
 

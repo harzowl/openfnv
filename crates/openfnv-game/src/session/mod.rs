@@ -14,6 +14,7 @@ use openfnv_obscript::{DisabledControls, ScriptAction, ScriptRuntime};
 use crate::character::CharacterSheet;
 
 use crate::error::{Result, SessionError};
+pub use ai::FurnitureMarker;
 pub use dialogue::{
     DialogueCameraView, DialogueFocusTarget, DialogueLineView, DialogueTopicChoice,
     DialogueVoiceAsset, LipError, LipSync, LipWeights, PhonemeChannel,
@@ -163,11 +164,17 @@ pub struct Session {
     /// Previously occupied opening trigger volumes.
     opening_triggers: HashSet<FormId>,
 
+    /// Whether the opening trigger volumes are active.
+    opening_started: bool,
+
     /// Whether the exit conversation has been started.
     exit_conversation_started: bool,
 
     /// AI package selection, movement and active idle state.
     ai: ai::AiState,
+
+    /// Furniture model markers keyed by furniture base form.
+    furniture_markers: std::collections::BTreeMap<FormId, Vec<FurnitureMarker>>,
 }
 
 /// Acquires write access to the shared session world.

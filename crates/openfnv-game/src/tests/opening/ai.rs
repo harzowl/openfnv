@@ -78,8 +78,8 @@ fn opening_doc_packages_move_and_face_their_targets() {
 
     assert!(moved_distance < start_distance && moved_distance > 0.0);
 
-    for _ in 0..40 {
-        session.update_ai_packages(Seconds::new(1.0));
+    for _ in 0..600 {
+        session.update_ai_packages(Seconds::new(1.0 / 60.0));
     }
 
     assert!(!session.actor_is_moving(doc));
@@ -89,7 +89,7 @@ fn opening_doc_packages_move_and_face_their_targets() {
         .expect("doc arrived")
         .position;
 
-    assert!((target.x - arrived.x).hypot(target.y - arrived.y) <= 16.5);
+    assert!((target.x - arrived.x).hypot(target.y - arrived.y) <= 10.5);
 
     assert_doc_faces_target(&mut session, doc, chair, chair_position);
 }
@@ -115,7 +115,7 @@ fn assert_doc_faces_target(
 
 /// Asserts the actor transform faces a target position in the X/Y plane.
 fn assert_faces(transform: openfnv_data::Transform, target: Position) {
-    let facing = (-transform.rotation.yaw.sin(), transform.rotation.yaw.cos());
+    let facing = (transform.rotation.yaw.sin(), transform.rotation.yaw.cos());
     let dx = target.x - transform.position.x;
     let dy = target.y - transform.position.y;
     let length = dx.hypot(dy);

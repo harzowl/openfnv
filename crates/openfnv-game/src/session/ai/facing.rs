@@ -93,7 +93,7 @@ impl Session {
         dy: f32,
         max_step: f32,
     ) {
-        let desired = (-dx).atan2(dy);
+        let desired = dx.atan2(dy);
         let yaw = step_toward_angle(transform.rotation.yaw, desired, max_step);
         self.set_actor_yaw(actor, transform, yaw);
     }
@@ -128,7 +128,7 @@ pub(super) fn turn_step(delta: f32) -> f32 {
 }
 
 /// Wraps an angle into `(-pi, pi]`.
-fn wrap_angle(angle: f32) -> f32 {
+pub(super) fn wrap_angle(angle: f32) -> f32 {
     let tau = std::f32::consts::TAU;
 
     (angle + std::f32::consts::PI).rem_euclid(tau) - std::f32::consts::PI

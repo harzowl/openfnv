@@ -6,16 +6,16 @@ use std::collections::BinaryHeap;
 use openfnv_core::Position;
 use openfnv_physics::{Character, PhysicsWorld};
 
-/// Navigation grid cell size in game units.
+/// Minimum navigation grid cell size in game units.
 // TODO(#545): replace the provisional navigation grid with parsed retail navmesh data.
-const NAV_CELL_SIZE: f32 = 24.0;
+const NAV_CELL_SIZE: f32 = 8.0;
 
 /// Margin added around the actor and target bounds for navigation search.
 // TODO(#545): replace the provisional navigation corridor with parsed retail navmesh data.
 const NAV_BOUNDS_MARGIN: f32 = 72.0;
 
 /// Maximum navigation grid cells along either axis.
-const NAV_MAX_CELLS: usize = 64;
+const NAV_MAX_CELLS: usize = 128;
 
 /// One rectangular 2D navigation grid.
 struct NavGrid {
@@ -70,18 +70,6 @@ impl NavGrid {
             self.min_y + row as f32 * self.cell,
             self.probe_z,
         )
-    }
-
-    /// Returns the nearest grid index for a world-space position.
-    fn index_of(&self, position: Position) -> usize {
-        let column = ((position.x - self.min_x) / self.cell)
-            .round()
-            .clamp(0.0, (self.columns - 1) as f32) as usize;
-        let row = ((position.y - self.min_y) / self.cell)
-            .round()
-            .clamp(0.0, (self.rows - 1) as f32) as usize;
-
-        row * self.columns + column
     }
 
     /// Returns the number of grid cells.
@@ -141,11 +129,28 @@ fn plan_grid_path(
     margin: f32,
 ) -> Option<Vec<Position>> {
     let grid = NavGrid::new(character_center, target_center, margin);
-    let start = grid.index_of(character_center);
-    let goal = grid.index_of(target_center);
-    let passable = grid_passable(physics, character, &grid, start, goal);
+    let passable = grid_passable(physics, character, &grid);
+    let start = nearest_passable(&grid, &passable, character_center)?;
+    let goal = nearest_passable(&grid, &passable, target_center)?;
     let cells = search_grid(&grid, &passable, start, goal)?;
-    let points = cell_points(&grid, &cells, target);
+    let mut points = cell_points(&grid, &cells, target);
+
+    if let Some(last) = points.last().copied() {
+        let last_probe = Position::new(last.x, last.y, grid.probe_z);
+
+        if (last.x - target.x).hypot(last.y - target.y) > 0.5
+            && physics.capsule_path_clear(character, last_probe, target_center)
+        {
+            points.push(target);
+        }
+    }
+
+    let reach = points.last().copied().unwrap_or(character_center);
+    let limit = (character.config().radius * 1.5).max(grid.cell * 2.0);
+
+    if (reach.x - target.x).hypot(reach.y - target.y) > limit {
+        return None;
+    }
 
     Some(smooth_path(
         physics,
@@ -157,21 +162,12 @@ fn plan_grid_path(
 }
 
 /// Marks every grid cell whose probe capsule does not overlap world geometry.
-fn grid_passable(
-    physics: &PhysicsWorld,
-    character: &Character,
-    grid: &NavGrid,
-    start: usize,
-    goal: usize,
-) -> Vec<bool> {
+fn grid_passable(physics: &PhysicsWorld, character: &Character, grid: &NavGrid) -> Vec<bool> {
     let mut passable = Vec::with_capacity(grid.len());
 
     for row in 0..grid.rows {
         for column in 0..grid.columns {
-            let index = row * grid.columns + column;
-            let blocked = index != start
-                && index != goal
-                && physics.capsule_overlaps(character, grid.point(column, row));
+            let blocked = physics.capsule_overlaps(character, grid.point(column, row));
 
             passable.push(!blocked);
         }
@@ -180,7 +176,29 @@ fn grid_passable(
     passable
 }
 
-/// Runs A* over passable cells and returns the ordered cell path.
+/// Returns the passable cell nearest to one planar position.
+fn nearest_passable(grid: &NavGrid, passable: &[bool], point: Position) -> Option<usize> {
+    let mut best: Option<(usize, f32)> = None;
+
+    for (index, open) in passable.iter().enumerate() {
+        if !open {
+            continue;
+        }
+
+        let cell = grid.point(index % grid.columns, index / grid.columns);
+        let dx = cell.x - point.x;
+        let dy = cell.y - point.y;
+        let distance = dx * dx + dy * dy;
+
+        if best.is_none_or(|(_, current)| distance.total_cmp(&current).is_lt()) {
+            best = Some((index, distance));
+        }
+    }
+
+    best.map(|(index, _)| index)
+}
+
+/// Runs A* over passable cells between two grid indices.
 fn search_grid(grid: &NavGrid, passable: &[bool], start: usize, goal: usize) -> Option<Vec<usize>> {
     let mut g_score = vec![u32::MAX; passable.len()];
     let mut parent = vec![usize::MAX; passable.len()];
@@ -204,7 +222,22 @@ fn search_grid(grid: &NavGrid, passable: &[bool], start: usize, goal: usize) -> 
         }
     }
 
-    reconstruct_path(&parent, start, goal)
+    if parent[goal] == usize::MAX && goal != start {
+        return None;
+    }
+
+    let mut cells = Vec::new();
+    let mut cursor = goal;
+
+    while cursor != start {
+        cells.push(cursor);
+        cursor = parent[cursor];
+    }
+
+    cells.push(start);
+    cells.reverse();
+
+    Some(cells)
 }
 
 /// Returns passable neighboring cells and their movement costs.
@@ -287,44 +320,16 @@ fn heuristic(grid: &NavGrid, current: usize, goal: usize) -> u32 {
     10 * dx.max(dy) as u32 + 4 * dx.min(dy) as u32
 }
 
-/// Reconstructs the start-to-goal cell path from parent links.
-fn reconstruct_path(parent: &[usize], start: usize, goal: usize) -> Option<Vec<usize>> {
-    if parent[goal] == usize::MAX && goal != start {
-        return None;
-    }
-
-    let mut cells = Vec::new();
-    let mut cursor = goal;
-
-    while cursor != start && cursor != usize::MAX {
-        cells.push(cursor);
-        cursor = parent[cursor];
-    }
-
-    cells.reverse();
-
-    Some(cells)
-}
-
-/// Converts grid cells into feet-space waypoints ending at the exact target.
+/// Converts grid cells into feet-space waypoints.
 fn cell_points(grid: &NavGrid, cells: &[usize], target: Position) -> Vec<Position> {
-    let mut points: Vec<Position> = cells
+    cells
         .iter()
         .map(|index| {
             let position = grid.point(index % grid.columns, index / grid.columns);
 
             Position::new(position.x, position.y, target.z)
         })
-        .collect();
-
-    if points
-        .last()
-        .is_none_or(|last| (last.x - target.x).hypot(last.y - target.y) > f32::EPSILON)
-    {
-        points.push(target);
-    }
-
-    points
+        .collect()
 }
 
 /// Greedily removes intermediate waypoints that remain visible from the anchor.

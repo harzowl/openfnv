@@ -90,6 +90,10 @@ impl Session {
 
     /// Checks opening trigger volumes and dispatches enter/trigger events.
     pub(crate) fn update_opening_triggers(&mut self) {
+        if !self.opening_started {
+            return;
+        }
+
         let refs = self.opening_refs();
         let Some(player) = self.player_feet() else {
             return;
