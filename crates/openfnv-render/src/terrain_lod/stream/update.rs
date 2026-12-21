@@ -85,16 +85,16 @@ impl TerrainLodStream {
             self.applied_noise = noise.cloned();
         }
 
-        let ambient = Vec4::new(
+        let ambient = crate::math::vec4_rgb(
             look.sky.ambient.red,
             look.sky.ambient.green,
             look.sky.ambient.blue,
-            0.0,
         );
         let sunlight = look.sunlight();
-        let sunlight = Vec4::new(sunlight.red, sunlight.green, sunlight.blue, 0.0);
+        let sunlight = crate::math::vec4_rgb(sunlight.red, sunlight.green, sunlight.blue);
         let light_direction = look.sun_look.light;
-        let sun_direction = Vec4::new(light_direction.x, light_direction.y, light_direction.z, 0.0);
+        let sun_direction =
+            crate::math::vec4_xyz(light_direction.x, light_direction.y, light_direction.z);
         let high_detail = high_detail_uniform(view.view, lod.land_drop_amount);
         let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 

@@ -44,6 +44,12 @@ impl Default for Sky {
 }
 
 impl Sky {
+    /// Returns the neutral sunlight and star reference colour.
+    #[must_use]
+    pub(crate) const fn neutral_sunlight() -> Rgb {
+        Rgb::new(0.75, 0.75, 0.75)
+    }
+
     /// Returns the neutral reference sky used when no weather resolves.
     #[must_use]
     pub fn neutral() -> Self {
@@ -53,8 +59,8 @@ impl Sky {
             lower: Rgb::new(0.35, 0.38, 0.42),
             fog: Rgb::new(0.55, 0.68, 0.82),
             ambient: Rgb::new(0.25, 0.25, 0.25),
-            sunlight: Rgb::new(0.75, 0.75, 0.75),
-            stars: Rgb::new(0.75, 0.75, 0.75),
+            sunlight: crate::sky::Sky::neutral_sunlight(),
+            stars: crate::sky::Sky::neutral_sunlight(),
         }
     }
 

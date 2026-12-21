@@ -200,11 +200,7 @@ fn image_space_slot(signature: Signature) -> Option<WeatherSlot> {
 /// Reads the two fixed image-space parameter blocks from `INAM`.
 fn image_space_parameters(signature: Signature, data: &[u8]) -> Result<ImageSpaceParameters> {
     if data.len() != 304 {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 304,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), 304));
     }
 
     let first = fixed_parameter_data(&data[..152]);
@@ -212,11 +208,7 @@ fn image_space_parameters(signature: Signature, data: &[u8]) -> Result<ImageSpac
 
     match (first, second) {
         (Some(first), Some(second)) => Ok(ImageSpaceParameters { first, second }),
-        _ => Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 304,
-        }),
+        _ => Err(DataError::wrong_size(signature, data.len(), 304)),
     }
 }
 
@@ -237,11 +229,7 @@ fn weather_sounds(signature: Signature, data: &[u8]) -> Result<Vec<WeatherSound>
 /// Reads exterior fog day/night distances and powers from `FNAM`.
 fn fog_data(signature: Signature, data: &[u8]) -> Result<WeatherFog> {
     if data.len() != 24 && data.len() != 16 {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 24,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), 24));
     }
 
     let value = |index: usize| -> Result<f32> {
@@ -272,11 +260,7 @@ fn cloud_colors(data: &[u8]) -> Result<CloudLayerColors> {
         96 => 6,
         64 => 4,
         size => {
-            return Err(DataError::WrongSize {
-                signature: PNAM,
-                size,
-                expected: 96,
-            });
+            return Err(DataError::wrong_size(PNAM, size, 96));
         }
     };
     let layer = |index: usize| slots_into_colors(data, index * slots * 4, slots);
@@ -299,11 +283,7 @@ fn weather_colors(data: &[u8], group: usize) -> Result<WeatherColors> {
         240 => 6,
         160 => 4,
         size => {
-            return Err(DataError::WrongSize {
-                signature: NAM0,
-                size,
-                expected: 240,
-            });
+            return Err(DataError::wrong_size(NAM0, size, 240));
         }
     };
 

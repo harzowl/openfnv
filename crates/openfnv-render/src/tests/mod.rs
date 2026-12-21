@@ -34,11 +34,10 @@ pub(crate) fn geometry() -> GeometryData {
 fn mesh(material: Material, x: f32, name: &str) -> Mesh {
     Mesh {
         name: Some(name.to_string()),
-        world: TransformMatrix::new(
-            TransformRow::new(1.0, 0.0, 0.0, x),
-            TransformRow::new(0.0, 1.0, 0.0, 0.0),
-            TransformRow::new(0.0, 0.0, 1.0, 0.0),
-            TransformRow::new(0.0, 0.0, 0.0, 1.0),
+        world: TransformMatrix::from_rows(
+            TransformRow::x_row(1.0, x),
+            TransformRow::y_row(1.0, 0.0),
+            TransformRow::z_row(1.0, 0.0),
         ),
         geometry: geometry(),
         material,
@@ -276,11 +275,11 @@ fn triangle_mesh(material: Material, x: f32) -> Mesh {
 
     mesh.geometry = GeometryData {
         positions: vec![
-            Position::new(0.0, 0.0, 0.0),
-            Position::new(1.0, 0.0, 0.0),
-            Position::new(0.0, 1.0, 0.0),
+            Position::from_xz(0.0, 0.0),
+            Position::from_xz(1.0, 0.0),
+            Position::from_xy(0.0, 1.0),
         ],
-        normals: vec![Direction::new(0.0, 0.0, 1.0); 3],
+        normals: vec![Direction::z_axis(); 3],
         uvs: vec![
             TextureCoordinate::new(0.0, 0.0),
             TextureCoordinate::new(1.0, 0.0),
@@ -299,10 +298,10 @@ fn applies_the_world_transform_to_vertices() {
     let vertices = Vertex::from_mesh(&mesh);
 
     assert_eq!(vertices.len(), 3);
-    assert_eq!(vertices[0].position, Position::new(4.0, 0.0, 0.0));
-    assert_eq!(vertices[1].position, Position::new(5.0, 0.0, 0.0));
-    assert_eq!(vertices[2].normal, Direction::new(0.0, 0.0, 1.0));
-    assert_eq!(vertices[0].color, Rgba::new(1.0, 1.0, 1.0, 1.0));
+    assert_eq!(vertices[0].position, Position::from_xz(4.0, 0.0));
+    assert_eq!(vertices[1].position, Position::from_xz(5.0, 0.0));
+    assert_eq!(vertices[2].normal, Direction::z_axis());
+    assert_eq!(vertices[0].color, Rgba::opaque_white());
 }
 
 #[test]
@@ -390,7 +389,7 @@ fn projection_far_stays_beyond_the_sky_dome() {
 fn camera_axes_groups_right_up_and_forward() {
     let basis = crate::render::camera_axes(bevy::math::Quat::IDENTITY);
 
-    assert_eq!(basis.right, Direction::new(1.0, 0.0, 0.0));
-    assert_eq!(basis.up, Direction::new(0.0, 0.0, 1.0));
-    assert_eq!(basis.forward, Direction::new(0.0, 1.0, 0.0));
+    assert_eq!(basis.right, Direction::from_xy(1.0, 0.0));
+    assert_eq!(basis.up, Direction::z_axis());
+    assert_eq!(basis.forward, Direction::y_axis());
 }

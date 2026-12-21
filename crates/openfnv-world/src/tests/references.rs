@@ -14,7 +14,7 @@ fn reference(base: FormId, x: f32, y: f32) -> ReferenceData {
     ReferenceData {
         editor_id: None,
         base,
-        transform: Transform::new(Position::new(x, y, 0.0), Rotation::default()),
+        transform: Transform::new(Position::from_xy(x, y), Rotation::default()),
         scale: 1.0,
         initially_disabled: false,
         enable_parent: None,

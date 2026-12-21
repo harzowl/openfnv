@@ -45,11 +45,10 @@ pub fn pose_rotation(rotation: Rotation) -> RotationMatrix {
 fn pose_transform(transform: Transform, scale: f32) -> TransformMatrix {
     let rotation = pose_rotation(transform.rotation);
 
-    TransformMatrix::new(
+    TransformMatrix::from_rows(
         scaled_row(rotation.first_row, scale, transform.position.x),
         scaled_row(rotation.second_row, scale, transform.position.y),
         scaled_row(rotation.third_row, scale, transform.position.z),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
 

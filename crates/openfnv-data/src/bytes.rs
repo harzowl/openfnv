@@ -83,11 +83,7 @@ pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
 /// the longer form are not part of the grid.
 pub(crate) fn grid(signature: Signature, data: &[u8]) -> Result<(i32, i32)> {
     if data.len() < 8 {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 8,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), 8));
     }
 
     let x = i32_value(signature, data.get(..4).unwrap_or_default())?;
@@ -106,22 +102,18 @@ pub(crate) fn f32_array<const N: usize>(signature: Signature, data: &[u8]) -> Re
     let expected = N * 4;
 
     if data.len() != expected {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), expected));
     }
 
     let mut values = [0.0f32; N];
 
     for (index, value) in values.iter_mut().enumerate() {
         let start = index * 4;
-        let chunk = data.get(start..start + 4).ok_or(DataError::WrongSize {
+        let chunk = data.get(start..start + 4).ok_or(DataError::wrong_size(
             signature,
-            size: data.len(),
+            data.len(),
             expected,
-        })?;
+        ))?;
 
         *value = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
     }
@@ -132,11 +124,7 @@ pub(crate) fn f32_array<const N: usize>(signature: Signature, data: &[u8]) -> Re
 /// Reads a list of little-endian form links from a subrecord payload.
 pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
     if !data.len().is_multiple_of(4) {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 4,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), 4));
     }
 
     Ok(data
@@ -149,9 +137,6 @@ pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId
 
 /// Reads exactly `N` bytes or reports the stored length.
 fn fixed<const N: usize>(signature: Signature, data: &[u8]) -> Result<[u8; N]> {
-    data.try_into().map_err(|_| DataError::WrongSize {
-        signature,
-        size: data.len(),
-        expected: N,
-    })
+    data.try_into()
+        .map_err(|_| DataError::wrong_size(signature, data.len(), N))
 }

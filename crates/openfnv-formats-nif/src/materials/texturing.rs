@@ -145,7 +145,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
         let _use_external = cursor.u8()?;
@@ -175,7 +175,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
         let refs = self.read_texture_refs(&mut cursor)?;

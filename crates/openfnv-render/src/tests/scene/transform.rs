@@ -81,12 +81,12 @@ fn rotates_around_each_axis() {
     ));
 
     close(
-        apply(&x, Position::new(0.0, 1.0, 0.0)),
-        Position::new(0.0, 0.0, -1.0),
+        apply(&x, Position::from_xy(0.0, 1.0)),
+        Position::from_xz(0.0, -1.0),
     );
     close(
-        apply(&z, Position::new(1.0, 0.0, 0.0)),
-        Position::new(0.0, -1.0, 0.0),
+        apply(&z, Position::from_xz(1.0, 0.0)),
+        Position::from_xy(0.0, -1.0),
     );
 }
 
@@ -95,15 +95,15 @@ fn applies_x_before_z() {
     let transform = reference_transform(&corner());
 
     close(
-        apply(&transform, Position::new(0.0, 1.0, 0.0)),
-        Position::new(1.0, 0.0, 0.0),
+        apply(&transform, Position::from_xy(0.0, 1.0)),
+        Position::from_xz(1.0, 0.0),
     );
 }
 
 #[test]
 fn keeps_wall_art_vertical() {
     let transform = reference_transform(&corner());
-    let normal = apply(&transform, Position::new(0.0, -1.0, 0.0));
+    let normal = apply(&transform, Position::from_xy(0.0, -1.0));
 
     assert!(normal.z.abs() < 1e-5, "{normal:?}");
 }
@@ -121,7 +121,7 @@ fn keeps_a_long_prop_horizontal() {
         ),
         1.0,
     ));
-    let long_axis = apply(&transform, Position::new(0.0, 1.0, 0.0));
+    let long_axis = apply(&transform, Position::from_xy(0.0, 1.0));
 
     assert!(long_axis.z.abs() < 0.1, "{long_axis:?}");
 }
@@ -142,11 +142,10 @@ fn scales_then_translates() {
 fn mesh(translation: Position) -> Mesh {
     Mesh {
         name: Some("mesh".to_string()),
-        world: TransformMatrix::new(
-            TransformRow::new(1.0, 0.0, 0.0, translation.x),
-            TransformRow::new(0.0, 1.0, 0.0, translation.y),
-            TransformRow::new(0.0, 0.0, 1.0, translation.z),
-            TransformRow::new(0.0, 0.0, 0.0, 1.0),
+        world: TransformMatrix::from_rows(
+            TransformRow::x_row(1.0, translation.x),
+            TransformRow::y_row(1.0, translation.y),
+            TransformRow::z_row(1.0, translation.z),
         ),
         geometry: super::super::geometry(),
         material: Material::default(),
@@ -166,7 +165,7 @@ fn translation(mesh: &PlacedMesh<'_>) -> Position {
 /// Places the unit-offset mesh with one reference pose.
 fn placed_at(transform: Transform) -> PlacedMesh<'static> {
     let reference = reference(transform, 1.0);
-    let source = Box::leak(Box::new(mesh(Position::new(1.0, 0.0, 0.0))));
+    let source = Box::leak(Box::new(mesh(Position::from_xz(1.0, 0.0))));
 
     place_mesh(source, &reference_transform(&reference))
 }
@@ -189,28 +188,28 @@ fn rotates_a_mesh_with_its_reference() {
         Rotation::yaw(Radians::new(quarter)),
     ));
 
-    close(translation(&placed), Position::new(0.0, -1.0, 0.0));
+    close(translation(&placed), Position::from_xy(0.0, -1.0));
 }
 
 #[test]
 fn places_a_whole_scene() {
     let scene = Scene {
         meshes: vec![
-            mesh(Position::new(1.0, 0.0, 0.0)),
-            mesh(Position::new(0.0, 2.0, 0.0)),
+            mesh(Position::from_xz(1.0, 0.0)),
+            mesh(Position::from_xy(0.0, 2.0)),
         ],
     };
     let placed = place_scene(
         &scene,
         &reference(
-            Transform::new(Position::new(10.0, 0.0, 0.0), Rotation::ZERO),
+            Transform::new(Position::from_xz(10.0, 0.0), Rotation::ZERO),
             1.0,
         ),
     );
 
     assert_eq!(placed.len(), 2);
-    close(translation(&placed[0]), Position::new(11.0, 0.0, 0.0));
-    close(translation(&placed[1]), Position::new(10.0, 2.0, 0.0));
+    close(translation(&placed[0]), Position::from_xz(11.0, 0.0));
+    close(translation(&placed[1]), Position::from_xy(10.0, 2.0));
 }
 
 #[test]
@@ -228,7 +227,7 @@ fn places_a_collection_part_under_a_reference() {
     };
     let reference = reference(
         Transform::new(
-            Position::new(10.0, 0.0, 0.0),
+            Position::from_xz(10.0, 0.0),
             Rotation::yaw(Radians::new(std::f32::consts::FRAC_PI_2)),
         ),
         1.0,
@@ -239,8 +238,8 @@ fn places_a_collection_part_under_a_reference() {
     );
 
     close(
-        apply(&transform, Position::new(0.0, 0.0, 0.0)),
-        Position::new(10.0, -1.0, 0.0),
+        apply(&transform, Position::from_xz(0.0, 0.0)),
+        Position::from_xy(10.0, -1.0),
     );
 }
 
@@ -259,7 +258,7 @@ fn a_part_placement_scales_and_rotates() {
     };
 
     close(
-        apply(&placement_transform(&part), Position::new(1.0, 0.0, 0.0)),
-        Position::new(1.0, 0.0, 3.0),
+        apply(&placement_transform(&part), Position::from_xz(1.0, 0.0)),
+        Position::from_xz(1.0, 3.0),
     );
 }

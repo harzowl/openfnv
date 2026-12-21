@@ -1,5 +1,7 @@
 //! Static Bevy layout for the opening modal, subtitle and topic overlays.
 
+use crate::ui::{absolute_position, column_flex, hidden_display};
+
 use bevy::prelude::*;
 
 use super::{ACCENT, DIALOGUE_WIDTH, HINT, MENU_WIDTH, MODAL_WIDTH, PANEL, PanelKind, TextKind};
@@ -25,7 +27,7 @@ struct OpeningRoot;
 fn spawn_hud(root: &mut ChildSpawnerCommands<'_>) {
     root.spawn((
         Node {
-            position_type: PositionType::Absolute,
+            position_type: absolute_position(),
             left: Val::Px(28.0),
             top: Val::Px(24.0),
             max_width: Val::Px(720.0),
@@ -73,9 +75,9 @@ fn panel_node(
             width: Val::Px(width),
             margin: UiRect::left(Val::Px(-width / 2.0)),
             padding: UiRect::all(Val::Px(22.0)),
-            flex_direction: FlexDirection::Column,
+            flex_direction: column_flex(),
             row_gap: Val::Px(12.0),
-            display: Display::None,
+            display: hidden_display(),
             ..Node::default()
         },
         BackgroundColor(PANEL),
@@ -102,15 +104,15 @@ fn text_node(
 /// Builds one hidden side panel node anchored to the right edge.
 fn side_panel_node(top: Val, width: f32, align_items: AlignItems, row_gap: f32) -> Node {
     Node {
-        position_type: PositionType::Absolute,
+        position_type: absolute_position(),
         right: Val::Px(44.0),
         top,
         width: Val::Px(width),
         padding: UiRect::all(Val::Px(16.0)),
-        flex_direction: FlexDirection::Column,
+        flex_direction: column_flex(),
         align_items,
         row_gap: Val::Px(row_gap),
-        display: Display::None,
+        display: hidden_display(),
         ..Node::default()
     }
 }
@@ -146,15 +148,15 @@ fn spawn_preview(root: &mut ChildSpawnerCommands<'_>) {
 fn spawn_dialogue(root: &mut ChildSpawnerCommands<'_>) {
     root.spawn((
         Node {
-            position_type: PositionType::Absolute,
+            position_type: absolute_position(),
             left: Val::Percent(50.0),
             bottom: Val::Px(48.0),
             width: Val::Px(DIALOGUE_WIDTH),
             margin: UiRect::left(Val::Px(-DIALOGUE_WIDTH / 2.0)),
             padding: UiRect::axes(Val::Px(22.0), Val::Px(14.0)),
-            flex_direction: FlexDirection::Column,
+            flex_direction: column_flex(),
             row_gap: Val::Px(6.0),
-            display: Display::None,
+            display: hidden_display(),
             ..Node::default()
         },
         BackgroundColor(PANEL),

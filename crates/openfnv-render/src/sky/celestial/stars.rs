@@ -105,7 +105,7 @@ pub(crate) fn rotation(world: &World, hour: f32, days_passed: u32) -> AxisAngle 
     let axis = if length > f32::EPSILON {
         axis.scaled(1.0 / length)
     } else {
-        Direction::new(0.0, 0.0, 1.0)
+        Direction::z_axis()
     };
     let period = setting("fStarsRotateDays", DEFAULT_ROTATE_DAYS);
     let angle = if period > f32::EPSILON {
@@ -277,9 +277,8 @@ fn spawn_stars(
     let scale = SKY_RADIUS / radius;
     let material = render
         .sky_billboards
-        .add(billboard::SkyBillboardMaterial::new(
+        .add(billboard::SkyBillboardMaterial::without_texture(
             Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
-            None,
             billboard::SkyBlendMode::HdrAdditive,
             STAR_DEPTH_BIAS,
         ));
@@ -320,7 +319,7 @@ fn spawn_star_meshes(
 
         for vertex in &mut vertices {
             vertex.position = vertex.position.scaled(scale);
-            vertex.color = openfnv_core::Rgba::new(1.0, 1.0, 1.0, 1.0);
+            vertex.color = openfnv_core::Rgba::opaque_white();
         }
 
         let Some(bevy_mesh) =

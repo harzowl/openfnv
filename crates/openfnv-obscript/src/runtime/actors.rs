@@ -45,13 +45,7 @@ impl ScriptRuntime {
         world: &'a mut World,
         view: &'a ScriptView,
     ) -> HostAdapter<'a> {
-        HostAdapter {
-            world,
-            view,
-            shared: &mut self.shared,
-            seconds_passed: 0.0,
-            processor_count: 1,
-        }
+        HostAdapter::with_default_timing(world, view, &mut self.shared, 1)
     }
 
     /// Returns one current actor value when the form names an actor.

@@ -70,10 +70,9 @@ impl World {
         let grid = cell.grid();
         let size = CellGrid::world_size().value();
         let half = size / 2.0;
-        let center = Position::new(
+        let center = Position::from_xy(
             grid.map_or(half, |value| value.x as f32 * size + half),
             grid.map_or(half, |value| value.y as f32 * size + half),
-            0.0,
         );
         let mut transform = Transform::new(center, Rotation::default());
         let placement = self.scan_cell(cell, grid);

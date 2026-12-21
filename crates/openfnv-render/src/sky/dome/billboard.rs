@@ -59,6 +59,12 @@ pub(crate) struct SkyBillboardMaterial {
 }
 
 impl SkyBillboardMaterial {
+    /// Builds a sky billboard material without an initial texture.
+    #[must_use]
+    pub(crate) fn without_texture(base_color: Color, blend: SkyBlendMode, depth_bias: f32) -> Self {
+        Self::new(base_color, None, blend, depth_bias)
+    }
+
     /// Builds a sky billboard material with an initial tint and sort bias.
     #[must_use]
     pub(crate) fn new(
@@ -74,12 +80,12 @@ impl SkyBillboardMaterial {
         Self {
             uniform: SkyBillboardUniform {
                 base_color: linear_vec4(base_color),
-                mode: Vec4::new(
+                mode: Vec4::from_array([
                     f32::from(u8::from(additive)),
                     f32::from(u8::from(display_space)),
                     f32::from(u8::from(hdr)),
                     1.0,
-                ),
+                ]),
             },
             base_color_texture: texture,
             blend,
@@ -102,7 +108,7 @@ impl SkyBillboardMaterial {
 fn linear_vec4(color: Color) -> Vec4 {
     let linear = color.to_linear();
 
-    Vec4::new(linear.red, linear.green, linear.blue, linear.alpha)
+    crate::math::vec4_rgba(linear.red, linear.green, linear.blue, linear.alpha)
 }
 
 /// Selects the pipeline blend mode for one sky billboard.

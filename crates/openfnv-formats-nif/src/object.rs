@@ -46,7 +46,7 @@ pub struct Object {
 impl Nif {
     /// Reads the shared object prefix and returns the cursor after it.
     pub(crate) fn read_object_prefix<'a>(&'a self, block: Block) -> Result<(Object, Cursor<'a>)> {
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let object = read_object(&mut cursor, self)?;
 
         Ok((object, cursor))

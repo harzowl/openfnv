@@ -66,5 +66,17 @@ pub enum DataError {
     },
 }
 
+impl DataError {
+    /// Builds one wrong-size subrecord diagnostic.
+    #[must_use]
+    pub(crate) fn wrong_size(signature: Signature, size: usize, expected: usize) -> Self {
+        Self::WrongSize {
+            signature,
+            size,
+            expected,
+        }
+    }
+}
+
 /// Result type for every typed record decoder.
 pub type Result<T> = std::result::Result<T, DataError>;

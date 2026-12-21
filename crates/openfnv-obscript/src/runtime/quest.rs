@@ -11,6 +11,32 @@ use super::{
 use crate::state::{QuestRuntime, QueuedStage};
 use crate::vm;
 
+impl QuestScript {
+    /// Builds one quest script instance with reset timing and failure state.
+    pub(crate) fn from_parts(
+        quest: FormId,
+        script: FormId,
+        locals: Locals,
+        delay: f32,
+        own_delay: f32,
+        default_delay: f32,
+        init_factor: f32,
+    ) -> Self {
+        Self {
+            quest,
+            script,
+            locals,
+            delay,
+            buffer: 0.0,
+            own_delay,
+            default_delay,
+            init_factor,
+            started: false,
+            failed: false,
+        }
+    }
+}
+
 impl ScriptRuntime {
     /// Looks up a quest's highest set stage index.
     #[must_use]
@@ -95,18 +121,15 @@ impl ScriptRuntime {
         {
             let own_delay = data.script_delay.max(0.0);
             let locals = Locals::from_script(script);
-            let instance = QuestScript {
+            let instance = QuestScript::from_parts(
                 quest,
-                script: script_id,
-                locals: locals.clone(),
-                delay: 0.0,
-                buffer: 0.0,
+                script_id,
+                locals.clone(),
+                0.0,
                 own_delay,
-                default_delay: DEFAULT_QUEST_SCRIPT_DELAY,
-                init_factor: 1.0,
-                started: false,
-                failed: false,
-            };
+                DEFAULT_QUEST_SCRIPT_DELAY,
+                1.0,
+            );
             self.quests.push(instance);
             self.shared.publish_quest_locals(quest, script_id, &locals);
         }

@@ -296,8 +296,8 @@ fn enable_cancels_a_pending_fade_disable() {
 fn queued_moves_drain_in_fifo_order_after_the_delay_lists() {
     let mut world = openfnv_world::World::default();
     let first = add_reference(&mut world, 0x0a00, Position::ZERO, false);
-    let second = add_reference(&mut world, 0x0a01, Position::new(10.0, 0.0, 0.0), false);
-    let third = add_reference(&mut world, 0x0a02, Position::new(20.0, 0.0, 0.0), false);
+    let second = add_reference(&mut world, 0x0a01, Position::from_xz(10.0, 0.0), false);
+    let third = add_reference(&mut world, 0x0a02, Position::from_xz(20.0, 0.0), false);
     let references = vec![
         ScriptReference::Form { form: first },
         ScriptReference::Form { form: second },

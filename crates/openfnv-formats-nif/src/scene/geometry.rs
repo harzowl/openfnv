@@ -69,7 +69,7 @@ impl Nif {
             "NiTriStripsData" => true,
             _ => return Ok(None),
         };
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let _group = cursor.u32()?;
         let vertex_count = usize::from(cursor.u16()?);
         let _keep_flags = cursor.u8()?;

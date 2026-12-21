@@ -48,7 +48,7 @@ impl Vertex {
                 normal: geometry
                     .normals
                     .get(index)
-                    .map_or(Direction::new(0.0, 1.0, 0.0), |normal| {
+                    .map_or(Direction::y_axis(), |normal| {
                         normalize(normal_matrix.transform_direction(*normal))
                     }),
                 uv: geometry.uvs.get(index).copied().unwrap_or_default(),
@@ -56,7 +56,7 @@ impl Vertex {
                     .colors
                     .get(index)
                     .copied()
-                    .unwrap_or(Rgba::new(1.0, 1.0, 1.0, 1.0)),
+                    .unwrap_or(Rgba::opaque_white()),
             })
             .collect()
     }
@@ -72,26 +72,22 @@ fn transform_point(matrix: &TransformMatrix, point: Position) -> Position {
 fn normal_matrix(world: &TransformMatrix) -> TransformMatrix {
     let inverse = inverse_upper_3x3(world);
 
-    TransformMatrix::new(
-        TransformRow::new(
+    TransformMatrix::from_rows(
+        TransformRow::linear(
             inverse.first_row.x,
             inverse.second_row.x,
             inverse.third_row.x,
-            0.0,
         ),
-        TransformRow::new(
+        TransformRow::linear(
             inverse.first_row.y,
             inverse.second_row.y,
             inverse.third_row.y,
-            0.0,
         ),
-        TransformRow::new(
+        TransformRow::linear(
             inverse.first_row.z,
             inverse.second_row.z,
             inverse.third_row.z,
-            0.0,
         ),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
 
@@ -115,25 +111,21 @@ fn inverse_upper_3x3(matrix: &TransformMatrix) -> TransformMatrix {
 
     let scale = determinant.recip();
 
-    TransformMatrix::new(
-        TransformRow::new(
+    TransformMatrix::from_rows(
+        TransformRow::linear(
             (e * i - f * h) * scale,
             (c * h - b * i) * scale,
             (b * f - c * e) * scale,
-            0.0,
         ),
-        TransformRow::new(
+        TransformRow::linear(
             (f * g - d * i) * scale,
             (a * i - c * g) * scale,
             (c * d - a * f) * scale,
-            0.0,
         ),
-        TransformRow::new(
+        TransformRow::linear(
             (d * h - e * g) * scale,
             (b * g - a * h) * scale,
             (a * e - b * d) * scale,
-            0.0,
         ),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }

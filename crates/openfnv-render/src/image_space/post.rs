@@ -87,13 +87,13 @@ pub(crate) struct ImageSpaceUniform {
 impl Default for ImageSpaceUniform {
     fn default() -> Self {
         Self {
-            tint: Vec4::new(1.0, 1.0, 1.0, 0.0),
-            fade: Vec4::new(1.0, 1.0, 1.0, 0.0),
-            cinematic: Vec4::new(1.0, 0.5, 1.0, 1.0),
+            tint: crate::math::vec4_rgb(1.0, 1.0, 1.0),
+            fade: crate::math::vec4_rgb(1.0, 1.0, 1.0),
+            cinematic: Vec4::from_array([1.0, 0.5, 1.0, 1.0]),
             enables: Vec4::ZERO,
-            bloom: Vec4::new(0.225, 2.25, 7.0, 1.0),
-            hdr: Vec4::new(1.0, 0.0, 0.5, 0.0),
-            exposure: Vec4::new(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE, 0.0, 0.0),
+            bloom: Vec4::from_array([0.225, 2.25, 7.0, 1.0]),
+            hdr: Vec4::from_array([1.0, 0.0, 0.5, 0.0]),
+            exposure: crate::math::vec4_xy(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE),
         }
     }
 }
@@ -107,13 +107,13 @@ impl ImageSpaceUniform {
         let hdr_enable = f32::from(u8::from(graphics.auto_exposure));
 
         Self {
-            tint: Vec4::new(
+            tint: crate::math::vec4_rgba(
                 look.tint.red,
                 look.tint.green,
                 look.tint.blue,
                 look.tint.alpha,
             ),
-            fade: Vec4::new(
+            fade: crate::math::vec4_rgba(
                 look.fade.red,
                 look.fade.green,
                 look.fade.blue,
@@ -132,13 +132,12 @@ impl ImageSpaceUniform {
                 look.blur_radius.clamp(0.0, MAX_BLUR_RADIUS),
                 look.upper_luminance_clamp,
             ),
-            hdr: Vec4::new(
+            hdr: crate::math::vec4_xyz(
                 look.target_luminance.max(1e-3),
                 hdr_enable,
                 look.eye_adapt_speed,
-                0.0,
             ),
-            exposure: Vec4::new(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE, 0.0, 0.0),
+            exposure: crate::math::vec4_xy(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE),
         }
     }
 
@@ -178,7 +177,7 @@ impl ImageSpaceUniform {
 
     /// Sets the HDR exposure bounds used by the final combine.
     pub(crate) fn set_exposure_bounds(&mut self, bounds: ExposureBounds) {
-        self.exposure = Vec4::new(bounds.min, bounds.max, 0.0, 0.0);
+        self.exposure = crate::math::vec4_xy(bounds.min, bounds.max);
     }
 }
 

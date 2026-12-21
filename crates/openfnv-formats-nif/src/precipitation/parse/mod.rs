@@ -172,7 +172,7 @@ pub(super) fn cursor_for_block<'a>(
         return Ok(None);
     };
 
-    Ok(Some((Cursor::new(nif.block_body(block), 0), type_name)))
+    Ok(Some((Cursor::start(nif.block_body(block)), type_name)))
 }
 
 /// Resolves a nullable string-table index.

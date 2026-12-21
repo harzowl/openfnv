@@ -42,8 +42,8 @@ fn fade_distance_depends_on_the_category_multiplier() {
         actor_fade_multiplier: 6.0,
         ..Lod::default()
     };
-    let camera = Position::new(0.0, 0.0, 0.0);
-    let model = Position::new(4800.0, 0.0, 0.0);
+    let camera = Position::from_xz(0.0, 0.0);
+    let model = Position::from_xz(4800.0, 0.0);
 
     let object = target_fade(model, 100.0, lod.object_fade_multiplier, camera, 5, &lod);
     let item = target_fade(model, 100.0, lod.item_fade_multiplier, camera, 5, &lod);
@@ -72,7 +72,7 @@ fn small_models_snap_with_retail_hysteresis() {
         (12_000.0, 0.0, false),
         (10_000.0, 1.0, true),
     ] {
-        advance_fade(&mut fade, Position::new(x, 0.0, 0.0), 5, &lod, 0.016);
+        advance_fade(&mut fade, Position::from_xz(x, 0.0), 5, &lod, 0.016);
         assert_eq!((fade.current, fade.faded_in), (current, faded_in), "x={x}");
     }
 }
@@ -91,8 +91,8 @@ fn large_models_snap_on_first_sight_and_fade_on_later_changes() {
         lod.object_fade_multiplier,
     );
 
-    let near = Position::new(0.0, 0.0, 0.0);
-    let far = Position::new(16_000.0, 0.0, 0.0);
+    let near = Position::from_xz(0.0, 0.0);
+    let far = Position::from_xz(16_000.0, 0.0);
 
     advance_fade(&mut fade, near, 5, &lod, 0.25);
     assert_eq!((fade.current, fade.faded_in), (1.0, true));

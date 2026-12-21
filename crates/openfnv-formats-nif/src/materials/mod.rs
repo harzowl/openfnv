@@ -116,7 +116,7 @@ pub(crate) fn read_shader_block<'a>(
         return Ok(None);
     }
 
-    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let mut cursor = Cursor::start(nif.block_body(block));
     let header = read_shader_header(&mut cursor, nif)?;
 
     Ok(Some((cursor, header)))
@@ -178,7 +178,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
         let (red, green, blue) = read_components(&mut cursor)?;
@@ -204,7 +204,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let count = cursor.u32()? as usize;
         cursor.ensure_count(count, LENGTH_PREFIX_BYTES)?;
 

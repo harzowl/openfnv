@@ -74,8 +74,8 @@ fn decodes_normals_and_colours() {
     let normals = landscape.normals.expect("normals");
     let colors = landscape.colors.expect("colours");
 
-    assert_eq!(normals.normal(0, 0), Some(Direction::new(1.0, 0.0, 0.0)));
-    assert_eq!(normals.normal(1, 0), Some(Direction::new(0.0, 0.0, 1.0)));
+    assert_eq!(normals.normal(0, 0), Some(Direction::from_xy(1.0, 0.0)));
+    assert_eq!(normals.normal(1, 0), Some(Direction::z_axis()));
     assert_eq!(colors.color(0, 0), Some(ByteRgba::new(1, 2, 3, 0xff)));
 }
 
@@ -291,11 +291,11 @@ fn exposes_owned_layout_queries() {
     assert_eq!(Quadrant::sample_count(), 289);
     assert_eq!(CellGrid::world_size(), GameUnits::new(4096.0));
     assert_eq!(
-        CellGrid::containing(Position::new(-1.0, -0.1, 0.0)),
+        CellGrid::containing(Position::from_xy(-1.0, -0.1)),
         CellGrid { x: -1, y: -1 }
     );
     assert_eq!(
-        CellGrid::containing(Position::new(4096.0, 8191.0, 0.0)),
+        CellGrid::containing(Position::from_xy(4096.0, 8191.0)),
         CellGrid { x: 1, y: 1 }
     );
 }

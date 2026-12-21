@@ -11,10 +11,10 @@ const MAX_VERTICES: u32 = 0xffff;
 
 /// Quad template corner signs.
 const QUAD_CORNERS: [Position; 4] = [
-    Position::new(-1.0, 0.0, -1.0),
-    Position::new(1.0, 0.0, -1.0),
-    Position::new(1.0, 0.0, 1.0),
-    Position::new(-1.0, 0.0, 1.0),
+    Position::from_xz(-1.0, -1.0),
+    Position::from_xz(1.0, -1.0),
+    Position::from_xz(1.0, 1.0),
+    Position::from_xz(-1.0, 1.0),
 ];
 
 /// Quad template texture coordinates.

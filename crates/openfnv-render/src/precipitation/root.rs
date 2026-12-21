@@ -335,9 +335,9 @@ pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform 
         Vec3::from_array(to_bevy_direction(rotated))
     };
     let rotation = Mat3::from_cols(
-        column(TransformRow::new(1.0, 0.0, 0.0, 0.0)),
-        column(TransformRow::new(0.0, 1.0, 0.0, 0.0)),
-        column(TransformRow::new(0.0, 0.0, 1.0, 0.0)),
+        column(TransformRow::x_row(1.0, 0.0)),
+        column(TransformRow::y_row(1.0, 0.0)),
+        column(TransformRow::z_row(1.0, 0.0)),
     );
 
     Transform {

@@ -100,11 +100,7 @@ impl LeveledItem {
     /// Decodes and appends one `LVLO` entry.
     fn push_entry(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
         if data.len() < 12 {
-            return Err(DataError::WrongSize {
-                signature,
-                size: data.len(),
-                expected: 12,
-            });
+            return Err(DataError::wrong_size(signature, data.len(), 12));
         }
 
         let level = i16::from_le_bytes([data[0], data[1]]);
@@ -138,9 +134,7 @@ impl LeveledItem {
 
 /// Reads one required single-byte payload.
 fn single_byte(signature: Signature, data: &[u8]) -> Result<u8> {
-    data.first().copied().ok_or(DataError::WrongSize {
-        signature,
-        size: 0,
-        expected: 1,
-    })
+    data.first()
+        .copied()
+        .ok_or(DataError::wrong_size(signature, 0, 1))
 }

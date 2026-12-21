@@ -181,7 +181,7 @@ impl Graph {
 
 /// Reads the mode word serialized after a billboard node's children.
 fn read_billboard_mode(nif: &Nif, block: Block) -> Result<u16> {
-    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let mut cursor = Cursor::start(nif.block_body(block));
     let _object = crate::object::read_object(&mut cursor, nif)?;
     let child_count = cursor.u32()? as usize;
     let _ = cursor.take_repeated(child_count, REFERENCE_BYTES)?;

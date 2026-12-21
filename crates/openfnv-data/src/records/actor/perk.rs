@@ -56,11 +56,7 @@ impl Perk {
     /// Decodes the four- or five-byte `DATA` header before the effect list.
     fn apply_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < PERK_DATA_BYTES {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: PERK_DATA_BYTES,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), PERK_DATA_BYTES));
         }
 
         self.is_trait = data[0] != 0;

@@ -1,5 +1,7 @@
 //! F3 diagnostic readout and F4 debug panel state.
 
+use crate::ui::{absolute_position, hidden_display};
+
 pub(crate) mod panel;
 
 use std::collections::hash_map::DefaultHasher;
@@ -51,11 +53,11 @@ pub(crate) fn setup(mut commands: Commands) {
     commands
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
+                position_type: absolute_position(),
                 top: Val::Px(8.0),
                 left: Val::Px(8.0),
                 padding: UiRect::all(Val::Px(8.0)),
-                display: Display::None,
+                display: hidden_display(),
                 ..Node::default()
             },
             BackgroundColor(OVERLAY_BACKGROUND),
@@ -64,7 +66,7 @@ pub(crate) fn setup(mut commands: Commands) {
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new(""),
+                Text::default(),
                 crate::ui::font(16.0),
                 TextColor(Color::WHITE),
                 DebugText,

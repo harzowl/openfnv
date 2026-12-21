@@ -138,7 +138,7 @@ pub(crate) fn sun_light() -> DirectionalLight {
 fn spawn_light(mut commands: Commands) {
     commands.spawn((
         sun_light(),
-        crate::sky::celestial::sun::sun_transform(Direction::new(0.0, 0.0, 1.0)),
+        crate::sky::celestial::sun::sun_transform(Direction::z_axis()),
     ));
 }
 
@@ -224,7 +224,7 @@ fn update_weather(
     let look = sky_frame.look();
     let sky = look.map_or_else(Sky::neutral, |look| look.sky);
     let sunlight = look.map_or_else(|| Sky::neutral().sunlight, SkyLook::sunlight);
-    let sun_direction = look.map_or(Direction::new(0.0, 0.0, 1.0), |look| look.sun_look.light);
+    let sun_direction = look.map_or(Direction::z_axis(), |look| look.sun_look.light);
 
     let exposure = Exposure::default().exposure();
 
@@ -361,8 +361,8 @@ pub(crate) fn sun_illuminance(exposure: f32) -> f32 {
 /// Bevy uses the polynomial when the optional DFG lookup texture feature is
 /// disabled, which is the build configuration used here.
 fn ambient_diffuse_scale() -> f32 {
-    const ROUGHNESS_TERMS: Vec4 = Vec4::new(-1.0, -0.0275, -0.572, 0.022);
-    const CONSTANT_TERMS: Vec4 = Vec4::new(1.0, 0.0425, 1.04, -0.04);
+    const ROUGHNESS_TERMS: Vec4 = Vec4::from_array([-1.0, -0.0275, -0.572, 0.022]);
+    const CONSTANT_TERMS: Vec4 = Vec4::from_array([1.0, 0.0425, 1.04, -0.04]);
     const DFG_LUT_SCALE: f32 = -1.04;
     const MIN_AMBIENT_SCALE: f32 = 0.000_05;
 

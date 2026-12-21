@@ -156,11 +156,7 @@ impl Region {
                 }
                 RDAT => {
                     if data.len() < 6 {
-                        return Err(DataError::WrongSize {
-                            signature,
-                            size: data.len(),
-                            expected: 8,
-                        });
+                        return Err(DataError::wrong_size(signature, data.len(), 8));
                     }
 
                     let data_type = bytes::u32_value(signature, &data[..4])?;

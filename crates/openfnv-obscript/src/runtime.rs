@@ -123,18 +123,15 @@ impl ScriptRuntime {
                 default_delay * init_factor
             };
 
-            quests.push(QuestScript {
-                quest: quest_id,
-                script: script_id,
-                locals: Locals::from_script(script),
+            quests.push(QuestScript::from_parts(
+                quest_id,
+                script_id,
+                Locals::from_script(script),
                 delay,
-                buffer: 0.0,
                 own_delay,
                 default_delay,
                 init_factor,
-                started: false,
-                failed: false,
-            });
+            ));
         }
 
         if skipped > 0 {

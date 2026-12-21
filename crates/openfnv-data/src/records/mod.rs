@@ -249,11 +249,7 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
     };
 
     if !data.len().is_multiple_of(stride) {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: stride,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), stride));
     }
 
     let mut value = Vec::with_capacity(data.len() / stride);

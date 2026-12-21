@@ -274,11 +274,7 @@ impl ActorBase {
     /// Decodes the fixed 24-byte actor configuration payload from `ACBS`.
     fn apply_configuration(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < ACBS_BYTES {
-            return Err(DataError::WrongSize {
-                signature: ACBS,
-                size: data.len(),
-                expected: ACBS_BYTES,
-            });
+            return Err(DataError::wrong_size(ACBS, data.len(), ACBS_BYTES));
         }
 
         self.flags = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
@@ -301,11 +297,7 @@ impl ActorBase {
         let size = data.len();
 
         if size < 4 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size,
-                expected: 4,
-            });
+            return Err(DataError::wrong_size(DATA, size, 4));
         }
 
         self.base_health = i32_value(DATA, &data[..4])?;
@@ -324,11 +316,7 @@ impl ActorBase {
         const ATTRIBUTE_OFFSET: usize = 10;
 
         if data.len() < CREATURE_DATA_BYTES {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: CREATURE_DATA_BYTES,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), CREATURE_DATA_BYTES));
         }
 
         self.creature_type = Some(data[0]);
@@ -346,11 +334,7 @@ impl ActorBase {
     /// Decodes fourteen skill values and fourteen offsets from `DNAM`.
     fn apply_skills(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < DNAM_BYTES {
-            return Err(DataError::WrongSize {
-                signature: DNAM,
-                size: data.len(),
-                expected: DNAM_BYTES,
-            });
+            return Err(DataError::wrong_size(DNAM, data.len(), DNAM_BYTES));
         }
 
         self.skills.clear();
@@ -375,11 +359,7 @@ impl ActorBase {
     /// Decodes one `SNAM` faction form and signed rank byte.
     fn apply_faction(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < SNAM_BYTES {
-            return Err(DataError::WrongSize {
-                signature: SNAM,
-                size: data.len(),
-                expected: SNAM_BYTES,
-            });
+            return Err(DataError::wrong_size(SNAM, data.len(), SNAM_BYTES));
         }
 
         self.factions.push(ActorFaction {

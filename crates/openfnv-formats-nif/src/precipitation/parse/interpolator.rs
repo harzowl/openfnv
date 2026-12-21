@@ -177,7 +177,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
         });
     }
 
-    let mut cursor = Cursor::new(nif.block_body(block), 0);
+    let mut cursor = Cursor::start(nif.block_body(block));
     let value = cursor.f32()?;
     let data_index = optional_ref(&mut cursor, nif)?;
     let Some(data_index) = data_index else {
@@ -197,7 +197,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
         });
     }
 
-    let mut data = Cursor::new(nif.block_body(data_block), 0);
+    let mut data = Cursor::start(nif.block_body(data_block));
     let key_count = data.u32()? as usize;
 
     if key_count == 0 {

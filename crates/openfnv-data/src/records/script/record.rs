@@ -171,11 +171,7 @@ fn decode_header(data: &[u8]) -> Result<ScriptHeader> {
     let signature = SCHR;
 
     if data.len() < HEADER_BYTES {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: HEADER_BYTES,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), HEADER_BYTES));
     }
 
     let word = |offset: usize| -> u32 {
@@ -202,21 +198,13 @@ fn decode_header(data: &[u8]) -> Result<ScriptHeader> {
 /// Decodes one fixed `SLSD` local variable payload.
 fn decode_variable(data: &[u8]) -> Result<ScriptVariable> {
     if data.len() < LOCAL_BYTES {
-        return Err(DataError::WrongSize {
-            signature: SLSD,
-            size: data.len(),
-            expected: LOCAL_BYTES,
-        });
+        return Err(DataError::wrong_size(SLSD, data.len(), LOCAL_BYTES));
     }
 
     let id = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
     let value_bytes: [u8; 8] = data[LOCAL_VALUE_OFFSET..LOCAL_VALUE_OFFSET + 8]
         .try_into()
-        .map_err(|_| DataError::WrongSize {
-            signature: SLSD,
-            size: data.len(),
-            expected: LOCAL_BYTES,
-        })?;
+        .map_err(|_| DataError::wrong_size(SLSD, data.len(), LOCAL_BYTES))?;
 
     Ok(ScriptVariable {
         id,

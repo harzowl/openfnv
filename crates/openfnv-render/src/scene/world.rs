@@ -34,6 +34,25 @@ pub struct SceneMesh {
     pub terrain: Option<TerrainSurface>,
 }
 
+impl SceneMesh {
+    /// Builds a scene mesh that carries no terrain layer data.
+    #[must_use]
+    pub fn without_terrain(
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+        material: RenderMaterial,
+        texture: Option<usize>,
+    ) -> Self {
+        Self {
+            vertices,
+            indices,
+            material,
+            texture,
+            terrain: None,
+        }
+    }
+}
+
 /// One terrain quadrant's blended texture layers and per-vertex weights.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerrainSurface {

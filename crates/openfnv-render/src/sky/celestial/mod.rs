@@ -8,8 +8,7 @@ pub(crate) mod sun;
 
 use std::collections::HashMap;
 
-use bevy::asset::RenderAssetUsages;
-use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use bevy::mesh::{Indices, Mesh};
 use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
@@ -70,15 +69,13 @@ pub(crate) fn spawn_sun_billboards(
 ) -> SunBillboards {
     let mesh = meshes.add(unit_quad());
     let transparent = Color::linear_rgba(0.0, 0.0, 0.0, 0.0);
-    let base_material = materials.add(SkyBillboardMaterial::new(
+    let base_material = materials.add(SkyBillboardMaterial::without_texture(
         transparent,
-        None,
         SkyBlendMode::Alpha,
         SUN_BASE_DEPTH_BIAS,
     ));
-    let glare_material = materials.add(SkyBillboardMaterial::new(
+    let glare_material = materials.add(SkyBillboardMaterial::without_texture(
         transparent,
-        None,
         SkyBlendMode::DisplayAdditive,
         SUN_GLARE_DEPTH_BIAS,
     ));
@@ -117,10 +114,7 @@ fn spawn_billboard(
 
 /// Builds the four-vertex quad with the retail sun texture orientation.
 fn unit_quad() -> Mesh {
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
+    let mut mesh = crate::scene::assets::triangle_mesh_shell();
     mesh.insert_attribute(
         Mesh::ATTRIBUTE_POSITION,
         vec![

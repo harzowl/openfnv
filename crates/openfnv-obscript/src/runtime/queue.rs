@@ -114,18 +114,15 @@ pub(super) fn process_quest_requests(
         let locals = Locals::from_script(script);
 
         shared.publish_quest_locals(quest_id, script_id, &locals);
-        quests.push(QuestScript {
-            quest: quest_id,
-            script: script_id,
+        quests.push(QuestScript::from_parts(
+            quest_id,
+            script_id,
             locals,
-            delay: 0.0,
-            buffer: 0.0,
+            0.0,
             own_delay,
-            default_delay: DEFAULT_QUEST_SCRIPT_DELAY,
-            init_factor: 1.0,
-            started: false,
-            failed: false,
-        });
+            DEFAULT_QUEST_SCRIPT_DELAY,
+            1.0,
+        ));
     }
 }
 
@@ -156,13 +153,7 @@ pub(super) fn drain_stage_scripts(
         };
 
         let mut locals = Locals::from_script(&script);
-        let mut host = HostAdapter {
-            world: &mut *world,
-            view,
-            shared,
-            seconds_passed: 0.0,
-            processor_count,
-        };
+        let mut host = HostAdapter::with_default_timing(&mut *world, view, shared, processor_count);
 
         if let Err(error) = vm::run_script(&script, &mut locals, &mut host) {
             tracing::warn!(

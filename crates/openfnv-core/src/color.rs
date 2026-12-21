@@ -38,6 +38,24 @@ pub struct Rgba {
 }
 
 impl Rgba {
+    /// Returns the neutral white tint with zero alpha used by image-space fallbacks.
+    #[must_use]
+    pub const fn transparent_white() -> Self {
+        Self::new(1.0, 1.0, 1.0, 0.0)
+    }
+
+    /// Returns neutral white at full alpha.
+    #[must_use]
+    pub const fn opaque_white() -> Self {
+        Self::new(1.0, 1.0, 1.0, 1.0)
+    }
+
+    /// Returns white with an explicit alpha channel.
+    #[must_use]
+    pub const fn white_with_alpha(alpha: f32) -> Self {
+        Self::new(1.0, 1.0, 1.0, alpha)
+    }
+
     /// Builds a colour from its named channels.
     #[must_use]
     pub const fn new(red: f32, green: f32, blue: f32, alpha: f32) -> Self {

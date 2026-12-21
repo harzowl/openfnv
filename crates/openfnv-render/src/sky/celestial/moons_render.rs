@@ -9,7 +9,7 @@ use crate::sky::celestial::stars::StarsRenderAssets;
 use crate::sky::dome::billboard::{SkyBillboardMaterial, SkyBlendMode};
 use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_texture};
 use bevy::ecs::system::SystemParam;
-use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use bevy::mesh::{Indices, Mesh};
 use bevy::pbr;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
@@ -294,10 +294,7 @@ fn despawn_visual(commands: &mut Commands, state: &mut MoonsState, secunda: bool
 /// Builds a moon quad mesh in sky coordinates.
 fn moon_mesh(size: f32, radius: f32) -> Mesh {
     let z = -radius;
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        bevy::asset::RenderAssetUsages::default(),
-    );
+    let mut mesh = crate::scene::assets::triangle_mesh_shell();
     mesh.insert_attribute(
         Mesh::ATTRIBUTE_POSITION,
         vec![
@@ -366,18 +363,20 @@ fn spawn_materials(
     Handle<SkyBillboardMaterial>,
     bool,
 ) {
-    let moon_material = render.sky_billboards.add(SkyBillboardMaterial::new(
-        Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
-        None,
-        SkyBlendMode::HdrAdditive,
-        MOON_DEPTH_BIAS,
-    ));
-    let shadow_material = render.sky_billboards.add(SkyBillboardMaterial::new(
-        Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
-        None,
-        SkyBlendMode::Alpha,
-        MOON_SHADOW_DEPTH_BIAS,
-    ));
+    let moon_material = render
+        .sky_billboards
+        .add(SkyBillboardMaterial::without_texture(
+            Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
+            SkyBlendMode::HdrAdditive,
+            MOON_DEPTH_BIAS,
+        ));
+    let shadow_material = render
+        .sky_billboards
+        .add(SkyBillboardMaterial::without_texture(
+            Color::linear_rgba(1.0, 1.0, 1.0, 0.0),
+            SkyBlendMode::Alpha,
+            MOON_SHADOW_DEPTH_BIAS,
+        ));
     let shadow_texture = sky_texture(
         source,
         &mut render.images,

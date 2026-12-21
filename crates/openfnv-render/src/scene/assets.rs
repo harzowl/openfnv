@@ -113,6 +113,14 @@ pub(crate) fn mesh_from_vertices(
     Some(triangle_mesh(positions, normals, uvs, colors, indices))
 }
 
+/// Returns an empty triangle-list mesh with default render asset usage.
+pub(crate) fn triangle_mesh_shell() -> Mesh {
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+}
+
 /// Builds a triangle-list mesh from position, normal, UV and colour buffers.
 pub(crate) fn triangle_mesh(
     positions: Vec<[f32; 3]>,
@@ -121,10 +129,7 @@ pub(crate) fn triangle_mesh(
     colors: Vec<[f32; 4]>,
     indices: &[u32],
 ) -> Mesh {
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
+    let mut mesh = crate::scene::assets::triangle_mesh_shell();
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
@@ -136,13 +141,7 @@ pub(crate) fn triangle_mesh(
 
 /// Builds an empty scene mesh carrying one NIF material for asset conversion.
 pub(crate) fn source_scene_mesh(material: RenderMaterial, textured: bool) -> SceneMesh {
-    SceneMesh {
-        vertices: Vec::new(),
-        indices: Vec::new(),
-        material,
-        texture: textured.then_some(0),
-        terrain: None,
-    }
+    SceneMesh::without_terrain(Vec::new(), Vec::new(), material, textured.then_some(0))
 }
 
 /// Resolves one actor mesh texture path, honouring an eye-colour override.

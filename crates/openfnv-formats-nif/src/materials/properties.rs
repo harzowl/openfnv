@@ -242,7 +242,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
         let property = match type_name {

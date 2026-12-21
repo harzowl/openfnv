@@ -31,7 +31,7 @@ pub(crate) fn fly(
         yaw_cosine * pitch_cosine,
         pitch_sine,
     );
-    let right = Direction::new(yaw_cosine, yaw_sine, 0.0);
+    let right = Direction::from_xy(yaw_cosine, yaw_sine);
     let mut wish = Offset::new(
         forward.x * input.forward + right.x * input.right,
         forward.y * input.forward + right.y * input.right,

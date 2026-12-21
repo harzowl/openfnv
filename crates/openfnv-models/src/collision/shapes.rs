@@ -135,7 +135,7 @@ fn body_offset_matrix(offset: BodyOffset) -> TransformMatrix {
     let wz = w * z;
     let translation: Offset = offset.translation.scaled(HAVOK_SCALE);
 
-    TransformMatrix::new(
+    TransformMatrix::from_rows(
         TransformRow::new(
             1.0 - 2.0 * (yy + zz),
             2.0 * (xy - wz),
@@ -154,7 +154,6 @@ fn body_offset_matrix(offset: BodyOffset) -> TransformMatrix {
             1.0 - 2.0 * (xx + yy),
             translation.z,
         ),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
 

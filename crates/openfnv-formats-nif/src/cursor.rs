@@ -22,8 +22,18 @@ pub(crate) struct Cursor<'a> {
 impl<'a> Cursor<'a> {
     /// Starts at an absolute file position so nested cursors report comparable
     /// offsets.
-    pub(crate) const fn new(bytes: &'a [u8], position: usize) -> Self {
+    const fn new(bytes: &'a [u8], position: usize) -> Self {
         Self { bytes, position }
+    }
+
+    /// Starts a cursor at byte offset zero.
+    pub(crate) const fn start(bytes: &'a [u8]) -> Self {
+        Self::new(bytes, 0)
+    }
+
+    /// Starts a cursor at an explicit absolute file offset.
+    pub(crate) const fn with_offset(bytes: &'a [u8], position: usize) -> Self {
+        Self::new(bytes, position)
     }
 
     /// Absolute position, used for body offsets and error sites.

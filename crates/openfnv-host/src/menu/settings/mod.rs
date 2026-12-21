@@ -1,5 +1,7 @@
 //! Dynamic controls for config sections linked to settings pages.
 
+use crate::ui::{center_align, center_justify, full_percent, grow_flex, row_flex};
+
 pub(crate) mod slider;
 pub(crate) mod toggle;
 
@@ -129,8 +131,8 @@ fn spawn_options(
 
     parent
         .spawn(Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
+            width: full_percent(),
+            flex_direction: row_flex(),
             column_gap: Val::Px(6.0),
             ..Node::default()
         })
@@ -138,10 +140,10 @@ fn spawn_options(
             for option in options {
                 row.spawn((
                     Node {
-                        flex_grow: 1.0,
+                        flex_grow: grow_flex(),
                         padding: UiRect::axes(Val::Px(8.0), Val::Px(6.0)),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
+                        justify_content: center_justify(),
+                        align_items: center_align(),
                         ..Node::default()
                     },
                     BackgroundColor(BUTTON_BACKGROUND),

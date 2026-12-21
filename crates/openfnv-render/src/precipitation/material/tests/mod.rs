@@ -53,7 +53,7 @@ fn assert_camera_basis(
     expected_right: Vec4,
     expected_up: Vec4,
 ) {
-    material.set_camera_basis(Basis::new(right, up, Direction::new(0.0, 1.0, 0.0)));
+    material.set_camera_basis(Basis::new(right, up, Direction::y_axis()));
 
     assert_eq!(material.uniform().cam_right, expected_right);
     assert_eq!(material.uniform().cam_up, expected_up);
@@ -64,7 +64,7 @@ fn sets_geometry_uniforms_and_animation_controls() {
     let geometry = geometry(PrecipitationBillboard::CameraFacing);
     let mut material = PrecipitationMaterial::new(&geometry, None, true);
 
-    assert_eq!(material.uniform().velocity, Vec4::new(0.0, 0.0, 1.0, 0.0));
+    assert_eq!(material.uniform().velocity, crate::math::vec4_z_axis());
     assert_eq!(
         material.uniform().bounds_min,
         Vec4::new(-1.0, -1.0, 0.0, 0.0)
@@ -85,7 +85,7 @@ fn sets_geometry_uniforms_and_animation_controls() {
         material.uniform().spawn_extent,
         Vec4::new(0.0, 0.0, 2.0, 0.0)
     );
-    assert_eq!(material.uniform().grow_fade, Vec4::new(0.0, 0.0, 1.0, 0.0));
+    assert_eq!(material.uniform().grow_fade, crate::math::vec4_z_axis());
 
     material.set_time(12.5);
     material.set_frame_seconds(0.016);
@@ -97,7 +97,7 @@ fn sets_geometry_uniforms_and_animation_controls() {
     assert_eq!(material.uniform().params.w, 0.166);
     assert_camera_basis(
         &mut material,
-        Direction::new(1.0, 0.0, 0.0),
+        Direction::from_xy(1.0, 0.0),
         Direction::new(0.0, 0.5, 0.5),
         Vec4::new(1.0, 0.0, 0.0, 0.0),
         Vec4::new(0.0, 0.5, 0.5, 0.0),
@@ -147,10 +147,10 @@ fn maps_gravity_and_placement_into_system_space() {
     );
     assert_camera_basis(
         &mut material,
-        Direction::new(1.0, 0.0, 0.0),
-        Direction::new(0.0, 0.0, 1.0),
+        Direction::from_xy(1.0, 0.0),
+        Direction::z_axis(),
         Vec4::new(1.0, 0.0, 0.0, 0.0),
-        Vec4::new(0.0, 0.0, 1.0, 0.0),
+        crate::math::vec4_z_axis(),
     );
 }
 
@@ -171,10 +171,10 @@ fn rotates_camera_basis_by_placement() {
 
     assert_camera_basis(
         &mut material,
-        Direction::new(1.0, 0.0, 0.0),
-        Direction::new(0.0, 0.0, 1.0),
+        Direction::from_xy(1.0, 0.0),
+        Direction::z_axis(),
         Vec4::new(0.0, 1.0, 0.0, 0.0),
-        Vec4::new(0.0, 0.0, 1.0, 0.0),
+        crate::math::vec4_z_axis(),
     );
 }
 

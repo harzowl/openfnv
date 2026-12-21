@@ -106,7 +106,7 @@ fn tick_region(
         climate,
         None,
         Some(space),
-        Some(Position::new(x, 5.0, 0.0)),
+        Some(Position::from_xy(x, 5.0)),
         GameTime::from_hours(hour),
     );
 }
@@ -118,7 +118,7 @@ fn begin_region_cell(
     space: FormHandle,
     hour: f32,
 ) {
-    state.enter_cell(world, cell, Some(space), Position::new(5.0, 5.0, 0.0));
+    state.enter_cell(world, cell, Some(space), Position::from_xy(5.0, 5.0));
     state.update_mode(world, SkyMode::Exterior, GameTime::from_hours(hour));
 }
 
@@ -207,7 +207,7 @@ fn weather_state_uses_the_cells_region_list() {
         climate,
         Some(cell),
         Some(space),
-        Some(Position::new(20.0, 5.0, 0.0)),
+        Some(Position::from_xy(20.0, 5.0)),
         GameTime::from_hours(10.1),
     );
     assert_eq!(current_weather_name(&world, &state), Some("Region"));
@@ -322,7 +322,7 @@ fn interior_sky_uses_xccm_and_ignores_region_weather() {
     begin_region_cell(&mut state, &world, cell, space, 10.0);
     assert_eq!(state.region(), Some(region));
 
-    state.enter_cell(&world, cell, None, Position::new(5.0, 5.0, 0.0));
+    state.enter_cell(&world, cell, None, Position::from_xy(5.0, 5.0));
     assert_eq!(state.climate(), Some(interior_climate));
     assert_eq!(state.region(), Some(region));
     state.update_mode(&world, SkyMode::InteriorSky, GameTime::from_hours(10.0));

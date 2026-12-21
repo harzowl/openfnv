@@ -135,15 +135,14 @@ impl LeveledContext<'_> {
             return;
         }
 
-        out.push(InventoryStack {
-            item: selection.item,
-            count: selection.count,
-            condition: selection.entry.condition.unwrap_or(1.0),
-            equipped: false,
-            owner: selection.entry.owner,
-            leveled_item: Some(source),
-            script_locals: None,
-        });
+        out.push(InventoryStack::from_parts(
+            selection.item,
+            selection.count,
+            selection.entry.condition.unwrap_or(1.0),
+            false,
+            selection.entry.owner,
+            Some(source),
+        ));
     }
 
     /// Runs one leveled-list selection roll against the supplied level.

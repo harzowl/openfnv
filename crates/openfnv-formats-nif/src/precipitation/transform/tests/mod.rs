@@ -15,12 +15,12 @@ fn applies_scale_rotation_and_translation_in_order() {
     };
 
     assert_eq!(
-        transform.apply_point(Position::new(1.0, 0.0, 0.0)),
+        transform.apply_point(Position::from_xz(1.0, 0.0)),
         Position::new(10.0, 18.0, 30.0)
     );
     assert_eq!(
-        transform.apply_direction(Direction::new(1.0, 0.0, 0.0)),
-        Direction::new(0.0, -1.0, 0.0)
+        transform.apply_direction(Direction::from_xy(1.0, 0.0)),
+        Direction::from_xy(0.0, -1.0)
     );
 }
 

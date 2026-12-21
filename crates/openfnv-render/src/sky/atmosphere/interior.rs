@@ -94,7 +94,7 @@ impl Sky {
                 lower: black,
                 fog: fog.color,
                 ambient: Rgb::new(0.25, 0.25, 0.25),
-                sunlight: Rgb::new(0.75, 0.75, 0.75),
+                sunlight: crate::sky::Sky::neutral_sunlight(),
                 stars: black,
             };
         };

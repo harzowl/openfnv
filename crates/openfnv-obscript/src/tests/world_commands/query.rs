@@ -162,10 +162,10 @@ fn queries_destruction_locks_open_state_region_and_persistence() {
     assert_eq!(fixture.eval(0x005, B), 0.0);
     assert_eq!(fixture.eval(0x20a, B), 0.0);
 
-    fixture.view.feet = Position::new(10.0, 20.0, 0.0);
+    fixture.view.feet = Position::from_xy(10.0, 20.0);
     assert_eq!(fixture.call(0x260, None, &[ref_arg(RefIndex::REGION)]), 1.0);
     assert_eq!(fixture.call(0x264, None, &[ref_arg(RefIndex::REGION)]), 1.0);
-    fixture.view.feet = Position::new(200.0, 200.0, 0.0);
+    fixture.view.feet = Position::from_xy(200.0, 200.0);
     assert_eq!(fixture.call(0x260, None, &[ref_arg(RefIndex::REGION)]), 0.0);
     assert_eq!(fixture.call(0x264, None, &[ref_arg(RefIndex::REGION)]), 0.0);
 

@@ -1,5 +1,7 @@
 //! F4 debug panel buttons that cycle weather and precipitation tests.
 
+use crate::ui::{center_align, center_justify, full_percent};
+
 use bevy::input::ButtonInput;
 use bevy::input::mouse::MouseButton;
 use bevy::prelude::*;
@@ -34,10 +36,10 @@ pub(super) fn spawn(parent: &mut ChildSpawnerCommands<'_>) {
 /// Builds the rounded row node for a weather cycle button.
 fn button_node() -> Node {
     Node {
-        width: Val::Percent(100.0),
+        width: full_percent(),
         padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)),
-        justify_content: JustifyContent::Center,
-        align_items: AlignItems::Center,
+        justify_content: center_justify(),
+        align_items: center_align(),
         border_radius: BorderRadius::all(Val::Px(4.0)),
         ..Node::default()
     }

@@ -48,9 +48,9 @@ impl TerrainUniform {
         let [x, y, z] = to_bevy_direction(look.sun_look.light);
 
         Self {
-            ambient: Vec4::new(ambient.red, ambient.green, ambient.blue, 0.0),
-            sunlight: Vec4::new(sunlight.red, sunlight.green, sunlight.blue, 0.0),
-            sun_direction: Vec4::new(x, y, z, 0.0),
+            ambient: crate::math::vec4_rgb(ambient.red, ambient.green, ambient.blue),
+            sunlight: crate::math::vec4_rgb(sunlight.red, sunlight.green, sunlight.blue),
+            sun_direction: crate::math::vec4_xyz(x, y, z),
         }
     }
 }
@@ -269,7 +269,7 @@ mod tests {
             TerrainMaterial::with_uniform(&[], TerrainUniform::from_look(&SkyLook::neutral()));
         let mut look = SkyLook::neutral();
 
-        look.sun_look.light = openfnv_core::Direction::new(0.0, 0.0, 1.0);
+        look.sun_look.light = openfnv_core::Direction::z_axis();
 
         let uniform = TerrainUniform::from_look(&look);
 

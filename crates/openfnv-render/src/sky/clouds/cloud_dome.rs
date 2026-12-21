@@ -74,7 +74,7 @@ pub(crate) fn spawn_clouds(
     for (index, source) in scene.meshes.iter().take(CLOUD_LAYERS).enumerate() {
         let vertices = sky_vertices(source, scale);
         let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
-            openfnv_core::Rgba::new(1.0, 1.0, 1.0, color.alpha)
+            openfnv_core::Rgba::white_with_alpha(color.alpha)
         }) else {
             continue;
         };

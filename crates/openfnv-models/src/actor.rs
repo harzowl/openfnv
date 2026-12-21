@@ -123,7 +123,7 @@ fn skin_vertex(
 ) -> (Position, Direction) {
     let weights = skin.weights.get(index).map(Vec::as_slice).unwrap_or(&[]);
     let mut position_sum = Position::ZERO;
-    let mut normal_sum = Direction::new(0.0, 0.0, 0.0);
+    let mut normal_sum = Direction::from_xy(0.0, 0.0);
     let mut total = 0.0f32;
 
     for weight in weights {
@@ -164,7 +164,7 @@ fn skin_vertex(
         mesh.geometry
             .normals
             .get(index)
-            .map_or(Direction::new(0.0, 1.0, 0.0), |value| {
+            .map_or(Direction::y_axis(), |value| {
                 mesh.world.transform_direction(*value).normalized()
             }),
     )
@@ -187,7 +187,7 @@ fn skin_contribution(
         .geometry
         .normals
         .get(index)
-        .map_or(Direction::new(0.0, 1.0, 0.0), |value| {
+        .map_or(Direction::y_axis(), |value| {
             matrix.transform_direction(*value).normalized()
         });
 
@@ -224,11 +224,10 @@ fn rotation_about(axis: Direction, angle: f32, pivot: Position) -> TransformMatr
         TransformRow::new(values.x, values.y, values.z, translation)
     };
 
-    TransformMatrix::new(
+    TransformMatrix::from_rows(
         row(rotation.first_row, pivot.x - rotated_pivot.x),
         row(rotation.second_row, pivot.y - rotated_pivot.y),
         row(rotation.third_row, pivot.z - rotated_pivot.z),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
 
@@ -298,11 +297,10 @@ mod tests {
     use openfnv_formats_nif::{GeometryData, Material, MeshSkin, SceneNode, SkinBone, SkinWeight};
 
     fn translation(x: f32, y: f32, z: f32) -> TransformMatrix {
-        TransformMatrix::new(
-            TransformRow::new(1.0, 0.0, 0.0, x),
-            TransformRow::new(0.0, 1.0, 0.0, y),
-            TransformRow::new(0.0, 0.0, 1.0, z),
-            TransformRow::new(0.0, 0.0, 0.0, 1.0),
+        TransformMatrix::from_rows(
+            TransformRow::x_row(1.0, x),
+            TransformRow::y_row(1.0, y),
+            TransformRow::z_row(1.0, z),
         )
     }
 
@@ -329,7 +327,7 @@ mod tests {
             .collect();
         let rotations = [BoneRotation {
             bone: "UpperArm".to_string(),
-            axis: Direction::new(0.0, 0.0, 1.0),
+            axis: Direction::z_axis(),
             angle: std::f32::consts::FRAC_PI_2,
         }];
         let posed = pose_part_nodes(&bind_nodes, &hierarchy, &rotations);
@@ -364,8 +362,8 @@ mod tests {
             name: Some("Arm".to_string()),
             world: TransformMatrix::IDENTITY,
             geometry: GeometryData {
-                positions: vec![Position::new(1.0, 0.0, 0.0)],
-                normals: vec![Direction::new(1.0, 0.0, 0.0)],
+                positions: vec![Position::from_xz(1.0, 0.0)],
+                normals: vec![Direction::from_xy(1.0, 0.0)],
                 ..GeometryData::default()
             },
             material: Material::default(),
@@ -375,8 +373,8 @@ mod tests {
         let posed = HashMap::from([("UpperArm".to_string(), translation(0.0, 0.0, 5.0))]);
         let skinned = skin_mesh_vertices(&mesh, &posed);
 
-        assert_eq!(skinned.positions[0], Position::new(1.0, 0.0, 5.0));
-        assert_eq!(skinned.normals[0], Direction::new(1.0, 0.0, 0.0));
+        assert_eq!(skinned.positions[0], Position::from_xz(1.0, 5.0));
+        assert_eq!(skinned.normals[0], Direction::from_xy(1.0, 0.0));
 
         let unskinned = Mesh {
             skin: None,
@@ -385,6 +383,6 @@ mod tests {
         };
         let plain = skin_mesh_vertices(&unskinned, &posed);
 
-        assert_eq!(plain.positions[0], Position::new(1.0, 2.0, 0.0));
+        assert_eq!(plain.positions[0], Position::from_xy(1.0, 2.0));
     }
 }

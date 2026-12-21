@@ -77,7 +77,7 @@ pub(crate) fn terrain_meshes_resolved(
         return Vec::new();
     };
     let cell_size = CellGrid::world_size().value();
-    let origin = Position::new(grid_x as f32 * cell_size, grid_y as f32 * cell_size, 0.0);
+    let origin = Position::from_xy(grid_x as f32 * cell_size, grid_y as f32 * cell_size);
     let stacks = resolve_cell_layers(landscape, grid_x, grid_y, texture_paths, boundary);
 
     Quadrant::ALL
@@ -121,7 +121,7 @@ fn build_quadrant(
             let height = heights.height(cell_column, cell_row).unwrap_or(0.0);
             let normal = normals
                 .and_then(|grid| grid.normal(cell_column, cell_row))
-                .unwrap_or_else(|| Direction::new(0.0, 0.0, 1.0));
+                .unwrap_or_else(Direction::z_axis);
 
             vertices.push(Vertex {
                 position: Position::new(
@@ -153,7 +153,7 @@ fn build_quadrant(
 /// Returns one sample's vertex colour, defaulting to opaque white.
 fn terrain_color(colors: Option<&ColorGrid>, column: usize, row: usize) -> Rgba {
     let Some(value) = colors.and_then(|grid| grid.color(column, row)) else {
-        return Rgba::new(1.0, 1.0, 1.0, 1.0);
+        return Rgba::opaque_white();
     };
     let rgb = crate::sky::atmosphere::color::color(openfnv_data::ByteRgba {
         red: value.red,

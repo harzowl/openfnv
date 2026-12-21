@@ -303,7 +303,7 @@ mod tests {
         let reference = ReferenceData {
             base: FormId::from_raw(0x801),
             transform: Transform::new(
-                Position::new(10.0, 10.0, 0.0),
+                Position::from_xy(10.0, 10.0),
                 Rotation::new(Radians::ZERO, Radians::ZERO, Radians::ZERO),
             ),
             scale: 1.0,

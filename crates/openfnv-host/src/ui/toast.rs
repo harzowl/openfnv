@@ -1,5 +1,7 @@
 //! Top-right toast notifications.
 
+use crate::ui::{absolute_position, column_flex};
+
 use bevy::prelude::*;
 
 use crate::debug::OVERLAY_BACKGROUND;
@@ -39,11 +41,11 @@ pub(crate) struct ToastLifetime {
 pub(crate) fn setup(mut commands: Commands) {
     commands.spawn((
         Node {
-            position_type: PositionType::Absolute,
+            position_type: absolute_position(),
             top: Val::Px(16.0),
             right: Val::Px(16.0),
             width: Val::Px(TOAST_COLUMN_WIDTH),
-            flex_direction: FlexDirection::Column,
+            flex_direction: column_flex(),
             align_items: AlignItems::FlexEnd,
             row_gap: Val::Px(8.0),
             ..Node::default()

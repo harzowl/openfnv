@@ -15,6 +15,9 @@ use bevy::text::{FontSize, LineHeight, TextLayout};
 use bevy::ui::RelativeCursorPosition;
 
 use crate::menu::HUD_ACCENT;
+use crate::ui::{
+    absolute_position, column_flex, full_percent, hidden_display, no_flex_shrink, zero_px,
+};
 
 /// Number of highlight rectangles pooled for output selection rendering.
 const HIGHLIGHT_POOL: usize = 128;
@@ -272,17 +275,17 @@ pub(crate) fn setup(mut commands: Commands) {
     commands
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(0.0),
+                position_type: absolute_position(),
+                left: zero_px(),
                 right: Val::Px(0.0),
                 bottom: Val::Px(0.0),
-                width: Val::Percent(100.0),
+                width: full_percent(),
                 height: Val::Percent(openfnv_ui::console::ConsoleState::default_height() * 100.0),
-                flex_direction: FlexDirection::Column,
+                flex_direction: column_flex(),
                 row_gap: Val::Px(2.0),
                 padding: UiRect::axes(Val::Px(PANEL_PADDING_X), Val::Px(PANEL_PADDING_Y)),
                 border: UiRect::top(Val::Px(RESIZE_BORDER_NORMAL)),
-                display: Display::None,
+                display: hidden_display(),
                 ..Node::default()
             },
             BorderColor::all(HUD_ACCENT),
@@ -319,7 +322,7 @@ fn console_text(content: &str, size: f32, color: Color, kind: ConsoleTextKind) -
 /// Builds an absolutely positioned node at the given logical coordinates.
 fn absolute_node(left: Val, top: Val) -> Node {
     Node {
-        position_type: PositionType::Absolute,
+        position_type: absolute_position(),
         left,
         top,
         ..Node::default()
@@ -331,7 +334,7 @@ fn hidden_selection_node() -> Node {
     Node {
         width: Val::Px(0.0),
         height: Val::Px(0.0),
-        display: Display::None,
+        display: hidden_display(),
         ..absolute_node(Val::Px(0.0), Val::Px(0.0))
     }
 }
@@ -339,9 +342,9 @@ fn hidden_selection_node() -> Node {
 /// Builds a full-width fixed-height row clipped to its bounds.
 fn full_width_line_node() -> Node {
     Node {
-        width: Val::Percent(100.0),
+        width: full_percent(),
         height: Val::Px(CONSOLE_LINE_HEIGHT),
-        flex_shrink: 0.0,
+        flex_shrink: no_flex_shrink(),
         overflow: Overflow::clip(),
         ..Node::default()
     }

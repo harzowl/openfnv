@@ -4,8 +4,6 @@ use crate::terrain_lod::objects::{
     PreparedObjectBlock, PreparedObjectMaterial, PreparedObjectSegment,
 };
 use crate::terrain_lod::tree::LodNodeKey;
-use bevy::asset::RenderAssetUsages;
-use bevy::mesh::PrimitiveTopology;
 use bevy::pbr::StandardMaterial;
 
 /// Per-frame test target and loaded-cell inputs.
@@ -85,10 +83,7 @@ fn material() -> PreparedObjectMaterial {
 
 /// Builds an empty test mesh for one prepared segment.
 fn mesh() -> Mesh {
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    )
+    crate::scene::assets::triangle_mesh_shell()
 }
 
 /// Builds one prepared block with segments covering the given cells.

@@ -50,8 +50,8 @@ impl SkyCloudMaterial {
     pub(crate) fn new(depth_bias: f32) -> Self {
         Self {
             uniform: SkyCloudUniform {
-                tint: Vec4::new(1.0, 1.0, 1.0, 1.0),
-                params: Vec4::new(0.0, 0.0, 1.0, 0.0),
+                tint: crate::math::vec4_rgba(1.0, 1.0, 1.0, 1.0),
+                params: crate::math::vec4_z_axis(),
             },
             base_color_texture: None,
             transition_texture: None,
@@ -61,7 +61,7 @@ impl SkyCloudMaterial {
 
     /// Sets the stored-color cloud tint.
     pub(crate) fn set_tint(&mut self, color: openfnv_core::Rgb) {
-        self.uniform.tint = Vec4::new(color.red, color.green, color.blue, 1.0);
+        self.uniform.tint = crate::math::vec4_rgba(color.red, color.green, color.blue, 1.0);
     }
 
     /// Sets the transition share from zero through one.

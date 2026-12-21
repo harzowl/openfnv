@@ -5,6 +5,8 @@
 //! with the HUD's three-unit centre offset. The filled texture replaces the
 //! default one while an activatable reference is under the reticle.
 
+use crate::ui::absolute_position;
+
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
@@ -131,7 +133,7 @@ pub(crate) fn setup(
             root.spawn((
                 ImageNode::new(default_handle),
                 Node {
-                    position_type: PositionType::Absolute,
+                    position_type: absolute_position(),
                     ..Node::default()
                 },
                 ReticleImage { filled: false },

@@ -254,18 +254,15 @@ impl ScriptRuntime {
             let locals = locals_from_snapshot(values);
             self.shared
                 .publish_quest_locals(saved.quest, script_id, &locals);
-            self.quests.push(QuestScript {
-                quest: saved.quest,
-                script: script_id,
+            self.quests.push(QuestScript::from_parts(
+                saved.quest,
+                script_id,
                 locals,
-                delay: 0.0,
-                buffer: 0.0,
-                own_delay: data.script_delay.max(0.0),
-                default_delay: 0.0,
-                init_factor: 1.0,
-                started: false,
-                failed: false,
-            });
+                0.0,
+                data.script_delay.max(0.0),
+                0.0,
+                1.0,
+            ));
         }
     }
 }

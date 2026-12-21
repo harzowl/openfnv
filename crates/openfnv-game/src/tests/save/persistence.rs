@@ -49,7 +49,7 @@ fn load_saved_place(
     place: openfnv_save::Place,
 ) {
     let path = directory.path().join(name);
-    let transform = Transform::new(Position::new(-69_000.0, 0.0, 64.0), Rotation::ZERO);
+    let transform = Transform::new(Position::from_xz(-69_000.0, 64.0), Rotation::ZERO);
     let document = save_document(place, transform);
 
     openfnv_save::write_document(&path, &document).expect("write");
