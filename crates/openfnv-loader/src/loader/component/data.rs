@@ -118,14 +118,14 @@ impl ComponentLoad<'_> {
                     .map(openfnv_data::RecordField::from_subrecord),
             )
             .build()?;
-        data.script = self.resolve_link(data.script)?;
-        data.race = self.resolve_link(data.race)?;
-        data.class = self.resolve_link(data.class)?;
-        data.voice_type = self.resolve_link(data.voice_type)?;
-        data.death_item = self.resolve_link(data.death_item)?;
-        data.template = self.resolve_link(data.template)?;
-        data.hair = self.resolve_link(data.hair)?;
-        data.eyes = self.resolve_link(data.eyes)?;
+        data.attachments.script = self.resolve_link(data.attachments.script)?;
+        data.relations.race = self.resolve_link(data.relations.race)?;
+        data.relations.class = self.resolve_link(data.relations.class)?;
+        data.relations.voice_type = self.resolve_link(data.relations.voice_type)?;
+        data.relations.death_item = self.resolve_link(data.relations.death_item)?;
+        data.attachments.template = self.resolve_link(data.attachments.template)?;
+        data.attachments.hair = self.resolve_link(data.attachments.hair)?;
+        data.attachments.eyes = self.resolve_link(data.attachments.eyes)?;
 
         for membership in &mut data.factions {
             membership.faction = self.resolve(membership.faction)?;

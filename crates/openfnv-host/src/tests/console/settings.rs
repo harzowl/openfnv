@@ -150,7 +150,7 @@ fn console_ini_commands_read_and_write_scalar_values() {
             true,
             &["INISetting bPrecipitation:Weather >> 0"],
         );
-        assert!(!settings.settings().graphics.precipitation);
+        assert!(!settings.settings().graphics.effects.precipitation);
         assert_lines(
             "SetINI iMultiSample:Display 4",
             host,
@@ -160,7 +160,7 @@ fn console_ini_commands_read_and_write_scalar_values() {
         );
         assert_eq!(
             settings.settings().graphics.antialiasing,
-            Antialiasing::Msaa4
+            Antialiasing::MsaaFour
         );
         assert_lines(
             "GetINI uGridsToLoad:General",
@@ -280,7 +280,14 @@ fn console_set_ini_updates_settings_and_session() {
 
     submit_line(&mut app, "SetINI uGridsToLoad:General 7");
     advance(&mut app, 1.0 / 60.0);
-    assert_eq!(live_settings(&app).settings().graphics.grids_to_load, 7);
+    assert_eq!(
+        live_settings(&app)
+            .settings()
+            .graphics
+            .effects
+            .grids_to_load,
+        7
+    );
     assert_eq!(session_radius(&app), 3);
 }
 
@@ -295,7 +302,14 @@ fn console_get_ini_and_refresh_restore_the_live_settings() {
 
     submit_line(&mut app, "RefreshINI");
     advance(&mut app, 1.0 / 60.0);
-    assert_eq!(live_settings(&app).settings().graphics.grids_to_load, 5);
+    assert_eq!(
+        live_settings(&app)
+            .settings()
+            .graphics
+            .effects
+            .grids_to_load,
+        5
+    );
     assert_eq!(session_radius(&app), 2);
 }
 

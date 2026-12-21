@@ -93,7 +93,7 @@ fn failed_jobs_retry_until_the_limit_and_report_status() {
 
     assert_eq!(response.result, Ok(10));
     assert_eq!(attempts.load(Ordering::SeqCst), 2);
-    assert_eq!(service.status().retries, 1);
+    assert_eq!(service.status().retries(), 1);
     assert_eq!(service.status().last_error.as_deref(), Some("transient"));
     assert_eq!(service.status().phase, JobPhase::Ready);
 }
@@ -140,7 +140,7 @@ fn keyed_service_builder_accepts_defaults_and_a_policy_override() {
     let mut default = KeyedService::<u32, &'static str>::builder()
         .thread_name("test-keyed-default")
         .worker(|key, _| JobOutcome::Completed {
-            value: key.radius as u32,
+            value: key.radius() as u32,
         })
         .build()
         .expect("keyed service");
@@ -151,7 +151,7 @@ fn keyed_service_builder_accepts_defaults_and_a_policy_override() {
 
     loop {
         if let Some(response) = default.poll() {
-            assert_eq!(response.result, Ok(2));
+            assert_eq!(response.into_result(), Ok(2));
 
             break;
         }

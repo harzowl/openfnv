@@ -25,7 +25,7 @@ use self::blend::{active_particles, current_low_threshold, previous_high_for, tr
 use self::geometry::Random;
 use self::lifecycle::{paths_changed, set_roots_visibility};
 use self::root::{PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn};
-use self::scripted::{ScriptedFrame, ScriptedPrecipitation};
+use self::scripted::{ScriptedFrame, ScriptedPrecipitation, WeatherRootEntity};
 use self::simulation::FrameHistory;
 use crate::SessionHost;
 use crate::render::{GameAssets, PlayerCamera, SkyLookFrame, camera_axes, eye_position};
@@ -45,11 +45,31 @@ pub(crate) struct PlayerCameraOutsidePrecipitation {
     without_precipitation_root: Without<PrecipitationRootMarker>,
 }
 
+/// Accumulated precipitation animation clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct PrecipitationClock {
+    /// Animation time in seconds while any root exists.
+    elapsed: f32,
+}
+
+impl PrecipitationClock {
+    /// Returns the accumulated animation time in seconds.
+    #[must_use]
+    pub(crate) const fn seconds(self) -> f32 {
+        self.elapsed
+    }
+
+    /// Advances the animation clock by one frame delta.
+    pub(crate) fn advance(&mut self, delta: f32) {
+        self.elapsed += delta;
+    }
+}
+
 /// Persistent precipitation model, time and texture state.
 #[derive(Resource, Default)]
 pub(crate) struct PrecipitationState {
-    /// Accumulated animation time in seconds while any root exists.
-    time: f32,
+    /// Accumulated animation time while any root exists.
+    clock: PrecipitationClock,
 
     /// Decoded precipitation textures keyed by archive path.
     textures: HashMap<String, Handle<Image>>,
@@ -76,11 +96,9 @@ pub(crate) struct PrecipitationState {
     scripted: ScriptedPrecipitation,
 }
 
-/// Inputs for one frame's root blending and visibility update.
-struct FrameInputs {
-    /// Session weather transition frame.
-    frame: WeatherFrame,
-
+/// Current and previous weather precipitation thresholds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct WeatherThresholds {
     /// Current weather lower precipitation threshold, when present.
     current_low: Option<f32>,
 
@@ -89,6 +107,63 @@ struct FrameInputs {
 
     /// Whether a previous weather record exists.
     has_previous_weather: bool,
+}
+
+impl WeatherThresholds {
+    /// Returns the current weather lower threshold, or zero when absent.
+    const fn low(self) -> f32 {
+        match self.current_low {
+            Some(low) => low,
+            None => 0.0,
+        }
+    }
+
+    /// Returns the previous weather upper threshold or its floor.
+    const fn previous_high(self) -> f32 {
+        self.previous_high
+    }
+
+    /// Returns whether a previous weather record exists.
+    const fn has_previous(self) -> bool {
+        self.has_previous_weather
+    }
+}
+
+/// Elapsed frame step for one precipitation update.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FrameStep {
+    /// Elapsed frame seconds.
+    seconds: f32,
+}
+
+impl FrameStep {
+    /// Returns the elapsed frame duration in seconds.
+    const fn seconds(self) -> f32 {
+        self.seconds
+    }
+}
+
+/// Precipitation visibility for one update frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FrameVisibility {
+    /// Whether precipitation is visible in the current sky mode.
+    visible: bool,
+}
+
+impl FrameVisibility {
+    /// Returns whether precipitation should be visible.
+    const fn is_visible(self) -> bool {
+        self.visible
+    }
+}
+
+/// Inputs for one frame's root blending and visibility update.
+struct FrameInputs {
+    /// Session weather transition frame.
+    frame: WeatherFrame,
+
+    /// Current and previous weather precipitation thresholds.
+    weather: WeatherThresholds,
 
     /// Current precipitation model paths, in spawn order.
     current_paths: Vec<String>,
@@ -103,10 +178,10 @@ struct FrameInputs {
     camera: Basis,
 
     /// Elapsed frame seconds.
-    delta: f32,
+    step: FrameStep,
 
     /// Whether precipitation is visible in the current sky mode.
-    visible: bool,
+    visibility: FrameVisibility,
 }
 
 /// Resources read by one precipitation update frame.
@@ -143,33 +218,17 @@ pub(crate) fn update_precipitation(
     mut visibility: Query<&mut Visibility, With<PrecipitationRootMarker>>,
     mut transforms: Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
-    if !inputs.settings.settings().graphics.precipitation {
-        assets.clear_roots(&mut state);
-
-        return;
-    }
-
-    let Some(host) = inputs.host.as_deref() else {
-        assets.clear_roots(&mut state);
-
+    let Some(session) = ready_precipitation_session(&inputs, &mut assets, &mut state) else {
         return;
     };
-
-    let Some(session) = host.session.as_ref() else {
-        assets.clear_roots(&mut state);
-
-        return;
-    };
-
     let Ok(weather_root) = weather_roots.single() else {
         return;
     };
-    let Some(pose) = host.pose() else {
+    let Some(pose) = inputs.host.as_deref().and_then(SessionHost::pose) else {
         assets.clear_roots(&mut state);
 
         return;
     };
-
     let look = inputs.sky_frame.look_or_neutral();
     let frame_inputs = frame_inputs(session, &inputs, &camera, &pose, look);
     let source = inputs
@@ -186,6 +245,29 @@ pub(crate) fn update_precipitation(
         &mut visibility,
         &mut transforms,
     );
+}
+
+/// Clears roots when inputs are missing and returns the active session.
+fn ready_precipitation_session<'a>(
+    inputs: &'a PrecipitationInputs,
+    assets: &mut PrecipitationAssets,
+    state: &mut PrecipitationState,
+) -> Option<&'a Session> {
+    let session = if inputs.settings.settings().graphics.effects.precipitation {
+        inputs
+            .host
+            .as_deref()
+            .and_then(|host| host.session.as_ref())
+    } else {
+        None
+    };
+    let Some(session) = session else {
+        assets.clear_roots(state);
+
+        return None;
+    };
+
+    Some(session)
 }
 
 /// Resolves one frame's precipitation model, camera basis and placement.
@@ -220,15 +302,21 @@ fn frame_inputs(
 
     FrameInputs {
         frame,
-        current_low,
-        previous_high,
-        has_previous_weather,
+        weather: WeatherThresholds {
+            current_low,
+            previous_high,
+            has_previous_weather,
+        },
         current_paths,
         activators: session.active_weather_activators(),
         eye: eye_position(pose),
         camera,
-        delta: inputs.time.delta_secs(),
-        visible: look.precipitation_visible && !session.is_underwater(),
+        step: FrameStep {
+            seconds: inputs.time.delta_secs(),
+        },
+        visibility: FrameVisibility {
+            visible: look.mode.precipitation_visible && !session.is_underwater(),
+        },
     }
 }
 
@@ -245,15 +333,16 @@ fn update_roots(
     sync_weather_roots(assets, state, weather_root, source, &inputs);
     sync_scripted(assets, state, weather_root, source, &inputs, transforms);
 
-    let share = transition_share(inputs.frame.percent, inputs.has_previous_weather);
+    let delta = inputs.step.seconds();
+    let share = transition_share(inputs.frame.percent, inputs.weather.has_previous());
     assets.retire_previous(state, share);
-    advance_time(state, inputs.delta);
+    advance_time(state, delta);
     assets.apply_root_materials(state, &inputs, share);
     state
         .scripted
-        .apply_materials(assets, state.time, inputs.delta, inputs.camera);
-    set_roots_visibility(visibility, state, inputs.visible);
-    state.frame_history.record(inputs.delta);
+        .apply_materials(assets, state.clock.seconds(), delta, inputs.camera);
+    set_roots_visibility(visibility, state, inputs.visibility.is_visible());
+    state.frame_history.record(delta);
 }
 
 /// Switches the weather model root when the weather paths change.
@@ -301,7 +390,7 @@ fn sync_scripted(
         assets,
         ScriptedFrame {
             source,
-            weather_root,
+            host: WeatherRootEntity::new(weather_root),
             activators: &inputs.activators,
             eye: inputs.eye,
             random,
@@ -319,13 +408,14 @@ fn advance_time(state: &mut PrecipitationState, delta: f32) {
         || !state.cached.is_empty()
         || state.scripted.has_roots()
     {
-        state.time += delta;
+        state.clock.advance(delta);
     }
 }
 
 /// Returns a weather record's precipitation model path when it is non-empty.
 fn model_path(weather: &Weather) -> Option<&str> {
     let path = weather
+        .identity
         .precipitation_model
         .as_deref()?
         .trim_end_matches('\0');
@@ -355,7 +445,7 @@ pub(crate) fn apply_materials(
     camera: Basis,
 ) {
     for visual in &root.systems {
-        let active = active_particles(visual.particle_count, factor);
+        let active = active_particles(visual.particle_count.value(), factor);
 
         if let Some(mut material) = materials.get_mut(&visual.material) {
             material.set_time(seconds);

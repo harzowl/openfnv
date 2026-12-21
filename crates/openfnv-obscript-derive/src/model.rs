@@ -75,13 +75,10 @@ pub(crate) struct ParameterDescriptor {
     pub(crate) label: String,
 }
 
-/// One command definition parsed from a derive input.
-pub(crate) struct Command {
+/// Struct name, retail code and canonical names of one command.
+pub(crate) struct CommandIdentity {
     /// Struct name receiving the generated implementation.
     pub(crate) name: Ident,
-
-    /// Retail command family of the entry.
-    pub(crate) scope: CommandScope,
 
     /// Relative gameplay function index for script commands.
     pub(crate) index: u16,
@@ -91,7 +88,10 @@ pub(crate) struct Command {
 
     /// Canonical command name used by registry diagnostics.
     pub(crate) command_name: String,
+}
 
+/// Retail help text, alias, documentation and audit paths of one command.
+pub(crate) struct CommandText {
     /// Retail short alias, or an empty string when absent.
     pub(crate) alias: String,
 
@@ -101,20 +101,38 @@ pub(crate) struct Command {
     /// Public documentation link for the command.
     pub(crate) documentation: String,
 
-    /// Audit status of the declaration.
-    pub(crate) status: CommandStatus,
-
-    /// Prerequisite subsystem identifier for blocked declarations.
-    pub(crate) blocker: Option<String>,
-
     /// Owning and test source paths for runnable commands.
     pub(crate) audit: String,
+}
 
+/// Ownership and non-runnable declaration flags for one command.
+pub(crate) struct CommandFlags {
     /// Whether execution requires an owning reference.
     pub(crate) owner: bool,
 
     /// Whether the command is declared but has no runnable handler yet.
     pub(crate) unimplemented: bool,
+}
+
+/// One command definition parsed from a derive input.
+pub(crate) struct Command {
+    /// Struct name, code and canonical command name.
+    pub(crate) identity: CommandIdentity,
+
+    /// Alias, description, documentation and audit paths.
+    pub(crate) text: CommandText,
+
+    /// Ownership and implementation flags.
+    pub(crate) flags: CommandFlags,
+
+    /// Retail command family of the entry.
+    pub(crate) scope: CommandScope,
+
+    /// Audit status of the declaration.
+    pub(crate) status: CommandStatus,
+
+    /// Prerequisite subsystem identifier for blocked declarations.
+    pub(crate) blocker: Option<String>,
 
     /// Console result formatting for script commands.
     pub(crate) console_result: ConsoleResultKind,
@@ -133,19 +151,25 @@ impl Command {
     /// Builds an empty command record before attributes are parsed.
     fn empty(name: Ident) -> Self {
         Self {
-            name,
+            identity: CommandIdentity {
+                name,
+                index: 0,
+                opcode: 0,
+                command_name: String::new(),
+            },
+            text: CommandText {
+                alias: String::new(),
+                description: String::new(),
+                documentation: String::new(),
+                audit: String::new(),
+            },
+            flags: CommandFlags {
+                owner: false,
+                unimplemented: false,
+            },
             scope: CommandScope::Script,
-            index: 0,
-            opcode: 0,
-            command_name: String::new(),
-            alias: String::new(),
-            description: String::new(),
-            documentation: String::new(),
             status: CommandStatus::Implemented,
             blocker: None,
-            audit: String::new(),
-            owner: false,
-            unimplemented: false,
             console_result: ConsoleResultKind::Silent,
             console_label: None,
             parameters: Vec::new(),
@@ -198,9 +222,9 @@ fn named_fields(
 
 /// Validates required and scope-specific metadata on a parsed command.
 fn validate_command(command: &Command, state: &AttributeState) -> syn::Result<()> {
-    if !state.name || command.command_name.trim().is_empty() {
+    if !state.name || command.identity.command_name.trim().is_empty() {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "command needs #[command(name = \"...\")]",
         ));
     }
@@ -217,15 +241,15 @@ fn validate_command(command: &Command, state: &AttributeState) -> syn::Result<()
 fn validate_scope(command: &Command, state: &AttributeState) -> syn::Result<()> {
     match command.scope {
         CommandScope::Script if !state.index || state.opcode => Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "script command needs #[command(index = ...)] and no opcode",
         )),
         CommandScope::Console if !state.opcode || state.index => Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "console command needs #[command(console, opcode = ...)] and no index",
         )),
         CommandScope::Parser if !state.opcode || state.index => Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "parser keyword needs #[command(parser, opcode = ...)] and no index",
         )),
         _ => Ok(()),
@@ -234,12 +258,12 @@ fn validate_scope(command: &Command, state: &AttributeState) -> syn::Result<()> 
 
 /// Validates documentation, status, blocker and audit consistency.
 fn validate_documentation(command: &Command) -> syn::Result<()> {
-    if command.documentation.starts_with("https://") {
+    if command.text.documentation.starts_with("https://") {
         return Ok(());
     }
 
     Err(syn::Error::new(
-        command.name.span(),
+        command.identity.name.span(),
         "command needs #[command(docs = \"https://...\")]",
     ))
 }
@@ -248,7 +272,7 @@ fn validate_documentation(command: &Command) -> syn::Result<()> {
 fn validate_audit(command: &Command) -> syn::Result<()> {
     match command.status {
         CommandStatus::Implemented => {
-            let paths: Vec<&str> = command.audit.split(';').collect();
+            let paths: Vec<&str> = command.text.audit.split(';').collect();
             let valid = paths.len() == 2 && paths.iter().all(|path| !path.is_empty());
 
             if valid {
@@ -256,17 +280,17 @@ fn validate_audit(command: &Command) -> syn::Result<()> {
             }
 
             Err(syn::Error::new(
-                command.name.span(),
+                command.identity.name.span(),
                 "implemented command needs audit = \"owner;test\"",
             ))
         }
         CommandStatus::Blocked | CommandStatus::Unused | CommandStatus::Parser => {
-            if command.audit.is_empty() {
+            if command.text.audit.is_empty() {
                 return Ok(());
             }
 
             Err(syn::Error::new(
-                command.name.span(),
+                command.identity.name.span(),
                 "non-runnable declaration cannot declare audit paths",
             ))
         }
@@ -275,23 +299,23 @@ fn validate_audit(command: &Command) -> syn::Result<()> {
 
 /// Validates implicit status plus fallback parameter and field shape rules.
 fn validate_parameters(command: &Command, state: &AttributeState) -> syn::Result<()> {
-    if state.parameters && !command.unimplemented {
+    if state.parameters && !command.flags.unimplemented {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "parameters apply only to unimplemented declarations",
         ));
     }
 
-    if command.unimplemented && !command.fields.is_empty() {
+    if command.flags.unimplemented && !command.fields.is_empty() {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "unimplemented declarations use fallback parameters instead of fields",
         ));
     }
 
     if command.scope == CommandScope::Parser && !command.parameters.is_empty() {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "parser keywords take no parameters",
         ));
     }
@@ -299,9 +323,9 @@ fn validate_parameters(command: &Command, state: &AttributeState) -> syn::Result
     let needs_description =
         command.scope == CommandScope::Console || command.status == CommandStatus::Implemented;
 
-    if needs_description && command.description.trim().is_empty() {
+    if needs_description && command.text.description.trim().is_empty() {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "console and implemented commands need descriptions",
         ));
     }
@@ -317,7 +341,7 @@ fn validate_console_label(command: &Command, state: &AttributeState) -> syn::Res
 
     if command.console_label.is_some() || state.console_result {
         return Err(syn::Error::new(
-            command.name.span(),
+            command.identity.name.span(),
             "console_result and console_label apply only to script commands",
         ));
     }
@@ -346,5 +370,5 @@ fn validate_console_result(command: &Command) -> syn::Result<()> {
         _ => unreachable!(),
     };
 
-    Err(syn::Error::new(command.name.span(), message))
+    Err(syn::Error::new(command.identity.name.span(), message))
 }

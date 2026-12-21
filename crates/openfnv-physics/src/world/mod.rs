@@ -1,11 +1,13 @@
 //! A Rapier world behind project handles.
 
-use std::collections::HashMap;
-
 use openfnv_core::{
     Acceleration, Direction, Extents, FormId, GameUnits, Position, Seconds, Triangle,
 };
 use rapier3d::prelude::*;
+
+mod registry;
+
+use registry::BodyRegistry;
 
 /// A handle to one body in the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,11 +24,8 @@ impl BodyHandle {
     }
 }
 
-/// A simple Rapier world in the game's Z-up frame.
-///
-/// Every public point, extent and gravity vector uses the game frame. Rapier
-/// sees the same space rotated so that the game's Z axis is its Y axis.
-pub struct PhysicsWorld {
+/// Rapier simulation sets and pipeline stepped each fixed step.
+pub(crate) struct RapierScene {
     /// Gravity vector in game coordinates.
     gravity: Vector,
 
@@ -62,18 +61,11 @@ pub struct PhysicsWorld {
 
     /// Rapier continuous-collision solver.
     ccd: CCDSolver,
-
-    /// Rapier handles in creation order.
-    handles: Vec<RigidBodyHandle>,
-
-    /// Bodies built from placed references, keyed by their Rapier handle.
-    body_owners: HashMap<RigidBodyHandle, FormId>,
 }
 
-impl PhysicsWorld {
-    /// Creates an empty world with the given gravity.
-    #[must_use]
-    pub fn new(gravity: Acceleration) -> Self {
+impl RapierScene {
+    /// Creates an empty Rapier scene with the given gravity.
+    fn new(gravity: Acceleration) -> Self {
         Self {
             gravity: to_rapier_acceleration(gravity),
             integration: IntegrationParameters::default(),
@@ -87,8 +79,59 @@ impl PhysicsWorld {
             multibody_joints: MultibodyJointSet::new(),
             soft_bodies: SoftBodySet::new(),
             ccd: CCDSolver::new(),
-            handles: Vec::new(),
-            body_owners: HashMap::new(),
+        }
+    }
+
+    /// Advances the Rapier simulation by one step of `quantum` seconds.
+    fn step(&mut self, quantum: Seconds) {
+        self.integration.dt = quantum.value();
+        self.pipeline.step(
+            self.gravity,
+            &self.integration,
+            &mut self.islands,
+            &mut self.broad_phase,
+            &mut self.narrow_phase,
+            &mut self.bodies,
+            &mut self.colliders,
+            &mut self.impulse_joints,
+            &mut self.multibody_joints,
+            &mut self.soft_bodies,
+            &mut self.ccd,
+            &(),
+            &(),
+        );
+    }
+
+    /// Builds a scene query pipeline with the supplied filter.
+    pub(crate) fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
+        self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.bodies,
+            &self.colliders,
+            filter,
+        )
+    }
+}
+
+/// A simple Rapier world in the game's Z-up frame.
+///
+/// Every public point, extent and gravity vector uses the game frame. Rapier
+/// sees the same space rotated so that the game's Z axis is its Y axis.
+pub struct PhysicsWorld {
+    /// Rapier simulation sets and pipeline.
+    pub(crate) scene: RapierScene,
+
+    /// Creation-order body handles and reference owners.
+    registry: BodyRegistry,
+}
+
+impl PhysicsWorld {
+    /// Creates an empty world with the given gravity.
+    #[must_use]
+    pub fn new(gravity: Acceleration) -> Self {
+        Self {
+            scene: RapierScene::new(gravity),
+            registry: BodyRegistry::new(),
         }
     }
 
@@ -122,17 +165,16 @@ impl PhysicsWorld {
         };
         let extents = to_rapier_extents(half_extents);
         let body = self
+            .scene
             .bodies
             .insert(builder.translation(to_rapier_point(position)).build());
         let collider = ColliderBuilder::cuboid(extents.x, extents.y, extents.z).build();
 
-        self.colliders
-            .insert_with_parent(collider, body, &mut self.bodies);
+        self.scene
+            .colliders
+            .insert_with_parent(collider, body, &mut self.scene.bodies);
 
-        let index = self.handles.len();
-        self.handles.push(body);
-
-        BodyHandle { index }
+        self.registry.record(body)
     }
 
     /// Adds a fixed convex hull from world-space game vertices.
@@ -259,8 +301,8 @@ impl PhysicsWorld {
     /// Returns one body's translation in game coordinates, or `None` for a stale handle.
     #[must_use]
     pub fn body_position(&self, handle: BodyHandle) -> Option<Position> {
-        let body = self.handles.get(handle.index)?;
-        let position = self.bodies.get(*body)?.translation();
+        let body = self.registry.rapier_body(handle)?;
+        let position = self.scene.bodies.get(body)?.translation();
 
         Some(from_rapier_point(position))
     }
@@ -272,36 +314,34 @@ impl PhysicsWorld {
         shape: ColliderBuilder,
         owner: Option<FormId>,
     ) -> BodyHandle {
-        let body = self.bodies.insert(
+        let body = self.scene.bodies.insert(
             RigidBodyBuilder::fixed()
                 .translation(to_rapier_point(position))
                 .build(),
         );
 
-        self.colliders
-            .insert_with_parent(shape.build(), body, &mut self.bodies);
+        self.scene
+            .colliders
+            .insert_with_parent(shape.build(), body, &mut self.scene.bodies);
 
         if let Some(owner) = owner {
-            self.body_owners.insert(body, owner);
+            self.registry.set_owner(body, owner);
         }
 
-        let index = self.handles.len();
-        self.handles.push(body);
-
-        BodyHandle { index }
+        self.registry.record(body)
     }
 
     /// Returns the placed reference that owns a collider, when it has one.
     pub(crate) fn collider_owner(&self, handle: ColliderHandle) -> Option<FormId> {
-        let parent = self.colliders.get(handle)?.parent()?;
+        let parent = self.scene.colliders.get(handle)?.parent()?;
 
-        self.body_owners.get(&parent).copied()
+        self.registry.owner(parent)
     }
 
     /// Returns the number of bodies ever added; bodies are never removed.
     #[must_use]
     pub fn body_count(&self) -> usize {
-        self.handles.len()
+        self.registry.count()
     }
 
     /// Updates broad-phase state for scene queries without advancing time.
@@ -311,22 +351,7 @@ impl PhysicsWorld {
 
     /// Advances the world by one fixed step of `quantum` seconds.
     pub fn step(&mut self, quantum: Seconds) {
-        self.integration.dt = quantum.value();
-        self.pipeline.step(
-            self.gravity,
-            &self.integration,
-            &mut self.islands,
-            &mut self.broad_phase,
-            &mut self.narrow_phase,
-            &mut self.bodies,
-            &mut self.colliders,
-            &mut self.impulse_joints,
-            &mut self.multibody_joints,
-            &mut self.soft_bodies,
-            &mut self.ccd,
-            &(),
-            &(),
-        );
+        self.scene.step(quantum);
     }
 }
 

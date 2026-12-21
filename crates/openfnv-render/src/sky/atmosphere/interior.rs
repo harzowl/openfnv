@@ -3,6 +3,7 @@
 use openfnv_core::Rgb;
 use openfnv_data::CellLighting;
 
+use crate::sky::atmosphere::fog::{FogDistances, FogValues};
 use crate::sky::{Sky, color};
 
 /// Retail far-fog limit and fallback distance from the interior sky path.
@@ -14,17 +15,22 @@ const NEAR_FOG_FACTOR: f32 = 0.17;
 /// Interior distance-fog values resolved from `XCLL`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct InteriorFog {
-    /// Fog colour as normalized retail channel values.
-    pub(crate) color: Rgb,
+    /// Fog colour and distances resolved from the cell lighting.
+    values: FogValues,
+}
 
-    /// Distance where fog begins, in world units.
-    pub(crate) near: f32,
+impl InteriorFog {
+    /// Returns the resolved fog colour and distances.
+    #[must_use]
+    pub(crate) const fn values(self) -> FogValues {
+        self.values
+    }
+}
 
-    /// Distance where fog is fully opaque, in world units.
-    pub(crate) far: f32,
-
-    /// Falloff exponent applied to the normalised fog distance.
-    pub(crate) power: f32,
+impl From<InteriorFog> for FogValues {
+    fn from(value: InteriorFog) -> Self {
+        value.values()
+    }
 }
 
 impl InteriorFog {
@@ -57,10 +63,7 @@ impl InteriorFog {
         };
 
         Self {
-            color: color(lighting.fog),
-            near,
-            far,
-            power,
+            values: FogValues::new(color(lighting.fog), FogDistances::new(near, far, power)),
         }
     }
 
@@ -69,10 +72,10 @@ impl InteriorFog {
         let far = DEFAULT_FOG_DISTANCE;
 
         Self {
-            color: Rgb::new(0.0, 0.0, 0.0),
-            near: far * NEAR_FOG_FACTOR,
-            far,
-            power: 1.0,
+            values: FogValues::new(
+                Rgb::new(0.0, 0.0, 0.0),
+                FogDistances::new(far * NEAR_FOG_FACTOR, far, 1.0),
+            ),
         }
     }
 }
@@ -92,18 +95,20 @@ impl Sky {
                 upper: black,
                 horizon: black,
                 lower: black,
-                fog: fog.color,
+                fog: fog.values().color(),
                 ambient: Rgb::new(0.25, 0.25, 0.25),
                 sunlight: crate::sky::Sky::neutral_sunlight(),
                 stars: black,
             };
         };
 
+        let fog_color = fog.values().color();
+
         Self {
-            upper: fog.color,
-            horizon: fog.color,
-            lower: fog.color,
-            fog: fog.color,
+            upper: fog_color,
+            horizon: fog_color,
+            lower: fog_color,
+            fog: fog_color,
             ambient: color(lighting.ambient),
             sunlight: color(lighting.directional),
             stars: Rgb::new(0.0, 0.0, 0.0),
@@ -135,13 +140,17 @@ pub(crate) fn saloon_lighting() -> CellLighting {
             blue: 94,
             alpha: 0,
         },
-        fog_near: 64.0,
-        fog_far: 3750.0,
-        directional_xy: 0,
-        directional_z: 250,
-        directional_fade: 1.0,
-        fog_clip: 6600.0,
-        fog_power: 1.25,
+        fog_planes: openfnv_data::CellFogPlanes {
+            fog_near: 64.0,
+            fog_far: 3750.0,
+            fog_clip: 6600.0,
+            fog_power: 1.25,
+        },
+        directional_light: openfnv_data::CellDirectionalLight {
+            directional_xy: 0,
+            directional_z: 250,
+            directional_fade: 1.0,
+        },
     }
 }
 

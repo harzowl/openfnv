@@ -10,7 +10,7 @@ use openfnv_assets::AssetSource;
 use openfnv_core::{Direction, TransformRow};
 use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform, is_snow_model};
 
-use super::geometry::{PrecipitationGeometry, PrecipitationVertex, Random};
+use super::geometry::{ParticleCount, PrecipitationGeometry, PrecipitationVertex, Random};
 use super::material::PrecipitationMaterial;
 use super::simulation::{FrameHistory, StandardSimulation};
 use crate::scene::assets::{from_bevy_direction, to_bevy_direction, to_bevy_offset};
@@ -37,10 +37,31 @@ pub(crate) struct PrecipitationAssets<'w, 's> {
     pub(crate) images: ResMut<'w, Assets<Image>>,
 }
 
+/// Spawned precipitation entity handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PrecipitationEntity {
+    /// Spawned Bevy entity handle.
+    entity: Entity,
+}
+
+impl PrecipitationEntity {
+    /// Wraps a spawned precipitation entity handle.
+    #[must_use]
+    pub(crate) const fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    /// Returns the spawned Bevy entity handle.
+    #[must_use]
+    pub(crate) const fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
 /// One spawned precipitation root and its system visuals.
 pub(crate) struct PrecipitationRoot {
     /// Root entity parented under the camera-relative weather root.
-    pub(crate) entity: Entity,
+    pub(crate) entity: PrecipitationEntity,
 
     /// Particle systems in model order.
     pub(crate) systems: Vec<PrecipitationSystemVisual>,
@@ -52,10 +73,18 @@ pub(crate) struct PrecipitationRoot {
     pub(crate) models: Vec<String>,
 }
 
+impl PrecipitationRoot {
+    /// Returns the spawned root entity handle.
+    #[must_use]
+    pub(crate) const fn entity(&self) -> Entity {
+        self.entity.entity()
+    }
+}
+
 /// One spawned particle system entity and its assets.
 pub(crate) struct PrecipitationSystemVisual {
     /// Mesh entity parented under the precipitation root.
-    pub(crate) entity: Entity,
+    pub(crate) entity: PrecipitationEntity,
 
     /// Generated particle mesh asset.
     pub(crate) mesh: Handle<Mesh>,
@@ -64,7 +93,7 @@ pub(crate) struct PrecipitationSystemVisual {
     pub(crate) material: Handle<PrecipitationMaterial>,
 
     /// Capped particle count used for fade scaling.
-    pub(crate) particle_count: u16,
+    pub(crate) particle_count: ParticleCount,
 
     /// System node placement relative to the model root.
     pub(crate) system_placement: PrecipitationTransform,
@@ -128,7 +157,7 @@ impl<'w, 's> PrecipitationAssets<'w, 's> {
         }
 
         Some(PrecipitationRoot {
-            entity,
+            entity: PrecipitationEntity::new(entity),
             systems,
             placement: spawn.placement,
             models: spawn.paths.iter().map(|path| (*path).to_string()).collect(),
@@ -223,7 +252,7 @@ fn spawn_system(
         .id();
 
     Some(PrecipitationSystemVisual {
-        entity,
+        entity: PrecipitationEntity::new(entity),
         mesh,
         material,
         particle_count: geometry.particle_count,
@@ -259,9 +288,9 @@ fn simulation_for(
     geometry: &PrecipitationGeometry,
     spawn: RootSpawn<'_>,
 ) -> Option<StandardSimulation> {
-    let gravity = geometry.gravity;
-
-    ((gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && geometry.life_span > 0.0)
+    geometry
+        .motion
+        .gravity_driven()
         .then(|| StandardSimulation::new(system, geometry, spawn.random.fork()))
         .flatten()
         .map(|mut simulation| {
@@ -327,7 +356,9 @@ impl PrecipitationGeometry {
 /// Encodes one vertex's particle index and lifetime phase in the colour
 /// attribute.
 fn particle_color(vertex: &PrecipitationVertex) -> Vec4 {
-    shader_vec4(f32::from(vertex.particle), vertex.phase, 0.0, 1.0)
+    let seed = vertex.particle_seed;
+
+    shader_vec4(f32::from(seed.particle()), seed.phase(), 0.0, 1.0)
 }
 
 /// Converts the particle system's game-space placement into Bevy's frame.
@@ -347,15 +378,17 @@ pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform 
     Transform {
         translation: to_bevy_offset(placement.translation),
         rotation: Quat::from_mat3(&rotation),
-        scale: Vec3::splat(placement.scale),
+        scale: Vec3::splat(placement.scale.value()),
     }
 }
 
 impl<'w, 's> PrecipitationAssets<'w, 's> {
     /// Despawns a precipitation root and releases its mesh and material assets.
     pub(crate) fn despawn_root(&mut self, root: PrecipitationRoot) {
+        let entity = root.entity();
+
         for visual in root.systems {
-            self.commands.entity(visual.entity).despawn();
+            self.commands.entity(visual.entity.entity()).despawn();
 
             let mesh = visual.mesh;
             let material = visual.material;
@@ -368,7 +401,7 @@ impl<'w, 's> PrecipitationAssets<'w, 's> {
             });
         }
 
-        self.commands.entity(root.entity).despawn();
+        self.commands.entity(entity).despawn();
     }
 }
 

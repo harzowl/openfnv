@@ -8,4 +8,4 @@ pub(crate) mod leveled_item;
 mod record;
 
 pub use kind::ItemKind;
-pub use record::{ContainerEntry, Item};
+pub use record::{ContainerEntry, ContainerEntryValues, Item, ItemStats};

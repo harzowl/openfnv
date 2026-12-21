@@ -5,6 +5,6 @@ mod record;
 
 pub(crate) use record::fixed_parameter_data;
 pub use record::{
-    ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceModifier,
-    ImageSpaceTrackRow,
+    ImageSpace, ImageSpaceColorKey, ImageSpaceColumn, ImageSpaceFloatKey, ImageSpaceKeyTime,
+    ImageSpaceModifier, ImageSpaceTrackRow,
 };

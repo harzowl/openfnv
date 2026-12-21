@@ -28,17 +28,111 @@ impl fmt::Display for WindowError {
 
 impl std::error::Error for WindowError {}
 
+/// Radius and world revision shared by window request keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowSpec {
+    /// Radius in cells around the centre.
+    radius: i32,
+
+    /// World payload revision that must be reflected in the prepared window.
+    revision: u64,
+}
+
+impl WindowSpec {
+    /// Pairs a window radius with the world payload revision it targets.
+    fn new(radius: i32, revision: u64) -> Self {
+        Self { radius, revision }
+    }
+
+    /// Returns the radius in cells around the centre.
+    #[must_use]
+    pub const fn radius(&self) -> i32 {
+        self.radius
+    }
+
+    /// Returns the world payload revision targeted by the request.
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
+}
+
 /// Cell and radius key shared by scene and collision window requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WindowKey {
     /// Cell at the centre of the requested window.
     pub cell: FormId,
 
-    /// Radius in cells around the centre.
-    pub radius: i32,
+    /// Radius and world revision requested around the centre.
+    pub spec: WindowSpec,
+}
 
-    /// World payload revision that must be reflected in the prepared window.
-    pub revision: u64,
+impl WindowKey {
+    /// Builds a key for one centered cell window and world revision.
+    fn new(cell: FormId, radius: i32, revision: u64) -> Self {
+        Self {
+            cell,
+            spec: WindowSpec::new(radius, revision),
+        }
+    }
+
+    /// Returns the radius in cells around the centre.
+    #[must_use]
+    pub const fn radius(&self) -> i32 {
+        self.spec.radius()
+    }
+
+    /// Returns the world payload revision targeted by the request.
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.spec.revision()
+    }
+}
+
+/// Metadata and typed result attached to one completed window request.
+pub struct WindowResult<T, E> {
+    /// Radius in cells around the built window.
+    radius: i32,
+
+    /// Sequence number of the request that produced this response.
+    generation: u64,
+
+    /// Built payload or the typed failure after retries were exhausted.
+    result: Result<T, E>,
+}
+
+impl<T, E> WindowResult<T, E> {
+    /// Builds response metadata with the request generation and outcome.
+    fn new(radius: i32, generation: u64, result: Result<T, E>) -> Self {
+        Self {
+            radius,
+            generation,
+            result,
+        }
+    }
+
+    /// Returns the built window radius in cells.
+    #[must_use]
+    pub const fn radius(&self) -> i32 {
+        self.radius
+    }
+
+    /// Returns the generation of the request that produced this result.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Returns the built outcome or typed failure by reference.
+    #[must_use]
+    pub const fn result(&self) -> &Result<T, E> {
+        &self.result
+    }
+
+    /// Consumes the metadata and returns the built outcome.
+    pub fn into_result(self) -> Result<T, E> {
+        self.result
+    }
 }
 
 /// Completed window response with key metadata and typed result.
@@ -46,14 +140,27 @@ pub struct WindowResponse<T, E> {
     /// Cell at the centre of the built window.
     pub cell: FormId,
 
-    /// Radius in cells around the built window.
-    pub radius: i32,
+    /// Radius, generation and typed result of the completed window.
+    pub result: WindowResult<T, E>,
+}
 
-    /// Sequence number of the request that produced this response.
-    pub generation: u64,
+impl<T, E> WindowResponse<T, E> {
+    /// Returns the built window radius in cells.
+    #[must_use]
+    pub const fn radius(&self) -> i32 {
+        self.result.radius()
+    }
 
-    /// Built result or the typed failure after retries were exhausted.
-    pub result: Result<T, E>,
+    /// Returns the generation of the request that produced this response.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.result.generation()
+    }
+
+    /// Consumes the response and returns the built result.
+    pub fn into_result(self) -> Result<T, E> {
+        self.result.into_result()
+    }
 }
 
 /// Latest-request-wins service keyed by cell and radius.
@@ -110,11 +217,7 @@ where
 
     /// Submits a cell window tied to a world payload revision.
     pub fn request_revision(&mut self, cell: FormId, radius: i32, revision: u64) {
-        let key = WindowKey {
-            cell,
-            radius,
-            revision,
-        };
+        let key = WindowKey::new(cell, radius, revision);
         let _generation = self.jobs.submit_if_changed(key, key);
     }
 
@@ -124,9 +227,7 @@ where
 
         Some(WindowResponse {
             cell: response.key.cell,
-            radius: response.key.radius,
-            generation: response.generation,
-            result: response.result,
+            result: WindowResult::new(response.key.radius(), response.generation, response.result),
         })
     }
 }

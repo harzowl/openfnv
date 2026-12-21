@@ -96,8 +96,9 @@ impl TerrainLodStream {
         let light_direction = look.sun_look.light;
         let sun_direction =
             crate::math::vec4_xyz(light_direction.x, light_direction.y, light_direction.z);
-        let high_detail = view.view.high_detail_uniform(lod.land_drop_amount);
-        let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
+        let high_detail = view.view.high_detail_uniform(lod.terrain.land_drop_amount);
+        let fade_seconds =
+            (lod.terrain.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 
         for chunk in self.spawned.values_mut() {
             let morph = view
@@ -106,7 +107,7 @@ impl TerrainLodStream {
                 .map_or(1.0, |settings| settings.morph_factor(chunk.node, view.view));
             let (parent_offset, fade, clear_parent) = if let Some(fade_state) = chunk.fade.as_mut()
             {
-                let elapsed = (now - fade_state.since).max(0.0);
+                let elapsed = fade_state.since.elapsed(now);
 
                 if elapsed >= fade_seconds {
                     (fade_state.offset, 1.0, true)
@@ -125,14 +126,14 @@ impl TerrainLodStream {
                 chunk.fade = None;
             }
 
-            if chunk.parent_textures_active && chunk.fade.is_none() {
+            if chunk.state.parent_textures_active() && chunk.fade.is_none() {
                 if let Some(mut material) = materials.get_mut(&chunk.material) {
                     material.set_parent_textures(None, None);
                 }
 
-                chunk.parent_textures_active = false;
+                chunk.state.set_parent_textures_active(false);
             } else if let Some(fade_state) = chunk.fade.as_ref()
-                && !chunk.parent_textures_active
+                && !chunk.state.parent_textures_active()
             {
                 if let Some(mut material) = materials.get_mut(&chunk.material) {
                     material.set_parent_textures(
@@ -141,7 +142,7 @@ impl TerrainLodStream {
                     );
                 }
 
-                chunk.parent_textures_active = true;
+                chunk.state.set_parent_textures_active(true);
             }
 
             let uniform = TerrainLodUniform {
@@ -234,6 +235,14 @@ pub(crate) struct TerrainLodAssets<'w> {
     pub(crate) settings: Option<Res<'w, RenderSettings>>,
 }
 
+/// Returns live terrain LOD tuning, or schema defaults when renderer settings are absent.
+fn terrain_lod_settings(settings: Option<&RenderSettings>) -> Lod {
+    settings
+        .map(RenderSettings::lod)
+        .copied()
+        .unwrap_or_default()
+}
+
 /// Spawns, morphs, fades and retires terrain LOD chunks each frame.
 pub(crate) fn stream_terrain_lod(
     mut commands: Commands,
@@ -246,13 +255,8 @@ pub(crate) fn stream_terrain_lod(
 ) {
     let now = time.elapsed_secs();
     let noise_handle = noise.handle.clone();
-    let lod = assets
-        .settings
-        .as_deref()
-        .map(RenderSettings::lod)
-        .copied()
-        .unwrap_or_default();
-    let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
+    let lod = terrain_lod_settings(assets.settings.as_deref());
+    let fade_seconds = (lod.terrain.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 
     stream.spawn_pending(
         &mut commands,
@@ -265,7 +269,7 @@ pub(crate) fn stream_terrain_lod(
         &mut commands,
         view.settings.as_ref(),
         now,
-        lod.keep_low_detail_terrain,
+        lod.terrain.keep_low_detail_terrain,
     );
 
     let look = sky_frame.look_or_neutral();

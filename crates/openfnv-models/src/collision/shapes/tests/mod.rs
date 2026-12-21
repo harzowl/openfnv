@@ -37,7 +37,7 @@ fn place_shape_preserves_analytic_primitives() {
         owner,
         &LocalShape::Sphere {
             center: Position::from_xz(1.0, 0.0),
-            radius: 0.5,
+            radius: Radius::new(0.5),
         },
         &matrix,
     );
@@ -47,14 +47,14 @@ fn place_shape_preserves_analytic_primitives() {
     assert!((center.x - 10.0).abs() < 1e-5, "{center:?}");
     assert!((center.y - 22.0).abs() < 1e-5, "{center:?}");
     assert!((center.z - 30.0).abs() < 1e-5, "{center:?}");
-    assert!((radius - 1.0).abs() < 1e-5, "{radius}");
+    assert!((radius.value() - 1.0).abs() < 1e-5, "{radius:?}");
 
     let capsule = StaticCollider::place_shape(
         owner,
         &LocalShape::Capsule {
             first: Position::from_xz(0.0, -1.0),
             second: Position::from_xz(0.0, 1.0),
-            radius: 0.25,
+            radius: Radius::new(0.25),
         },
         &matrix,
     );
@@ -68,5 +68,5 @@ fn place_shape_preserves_analytic_primitives() {
     };
     assert!((first.z - 28.0).abs() < 1e-5, "{first:?}");
     assert!((second.z - 32.0).abs() < 1e-5, "{second:?}");
-    assert!((radius - 0.5).abs() < 1e-5, "{radius}");
+    assert!((radius.value() - 0.5).abs() < 1e-5, "{radius:?}");
 }

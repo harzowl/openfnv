@@ -1,22 +1,29 @@
 //! Actor base configuration, attributes, skills and faction memberships.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{i32_value, text, u32_value as read_u32};
+use crate::bytes::{i32_value, text, uni32_value as read_u32};
 use crate::error::{DataError, Result};
 use crate::records::actor_value::ActorValue;
+
+pub use super::actor_components::{
+    ActorAttachments, ActorAttributes, ActorConfiguration, ActorCreature, ActorFaction,
+    ActorFactionRank, ActorIdentity, ActorRelations, ActorSkill, ActorSkillValues,
+};
 use crate::signature::{
     ACBS, CNAM, CREA, DATA, DNAM, EDID, ENAM, FULL, HNAM, INAM, MODL, RNAM, SCRI, SNAM, TPLT, VTCK,
 };
 
-/// Number of bytes in one `ACBS` payload.
+/// Number of bytes in one `ACBS` data.
 const ACBS_BYTES: usize = 24;
 
-/// Number of bytes in one `SNAM` faction payload.
+/// Number of bytes in one `SNAM` faction data.
 const SNAM_BYTES: usize = 5;
 
-/// Number of bytes in one `DNAM` skill payload.
+/// Number of bytes in one `DNAM` skill data.
 const DNAM_BYTES: usize = 28;
 
 /// Number of skills stored in `DNAM`.
@@ -43,133 +50,14 @@ const FLAG_PC_LEVEL_MULT: u32 = 0x0000_0080;
 /// `TESHealthForm` initializer value used when a base record omits `DATA`.
 const DEFAULT_HEALTH: i32 = 100;
 
-/// The seven SPECIAL attributes stored in `NPC_`/`CREA` `DATA`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ActorAttributes {
-    /// Strength attribute.
-    pub strength: u8,
-
-    /// Perception attribute.
-    pub perception: u8,
-
-    /// Endurance attribute.
-    pub endurance: u8,
-
-    /// Charisma attribute.
-    pub charisma: u8,
-
-    /// Intelligence attribute.
-    pub intelligence: u8,
-
-    /// Agility attribute.
-    pub agility: u8,
-
-    /// Luck attribute.
-    pub luck: u8,
-}
-
-impl ActorAttributes {
-    /// Builds attributes from the seven bytes after the `DATA` health field.
-    pub(crate) fn from_bytes(data: &[u8]) -> Self {
-        Self {
-            strength: data.first().copied().unwrap_or(0),
-            perception: data.get(1).copied().unwrap_or(0),
-            endurance: data.get(2).copied().unwrap_or(0),
-            charisma: data.get(3).copied().unwrap_or(0),
-            intelligence: data.get(4).copied().unwrap_or(0),
-            agility: data.get(5).copied().unwrap_or(0),
-            luck: data.get(6).copied().unwrap_or(0),
-        }
-    }
-
-    /// Returns one SPECIAL attribute, or `None` for another actor value.
-    #[must_use]
-    pub const fn get(self, value: ActorValue) -> Option<u8> {
-        match value {
-            ActorValue::Strength => Some(self.strength),
-            ActorValue::Perception => Some(self.perception),
-            ActorValue::Endurance => Some(self.endurance),
-            ActorValue::Charisma => Some(self.charisma),
-            ActorValue::Intelligence => Some(self.intelligence),
-            ActorValue::Agility => Some(self.agility),
-            ActorValue::Luck => Some(self.luck),
-            _ => None,
-        }
-    }
-}
-
-/// One `DNAM` skill value and its designer offset.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActorSkill {
-    /// Actor value identifying the skill.
-    pub skill: ActorValue,
-
-    /// Stored skill value byte.
-    pub value: u8,
-
-    /// Stored skill offset byte added to the base value.
-    pub offset: u8,
-}
-
-impl ActorSkill {
-    /// Returns the effective base skill value before temporary modifiers.
-    #[must_use]
-    pub const fn base(self) -> u16 {
-        self.value as u16 + self.offset as u16
-    }
-}
-
-/// One `SNAM` faction membership and rank.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActorFaction {
-    /// Faction form named by the record.
-    pub faction: FormId,
-
-    /// Signed rank byte, or `-1` when absent.
-    pub rank: i8,
-}
-
 /// Configuration fields from `NPC_` and `CREA` actor base records.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ActorBase {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
+    /// Editor ID, display name and model path.
+    pub identity: ActorIdentity,
 
-    /// Display name from `FULL`.
-    pub name: Option<String>,
-
-    /// Raw flags word from `ACBS`.
-    pub flags: u32,
-
-    /// Base fatigue from `ACBS`.
-    pub fatigue: u16,
-
-    /// Base barter gold from `ACBS`.
-    pub barter_gold: u16,
-
-    /// Base level or level multiplier from `ACBS`.
-    pub level: i16,
-
-    /// Minimum calculated level from `ACBS`.
-    pub calc_level_min: u16,
-
-    /// Maximum calculated level from `ACBS`.
-    pub calc_level_max: u16,
-
-    /// Speed multiplier from `ACBS`; 100 is the unmodified unit scale.
-    pub speed_multiplier: u16,
-
-    /// Base karma from `ACBS`.
-    pub karma: f32,
-
-    /// Base disposition from `ACBS`.
-    pub disposition: i16,
-
-    /// Raw template-use flags from `ACBS`.
-    pub template_flags: u16,
-
-    /// Base health from `DATA`, or zero when the record has no health field.
-    pub base_health: i32,
+    /// Configuration values decoded from `ACBS` and `DATA`.
+    pub configuration: ActorConfiguration,
 
     /// SPECIAL attributes from `DATA`.
     pub attributes: ActorAttributes,
@@ -177,44 +65,31 @@ pub struct ActorBase {
     /// Skill values and offsets from `DNAM`.
     pub skills: Vec<ActorSkill>,
 
-    /// Race form from `RNAM`.
-    pub race: Option<FormId>,
+    /// Race, class, voice and death-item form links.
+    pub relations: ActorRelations,
 
-    /// Class form from `CNAM`.
-    pub class: Option<FormId>,
-
-    /// Voice type from `VTCK`.
-    pub voice_type: Option<FormId>,
-
-    /// Death item list from `INAM`.
-    pub death_item: Option<FormId>,
-
-    /// Template actor or leveled list from `TPLT`.
-    pub template: Option<FormId>,
+    /// Template, script and appearance form links.
+    pub attachments: ActorAttachments,
 
     /// Faction memberships from `SNAM`.
     pub factions: Vec<ActorFaction>,
 
-    /// Whether the level field is a player-level multiplier.
-    pub pc_level_mult: bool,
+    /// Creature-only type and reach bytes.
+    pub creature: ActorCreature,
+}
 
-    /// Creature family byte from `CREA` `DATA`, absent for `NPC_`.
-    pub creature_type: Option<u8>,
+impl Deref for ActorBase {
+    type Target = ActorConfiguration;
 
-    /// Attack reach byte from `CREA` `RNAM`, absent for `NPC_`.
-    pub attack_reach: Option<u8>,
+    fn deref(&self) -> &Self::Target {
+        &self.configuration
+    }
+}
 
-    /// Attached script form from `SCRI`, when present.
-    pub script: Option<FormId>,
-
-    /// Skeleton model path from `MODL`.
-    pub model: Option<String>,
-
-    /// Default hair style from `HNAM`.
-    pub hair: Option<FormId>,
-
-    /// Default eye colour from `ENAM`.
-    pub eyes: Option<FormId>,
+impl DerefMut for ActorBase {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.configuration
+    }
 }
 
 #[bon::bon]
@@ -242,10 +117,10 @@ impl ActorBase {
 
         for crate::RecordField {
             signature: kind,
-            data: payload,
+            data,
         } in records
         {
-            actor.apply_field(kind, payload, creature)?;
+            actor.apply_field(kind, data, creature)?;
         }
 
         Ok(actor)
@@ -254,30 +129,30 @@ impl ActorBase {
     /// Applies one subrecord to this actor base.
     fn apply_field(&mut self, field: Signature, data: &[u8], creature: bool) -> Result<()> {
         match field {
-            EDID => self.editor_id = Some(text(field, data)?),
-            FULL => self.name = Some(text(field, data)?),
-            SCRI => self.script = Some(link(field, data)?),
+            EDID => self.identity.editor_id = Some(text(field, data)?),
+            FULL => self.identity.name = Some(text(field, data)?),
+            SCRI => self.attachments.script = Some(link(field, data)?),
             ACBS => self.apply_configuration(data)?,
             DATA if creature => self.apply_creature_data(data)?,
             DATA => self.apply_npc_data(data)?,
             DNAM => self.apply_skills(data)?,
             SNAM => self.apply_faction(data)?,
-            VTCK => self.voice_type = Some(link(field, data)?),
-            INAM => self.death_item = Some(link(field, data)?),
-            TPLT => self.template = Some(link(field, data)?),
-            RNAM if creature => self.attack_reach = data.first().copied(),
-            RNAM => self.race = Some(link(field, data)?),
-            CNAM => self.class = Some(link(field, data)?),
-            MODL => self.model = Some(text(field, data)?),
-            HNAM => self.hair = Some(link(field, data)?),
-            ENAM => self.eyes = Some(link(field, data)?),
+            VTCK => self.relations.voice_type = Some(link(field, data)?),
+            INAM => self.relations.death_item = Some(link(field, data)?),
+            TPLT => self.attachments.template = Some(link(field, data)?),
+            RNAM if creature => self.creature.attack_reach = data.first().copied(),
+            RNAM => self.relations.race = Some(link(field, data)?),
+            CNAM => self.relations.class = Some(link(field, data)?),
+            MODL => self.identity.model = Some(text(field, data)?),
+            HNAM => self.attachments.hair = Some(link(field, data)?),
+            ENAM => self.attachments.eyes = Some(link(field, data)?),
             _ => {}
         }
 
         Ok(())
     }
 
-    /// Decodes the fixed 24-byte actor configuration payload from `ACBS`.
+    /// Decodes the fixed 24-byte actor configuration data from `ACBS`.
     fn apply_configuration(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < ACBS_BYTES {
             return Err(DataError::wrong_size(ACBS, data.len(), ACBS_BYTES));
@@ -325,7 +200,7 @@ impl ActorBase {
             return Err(DataError::wrong_size(DATA, data.len(), CREATURE_DATA_BYTES));
         }
 
-        self.creature_type = Some(data[0]);
+        self.creature.creature_type = Some(data[0]);
         self.base_health = i32::from(i16::from_le_bytes([
             data[HEALTH_OFFSET],
             data[HEALTH_OFFSET + 1],
@@ -354,8 +229,10 @@ impl ActorBase {
 
             self.skills.push(ActorSkill {
                 skill,
-                value: data[index],
-                offset: data[offset_index],
+                values: ActorSkillValues {
+                    value: data[index],
+                    offset: data[offset_index],
+                },
             });
         }
 
@@ -370,7 +247,9 @@ impl ActorBase {
 
         self.factions.push(ActorFaction {
             faction: link(SNAM, &data[..4])?,
-            rank: data[4] as i8,
+            membership: ActorFactionRank {
+                rank: data[4] as i8,
+            },
         });
 
         Ok(())
@@ -379,13 +258,13 @@ impl ActorBase {
     /// Returns whether `ACBS` marks the NPC as female.
     #[must_use]
     pub const fn is_female(&self) -> bool {
-        self.flags & FLAG_FEMALE != 0
+        self.configuration.flags & FLAG_FEMALE != 0
     }
 
     /// Returns whether `ACBS` marks the actor as essential.
     #[must_use]
     pub const fn is_essential(&self) -> bool {
-        self.flags & FLAG_ESSENTIAL != 0
+        self.configuration.flags & FLAG_ESSENTIAL != 0
     }
 
     /// Sets or clears the essential flag in the decoded `ACBS` flags word.
@@ -400,20 +279,20 @@ impl ActorBase {
     /// Returns whether `ACBS` marks the actor as respawning.
     #[must_use]
     pub const fn respawns(&self) -> bool {
-        self.flags & FLAG_RESPAWN != 0
+        self.configuration.flags & FLAG_RESPAWN != 0
     }
 
     /// Returns whether `ACBS` selects auto-calculated stats.
     #[must_use]
     pub const fn auto_calculates_stats(&self) -> bool {
-        self.flags & FLAG_AUTO_CALC != 0
+        self.configuration.flags & FLAG_AUTO_CALC != 0
     }
 
     /// Returns effective base health, using the default when unset.
     #[must_use]
     pub const fn max_health(&self) -> i32 {
-        if self.base_health > 0 {
-            self.base_health
+        if self.configuration.base_health > 0 {
+            self.configuration.base_health
         } else {
             DEFAULT_HEALTH
         }
@@ -428,9 +307,9 @@ impl ActorBase {
 
         match value {
             ActorValue::Health => self.max_health() as f32,
-            ActorValue::Fatigue => f32::from(self.fatigue),
-            ActorValue::SpeedMult => f32::from(self.speed_multiplier),
-            ActorValue::Karma => self.karma,
+            ActorValue::Fatigue => f32::from(self.configuration.fatigue),
+            ActorValue::SpeedMult => f32::from(self.configuration.speed_multiplier),
+            ActorValue::Karma => self.configuration.karma,
             ActorValue::PerceptionCondition
             | ActorValue::EnduranceCondition
             | ActorValue::LeftAttackCondition

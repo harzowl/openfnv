@@ -3,6 +3,7 @@
 pub(crate) mod discovery;
 pub(crate) mod library;
 pub(crate) mod load_order;
+pub(crate) mod name;
 mod record_source;
 pub(crate) mod set;
 
@@ -17,8 +18,8 @@ use crate::error::{EsmError, Result};
 use crate::plugin::load_order::LoadOrder;
 use crate::record::bytes::{read_file, u16_le, u32_le};
 use crate::record::compression::record_data;
-use crate::record::group::{Group, GroupKind, GroupLabel};
-use crate::record::header::{HEADER_SIZE, ParsedHeader, PluginHeader};
+use crate::record::group::{Group, GroupKind, GroupLabel, GroupLocation};
+use crate::record::header::{HEADER_SIZE, ParsedHeader, PluginHeader, RecordHeaderTail};
 use crate::record::signature::{RecordFlags, Signature};
 use crate::record::subrecord::{Subrecord, Subrecords};
 use openfnv_core::{FormId, ResolvedFormId};
@@ -29,6 +30,43 @@ use openfnv_core::{FormId, ResolvedFormId};
 /// `EsmError::NestingTooDeep` before indexing its children, bounding recursion
 /// on a small malformed plugin that nests empty groups repeatedly.
 const MAX_GROUP_DEPTH: usize = 32;
+
+/// Stored byte location and size of one indexed record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordLocation {
+    /// Byte offset of the record header.
+    pub offset: usize,
+
+    /// Absolute file offset where the record data begins.
+    ///
+    /// This points past the record header and any extended-size subrecord.
+    pub data_offset: usize,
+
+    /// The stored data size, including any compression prefix.
+    pub data_size: u32,
+}
+
+impl RecordLocation {
+    /// Returns the checked stored byte range for this record.
+    pub(crate) fn stored_range(self) -> Result<RecordRange> {
+        let length = usize::try_from(self.data_size).map_err(|_| EsmError::RecordOverrun {
+            offset: self.offset,
+            size: self.data_size,
+        })?;
+        let end = self
+            .data_offset
+            .checked_add(length)
+            .ok_or(EsmError::RecordOverrun {
+                offset: self.offset,
+                size: self.data_size,
+            })?;
+
+        Ok(RecordRange {
+            start: self.data_offset,
+            end,
+        })
+    }
+}
 
 /// One indexed record header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,25 +81,11 @@ pub struct RecordInfo {
     /// [`RecordFlags`].
     pub flags: RecordFlags,
 
-    /// Revision word from the record header at offset `0x10`.
-    pub revision: u32,
+    /// Revision, form-version and trailing header words.
+    pub tail: RecordHeaderTail,
 
-    /// Per-record form version from header offset `0x14`.
-    pub form_version: u16,
-
-    /// Trailing header word at offset `0x16`; not interpreted.
-    pub unknown: u16,
-
-    /// Byte offset of the record header.
-    pub offset: usize,
-
-    /// Absolute file offset where the record data begins.
-    ///
-    /// This points past the record header and any extended-size subrecord.
-    pub data_offset: usize,
-
-    /// The stored data size, including any compression prefix.
-    pub data_size: u32,
+    /// Stored byte location and size of the record payload.
+    pub location: RecordLocation,
 
     /// Index of the enclosing group, or `None` at top level.
     pub group: Option<usize>,
@@ -80,25 +104,32 @@ struct Index {
     by_form_id: HashMap<FormId, usize>,
 }
 
-/// An open plugin: its bytes and a private index of groups and records.
-pub struct Plugin {
+/// Filename and retained bytes of one open plugin file.
+struct PluginSource {
     /// Filename used for load-order checks.
     name: String,
 
     /// Whole plugin file, retained so record data can share byte ranges.
     bytes: Arc<[u8]>,
+}
+
+impl PluginSource {
+    /// Returns the plugin filename.
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// An open plugin: its bytes and a private index of groups and records.
+pub struct Plugin {
+    /// Filename and retained plugin bytes.
+    source: PluginSource,
 
     /// Header decoded before the groups; reused for FormID resolution.
     header: PluginHeader,
 
-    /// Indexed groups in file order.
-    groups: Vec<Group>,
-
-    /// Indexed record headers in file order.
-    records: Vec<RecordInfo>,
-
-    /// File-local FormID to record index.
-    by_form_id: HashMap<FormId, usize>,
+    /// Indexed groups, records and FormID lookup.
+    index: Index,
 }
 
 #[bon::bon]
@@ -127,22 +158,29 @@ impl Plugin {
         let parsed = ParsedHeader::parse(&bytes)?;
         let mut index = Index::default();
 
-        index_range(&bytes, parsed.body_start, bytes.len(), None, 0, &mut index)?;
+        index_range(
+            &bytes,
+            parsed.body_start.value(),
+            bytes.len(),
+            None,
+            0,
+            &mut index,
+        )?;
 
         Ok(Self {
-            name: name.into(),
-            bytes,
+            source: PluginSource {
+                name: name.into(),
+                bytes,
+            },
             header: parsed.header,
-            groups: index.groups,
-            records: index.records,
-            by_form_id: index.by_form_id,
+            index,
         })
     }
 
     /// Returns the plugin filename used for load-order checks.
     #[must_use]
     pub fn name(&self) -> &str {
-        &self.name
+        self.source.name()
     }
 
     /// Header metadata, available without reading any record body.
@@ -154,21 +192,22 @@ impl Plugin {
     /// Indexed groups in file order; parents precede their children.
     #[must_use]
     pub fn groups(&self) -> &[Group] {
-        &self.groups
+        &self.index.groups
     }
 
     /// Returns every indexed record header in file order.
     #[must_use]
     pub fn records(&self) -> &[RecordInfo] {
-        &self.records
+        &self.index.records
     }
 
     /// Returns the header metadata for a FormID.
     #[must_use]
     pub fn record_info(&self, form_id: FormId) -> Option<RecordInfo> {
-        self.by_form_id
+        self.index
+            .by_form_id
             .get(&form_id)
-            .and_then(|index| self.records.get(*index))
+            .and_then(|index| self.index.records.get(*index))
             .copied()
     }
 
@@ -176,7 +215,7 @@ impl Plugin {
     pub fn record_data(&self, info: &RecordInfo) -> Result<Cow<'_, [u8]>> {
         let stored = self.stored_data(info)?;
 
-        record_data(stored, info.flags.is_compressed(), info.offset)
+        record_data(stored, info.flags.is_compressed(), info.location.offset)
     }
 
     /// Returns every subrecord of one record, decompressing it on demand.
@@ -187,27 +226,28 @@ impl Plugin {
         if !info.flags.is_compressed() {
             let range = RecordRange::for_record(info)?;
             let _ = self.stored_data(info)?;
-            let data = self
-                .bytes
-                .get(range.start..range.end)
-                .ok_or(EsmError::RecordOverrun {
-                    offset: info.data_offset,
-                    size: 0,
-                })?;
-            let mut cursor = Subrecords::new(data, info.data_offset);
+            let data =
+                self.source
+                    .bytes
+                    .get(range.start..range.end)
+                    .ok_or(EsmError::RecordOverrun {
+                        offset: info.location.data_offset,
+                        size: 0,
+                    })?;
+            let mut cursor = Subrecords::new(data, info.location.data_offset);
 
-            return cursor.collect_shared(&self.bytes, range.start);
+            return cursor.collect_shared(&self.source.bytes, range.start);
         }
 
         let bytes: Arc<[u8]> = Arc::from(self.record_data(info)?.into_owned());
-        let mut cursor = Subrecords::new(&bytes, info.data_offset);
+        let mut cursor = Subrecords::new(&bytes, info.location.data_offset);
 
         cursor.collect_shared(&bytes, 0)
     }
 
     /// Maps a file-local FormID into the load order.
     pub fn resolve(&self, load_order: &LoadOrder, form_id: FormId) -> Result<ResolvedFormId> {
-        load_order.resolve(&self.name, &self.header.masters, form_id)
+        load_order.resolve(self.source.name(), &self.header.masters, form_id)
     }
 
     /// Opens a readable view of one indexed record without retaining plugin bytes.
@@ -223,11 +263,12 @@ impl Plugin {
     fn stored_data(&self, info: &RecordInfo) -> Result<&[u8]> {
         let range = RecordRange::for_record(info)?;
 
-        self.bytes
+        self.source
+            .bytes
             .get(range.start..range.end)
             .ok_or(EsmError::RecordOverrun {
-                offset: info.offset,
-                size: info.data_size,
+                offset: info.location.offset,
+                size: info.location.data_size,
             })
     }
 }
@@ -244,22 +285,7 @@ pub(crate) struct RecordRange {
 impl RecordRange {
     /// Returns the checked stored byte range for one indexed record.
     pub(crate) fn for_record(info: &RecordInfo) -> Result<Self> {
-        let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
-            offset: info.offset,
-            size: info.data_size,
-        })?;
-        let end = info
-            .data_offset
-            .checked_add(length)
-            .ok_or(EsmError::RecordOverrun {
-                offset: info.offset,
-                size: info.data_size,
-            })?;
-
-        Ok(Self {
-            start: info.data_offset,
-            end,
-        })
+        info.location.stored_range()
     }
 }
 
@@ -291,16 +317,8 @@ fn index_range(
     Ok(())
 }
 
-/// Indexes one group and its children, returning the next position.
-fn index_group(
-    bytes: &[u8],
-    position: usize,
-    end: usize,
-    parent: Option<usize>,
-    depth: usize,
-    index: &mut Index,
-) -> Result<usize> {
-    let size = u32_le(bytes, position + 4)?;
+/// Returns the checked absolute end offset of one group payload.
+fn checked_group_end(position: usize, size: u32, end: usize) -> Result<usize> {
     let group_end = position
         .checked_add(usize::try_from(size).map_err(|_| EsmError::GroupOverrun {
             offset: position,
@@ -322,6 +340,20 @@ fn index_group(
         return Err(EsmError::GroupTooSmall { offset: position });
     }
 
+    Ok(group_end)
+}
+
+/// Indexes one group and its children, returning the next position.
+fn index_group(
+    bytes: &[u8],
+    position: usize,
+    end: usize,
+    parent: Option<usize>,
+    depth: usize,
+    index: &mut Index,
+) -> Result<usize> {
+    let size = u32_le(bytes, position + 4)?;
+    let group_end = checked_group_end(position, size, end)?;
     let label = u32_le(bytes, position + 8)?;
     let kind = GroupKind::from_raw(u32_le(bytes, position + 12)? as i32, position)?;
     let group_index = index.groups.len();
@@ -329,9 +361,11 @@ fn index_group(
     index.groups.push(Group {
         kind,
         label: GroupLabel::parse(kind, label),
-        offset: position,
-        size,
-        depth,
+        location: GroupLocation {
+            offset: position,
+            size,
+            depth,
+        },
         parent,
     });
     index_range(
@@ -346,16 +380,8 @@ fn index_group(
     Ok(group_end)
 }
 
-/// Indexes one record, returning the next position.
-fn index_record(
-    bytes: &[u8],
-    signature: Signature,
-    position: usize,
-    end: usize,
-    parent: Option<usize>,
-    index: &mut Index,
-) -> Result<usize> {
-    let size = u32_le(bytes, position + 4)?;
+/// Returns the checked stored byte range for one record payload.
+fn record_range(position: usize, size: u32, end: usize) -> Result<RecordRange> {
     let data_size = usize::try_from(size).map_err(|_| EsmError::RecordOverrun {
         offset: position,
         size,
@@ -380,16 +406,42 @@ fn index_record(
         });
     }
 
+    Ok(RecordRange {
+        start: data_offset,
+        end: record_end,
+    })
+}
+
+/// Reads the revision, form version and trailing words from a record header.
+fn record_tail(bytes: &[u8], position: usize) -> Result<RecordHeaderTail> {
+    Ok(RecordHeaderTail {
+        revision: u32_le(bytes, position + 16)?,
+        form_version: u16_le(bytes, position + 20)?,
+        unknown: u16_le(bytes, position + 22)?,
+    })
+}
+
+/// Indexes one record, returning the next position.
+fn index_record(
+    bytes: &[u8],
+    signature: Signature,
+    position: usize,
+    end: usize,
+    parent: Option<usize>,
+    index: &mut Index,
+) -> Result<usize> {
+    let size = u32_le(bytes, position + 4)?;
+    let range = record_range(position, size, end)?;
     let record = RecordInfo {
         signature,
         form_id: FormId::from_raw(u32_le(bytes, position + 12)?),
         flags: RecordFlags::from_raw(u32_le(bytes, position + 8)?),
-        revision: u32_le(bytes, position + 16)?,
-        form_version: u16_le(bytes, position + 20)?,
-        unknown: u16_le(bytes, position + 22)?,
-        offset: position,
-        data_offset,
-        data_size: size,
+        tail: record_tail(bytes, position)?,
+        location: RecordLocation {
+            offset: position,
+            data_offset: range.start,
+            data_size: size,
+        },
         group: parent,
     };
     let record_index = index.records.len();
@@ -397,5 +449,5 @@ fn index_record(
     index.by_form_id.insert(record.form_id, record_index);
     index.records.push(record);
 
-    Ok(record_end)
+    Ok(range.end)
 }

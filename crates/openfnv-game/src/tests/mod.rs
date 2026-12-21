@@ -1,3 +1,4 @@
+mod camera;
 mod interior;
 mod inventory;
 mod lip;
@@ -11,13 +12,37 @@ use std::f32::consts::{PI, TAU};
 
 use openfnv_core::{FormId, GameTime, Radians, Seconds};
 use openfnv_data::{
-    ByteRgba, Cell as CellData, CellGrid, CellLighting, GameSetting, Landscape, RecordKind,
-    Rotation, Worldspace,
+    Cell as CellData, CellGrid, GameSetting, Landscape, RecordKind, Rotation, Worldspace,
 };
 use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::{Input, Session, SessionError};
+
+/// Builds one input frame requesting a jump.
+pub(super) fn jump_input() -> Input {
+    Input {
+        controls: crate::InputControls {
+            jump: true,
+            ..crate::InputControls::default()
+        },
+        ..Input::default()
+    }
+}
+
+/// Advances one session with upward fly input for one second.
+pub(super) fn step_flying(session: &mut Session) {
+    session.step(
+        Input {
+            controls: crate::InputControls {
+                vertical: 1.0,
+                ..crate::InputControls::default()
+            },
+            ..Input::default()
+        },
+        Seconds::new(1.0),
+    );
+}
 
 mod support;
 
@@ -121,13 +146,7 @@ fn settled_session() -> Session {
 }
 
 fn jump_step(session: &mut Session, dt: f32) {
-    session.step(
-        Input {
-            jump: true,
-            ..Input::default()
-        },
-        Seconds::new(dt),
-    );
+    session.step(jump_input(), Seconds::new(dt));
 }
 
 fn peak_over(session: &mut Session, mut peak: f32, frames: usize) -> f32 {
@@ -143,7 +162,10 @@ fn walk(session: &mut Session, frames: usize) {
     for _ in 0..frames {
         session.step(
             Input {
-                forward: 1.0,
+                controls: crate::InputControls {
+                    forward: 1.0,
+                    ..crate::InputControls::default()
+                },
                 ..Input::default()
             },
             Seconds::new(1.0 / 60.0),
@@ -428,66 +450,6 @@ pub(crate) fn add_setting(world: &mut World, raw: u32, editor_id: &str, data: Ve
         .expect("game setting");
 }
 
-fn add_game_setting(world: &mut World, raw: u32, name: &str, value: f32) {
+pub(super) fn add_game_setting(world: &mut World, raw: u32, name: &str, value: f32) {
     add_setting(world, raw, name, value.to_le_bytes().to_vec());
-}
-
-#[test]
-fn camera_projection_follows_the_retail_settings_and_scene_far_distance() {
-    let (world, _) = world();
-    let interior = test_session(world, FormId::from_raw(0x900), 0);
-    assert_eq!(interior.camera_far(), 163_840.0);
-    assert_eq!(interior.camera_near(), 5.0);
-    assert_eq!(interior.camera_fov_degrees(), 75.0);
-
-    let mut world = World::new();
-    let color = ByteRgba {
-        red: 0,
-        green: 0,
-        blue: 0,
-        alpha: 0,
-    };
-    let form = world
-        .add_form(FormId::from_raw(0x920), RecordKind::Cell, 0)
-        .expect("cell form");
-    let cell = world
-        .add_cell(
-            form,
-            CellData {
-                grid: Some(CellGrid { x: 0, y: 0 }),
-                lighting: Some(CellLighting {
-                    ambient: color,
-                    directional: color,
-                    fog: color,
-                    fog_near: 0.0,
-                    fog_far: 0.0,
-                    directional_xy: 0,
-                    directional_z: 0,
-                    directional_fade: 1.0,
-                    fog_clip: 12_345.0,
-                    fog_power: 1.0,
-                }),
-                ..CellData::default()
-            },
-            None,
-        )
-        .expect("cell");
-    world
-        .set_landscape(cell, flat_landscape())
-        .expect("landscape");
-    add_game_setting(&mut world, 0x930, "fDefaultWorldFOV", 90.0);
-    add_game_setting(&mut world, 0x931, "fNearDistance", 7.0);
-
-    let interior = test_session(world, FormId::from_raw(0x920), 0);
-    assert_eq!(interior.camera_far(), 12_345.0);
-    assert_eq!(interior.camera_near(), 7.0);
-    assert_eq!(interior.camera_fov_degrees(), 90.0);
-
-    let (mut world, start, _) = streaming_world();
-    add_game_setting(&mut world, 0x932, "fNoLODFarDistanceMin", 1_000.0);
-    add_game_setting(&mut world, 0x933, "fNoLODFarDistanceMax", 8_000.0);
-    add_game_setting(&mut world, 0x934, "fNoLODFarDistancePct", 0.5);
-
-    let exterior = test_session(world, start, 0);
-    assert_eq!(exterior.camera_far(), 4_500.0);
 }

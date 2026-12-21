@@ -79,10 +79,10 @@ fn with_masters(masters: &[&str]) -> HeaderSpec {
 }
 
 fn assert_retail_header(header: &PluginHeader) {
-    assert!((header.version - 1.34).abs() < 1e-5);
-    assert_eq!(header.record_count, 542_016);
-    assert_eq!(header.next_object_id, 0xff17_ba48);
-    assert_eq!(header.form_version, 2);
+    assert!((header.hedr.version - 1.34).abs() < 1e-5);
+    assert_eq!(header.hedr.record_count, 542_016);
+    assert_eq!(header.hedr.next_object_id, 0xff17_ba48);
+    assert_eq!(header.tail.form_version, 2);
     assert_eq!(header.author.as_deref(), Some("ipely"));
     assert!(header.masters.is_empty());
     assert!(header.is_master());

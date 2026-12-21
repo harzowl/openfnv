@@ -31,7 +31,7 @@ fn advances_one_step_at_sixty_hertz() {
     let mut clock = PhysicsClock::new();
     let plan = clock.advance(Seconds::new(1.0 / 60.0));
 
-    assert_eq!(plan.steps, 1);
+    assert_eq!(plan.steps.value(), 1);
     assert!((plan.quantum.value() - 1.0 / 60.0).abs() < 1e-6);
     assert!(clock.accumulator().value() < 1e-5);
 }
@@ -41,7 +41,7 @@ fn accumulates_two_steps() {
     let mut clock = PhysicsClock::new();
     let plan = clock.advance(Seconds::new(2.0 / 60.0));
 
-    assert_eq!(plan.steps, 2);
+    assert_eq!(plan.steps.value(), 2);
     assert!(clock.accumulator().value() < 1e-5);
 }
 
@@ -50,7 +50,7 @@ fn clamps_and_caps_ordinary_steps_at_three() {
     let mut clock = PhysicsClock::new();
     let plan = clock.advance(Seconds::new(1.0));
 
-    assert_eq!(plan.steps, 3);
+    assert_eq!(plan.steps.value(), 3);
     assert!(clock.accumulator().value() > 0.0);
     assert!(clock.accumulator().value() < 0.166_67);
 }
@@ -62,7 +62,7 @@ fn quick_sim_caps_at_one_step() {
 
     let plan = clock.advance(Seconds::new(1.0));
 
-    assert_eq!(plan.steps, 1);
+    assert_eq!(plan.steps.value(), 1);
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn time_scale_changes_the_quantum_and_count() {
 
     let plan = clock.advance(Seconds::new(1.0 / 60.0));
 
-    assert_eq!(plan.steps, 2);
+    assert_eq!(plan.steps.value(), 2);
     assert!((plan.quantum.value() - 1.0 / 120.0).abs() < 1e-6);
 }
 
@@ -80,9 +80,9 @@ fn time_scale_changes_the_quantum_and_count() {
 fn ignores_invalid_deltas() {
     let mut clock = PhysicsClock::new();
 
-    assert_eq!(clock.advance(Seconds::new(-1.0)).steps, 0);
-    assert_eq!(clock.advance(Seconds::new(f32::NAN)).steps, 0);
-    assert_eq!(clock.advance(Seconds::new(f32::INFINITY)).steps, 0);
+    assert_eq!(clock.advance(Seconds::new(-1.0)).steps.value(), 0);
+    assert_eq!(clock.advance(Seconds::new(f32::NAN)).steps.value(), 0);
+    assert_eq!(clock.advance(Seconds::new(f32::INFINITY)).steps.value(), 0);
     assert_eq!(clock.accumulator().value(), 0.0);
 }
 

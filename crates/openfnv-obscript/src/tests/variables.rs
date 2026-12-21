@@ -82,7 +82,10 @@ fn place_reference(world: &mut World, raw: u32, base: u32) -> FormId {
     let data = ReferenceData {
         base: form(base),
         transform: Transform::new(openfnv_core::Position::ZERO, Rotation::ZERO),
-        scale: 1.0,
+        metadata: openfnv_data::ReferenceMetadata {
+            scale: 1.0,
+            ..openfnv_data::ReferenceMetadata::default()
+        },
         ..ReferenceData::default()
     };
     world
@@ -159,22 +162,29 @@ fn initializes_and_keeps_separate_reference_script_locals() {
     );
 }
 
+fn item_weight_script() -> Script {
+    Script {
+        editor_id: Some("ItemScript".to_string()),
+        variables: vec![ScriptVariable {
+            id: 1,
+            initial_value: 3.25,
+            is_string: false,
+            name: Some("fWeight".to_string()),
+        }],
+        ..Script::default()
+    }
+}
+
+fn empty_script() -> Script {
+    Script {
+        editor_id: Some("EmptyScript".to_string()),
+        ..Script::default()
+    }
+}
+
 fn item_script_scene() -> (World, FormId, FormId) {
     let mut world = World::default();
-    add_script(
-        &mut world,
-        0x0300,
-        Script {
-            editor_id: Some("ItemScript".to_string()),
-            variables: vec![ScriptVariable {
-                id: 1,
-                initial_value: 3.25,
-                is_string: false,
-                name: Some("fWeight".to_string()),
-            }],
-            ..Script::default()
-        },
-    );
+    add_script(&mut world, 0x0300, item_weight_script());
     add_item(
         &mut world,
         0x0310,
@@ -189,22 +199,14 @@ fn item_script_scene() -> (World, FormId, FormId) {
         None,
         vec![ContainerEntry {
             item: form(0x0310),
-            count: 2,
+            values: openfnv_data::ContainerEntryValues { count: 2, extra: 0 },
             owner: None,
-            extra: 0,
             condition: None,
         }],
     );
 
     let container = place_reference(&mut world, 0x0312, 0x0311);
-    add_script(
-        &mut world,
-        0x0301,
-        Script {
-            editor_id: Some("EmptyScript".to_string()),
-            ..Script::default()
-        },
-    );
+    add_script(&mut world, 0x0301, empty_script());
     add_static_base(&mut world, 0x0320, Some(0x0301));
 
     let empty = place_reference(&mut world, 0x0321, 0x0320);

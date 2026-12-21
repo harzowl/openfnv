@@ -25,10 +25,12 @@ fn reticle_uses_the_retail_textures_and_template_layout() {
     assert_eq!(
         shape,
         ReticleLayout {
-            left: shape.left,
-            top: shape.top,
-            width: 72.0,
-            height: 72.0,
+            rectangle: crate::ui::PixelRect {
+                left: shape.left,
+                top: shape.top,
+                width: 72.0,
+                height: 72.0,
+            },
         }
     );
 }
@@ -109,8 +111,7 @@ fn add_door(world: &mut World, cell_id: FormId) -> FormId {
                 editor_id: None,
                 base: FormId::from_raw(0x802),
                 transform: Transform::new(Position::from_xy(14_336.0, 18_432.0), Rotation::ZERO),
-                scale: 1.0,
-                initially_disabled: false,
+
                 enable_parent: None,
                 teleport: Some(Teleport {
                     door: FormId::from_raw(0x803),

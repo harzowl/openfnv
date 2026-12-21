@@ -179,10 +179,10 @@ fn loads_items_containers_and_form_lists() {
     assert_eq!(leveled.entries[0].condition, Some(0.75));
 
     let actor = world.actor_base_by_form(id(0x836)).expect("actor base");
-    assert_eq!(actor.name.as_deref(), Some("Test Actor"));
+    assert_eq!(actor.identity.name.as_deref(), Some("Test Actor"));
     assert_eq!(actor.barter_gold, 300);
     assert_eq!(actor.level, 5);
-    assert_eq!(actor.script, Some(id(0x837)));
+    assert_eq!(actor.attachments.script, Some(id(0x837)));
 }
 
 fn actor_full_record() -> Vec<u8> {
@@ -321,11 +321,11 @@ fn loads_actor_components_and_resolves_actor_links() {
     assert_eq!(actor.attributes.strength, 6);
     assert_eq!(actor.skills[0].base(), 25);
     assert_eq!(actor.faction_rank(id(0x839)), Some(2));
-    assert_eq!(actor.voice_type, Some(id(0x83d)));
-    assert_eq!(actor.race, Some(id(0x83a)));
-    assert_eq!(actor.class, Some(id(0x83b)));
-    assert_eq!(actor.death_item, Some(id(0x83f)));
-    assert_eq!(actor.template, Some(id(0x836)));
+    assert_eq!(actor.relations.voice_type, Some(id(0x83d)));
+    assert_eq!(actor.relations.race, Some(id(0x83a)));
+    assert_eq!(actor.relations.class, Some(id(0x83b)));
+    assert_eq!(actor.relations.death_item, Some(id(0x83f)));
+    assert_eq!(actor.attachments.template, Some(id(0x836)));
     assert!((actor.karma - 12.5).abs() < 1e-6);
     assert_eq!(actor.disposition, 4);
 }

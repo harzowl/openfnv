@@ -1,6 +1,5 @@
 //! Base and weather image-space resolution and uniform packing.
 
-use bevy::prelude::Vec4;
 use openfnv_core::FormId;
 use openfnv_core::Rgba;
 use openfnv_data::{
@@ -13,8 +12,10 @@ use crate::image_space::bloom::{
     BloomLevelSizes, ImageSize, adaptation_step, adaptation_time, adapted_average, blur_weight,
 };
 use crate::image_space::post::ImageSpaceUniform;
-use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
+use crate::image_space::{ImageSpaceLook, ImageSpaceTime, SlotWindow};
 use crate::sky::celestial::sun::Timing;
+
+mod uniform;
 
 fn timing() -> Timing {
     Timing {
@@ -27,27 +28,31 @@ fn timing() -> Timing {
 
 fn base_parameters() -> openfnv_data::ImageSpaceParameterData {
     openfnv_data::ImageSpaceParameterData {
-        first: openfnv_data::ImageSpaceFirst {
-            eye_adapt_speed: 0.9,
-            blur_radius: 7.0,
-            reserved_first: 3.0,
-            emissive_multiplier: 1.5,
-            target_luminance: 1.4,
-            upper_luminance_clamp: 1.0,
-            bright_scale: 2.0,
-            bright_clamp: 0.6,
-            sky_brightness: 1.1,
-            luminance_ramp_min: 1.0,
-            luminance_ramp_max: 1.0,
-            sunlight_dimmer: 1.1,
-            grass_dimmer: 1.5,
-            tree_dimmer: 1.0,
-            reserved_last: 0.55,
-        },
-        second: openfnv_data::ImageSpaceTriple {
-            first: 0.03,
-            second: 0.8,
-            third: 0.2,
+        blocks: openfnv_data::ImageSpaceBlocks {
+            first: openfnv_data::ImageSpaceFirst {
+                eye_adapt_speed: 0.9,
+                blur_radius: 7.0,
+                reserved_first: 3.0,
+                emissive_multiplier: 1.5,
+                target_luminance: 1.4,
+                upper_luminance_clamp: 1.0,
+                bright_scale: 2.0,
+                bright_clamp: 0.6,
+                sky_brightness: 1.1,
+                luminance_ramp_min: 1.0,
+                luminance_ramp_max: 1.0,
+                sunlight_dimmer: 1.1,
+                grass_dimmer: 1.5,
+                tree_dimmer: 1.0,
+                reserved_last: 0.55,
+            },
+            second: openfnv_data::ImageSpaceTriple {
+                first: 0.03,
+                second: 0.8,
+                third: 0.2,
+            },
+            shader_constants: 15,
+            ..openfnv_data::ImageSpaceBlocks::default()
         },
         color_and_alpha: openfnv_data::ImageSpaceGrade {
             saturation: 1.1,
@@ -60,8 +65,6 @@ fn base_parameters() -> openfnv_data::ImageSpaceParameterData {
             tint_alpha: 0.33,
             ..openfnv_data::ImageSpaceGrade::default()
         },
-        shader_constants: 15,
-        ..openfnv_data::ImageSpaceParameterData::default()
     }
 }
 
@@ -114,7 +117,7 @@ fn world_with_base() -> (World, CellHandle) {
 fn generic_modifier(brightness: f32, tint: Rgba) -> ImageSpaceModifier {
     let mut modifier = ImageSpaceModifier {
         tint_keys: vec![ImageSpaceColorKey {
-            time: 0.0,
+            timing: openfnv_data::ImageSpaceKeyTime { time: 0.0 },
             color: tint,
         }],
         ..ImageSpaceModifier::default()
@@ -169,9 +172,8 @@ fn add_day_modifier(world: &mut World) -> FormId {
 
 fn time_at(hour: f32) -> ImageSpaceTime {
     ImageSpaceTime {
-        hour,
         timing: timing(),
-        extension: 0.5,
+        window: SlotWindow::new(hour, 0.5),
     }
 }
 
@@ -206,12 +208,12 @@ fn daytime_combines_base_and_weather_grade() {
     };
     let look = resolve(&world, cell, &weather, 10.0);
 
-    assert_near(look.saturation, 1.1);
-    assert_near(look.contrast_pivot, 0.2);
-    assert_near(look.contrast, 1.1);
-    assert_near(look.brightness, 1.3);
-    assert_eq!(look.shader_constants, 15);
-    assert_tint(look.tint, [0.992_83, 0.660_2, 0.027_68, 0.392_16]);
+    assert_near(look.grade.saturation, 1.1);
+    assert_near(look.grade.contrast_pivot, 0.2);
+    assert_near(look.grade.contrast, 1.1);
+    assert_near(look.grade.brightness, 1.3);
+    assert_eq!(look.lighting.shader_constants, 15);
+    assert_tint(look.color.tint, [0.992_83, 0.660_2, 0.027_68, 0.392_16]);
 }
 
 #[test]
@@ -236,9 +238,9 @@ fn night_preserves_weather_contrast_and_tint() {
     };
     let look = resolve(&world, cell, &weather, 22.0);
 
-    assert_near(look.brightness, 1.0);
-    assert_near(look.contrast_pivot, 0.24);
-    assert_tint(look.tint, [0.480_6, 0.501_7, 0.606_6, 0.627_45]);
+    assert_near(look.grade.brightness, 1.0);
+    assert_near(look.grade.contrast_pivot, 0.24);
+    assert_tint(look.color.tint, [0.480_6, 0.501_7, 0.606_6, 0.627_45]);
 }
 
 #[test]
@@ -249,9 +251,9 @@ fn base_lookup_and_missing_slots_keep_the_base_tint() {
     let resolved = resolve(&world, cell, &weather, 10.0);
 
     for look in [base, resolved] {
-        assert_near(look.saturation, 1.1);
-        assert_near(look.brightness, 1.0);
-        assert_tint(look.tint, [0.984_313_7, 0.568_627_5, 0.0, 0.33]);
+        assert_near(look.grade.saturation, 1.1);
+        assert_near(look.grade.brightness, 1.0);
+        assert_tint(look.color.tint, [0.984_313_7, 0.568_627_5, 0.0, 0.33]);
     }
 }
 
@@ -274,58 +276,8 @@ fn weather_transition_blends_current_and_previous_slots() {
     };
     let look = ImageSpaceLook::resolve(&world, cell, &current, Some(&previous), 0.5, time_at(10.0));
 
-    assert_near(look.brightness, 1.15);
-    assert_near(look.tint.alpha, 0.509_8);
-}
-
-#[test]
-fn uniform_carries_display_values_and_flags() {
-    let look = ImageSpaceLook {
-        saturation: 1.1,
-        contrast_pivot: 0.2,
-        contrast: 1.1,
-        brightness: 1.3,
-        tint: Rgba::new(0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451),
-        fade: Rgba::transparent_white(),
-        shader_constants: 0x6,
-        ..ImageSpaceLook::default()
-    };
-    let uniform = ImageSpaceUniform::from_look(look, &openfnv_settings::Graphics::default());
-
-    assert!((uniform.tint.x - 0.215_686_28).abs() < 1e-6);
-    assert!((uniform.tint.y - 0.466_666_67).abs() < 1e-6);
-    assert!((uniform.tint.z - 0.925_490_2).abs() < 1e-6);
-    assert_eq!(uniform.cinematic, Vec4::new(1.1, 0.2, 1.1, 1.3));
-    assert_eq!(uniform.enables, Vec4::new(0.0, 1.0, 1.0, 0.0));
-    assert_eq!(uniform.bloom, Vec4::new(0.225, 2.25, 7.0, 1.0));
-    assert_eq!(uniform.hdr, Vec4::new(1.0, 1.0, 0.5, 0.0));
-}
-
-#[test]
-fn uniform_switches_follow_graphics_settings() {
-    let look = ImageSpaceLook {
-        bright_scale: 2.0,
-        ..ImageSpaceLook::default()
-    };
-    let mut graphics = openfnv_settings::Graphics::default();
-    let hdr = ImageSpaceUniform::from_look(look, &graphics);
-
-    assert_eq!(hdr.hdr.y, 1.0);
-    assert_near(hdr.bloom.y, 2.0);
-
-    graphics.auto_exposure = false;
-
-    let neither = ImageSpaceUniform::from_look(look, &graphics);
-
-    assert_eq!(neither.hdr.y, 0.0);
-    assert_eq!(neither.bloom.y, 0.0);
-
-    graphics.bloom = true;
-
-    let bloom = ImageSpaceUniform::from_look(look, &graphics);
-
-    assert_eq!(bloom.hdr.y, 0.0);
-    assert_near(bloom.bloom.y, 2.0);
+    assert_near(look.grade.brightness, 1.15);
+    assert_near(look.color.tint.alpha, 0.509_8);
 }
 
 #[test]
@@ -348,17 +300,17 @@ fn resolves_hdr_dimmer_and_ramp_parameters_with_modifiers() {
     };
     let look = resolve(&world, cell, &weather, 11.0);
 
-    assert_near(look.eye_adapt_speed, 0.9);
-    assert_near(look.blur_radius, 7.0);
-    assert_near(look.emissive_multiplier, 1.5);
-    assert_near(look.target_luminance, 1.4);
-    assert_near(look.upper_luminance_clamp, 1.0);
-    assert_near(look.bright_scale, 2.0);
-    assert_near(look.bright_clamp, 0.6);
-    assert_near(look.sky_brightness, 0.88);
-    assert_near(look.sunlight_dimmer, 1.21);
-    assert_near(look.grass_dimmer, 1.5);
-    assert_near(look.tree_dimmer, 1.0);
+    assert_near(look.exposure.eye_adapt_speed, 0.9);
+    assert_near(look.bloom.blur_radius, 7.0);
+    assert_near(look.bloom.emissive_multiplier, 1.5);
+    assert_near(look.exposure.target_luminance, 1.4);
+    assert_near(look.exposure.upper_luminance_clamp, 1.0);
+    assert_near(look.bloom.bright_scale, 2.0);
+    assert_near(look.bloom.bright_clamp, 0.6);
+    assert_near(look.lighting.sky_brightness, 0.88);
+    assert_near(look.lighting.sunlight_dimmer, 1.21);
+    assert_near(look.lighting.grass_dimmer, 1.5);
+    assert_near(look.lighting.tree_dimmer, 1.0);
 }
 
 #[test]
@@ -369,14 +321,14 @@ fn goodsprings_day_image_space_has_hdr_and_dimmer_values() {
     let look = crate::sky::SkyLook::for_cell(&world, cell, 11.0).expect("exterior look");
     let is = look.image_space;
 
-    assert_near(is.target_luminance, 1.4);
-    assert_near(is.upper_luminance_clamp, 1.0);
-    assert_near(is.bright_scale, 2.0);
-    assert_near(is.bright_clamp, 0.6);
-    assert_near(is.blur_radius, 7.0);
-    assert_near(is.sky_brightness, 0.88);
-    assert_near(is.sunlight_dimmer, 1.21);
-    assert_near(is.emissive_multiplier, 1.5);
+    assert_near(is.exposure.target_luminance, 1.4);
+    assert_near(is.exposure.upper_luminance_clamp, 1.0);
+    assert_near(is.bloom.bright_scale, 2.0);
+    assert_near(is.bloom.bright_clamp, 0.6);
+    assert_near(is.bloom.blur_radius, 7.0);
+    assert_near(is.lighting.sky_brightness, 0.88);
+    assert_near(is.lighting.sunlight_dimmer, 1.21);
+    assert_near(is.bloom.emissive_multiplier, 1.5);
 
     let uniform = ImageSpaceUniform::from_look(is, &openfnv_settings::Graphics::default());
 

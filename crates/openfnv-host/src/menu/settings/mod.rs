@@ -2,24 +2,23 @@
 
 use crate::ui::{center_align, center_justify, full_percent, grow_flex, row_flex};
 
+mod context;
+
 pub(crate) mod slider;
 pub(crate) mod toggle;
 
-use bevy::ecs::{
-    query::{QueryData, QueryFilter},
-    system::SystemParam,
-};
+use bevy::ecs::query::{QueryData, QueryFilter};
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
-use crate::debug::DebugUi;
 use crate::in_game::{
     InGameControl, InGameControlKind, InGamePage, InGameSetting, InGameSettingExt,
 };
-use crate::menu::{
-    ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND, Page, StartMenu, control_color,
-};
+use crate::menu::{ACTIVE_BACKGROUND, BUTTON_BACKGROUND, HOVER_BACKGROUND, control_color};
 use openfnv_render::RenderSettings;
+
+pub(crate) use context::SettingsContext;
 
 /// Filter that keeps toggle-track styling disjoint from knobs, options and fills.
 #[derive(QueryFilter)]
@@ -93,7 +92,7 @@ fn spawn_control(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl)
     match &control.kind {
         InGameControlKind::Toggle => spawn_toggle(parent, control),
         InGameControlKind::Slider { range, format } => {
-            slider::spawn(parent, control, *range, *format);
+            slider::spawn(parent, control, *range, format.format());
         }
         InGameControlKind::Options { options } => spawn_options(parent, control, options),
     }
@@ -103,23 +102,23 @@ fn spawn_control(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl)
 fn spawn_toggle(parent: &mut ChildSpawnerCommands<'_>, control: &InGameControl) {
     toggle::spawn_row(
         parent,
-        &control.label,
+        control.presentation.label(),
         InGameControlLabel {
             setting: control.setting,
-            conflicts: control.conflicts,
+            conflicts: control.presentation.conflicts(),
         },
         InGameButton {
             setting: control.setting,
             value: None,
-            conflicts: control.conflicts,
+            conflicts: control.presentation.conflicts(),
         },
         InGameToggleTrack {
             setting: control.setting,
-            conflicts: control.conflicts,
+            conflicts: control.presentation.conflicts(),
         },
         InGameToggleKnob {
             setting: control.setting,
-            conflicts: control.conflicts,
+            conflicts: control.presentation.conflicts(),
         },
     );
 }
@@ -131,29 +130,29 @@ fn spawn_options(
     options: &[crate::in_game::InGameOption],
 ) {
     parent.spawn((
-        crate::ui::UiText::body(&control.label),
+        crate::ui::UiText::body(control.presentation.label()),
         InGameControlLabel {
             setting: control.setting,
-            conflicts: control.conflicts,
+            conflicts: control.presentation.conflicts(),
         },
     ));
 
     parent
-        .spawn(Node {
+        .spawn(UiNode {
             width: full_percent(),
             flex_direction: row_flex(),
             column_gap: Val::Px(6.0),
-            ..Node::default()
+            ..UiNode::default()
         })
         .with_children(|row| {
             for option in options {
                 row.spawn((
-                    Node {
+                    UiNode {
                         flex_grow: grow_flex(),
                         padding: UiRect::axes(Val::Px(8.0), Val::Px(6.0)),
                         justify_content: center_justify(),
                         align_items: center_align(),
-                        ..Node::default()
+                        ..UiNode::default()
                     },
                     BackgroundColor(BUTTON_BACKGROUND),
                     RelativeCursorPosition::default(),
@@ -161,7 +160,7 @@ fn spawn_options(
                     InGameButton {
                         setting: control.setting,
                         value: Some(option.value.clone()),
-                        conflicts: control.conflicts,
+                        conflicts: control.presentation.conflicts(),
                     },
                 ))
                 .with_children(|button| {
@@ -171,48 +170,42 @@ fn spawn_options(
         });
 }
 
-/// Pause menu and F4 panel state that owns the shared settings controls.
-#[derive(SystemParam)]
-pub(crate) struct SettingsContext<'w> {
-    /// Pause menu state.
-    menu: Res<'w, StartMenu>,
+/// Pointer coordinates and visibility queried for in-game setting controls.
+#[derive(QueryData)]
+struct InGamePointerQuery {
+    /// Cursor coordinates normalized within the control.
+    cursor: &'static RelativeCursorPosition,
 
-    /// F4 debug panel state.
-    debug: Option<Res<'w, DebugUi>>,
-}
-
-impl SettingsContext<'_> {
-    /// Returns whether a settings page or the F4 panel accepts pointer input.
-    fn active(&self) -> bool {
-        self.debug.as_deref().is_some_and(|ui| ui.panel_visible)
-            || (self.menu.is_open() && matches!(self.menu.page(), Page::Section { .. }))
-    }
+    /// Declared visibility checked before accepting clicks or hovers.
+    visibility: &'static InheritedVisibility,
 }
 
 /// In-game option button hit target and enabled state queried together.
 #[derive(QueryData)]
 pub(crate) struct InGameButtonView {
-    /// Cursor coordinates normalized within the button row.
-    cursor: &'static RelativeCursorPosition,
-
-    /// Declared visibility checked before accepting clicks or hovers.
-    visibility: &'static InheritedVisibility,
-
     /// Runtime setting changed when the button is clicked.
     button: &'static InGameButton,
+
+    /// Pointer state of the button.
+    pointer: InGamePointerQuery,
 }
 
 /// Slider reset button hit target and visibility queried together.
 #[derive(QueryData)]
 pub(crate) struct InGameResetView {
-    /// Cursor coordinates normalized within the reset button.
-    cursor: &'static RelativeCursorPosition,
-
-    /// Declared visibility checked before accepting a click.
-    visibility: &'static InheritedVisibility,
-
     /// Runtime setting reset when the button is clicked.
     reset: &'static slider::InGameResetButton,
+
+    /// Pointer state of the reset button.
+    pointer: InGamePointerQuery,
+}
+
+/// Mutable text colour queried for one control label.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct LabelColorQuery {
+    /// Text colour updated when the linked control becomes disabled.
+    color: &'static mut TextColor,
 }
 
 /// Control label paired with the colour updated for its disabled state.
@@ -222,17 +215,14 @@ pub(crate) struct ControlLabelQuery {
     /// Runtime setting shown by this label.
     label: &'static InGameControlLabel,
 
-    /// Text colour updated when the linked control becomes disabled.
-    color: &'static mut TextColor,
+    /// Text colour for the label's disabled state.
+    style: LabelColorQuery,
 }
 
-/// Option or toggle row button paired with hover state and background.
+/// Pointer state and background queried for one hoverable setting row.
 #[derive(QueryData)]
 #[query_data(mutable)]
-pub(crate) struct InGameButtonHoverQuery {
-    /// Row button carrying the setting and option value.
-    button: &'static InGameButton,
-
+struct ButtonHoverVisuals {
     /// Cursor coordinates normalized within the row.
     cursor: &'static RelativeCursorPosition,
 
@@ -243,6 +233,28 @@ pub(crate) struct InGameButtonHoverQuery {
     background: &'static mut BackgroundColor,
 }
 
+/// Option or toggle row button paired with hover state and background.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct InGameButtonHoverQuery {
+    /// Row button carrying the setting and option value.
+    button: &'static InGameButton,
+
+    /// Pointer and background state of the row.
+    visuals: ButtonHoverVisuals,
+}
+
+/// Mutable layout and background queried for one toggle track.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct ToggleTrackVisuals {
+    /// Layout node whose alignment follows the toggle state.
+    node: &'static mut UiNode,
+
+    /// Background colour updated for the disabled state.
+    background: &'static mut BackgroundColor,
+}
+
 /// Toggle switch track paired with the node and background it styles.
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -250,10 +262,15 @@ pub(crate) struct ToggleTrackQuery {
     /// Runtime setting shown by this switch track.
     track: &'static InGameToggleTrack,
 
-    /// Layout node whose alignment follows the toggle state.
-    node: &'static mut Node,
+    /// Layout and background of the switch track.
+    visuals: ToggleTrackVisuals,
+}
 
-    /// Background colour updated for the disabled state.
+/// Mutable background queried for one toggle knob.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct KnobBackgroundQuery {
+    /// Background colour updated for the on, off and disabled states.
     background: &'static mut BackgroundColor,
 }
 
@@ -264,8 +281,8 @@ pub(crate) struct ToggleKnobQuery {
     /// Runtime setting shown by this knob.
     knob: &'static InGameToggleKnob,
 
-    /// Background colour updated for the on, off and disabled states.
-    background: &'static mut BackgroundColor,
+    /// Background styling of the knob.
+    style: KnobBackgroundQuery,
 }
 
 /// Applies clicks and drags on linked in-game settings controls.
@@ -296,8 +313,8 @@ pub(crate) fn interact(
 
     if mouse.just_pressed(left) {
         for row in &buttons {
-            if row.visibility.get()
-                && row.cursor.cursor_over
+            if row.pointer.visibility.get()
+                && row.pointer.cursor.cursor_over
                 && !row
                     .button
                     .setting
@@ -310,7 +327,7 @@ pub(crate) fn interact(
         }
 
         for row in &resets {
-            if row.visibility.get() && row.cursor.cursor_over {
+            if row.pointer.visibility.get() && row.pointer.cursor.cursor_over {
                 settings.reset_in_ui_value(row.reset.setting.section, row.reset.setting.field);
             }
         }
@@ -342,8 +359,8 @@ pub(crate) fn update(
             .track
             .setting
             .is_disabled(&settings, item.track.conflicts);
-        toggle::set_track(&mut item.node, on);
-        toggle::set_track_background(&mut item.background, disabled);
+        toggle::set_track(&mut item.visuals.node, on);
+        toggle::set_track_background(&mut item.visuals.background, disabled);
     }
 
     for mut item in &mut knobs {
@@ -352,7 +369,7 @@ pub(crate) fn update(
             .knob
             .setting
             .is_disabled(&settings, item.knob.conflicts);
-        toggle::set_knob(&mut item.background, on, disabled);
+        toggle::set_knob(&mut item.style.background, on, disabled);
     }
 
     slider::update(&settings, &mut slider_texts, &mut slider_fills);
@@ -367,8 +384,8 @@ fn update_labels(settings: &RenderSettings, labels: &mut Query<ControlLabelQuery
             .is_disabled(settings, item.label.conflicts);
         let next = control_color(Color::WHITE, disabled);
 
-        if item.color.0 != next {
-            item.color.0 = next;
+        if item.style.color.0 != next {
+            item.style.color.0 = next;
         }
     }
 }
@@ -386,6 +403,24 @@ fn button_color(selected: bool, hovered: bool, disabled: bool) -> Color {
     control_color(base, disabled)
 }
 
+/// Updates one option or toggle row's background from live selection and hover state.
+fn update_button_row(
+    item: &mut InGameButtonHoverQueryItem<'_, '_>,
+    settings: &RenderSettings,
+    selected: bool,
+) {
+    let disabled = item
+        .button
+        .setting
+        .is_disabled(settings, item.button.conflicts);
+    let hovered = item.visuals.visibility.get() && item.visuals.cursor.cursor_over && !disabled;
+    let color = button_color(selected, hovered, disabled);
+
+    if item.visuals.background.0 != color {
+        item.visuals.background.0 = color;
+    }
+}
+
 /// Refreshes option button selection, hover and disabled opacity.
 fn update_options(
     settings: &RenderSettings,
@@ -396,16 +431,7 @@ fn update_options(
             .button
             .setting
             .is_selected(settings, item.button.value.as_deref());
-        let disabled = item
-            .button
-            .setting
-            .is_disabled(settings, item.button.conflicts);
-        let hovered = item.visibility.get() && item.cursor.cursor_over && !disabled;
-        let color = button_color(selected, hovered, disabled);
-
-        if item.background.0 != color {
-            item.background.0 = color;
-        }
+        update_button_row(&mut item, settings, selected);
     }
 }
 
@@ -419,15 +445,6 @@ pub(crate) fn update_row_hover(
     };
 
     for mut item in &mut rows {
-        let disabled = item
-            .button
-            .setting
-            .is_disabled(&settings, item.button.conflicts);
-        let hovered = item.visibility.get() && item.cursor.cursor_over && !disabled;
-        let color = button_color(false, hovered, disabled);
-
-        if item.background.0 != color {
-            item.background.0 = color;
-        }
+        update_button_row(&mut item, &settings, false);
     }
 }

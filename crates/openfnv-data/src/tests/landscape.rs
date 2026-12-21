@@ -52,8 +52,8 @@ fn reconstructs_heights_with_row_resets_and_scale() {
     deltas[32] = 5;
     deltas[33] = 1;
 
-    let payload = height_payload(10.5, &deltas);
-    let heights = HeightGrid::decode(&payload).expect("heights");
+    let data = height_payload(10.5, &deltas);
+    let heights = HeightGrid::decode(&data).expect("heights");
 
     assert_eq!(heights.height(0, 0), Some(88.0));
     assert_eq!(heights.height(1, 0), Some(128.0));
@@ -181,7 +181,10 @@ fn rejects_a_short_height_field() {
         error,
         DataError::WrongSize {
             signature,
-            expected: 1096,
+            mismatch: crate::SizeMismatch {
+                expected: 1096,
+                ..
+            },
             ..
         } if signature == sig(b"VHGT")
     ));
@@ -234,8 +237,8 @@ fn samples_heights_bilinearly() {
     let mut deltas = [0i8; 1089];
     deltas[1] = 1;
 
-    let payload = height_payload(0.0, &deltas);
-    let heights = HeightGrid::decode(&payload).expect("heights");
+    let data = height_payload(0.0, &deltas);
+    let heights = HeightGrid::decode(&data).expect("heights");
 
     assert_eq!(
         heights.sample(GameUnits::new(0.0), GameUnits::new(0.0)),
@@ -261,8 +264,8 @@ fn samples_heights_bilinearly() {
 
 #[test]
 fn rejects_samples_outside_the_cell() {
-    let payload = height_payload(0.0, &[0i8; 1089]);
-    let heights = HeightGrid::decode(&payload).expect("heights");
+    let data = height_payload(0.0, &[0i8; 1089]);
+    let heights = HeightGrid::decode(&data).expect("heights");
 
     assert_eq!(
         heights.sample(GameUnits::new(-1.0), GameUnits::new(0.0)),

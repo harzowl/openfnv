@@ -1,7 +1,7 @@
 //! FormID list records used to group inventory items.
 
 use crate::{
-    bytes::{text, u32_value},
+    bytes::{text, uni32_value},
     error::Result,
     signature::{EDID, LNAM},
 };
@@ -27,7 +27,7 @@ impl FormList {
                 EDID => list.editor_id = Some(text(signature, data)?),
                 LNAM => list
                     .forms
-                    .push(FormId::from_raw(u32_value(signature, data)?)),
+                    .push(FormId::from_raw(uni32_value(signature, data)?)),
                 _ => {}
             }
         }

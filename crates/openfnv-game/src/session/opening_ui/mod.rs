@@ -1,14 +1,21 @@
 //! Character-creation and opening message modals driven by script actions.
 
 use std::collections::VecDeque;
+use std::ops::{Deref, DerefMut};
 
 use openfnv_core::FormId;
-use openfnv_data::ActorValue;
 use openfnv_obscript::ScriptAction;
 use openfnv_world::World;
 
 use super::opening_text::resolve_message_text;
 use crate::character::{Appearance, Sex, Skill, Special};
+
+mod labels;
+
+pub use labels::{
+    eye_color_label, face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label,
+    special_attribute, special_label,
+};
 
 /// One message box waiting to be displayed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,18 +46,52 @@ pub struct NameModal {
     pub error: Option<String>,
 }
 
+/// Player-facing label of one selectable form option.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FormLabel {
+    /// Player-facing label resolved from the form's display name or editor ID.
+    pub label: String,
+}
+
 /// One selectable creation-menu option pairing a form with its display label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormOption {
     /// Form selected when the player chooses this row.
     pub form: FormId,
 
-    /// Player-facing label resolved from the form's display name or editor ID.
-    pub label: String,
+    /// Player-facing label.
+    pub caption: FormLabel,
+}
+
+impl Deref for FormOption {
+    type Target = FormLabel;
+
+    fn deref(&self) -> &Self::Target {
+        &self.caption
+    }
+}
+
+impl DerefMut for FormOption {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.caption
+    }
 }
 
 /// Selectable creation-menu options offered by one appearance selector.
 pub type AppearanceOptions = Vec<FormOption>;
+
+/// Selectable hair, eye and field-row state for the appearance editor.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppearancePicker {
+    /// Hair styles allowed for the draft race.
+    pub hair_styles: AppearanceOptions,
+
+    /// Eye colours allowed for the draft race.
+    pub eye_colors: AppearanceOptions,
+
+    /// Selected field row.
+    pub selected: usize,
+}
 
 /// Appearance preset editor state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,14 +108,22 @@ pub struct AppearanceModal {
     /// Loaded playable races paired with their display labels.
     pub races: Vec<FormOption>,
 
-    /// Hair styles allowed for the draft race.
-    pub hair_styles: AppearanceOptions,
+    /// Selectable hair, eye and field-row state.
+    pub picker: AppearancePicker,
+}
 
-    /// Eye colours allowed for the draft race.
-    pub eye_colors: AppearanceOptions,
+impl Deref for AppearanceModal {
+    type Target = AppearancePicker;
 
-    /// Selected field row.
-    pub selected: usize,
+    fn deref(&self) -> &Self::Target {
+        &self.picker
+    }
+}
+
+impl DerefMut for AppearanceModal {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.picker
+    }
 }
 
 impl AppearanceModal {
@@ -85,17 +134,38 @@ impl AppearanceModal {
     }
 }
 
+/// Budget and selected row state for the SPECIAL allocator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialAllocatorState {
+    /// Required total point budget.
+    pub budget: u32,
+
+    /// Selected attribute row.
+    pub selected: usize,
+}
+
 /// SPECIAL allocator state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpecialModal {
     /// Draft allocation changed live by the allocator.
     pub draft: Special,
 
-    /// Required total point budget.
-    pub budget: u32,
+    /// Budget and selected row state.
+    pub allocator: SpecialAllocatorState,
+}
 
-    /// Selected attribute row.
-    pub selected: usize,
+impl Deref for SpecialModal {
+    type Target = SpecialAllocatorState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.allocator
+    }
+}
+
+impl DerefMut for SpecialModal {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.allocator
+    }
 }
 
 /// Tag-skill selection state.
@@ -177,57 +247,6 @@ pub(crate) struct OpeningUi {
     pub(crate) autosave_requested: bool,
 }
 
-/// Converts an appearance preset index to a display label.
-#[must_use]
-pub fn face_preset_label(index: u16) -> String {
-    format!("Face Preset {}", index + 1)
-}
-
-/// Returns a display label for the selected race form.
-#[must_use]
-pub fn race_label(races: &[FormOption], race: FormId) -> String {
-    races
-        .iter()
-        .find(|option| option.form == race)
-        .map(|option| option.label.clone())
-        .unwrap_or_else(|| "Caucasian".to_string())
-}
-
-/// Returns a display label for one hair style selection.
-#[must_use]
-pub fn hair_style_label(options: &[FormOption], selected: Option<FormId>) -> String {
-    option_label(options, selected, "Short")
-}
-
-/// Returns a display label for one eye colour selection.
-#[must_use]
-pub fn eye_color_label(options: &[FormOption], selected: Option<FormId>) -> String {
-    option_label(options, selected, "Default")
-}
-
-/// Returns the display label of one selected appearance option.
-fn option_label(options: &[FormOption], selected: Option<FormId>, fallback: &str) -> String {
-    options
-        .iter()
-        .find(|option| Some(option.form) == selected)
-        .or_else(|| options.first())
-        .map(|option| option.label.clone())
-        .unwrap_or_else(|| fallback.to_string())
-}
-
-/// Returns the skin tone label for one preset index.
-#[must_use]
-pub fn skin_tone_label(index: u8) -> &'static str {
-    match index {
-        0 => "Fair",
-        1 => "Light",
-        2 => "Medium",
-        3 => "Tan",
-        4 => "Olive",
-        _ => "Deep",
-    }
-}
-
 impl OpeningUi {
     /// Consumes one script action into opening modal state.
     pub(crate) fn handle_action(&mut self, world: &World, action: &ScriptAction) {
@@ -278,12 +297,14 @@ impl OpeningUi {
                     .into_iter()
                     .map(|entry| FormOption {
                         form: entry.form,
-                        label: entry
-                            .race
-                            .name
-                            .clone()
-                            .or_else(|| entry.race.editor_id.clone())
-                            .unwrap_or_else(|| "Human".to_string()),
+                        caption: FormLabel {
+                            label: entry
+                                .race
+                                .name
+                                .clone()
+                                .or_else(|| entry.race.editor_id.clone())
+                                .unwrap_or_else(|| "Human".to_string()),
+                        },
                     })
                     .collect();
                 let race = crate::character::CharacterSheet::default_race();
@@ -294,9 +315,11 @@ impl OpeningUi {
                         sex: Sex::Male,
                         race,
                         races,
-                        hair_styles: choices.hair_styles,
-                        eye_colors: choices.eye_colors,
-                        selected: 0,
+                        picker: AppearancePicker {
+                            hair_styles: choices.hair_styles,
+                            eye_colors: choices.eye_colors,
+                            selected: 0,
+                        },
                     },
                 });
             }
@@ -304,8 +327,10 @@ impl OpeningUi {
                 self.modal = Some(OpeningModal::Special {
                     modal: SpecialModal {
                         draft: Special::default(),
-                        budget: u32::try_from(*budget).unwrap_or(40),
-                        selected: 0,
+                        allocator: SpecialAllocatorState {
+                            budget: u32::try_from(*budget).unwrap_or(40),
+                            selected: 0,
+                        },
                     },
                 });
             }
@@ -326,12 +351,14 @@ impl OpeningUi {
                     .into_iter()
                     .map(|entry| FormOption {
                         form: entry.form,
-                        label: entry
-                            .perk
-                            .name
-                            .clone()
-                            .or_else(|| entry.perk.editor_id.clone())
-                            .unwrap_or_else(|| "Trait".to_string()),
+                        caption: FormLabel {
+                            label: entry
+                                .perk
+                                .name
+                                .clone()
+                                .or_else(|| entry.perk.editor_id.clone())
+                                .unwrap_or_else(|| "Trait".to_string()),
+                        },
                     })
                     .collect();
                 self.modal = Some(OpeningModal::Traits {
@@ -388,7 +415,10 @@ impl AppearanceChoices {
                     .and_then(|hair| hair.name.clone().or_else(|| hair.editor_id.clone()))
                     .unwrap_or_else(|| "Hair".to_string());
 
-                FormOption { form: *form, label }
+                FormOption {
+                    form: *form,
+                    caption: FormLabel { label },
+                }
             })
             .collect();
         let eye_colors = race
@@ -400,7 +430,10 @@ impl AppearanceChoices {
                     .and_then(|eyes| eyes.name.clone().or_else(|| eyes.editor_id.clone()))
                     .unwrap_or_else(|| "Eyes".to_string());
 
-                FormOption { form: *form, label }
+                FormOption {
+                    form: *form,
+                    caption: FormLabel { label },
+                }
             })
             .collect();
 
@@ -409,40 +442,4 @@ impl AppearanceChoices {
             eye_colors,
         }
     }
-}
-
-/// Returns the SPECIAL attribute corresponding to one allocator row.
-#[must_use]
-pub const fn special_attribute(row: usize) -> Option<ActorValue> {
-    Some(match row {
-        0 => ActorValue::Strength,
-        1 => ActorValue::Perception,
-        2 => ActorValue::Endurance,
-        3 => ActorValue::Charisma,
-        4 => ActorValue::Intelligence,
-        5 => ActorValue::Agility,
-        6 => ActorValue::Luck,
-        _ => return None,
-    })
-}
-
-/// Returns a SPECIAL attribute's label.
-#[must_use]
-pub const fn special_label(attribute: ActorValue) -> &'static str {
-    match attribute {
-        ActorValue::Strength => "Strength",
-        ActorValue::Perception => "Perception",
-        ActorValue::Endurance => "Endurance",
-        ActorValue::Charisma => "Charisma",
-        ActorValue::Intelligence => "Intelligence",
-        ActorValue::Agility => "Agility",
-        ActorValue::Luck => "Luck",
-        _ => "",
-    }
-}
-
-/// Returns the sex label for the creation screen.
-#[must_use]
-pub const fn sex_label(sex: Sex) -> &'static str {
-    sex.label()
 }

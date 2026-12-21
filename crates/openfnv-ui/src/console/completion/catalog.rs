@@ -17,31 +17,62 @@ pub(super) enum CommandSource {
     Set,
 }
 
-/// Completion metadata for one console command.
-pub(super) struct CommandSpec {
-    /// Table entry or special syntax that owns the command's metadata.
-    pub(super) source: CommandSource,
-
+/// Input names and popup description for one console command.
+pub(super) struct CommandText {
     /// Canonical name followed by retail aliases accepted on input.
-    pub(super) names: Vec<String>,
+    names: Vec<String>,
 
     /// Popup description, falling back to a readable command name when blank.
     description: String,
 }
 
+impl CommandText {
+    /// Pairs accepted command names with their popup description.
+    fn new(names: Vec<String>, description: String) -> Self {
+        Self { names, description }
+    }
+
+    /// Returns whether one canonical name or alias matches ignoring ASCII case.
+    fn matches(&self, command: &str) -> bool {
+        self.names
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(command))
+    }
+
+    /// Returns the accepted command names in display order.
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Returns the popup description for this command.
+    fn description(&self) -> &str {
+        &self.description
+    }
+}
+
+/// Completion metadata for one console command.
+pub(super) struct CommandSpec {
+    /// Table entry or special syntax that owns the command's metadata.
+    pub(super) source: CommandSource,
+
+    /// Accepted command names and popup description.
+    text: CommandText,
+}
+
 impl CommandSpec {
     /// Returns the popup description for this command.
     pub(super) fn description(&self) -> &str {
-        &self.description
+        self.text.description()
+    }
+
+    /// Returns the accepted command names in display order.
+    pub(super) fn names(&self) -> &[String] {
+        self.text.names()
     }
 
     /// Finds the cached command spec matching a canonical name or alias.
     pub(super) fn find(command: &str) -> Option<&'static Self> {
-        catalog().iter().find(|spec| {
-            spec.names
-                .iter()
-                .any(|name| name.eq_ignore_ascii_case(command))
-        })
+        catalog().iter().find(|spec| spec.text.matches(command))
     }
 }
 
@@ -60,8 +91,10 @@ fn build_catalog() -> Vec<CommandSpec> {
     if let Some(keyword) = table.find_parser("Set") {
         specs.push(CommandSpec {
             source: CommandSource::Set,
-            names: vec![keyword.name.clone()],
-            description: "Set a global or quest variable.".to_string(),
+            text: CommandText::new(
+                vec![keyword.name.clone()],
+                "Set a global or quest variable.".to_string(),
+            ),
         });
     }
 
@@ -84,8 +117,7 @@ fn build_catalog() -> Vec<CommandSpec> {
 
         specs.push(CommandSpec {
             source: CommandSource::Table { command },
-            names,
-            description,
+            text: CommandText::new(names, description),
         });
     }
 

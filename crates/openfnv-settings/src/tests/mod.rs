@@ -4,6 +4,8 @@ use repo_tools::config::clap::ColorChoice;
 
 use super::*;
 
+mod accessors;
+
 fn settings_field(section_key: &str, field_key: &str) -> &'static repo_tools::config::FieldMeta {
     let section = Settings::SECTIONS
         .iter()
@@ -13,8 +15,54 @@ fn settings_field(section_key: &str, field_key: &str) -> &'static repo_tools::co
     section
         .fields
         .iter()
-        .find(|field| field.key == field_key)
+        .find(|field| field.binding.key == field_key)
         .expect("settings field")
+}
+
+#[test]
+fn composed_sections_load_flat_toml_keys() {
+    let path = std::env::temp_dir().join(format!(
+        "openfnv-composed-sections-{}.toml",
+        std::process::id()
+    ));
+    let text = r#"
+[paths]
+game_data_dir = "openfnv-game-data"
+
+[graphics]
+antialiasing = "msaa4"
+bloom = true
+auto_exposure = false
+grids_to_load = 7
+precipitation = false
+
+[lod]
+split_distance_multiplier = 2.0
+object_fade_multiplier = 9.0
+block_load_distance = 9000.0
+"#;
+    std::fs::write(&path, text).expect("write config");
+
+    let path_text = path.to_str().expect("utf-8 path").to_string();
+    let settings = Settings::try_load_from([
+        "openfnv",
+        "--config",
+        path_text.as_str(),
+        "--data-dir",
+        "openfnv-data",
+    ])
+    .expect("load composed sections");
+
+    let _ = std::fs::remove_file(path);
+
+    assert_eq!(settings.graphics.antialiasing, Antialiasing::MsaaFour);
+    assert!(settings.graphics.effects.bloom);
+    assert!(!settings.graphics.effects.auto_exposure);
+    assert_eq!(settings.graphics.effects.grids_to_load, 7);
+    assert!(!settings.graphics.effects.precipitation);
+    assert!((settings.lod.terrain.split_distance_multiplier - 2.0).abs() < f32::EPSILON);
+    assert!((settings.lod.fades.object_fade_multiplier - 9.0).abs() < f32::EPSILON);
+    assert!((settings.lod.distances.block_load_distance - 9000.0).abs() < f32::EPSILON);
 }
 
 #[test]
@@ -65,6 +113,17 @@ struct OverrideDisplay {
     vsync: bool,
 }
 
+fn override_graphics_field(key: &str) -> &'static repo_tools::config::FieldMeta {
+    OverrideSettings::SECTIONS
+        .iter()
+        .find(|section| section.key == "graphics")
+        .expect("graphics section")
+        .fields
+        .iter()
+        .find(|field| field.binding.key == key)
+        .expect("field")
+}
+
 #[test]
 fn ui_overrides_and_slider_metadata_are_preserved() {
     let values = OverrideSettings {
@@ -86,30 +145,29 @@ fn ui_overrides_and_slider_metadata_are_preserved() {
         .expect("graphics section");
     assert_eq!(graphics.in_ui, Some("Graphics"));
     assert_eq!(graphics.ui, Some(repo_tools::config::UiControl::Toggle));
+}
 
-    let field = |key: &str| {
-        graphics
-            .fields
-            .iter()
-            .find(|field| field.key == key)
-            .expect("field")
-    };
-    assert!(field("inherited").in_ui.is_none());
-    assert!(field("inherited").ui.is_none());
+#[test]
+fn field_overrides_hide_move_and_slider_ranges_are_preserved() {
+    let inherited = override_graphics_field("inherited");
+    assert!(inherited.in_app.placement.is_none());
+    assert!(inherited.in_app.control.is_none());
     assert_eq!(
-        field("hidden").in_ui,
+        override_graphics_field("hidden").in_app.placement,
         Some(repo_tools::config::UiOverride::Hide)
     );
     assert_eq!(
-        field("moved").in_ui,
+        override_graphics_field("moved").in_app.placement,
         Some(repo_tools::config::UiOverride::Page { page: "Display" })
     );
+
+    let brightness = override_graphics_field("brightness");
     assert_eq!(
-        field("brightness").ui,
+        brightness.in_app.control,
         Some(repo_tools::config::UiControl::Slider)
     );
     assert_eq!(
-        field("brightness").range,
+        brightness.in_app.range,
         Some(repo_tools::config::UiRange {
             min: 0.0,
             max: 1.0,
@@ -147,17 +205,18 @@ fn graphics_links_to_the_in_game_page() {
         .expect("graphics section");
     assert_eq!(graphics.in_ui, Some("Graphics"));
     assert!(graphics.fields.iter().any(|field| {
-        field.key == "antialiasing" && field.ui == Some(repo_tools::config::UiControl::Options)
+        field.binding.key == "antialiasing"
+            && field.in_app.control == Some(repo_tools::config::UiControl::Options)
     }));
     assert!(graphics.fields.iter().any(|field| {
-        field.key == "bloom"
-            && field.ui == Some(repo_tools::config::UiControl::Toggle)
-            && field.conflicts == ["auto_exposure"]
+        field.binding.key == "bloom"
+            && field.in_app.control == Some(repo_tools::config::UiControl::Toggle)
+            && field.behavior.conflicts == ["auto_exposure"]
     }));
     assert!(graphics.fields.iter().any(|field| {
-        field.key == "auto_exposure"
-            && field.ui == Some(repo_tools::config::UiControl::Toggle)
-            && field.conflicts == ["bloom"]
+        field.binding.key == "auto_exposure"
+            && field.in_app.control == Some(repo_tools::config::UiControl::Toggle)
+            && field.behavior.conflicts == ["bloom"]
     }));
     assert!(
         Settings::SECTIONS
@@ -171,7 +230,8 @@ fn graphics_links_to_the_in_game_page() {
         .find(|section| section.key == "debug")
         .expect("debug section");
     assert!(debug.fields.iter().any(|field| {
-        field.key == "game_hour" && field.format == Some(repo_tools::config::UiFormat::Clock)
+        field.binding.key == "game_hour"
+            && field.in_app.format == Some(repo_tools::config::UiFormat::Clock)
     }));
     assert!(debug.in_ui.is_none());
 
@@ -181,7 +241,8 @@ fn graphics_links_to_the_in_game_page() {
         .expect("display section");
     assert_eq!(display.in_ui, Some("Display"));
     assert!(display.fields.iter().any(|field| {
-        field.key == "vsync" && field.ui == Some(repo_tools::config::UiControl::Toggle)
+        field.binding.key == "vsync"
+            && field.in_app.control == Some(repo_tools::config::UiControl::Toggle)
     }));
 }
 
@@ -189,11 +250,11 @@ fn graphics_links_to_the_in_game_page() {
 fn grids_to_load_normalizes_like_the_original_window_rule() {
     let mut graphics = Graphics::default();
 
-    assert_eq!(graphics.grids_to_load, 5);
+    assert_eq!(graphics.effects.grids_to_load, 5);
     assert_eq!(graphics.cell_radius(), 2);
 
     for (grids, radius) in [(1, 2), (4, 2), (5, 2), (6, 3), (7, 3), (8, 4)] {
-        graphics.grids_to_load = grids;
+        graphics.effects.grids_to_load = grids;
         assert_eq!(graphics.cell_radius(), radius, "grids={grids}");
     }
 }
@@ -202,12 +263,15 @@ fn grids_to_load_normalizes_like_the_original_window_rule() {
 fn grids_to_load_is_config_only_and_records_the_original_key() {
     let field = settings_field("graphics", "grids_to_load");
 
-    assert!(field.config);
-    assert_eq!(field.default, Some("5"));
-    assert_eq!(field.legacy_field, Some("uGridsToLoad"));
-    assert_eq!(field.in_ui, Some(repo_tools::config::UiOverride::Hide));
-    assert_eq!(field.long, None);
-    assert_eq!(field.env, None);
+    assert!(field.behavior.config);
+    assert_eq!(field.documentation.default, Some("5"));
+    assert_eq!(field.binding.legacy_field, Some("uGridsToLoad"));
+    assert_eq!(
+        field.in_app.placement,
+        Some(repo_tools::config::UiOverride::Hide)
+    );
+    assert_eq!(field.binding.long, None);
+    assert_eq!(field.binding.env, None);
 }
 
 #[test]
@@ -215,40 +279,43 @@ fn precipitation_defaults_on_and_records_the_original_key() {
     let mut settings = Settings::default();
     let field = settings_field("graphics", "precipitation");
 
-    assert!(settings.graphics.precipitation);
-    assert!(field.config);
-    assert_eq!(field.default, Some("true"));
-    assert_eq!(field.legacy_field, Some("bPrecipitation"));
-    assert_eq!(field.ui, Some(repo_tools::config::UiControl::Toggle));
-    assert_eq!(field.in_ui, None);
+    assert!(settings.graphics.effects.precipitation);
+    assert!(field.behavior.config);
+    assert_eq!(field.documentation.default, Some("true"));
+    assert_eq!(field.binding.legacy_field, Some("bPrecipitation"));
+    assert_eq!(
+        field.in_app.control,
+        Some(repo_tools::config::UiControl::Toggle)
+    );
+    assert_eq!(field.in_app.placement, None);
     assert_eq!(
         settings.in_ui_value("graphics", "precipitation"),
         Some(UiValue::Bool { value: true })
     );
     assert!(settings.set_in_ui_value("graphics", "precipitation", UiValue::Bool { value: false }));
-    assert!(!settings.graphics.precipitation);
+    assert!(!settings.graphics.effects.precipitation);
 }
 
 #[test]
 fn antialiasing_names_and_samples_match_the_retail_choices() {
     assert_eq!(Antialiasing::default(), Antialiasing::Off);
     assert_eq!(Antialiasing::Off.samples(), 0);
-    assert_eq!(Antialiasing::Msaa2.samples(), 2);
-    assert_eq!(Antialiasing::Msaa4.samples(), 4);
-    assert_eq!(Antialiasing::Msaa8.samples(), 8);
+    assert_eq!(Antialiasing::MsaaTwo.samples(), 2);
+    assert_eq!(Antialiasing::MsaaFour.samples(), 4);
+    assert_eq!(Antialiasing::MsaaEight.samples(), 8);
     assert_eq!(Antialiasing::Off.to_string(), "off");
-    assert_eq!(Antialiasing::Msaa8.to_string(), "msaa8");
-    assert_eq!("msaa2".parse::<Antialiasing>(), Ok(Antialiasing::Msaa2));
+    assert_eq!(Antialiasing::MsaaEight.to_string(), "msaa8");
+    assert_eq!("msaa2".parse::<Antialiasing>(), Ok(Antialiasing::MsaaTwo));
     assert!("msaa3".parse::<Antialiasing>().is_err());
 }
 
 #[test]
-fn defaults_and_in_game_accessors_come_from_the_schema() {
+fn defaults_and_display_accessors_come_from_the_schema() {
     let mut settings = Settings::default();
     assert!(settings.display.vsync);
     assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
-    assert!(!settings.graphics.bloom);
-    assert!(settings.graphics.auto_exposure);
+    assert!(!settings.graphics.effects.bloom);
+    assert!(settings.graphics.effects.auto_exposure);
     assert!((settings.debug.move_speed - 308.0).abs() < f32::EPSILON);
     assert!((settings.debug.game_hour - 10.0).abs() < f32::EPSILON);
     assert!(!settings.debug.flying);
@@ -259,6 +326,11 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
     );
     assert!(settings.set_in_ui_value("display", "vsync", UiValue::Bool { value: false }));
     assert!(!settings.display.vsync);
+}
+
+#[test]
+fn graphics_accessors_update_antialiasing() {
+    let mut settings = Settings::default();
 
     assert_eq!(
         settings.in_ui_value("graphics", "antialiasing"),
@@ -273,7 +345,7 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
             value: "msaa8".to_string()
         }
     ));
-    assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa8);
+    assert_eq!(settings.graphics.antialiasing, Antialiasing::MsaaEight);
     assert!(!settings.set_in_ui_value(
         "graphics",
         "antialiasing",
@@ -281,98 +353,19 @@ fn defaults_and_in_game_accessors_come_from_the_schema() {
             value: "bogus".to_string()
         }
     ));
-    assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa8);
-    assert!(settings.set_in_ui_value("graphics", "bloom", UiValue::Bool { value: true }));
-    assert!(settings.graphics.bloom);
-    assert!(!settings.graphics.auto_exposure);
-    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: true }));
-    assert!(settings.graphics.auto_exposure);
-    assert!(!settings.graphics.bloom);
-    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: false }));
-    assert!(!settings.graphics.auto_exposure);
+    assert_eq!(settings.graphics.antialiasing, Antialiasing::MsaaEight);
 }
 
 #[test]
-fn debug_hdr_overrides_start_off_with_schema_sliders() {
-    let settings = Settings::default();
-    assert!(!settings.debug.hdr_override);
-    assert!((settings.debug.hdr_target_luminance - 1.2).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_upper_luminance_clamp - 1.0).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_eye_adapt_speed - 0.9).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_bright_clamp - 0.6).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_bright_scale - 2.0).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_blur_radius - 7.0).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_min_exposure - 0.5).abs() < f32::EPSILON);
-    assert!((settings.debug.hdr_max_exposure - 2.0).abs() < f32::EPSILON);
-
-    let toggle = settings_field("debug", "hdr_override");
-    assert_eq!(toggle.ui, Some(repo_tools::config::UiControl::Toggle));
-
-    let slider = settings_field("debug", "hdr_target_luminance");
-    assert_eq!(slider.ui, Some(repo_tools::config::UiControl::Slider));
-    assert_eq!(
-        slider.range,
-        Some(repo_tools::config::UiRange {
-            min: 0.1,
-            max: 4.0,
-            step: 0.05,
-        })
-    );
-}
-
-#[test]
-fn linked_in_game_settings_reset_and_enable_rules() {
+fn graphics_accessors_update_effects() {
     let mut settings = Settings::default();
-    let enable = UiValue::Bool { value: true };
-    assert!(settings.set_in_ui_value("graphics", "bloom", enable));
-    assert!(settings.graphics.bloom);
-    assert!(!settings.graphics.auto_exposure);
-    assert!(settings.reset_in_ui_value("graphics", "bloom"));
-    assert!(!settings.graphics.bloom);
 
-    assert!(settings.set_in_ui_value(
-        "graphics",
-        "antialiasing",
-        UiValue::Text {
-            value: "msaa2".to_string()
-        }
-    ));
-    assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa2);
-    assert!(settings.reset_in_ui_value("graphics", "antialiasing"));
-    assert_eq!(settings.graphics.antialiasing, Antialiasing::Off);
-}
-
-#[test]
-fn enum_metadata_carries_the_ui_label() {
-    let field = settings_field("graphics", "antialiasing");
-    let labels = field
-        .values
-        .iter()
-        .map(repo_tools::config::ValueMeta::display_label)
-        .collect::<Vec<_>>();
-    assert_eq!(labels, ["Off", "2x", "4x", "8x"]);
-}
-
-#[test]
-fn target_filters_separate_cpu_gpu_and_frame() {
-    assert!(TraceTargets::Cpu.records_span("openfnv_host"));
-    assert!(!TraceTargets::Cpu.records_span("openfnv_render"));
-    assert!(TraceTargets::Gpu.records_span("openfnv_render"));
-    assert!(!TraceTargets::Gpu.records_span("openfnv_host"));
-    assert!(!TraceTargets::Frame.records_span("openfnv_host"));
-    assert!(TraceTargets::Frame.records_frame());
-    assert!(!TraceTargets::Off.records_frame());
-}
-
-#[test]
-fn quest_script_delay_is_config_only_and_records_the_original_key() {
-    let settings = Settings::default();
-    let field = settings_field("gameplay", "quest_script_delay");
-
-    assert!((settings.gameplay.quest_script_delay - 5.0).abs() < f32::EPSILON);
-    assert!(field.config);
-    assert_eq!(field.default, Some("5"));
-    assert_eq!(field.legacy_field, Some("fQuestScriptDelayTime"));
-    assert_eq!(field.long, None);
-    assert_eq!(field.env, None);
+    assert!(settings.set_in_ui_value("graphics", "bloom", UiValue::Bool { value: true }));
+    assert!(settings.graphics.effects.bloom);
+    assert!(!settings.graphics.effects.auto_exposure);
+    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: true }));
+    assert!(settings.graphics.effects.auto_exposure);
+    assert!(!settings.graphics.effects.bloom);
+    assert!(settings.set_in_ui_value("graphics", "auto_exposure", UiValue::Bool { value: false }));
+    assert!(!settings.graphics.effects.auto_exposure);
 }

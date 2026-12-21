@@ -29,7 +29,7 @@ fn builds_the_retail_dlc_rain_models_when_available() {
     let system = decode(&rain);
     let geometry = build_system(&system);
 
-    assert_eq!(geometry.particle_count, 300);
+    assert_eq!(geometry.particle_count.value(), 300);
     assert_eq!(geometry.vertices.len(), 300 * 4);
     approx(geometry.bounds.min.x, -768.0);
     approx(geometry.bounds.max.x, 768.0);
@@ -38,9 +38,10 @@ fn builds_the_retail_dlc_rain_models_when_available() {
     assert!(geometry.bounds.min.z <= 0.0 && geometry.bounds.min.z >= -1.5001);
     assert!(geometry.bounds.max.z >= 0.0 && geometry.bounds.max.z <= 1.5001);
 
-    let speed =
-        (geometry.velocity.x.powi(2) + geometry.velocity.y.powi(2) + geometry.velocity.z.powi(2))
-            .sqrt();
+    let speed = (geometry.motion.velocity.x.powi(2)
+        + geometry.motion.velocity.y.powi(2)
+        + geometry.motion.velocity.z.powi(2))
+    .sqrt();
     approx(speed, 3.0);
     approx(geometry.vertices[0].position.x, -32.0);
 
@@ -61,6 +62,7 @@ fn builds_the_retail_dlc_rain_models_when_available() {
             build_geometry(system, 17 + index as u32)
                 .expect("geometry")
                 .particle_count
+                .value()
         })
         .collect();
     assert_eq!(counts, [225, 375, 225]);

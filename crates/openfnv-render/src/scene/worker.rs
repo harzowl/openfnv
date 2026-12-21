@@ -15,7 +15,7 @@ use openfnv_assets::AssetSource;
 use openfnv_core::{
     ByteRgba, CancelToken, JobOutcome, JobPolicy, KeyedService, WindowError, WindowKey,
 };
-use openfnv_models::{ChunkCacheMetrics, ModelCache};
+use openfnv_models::{CacheStats, ChunkCacheMetrics, ModelCache};
 use openfnv_world::World;
 
 use crate::GameAssets;
@@ -181,7 +181,7 @@ impl SceneService {
                 let snapshots = {
                     let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
-                    ChunkSnapshot::window(&world, key.cell, key.radius)
+                    ChunkSnapshot::window(&world, key.cell, key.radius())
                 };
                 let Some(snapshots) = snapshots else {
                     return JobOutcome::Failed {
@@ -271,11 +271,13 @@ impl<K: Copy + Eq + Hash, T> ChunkCache<K, T> {
     /// Returns the prepared-chunk cache bounds, residency and hit counters.
     pub(crate) fn metrics(&self) -> ChunkCacheMetrics {
         ChunkCacheMetrics {
-            entries: self.entries.len(),
-            max_entries: MAX_CACHED_CHUNKS,
-            hits: self.hits,
-            misses: self.misses,
-            evictions: self.evictions,
+            stats: CacheStats {
+                entries: self.entries.len(),
+                max_entries: MAX_CACHED_CHUNKS,
+                hits: self.hits,
+                misses: self.misses,
+                evictions: self.evictions,
+            },
         }
     }
 }
@@ -292,7 +294,7 @@ fn build_window(
     let span = tracing::trace_span!(
         "build_world_scene",
         cell = key.cell.raw(),
-        radius = key.radius,
+        radius = key.radius(),
         chunks = tracing::field::Empty,
         meshes = tracing::field::Empty,
         textures = tracing::field::Empty
@@ -309,7 +311,7 @@ fn build_window(
     models.trace_window_cache_metrics(assets, cache.metrics());
     tracing::info!(
         cell = key.cell.raw(),
-        radius = key.radius,
+        radius = key.radius(),
         chunks = chunks.len(),
         meshes,
         textures,
@@ -394,6 +396,7 @@ impl PreparedChunk {
     pub(crate) fn from_scene(scene: SceneChunk, cancel: &CancelToken) -> Option<Self> {
         let _span = tracing::trace_span!("prepare_scene_chunk").entered();
         let images = scene
+            .contents
             .textures
             .iter()
             .map(image_from_dds)
@@ -403,10 +406,14 @@ impl PreparedChunk {
             return None;
         }
 
-        let mut meshes = VecDeque::with_capacity(scene.meshes.len());
+        let mut meshes = VecDeque::with_capacity(scene.contents.meshes.len());
 
-        for ((scene_mesh, fade), imposter) in
-            scene.meshes.iter().zip(&scene.fades).zip(&scene.imposters)
+        for ((scene_mesh, fade), imposter) in scene
+            .contents
+            .meshes
+            .iter()
+            .zip(&scene.contents.fades)
+            .zip(&scene.contents.imposters)
         {
             if cancel.is_cancelled() {
                 return None;

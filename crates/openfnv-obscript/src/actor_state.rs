@@ -1,6 +1,7 @@
 //! Runtime actor, faction, actor-value and death state shared by scripts.
 
 use std::collections::BTreeMap;
+use std::ops::{Deref, DerefMut};
 
 use openfnv_core::FormId;
 use openfnv_data::ActorValue;
@@ -18,33 +19,9 @@ pub(crate) struct ActorValueLayers {
     pub(crate) damage: f32,
 }
 
-/// Script-written state for one actor reference or the player.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct ActorState {
-    /// Per-value overrides keyed by actor-value index.
-    pub(crate) values: BTreeMap<u8, ActorValueLayers>,
-
-    /// Runtime faction memberships, seeded from the actor base on first access.
-    pub(crate) factions: Option<BTreeMap<FormId, i8>>,
-
-    /// Perk ranks keyed by perk form; absent or zero means not owned.
-    pub(crate) perks: BTreeMap<FormId, u8>,
-
-    /// Target-specific disposition overrides keyed by target actor form.
-    pub(crate) dispositions: BTreeMap<FormId, i32>,
-
-    /// Whether the actor has entered the dead state.
-    pub(crate) dead: bool,
-
-    /// Game-clock hour at which the actor died.
-    pub(crate) dead_at: Option<f32>,
-
-    /// Actor that caused the scripted kill.
-    pub(crate) killer: Option<FormId>,
-
-    /// Cause-of-death code reported by `GetCauseofDeath`.
-    pub(crate) cause_of_death: Option<i32>,
-
+/// Optional level calculation overrides for one actor.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ActorLevelOverrides {
     /// Optional level override set by `SetLevel`.
     pub(crate) level_override: Option<u16>,
 
@@ -56,12 +33,13 @@ pub(crate) struct ActorState {
 
     /// Optional maximum calculated level override.
     pub(crate) level_calc_max: Option<u16>,
+}
 
-    /// Optional sex override used by `SexChange` or reference overrides.
-    pub(crate) sex_override: Option<bool>,
-
-    /// Replacement display name set by `SetActorFullName`.
-    pub(crate) full_name: Option<String>,
+/// Death, social, crime and invulnerability flags for one actor.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ActorSocialState {
+    /// Whether the actor has entered the dead state.
+    pub(crate) dead: bool,
 
     /// Unconscious flag set by `SetUnconscious`.
     pub(crate) unconscious: bool,
@@ -81,11 +59,62 @@ pub(crate) struct ActorState {
     /// Whether crimes committed by the actor are ignored.
     pub(crate) ignore_crime: bool,
 
+    /// Player god-mode style invulnerability toggle.
+    pub(crate) invulnerable: bool,
+}
+
+/// Script-written state for one actor reference or the player.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ActorState {
+    /// Per-value overrides keyed by actor-value index.
+    pub(crate) values: BTreeMap<u8, ActorValueLayers>,
+
+    /// Runtime faction memberships, seeded from the actor base on first access.
+    pub(crate) factions: Option<BTreeMap<FormId, i8>>,
+
+    /// Perk ranks keyed by perk form; absent or zero means not owned.
+    pub(crate) perks: BTreeMap<FormId, u8>,
+
+    /// Target-specific disposition overrides keyed by target actor form.
+    pub(crate) dispositions: BTreeMap<FormId, i32>,
+
+    /// Game-clock hour at which the actor died.
+    pub(crate) dead_at: Option<f32>,
+
+    /// Actor that caused the scripted kill.
+    pub(crate) killer: Option<FormId>,
+
+    /// Cause-of-death code reported by `GetCauseofDeath`.
+    pub(crate) cause_of_death: Option<i32>,
+
+    /// Optional sex override used by `SexChange` or reference overrides.
+    pub(crate) sex_override: Option<bool>,
+
+    /// Replacement display name set by `SetActorFullName`.
+    pub(crate) full_name: Option<String>,
+
     /// Reference-specific essential override.
     pub(crate) essential_override: Option<bool>,
 
-    /// Player god-mode style invulnerability toggle.
-    pub(crate) invulnerable: bool,
+    /// Death, social, crime and invulnerability flags.
+    pub(crate) social: ActorSocialState,
+
+    /// Optional level calculation overrides.
+    pub(crate) level_overrides: ActorLevelOverrides,
+}
+
+impl Deref for ActorState {
+    type Target = ActorSocialState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.social
+    }
+}
+
+impl DerefMut for ActorState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.social
+    }
 }
 
 impl ActorState {

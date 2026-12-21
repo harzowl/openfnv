@@ -33,7 +33,7 @@ impl Session {
             world
                 .reference_actor(line.speaker)
                 .or_else(|| world.actor_base_by_form(line.speaker))
-                .and_then(|actor| actor.name.clone())
+                .and_then(|actor| actor.identity.name.clone())
         })
         .unwrap_or_else(|| "Speaker".to_string())
     }
@@ -109,7 +109,7 @@ impl Session {
             .map(|response| response.response_number.max(1))
             .unwrap_or(1);
         let plugin_index = usize::from(line.info.plugin_id().raw());
-        let plugin = self.plugins.get(plugin_index)?;
+        let plugin = self.persistence.plugins.get(plugin_index)?;
 
         self.with_world(|world| {
             let info = world.dialogue_info_by_form(line.info)?;
@@ -158,7 +158,7 @@ impl Session {
             world
                 .reference_actor(speaker)
                 .or_else(|| world.actor_base_by_form(speaker))
-                .and_then(|actor| actor.voice_type)?
+                .and_then(|actor| actor.relations.voice_type)?
         };
 
         world

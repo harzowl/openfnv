@@ -45,11 +45,8 @@ pub struct GeometryData {
     /// dropped.
     pub indices: Vec<u32>,
 
-    /// Bound-sphere centre.
-    pub bound_center: Position,
-
-    /// Radius of the block's bound sphere in NIF units.
-    pub bound_radius: f32,
+    /// Bound sphere of the block in NIF units.
+    pub bounds: BoundingSphere,
 
     /// Linked `NiAdditionalGeometryData` block, when present.
     pub additional_data: Option<u32>,
@@ -91,8 +88,10 @@ impl Nif {
             (Vec::new(), Vec::new())
         };
         let center = Components::read(&mut cursor)?;
-        let bound_center = Position::new(center.x, center.y, center.z);
-        let bound_radius = cursor.f32()?;
+        let bounds = BoundingSphere {
+            center: Position::new(center.x, center.y, center.z),
+            radius: Radius::new(cursor.f32()?),
+        };
         let has_colors = cursor.u8()? != 0;
         let colors = if has_colors {
             read_colors(&mut cursor, vertex_count)?
@@ -120,8 +119,7 @@ impl Nif {
             uvs,
             colors,
             indices,
-            bound_center,
-            bound_radius,
+            bounds,
             additional_data,
         }))
     }
@@ -225,6 +223,44 @@ fn read_triangles(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u3
     Ok(indices)
 }
 
+/// Reads one strip point list and appends alternating triangles.
+fn append_strip(
+    cursor: &mut Cursor<'_>,
+    vertex_count: usize,
+    length: usize,
+    indices: &mut Vec<u32>,
+) -> Result<()> {
+    cursor.ensure_count(length, POINT_INDEX_BYTES)?;
+
+    let mut points = Vec::with_capacity(length);
+
+    for _ in 0..length {
+        points.push(cursor.u16()?);
+    }
+
+    for index in 2..points.len() {
+        if index % 2 == 0 {
+            push_triangle(
+                indices,
+                vertex_count,
+                points[index - 2],
+                points[index - 1],
+                points[index],
+            )?;
+        } else {
+            push_triangle(
+                indices,
+                vertex_count,
+                points[index - 2],
+                points[index],
+                points[index - 1],
+            )?;
+        }
+    }
+
+    Ok(())
+}
+
 /// Reads a strip payload and expands each strip to triangles.
 fn read_strips(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>> {
     let _count = cursor.u16()?;
@@ -241,37 +277,8 @@ fn read_strips(cursor: &mut Cursor<'_>, vertex_count: usize) -> Result<Vec<u32>>
     let mut indices = Vec::new();
 
     for length in lengths {
-        if !has_points {
-            continue;
-        }
-
-        let length = usize::from(length);
-        cursor.ensure_count(length, POINT_INDEX_BYTES)?;
-
-        let mut points = Vec::with_capacity(length);
-
-        for _ in 0..length {
-            points.push(cursor.u16()?);
-        }
-
-        for index in 2..points.len() {
-            if index % 2 == 0 {
-                push_triangle(
-                    &mut indices,
-                    vertex_count,
-                    points[index - 2],
-                    points[index - 1],
-                    points[index],
-                )?;
-            } else {
-                push_triangle(
-                    &mut indices,
-                    vertex_count,
-                    points[index - 2],
-                    points[index],
-                    points[index - 1],
-                )?;
-            }
+        if has_points {
+            append_strip(cursor, vertex_count, usize::from(length), &mut indices)?;
         }
     }
 

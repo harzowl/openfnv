@@ -263,6 +263,29 @@ fn prepare_lod_chunks(
     Some(PreparedLodChunks { chunks, counts })
 }
 
+/// Records prepared asset counts on the trace span and emits the completion log.
+fn record_prepared_lod_window(
+    span: &tracing::Span,
+    worldspace: FormId,
+    request: &TerrainLodRequest,
+    chunks: &[Arc<PreparedLodChunk>],
+    counts: &LodWindowCounts,
+    blocks: &[Arc<PreparedObjectBlock>],
+) {
+    span.record("textures", counts.textures);
+    span.record("chunks", chunks.len());
+    span.record("meshes", counts.meshes);
+    tracing::info!(
+        worldspace = worldspace.raw(),
+        nodes = request.nodes.len(),
+        chunks = chunks.len(),
+        blocks = blocks.len(),
+        meshes = counts.meshes,
+        textures = counts.textures,
+        "terrain lod prepared"
+    );
+}
+
 /// Builds every selected terrain LOD chunk, reusing cached nodes.
 fn build_lod_window(
     assets: &AssetSource,
@@ -306,18 +329,7 @@ fn build_lod_window(
         return JobOutcome::Cancelled;
     };
     models.trace_window_cache_metrics(assets, cache.metrics());
-    span.record("textures", counts.textures);
-    span.record("chunks", chunks.len());
-    span.record("meshes", counts.meshes);
-    tracing::info!(
-        worldspace = worldspace.raw(),
-        nodes = request.nodes.len(),
-        chunks = chunks.len(),
-        blocks = blocks.len(),
-        meshes = counts.meshes,
-        textures = counts.textures,
-        "terrain lod prepared"
-    );
+    record_prepared_lod_window(&span, worldspace, request, &chunks, &counts, &blocks);
 
     JobOutcome::Completed {
         value: TerrainLodWindow { chunks, blocks },

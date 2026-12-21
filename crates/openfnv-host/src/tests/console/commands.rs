@@ -199,7 +199,10 @@ fn console_weather_commands_use_declaration_aliases_and_session_weather() {
         .add_form(FormId::from_raw(0x120), RecordKind::Weather, 0)
         .expect("weather form");
     let weather = openfnv_data::Weather {
-        editor_id: Some("TestRain".to_string()),
+        identity: openfnv_data::WeatherIdentity {
+            editor_id: Some("TestRain".to_string()),
+            ..openfnv_data::WeatherIdentity::default()
+        },
         ..Default::default()
     };
     world
@@ -266,13 +269,44 @@ fn definition_matches_entry(
     use openfnv_obscript::CommandStatus;
 
     let name = &definition.name;
-    let mut failures = Vec::new();
+    let mut failures = definition_identity_failures(definition, entry);
     let expected_status = CommandStatus::Implemented;
-    let expected_parameters = if definition.unimplemented {
-        definition.parameters.len()
+    let expected_parameters = if definition.ownership.unimplemented {
+        definition.schema.parameters.len()
     } else {
-        definition.arguments.len()
+        definition.schema.arguments.len()
     };
+
+    if entry.requires_reference != definition.ownership.owner {
+        failures.push(format!("{name}: owner flag differs from declaration"));
+    }
+
+    if entry.blocker != definition.blocker {
+        failures.push(format!("{name}: blocker differs from declaration"));
+    }
+
+    if (entry.status == expected_status) != !definition.ownership.unimplemented {
+        failures.push(format!(
+            "{name}: implemented status differs from declaration"
+        ));
+    }
+
+    if entry.parameters.len() != expected_parameters {
+        failures.push(format!(
+            "{name}: {} parameters != declaration {expected_parameters}",
+            entry.parameters.len()
+        ));
+    }
+
+    failures
+}
+
+fn definition_identity_failures(
+    definition: &openfnv_obscript::CommandDefinition,
+    entry: &openfnv_obscript::CommandInfo,
+) -> Vec<String> {
+    let name = &definition.name;
+    let mut failures = Vec::new();
 
     if entry.name != *name {
         failures.push(format!("{name}: canonical table name is {}", entry.name));
@@ -288,27 +322,6 @@ fn definition_matches_entry(
 
     if entry.documentation != definition.documentation {
         failures.push(format!("{name}: documentation differs from declaration"));
-    }
-
-    if entry.requires_reference != definition.owner {
-        failures.push(format!("{name}: owner flag differs from declaration"));
-    }
-
-    if entry.blocker != definition.blocker {
-        failures.push(format!("{name}: blocker differs from declaration"));
-    }
-
-    if (entry.status == expected_status) != !definition.unimplemented {
-        failures.push(format!(
-            "{name}: implemented status differs from declaration"
-        ));
-    }
-
-    if entry.parameters.len() != expected_parameters {
-        failures.push(format!(
-            "{name}: {} parameters != declaration {expected_parameters}",
-            entry.parameters.len()
-        ));
     }
 
     failures
@@ -381,7 +394,10 @@ fn unimplemented_declarations_are_known_but_non_runnable() {
 
     for name in ["ToggleCollisionGeometry", "SkipAnim"] {
         let definition = CommandDefinition::find(name).expect("unimplemented declaration");
-        assert!(definition.unimplemented, "{name} should be unimplemented");
+        assert!(
+            definition.ownership.unimplemented,
+            "{name} should be unimplemented"
+        );
         assert!(!registered_console_commands().contains(&name), "{name}");
         assert!(!registered_script_commands().contains(&name), "{name}");
     }

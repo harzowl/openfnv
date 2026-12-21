@@ -79,48 +79,54 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
         BackgroundColor(POPUP_BACKGROUND),
         ConsoleNodeKind::SuggestionPopup,
     ))
-    .with_children(|popup| {
-        popup
-            .spawn((
-                Node {
-                    width: full_percent(),
-                    height: Val::Px(0.0),
-                    overflow: Overflow::clip(),
-                    display: hidden_display(),
-                    ..Node::default()
-                },
-                RelativeCursorPosition::default(),
-                ConsoleNodeKind::SuggestionList,
-                ConsoleSuggestionList,
-            ))
-            .with_children(|list| {
-                list.spawn((
-                    suggestion_highlight_node(),
-                    BackgroundColor(super::SELECTION_COLOR),
-                    ConsoleNodeKind::SuggestionHighlight,
-                ));
-                list.spawn((
-                    console_text(
-                        "",
-                        SUGGESTION_FONT_SIZE,
-                        Color::WHITE,
-                        ConsoleTextKind::SuggestionList,
-                    ),
-                    ConsoleSuggestionText,
-                    absolute_node(Val::Px(POPUP_PADDING_X), Val::Px(0.0)),
-                ));
-                list.spawn((
-                    console_text(
-                        "",
-                        SUGGESTION_FONT_SIZE,
-                        SUGGESTION_DESCRIPTION_COLOR,
-                        ConsoleTextKind::SuggestionDescription,
-                    ),
-                    absolute_node(Val::Px(0.0), Val::Px(0.0)),
-                    ConsoleNodeKind::SuggestionDescription,
-                ));
-            });
-    });
+    .with_children(spawn_suggestion_list);
+}
+
+/// Spawns the clipped suggestion list container inside the popup.
+fn spawn_suggestion_list(popup: &mut ChildSpawnerCommands<'_>) {
+    popup
+        .spawn((
+            Node {
+                width: full_percent(),
+                height: Val::Px(0.0),
+                overflow: Overflow::clip(),
+                display: hidden_display(),
+                ..Node::default()
+            },
+            RelativeCursorPosition::default(),
+            ConsoleNodeKind::SuggestionList,
+            ConsoleSuggestionList,
+        ))
+        .with_children(spawn_suggestion_rows);
+}
+
+/// Spawns the highlight, candidate text and description children of the suggestion list.
+fn spawn_suggestion_rows(list: &mut ChildSpawnerCommands<'_>) {
+    list.spawn((
+        suggestion_highlight_node(),
+        BackgroundColor(super::SELECTION_COLOR),
+        ConsoleNodeKind::SuggestionHighlight,
+    ));
+    list.spawn((
+        console_text(
+            "",
+            SUGGESTION_FONT_SIZE,
+            Color::WHITE,
+            ConsoleTextKind::SuggestionList,
+        ),
+        ConsoleSuggestionText,
+        absolute_node(Val::Px(POPUP_PADDING_X), Val::Px(0.0)),
+    ));
+    list.spawn((
+        console_text(
+            "",
+            SUGGESTION_FONT_SIZE,
+            SUGGESTION_DESCRIPTION_COLOR,
+            ConsoleTextKind::SuggestionDescription,
+        ),
+        absolute_node(Val::Px(0.0), Val::Px(0.0)),
+        ConsoleNodeKind::SuggestionDescription,
+    ));
 }
 
 /// Builds the hidden selected-row highlight inside the suggestion list.

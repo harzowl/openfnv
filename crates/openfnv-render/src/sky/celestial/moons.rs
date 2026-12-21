@@ -12,19 +12,13 @@ pub(crate) const MOON_SHADOW_TEXTURE: &str = "Textures\\Sky\\MoonShadow.dds";
 /// Engine defaults for the Masser settings.
 const MASSER_DEFAULTS: MoonSettings = MoonSettings {
     fade: FadeAngles::new(55.0, 45.0),
-    shadow_early_fade: 0.5,
-    speed: 0.25,
-    z_offset: 35.0,
-    size: 94.0,
+    parameters: MoonParameters::new(0.5, 0.25, 35.0, 94.0),
 };
 
 /// Engine defaults for the Secunda settings.
 const SECUNDA_DEFAULTS: MoonSettings = MoonSettings {
     fade: FadeAngles::new(55.0, 40.0),
-    shadow_early_fade: 0.5,
-    speed: 0.3,
-    z_offset: 50.0,
-    size: 40.0,
+    parameters: MoonParameters::new(0.5, 0.3, 50.0, 40.0),
 };
 
 /// Start and end angles of one moon fade transition.
@@ -45,12 +39,9 @@ impl FadeAngles {
     }
 }
 
-/// One climate moon's settings from game settings with executable defaults.
+/// Motion, shadow and size parameters for one moon.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct MoonSettings {
-    /// Fade transition angles.
-    fade: FadeAngles,
-
+struct MoonParameters {
     /// Extra angle for the narrow shadow fade.
     shadow_early_fade: f32,
 
@@ -62,6 +53,33 @@ struct MoonSettings {
 
     /// Half extent of the moon quad in sky units.
     size: f32,
+}
+
+impl MoonParameters {
+    /// Builds moon parameters from their named tuning values.
+    const fn new(shadow_early_fade: f32, speed: f32, z_offset: f32, size: f32) -> Self {
+        Self {
+            shadow_early_fade,
+            speed,
+            z_offset,
+            size,
+        }
+    }
+
+    /// Builds the narrow shadow fade angles from the main fade angles.
+    const fn shadow_fade(self, fade: FadeAngles) -> FadeAngles {
+        FadeAngles::new(fade.end, fade.end - self.shadow_early_fade)
+    }
+}
+
+/// One climate moon's settings from game settings with executable defaults.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct MoonSettings {
+    /// Fade transition angles.
+    fade: FadeAngles,
+
+    /// Motion, shadow and size tuning values.
+    parameters: MoonParameters,
 }
 
 /// Which climate moon a look describes.
@@ -84,39 +102,60 @@ impl MoonKind {
     }
 }
 
-/// Resolved look for one climate moon.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct MoonLook {
-    /// Which moon this is.
-    pub kind: MoonKind,
-
-    /// Phase texture path, or `None` for the new-moon phase.
-    pub texture: Option<&'static str>,
-
-    /// Shared shadow texture path.
-    pub shadow_texture: &'static str,
-
+/// Orbital position, rotation and quad extent for one moon.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct MoonOrbit {
     /// Current orbital position in degrees, from `0..360`.
     pub position: f32,
 
     /// Quad half extent in sky units.
     pub size: f32,
 
+    /// Bevy orbital rotation for the moon root.
+    ///
+    /// The renderer consumes this foreign quaternion at its transform boundary.
+    pub rotation: Quat,
+}
+
+/// Moon and shadow opacity for one moon.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct MoonOpacity {
     /// Moon quad opacity.
     pub alpha: f32,
 
     /// Shadow quad opacity, capped by the star fade.
     pub shadow_alpha: f32,
+}
 
-    /// Bevy orbital rotation for the moon root.
-    ///
-    /// The renderer consumes this foreign quaternion at its transform boundary.
-    pub rotation: Quat,
+/// Phase and shadow texture selection for one moon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MoonTextures {
+    /// Phase texture path, or `None` for the new-moon phase.
+    pub texture: Option<&'static str>,
+
+    /// Shared shadow texture path.
+    pub shadow_texture: &'static str,
 
     /// Current phase index in `0..8`.
     ///
     /// Selects the phase texture and orbital angle for the displayed moon.
     pub phase: usize,
+}
+
+/// Resolved look for one climate moon.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct MoonLook {
+    /// Which moon this is.
+    pub kind: MoonKind,
+
+    /// Orbital position, rotation and size.
+    pub orbit: MoonOrbit,
+
+    /// Moon and shadow opacity.
+    pub opacity: MoonOpacity,
+
+    /// Phase and shadow texture selection.
+    pub textures: MoonTextures,
 }
 
 /// Resolved Masser and Secunda looks for one frame.
@@ -185,25 +224,29 @@ fn resolve_one(
     stars_alpha: f32,
 ) -> MoonLook {
     let settings = settings_for(world, kind);
-    let position = moon_position(settings.speed, hour, days_passed);
+    let parameters = settings.parameters;
+    let position = moon_position(parameters.speed, hour, days_passed);
     let alpha = moon_visibility(position, settings.fade);
-    let shadow_fade = FadeAngles::new(
-        settings.fade.end,
-        settings.fade.end - settings.shadow_early_fade,
-    );
+    let shadow_fade = parameters.shadow_fade(settings.fade);
     let shadow_alpha = moon_shadow_visibility(position, shadow_fade).min(stars_alpha);
 
     MoonLook {
         kind,
-        texture: kind.phase_texture(phase),
-        shadow_texture: MOON_SHADOW_TEXTURE,
-        position,
-        size: settings.size,
-        alpha,
-        shadow_alpha,
-        rotation: Quat::from_rotation_x(position * PI / 180.0)
-            * Quat::from_rotation_y(-settings.z_offset * PI / 180.0),
-        phase,
+        orbit: MoonOrbit {
+            position,
+            size: parameters.size,
+            rotation: Quat::from_rotation_x(position * PI / 180.0)
+                * Quat::from_rotation_y(-parameters.z_offset * PI / 180.0),
+        },
+        opacity: MoonOpacity {
+            alpha,
+            shadow_alpha,
+        },
+        textures: MoonTextures {
+            texture: kind.phase_texture(phase),
+            shadow_texture: MOON_SHADOW_TEXTURE,
+            phase,
+        },
     }
 }
 
@@ -229,20 +272,23 @@ fn settings_for(world: &World, kind: MoonKind) -> MoonSettings {
         ),
     };
     let float = |name: &str, fallback: f32| world.game_setting_float(name).unwrap_or(fallback);
+    let parameters = defaults.parameters;
     let size = world
         .game_setting_int(names.5)
         .filter(|value| *value > 0)
-        .map_or(defaults.size, |value| value as f32);
+        .map_or(parameters.size, |value| value as f32);
 
     MoonSettings {
         fade: FadeAngles::new(
             float(names.0, defaults.fade.start),
             float(names.1, defaults.fade.end),
         ),
-        shadow_early_fade: float(names.2, defaults.shadow_early_fade),
-        speed: float(names.3, defaults.speed),
-        z_offset: float(names.4, defaults.z_offset),
-        size,
+        parameters: MoonParameters::new(
+            float(names.2, parameters.shadow_early_fade),
+            float(names.3, parameters.speed),
+            float(names.4, parameters.z_offset),
+            size,
+        ),
     }
 }
 

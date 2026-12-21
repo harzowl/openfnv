@@ -40,8 +40,8 @@ struct SpawnedObjectSegment {
     visible: bool,
 }
 
-/// One spawned distant-object block and its shared assets.
-struct SpawnedObjectBlock {
+/// Segment entities and owned assets shared by spawned and retiring blocks.
+struct ObjectBlockRecord {
     /// Entities for the block's segments.
     segments: Vec<SpawnedObjectSegment>,
 
@@ -58,33 +58,42 @@ struct SpawnedObjectBlock {
     fade: AlphaFade,
 }
 
+impl ObjectBlockRecord {
+    /// Builds a block record from its spawned entities and owned assets.
+    fn new(
+        segments: Vec<SpawnedObjectSegment>,
+        meshes: Vec<Handle<Mesh>>,
+        materials: Vec<Handle<WorldMaterial>>,
+        images: Vec<Option<Handle<Image>>>,
+        fade: AlphaFade,
+    ) -> Self {
+        Self {
+            segments,
+            meshes,
+            materials,
+            images,
+            fade,
+        }
+    }
+}
+
+/// One spawned distant-object block and its shared assets.
+struct SpawnedObjectBlock {
+    /// Segment entities and owned assets.
+    record: ObjectBlockRecord,
+}
+
 /// One hidden distant-object block waiting for asset release.
 struct RetiredObjectBlock {
-    /// Entities to despawn.
-    segments: Vec<SpawnedObjectSegment>,
-
-    /// Mesh handles to release.
-    meshes: Vec<Handle<Mesh>>,
-
-    /// Material handles to release.
-    materials: Vec<Handle<WorldMaterial>>,
-
-    /// Atlas image handles to release.
-    images: Vec<Option<Handle<Image>>>,
-
-    /// Fade state while the block leaves the visible window.
-    fade: AlphaFade,
+    /// Segment entities and owned assets awaiting release.
+    record: ObjectBlockRecord,
 }
 
 impl SpawnedObjectBlock {
     /// Converts a spawned block into its retirement record.
     fn into_retired(self) -> RetiredObjectBlock {
         RetiredObjectBlock {
-            segments: self.segments,
-            meshes: self.meshes,
-            materials: self.materials,
-            images: self.images,
-            fade: self.fade,
+            record: self.record,
         }
     }
 }
@@ -205,10 +214,10 @@ impl ObjectLodStream {
 
     /// Starts a leaving block's fade and queues it for delayed release.
     fn retire_block(&mut self, commands: &mut Commands, mut block: SpawnedObjectBlock) {
-        block.fade.set_target(0.0);
+        block.record.fade.set_target(0.0);
 
-        if block.fade.is_hidden() {
-            for segment in &block.segments {
+        if block.record.fade.is_hidden() {
+            for segment in &block.record.segments {
                 commands.entity(segment.entity).insert(Visibility::Hidden);
             }
         }
@@ -278,7 +287,7 @@ impl ObjectLodStream {
 
         for (key, mut block) in staged {
             if self.desired.contains(&key) && !self.current.contains_key(&key) {
-                block.fade.set_target(1.0);
+                block.record.fade.set_target(1.0);
                 self.current.insert(key, block);
             } else {
                 self.retire_block(commands, block);
@@ -295,7 +304,7 @@ impl ObjectLodStream {
         loaded: Option<&HashSet<CellCoordinate>>,
     ) {
         for block in self.current.values_mut() {
-            for segment in &mut block.segments {
+            for segment in &mut block.record.segments {
                 let show = !segment
                     .cell
                     .is_some_and(|cell| loaded.is_some_and(|loaded| loaded.contains(&cell)));
@@ -330,7 +339,7 @@ impl ObjectLodStream {
             let Some(index) = self
                 .retiring
                 .iter()
-                .position(|block| block.fade.is_hidden())
+                .position(|block| block.record.fade.is_hidden())
             else {
                 break;
             };
@@ -353,6 +362,7 @@ impl ObjectLodStream {
     pub(crate) fn block_segments(&self, key: ObjectBlockKey) -> Option<ObjectBlockSegments> {
         self.current.get(&key).map(|block| {
             block
+                .record
                 .segments
                 .iter()
                 .map(|segment| ObjectBlockSegment {
@@ -368,7 +378,7 @@ impl ObjectLodStream {
     pub(crate) fn segment_count(&self) -> usize {
         self.current
             .values()
-            .map(|block| block.segments.len())
+            .map(|block| block.record.segments.len())
             .sum()
     }
 
@@ -377,7 +387,7 @@ impl ObjectLodStream {
     pub(crate) fn block_material(&self, key: ObjectBlockKey) -> Option<Handle<WorldMaterial>> {
         self.current
             .get(&key)
-            .and_then(|block| block.materials.first().cloned())
+            .and_then(|block| block.record.materials.first().cloned())
     }
 
     /// Returns how many materials one current block owns for tests.
@@ -385,7 +395,7 @@ impl ObjectLodStream {
     pub(crate) fn block_material_count(&self, key: ObjectBlockKey) -> usize {
         self.current
             .get(&key)
-            .map_or(0, |block| block.materials.len())
+            .map_or(0, |block| block.record.materials.len())
     }
 }
 

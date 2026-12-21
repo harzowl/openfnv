@@ -23,9 +23,9 @@ const VIGOR_RADIUS: f32 = 220.0;
 /// Interaction radius around the house exit trigger reference.
 const EXIT_RADIUS: f32 = 320.0;
 
-/// Resolved opening scene references used by triggers and interactions.
+/// Resolved opening actor, furniture and interaction references.
 #[derive(Debug, Clone, Copy)]
-struct OpeningRefs {
+struct OpeningActors {
     /// Doc Mitchell's placed actor reference.
     doc: Option<FormId>,
 
@@ -35,6 +35,16 @@ struct OpeningRefs {
     /// Chair furniture reference used during the outro.
     chair: Option<FormId>,
 
+    /// Vig-o-matic test device reference.
+    vigor_tester: Option<FormId>,
+
+    /// Interior door leading into Goodsprings.
+    door: Option<FormId>,
+}
+
+/// Resolved opening trigger volumes.
+#[derive(Debug, Clone, Copy)]
+struct OpeningTriggers {
     /// Trigger volume around the couch.
     couch_trigger: Option<FormId>,
 
@@ -46,12 +56,16 @@ struct OpeningRefs {
 
     /// Trigger volume at the house exit.
     exit_trigger: Option<FormId>,
+}
 
-    /// Vig-o-matic test device reference.
-    vigor_tester: Option<FormId>,
+/// Resolved opening scene references used by triggers and interactions.
+#[derive(Debug, Clone, Copy)]
+struct OpeningRefs {
+    /// Actor, furniture and interaction references.
+    actors: OpeningActors,
 
-    /// Interior door leading into Goodsprings.
-    door: Option<FormId>,
+    /// Opening trigger volumes.
+    triggers: OpeningTriggers,
 }
 
 impl Session {
@@ -78,7 +92,7 @@ impl Session {
         let Some(view) = self.script_view() else {
             return false;
         };
-        let mut guard = super::lock_world(&self.world);
+        let mut guard = super::lock_world(&self.world_state.world);
 
         self.script
             .run_reference_event_with_action(&mut guard, &view, reference, block_id, action)
@@ -87,15 +101,19 @@ impl Session {
     /// Returns the opening reference form IDs resolved from the loaded cell.
     fn opening_refs(&self) -> OpeningRefs {
         self.with_world(|world| OpeningRefs {
-            doc: world.reference_by_editor_id("DocMitchellREF"),
-            couch: world.reference_by_editor_id("DocMitchellCouchREF"),
-            chair: world.reference_by_editor_id("DocMitchellChairREF"),
-            couch_trigger: reference_by_base_editor(world, "VCG01DocMitchellCouchTrigger"),
-            chair_trigger: reference_by_base_editor(world, "VCG01DocMitchellChairTrigger"),
-            vigor_trigger: reference_by_base_editor(world, "VCG01VigorTesterTrigger"),
-            exit_trigger: reference_by_base_editor(world, "GSDocMitchellExitTrigger"),
-            vigor_tester: world.reference_by_editor_id("VCG01VigorTesterREF"),
-            door: world.reference_by_editor_id("GSDocMitchellHouseIntDoorREF"),
+            actors: OpeningActors {
+                doc: world.reference_by_editor_id("DocMitchellREF"),
+                couch: world.reference_by_editor_id("DocMitchellCouchREF"),
+                chair: world.reference_by_editor_id("DocMitchellChairREF"),
+                vigor_tester: world.reference_by_editor_id("VCG01VigorTesterREF"),
+                door: world.reference_by_editor_id("GSDocMitchellHouseIntDoorREF"),
+            },
+            triggers: OpeningTriggers {
+                couch_trigger: reference_by_base_editor(world, "VCG01DocMitchellCouchTrigger"),
+                chair_trigger: reference_by_base_editor(world, "VCG01DocMitchellChairTrigger"),
+                vigor_trigger: reference_by_base_editor(world, "VCG01VigorTesterTrigger"),
+                exit_trigger: reference_by_base_editor(world, "GSDocMitchellExitTrigger"),
+            },
         })
     }
 
@@ -112,8 +130,8 @@ impl Session {
         };
 
         self.update_couch_and_chair(&refs, player);
-        self.update_proximity_trigger(refs.vigor_trigger, player, VIGOR_RADIUS);
-        self.update_proximity_trigger(refs.exit_trigger, player, EXIT_RADIUS);
+        self.update_proximity_trigger(refs.triggers.vigor_trigger, player, VIGOR_RADIUS);
+        self.update_proximity_trigger(refs.triggers.exit_trigger, player, EXIT_RADIUS);
         self.maybe_start_outro_conversation(&refs);
     }
 
@@ -122,18 +140,18 @@ impl Session {
         let stage = self.opening_quest_stage("VCG01").unwrap_or(0);
 
         if stage >= 80
-            && let (Some(doc), Some(chair)) = (refs.doc, refs.chair)
+            && let (Some(doc), Some(chair)) = (refs.actors.doc, refs.actors.chair)
         {
             self.with_script_world(|script, _world, _view| {
                 script.set_furniture_ref(doc, Some(chair));
             });
 
-            if let Some(chair_trigger) = refs.chair_trigger {
-                self.run_reference_block(chair_trigger, 24, refs.doc);
+            if let Some(chair_trigger) = refs.triggers.chair_trigger {
+                self.run_reference_block(chair_trigger, 24, refs.actors.doc);
             }
         }
 
-        let Some(couch_trigger) = refs.couch_trigger else {
+        let Some(couch_trigger) = refs.triggers.couch_trigger else {
             return;
         };
         let Some(trigger_pos) = self.reference_position(couch_trigger) else {
@@ -142,7 +160,7 @@ impl Session {
         let inside = planar_distance(player, trigger_pos) <= COUCH_RADIUS;
 
         if inside {
-            if let Some(couch) = refs.couch {
+            if let Some(couch) = refs.actors.couch {
                 self.with_script_world(|script, _world, _view| {
                     script.set_furniture_ref(PLAYER_REFERENCE, Some(couch));
                 });
@@ -172,20 +190,20 @@ impl Session {
             return;
         };
         let inside = planar_distance(player, position) <= radius;
-        let was_inside = self.opening_triggers.contains(&trigger);
+        let was_inside = self.persistence.opening_triggers.contains(&trigger);
 
         if inside && !was_inside {
-            self.opening_triggers.insert(trigger);
+            self.persistence.opening_triggers.insert(trigger);
             self.run_reference_block(trigger, 26, Some(PLAYER_REFERENCE));
         } else if !inside && was_inside {
-            self.opening_triggers.remove(&trigger);
+            self.persistence.opening_triggers.remove(&trigger);
             self.run_reference_block(trigger, 27, Some(PLAYER_REFERENCE));
         }
     }
 
     /// Starts the farewell conversation once the exit trigger reaches stage 115.
     fn maybe_start_outro_conversation(&mut self, refs: &OpeningRefs) {
-        if self.exit_conversation_started {
+        if self.flags.exit_conversation_started {
             return;
         }
 
@@ -197,11 +215,11 @@ impl Session {
             return;
         }
 
-        let Some(doc) = refs.doc else {
+        let Some(doc) = refs.actors.doc else {
             return;
         };
 
-        self.exit_conversation_started = true;
+        self.flags.exit_conversation_started = true;
         self.enqueue_dialogue_request(PendingDialogue::StartConversation {
             speaker: doc,
             target: Some(PLAYER_REFERENCE),
@@ -250,9 +268,9 @@ impl Session {
         };
 
         let candidates = [
-            (refs.vigor_tester, 220.0),
-            (refs.doc, 220.0),
-            (refs.door, 320.0),
+            (refs.actors.vigor_tester, 220.0),
+            (refs.actors.doc, 220.0),
+            (refs.actors.door, 320.0),
         ];
         let mut best: Option<(FormId, f32)> = None;
 

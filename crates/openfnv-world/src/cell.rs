@@ -9,6 +9,21 @@ use crate::reference::ReferenceHandle;
 /// Handle into the world's cell arena; stale after the cell is removed.
 pub type CellHandle = Handle<Cell>;
 
+/// One cell handle wrapped for composition into world view records.
+#[derive(Clone, Copy)]
+pub struct CellLink {
+    /// Handle identifying the cell in the world arena.
+    pub handle: CellHandle,
+}
+
+impl CellLink {
+    /// Wraps one cell handle.
+    #[must_use]
+    pub const fn new(handle: CellHandle) -> Self {
+        Self { handle }
+    }
+}
+
 /// A pose where the player can enter a cell.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spawn {

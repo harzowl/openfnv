@@ -4,6 +4,79 @@ use super::completion::{CompletionCycle, CompletionHint, CompletionPopup, MAX_SU
 use super::state::ConsoleState;
 use super::text::{char_len, char_slice};
 
+/// Suggestion popup cycle, hover, scroll and visual revision state.
+#[derive(Debug, Default)]
+pub(super) struct CompletionState {
+    /// Active Tab-completion cycle over the input token.
+    cycle: Option<CompletionCycle>,
+
+    /// Candidate index highlighted by the pointer, when hovering the popup.
+    hover: Option<usize>,
+
+    /// First candidate index visible in the suggestion popup window.
+    scroll: usize,
+
+    /// Incremented on popup-only visual state changes such as hover or scroll.
+    revision: u64,
+}
+
+impl CompletionState {
+    /// Returns the popup-only revision used to trigger redraws.
+    pub(super) const fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Returns the active completion cycle, when present.
+    pub(super) fn cycle(&self) -> Option<&CompletionCycle> {
+        self.cycle.as_ref()
+    }
+
+    /// Replaces the active completion cycle.
+    pub(super) fn set_cycle(&mut self, cycle: Option<CompletionCycle>) {
+        self.cycle = cycle;
+    }
+
+    /// Returns the pointer-highlighted candidate index, when present.
+    pub(super) const fn hover(&self) -> Option<usize> {
+        self.hover
+    }
+
+    /// Highlights one candidate index, or clears highlighting with `None`.
+    pub(super) fn set_hover(&mut self, hover: Option<usize>) {
+        self.hover = hover;
+    }
+
+    /// Clears pointer highlighting and reports whether it was set.
+    pub(super) fn take_hover(&mut self) -> Option<usize> {
+        self.hover.take()
+    }
+
+    /// Returns the first visible candidate index in the popup window.
+    pub(super) const fn scroll(&self) -> usize {
+        self.scroll
+    }
+
+    /// Sets the first visible candidate index in the popup window.
+    pub(super) fn set_scroll(&mut self, scroll: usize) {
+        self.scroll = scroll;
+    }
+
+    /// Clears cycling, hover and scroll state and bumps the revision on change.
+    pub(super) fn reset(&mut self) {
+        let changed = self.cycle.take().is_some() || self.hover.take().is_some();
+        self.scroll = 0;
+
+        if changed {
+            self.bump_revision();
+        }
+    }
+
+    /// Increments the popup revision after hover or scroll state changes.
+    pub(super) fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+    }
+}
+
 impl ConsoleState {
     /// Returns the current hint and completion candidates for the token at the caret.
     pub fn completion_hint(&self) -> Option<CompletionHint> {
@@ -15,7 +88,7 @@ impl ConsoleState {
 
     /// Returns the suggestion popup content for the token at the caret.
     pub fn completion_popup(&self) -> Option<CompletionPopup> {
-        let mut popup = if let Some(cycle) = &self.completion {
+        let mut popup = if let Some(cycle) = self.completion.cycle() {
             cycle.popup()
         } else {
             let hint = self.completion_hint()?;
@@ -28,12 +101,14 @@ impl ConsoleState {
         };
         let total = popup.candidates.len();
         let selected = self
-            .completion_hover
+            .completion
+            .hover()
             .unwrap_or(popup.selected)
             .min(total.saturating_sub(1));
         popup.selected = selected;
         popup.window_start = self
-            .completion_scroll
+            .completion
+            .scroll()
             .min(total.saturating_sub(MAX_SUGGESTION_ROWS));
 
         Some(popup)
@@ -41,7 +116,7 @@ impl ConsoleState {
 
     /// Returns the popup-only revision used to trigger redraws on hover or scroll.
     pub const fn popup_revision(&self) -> u64 {
-        self.popup_revision
+        self.completion.revision()
     }
 
     /// Accepts the next Tab-completion candidate, cycling on repeated presses.
@@ -56,13 +131,7 @@ impl ConsoleState {
 
     /// Clears completion cycling, hover and popup scroll state.
     pub(super) fn reset_completion(&mut self) {
-        let changed = self.completion.take().is_some() || self.completion_hover.take().is_some();
-
-        self.completion_scroll = 0;
-
-        if changed {
-            self.bump_popup_revision();
-        }
+        self.completion.reset();
     }
 
     /// Highlights the candidate row under the mouse inside the visible window.
@@ -83,16 +152,16 @@ impl ConsoleState {
             return;
         }
 
-        if self.completion_hover != Some(index) {
-            self.completion_hover = Some(index);
-            self.bump_popup_revision();
+        if self.completion.hover() != Some(index) {
+            self.completion.set_hover(Some(index));
+            self.completion.bump_revision();
         }
     }
 
     /// Restores keyboard selection when the pointer leaves the suggestion popup.
     pub fn clear_completion_hover(&mut self) {
-        if self.completion_hover.take().is_some() {
-            self.bump_popup_revision();
+        if self.completion.take_hover().is_some() {
+            self.completion.bump_revision();
         }
     }
 
@@ -160,7 +229,7 @@ impl ConsoleState {
         if changed {
             self.reset_completion();
             self.history.reset_cursor();
-            self.bump_popup_revision();
+            self.completion.bump_revision();
         }
 
         changed
@@ -178,15 +247,15 @@ impl ConsoleState {
             return false;
         }
 
-        self.completion_scroll = next;
-        self.bump_popup_revision();
+        self.completion.set_scroll(next);
+        self.completion.bump_revision();
 
         true
     }
 
     /// Returns the active cycle when it still spans the current input token.
     fn active_cycle(&self) -> Option<CompletionCycle> {
-        let cycle = self.completion.clone()?;
+        let cycle = self.completion.cycle()?.clone();
         let end = cycle.end.min(self.input.len());
         let valid = end >= cycle.start
             && self.input.cursor() == end
@@ -243,17 +312,17 @@ impl ConsoleState {
         self.input.replace_range(start..end, &candidate);
 
         let new_end = start + char_len(&candidate);
-        self.completion = Some(CompletionCycle {
+        self.completion.set_cycle(Some(CompletionCycle {
             start,
             end: new_end,
             candidates: hint.candidates,
             descriptions: hint.descriptions,
             index,
-        });
-        self.completion_hover = hover;
+        }));
+        self.completion.set_hover(hover);
         self.reveal_completion_index(index);
         self.history.reset_cursor();
-        self.bump_popup_revision();
+        self.completion.bump_revision();
 
         true
     }
@@ -267,17 +336,17 @@ impl ConsoleState {
         self.input.replace_range(cycle.start..end, &candidate);
 
         let new_end = cycle.start + char_len(&candidate);
-        self.completion = Some(CompletionCycle {
+        self.completion.set_cycle(Some(CompletionCycle {
             start: cycle.start,
             end: new_end,
             candidates: cycle.candidates.clone(),
             descriptions: cycle.descriptions.clone(),
             index,
-        });
-        self.completion_hover = None;
+        }));
+        self.completion.set_hover(None);
         self.reveal_completion_index(index);
         self.history.reset_cursor();
-        self.bump_popup_revision();
+        self.completion.bump_revision();
 
         true
     }
@@ -286,21 +355,19 @@ impl ConsoleState {
     fn reveal_completion_index(&mut self, index: usize) {
         let total = self
             .completion
-            .as_ref()
+            .cycle()
             .map_or(0, |cycle| cycle.candidates.len());
         let max_start = total.saturating_sub(MAX_SUGGESTION_ROWS);
 
-        if index < self.completion_scroll {
-            self.completion_scroll = index;
-        } else if index >= self.completion_scroll + MAX_SUGGESTION_ROWS {
-            self.completion_scroll = index + 1 - MAX_SUGGESTION_ROWS;
-        }
+        let scroll = self.completion.scroll();
+        let next = if index < scroll {
+            index
+        } else if index >= scroll + MAX_SUGGESTION_ROWS {
+            index + 1 - MAX_SUGGESTION_ROWS
+        } else {
+            scroll
+        };
 
-        self.completion_scroll = self.completion_scroll.min(max_start);
-    }
-
-    /// Increments the popup revision after hover or scroll state changes.
-    fn bump_popup_revision(&mut self) {
-        self.popup_revision = self.popup_revision.wrapping_add(1);
+        self.completion.set_scroll(next.min(max_start));
     }
 }

@@ -16,6 +16,7 @@ impl ScriptRuntime {
         ensure_inventory(world, &mut self.shared, owner, 1);
 
         self.shared
+            .inventory_state
             .inventories
             .get(&owner)
             .map(|inventory| inventory.stacks().to_vec())
@@ -27,6 +28,7 @@ impl ScriptRuntime {
     pub fn inventory_snapshot(&self) -> InventorySnapshot {
         let inventories = self
             .shared
+            .inventory_state
             .inventories
             .iter()
             .map(|(form, inventory)| InventoryHolderSnapshot {
@@ -36,22 +38,24 @@ impl ScriptRuntime {
             .collect();
         let item_values = self
             .shared
+            .inventory_state
             .item_values
             .iter()
             .map(|(form, value)| ItemValueSnapshot {
                 item: *form,
-                value: *value,
+                amount: crate::inventory::ItemBaseValue { value: *value },
             })
             .collect();
         let references = self
             .shared
+            .reference_state
             .references
             .iter()
             .filter_map(|(form, state)| {
                 let snapshot = ReferenceInventorySnapshot {
-                    barter_gold: state.barter_gold,
-                    merchant_container: state.merchant_container,
-                    minimal_use: state.minimal_use,
+                    barter_gold: state.extra.barter_gold,
+                    merchant_container: state.extra.merchant_container,
+                    minimal_use: state.extra.minimal_use,
                 };
 
                 (snapshot != ReferenceInventorySnapshot::default()).then_some(
@@ -67,43 +71,51 @@ impl ScriptRuntime {
             inventories,
             item_values,
             references,
-            amount_sold_stolen: self.shared.amount_sold_stolen,
-            pc_can_use_power_armor: self.shared.pc_can_use_power_armor,
+            amount_sold_stolen: self.shared.inventory_state.amount_sold_stolen,
+            pc_can_use_power_armor: self.shared.inventory_state.pc_can_use_power_armor,
         }
     }
 
     /// Replaces dynamic inventory, equipment and barter state from a snapshot.
     pub fn restore_inventory_snapshot(&mut self, snapshot: &InventorySnapshot) {
-        self.shared.inventories.clear();
+        self.shared.inventory_state.inventories.clear();
 
         for entry in &snapshot.inventories {
-            self.shared.inventories.insert(
+            self.shared.inventory_state.inventories.insert(
                 entry.holder,
                 InventoryState::from_stacks(entry.stacks.clone()),
             );
         }
 
-        self.shared.item_values.clear();
+        self.shared.inventory_state.item_values.clear();
 
         for entry in &snapshot.item_values {
-            self.shared.item_values.insert(entry.item, entry.value);
+            self.shared
+                .inventory_state
+                .item_values
+                .insert(entry.item, *entry.amount);
         }
 
-        for state in self.shared.references.values_mut() {
-            state.barter_gold = None;
-            state.merchant_container = None;
-            state.minimal_use = None;
+        for state in self.shared.reference_state.references.values_mut() {
+            state.extra.barter_gold = None;
+            state.extra.merchant_container = None;
+            state.extra.minimal_use = None;
         }
 
         for entry in &snapshot.references {
-            let state = self.shared.references.entry(entry.form).or_default();
-            state.barter_gold = entry.overrides.barter_gold;
-            state.merchant_container = entry.overrides.merchant_container;
-            state.minimal_use = entry.overrides.minimal_use;
+            let state = self
+                .shared
+                .reference_state
+                .references
+                .entry(entry.form)
+                .or_default();
+            state.extra.barter_gold = entry.overrides.barter_gold;
+            state.extra.merchant_container = entry.overrides.merchant_container;
+            state.extra.minimal_use = entry.overrides.minimal_use;
         }
 
-        self.shared.amount_sold_stolen = snapshot.amount_sold_stolen;
-        self.shared.pc_can_use_power_armor = snapshot.pc_can_use_power_armor;
+        self.shared.inventory_state.amount_sold_stolen = snapshot.amount_sold_stolen;
+        self.shared.inventory_state.pc_can_use_power_armor = snapshot.pc_can_use_power_armor;
     }
 
     /// Returns one item base form's effective value after script overrides.
@@ -113,6 +125,7 @@ impl ScriptRuntime {
 
         Some(
             self.shared
+                .inventory_state
                 .item_values
                 .get(&item)
                 .copied()
@@ -123,39 +136,42 @@ impl ScriptRuntime {
     /// Returns the player's cumulative amount sold stolen.
     #[must_use]
     pub const fn amount_sold_stolen(&self) -> i32 {
-        self.shared.amount_sold_stolen
+        self.shared.inventory_state.amount_sold_stolen
     }
 
     /// Returns whether the player can use power armor.
     #[must_use]
     pub const fn pc_can_use_power_armor(&self) -> bool {
-        self.shared.pc_can_use_power_armor
+        self.shared.inventory_state.pc_can_use_power_armor
     }
 
     /// Returns a reference's barter gold override, when set.
     #[must_use]
     pub fn barter_gold(&self, form: FormId) -> Option<i32> {
         self.shared
+            .reference_state
             .references
             .get(&form)
-            .and_then(|state| state.barter_gold)
+            .and_then(|state| state.extra.barter_gold)
     }
 
     /// Returns a reference's merchant container override, when set.
     #[must_use]
     pub fn merchant_container(&self, form: FormId) -> Option<FormId> {
         self.shared
+            .reference_state
             .references
             .get(&form)
-            .and_then(|state| state.merchant_container)
+            .and_then(|state| state.extra.merchant_container)
     }
 
     /// Returns a door reference's minimal-use override, when set.
     #[must_use]
     pub fn minimal_use(&self, form: FormId) -> Option<bool> {
         self.shared
+            .reference_state
             .references
             .get(&form)
-            .and_then(|state| state.minimal_use)
+            .and_then(|state| state.extra.minimal_use)
     }
 }

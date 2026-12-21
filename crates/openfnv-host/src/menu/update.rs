@@ -2,6 +2,7 @@
 
 use bevy::ecs::query::{QueryData, QueryFilter};
 use bevy::ecs::system::SystemParam;
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 
 use crate::InGameSettings;
@@ -16,6 +17,17 @@ use crate::menu::{
 };
 use crate::ui::{NodeVisibilityQuery, set_visibility};
 
+/// Mutable layout and visibility pair queried for one menu page.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct MenuPageLayout {
+    /// Layout node whose display property follows page visibility.
+    node: &'static mut UiNode,
+
+    /// Bevy visibility paired with the page layout node.
+    visibility: &'static mut Visibility,
+}
+
 /// Menu page container paired with its layout node and visibility.
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -23,20 +35,14 @@ struct MenuPageQuery {
     /// Page shown by this container.
     page: &'static MenuPageRoot,
 
-    /// Layout node whose display property follows page visibility.
-    node: &'static mut Node,
-
-    /// Bevy visibility paired with the page layout node.
-    visibility: &'static mut Visibility,
+    /// Layout node and visibility for the page.
+    layout: MenuPageLayout,
 }
 
-/// Clickable menu row paired with its pointer state and background.
+/// Pointer state and background queried for one clickable menu row.
 #[derive(QueryData)]
 #[query_data(mutable)]
-struct MenuButtonView {
-    /// Action and enabled flag carried by the row.
-    button: &'static MenuButton,
-
+struct MenuButtonPointer {
     /// Cursor coordinates normalized within the row.
     cursor: &'static RelativeCursorPosition,
 
@@ -47,11 +53,29 @@ struct MenuButtonView {
     background: &'static mut BackgroundColor,
 }
 
+/// Clickable menu row paired with its pointer state and background.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct MenuButtonView {
+    /// Action and enabled flag carried by the row.
+    button: &'static MenuButton,
+
+    /// Pointer state and background of the row.
+    pointer: MenuButtonPointer,
+}
+
+/// Entity queried for one save-list container.
+#[derive(QueryData)]
+struct SaveListEntity {
+    /// Entity whose children are respawned when the save list changes.
+    entity: Entity,
+}
+
 /// Save-list container entity paired with the list kind it renders.
 #[derive(QueryData)]
 struct SaveListQuery {
-    /// Entity whose children are respawned when the save list changes.
-    entity: Entity,
+    /// Entity owning the rendered save rows.
+    target: SaveListEntity,
 
     /// Save or load list kind rendered under the entity.
     root: &'static SaveListRoot,
@@ -121,11 +145,19 @@ pub(crate) fn update(
 
     for mut page in &mut views.pages {
         let visible = menu.is_open() && page.page.page == menu.page();
-        set_visibility(visible, &mut page.node, &mut page.visibility);
+        set_visibility(visible, &mut page.layout.node, &mut page.layout.visibility);
     }
 
-    for mut row in &mut views.buttons {
-        let hovered = row.button.enabled && row.visibility.get() && row.cursor.cursor_over;
+    update_buttons(&mut views.buttons, selected);
+    update_status(&mut views.status, &menu);
+    rebuild_lists(&mut commands, &mut rendered_revision, &views.lists, &menu);
+}
+
+/// Applies selection and hover colours to menu buttons.
+fn update_buttons(buttons: &mut Query<MenuButtonView>, selected: Option<Action>) {
+    for mut row in buttons.iter_mut() {
+        let hovered =
+            row.button.enabled && row.pointer.visibility.get() && row.pointer.cursor.cursor_over;
         let color = if !row.button.enabled {
             PANEL_BACKGROUND
         } else if selected == Some(row.button.action) {
@@ -136,26 +168,39 @@ pub(crate) fn update(
             BUTTON_BACKGROUND
         };
 
-        if row.background.0 != color {
-            row.background.0 = color;
+        if row.pointer.background.0 != color {
+            row.pointer.background.0 = color;
         }
     }
+}
 
-    if let Ok(mut status) = views.status.single_mut()
-        && status.0 != menu.status
+/// Copies the current menu status line into its text node when changed.
+fn update_status(status: &mut Query<&mut Text, With<MenuStatusText>>, menu: &StartMenu) {
+    if let Ok(mut status) = status.single_mut()
+        && status.0 != menu.status()
     {
-        status.0 = menu.status.clone();
+        status.0 = menu.status().to_string();
+    }
+}
+
+/// Rebuilds save list rows when the menu list revision changes.
+fn rebuild_lists(
+    commands: &mut Commands,
+    rendered_revision: &mut Local<u64>,
+    lists: &Query<SaveListQuery>,
+    menu: &StartMenu,
+) {
+    if **rendered_revision == menu.list_revision() {
+        return;
     }
 
-    if *rendered_revision != menu.list_revision {
-        *rendered_revision = menu.list_revision;
+    **rendered_revision = menu.list_revision();
 
-        for list in &views.lists {
-            commands.entity(list.entity).despawn_children();
-            commands
-                .entity(list.entity)
-                .with_children(|parent| spawn_save_rows(parent, list.root.kind, &menu));
-        }
+    for list in lists {
+        commands.entity(list.target.entity).despawn_children();
+        commands
+            .entity(list.target.entity)
+            .with_children(|parent| spawn_save_rows(parent, list.root.kind, menu));
     }
 }
 

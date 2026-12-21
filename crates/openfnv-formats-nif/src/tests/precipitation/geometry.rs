@@ -86,30 +86,24 @@ fn parses_box_model_controller_texture_and_billboard() {
         system.texture.as_deref(),
         Some("textures\\precip\\rain.dds")
     );
-    assert!(!system.world_space);
-    assert!(!system.rotation_speed.is_nan());
-    approx(system.rotation_speed, 1.5);
+    assert!(!system.dynamics.world_space);
+    assert!(!system.dynamics.rotation_speed.is_nan());
+    approx(system.dynamics.rotation_speed, 1.5);
     assert_eq!(system.gravity, openfnv_core::Acceleration::ZERO);
     assert!(system.grow_fade.is_none());
     approx_vec(system.placement.translation, [0.0; 3]);
     assert_eq!(system.template, PrecipitationTemplate::Quad);
-    approx(system.emitter.speed, 3.0);
-    approx(system.emitter.initial_radius, 32.0);
-    approx(system.emitter.life_span, 2.0);
+    approx(system.emitter.parameters.speed, 3.0);
+    approx(system.emitter.parameters.initial_radius, 32.0);
+    approx(system.emitter.parameters.life_span, 2.0);
     assert_eq!(system.emitter.particle_count(), 40);
 
-    let PrecipitationVolume::Box {
-        transform,
-        width,
-        height,
-        depth,
-    } = &system.emitter.volume
-    else {
+    let PrecipitationVolume::Box { transform, size } = &system.emitter.volume else {
         panic!("box volume");
     };
 
     approx_vec(transform.translation, [0.0, 0.0, 100.0]);
-    assert_eq!((*width, *height, *depth), (8.0, 6.0, 4.0));
+    assert_eq!((size.width, size.height, size.depth), (8.0, 6.0, 4.0));
 }
 
 #[test]
@@ -145,7 +139,7 @@ fn parses_wrapped_billboard_facing_and_world_space_reset() {
     let system = &model.systems[0];
 
     assert_eq!(system.billboard, PrecipitationBillboard::CameraFacing);
-    assert!(system.world_space);
+    assert!(system.dynamics.world_space);
 
     let PrecipitationVolume::Box { transform, .. } = &system.emitter.volume else {
         panic!("box volume");
@@ -210,18 +204,16 @@ fn parses_mesh_emitter_and_mesh_particle_template() {
 
     assert_eq!(system.emitter.particle_count(), 10);
 
-    let PrecipitationVolume::Mesh {
-        mesh,
-        emission_type,
-        ..
-    } = &system.emitter.volume
-    else {
+    let PrecipitationVolume::Mesh { mesh, emission, .. } = &system.emitter.volume else {
         panic!("mesh volume");
     };
-    assert_eq!(*emission_type, 3);
+    assert_eq!(emission.emission_type(), 3);
     assert_eq!(mesh.positions.len(), 3);
-    assert_eq!(mesh.bound_center, openfnv_core::Position::from_xy(0.5, 0.5));
-    approx(mesh.bound_radius, 2.0);
+    assert_eq!(
+        mesh.bounds.center,
+        openfnv_core::Position::from_xy(0.5, 0.5)
+    );
+    approx(mesh.bounds.radius.value(), 2.0);
 
     let PrecipitationTemplate::Mesh { geometry } = &system.template else {
         panic!("mesh template");
@@ -248,7 +240,7 @@ fn parses_sphere_and_cylinder_volumes() {
     let PrecipitationVolume::Sphere { radius, .. } = &sphere.systems[0].emitter.volume else {
         panic!("sphere volume");
     };
-    approx(*radius, 7.5);
+    approx(radius.value(), 7.5);
 
     let cylinder = parse(radial_model(RadialShape::Cylinder {
         radius: 2.5,
@@ -257,12 +249,12 @@ fn parses_sphere_and_cylinder_volumes() {
 
     assert_eq!(cylinder.systems.len(), 1);
 
-    let PrecipitationVolume::Cylinder { radius, height, .. } = &cylinder.systems[0].emitter.volume
+    let PrecipitationVolume::Cylinder { dimensions, .. } = &cylinder.systems[0].emitter.volume
     else {
         panic!("cylinder volume");
     };
-    approx(*radius, 2.5);
-    approx(*height, 9.0);
+    approx(dimensions.radius, 2.5);
+    approx(dimensions.height, 9.0);
 }
 
 #[test]
@@ -306,17 +298,14 @@ fn check_one_rain(nif: &Nif, count: u16, texture: &str, grow_fade: Option<Precip
     );
     assert_eq!(parsed.systems[0].grow_fade, grow_fade);
 
-    let PrecipitationVolume::Box {
-        transform,
-        width,
-        height,
-        depth,
-    } = &parsed.systems[0].emitter.volume
-    else {
+    let PrecipitationVolume::Box { transform, size } = &parsed.systems[0].emitter.volume else {
         panic!("box");
     };
     approx_vec(transform.translation, [0.0, 0.0, 0.0]);
-    assert_eq!((*width, *height, *depth), (1536.0, 1536.0, 129.28));
+    assert_eq!(
+        (size.width, size.height, size.depth),
+        (1536.0, 1536.0, 129.28)
+    );
     check_gravity(parsed.systems[0].gravity);
     approx_vec(parsed.systems[0].placement.translation, [0.0, 0.0, 1024.0]);
 }
@@ -326,7 +315,12 @@ fn check_multi_rain(nif: &Nif, grow_fade: Option<PrecipitationGrowFade>) {
 
     assert_eq!(parsed.systems.len(), 3);
     assert_eq!(birth_rates(&parsed), [225, 375, 225]);
-    assert!(parsed.systems.iter().all(|system| system.world_space));
+    assert!(
+        parsed
+            .systems
+            .iter()
+            .all(|system| system.dynamics.world_space)
+    );
     assert!(
         parsed
             .systems

@@ -23,6 +23,28 @@ pub(crate) fn archive_nif(archive_name: &str, path: &str) -> Option<Nif> {
     Nif::from_bytes(bytes).ok()
 }
 
+fn assert_retail_mesh_scene(nif: &Nif) {
+    let scene = nif.build_scene().expect("scene");
+
+    assert_eq!(scene.meshes.len(), 1);
+
+    let mesh = &scene.meshes[0];
+
+    assert_eq!(mesh.geometry.positions.len(), 24);
+    assert!(mesh.material.shader.is_some());
+    assert_eq!(
+        mesh.material
+            .textures
+            .as_ref()
+            .expect("textures")
+            .paths
+            .len(),
+        6
+    );
+    assert!(mesh.material.surface.material.is_some());
+    assert!((mesh.world.third_row.w - 6.528).abs() < 0.01);
+}
+
 #[test]
 fn parses_a_retail_mesh() {
     let Some(nif) = retail_mesh() else {
@@ -56,25 +78,7 @@ fn parses_a_retail_mesh() {
     assert!(!data.indices.is_empty());
     assert_eq!(data.indices.len() % 3, 0);
 
-    let scene = nif.build_scene().expect("scene");
-
-    assert_eq!(scene.meshes.len(), 1);
-
-    let mesh = &scene.meshes[0];
-
-    assert_eq!(mesh.geometry.positions.len(), 24);
-    assert!(mesh.material.shader.is_some());
-    assert_eq!(
-        mesh.material
-            .textures
-            .as_ref()
-            .expect("textures")
-            .paths
-            .len(),
-        6
-    );
-    assert!(mesh.material.material.is_some());
-    assert!((mesh.world.third_row.w - 6.528).abs() < 0.01);
+    assert_retail_mesh_scene(&nif);
 }
 
 #[test]
@@ -88,7 +92,7 @@ fn parses_retail_materials() {
         .expect("parse shader")
         .expect("shader");
 
-    assert_eq!(shader.shader_type, 1);
+    assert_eq!(shader.kind, 1);
     assert_eq!(shader.clamp_mode, 3);
 
     let texture_index = shader.texture_set.expect("texture set") as usize;
@@ -111,8 +115,8 @@ fn parses_retail_materials() {
         .expect("parse material")
         .expect("material");
 
-    assert_eq!(material.glossiness, 60.0);
-    assert_eq!(material.alpha, 1.0);
+    assert_eq!(material.shading.glossiness, 60.0);
+    assert_eq!(material.shading.alpha, 1.0);
 }
 
 #[test]
@@ -126,8 +130,8 @@ fn parses_the_ammo_collision_hull() {
 
     let body = &bodies[0];
 
-    assert_eq!(body.body, 4);
-    assert_eq!(body.target, Some(0));
+    assert_eq!(body.blocks.body, 4);
+    assert_eq!(body.blocks.target, Some(0));
     assert_eq!(body.transform, crate::tests::identity_matrix());
 
     let vertices = match &body.shape {
@@ -380,24 +384,10 @@ fn parses_segmented_object_block_with_empty_cell_slots() {
     );
 }
 
-#[test]
-fn retail_head_skin_bind_pose_matches_scene_transform() {
-    let Some(head) = archive_nif(
-        "Fallout - Meshes.bsa",
-        r"meshes\Characters\Head\HeadHuman.NIF",
-    ) else {
-        return;
-    };
-    let mut bones = std::collections::HashMap::new();
-
-    for node in head.scene_nodes().expect("nodes") {
-        if let Some(name) = node.name {
-            bones.insert(name, node.world);
-        }
-    }
-
-    let scene = head.build_scene().expect("head scene");
-    let mesh = &scene.meshes[0];
+fn max_skin_bind_error(
+    mesh: &crate::Mesh,
+    bones: &std::collections::HashMap<String, openfnv_core::TransformMatrix>,
+) -> f32 {
     let skin = mesh.skin.as_ref().expect("skin");
 
     assert!(skin.bones.len() >= 5);
@@ -435,6 +425,29 @@ fn retail_head_skin_bind_pose_matches_scene_transform() {
 
         max_error = max_error.max(error);
     }
+
+    max_error
+}
+
+#[test]
+fn retail_head_skin_bind_pose_matches_scene_transform() {
+    let Some(head) = archive_nif(
+        "Fallout - Meshes.bsa",
+        r"meshes\Characters\Head\HeadHuman.NIF",
+    ) else {
+        return;
+    };
+    let mut bones = std::collections::HashMap::new();
+
+    for node in head.scene_nodes().expect("nodes") {
+        if let Some(name) = node.name {
+            bones.insert(name, node.world);
+        }
+    }
+
+    let scene = head.build_scene().expect("head scene");
+    let mesh = &scene.meshes[0];
+    let max_error = max_skin_bind_error(mesh, &bones);
 
     assert!(max_error < 0.001, "bind error {max_error}");
 }

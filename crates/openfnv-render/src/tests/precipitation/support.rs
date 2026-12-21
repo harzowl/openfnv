@@ -2,8 +2,9 @@
 
 use openfnv_core::{Acceleration, Extents, Offset, Position, TextureCoordinate, Velocity};
 use openfnv_formats_nif::{
-    Nif, PrecipitationBillboard, PrecipitationEmitter, PrecipitationMesh, PrecipitationSystem,
-    PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
+    BoundingSphere, BoxDimensions, EmitterEmission, EmitterParameters, Nif, PrecipitationBillboard,
+    PrecipitationEmitter, PrecipitationMesh, PrecipitationSystem, PrecipitationTemplate,
+    PrecipitationTransform, PrecipitationVolume, Radius, SystemDynamics,
 };
 
 use crate::precipitation::geometry::{PrecipitationGeometry, build_geometry};
@@ -57,17 +58,19 @@ pub(super) fn approx_vec(actual: impl ArrayComponents, expected: [f32; 3]) {
 
 pub(super) fn emitter(volume: PrecipitationVolume) -> PrecipitationEmitter {
     PrecipitationEmitter {
-        speed: 0.0,
-        speed_variation: 0.0,
-        declination: 0.0,
-        declination_variation: 0.0,
-        planar_angle: 0.0,
-        planar_angle_variation: 0.0,
-        initial_radius: 1.0,
-        initial_radius_variation: 0.0,
-        life_span: 1.0,
-        life_span_variation: 0.0,
-        birth_rate: 1.0,
+        parameters: EmitterParameters {
+            speed: 0.0,
+            speed_variation: 0.0,
+            declination: 0.0,
+            declination_variation: 0.0,
+            planar_angle: 0.0,
+            planar_angle_variation: 0.0,
+            initial_radius: 1.0,
+            initial_radius_variation: 0.0,
+            life_span: 1.0,
+            life_span_variation: 0.0,
+        },
+        emission: EmitterEmission::new(1.0),
         volume,
     }
 }
@@ -80,11 +83,13 @@ pub(super) fn system(
         billboard: PrecipitationBillboard::CameraUp,
         texture: None,
         emitter: emitter(volume),
-        rotation_speed: 0.0,
+        dynamics: SystemDynamics {
+            rotation_speed: 0.0,
+            world_space: false,
+        },
         gravity: Acceleration::ZERO,
         grow_fade: None,
         placement: PrecipitationTransform::IDENTITY,
-        world_space: false,
         template,
     }
 }
@@ -95,9 +100,11 @@ pub(super) fn box_volume(translation: Offset, dimensions: Extents) -> Precipitat
             translation,
             ..PrecipitationTransform::IDENTITY
         },
-        width: dimensions.x,
-        height: dimensions.y,
-        depth: dimensions.z,
+        size: BoxDimensions {
+            width: dimensions.x,
+            height: dimensions.y,
+            depth: dimensions.z,
+        },
     }
 }
 
@@ -114,8 +121,10 @@ pub(super) fn triangle_mesh() -> PrecipitationMesh {
             TextureCoordinate::new(1.0, 0.0),
         ],
         indices: vec![0, 1, 2],
-        bound_center: Position::ZERO,
-        bound_radius: 5.0,
+        bounds: BoundingSphere {
+            center: Position::ZERO,
+            radius: Radius::new(5.0),
+        },
     }
 }
 

@@ -1,16 +1,23 @@
 //! Modifier blocks needed to build precipitation geometry.
 
+use crate::precipitation::EmitterParameters;
 use crate::prelude::*;
 
 use super::{BlockCursor, read_optional_refs, string_at};
 
-/// Parsed common modifier fields and the kind-specific payload.
-pub(super) struct ParsedModifier {
+/// Common prefix fields shared by every parsed modifier.
+pub(super) struct ModifierHeader {
     /// Fixed-string modifier name used by emitter controllers.
     pub(super) name: Option<String>,
 
     /// Whether the modifier is active.
     pub(super) active: bool,
+}
+
+/// Parsed common modifier fields and the kind-specific payload.
+pub(super) struct ParsedModifier {
+    /// Common modifier name and active state.
+    pub(super) header: ModifierHeader,
 
     /// Kind-specific modifier payload.
     pub(super) kind: ParsedModifierKind,
@@ -64,14 +71,8 @@ pub(super) enum ParsedModifierKind {
     Unknown,
 }
 
-/// Gravity modifier fields before resolving the gravity object transform.
-pub(super) struct RawGravity {
-    /// Referenced gravity object node.
-    pub(super) object: Option<u32>,
-
-    /// Unnormalized gravity axis in the gravity object's frame.
-    pub(super) axis: Direction,
-
+/// Scalar gravity options before resolving the gravity object transform.
+pub(super) struct GravityOptions {
     /// Distance decay; only zero decays are currently consumed.
     pub(super) decay: f32,
 
@@ -86,6 +87,25 @@ pub(super) struct RawGravity {
 
     /// Whether the axis is already world aligned.
     pub(super) world_aligned: bool,
+}
+
+impl GravityOptions {
+    /// Returns whether the modifier is constant planar gravity.
+    pub(super) fn is_constant_planar(&self) -> bool {
+        self.force_type == 0 && self.decay == 0.0 && self.turbulence == 0.0
+    }
+}
+
+/// Gravity modifier fields before resolving the gravity object transform.
+pub(super) struct RawGravity {
+    /// Referenced gravity object node.
+    pub(super) object: Option<u32>,
+
+    /// Unnormalized gravity axis in the gravity object's frame.
+    pub(super) axis: Direction,
+
+    /// Scalar gravity options.
+    pub(super) options: GravityOptions,
 }
 
 /// Grow/fade modifier fields before matching particle generations.
@@ -108,35 +128,8 @@ pub(super) struct RawGrowFade {
 
 /// Emitter fields before resolving node transforms and mesh geometry.
 pub(super) struct RawEmitter {
-    /// Base speed in model units per second.
-    pub(super) speed: f32,
-
-    /// Symmetric speed variation.
-    pub(super) speed_variation: f32,
-
-    /// Base declination in radians.
-    pub(super) declination: f32,
-
-    /// Symmetric declination variation.
-    pub(super) declination_variation: f32,
-
-    /// Base planar angle in radians.
-    pub(super) planar_angle: f32,
-
-    /// Symmetric planar-angle variation.
-    pub(super) planar_angle_variation: f32,
-
-    /// Initial particle radius, used as the billboard quad scale.
-    pub(super) initial_radius: f32,
-
-    /// Symmetric radius variation.
-    pub(super) initial_radius_variation: f32,
-
-    /// Particle lifetime in seconds.
-    pub(super) life_span: f32,
-
-    /// Symmetric lifetime variation.
-    pub(super) life_span_variation: f32,
+    /// Shared scalar emitter parameters.
+    pub(super) parameters: EmitterParameters,
 
     /// Emitter volume description.
     pub(super) shape: RawShape,
@@ -202,9 +195,10 @@ impl ParsedModifier {
         let _order = cursor.u32()?;
         let _target = cursor.u32()?;
         let active = cursor.u8()? != 0;
+        let header = ModifierHeader { name, active };
         let kind = parse_kind(nif, kind, &mut cursor)?;
 
-        Ok(Some(Self { name, active, kind }))
+        Ok(Some(Self { header, kind }))
     }
 }
 
@@ -267,11 +261,13 @@ fn gravity_modifier(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<RawGravity> {
     Ok(RawGravity {
         object,
         axis,
-        decay,
-        strength,
-        force_type,
-        turbulence,
-        world_aligned,
+        options: GravityOptions {
+            decay,
+            strength,
+            force_type,
+            turbulence,
+            world_aligned,
+        },
     })
 }
 
@@ -292,41 +288,8 @@ fn grow_fade_modifier(cursor: &mut Cursor<'_>) -> Result<RawGrowFade> {
     })
 }
 
-/// Scalar emitter parameters decoded before the volume shape tail.
-struct EmitterFields {
-    /// Base particle speed in model units per second.
-    speed: f32,
-
-    /// Symmetric variation around the base speed.
-    speed_variation: f32,
-
-    /// Base declination from the +Z axis in radians.
-    declination: f32,
-
-    /// Symmetric declination variation.
-    declination_variation: f32,
-
-    /// Base planar angle about +Z in radians.
-    planar_angle: f32,
-
-    /// Symmetric planar-angle variation.
-    planar_angle_variation: f32,
-
-    /// Particle radius serialized on the emitter before the shape tail.
-    initial_radius: f32,
-
-    /// Symmetric variation added to the emitted particle radius.
-    initial_radius_variation: f32,
-
-    /// Particle lifetime in seconds.
-    life_span: f32,
-
-    /// Symmetric variation added to the emitted particle lifetime.
-    life_span_variation: f32,
-}
-
 /// Reads the shared `NiPSysEmitter` fields and returns them by role.
-fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<EmitterFields> {
+fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<EmitterParameters> {
     let speed = cursor.f32()?;
     let speed_variation = cursor.f32()?;
     let declination = cursor.f32()?;
@@ -339,7 +302,7 @@ fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<EmitterFields> {
     let life_span = cursor.f32()?;
     let life_span_variation = cursor.f32()?;
 
-    Ok(EmitterFields {
+    Ok(EmitterParameters {
         speed,
         speed_variation,
         declination,
@@ -355,19 +318,8 @@ fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<EmitterFields> {
 
 /// Reads an emitter base into the common raw structure.
 fn emitter_base(cursor: &mut Cursor<'_>, shape: RawShape) -> Result<RawEmitter> {
-    let fields = emitter_fields(cursor)?;
-
     Ok(RawEmitter {
-        speed: fields.speed,
-        speed_variation: fields.speed_variation,
-        declination: fields.declination,
-        declination_variation: fields.declination_variation,
-        planar_angle: fields.planar_angle,
-        planar_angle_variation: fields.planar_angle_variation,
-        initial_radius: fields.initial_radius,
-        initial_radius_variation: fields.initial_radius_variation,
-        life_span: fields.life_span,
-        life_span_variation: fields.life_span_variation,
+        parameters: emitter_fields(cursor)?,
         shape,
     })
 }

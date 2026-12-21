@@ -7,7 +7,7 @@ use std::fmt;
 pub enum JobOutcome<T, E> {
     /// The job completed with a usable result.
     Completed {
-        /// Result produced by the worker closure.
+        /// Payload produced by the worker closure.
         value: T,
     },
 
@@ -43,20 +43,74 @@ pub enum JobPhase {
     Failed,
 }
 
+/// Generation and retry counters for the latest accepted request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct JobCounters {
+    /// Generation assigned to the latest accepted request.
+    generation: u64,
+
+    /// Number of automatic retries already attempted for this request.
+    retries: u32,
+}
+
+impl JobCounters {
+    /// Returns the latest accepted generation.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Returns the retry attempts already scheduled for the latest generation.
+    #[must_use]
+    pub const fn retries(&self) -> u32 {
+        self.retries
+    }
+
+    /// Starts a new generation and clears the retry count for it.
+    pub(super) fn begin_generation(&mut self) -> u64 {
+        self.generation = self.generation.wrapping_add(1);
+        self.retries = 0;
+
+        self.generation
+    }
+
+    /// Schedules one retry when fewer than `max_retries` remain.
+    pub(super) fn try_retry(&mut self, max_retries: u32) -> bool {
+        if self.retries >= max_retries {
+            return false;
+        }
+
+        self.retries += 1;
+
+        true
+    }
+}
+
 /// Observable status of the service's latest request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobStatus {
     /// Current lifecycle phase of the latest request.
     pub phase: JobPhase,
 
-    /// Generation assigned to the latest accepted request.
-    pub generation: u64,
-
-    /// Number of automatic retries already attempted for this request.
-    pub retries: u32,
+    /// Generation and retry counters for the latest request.
+    pub counters: JobCounters,
 
     /// Most recent failure message, kept for status reporting.
     pub last_error: Option<String>,
+}
+
+impl JobStatus {
+    /// Returns the generation assigned to the latest accepted request.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.counters.generation()
+    }
+
+    /// Returns the retries already attempted for the latest request.
+    #[must_use]
+    pub const fn retries(&self) -> u32 {
+        self.counters.retries()
+    }
 }
 
 /// One completed response returned by the service.
@@ -67,7 +121,7 @@ pub struct JobResponse<K, T, E> {
     /// Generation assigned when the request was accepted.
     pub generation: u64,
 
-    /// Result after retries were exhausted or the job completed.
+    /// Outcome after retries were exhausted or the job completed.
     pub result: Result<T, E>,
 }
 

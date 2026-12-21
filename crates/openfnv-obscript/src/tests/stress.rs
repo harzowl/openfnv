@@ -25,7 +25,7 @@ fn pending_enable_list_drains_newest_first_without_duplicates() {
 
     let mut drained = Vec::new();
 
-    while let Some(form) = shared.pending_enabled.pop_newest() {
+    while let Some(form) = shared.reference_state.pending_enabled.pop_newest() {
         drained.push(form);
     }
 
@@ -59,13 +59,13 @@ fn pending_disable_lists_drain_newest_first_and_keep_one_action_per_form() {
 
     let mut disabled = Vec::new();
 
-    while let Some(form) = shared.pending_disabled.pop_newest() {
+    while let Some(form) = shared.reference_state.pending_disabled.pop_newest() {
         disabled.push(form);
     }
 
     let mut fade_disabled = Vec::new();
 
-    while let Some(form) = shared.pending_fade_disabled.pop_newest() {
+    while let Some(form) = shared.reference_state.pending_fade_disabled.pop_newest() {
         fade_disabled.push(form);
     }
 
@@ -127,25 +127,33 @@ fn unchanged_quests_skip_local_copies_and_snapshot_publications() {
     );
 }
 
+fn add_pending_reference_forms(
+    world: &mut World,
+    count: u32,
+    start: u32,
+    disabled: bool,
+    references: &mut Vec<ScriptReference>,
+) -> Vec<FormId> {
+    let mut forms = Vec::new();
+
+    for index in 0..count {
+        let form = add_reference(world, start + index, Position::ZERO, disabled);
+        forms.push(form);
+        references.push(ScriptReference::Form { form });
+    }
+
+    forms
+}
+
 #[test]
 fn many_pending_reference_actions_apply_after_the_run() {
     let mut world = World::default();
     let count = 128u32;
     let mut references = Vec::new();
-    let mut initially_disabled = Vec::new();
-    let mut initially_enabled = Vec::new();
-
-    for index in 0..count {
-        let form = add_reference(&mut world, 0x2000 + index, Position::ZERO, true);
-        initially_disabled.push(form);
-        references.push(ScriptReference::Form { form });
-    }
-
-    for index in 0..count {
-        let form = add_reference(&mut world, 0x3000 + index, Position::ZERO, false);
-        initially_enabled.push(form);
-        references.push(ScriptReference::Form { form });
-    }
+    let initially_disabled =
+        add_pending_reference_forms(&mut world, count, 0x2000, true, &mut references);
+    let initially_enabled =
+        add_pending_reference_forms(&mut world, count, 0x3000, false, &mut references);
 
     let mut body = Vec::new();
 

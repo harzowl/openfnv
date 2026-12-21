@@ -414,7 +414,10 @@ fn form_name(world: &World, form: FormId) -> String {
         .or_else(|| {
             let actor = world.actor_base_by_form(form)?;
 
-            preferred_name(actor.name.as_deref(), actor.editor_id.as_deref())
+            preferred_name(
+                actor.identity.name.as_deref(),
+                actor.identity.editor_id.as_deref(),
+            )
         })
         .or_else(|| {
             let static_data = world

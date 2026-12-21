@@ -60,17 +60,55 @@ struct AggregatedEntries {
     settled: bool,
 }
 
+/// Query issuance and settled visibility state for the tracker.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SunOcclusionSettlement {
+    /// Whether any slot is still waiting for a result.
+    busy: bool,
+
+    /// Last settled occlusion fraction.
+    visibility: f32,
+}
+
+impl SunOcclusionSettlement {
+    /// Creates the retail initial idle and fully-occluded state.
+    const fn new() -> Self {
+        Self {
+            busy: false,
+            visibility: 1.0,
+        }
+    }
+
+    /// Returns the last settled occlusion fraction.
+    const fn visibility(self) -> f32 {
+        self.visibility
+    }
+
+    /// Returns whether a pending slot currently blocks issuance.
+    const fn is_busy(self) -> bool {
+        self.busy
+    }
+
+    /// Records that at least one pending slot is still waiting.
+    const fn mark_busy(&mut self) {
+        self.busy = true;
+    }
+
+    /// Clears the busy state and stores the newly settled visibility.
+    const fn settle(&mut self, visibility: f32) {
+        self.busy = false;
+        self.visibility = visibility;
+    }
+}
+
 /// Retail three-slot sun occlusion result accumulator.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SunOcclusionTracker {
     /// Per-slot query state.
     entries: SunQuerySlots,
 
-    /// Whether any slot is still waiting for a result.
-    busy: bool,
-
-    /// Last settled occlusion fraction.
-    visibility: f32,
+    /// Query issuance and settled visibility state.
+    settlement: SunOcclusionSettlement,
 }
 
 impl SunOcclusionTracker {
@@ -79,20 +117,19 @@ impl SunOcclusionTracker {
     pub(crate) fn new() -> Self {
         Self {
             entries: SunQuerySlots::default(),
-            busy: false,
-            visibility: 1.0,
+            settlement: SunOcclusionSettlement::new(),
         }
     }
 
     /// Returns the last settled occlusion fraction.
     #[must_use]
     pub(crate) fn visibility(&self) -> f32 {
-        self.visibility
+        self.settlement.visibility()
     }
 
     /// Marks one slot pending when no query blocks issuance.
     pub(crate) fn issue(&mut self, slot: usize) -> bool {
-        if self.busy {
+        if self.settlement.is_busy() {
             return false;
         }
 
@@ -131,12 +168,12 @@ impl SunOcclusionTracker {
             return;
         }
 
-        self.busy = false;
-        self.visibility = if aggregate.smallest_pixels < SUN_QUERY_MIN_VISIBLE_PIXELS {
+        let visibility = if aggregate.smallest_pixels < SUN_QUERY_MIN_VISIBLE_PIXELS {
             1.0
         } else {
             aggregate.largest_visibility
         };
+        self.settlement.settle(visibility);
 
         for entry in self.entries.iter_mut() {
             entry.value = 0.0;
@@ -154,7 +191,7 @@ impl SunOcclusionTracker {
         for entry in self.entries.iter_mut() {
             if entry.pending {
                 entry.wait_frames = entry.wait_frames.wrapping_add(1);
-                self.busy = true;
+                self.settlement.mark_busy();
                 settled = false;
             }
 

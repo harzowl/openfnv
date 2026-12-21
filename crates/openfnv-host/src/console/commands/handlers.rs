@@ -39,7 +39,7 @@ impl Invocation {
             return not_implemented(name);
         };
 
-        if definition.unimplemented {
+        if definition.ownership.unimplemented {
             return not_implemented(name);
         }
 
@@ -48,7 +48,7 @@ impl Invocation {
             data,
             settings,
         };
-        let arguments = match prepare_arguments(&self, definition.arguments, &context) {
+        let arguments = match prepare_arguments(&self, definition.schema.arguments, &context) {
             Ok(arguments) => arguments,
             Err(result) => return result,
         };
@@ -113,7 +113,9 @@ fn run_script_scope(
 
     match session.execute_console_command(name, arguments, owner) {
         Some(Ok(output)) => {
-            CommandResult::ok(output.display.format(output.value).into_iter().collect())
+            let value = output.value;
+
+            CommandResult::ok(output.display.format(value).into_iter().collect())
         }
         Some(Err(error)) => error_result(name, error),
         None => not_implemented(name),

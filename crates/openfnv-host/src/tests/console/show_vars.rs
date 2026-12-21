@@ -78,8 +78,7 @@ fn place_ref(world: &mut World, cell_id: FormId, raw: u32, base: u32) {
         editor_id: Some("ScriptedRef".to_string()),
         base: FormId::from_raw(base),
         transform: Transform::new(Position::ZERO, Rotation::ZERO),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport: None,
         ..Default::default()
@@ -150,9 +149,8 @@ fn seed_objects(world: &mut World, cell_id: FormId) {
 
     let entry = ContainerEntry {
         item: FormId::from_raw(0xa20),
-        count: 2,
+        values: openfnv_data::ContainerEntryValues { count: 2, extra: 0 },
         owner: None,
-        extra: 0,
         condition: None,
     };
     register_item(
@@ -176,50 +174,40 @@ fn console_show_vars_prints_reference_and_item_script_locals() {
     let mut app = app_with_session(crate::tests::session_for(world, cell_id, 2));
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
-    assert_lines(
-        "0xA11->sv",
+    assert_show_vars(
         &mut host,
-        None,
-        true,
+        "0xA11->sv",
         &[
             "RefScript->fValue = 1.5000",
             "RefScript->sCount = 2",
             "RefScript->refVar = (01000800)",
         ],
     );
-    assert_lines(
-        "0xA13->sv",
+    assert_show_vars(
         &mut host,
-        None,
-        true,
+        "0xA13->sv",
         &["No variables in script EmptyScript"],
     );
-    assert_lines(
-        "0xA22->sv",
+    assert_show_vars(
         &mut host,
-        None,
-        true,
+        "0xA22->sv",
         &[
             "ContainerScript->iCount = 7",
             "ItemScript->fWeight = 3.2500",
         ],
     );
-    assert_lines(
-        "0xA24->sv",
+    assert_show_vars(&mut host, "0xA24->sv", &["ItemScript->fWeight = 3.2500"]);
+    assert_show_vars(
         &mut host,
-        None,
-        true,
-        &["ItemScript->fWeight = 3.2500"],
-    );
-    assert_lines(
         "0xA15->sv",
-        &mut host,
-        None,
-        true,
         &[
             "--- Global Variables -----------------------------",
             "GameHour = 10.0000",
             "GameDaysPassed = 0.0000",
         ],
     );
+}
+
+fn assert_show_vars(host: &mut SessionHost, target: &str, expected: &[&str]) {
+    assert_lines(target, host, None, true, expected);
 }

@@ -16,14 +16,14 @@ fn channels(color: ByteRgba) -> [u8; 4] {
 }
 
 fn assert_decoded_weather(weather: &Weather) {
-    assert_eq!(channels(weather.sky_upper.day), [10, 20, 30, 0]);
-    assert_eq!(channels(weather.ambient.day), [7, 8, 9, 0]);
-    assert_eq!(channels(weather.sunlight.day), [11, 12, 13, 0]);
-    assert_eq!(channels(weather.sky_lower.day), [4, 5, 6, 0]);
-    assert_eq!(channels(weather.horizon.day), [1, 2, 3, 0]);
-    assert_eq!(channels(weather.clouds_lower.day), [5, 6, 7, 0]);
-    assert_eq!(channels(weather.clouds_upper.day), [41, 42, 43, 0]);
-    assert_eq!(weather.cloud_layer_count, 4);
+    assert_eq!(channels(weather.sky.sky_upper.day), [10, 20, 30, 0]);
+    assert_eq!(channels(weather.sky.ambient.day), [7, 8, 9, 0]);
+    assert_eq!(channels(weather.sky.sunlight.day), [11, 12, 13, 0]);
+    assert_eq!(channels(weather.sky.sky_lower.day), [4, 5, 6, 0]);
+    assert_eq!(channels(weather.sky.horizon.day), [1, 2, 3, 0]);
+    assert_eq!(channels(weather.sky.clouds_lower.day), [5, 6, 7, 0]);
+    assert_eq!(channels(weather.sky.clouds_upper.day), [41, 42, 43, 0]);
+    assert_eq!(weather.cloud_layer_count.value(), 4);
     assert_eq!(
         weather.cloud_layer_speeds,
         CloudLayerSpeeds {
@@ -49,14 +49,11 @@ fn assert_decoded_weather(weather: &Weather) {
         channels(weather.cloud_colors.fourth_layer.high_noon),
         [31, 32, 33, 0]
     );
-    assert_eq!(weather.weather_data.wind_speed(), 50);
-    assert_eq!(weather.weather_data.transition_spread(), 255);
-    assert_eq!(weather.weather_data.sun_glare(), 54);
-    assert_eq!(weather.weather_data.flags(), 1);
-    assert_eq!(
-        weather.weather_data.lightning_color(),
-        Rgb::new(0.0, 0.0, 0.0)
-    );
+    assert_eq!(weather.packed.wind_speed(), 50);
+    assert_eq!(weather.packed.transition_spread(), 255);
+    assert_eq!(weather.packed.sun_glare(), 54);
+    assert_eq!(weather.packed.flags(), 1);
+    assert_eq!(weather.packed.lightning_color(), Rgb::new(0.0, 0.0, 0.0));
 }
 
 #[test]
@@ -141,8 +138,8 @@ fn widens_the_older_four_slot_weather_colours() {
 
     let old = Weather::decode(fields([(b"NAM0", &old)])).expect("old weather");
 
-    assert_eq!(channels(old.sky_upper.day), [40, 50, 60, 0]);
-    assert_eq!(old.sky_upper.high_noon, ByteRgba::default());
+    assert_eq!(channels(old.sky.sky_upper.day), [40, 50, 60, 0]);
+    assert_eq!(old.sky.sky_upper.high_noon, ByteRgba::default());
 }
 
 #[test]
@@ -166,7 +163,7 @@ fn decodes_climate_weathers_timing_and_textures() {
         climate.weathers,
         [ClimateWeather {
             weather: FormId::from_raw(0x800),
-            chance: 100,
+            fallback: crate::ClimateChance { chance: 100 },
             global: Some(FormId::from_raw(0x801)),
         }]
     );
@@ -235,22 +232,28 @@ fn decodes_an_integer_game_setting() {
     assert_eq!(setting.int(), Some(150));
 }
 
-#[test]
-fn classifies_and_assigns_typed_game_setting_values() {
-    use crate::{GameSettingKind, GameSettingValue};
-
-    let mut float = GameSetting::decode(fields([
+fn typed_game_settings() -> (GameSetting, GameSetting, GameSetting) {
+    let float = GameSetting::decode(fields([
         (b"EDID", b"fSunXExtreme\0"),
         (b"DATA", &800.0f32.to_le_bytes()),
     ]))
     .expect("float setting");
-    let mut int = GameSetting::decode(fields([
+    let int = GameSetting::decode(fields([
         (b"EDID", b"iActivatePickLength\0"),
         (b"DATA", &150i32.to_le_bytes()),
     ]))
     .expect("int setting");
-    let mut text = GameSetting::decode(fields([(b"EDID", b"sTestText\0"), (b"DATA", b"hello\0")]))
+    let text = GameSetting::decode(fields([(b"EDID", b"sTestText\0"), (b"DATA", b"hello\0")]))
         .expect("string setting");
+
+    (float, int, text)
+}
+
+#[test]
+fn classifies_and_reads_typed_game_setting_values() {
+    use crate::{GameSettingKind, GameSettingValue};
+
+    let (float, int, text) = typed_game_settings();
 
     assert_eq!(float.kind(), Some(GameSettingKind::Float));
     assert_eq!(int.kind(), Some(GameSettingKind::Int));
@@ -260,6 +263,14 @@ fn classifies_and_assigns_typed_game_setting_values() {
         Some(GameSettingValue::Float { value: 800.0 })
     );
     assert_eq!(text.string().as_deref(), Some("hello"));
+}
+
+#[test]
+fn assigns_text_and_formats_typed_game_setting_values() {
+    use crate::GameSettingValue;
+
+    let (mut float, mut int, mut text) = typed_game_settings();
+
     assert_eq!(
         float.assign_text("123.5"),
         Some(GameSettingValue::Float { value: 123.5 })
@@ -387,18 +398,15 @@ fn decodes_weather_legacy_data_model_inam_and_sounds() {
     ]))
     .expect("weather");
 
-    assert_eq!(weather.weather_data.wind_speed(), 1);
-    assert_eq!(weather.weather_data.transition_spread(), 4);
-    assert_eq!(weather.weather_data.sun_glare(), 5);
-    assert_eq!(weather.weather_data.precipitation_begin(), 7);
-    assert_eq!(weather.weather_data.precipitation_end(), 8);
-    assert_eq!(weather.weather_data.flags(), 12);
+    assert_eq!(weather.packed.wind_speed(), 1);
+    assert_eq!(weather.packed.transition_spread(), 4);
+    assert_eq!(weather.packed.sun_glare(), 5);
+    assert_eq!(weather.packed.precipitation_begin(), 7);
+    assert_eq!(weather.packed.precipitation_end(), 8);
+    assert_eq!(weather.packed.flags(), 12);
+    assert_eq!(weather.packed.lightning_color(), Rgb::new(1.0, 1.0, 1.0));
     assert_eq!(
-        weather.weather_data.lightning_color(),
-        Rgb::new(1.0, 1.0, 1.0)
-    );
-    assert_eq!(
-        weather.precipitation_model.as_deref(),
+        weather.identity.precipitation_model.as_deref(),
         Some("Meshes\\Precip.nif")
     );
     assert_eq!(

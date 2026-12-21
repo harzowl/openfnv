@@ -1,6 +1,6 @@
 //! ObScript records: header, bytecode, source text, locals and references.
 
-use crate::bytes::{text, text_lossy, u32_value};
+use crate::bytes::{text, text_lossy, uni32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{EDID, SCDA, SCHR, SCRO, SCRV, SCTX, SCVR, SLSD};
 use openfnv_core::FormId;
@@ -8,7 +8,7 @@ use openfnv_core::FormId;
 /// The `SCHR` header length stored in every compiled script.
 const HEADER_BYTES: usize = 20;
 
-/// The `SLSD` local variable payload length.
+/// The `SLSD` local variable data length.
 const LOCAL_BYTES: usize = 24;
 
 /// Offset of the compiled data size word in `SCHR`.
@@ -145,11 +145,11 @@ impl Script {
                     }
                 }
                 SCRO => {
-                    let form = FormId::from_raw(u32_value(signature, data)?);
+                    let form = FormId::from_raw(uni32_value(signature, data)?);
                     script.references.push(ScriptReference::Form { form });
                 }
                 SCRV => {
-                    let variable_id = u32_value(signature, data)?;
+                    let variable_id = uni32_value(signature, data)?;
                     script
                         .references
                         .push(ScriptReference::Variable { variable_id });
@@ -164,7 +164,7 @@ impl Script {
     }
 }
 
-/// Decodes the fixed `SCHR` header payload.
+/// Decodes the fixed `SCHR` header data.
 fn decode_header(data: &[u8]) -> Result<ScriptHeader> {
     let signature = SCHR;
 
@@ -193,7 +193,7 @@ fn decode_header(data: &[u8]) -> Result<ScriptHeader> {
     })
 }
 
-/// Decodes one fixed `SLSD` local variable payload.
+/// Decodes one fixed `SLSD` local variable data.
 fn decode_variable(data: &[u8]) -> Result<ScriptVariable> {
     if data.len() < LOCAL_BYTES {
         return Err(DataError::wrong_size(SLSD, data.len(), LOCAL_BYTES));

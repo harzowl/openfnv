@@ -91,7 +91,7 @@ impl Offset {
 
     /// Returns the sum of two displacements.
     #[must_use]
-    pub fn offset_by(self, other: Self) -> Self {
+    pub fn plus(self, other: Self) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
 }

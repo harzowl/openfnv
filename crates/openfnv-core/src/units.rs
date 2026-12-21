@@ -3,7 +3,7 @@
 /// A duration in seconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
 pub struct Seconds {
-    /// Length in seconds.
+    /// Duration measured in seconds for clock and physics conversions.
     value: f32,
 }
 

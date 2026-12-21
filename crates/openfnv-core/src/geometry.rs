@@ -24,27 +24,64 @@ impl RotationRow {
     }
 }
 
+/// Shared X, Y, Z and W scalar components for rotations and transform rows.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RotationComponents {
+    /// X component.
+    pub x: f32,
+
+    /// Y component.
+    pub y: f32,
+
+    /// Z component.
+    pub z: f32,
+
+    /// W component.
+    pub w: f32,
+}
+
+impl RotationComponents {
+    /// Builds scalar components from named values.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
+        Self { x, y, z, w }
+    }
+}
+
+macro_rules! impl_rotation_deref {
+    ($owner:ident) => {
+        impl std::ops::Deref for $owner {
+            type Target = RotationComponents;
+
+            fn deref(&self) -> &Self::Target {
+                &self.components
+            }
+        }
+
+        impl std::ops::DerefMut for $owner {
+            fn deref_mut(&mut self) -> &mut Self::Target {
+                &mut self.components
+            }
+        }
+    };
+}
+
 /// One row of a 4 by 4 transform matrix.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct TransformRow {
-    /// First component.
-    pub x: f32,
-
-    /// Second component.
-    pub y: f32,
-
-    /// Third component.
-    pub z: f32,
-
-    /// Fourth component.
-    pub w: f32,
+    /// Homogeneous transform row components.
+    components: RotationComponents,
 }
+
+impl_rotation_deref!(TransformRow);
 
 impl TransformRow {
     /// Builds a transform row from its named components.
     #[must_use]
     pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
-        Self { x, y, z, w }
+        Self {
+            components: RotationComponents { x, y, z, w },
+        }
     }
 
     /// Returns the homogeneous bottom row of an affine transform.
@@ -81,24 +118,19 @@ impl TransformRow {
 /// A quaternion orientation in X, Y, Z, W order.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Quaternion {
-    /// X component.
-    pub x: f32,
-
-    /// Y component.
-    pub y: f32,
-
-    /// Z component.
-    pub z: f32,
-
-    /// W component.
-    pub w: f32,
+    /// Quaternion orientation components.
+    components: RotationComponents,
 }
+
+impl_rotation_deref!(Quaternion);
 
 impl Quaternion {
     /// Builds a quaternion from its named components.
     #[must_use]
     pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
-        Self { w, x, y, z }
+        Self {
+            components: RotationComponents::new(x, y, z, w),
+        }
     }
 }
 

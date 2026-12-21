@@ -35,18 +35,9 @@ pub struct Mesh {
     pub skin: Option<crate::scene::skin::MeshSkin>,
 }
 
-/// Resolved material state for one mesh.
-///
-/// Properties are inherited from the parent node and overridden by the last
-/// property of each kind seen on the object.
+/// Render-state properties applied to one material surface.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Material {
-    /// Bethesda shader, present only for `BSShaderPPLightingProperty`.
-    pub shader: Option<Shader>,
-
-    /// Texture paths from the shader's texture set.
-    pub textures: Option<TextureSet>,
-
+pub struct SurfaceState {
     /// Colours and gloss from `NiMaterialProperty`.
     pub material: Option<MaterialProperty>,
 
@@ -64,6 +55,36 @@ pub struct Material {
 
     /// Specular state from `NiSpecularProperty`, when present.
     pub specular: Option<Specular>,
+}
+
+impl SurfaceState {
+    /// Stores one parsed render-state property, replacing earlier state of the
+    /// same category.
+    fn apply(&mut self, property: Property) {
+        match property {
+            Property::Alpha { alpha } => self.alpha = Some(alpha),
+            Property::Stencil { stencil } => self.stencil = Some(stencil),
+            Property::ZBuffer { zbuffer } => self.zbuffer = Some(zbuffer),
+            Property::Shade { shade } => self.shade = Some(shade),
+            Property::Specular { specular } => self.specular = Some(specular),
+        }
+    }
+}
+
+/// Resolved material state for one mesh.
+///
+/// Properties are inherited from the parent node and overridden by the last
+/// property of each kind seen on the object.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Material {
+    /// Bethesda shader, present only for `BSShaderPPLightingProperty`.
+    pub shader: Option<Shader>,
+
+    /// Texture paths from the shader's texture set.
+    pub textures: Option<TextureSet>,
+
+    /// Surface colour, alpha and render-state properties.
+    pub surface: SurfaceState,
 
     /// Sky shader property for atmosphere, cloud and star models.
     pub sky: Option<crate::materials::sky::SkyShader>,
@@ -294,7 +315,7 @@ impl Nif {
             }
 
             if let Some(value) = self.parse_material_property(block)? {
-                material.material = Some(value);
+                material.surface.material = Some(value);
             }
 
             if let Some(value) = self.parse_sky_shader(block)? {
@@ -302,7 +323,7 @@ impl Nif {
             }
 
             if let Some(property) = self.parse_property(block)? {
-                apply_property(material, property);
+                material.surface.apply(property);
             }
         }
 
@@ -339,28 +360,14 @@ fn apply_legacy_textures(material: &mut Material, legacy: TexturingProperty) {
     }
 }
 
-/// Stores one parsed render-state property in the material.
-///
-/// Each NIF property type maps to its dedicated optional field on `Material`;
-/// later properties overwrite earlier ones of the same category.
-fn apply_property(material: &mut Material, property: Property) {
-    match property {
-        Property::Alpha { alpha } => material.alpha = Some(alpha),
-        Property::Stencil { stencil } => material.stencil = Some(stencil),
-        Property::ZBuffer { zbuffer } => material.zbuffer = Some(zbuffer),
-        Property::Shade { shade } => material.shade = Some(shade),
-        Property::Specular { specular } => material.specular = Some(specular),
-    }
-}
-
 /// Builds the object's translation-rotation-scale matrix in column form.
 fn object_matrix(object: &Object) -> TransformMatrix {
-    TransformMatrix::from_rotation_scale(object.rotation, object.translation, object.scale)
+    TransformMatrix::from_rotation_scale(object.rotation, object.translation, object.scale.value())
 }
 
 /// Builds the object's translation and scale matrix without rotation.
 fn object_translation_scale(object: &Object) -> TransformMatrix {
-    let scale = object.scale;
+    let scale = object.scale.value();
 
     TransformMatrix::from_rows(
         TransformRow::x_row(scale, object.translation.x),

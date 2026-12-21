@@ -42,7 +42,7 @@ fn weapon_dnam(flags: u8) -> Vec<u8> {
 }
 
 #[test]
-fn decodes_armor_and_weapon_stats() {
+fn decodes_armor_stats_and_legacy_dnam() {
     let armor_data = slot_data(350, 150, 12.5);
     let dnam = armor_dnam(1250, 18.0);
     let bmdt = biped(0x0000_0005, 0xE0);
@@ -84,7 +84,10 @@ fn decodes_armor_and_weapon_stats() {
 
     assert!((legacy.armor_rating - 12.5).abs() < 1e-6);
     assert_eq!(legacy.armor_dt, 0.0);
+}
 
+#[test]
+fn decodes_weapon_stats() {
     let weapon_data = slot_data(900, 120, 4.5);
     let dnam = weapon_dnam(0x80);
     let weapon = Item::builder()
@@ -100,7 +103,7 @@ fn decodes_armor_and_weapon_stats() {
 }
 
 #[test]
-fn decodes_miscellaneous_item_data_layouts() {
+fn decodes_book_misc_and_ammo_item_data_layouts() {
     let book_data = [0x02, 0x06, 25, 0, 0, 0, 0, 0, 0x80, 0x3f];
     let book = Item::builder()
         .kind(ItemKind::Book)
@@ -133,7 +136,10 @@ fn decodes_miscellaneous_item_data_layouts() {
         .expect("ammo");
     assert_eq!(ammo.value, 0);
     assert_eq!(ammo.weight, 0.02);
+}
 
+#[test]
+fn decodes_note_chip_and_caravan_money_layouts() {
     let note = Item::builder()
         .kind(ItemKind::Note)
         .fields(fields([(b"DATA", &[1])]))
@@ -206,8 +212,7 @@ fn decodes_compact_container_data() {
     assert_eq!(container.weight, 12.0);
 }
 
-#[test]
-fn decodes_container_entries_and_extra_data() {
+fn container_with_entries() -> Item {
     let data = {
         let mut data = vec![0x02, 0, 0, 0];
         data.extend_from_slice(&50.0f32.to_le_bytes());
@@ -224,7 +229,7 @@ fn decodes_container_entries_and_extra_data() {
     coed.extend_from_slice(&7u32.to_le_bytes());
     coed.extend_from_slice(&0.75f32.to_le_bytes());
 
-    let container = Item::builder()
+    Item::builder()
         .kind(ItemKind::Container)
         .fields(fields([
             (b"FULL", b"Crate\0"),
@@ -234,7 +239,12 @@ fn decodes_container_entries_and_extra_data() {
             (b"CNTO", &second),
         ]))
         .build()
-        .expect("container");
+        .expect("container")
+}
+
+#[test]
+fn decodes_container_entries_and_extra_data() {
+    let container = container_with_entries();
 
     assert_eq!(container.name.as_deref(), Some("Crate"));
     assert!(container.respawns);
@@ -244,16 +254,14 @@ fn decodes_container_entries_and_extra_data() {
         vec![
             ContainerEntry {
                 item: FormId::from_raw(0x0100_0800),
-                count: 3,
+                values: crate::ContainerEntryValues { count: 3, extra: 7 },
                 owner: Some(FormId::from_raw(0x0100_0802)),
-                extra: 7,
                 condition: Some(0.75),
             },
             ContainerEntry {
                 item: FormId::from_raw(0x0100_0801),
-                count: 1,
+                values: crate::ContainerEntryValues { count: 1, extra: 0 },
                 owner: None,
-                extra: 0,
                 condition: None,
             },
         ]
@@ -291,7 +299,7 @@ fn decodes_light_and_rejects_short_item_payloads() {
             .kind(kind)
             .fields(fields([(signature, &data)]))
             .build()
-            .expect_err("short payload");
+            .expect_err("short data");
         assert!(matches!(error, DataError::WrongSize { .. }));
     }
 }

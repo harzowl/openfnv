@@ -23,7 +23,12 @@ pub(crate) fn perform_move(
     let current =
         effective_transform(world, view, shared, form).ok_or(ScriptError::MissingReference)?;
     let transform = moved_transform(target_transform, current, offset);
-    shared.references.entry(form).or_default().transform = Some(transform);
+    shared
+        .reference_state
+        .references
+        .entry(form)
+        .or_default()
+        .transform = Some(transform);
 
     Ok(())
 }
@@ -52,6 +57,7 @@ pub(crate) fn effective_transform(
     }
 
     if let Some(transform) = shared
+        .reference_state
         .references
         .get(&form)
         .and_then(|state| state.transform)
@@ -73,10 +79,15 @@ pub(super) fn effective_scale(
     form: FormId,
 ) -> Result<f32, ScriptError> {
     if form == PLAYER_REFERENCE {
-        return Ok(shared.player_scale.unwrap_or(1.0));
+        return Ok(shared.presentation.player_scale.unwrap_or(1.0));
     }
 
-    if let Some(scale) = shared.references.get(&form).and_then(|state| state.scale) {
+    if let Some(scale) = shared
+        .reference_state
+        .references
+        .get(&form)
+        .and_then(|state| state.scale)
+    {
         return Ok(scale);
     }
 
@@ -115,10 +126,11 @@ impl HostAdapter<'_> {
         if form == PLAYER_REFERENCE {
             let mut transform = self
                 .shared
+                .presentation
                 .player_transform
                 .unwrap_or_else(|| Transform::new(self.view.feet, self.view.rotation));
             update(&mut transform);
-            self.shared.player_transform = Some(transform);
+            self.shared.presentation.player_transform = Some(transform);
 
             return Ok(());
         }
@@ -129,7 +141,12 @@ impl HostAdapter<'_> {
             .effective_transform(form)
             .ok_or(ScriptError::MissingReference)?;
         update(&mut transform);
-        self.shared.references.entry(form).or_default().transform = Some(transform);
+        self.shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .transform = Some(transform);
 
         Ok(())
     }
@@ -143,14 +160,14 @@ impl HostAdapter<'_> {
     pub(super) fn quest_state(&self, quest: FormId) -> Result<Option<&QuestRuntime>, ScriptError> {
         self.check_quest(quest)?;
 
-        Ok(self.shared.quests.get(&quest))
+        Ok(self.shared.quest_state.quests.get(&quest))
     }
 
     /// Returns mutable runtime state for a loaded quest, creating it when absent.
     pub(super) fn entry_quest(&mut self, quest: FormId) -> Result<&mut QuestRuntime, ScriptError> {
         self.check_quest(quest)?;
 
-        Ok(self.shared.quests.entry(quest).or_default())
+        Ok(self.shared.quest_state.quests.entry(quest).or_default())
     }
 
     /// Returns one objective's runtime state when the quest and index are valid.
@@ -167,6 +184,7 @@ impl HostAdapter<'_> {
 
         Ok(self
             .shared
+            .quest_state
             .quests
             .get(&quest)
             .and_then(|state| state.objectives.get(&objective)))
@@ -184,6 +202,7 @@ impl HostAdapter<'_> {
 
         Ok(self
             .shared
+            .quest_state
             .quests
             .entry(quest)
             .or_default()
@@ -212,8 +231,8 @@ impl HostAdapter<'_> {
 
     /// Records one quest in the pending stop queue once.
     pub(super) fn request_quest_stop(&mut self, quest: FormId) {
-        if !self.shared.quest_stops.contains(&quest) {
-            self.shared.quest_stops.push(quest);
+        if !self.shared.quest_state.quest_stops.contains(&quest) {
+            self.shared.quest_state.quest_stops.push(quest);
         }
     }
 }

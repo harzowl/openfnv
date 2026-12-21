@@ -77,15 +77,19 @@ fn climate_flags_enable_masser_only_by_default() {
 
     assert!(look.secunda.is_none());
     assert_eq!(masser.kind, MoonKind::Masser);
-    assert_eq!(masser.phase, 0);
-    assert_eq!(masser.size, 94.0);
-    assert_eq!(masser.texture, Some("Textures\\Sky\\Masser_full.dds"));
-    assert_eq!(masser.shadow_texture, MOON_SHADOW_TEXTURE);
+    assert_eq!(masser.textures.phase, 0);
+    assert_eq!(masser.orbit.size, 94.0);
+    assert_eq!(
+        masser.textures.texture,
+        Some("Textures\\Sky\\Masser_full.dds")
+    );
+    assert_eq!(masser.textures.shadow_texture, MOON_SHADOW_TEXTURE);
 
     let expected_rotation =
         Quat::from_rotation_x(PI / 2.0) * Quat::from_rotation_y(-35.0f32.to_radians());
 
     for (actual, expected) in masser
+        .orbit
         .rotation
         .to_array()
         .into_iter()
@@ -94,7 +98,7 @@ fn climate_flags_enable_masser_only_by_default() {
         assert!((actual - expected).abs() < 1e-6, "{actual} vs {expected}");
     }
 
-    assert_eq!(masser.alpha, 1.0);
+    assert_eq!(masser.opacity.alpha, 1.0);
 }
 
 #[test]
@@ -104,16 +108,16 @@ fn both_moons_share_phase_and_shadow_alpha_is_capped_by_stars() {
     let masser = look.masser.expect("Masser");
     let secunda = look.secunda.expect("Secunda");
 
-    assert_eq!(masser.phase, 1);
-    assert_eq!(secunda.phase, 1);
+    assert_eq!(masser.textures.phase, 1);
+    assert_eq!(secunda.textures.phase, 1);
     assert_eq!(
-        secunda.texture,
+        secunda.textures.texture,
         Some("Textures\\Sky\\Secunda_three_wan.dds")
     );
-    assert_eq!(masser.shadow_alpha, 0.25);
-    assert_eq!(secunda.size, 40.0);
+    assert_eq!(masser.opacity.shadow_alpha, 0.25);
+    assert_eq!(secunda.orbit.size, 40.0);
 
     let later = MoonsLook::resolve(&world, &climate(0xc2), 12.0, 2, 0.25);
     let secunda = later.secunda.expect("Secunda");
-    assert_eq!(secunda.shadow_alpha, 0.25);
+    assert_eq!(secunda.opacity.shadow_alpha, 0.25);
 }

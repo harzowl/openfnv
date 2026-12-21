@@ -79,8 +79,7 @@ fn place(world: &mut World, id: FormId, base: FormId) {
         base,
         editor_id: None,
         transform: Transform::new(Position::ZERO, Rotation::ZERO),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport: None,
         ..ReferenceData::default()
@@ -153,13 +152,7 @@ impl ActorFixture {
         let view = self.view;
         let script = &self.script;
         let locals = &self.locals;
-        let mut adapter = HostAdapter {
-            world: &mut self.world,
-            view: &view,
-            shared: &mut self.shared,
-            seconds_passed: 0.5,
-            processor_count: 1,
-        };
+        let mut adapter = HostAdapter::timed(&mut self.world, &view, &mut self.shared, 0.5, 1);
         let result = command::call_function(
             FIRST_FUNCTION + index,
             owner,

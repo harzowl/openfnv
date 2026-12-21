@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{text, u32_value};
+use crate::bytes::{text, uni32_value};
 use crate::error::Result;
 use crate::signature::{EDID, TNAM, TX00, TX01};
 
@@ -22,10 +22,10 @@ impl LandTexture {
     pub fn decode<'a>(
         subrecords: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
-        decode_into(subrecords, Self::default(), |value, signature, payload| {
+        decode_into(subrecords, Self::default(), |value, signature, data| {
             match signature {
-                EDID => value.editor_id = Some(text(signature, payload)?),
-                TNAM => value.texture_set = Some(FormId::from_raw(u32_value(signature, payload)?)),
+                EDID => value.editor_id = Some(text(signature, data)?),
+                TNAM => value.texture_set = Some(FormId::from_raw(uni32_value(signature, data)?)),
                 _ => {}
             }
 
@@ -72,12 +72,8 @@ fn decode_into<'a, T>(
     mut value: T,
     mut apply: impl FnMut(&mut T, Signature, &'a [u8]) -> Result<()>,
 ) -> Result<T> {
-    for crate::RecordField {
-        signature,
-        data: payload,
-    } in subrecords
-    {
-        apply(&mut value, signature, payload)?;
+    for crate::RecordField { signature, data } in subrecords {
+        apply(&mut value, signature, data)?;
     }
 
     Ok(value)

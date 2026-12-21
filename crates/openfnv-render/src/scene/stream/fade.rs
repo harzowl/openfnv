@@ -33,7 +33,9 @@ impl ChunkStream {
             }
 
             if chunk.fade.is_hidden() {
-                commands.entity(chunk.root).insert(Visibility::Hidden);
+                commands
+                    .entity(chunk.root.entity())
+                    .insert(Visibility::Hidden);
                 self.retiring.push(chunk);
             } else {
                 self.fading.push(chunk);

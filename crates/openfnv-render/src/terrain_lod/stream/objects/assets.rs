@@ -5,7 +5,7 @@ use bevy::mesh::Mesh;
 use bevy::prelude::*;
 
 use super::super::spawn_hidden_mesh;
-use super::{RetiredObjectBlock, SpawnedObjectBlock, SpawnedObjectSegment};
+use super::{ObjectBlockRecord, RetiredObjectBlock, SpawnedObjectBlock, SpawnedObjectSegment};
 use crate::material::world::WorldMaterial;
 use crate::scene::fade::AlphaFade;
 use crate::terrain_lod::objects::PreparedObjectBlock;
@@ -45,7 +45,7 @@ impl SpawnedObjectBlock {
         let mut segment_meshes = Vec::with_capacity(block.segments.len());
 
         for segment in &block.segments {
-            let Some(material_handle) = block_materials.get(segment.material) else {
+            let Some(material_handle) = block_materials.get(segment.material.index()) else {
                 continue;
             };
             let mesh_handle = meshes.add(segment.mesh.clone());
@@ -59,11 +59,13 @@ impl SpawnedObjectBlock {
         }
 
         Self {
-            segments,
-            meshes: segment_meshes,
-            materials: block_materials,
-            images: block_images,
-            fade: AlphaFade::hidden(),
+            record: ObjectBlockRecord::new(
+                segments,
+                segment_meshes,
+                block_materials,
+                block_images,
+                AlphaFade::hidden(),
+            ),
         }
     }
 }
@@ -76,19 +78,19 @@ pub(super) fn release_object_block(
     materials: &mut Assets<WorldMaterial>,
     images: &mut Assets<Image>,
 ) {
-    for segment in block.segments {
+    for segment in block.record.segments {
         commands.entity(segment.entity).despawn();
     }
 
-    for handle in block.meshes {
+    for handle in block.record.meshes {
         meshes.remove(handle.id());
     }
 
-    for handle in block.materials {
+    for handle in block.record.materials {
         materials.remove(handle.id());
     }
 
-    for handle in block.images.into_iter().flatten() {
+    for handle in block.record.images.into_iter().flatten() {
         images.remove(handle.id());
     }
 }

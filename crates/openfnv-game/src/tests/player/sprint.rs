@@ -22,8 +22,11 @@ fn sprint_moves_faster() {
     for _ in 0..30 {
         sprint.step(
             Input {
-                forward: 1.0,
-                sprint: true,
+                controls: crate::InputControls {
+                    forward: 1.0,
+                    sprint: true,
+                    ..crate::InputControls::default()
+                },
                 ..Input::default()
             },
             Seconds::new(1.0 / 60.0),

@@ -60,7 +60,7 @@ fn rejects_short_leveled_item_payloads() {
         (b"LVLG", vec![0u8; 3]),
         (b"LVLO", vec![0u8; 11]),
     ] {
-        let error = LeveledItem::decode(fields([(signature, &data)])).expect_err("short payload");
+        let error = LeveledItem::decode(fields([(signature, &data)])).expect_err("short data");
         assert!(matches!(error, DataError::WrongSize { .. }));
     }
 
@@ -99,8 +99,8 @@ fn decodes_armor_addons_and_actor_bases() {
         (b"ACBS", &acbs),
     ]))
     .expect("actor base");
-    assert_eq!(actor.editor_id.as_deref(), Some("TestNPC"));
-    assert_eq!(actor.name.as_deref(), Some("Test NPC"));
+    assert_eq!(actor.identity.editor_id.as_deref(), Some("TestNPC"));
+    assert_eq!(actor.identity.name.as_deref(), Some("Test NPC"));
     assert_eq!(actor.barter_gold, 420);
     assert_eq!(actor.level, 1500);
     assert!(actor.pc_level_mult);
@@ -108,10 +108,16 @@ fn decodes_armor_addons_and_actor_bases() {
     assert_eq!(actor.calc_level_max, 5);
     assert_eq!(actor.effective_level(2), 3);
     assert_eq!(actor.effective_level(10), 5);
-    assert_eq!(actor.script, Some(FormId::from_raw(0x0100_0700)));
+    assert_eq!(
+        actor.attachments.script,
+        Some(FormId::from_raw(0x0100_0700))
+    );
 
     let error = ActorBase::decode(fields([(b"ACBS", &[0u8; 15])])).expect_err("short acbs");
-    assert!(matches!(error, DataError::WrongSize { expected: 24, .. }));
+    let DataError::WrongSize { mismatch, .. } = error else {
+        panic!("expected size mismatch");
+    };
+    assert_eq!(mismatch.expected, 24);
 }
 
 #[test]
@@ -212,11 +218,14 @@ fn decodes_actor_base_fields_and_creature_data() {
     assert_eq!(actor.skills[0].base(), 1);
     assert_eq!(actor.skills[13].base(), 27);
     assert_eq!(actor.faction_rank(FormId::from_raw(0x0100_0900)), Some(2));
-    assert_eq!(actor.voice_type, Some(FormId::from_raw(0x0100_0901)));
-    assert_eq!(actor.race, Some(FormId::from_raw(0x0100_0904)));
-    assert_eq!(actor.class, Some(FormId::from_raw(0x0100_0905)));
-    assert_eq!(actor.hair, Some(FormId::from_raw(0x0100_0906)));
-    assert_eq!(actor.eyes, Some(FormId::from_raw(0x0100_0907)));
+    assert_eq!(
+        actor.relations.voice_type,
+        Some(FormId::from_raw(0x0100_0901))
+    );
+    assert_eq!(actor.relations.race, Some(FormId::from_raw(0x0100_0904)));
+    assert_eq!(actor.relations.class, Some(FormId::from_raw(0x0100_0905)));
+    assert_eq!(actor.attachments.hair, Some(FormId::from_raw(0x0100_0906)));
+    assert_eq!(actor.attachments.eyes, Some(FormId::from_raw(0x0100_0907)));
     assert_eq!(actor.base_actor_value(crate::ActorValue::Luck), 7.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Barter), 1.0);
     assert_eq!(actor.base_actor_value(crate::ActorValue::Health), 321.0);
@@ -232,10 +241,10 @@ fn decodes_actor_base_fields_and_creature_data() {
         .build()
         .expect("creature");
 
-    assert_eq!(creature.creature_type, Some(6));
+    assert_eq!(creature.creature.creature_type, Some(6));
     assert_eq!(creature.base_health, 77);
     assert_eq!(creature.attributes.charisma, 4);
-    assert_eq!(creature.attack_reach, Some(3));
+    assert_eq!(creature.creature.attack_reach, Some(3));
 }
 
 #[test]
@@ -360,17 +369,20 @@ fn decodes_compact_perk_and_voice_records() {
 }
 
 #[test]
-fn decodes_actor_skeleton_and_race_head_and_body_parts() {
+fn decodes_actor_skeleton_model() {
     let actor = ActorBase::decode(fields([
         (b"EDID", b"TestNPC\0"),
         (b"MODL", b"Characters\\_Male\\Skeleton.NIF\0"),
     ]))
     .expect("actor");
     assert_eq!(
-        actor.model.as_deref(),
+        actor.identity.model.as_deref(),
         Some("Characters\\_Male\\Skeleton.NIF")
     );
+}
 
+#[test]
+fn decodes_race_head_and_body_parts() {
     let race = crate::Race::decode(fields([
         (b"EDID", b"Caucasian\0"),
         (b"NAM0", b""),

@@ -10,22 +10,46 @@ use openfnv_world::{CellHandle, World};
 
 use crate::terrain::{TerrainBoundarySnapshot, TerrainMesh};
 
-use super::chunk::{ChunkKey, ChunkSource, SceneChunk};
+use super::chunk::{ChunkKey, ChunkSource, SceneChunk, TerrainDigest};
 use super::chunk_static::{
     Statics, default_material, place_model, terrain_boundary_snapshot, terrain_texture_paths,
 };
 use super::world::{SceneMesh, TerrainSurface};
+
+/// Exterior cell grid coordinates for one terrain snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TerrainGrid {
+    /// Exterior cell grid X coordinate.
+    x: i32,
+
+    /// Exterior cell grid Y coordinate.
+    y: i32,
+}
+
+impl TerrainGrid {
+    /// Builds terrain cell grid coordinates.
+    const fn new(x: i32, y: i32) -> Self {
+        Self { x, y }
+    }
+
+    /// Returns the exterior cell grid X coordinate.
+    const fn x(self) -> i32 {
+        self.x
+    }
+
+    /// Returns the exterior cell grid Y coordinate.
+    const fn y(self) -> i32 {
+        self.y
+    }
+}
 
 /// Terrain data captured under the world read lock for one cell chunk.
 pub(crate) struct TerrainSnapshot {
     /// Landscape component cloned from the cell.
     landscape: Landscape,
 
-    /// Exterior cell grid X.
-    grid_x: i32,
-
-    /// Exterior cell grid Y.
-    grid_y: i32,
+    /// Exterior cell grid coordinates.
+    grid: TerrainGrid,
 
     /// Diffuse texture paths resolved from own and boundary landscape layers.
     texture_paths: BTreeMap<FormId, String>,
@@ -34,7 +58,7 @@ pub(crate) struct TerrainSnapshot {
     boundary: TerrainBoundarySnapshot,
 
     /// Cache digest of this cell's terrain layers and boundary owner data.
-    digest: u64,
+    digest: TerrainDigest,
 }
 
 /// World-derived inputs for one reusable scene chunk.
@@ -70,9 +94,9 @@ impl ChunkSnapshot {
 /// Snapshots one cell or persistent-reference chunk.
 fn snapshot_chunk(world: &World, source: ChunkSource) -> Option<ChunkSnapshot> {
     match source {
-        ChunkSource::Cell { cell, handle } => snapshot_cell_chunk(world, cell, handle),
+        ChunkSource::Cell { cell, handle } => snapshot_cell_chunk(world, cell, handle.handle()),
         ChunkSource::Reference { key, handle } => {
-            let reference = world.reference(handle)?;
+            let reference = world.reference(handle.handle())?;
             let mut placements = Vec::new();
             world.reference_placements(reference, &mut placements);
 
@@ -91,7 +115,9 @@ fn snapshot_cell_chunk(world: &World, cell: FormId, handle: CellHandle) -> Optio
     let terrain = snapshot_terrain(world, handle, cell_data);
     let key = ChunkKey::Cell {
         cell,
-        terrain: terrain.as_ref().map_or(0, |terrain| terrain.digest),
+        terrain: terrain
+            .as_ref()
+            .map_or_else(TerrainDigest::default, |terrain| terrain.digest),
     };
     let mut placements = Vec::new();
 
@@ -117,12 +143,11 @@ fn snapshot_terrain(
     };
     let boundary = terrain_boundary_snapshot(world, cell_data);
     let texture_paths = terrain_texture_paths(world, landscape, &boundary);
-    let digest = boundary.digest(landscape, grid.x, grid.y);
+    let digest = TerrainDigest::new(boundary.digest(landscape, grid.x, grid.y));
 
     Some(TerrainSnapshot {
         landscape: landscape.clone(),
-        grid_x: grid.x,
-        grid_y: grid.y,
+        grid: TerrainGrid::new(grid.x, grid.y),
         texture_paths,
         boundary,
         digest,
@@ -161,7 +186,7 @@ impl ChunkSnapshot {
 
         append_statics(&mut chunk, statics);
 
-        for (path, count) in &chunk.missing_textures {
+        for (path, count) in &chunk.contents.missing_textures {
             tracing::warn!(texture = path, count, "missing texture fallback");
         }
 
@@ -180,8 +205,8 @@ fn append_terrain_snapshot(
 
     for mesh in TerrainMesh::for_landscape_resolved(
         &terrain.landscape,
-        terrain.grid_x,
-        terrain.grid_y,
+        terrain.grid.x(),
+        terrain.grid.y(),
         &terrain.texture_paths,
         Some(&terrain.boundary),
     ) {
@@ -189,69 +214,58 @@ fn append_terrain_snapshot(
             return None;
         }
 
-        let crate::terrain::TerrainMesh {
-            vertices,
-            indices,
-            layers,
-            weights,
-            ..
-        } = mesh;
-        let surface = TerrainSurface::from_layers(
-            &layers,
-            weights,
-            &terrain.texture_paths,
-            assets,
-            &mut chunk.missing_textures,
-            &mut loaded,
-            &mut chunk.textures,
-        );
-
-        if surface.layers.iter().any(Option::is_some) {
-            chunk.textured += 1;
-        }
-
-        let texture = surface.layers.first().copied().flatten();
-        chunk.meshes.push(SceneMesh {
-            vertices,
-            indices,
-            material: default_material(),
-            texture,
-            terrain: Some(surface),
-        });
-        chunk.fades.push(None);
-        chunk.imposters.push(None);
-        chunk.terrain += 1;
+        append_terrain_mesh(chunk, &terrain, assets, mesh, &mut loaded);
     }
 
     Some(())
 }
 
+/// Appends one terrain mesh's surface and textures to a chunk.
+fn append_terrain_mesh(
+    chunk: &mut SceneChunk,
+    terrain: &TerrainSnapshot,
+    assets: &AssetSource,
+    mesh: TerrainMesh,
+    loaded: &mut BTreeMap<String, Option<usize>>,
+) {
+    let TerrainMesh {
+        vertices,
+        indices,
+        layers,
+        weights,
+        ..
+    } = mesh;
+    let surface = TerrainSurface::from_layers(
+        &layers,
+        weights,
+        &terrain.texture_paths,
+        assets,
+        &mut chunk.contents.missing_textures,
+        loaded,
+        &mut chunk.contents.textures,
+    );
+
+    if surface.layers.iter().any(Option::is_some) {
+        chunk.contents.record_textured();
+    }
+
+    let texture = surface.layers.first().copied().flatten();
+
+    chunk.contents.push_mesh(
+        SceneMesh {
+            vertices,
+            indices,
+            material: default_material(),
+            texture,
+            terrain: Some(surface),
+        },
+        None,
+        None,
+    );
+    chunk.terrain.increment();
+}
+
 /// Appends one static extraction result into a chunk, rebasing texture indices.
 fn append_statics(chunk: &mut SceneChunk, statics: Statics) {
-    let offset = chunk.textures.len();
-    let texture_count = statics.textures.len();
-    let mut meshes = statics.meshes;
-    let mut fades = statics.fades;
-    let mut imposters = statics.imposters;
-    let mut textures = statics.textures;
-    let missing = statics.missing_textures;
-
-    chunk.textures.append(&mut textures);
-    chunk.textured += statics.textured;
-    chunk.skipped += statics.skipped;
-
-    for (path, count) in missing {
-        *chunk.missing_textures.entry(path).or_default() += count;
-    }
-
-    for mut mesh in meshes.drain(..) {
-        mesh.texture = mesh.texture.map(|index| offset + index);
-        chunk.meshes.push(mesh);
-    }
-
-    chunk.fades.append(&mut fades);
-    chunk.imposters.append(&mut imposters);
-    debug_assert_eq!(chunk.meshes.len(), chunk.fades.len());
-    debug_assert_eq!(chunk.meshes.len(), chunk.imposters.len());
-    debug_assert_eq!(chunk.textures.len(), offset + texture_count);
+    chunk.contents.absorb(statics.contents);
 }

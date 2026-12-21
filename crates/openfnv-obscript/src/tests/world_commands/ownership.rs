@@ -95,8 +95,13 @@ fn checks_whether_an_actor_is_in_its_owned_cell() {
     assert_eq!(fixture.eval(0x092, ACTOR_REF), 1.0);
     assert_eq!(fixture.eval(0x092, C), 0.0);
 
-    fixture.shared.actors.entry(ACTOR_REF).or_default().factions =
-        Some(BTreeMap::from([(FACTION, 0)]));
+    fixture
+        .shared
+        .actor_state
+        .actors
+        .entry(ACTOR_REF)
+        .or_default()
+        .factions = Some(BTreeMap::from([(FACTION, 0)]));
     assert_eq!(fixture.eval(0x092, ACTOR_REF), 0.0);
 
     fixture.call(

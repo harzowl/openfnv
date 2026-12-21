@@ -7,7 +7,7 @@ use std::sync::Arc;
 use openfnv_formats_bsa::{Archive, ArchivePath};
 
 use crate::cache::{AssetCacheMetrics, BoundedCache, CacheKey, Lookup, LookupOutcome};
-use crate::error::{AssetError, Result};
+use crate::error::{ArchiveFailure, ArchiveName, AssetError, Result};
 
 /// The archive that holds models.
 const MESHES: &str = "Fallout - Meshes.bsa";
@@ -30,28 +30,31 @@ const VOICES: &str = "Fallout - Voices1.bsa";
 /// Suffix shared by the official add-on main archives.
 const ADDON_SUFFIX: &str = " - main.bsa";
 
+/// Root directory that archives and caller-facing paths resolve against.
+struct AssetRoot {
+    /// Filesystem path to the retail game data directory.
+    path: PathBuf,
+}
+
+impl AssetRoot {
+    /// Wraps the game data directory fixed at source construction.
+    fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// Returns the game data directory path.
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
 /// Open retail data directory with its base and add-on archives held for the life of the source.
 pub struct AssetSource {
-    /// Root the archives and caller-facing paths resolve against.
-    data_dir: PathBuf,
+    /// Game data directory fixed at construction.
+    root: AssetRoot,
 
-    /// Archive that [`Self::read_model`] searches first.
-    meshes: Archive,
-
-    /// Tried before the secondary archive for texture reads.
-    textures: Archive,
-
-    /// Fallback for textures that the primary archive lacks.
-    secondary_textures: Archive,
-
-    /// Miscellaneous data files kept outside model and texture prefixes.
-    misc: Archive,
-
-    /// Sound effects and music assets.
-    sound: Archive,
-
-    /// Dialogue voice and lip-sync assets.
-    voices: Archive,
+    /// Required base-game archives searched before add-ons.
+    base: BaseArchives,
 
     /// Add-on main archives searched after the base archives.
     addons: Vec<Archive>,
@@ -93,6 +96,20 @@ impl BaseArchives {
             voices: open_archive(data_dir, VOICES)?,
         })
     }
+
+    /// Reads a model from the base mesh archive.
+    fn read_model(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
+        read_archive_part(&self.meshes, path, errors)
+    }
+
+    /// Reads an archive path from every base archive in search order.
+    fn read_archive(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
+        read_archive_part(&self.textures, path, errors)
+            .or_else(|| read_archive_part(&self.secondary_textures, path, errors))
+            .or_else(|| read_archive_part(&self.misc, path, errors))
+            .or_else(|| read_archive_part(&self.sound, path, errors))
+            .or_else(|| read_archive_part(&self.voices, path, errors))
+    }
 }
 
 #[bon::bon]
@@ -132,14 +149,6 @@ impl AssetSource {
         base: BaseArchives,
         addon_paths: Vec<PathBuf>,
     ) -> Result<Self> {
-        let BaseArchives {
-            meshes,
-            textures,
-            secondary_textures,
-            misc,
-            sound,
-            voices,
-        } = base;
         let mut addons = Vec::new();
 
         for path in addon_paths {
@@ -147,28 +156,24 @@ impl AssetSource {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let archive =
-                Archive::open(&path).map_err(|source| AssetError::Archive { name, source })?;
+            let archive = Archive::open(&path).map_err(|source| AssetError::Archive {
+                failure: ArchiveFailure::new(ArchiveName::new(name), source),
+            })?;
             addons.push(archive);
         }
 
         Ok(Self {
-            meshes,
-            textures,
-            secondary_textures,
-            misc,
-            sound,
-            voices,
+            root: AssetRoot::new(data_dir),
+            base,
             addons,
             cache: BoundedCache::default(),
-            data_dir,
         })
     }
 
     /// Root used for every archive lookup; fixed at construction.
     #[must_use]
     pub fn data_dir(&self) -> &Path {
-        &self.data_dir
+        self.root.path()
     }
 
     /// Returns the shared byte-cache bounds, residency and hit counters.
@@ -188,7 +193,9 @@ impl AssetSource {
 
         self.cache.get_or_load(key, || {
             let mut errors = 0;
-            let bytes = read_archive_part(&self.meshes, &normalized, &mut errors)
+            let bytes = self
+                .base
+                .read_model(&normalized, &mut errors)
                 .or_else(|| self.read_addon(&normalized, &mut errors));
 
             LookupOutcome { bytes, errors }
@@ -228,11 +235,8 @@ impl AssetSource {
 
     /// Reads a texture from either base texture archive, then add-ons.
     fn read_archive(&self, path: &ArchivePath, errors: &mut u64) -> Option<Vec<u8>> {
-        read_archive_part(&self.textures, path, errors)
-            .or_else(|| read_archive_part(&self.secondary_textures, path, errors))
-            .or_else(|| read_archive_part(&self.misc, path, errors))
-            .or_else(|| read_archive_part(&self.sound, path, errors))
-            .or_else(|| read_archive_part(&self.voices, path, errors))
+        self.base
+            .read_archive(path, errors)
             .or_else(|| self.read_addon(path, errors))
     }
 
@@ -345,8 +349,7 @@ pub(crate) fn addon_archive_paths(directory: &Path) -> Result<Vec<PathBuf>> {
 /// Opens one archive or reports its name.
 fn open_archive(directory: &Path, name: &str) -> Result<Archive> {
     Archive::open(directory.join(name)).map_err(|source| AssetError::Archive {
-        name: name.to_string(),
-        source,
+        failure: ArchiveFailure::new(ArchiveName::new(name.to_string()), source),
     })
 }
 

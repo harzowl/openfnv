@@ -19,8 +19,11 @@ fn test_weather(world: &mut World, raw: u32, name: &str, data_flags: u8) -> Form
         .set_weather(
             form,
             openfnv_data::Weather {
-                editor_id: Some(name.to_string()),
-                weather_data,
+                identity: openfnv_data::WeatherIdentity {
+                    editor_id: Some(name.to_string()),
+                    ..openfnv_data::WeatherIdentity::default()
+                },
+                packed: weather_data,
                 ..Default::default()
             },
         )
@@ -32,7 +35,7 @@ fn test_weather(world: &mut World, raw: u32, name: &str, data_flags: u8) -> Form
 fn weather_entry(weather: FormId, chance: u32) -> openfnv_data::ClimateWeather {
     openfnv_data::ClimateWeather {
         weather,
-        chance,
+        fallback: openfnv_data::ClimateChance { chance },
         global: None,
     }
 }
@@ -79,27 +82,7 @@ fn add_weather_region(
             openfnv_data::Region {
                 editor_id: Some("ActiveRegion".to_string()),
                 worldspace: Some(FormId::from_raw(0x800)),
-                shapes: vec![openfnv_data::RegionShape {
-                    edge_falloff: 0,
-                    points: vec![
-                        openfnv_data::RegionPoint {
-                            x: position.x - 1024.0,
-                            y: position.y - 1024.0,
-                        },
-                        openfnv_data::RegionPoint {
-                            x: position.x + 1024.0,
-                            y: position.y - 1024.0,
-                        },
-                        openfnv_data::RegionPoint {
-                            x: position.x + 1024.0,
-                            y: position.y + 1024.0,
-                        },
-                        openfnv_data::RegionPoint {
-                            x: position.x - 1024.0,
-                            y: position.y + 1024.0,
-                        },
-                    ],
-                }],
+                shapes: vec![square_region_shape(position.x, position.y)],
                 weathers: vec![weather_entry(weather, 100)],
                 weather_override: true,
                 weather_priority: 0,
@@ -115,6 +98,25 @@ fn add_weather_region(
     world
         .upsert_cell(cell_form, data, Some(space))
         .expect("upsert cell");
+}
+
+fn square_region_shape(x: f32, y: f32) -> openfnv_data::RegionShape {
+    let extent = 1024.0;
+    let corners = [
+        (x - extent, y - extent),
+        (x + extent, y - extent),
+        (x + extent, y + extent),
+        (x - extent, y + extent),
+    ];
+    let points = corners
+        .into_iter()
+        .map(|(x, y)| openfnv_data::RegionPoint { x, y })
+        .collect();
+
+    openfnv_data::RegionShape {
+        edge_falloff: 0,
+        points,
+    }
 }
 
 fn weather_app() -> App {
@@ -146,7 +148,9 @@ fn weather_app() -> App {
 
 fn click_weather_button(app: &mut App) {
     let button = marked_entity::<WeatherCycleButton>(app);
-    app.world_mut().resource_mut::<DebugUi>().panel_visible = true;
+    app.world_mut()
+        .resource_mut::<DebugUi>()
+        .set_panel_visible(true);
     hover_entity(app, button, InheritedVisibility::VISIBLE);
     click_left(app);
 }
@@ -163,7 +167,7 @@ fn weather_button_cycles_active_climate_and_region_weathers() {
         session.with_world(|world| {
             world
                 .weather_data(current)
-                .and_then(|weather| weather.editor_id.clone())
+                .and_then(|weather| weather.identity.editor_id.clone())
         })
     };
 

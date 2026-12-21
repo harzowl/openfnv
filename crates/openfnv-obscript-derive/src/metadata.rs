@@ -9,16 +9,32 @@ use crate::model::{ArgKind, Command, CommandStatus};
 impl Command {
     /// Builds the shared `CommandMetadata` implementation for this command.
     pub(crate) fn metadata_impl(&self) -> TokenStream {
-        let name = &self.name;
-        let command_name = &self.command_name;
-        let alias = &self.alias;
-        let description = &self.description;
-        let documentation = &self.documentation;
-        let audit = &self.audit;
-        let owner = self.owner;
+        let name = &self.identity.name;
+        let command_name = &self.identity.command_name;
+        let alias = &self.text.alias;
+        let description = &self.text.description;
+        let documentation = &self.text.documentation;
+        let audit = &self.text.audit;
+        let owner = self.flags.owner;
         let status = status_tokens(&self.status);
         let blocker = blocker_tokens(self, &self.status);
-        let arguments = argument_schema(self);
+        let arguments = if let Some(field) = self
+            .fields
+            .iter()
+            .find(|field| field.kind == crate::model::ArgKind::Composite)
+        {
+            let ty = &field.ty;
+            quote! {
+                const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] =
+                    <#ty as ::openfnv_obscript::__command_support::CompositeCommandArgs>::ARGS;
+            }
+        } else {
+            let arguments = argument_schema(self);
+            quote! {
+                const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] =
+                    &[#(#arguments),*];
+            }
+        };
         let parameters = parameter_schema(self);
 
         quote! {
@@ -31,7 +47,7 @@ impl Command {
                 const BLOCKER: Option<::openfnv_obscript::__command_support::CommandBlocker> = #blocker;
                 const AUDIT: &'static str = #audit;
                 const OWNER: bool = #owner;
-                const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] = &[#(#arguments),*];
+                #arguments
                 const PARAMETERS: &'static [::openfnv_obscript::__command_support::CommandParameterDescriptor] = &[#(#parameters),*];
             }
         }
@@ -78,44 +94,42 @@ fn blocker_variant(blocker: &str) -> String {
 
 /// Generates one public argument descriptor per derived command field.
 fn argument_schema(command: &Command) -> Vec<TokenStream> {
-    command
-        .fields
-        .iter()
-        .map(|field| {
-            let name = argument_name(&field.ident);
-            let kind = argument_kind(field.kind);
-            let optional = field.optional;
+    command.fields.iter().map(field_argument).collect()
+}
 
-            quote! {
-                ::openfnv_obscript::__command_support::CommandArgument {
-                    name: #name,
-                    kind: #kind,
-                    optional: #optional,
-                }
-            }
-        })
-        .collect()
+/// Emits one argument descriptor for a derived field.
+fn field_argument(field: &crate::field::Field) -> TokenStream {
+    let name = argument_name(&field.ident);
+    let kind = argument_kind(field.kind);
+    let optional = field.optional;
+
+    quote! {
+        ::openfnv_obscript::__command_support::CommandArgument {
+            name: #name,
+            kind: #kind,
+            optional: #optional,
+        }
+    }
 }
 
 /// Generates fallback parameter descriptors declared on non-runnable commands.
 fn parameter_schema(command: &Command) -> Vec<TokenStream> {
-    command
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let type_id = parameter.type_id;
-            let optional = parameter.optional;
-            let label = &parameter.label;
+    command.parameters.iter().map(field_parameter).collect()
+}
 
-            quote! {
-                ::openfnv_obscript::__command_support::CommandParameterDescriptor {
-                    kind: ::openfnv_obscript::__command_support::CommandParameterKind::from_type_id(#type_id),
-                    optional: #optional,
-                    label: #label,
-                }
-            }
-        })
-        .collect()
+/// Emits one fallback parameter descriptor for a declaration.
+fn field_parameter(parameter: &crate::model::ParameterDescriptor) -> TokenStream {
+    let type_id = parameter.type_id;
+    let optional = parameter.optional;
+    let label = &parameter.label;
+
+    quote! {
+        ::openfnv_obscript::__command_support::CommandParameterDescriptor {
+            kind: ::openfnv_obscript::__command_support::CommandParameterKind::from_type_id(#type_id),
+            optional: #optional,
+            label: #label,
+        }
+    }
 }
 
 /// Converts a snake_case field identifier to its PascalCase hint name.
@@ -163,6 +177,11 @@ fn argument_kind(kind: ArgKind) -> TokenStream {
         }
         ArgKind::Short => {
             quote!(::openfnv_obscript::__command_support::CommandParameterKind::Integer)
+        }
+        ArgKind::Composite => {
+            quote!(
+                ::openfnv_obscript::__command_support::CommandParameterKind::Other { type_id: 0 }
+            )
         }
     }
 }

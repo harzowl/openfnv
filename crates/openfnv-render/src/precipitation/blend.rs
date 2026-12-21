@@ -22,12 +22,12 @@ pub(crate) fn transition_share(percent: f32, has_previous: bool) -> f32 {
 
 /// Returns the current weather's lower precipitation fade threshold.
 pub(crate) fn current_low_threshold(weather: &Weather) -> f32 {
-    f32::from(weather.weather_data.precipitation_begin()) / 255.0 * THRESHOLD_RANGE
+    f32::from(weather.packed.precipitation_begin()) / 255.0 * THRESHOLD_RANGE
 }
 
 /// Returns the previous weather's upper precipitation fade threshold.
 pub(crate) fn previous_high_threshold(weather: &Weather) -> f32 {
-    f32::from(weather.weather_data.precipitation_end()) / 255.0 * THRESHOLD_RANGE
+    f32::from(weather.packed.precipitation_end()) / 255.0 * THRESHOLD_RANGE
         + PREVIOUS_THRESHOLD_FLOOR
 }
 

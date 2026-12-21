@@ -386,31 +386,7 @@ fn decode_payload(data: &[u8]) -> Result<LipSync, LipError> {
 
     let frame_count = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
     let timing = i32::from_le_bytes([data[4], data[5], data[6], data[7]]);
-
-    if frame_count == 0 {
-        return Err(LipError::Empty);
-    }
-
-    if frame_count > MAX_FRAME_COUNT {
-        return Err(LipError::TooLarge {
-            field: "frame count",
-            value: frame_count,
-        });
-    }
-
-    let required = PAYLOAD_HEADER_BYTES
-        .checked_add(
-            frame_count
-                .checked_mul(FRAME_BYTES)
-                .ok_or(LipError::TooLarge {
-                    field: "frame payload",
-                    value: frame_count,
-                })?,
-        )
-        .ok_or(LipError::TooLarge {
-            field: "frame payload",
-            value: frame_count,
-        })?;
+    let required = payload_length(frame_count)?;
 
     if data.len() < required {
         return Err(LipError::Truncated { offset: data.len() });
@@ -428,6 +404,32 @@ fn decode_payload(data: &[u8]) -> Result<LipSync, LipError> {
     }
 
     Ok(LipSync { timing, frames })
+}
+
+/// Validates the frame count and returns the required payload byte count.
+fn payload_length(frame_count: usize) -> Result<usize, LipError> {
+    if frame_count == 0 {
+        return Err(LipError::Empty);
+    }
+
+    if frame_count > MAX_FRAME_COUNT {
+        return Err(LipError::TooLarge {
+            field: "frame count",
+            value: frame_count,
+        });
+    }
+
+    let too_large = || LipError::TooLarge {
+        field: "frame payload",
+        value: frame_count,
+    };
+    let frame_bytes = frame_count
+        .checked_mul(FRAME_BYTES)
+        .ok_or_else(&too_large)?;
+
+    PAYLOAD_HEADER_BYTES
+        .checked_add(frame_bytes)
+        .ok_or_else(too_large)
 }
 
 /// Decodes one 33-float frame.

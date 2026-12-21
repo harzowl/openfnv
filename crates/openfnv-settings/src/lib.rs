@@ -24,16 +24,81 @@
 use std::path::PathBuf;
 
 use repo_tools::config::{AgentConfig, AgentValueEnum};
+
+/// Generates the section-adapter methods expected by the root settings derive.
+macro_rules! composite_section_adapter {
+    (
+        $section:ident,
+        $file:ident,
+        $metadata:ident,
+        $($field:ident: $component:ident => $binding:ident),+ $(,)?;
+        $build:expr
+    ) => {
+        impl $section {
+            /// Field metadata in declaration order for the generated section.
+            pub(crate) const FIELDS: &'static [FieldMeta] = &$metadata;
+
+            /// Registers command-line arguments for every section field.
+            pub(crate) fn add_args(
+                mut command: Command,
+                path: &str,
+                env_prefix: &str,
+            ) -> Command {
+                $(command = $component::add_args(command, path, env_prefix);)+
+                command
+            }
+
+            /// Resolves every section field from the merged configuration sources.
+            pub(crate) fn resolve(
+                matches: &ArgMatches,
+                file: Option<$file>,
+                path: &str,
+                config_path: &Path,
+                env_prefix: &str,
+                audit: &mut ConfigAudit,
+            ) -> Result<Self, ConfigError> {
+                $(let $binding = $component::resolve(
+                    matches,
+                    file.as_ref().map(|file| file.$field.clone()),
+                    path,
+                    config_path,
+                    env_prefix,
+                    audit,
+                )?;)+
+
+                Ok($build)
+            }
+
+            /// Collects every dotted `--set` target for the section fields.
+            pub(crate) fn collect_set_targets(path: &str, out: &mut Vec<String>) {
+                $($component::collect_set_targets(path, out);)+
+            }
+
+            /// Collects every field metadata entry for schema validation.
+            pub(crate) const fn collect_fields(
+                buf: &mut [Option<FieldMeta>],
+                len: &mut usize,
+            ) {
+                $($component::collect_fields(buf, len);)+
+            }
+        }
+    };
+}
+
 pub use repo_tools::config::{ConfigError, UiValue};
 
+mod antialiasing;
+mod graphics;
 mod legacy;
-
-pub use legacy::LegacyField;
 mod lod;
 
+pub use antialiasing::Antialiasing;
+use graphics::__AgentConfigGraphicsFile;
+pub use graphics::{Graphics, GraphicsEffects};
+pub use legacy::LegacyField;
 pub use legacy::{LegacySettingChange, LegacySettingValue};
 use lod::__AgentConfigLodFile;
-pub use lod::Lod;
+pub use lod::{Lod, LodDistances, LodFades, LodTerrain};
 
 /// Every engine setting for the game executable.
 ///
@@ -235,145 +300,6 @@ pub struct Display {
     /// ```
     #[config(default = true, ui = "toggle", legacy_field = "iPresentInterval")]
     pub vsync: bool,
-}
-
-/// Graphics features for the 3D scene.
-#[derive(Debug, Clone, AgentConfig)]
-pub struct Graphics {
-    /// Multisample anti-aliasing mode for the 3D scene.
-    ///
-    /// The retail display option accepts off, 2x, 4x and 8x samples. The
-    /// original engine defaults to off; the high and very high presets use
-    /// 4x MSAA.
-    ///
-    /// ```toml
-    /// [graphics]
-    /// antialiasing = "off"
-    /// ```
-    #[config(
-        value_enum,
-        default = Antialiasing::Off,
-        ui = "options",
-        legacy_field = "iMultiSample"
-    )]
-    pub antialiasing: Antialiasing,
-
-    /// Whether the standalone bloom mode runs.
-    ///
-    /// Bloom mode adds the bright-pass glow without dynamic auto exposure.
-    /// It conflicts with `auto_exposure`: enabling one disables the other.
-    /// HDR auto exposure keeps its own image-space bright pass.
-    ///
-    /// ```toml
-    /// [graphics]
-    /// bloom = true
-    /// auto_exposure = false
-    /// ```
-    #[config(default = false, ui = "toggle", conflict = ["auto_exposure"])]
-    pub bloom: bool,
-
-    /// Whether the engine's HDR image-space auto exposure mode runs.
-    ///
-    /// This is New Vegas's internal HDR eye adaptation: the average luminance
-    /// eases by `1 - eye_adapt_speed^seconds` and scales the scene against the
-    /// target luminance. It is not HDR output to a monitor. HDR mode includes
-    /// its own image-space bright pass. It conflicts with `bloom`: enabling
-    /// one disables the other.
-    ///
-    /// ```toml
-    /// [graphics]
-    /// auto_exposure = true
-    /// bloom = false
-    /// ```
-    #[config(default = true, ui = "toggle", conflict = ["bloom"])]
-    pub auto_exposure: bool,
-
-    /// Number of exterior cells loaded along each side of the player cell.
-    ///
-    /// The original engine uses a 5 by 5 window by default. It raises values
-    /// below 5 to 5 and rounds even values up to the next odd count, producing
-    /// a square window centred on the player cell.
-    ///
-    /// ```toml
-    /// [graphics]
-    /// grids_to_load = 5
-    /// ```
-    #[config(default = 5, in_ui = false, legacy_field = "uGridsToLoad")]
-    pub grids_to_load: u32,
-
-    /// Whether weather precipitation models are rendered.
-    ///
-    /// The retail engine gates the precipitation subsystem on its original
-    /// `bPrecipitation` option. Turning it off removes precipitation roots and
-    /// hides precipitation while leaving weather, sky and image-space effects
-    /// unchanged.
-    ///
-    /// ```toml
-    /// [graphics]
-    /// precipitation = false
-    /// ```
-    #[config(default = true, ui = "toggle", legacy_field = "bPrecipitation")]
-    pub precipitation: bool,
-}
-
-/// Smallest exterior window side the original engine accepts.
-const MIN_GRIDS_TO_LOAD: u32 = 5;
-
-impl Graphics {
-    /// Returns the exterior cell radius around the player cell.
-    ///
-    /// Applies the original window adjustment: at least five cells per side,
-    /// rounded up to an odd count. The radius is half the adjusted side count,
-    /// so the default five-cell window has radius two.
-    #[must_use]
-    pub const fn cell_radius(&self) -> i32 {
-        let grids = if self.grids_to_load < MIN_GRIDS_TO_LOAD {
-            MIN_GRIDS_TO_LOAD
-        } else {
-            self.grids_to_load
-        };
-        let grids = if grids.is_multiple_of(2) {
-            grids + 1
-        } else {
-            grids
-        };
-
-        (grids / 2) as i32
-    }
-}
-
-/// Multisample anti-aliasing sample count; TOML uses the kebab-case names.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, AgentValueEnum)]
-pub enum Antialiasing {
-    /// No multisampling.
-    #[default]
-    #[value(label = "Off")]
-    Off,
-
-    /// Two-sample MSAA.
-    #[value(label = "2x")]
-    Msaa2,
-
-    /// Four-sample MSAA.
-    #[value(label = "4x")]
-    Msaa4,
-
-    /// Eight-sample MSAA.
-    #[value(label = "8x")]
-    Msaa8,
-}
-
-impl Antialiasing {
-    /// Returns the number of MSAA samples; zero is off.
-    #[must_use]
-    pub const fn samples(self) -> u32 {
-        match self {
-            Self::Off => 0,
-            Self::Msaa2 => 2,
-            Self::Msaa4 => 4,
-            Self::Msaa8 => 8,
-        }
-    }
 }
 
 /// Groups of trace events the layer may record; TOML uses the kebab-case names.

@@ -13,8 +13,8 @@ fn parses_a_shape() {
     assert!(shape.materials.is_empty());
     assert_eq!(shape.data, Some(0));
     assert_eq!(shape.skin, None);
-    assert_eq!(shape.active_material, 0);
-    assert!(!shape.needs_update);
+    assert_eq!(shape.state.active_material, 0);
+    assert!(!shape.state.needs_update);
 }
 
 #[test]

@@ -1,9 +1,9 @@
 //! Procedural actor poses and per-frame skinned mesh updates.
 
 use bevy::prelude::*;
-use openfnv_core::{Direction, Position, TransformMatrix};
+use openfnv_core::{AxisAngle, Direction, Position, Radians, TransformMatrix};
 use openfnv_formats_nif::Mesh as NifMesh;
-use openfnv_models::{ActorPartKind, BoneRotation, SkinnedVertices, pose_part_nodes};
+use openfnv_models::{ActorPartKind, BoneName, BoneRotation, SkinnedVertices, pose_part_nodes};
 
 use super::{ActorInstance, ActorPart, SpeechFace};
 use crate::math::normalize;
@@ -28,7 +28,7 @@ impl ActorInstance {
         } else {
             0.0
         };
-        let rotations = actor_rotations(talking, time, self.phase);
+        let rotations = actor_rotations(talking, time, self.phase.value());
         let head_bone = head_bone_world(self, &rotations);
 
         for part in &self.parts {
@@ -76,9 +76,8 @@ fn actor_rotations(talking: bool, time: f32, phase: f32) -> Vec<BoneRotation> {
 /// Builds one bone rotation from a model-space rotation axis.
 fn rotation(bone: &str, axis: Direction, angle: f32) -> BoneRotation {
     BoneRotation {
-        bone: bone.to_string(),
-        axis,
-        angle,
+        bone: BoneName::new(bone),
+        rotation: AxisAngle::new(axis, Radians::new(angle)),
     }
 }
 
@@ -88,7 +87,7 @@ fn head_bone_world(actor: &ActorInstance, rotations: &[BoneRotation]) -> Option<
         .parts
         .iter()
         .find(|part| part.kind == ActorPartKind::Head)?;
-    let posed = pose_part_nodes(head.model.bind_nodes(), &actor.hierarchy, rotations);
+    let posed = pose_part_nodes(head.source.model.bind_nodes(), &actor.hierarchy, rotations);
 
     posed.get("Bip01 Head").copied()
 }
@@ -102,10 +101,10 @@ fn update_part(
     mouth_open: f32,
     meshes: &mut Assets<Mesh>,
 ) {
-    let Some(model) = part.model.scene() else {
+    let Some(model) = part.source.model.scene() else {
         return;
     };
-    let Some(source) = model.meshes.get(part.mesh_index) else {
+    let Some(source) = model.meshes.get(part.source.mesh_index) else {
         return;
     };
     let Some(mut mesh) = meshes.get_mut(&part.mesh_handle) else {
@@ -116,7 +115,7 @@ fn update_part(
             actor,
             source,
             head_bone,
-            part.lower_jaw && mouth_open > 0.0,
+            part.source.lower_jaw && mouth_open > 0.0,
             mouth_open,
         )
     } else {
@@ -142,7 +141,7 @@ fn skinned_part_vertices(
     source: &NifMesh,
     rotations: &[BoneRotation],
 ) -> PosedVertices {
-    let posed = pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations);
+    let posed = pose_part_nodes(part.source.model.bind_nodes(), &actor.hierarchy, rotations);
     let skinned = SkinnedVertices::builder()
         .mesh(source)
         .posed_nodes(&posed)

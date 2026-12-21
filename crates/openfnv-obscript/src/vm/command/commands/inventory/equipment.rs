@@ -1,5 +1,6 @@
 //! Equipment, armor value and item-value commands.
 
+use crate::vm::command::arguments::*;
 use openfnv_core::FormId;
 
 use super::super::flag;
@@ -25,16 +26,16 @@ struct EquipItem {
 
     /// Optional non-zero equip flag.
     #[arg(integer, optional, default = 0)]
-    equipped_flag: i32,
+    equipped_flag: EquippedFlagArg,
 
     /// Optional non-zero message flag.
     #[arg(integer, optional, default = 0)]
-    message_flag: i32,
+    message_flag: MessageFlagArg,
 }
 
 impl ExecuteCommand for EquipItem {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = (self.equipped_flag, self.message_flag);
+        let _ = (self.equipped_flag.value(), self.message_flag.value());
         context
             .host
             .equip_item(context.owner()?, self.item_form, true)?;
@@ -61,16 +62,16 @@ struct UnequipItem {
 
     /// Optional non-zero unequip flag.
     #[arg(integer, optional, default = 0)]
-    unequip_flag: i32,
+    unequip_flag: UnequipFlagArg,
 
     /// Optional non-zero message flag.
     #[arg(integer, optional, default = 0)]
-    message_flag: i32,
+    message_flag: MessageFlagArg,
 }
 
 impl ExecuteCommand for UnequipItem {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = (self.unequip_flag, self.message_flag);
+        let _ = (self.unequip_flag.value(), self.message_flag.value());
         context
             .host
             .equip_item(context.owner()?, self.base_item, false)?;

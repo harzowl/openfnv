@@ -111,7 +111,7 @@ impl Alpha {
 
     /// Tests bit 9 (`0x0200`).
     #[must_use]
-    pub const fn alpha_test(self) -> bool {
+    pub const fn test(self) -> bool {
         self.flags & ALPHA_TEST != 0
     }
 

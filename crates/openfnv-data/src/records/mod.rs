@@ -33,10 +33,12 @@ pub(crate) use world::region;
 pub(crate) use world::static_record;
 pub(crate) use world::textures;
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{FormId, GameUnits, Position, Radians, TransformMatrix};
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{flag, i32_value, text, u32_value};
+use crate::bytes::{flag, i32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{CNAM, DATA, EDID, FULL, INAM, NAMD, ONAM, PNAM, WNAM};
@@ -90,7 +92,7 @@ fn decode_named<'a>(
 
 /// Reads a four-byte form link subrecord.
 fn link(signature: Signature, data: &[u8]) -> Result<FormId> {
-    Ok(FormId::from_raw(u32_value(signature, data)?))
+    Ok(FormId::from_raw(uni32_value(signature, data)?))
 }
 
 /// A `WRLD` record: shared naming fields and its links.
@@ -108,12 +110,33 @@ pub struct Worldspace {
     /// Parent worldspace from `WNAM`.
     pub parent: Option<FormId>,
 
+    /// Parent inheritance and default-water values inherited from the record.
+    pub inheritance: WorldspaceInheritance,
+}
+
+/// Parent inheritance and default-water height carried by one worldspace.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WorldspaceInheritance {
     /// Parent inheritance flags from `PNAM`, defaulting to all bits when a
     /// parent is named.
     pub parent_use_flags: u16,
 
     /// Default water height from the second float of `NAMD`; zero when absent.
     pub default_water_height: f32,
+}
+
+impl Deref for Worldspace {
+    type Target = WorldspaceInheritance;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inheritance
+    }
+}
+
+impl DerefMut for Worldspace {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inheritance
+    }
 }
 
 impl Worldspace {
@@ -133,7 +156,8 @@ impl Worldspace {
                 WNAM => worldspace.parent = Some(link(signature, data)?),
                 NAMD => {
                     let heights = crate::bytes::f32_values(signature, data, 2)?;
-                    worldspace.default_water_height = heights.get(1).copied().unwrap_or_default();
+                    worldspace.inheritance.default_water_height =
+                        heights.get(1).copied().unwrap_or_default();
                 }
                 PNAM if data.len() >= 2 => {
                     parent_flags = Some(u16::from_le_bytes([data[0], data[1]]));
@@ -142,11 +166,12 @@ impl Worldspace {
             }
         }
 
-        worldspace.parent_use_flags = parent_flags.unwrap_or(if worldspace.parent.is_some() {
-            u16::MAX
-        } else {
-            0
-        });
+        worldspace.inheritance.parent_use_flags =
+            parent_flags.unwrap_or(if worldspace.parent.is_some() {
+                u16::MAX
+            } else {
+                0
+            });
 
         Ok(worldspace)
     }
@@ -160,6 +185,12 @@ pub struct CellGrid {
 
     /// Grid Y coordinate in cell units, not world units.
     pub y: i32,
+}
+
+impl std::fmt::Display for CellGrid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "({}, {})", self.x, self.y)
+    }
 }
 
 impl CellGrid {
@@ -183,7 +214,7 @@ impl CellGrid {
         }
     }
 
-    /// Reads the two signed grid words from an `XCLC` payload.
+    /// Reads the two signed grid words from an `XCLC` data.
     ///
     /// Retail files use eight-byte and twelve-byte forms; the last four bytes
     /// of the longer form are not part of the grid.
@@ -218,7 +249,7 @@ impl StaticCollection {
         for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => collection.editor_id = Some(text(signature, data)?),
-                ONAM => pending = Some(FormId::from_raw(u32_value(signature, data)?)),
+                ONAM => pending = Some(FormId::from_raw(uni32_value(signature, data)?)),
                 DATA => {
                     if let Some(base) = pending.take() {
                         collection.parts.push(StaticCollectionPart {
@@ -245,14 +276,41 @@ pub struct StaticCollectionPart {
     pub placements: Vec<CollectionPlacement>,
 }
 
+/// Uniform scale applied to one collected placement.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlacementScale {
+    /// Uniform scale; `1.0` when the shorter placement omits it.
+    pub scale: f32,
+}
+
+impl Default for PlacementScale {
+    fn default() -> Self {
+        Self { scale: 1.0 }
+    }
+}
+
 /// One placement of a collection part.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CollectionPlacement {
     /// Position and rotation relative to the collection origin.
     pub transform: Transform,
 
-    /// Uniform scale; `1.0` when the shorter placement omits it.
-    pub scale: f32,
+    /// Uniform scale applied to the placement.
+    pub uniform_scale: PlacementScale,
+}
+
+impl Deref for CollectionPlacement {
+    type Target = PlacementScale;
+
+    fn deref(&self) -> &Self::Target {
+        &self.uniform_scale
+    }
+}
+
+impl DerefMut for CollectionPlacement {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.uniform_scale
+    }
 }
 
 impl CollectionPlacement {
@@ -299,12 +357,12 @@ fn placements(signature: Signature, data: &[u8]) -> Result<Vec<CollectionPlaceme
 
         value.push(CollectionPlacement {
             transform: Transform::new(position, rotation),
-            scale,
+            uniform_scale: PlacementScale { scale },
         });
     }
 
     Ok(value)
 }
 
-pub use cell::{Cell, CellLighting};
+pub use cell::{Cell, CellDirectionalLight, CellFogPlanes, CellLighting, CellOwnership};
 pub use static_record::Static;

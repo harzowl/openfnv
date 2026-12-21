@@ -11,52 +11,66 @@ fn closest_point_on_triangle(point: Vector, a: Vector, b: Vector, c: Vector) -> 
     let ab = b - a;
     let ac = c - a;
     let ap = point - a;
-    let d1 = ab.dot(ap);
-    let d2 = ac.dot(ap);
+    let dot_ab_ap = ab.dot(ap);
+    let dot_ac_ap = ac.dot(ap);
 
-    if d1 <= 0.0 && d2 <= 0.0 {
+    if dot_ab_ap <= 0.0 && dot_ac_ap <= 0.0 {
         return a;
     }
 
     let bp = point - b;
-    let d3 = ab.dot(bp);
-    let d4 = ac.dot(bp);
+    let dot_ab_bp = ab.dot(bp);
+    let dot_ac_bp = ac.dot(bp);
 
-    if d3 >= 0.0 && d4 <= d3 {
+    if dot_ab_bp >= 0.0 && dot_ac_bp <= dot_ab_bp {
         return b;
     }
 
-    let vc = d1 * d4 - d3 * d2;
+    let vc = dot_ab_ap * dot_ac_bp - dot_ab_bp * dot_ac_ap;
 
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return a + ab * (d1 / (d1 - d3));
+    if vc <= 0.0 && dot_ab_ap >= 0.0 && dot_ab_bp <= 0.0 {
+        return a + ab * (dot_ab_ap / (dot_ab_ap - dot_ab_bp));
     }
 
     let cp = point - c;
-    let d5 = ab.dot(cp);
-    let d6 = ac.dot(cp);
+    let dot_ab_cp = ab.dot(cp);
+    let dot_ac_cp = ac.dot(cp);
 
-    if d6 >= 0.0 && d5 <= d6 {
+    if dot_ac_cp >= 0.0 && dot_ab_cp <= dot_ac_cp {
         return c;
     }
 
-    let vb = d5 * d2 - d1 * d6;
+    let vb = dot_ab_cp * dot_ac_ap - dot_ab_ap * dot_ac_cp;
 
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return a + ac * (d2 / (d2 - d6));
+    if vb <= 0.0 && dot_ac_ap >= 0.0 && dot_ac_cp <= 0.0 {
+        return a + ac * (dot_ac_ap / (dot_ac_ap - dot_ac_cp));
     }
 
-    let va = d3 * d6 - d5 * d4;
-    let edge_d3 = d4 - d3;
-    let edge_d5 = d5 - d6;
+    let va = dot_ab_bp * dot_ac_cp - dot_ab_cp * dot_ac_bp;
+    let bc_bp_dot = dot_ac_bp - dot_ab_bp;
+    let cb_cp_dot = dot_ab_cp - dot_ac_cp;
 
-    if va <= 0.0 && edge_d3 >= 0.0 && edge_d5 >= 0.0 {
-        return b + (c - b) * (edge_d3 / (edge_d3 + edge_d5));
+    if va <= 0.0 && bc_bp_dot >= 0.0 && cb_cp_dot >= 0.0 {
+        return b + (c - b) * (bc_bp_dot / (bc_bp_dot + cb_cp_dot));
     }
 
+    triangle_interior_point(a, ab, ac, va, vb, vc)
+}
+
+/// Returns the barycentric interior point inside the nearest triangle region.
+fn triangle_interior_point(a: Vector, ab: Vector, ac: Vector, va: f32, vb: f32, vc: f32) -> Vector {
     let inverse = 1.0 / (va + vb + vc);
 
     a + ab * (vb * inverse) + ac * (vc * inverse)
+}
+
+/// Parameters locating the closest points along two line segments.
+struct SegmentParameters {
+    /// Parameter along the first segment.
+    first: f32,
+
+    /// Parameter along the second segment.
+    second: f32,
 }
 
 /// The closest pair of points on two line segments.
@@ -123,54 +137,74 @@ impl SegmentTriangleClosest {
 
 /// Returns the closest points on two line segments.
 ///
-/// The inputs are the endpoints `p1..q1` and `p2..q2`; parallel and degenerate
-/// segments fall back to an endpoint on the other segment.
-fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> ClosestPoints {
-    let d1 = q1 - p1;
-    let d2 = q2 - p2;
-    let r = p1 - p2;
-    let a = d1.dot(d1);
-    let e = d2.dot(d2);
-    let f = d2.dot(r);
-    let (s, t);
-
-    if a <= SEGMENT_EPSILON && e <= SEGMENT_EPSILON {
-        s = 0.0;
-        t = 0.0;
-    } else if a <= SEGMENT_EPSILON {
-        s = 0.0;
-        t = (f / e).clamp(0.0, 1.0);
-    } else {
-        let c = d1.dot(r);
-
-        if e <= SEGMENT_EPSILON {
-            t = 0.0;
-            s = (-c / a).clamp(0.0, 1.0);
-        } else {
-            let b = d1.dot(d2);
-            let denominator = a * e - b * b;
-            let mut parameter = if denominator.abs() > SEGMENT_EPSILON {
-                ((b * f - c * e) / denominator).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let mut other = (b * parameter + f) / e;
-
-            if other < 0.0 {
-                other = 0.0;
-                parameter = (-c / a).clamp(0.0, 1.0);
-            } else if other > 1.0 {
-                other = 1.0;
-                parameter = ((b - c) / a).clamp(0.0, 1.0);
-            }
-
-            s = parameter;
-            t = other;
+/// The inputs are the endpoints of the first and second segments; parallel and
+/// degenerate segments fall back to an endpoint on the other segment.
+fn closest_points_on_segments(
+    first_start: Vector,
+    first_end: Vector,
+    second_start: Vector,
+    second_end: Vector,
+) -> ClosestPoints {
+    let first_edge = first_end - first_start;
+    let second_edge = second_end - second_start;
+    let r = first_start - second_start;
+    let a = first_edge.dot(first_edge);
+    let e = second_edge.dot(second_edge);
+    let f = second_edge.dot(r);
+    let parameters = if a <= SEGMENT_EPSILON && e <= SEGMENT_EPSILON {
+        SegmentParameters {
+            first: 0.0,
+            second: 0.0,
         }
-    }
+    } else if a <= SEGMENT_EPSILON {
+        SegmentParameters {
+            first: 0.0,
+            second: (f / e).clamp(0.0, 1.0),
+        }
+    } else {
+        segment_parameters(first_edge, second_edge, r, a, e, f)
+    };
 
     ClosestPoints {
-        first: p1 + d1 * s,
-        second: p2 + d2 * t,
+        first: first_start + first_edge * parameters.first,
+        second: second_start + second_edge * parameters.second,
     }
+}
+
+/// Returns closest-point parameters for two non-degenerate segment starts.
+fn segment_parameters(
+    first_edge: Vector,
+    second_edge: Vector,
+    r: Vector,
+    a: f32,
+    e: f32,
+    f: f32,
+) -> SegmentParameters {
+    let c = first_edge.dot(r);
+
+    if e <= SEGMENT_EPSILON {
+        return SegmentParameters {
+            first: (-c / a).clamp(0.0, 1.0),
+            second: 0.0,
+        };
+    }
+
+    let b = first_edge.dot(second_edge);
+    let denominator = a * e - b * b;
+    let mut first = if denominator.abs() > SEGMENT_EPSILON {
+        ((b * f - c * e) / denominator).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let mut second = (b * first + f) / e;
+
+    if second < 0.0 {
+        second = 0.0;
+        first = (-c / a).clamp(0.0, 1.0);
+    } else if second > 1.0 {
+        second = 1.0;
+        first = ((b - c) / a).clamp(0.0, 1.0);
+    }
+
+    SegmentParameters { first, second }
 }

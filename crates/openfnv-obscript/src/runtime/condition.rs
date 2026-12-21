@@ -47,9 +47,10 @@ fn sex_value(
 ) -> Option<f64> {
     let subject = subject?;
     let female = if subject == PLAYER_REFERENCE {
-        !host.shared.player.sex_male
+        !host.shared.presentation.player.sex_male
     } else {
         host.shared
+            .actor_state
             .actors
             .get(&subject)
             .and_then(|actor| actor.sex_override)
@@ -68,6 +69,7 @@ fn quest_stage_value(host: &HostAdapter<'_>, condition: &DialogueCondition) -> O
     let quest = FormId::from_raw(condition.first_arg);
     let stage = host
         .shared
+        .quest_state
         .quests
         .get(&quest)
         .map_or(0, |state| state.stage);
@@ -81,6 +83,7 @@ fn stage_done_value(host: &HostAdapter<'_>, condition: &DialogueCondition) -> Op
     let stage = condition.second_arg as u16;
     let done = host
         .shared
+        .quest_state
         .quests
         .get(&quest)
         .is_some_and(|state| state.stages_done.contains(&stage));
@@ -94,6 +97,7 @@ fn quest_variable_value(host: &HostAdapter<'_>, condition: &DialogueCondition) -
 
     Some(
         host.shared
+            .global_vars
             .quest_locals
             .get(&quest)
             .map_or(0.0, |locals| locals.get(condition.second_arg)),
@@ -106,6 +110,7 @@ fn objective_value(host: &HostAdapter<'_>, condition: &DialogueCondition) -> Opt
     let objective_id = condition.second_arg as u16;
     let objective = host
         .shared
+        .quest_state
         .quests
         .get(&quest)
         .and_then(|state| state.objectives.get(&objective_id))?;

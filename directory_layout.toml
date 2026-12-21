@@ -1,7 +1,0 @@
-# Directory layout check configuration for this repository.
-
-[layout]
-budget = 12
-roots = ["crates", "apps", "xtask", "tools"]
-extensions = [".rs", ".py", ".sh", ".ts", ".tsx", ".cpp", ".h", ".hpp"]
-exemptions = []

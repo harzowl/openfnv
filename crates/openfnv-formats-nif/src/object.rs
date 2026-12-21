@@ -3,6 +3,57 @@
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
 
+/// Raw `NiAVObject` flags word retained for scene interpretation.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ObjectFlags {
+    /// Complete flags word including bits the scene reader ignores.
+    raw: u32,
+}
+
+impl ObjectFlags {
+    /// Wraps the complete flags word from the object block, preserving unknown bits.
+    #[must_use]
+    pub const fn new(raw: u32) -> Self {
+        Self { raw }
+    }
+
+    /// Returns the complete word so callers can test bits the reader does not decode.
+    #[must_use]
+    pub const fn raw(self) -> u32 {
+        self.raw
+    }
+}
+
+/// Uniform scale applied to all three axes of a NIF object transform.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransformScale {
+    /// Scalar scale factor.
+    value: f32,
+}
+
+impl TransformScale {
+    /// Identity scale factor applied by unplaced objects.
+    pub const IDENTITY: Self = Self::new(1.0);
+
+    /// Builds a uniform scale factor.
+    #[must_use]
+    pub const fn new(value: f32) -> Self {
+        Self { value }
+    }
+
+    /// Returns the scalar scale factor.
+    #[must_use]
+    pub const fn value(self) -> f32 {
+        self.value
+    }
+}
+
+impl Default for TransformScale {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+
 /// Fields shared by nodes and shapes, in file order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Object {
@@ -21,7 +72,7 @@ pub struct Object {
     pub controller: Option<u32>,
 
     /// Flags copied from `NiAVObject`; scene extraction interprets the bits.
-    pub flags: u32,
+    pub flags: ObjectFlags,
 
     /// Object-space translation.
     pub translation: Offset,
@@ -31,7 +82,7 @@ pub struct Object {
     pub rotation: RotationMatrix,
 
     /// Uniform scale applied to all three axes.
-    pub scale: f32,
+    pub scale: TransformScale,
 
     /// Block indices of attached property blocks.
     ///
@@ -86,7 +137,7 @@ impl Object {
         }
 
         let controller = optional_ref(cursor, nif)?;
-        let flags = cursor.u32()?;
+        let flags = ObjectFlags::new(cursor.u32()?);
         let translation = Components::read(cursor)?;
         let translation = Offset::new(translation.x, translation.y, translation.z);
         let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
@@ -96,7 +147,7 @@ impl Object {
         };
         let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
 
-        let scale = cursor.f32()?;
+        let scale = TransformScale::new(cursor.f32()?);
         let property_count = cursor.u32()? as usize;
         cursor.ensure_count(property_count, REFERENCE_BYTES)?;
 

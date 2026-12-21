@@ -236,7 +236,9 @@ fn decode_legacy_globals(reader: &mut LegacyReader<'_>) -> Result<Vec<ChangedGlo
     for _ in 0..count {
         globals.push(ChangedGlobal {
             form: FormId::from_raw(reader.u32()?),
-            value: reader.f32()?,
+            amount: crate::GlobalValue {
+                value: reader.f32()?,
+            },
         });
     }
 

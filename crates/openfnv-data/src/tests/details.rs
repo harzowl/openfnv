@@ -58,7 +58,7 @@ fn decodes_interior_lighting() {
         (10, 20, 30, 0)
     );
     assert_eq!(lighting.fog_far, 200.0);
-    assert_eq!(lighting.directional_z, 0x5678);
+    assert_eq!(lighting.directional_light.directional_z, 0x5678);
 }
 
 #[test]
@@ -127,7 +127,10 @@ fn decodes_compact_lock_data() {
                 (b"XLOC", &[0u8; 8])
             ])
         ),
-        Err(DataError::WrongSize { expected: 9, .. })
+        Err(DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 9, .. },
+            ..
+        })
     ));
 }
 

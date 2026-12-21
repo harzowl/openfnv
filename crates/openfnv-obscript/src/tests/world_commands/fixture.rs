@@ -89,8 +89,7 @@ fn reference(
         editor_id: None,
         base,
         transform: Transform::new(position, rotation),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport: None,
         ..Default::default()
@@ -110,6 +109,11 @@ fn place(world: &mut World, id: FormId, cell: FormId, value: ReferenceData) {
 }
 
 fn seed_inventory_forms(world: &mut World) {
+    seed_static_and_item(world);
+    seed_form_list_and_leveled(world);
+}
+
+fn seed_static_and_item(world: &mut World) {
     add(world, STATIC_BASE, RecordKind::Static, 0);
 
     let stat = world.form(STATIC_BASE).expect("static");
@@ -134,14 +138,19 @@ fn seed_inventory_forms(world: &mut World) {
                 editor_id: Some("TestPistol".to_string()),
                 name: Some("Test Pistol".to_string()),
                 kind: ItemKind::Weapon,
-                value: 10,
-                weight: 1.0,
-                health: 100,
+                stats: openfnv_data::ItemStats {
+                    value: 10,
+                    weight: 1.0,
+                    health: 100,
+                    ..openfnv_data::ItemStats::default()
+                },
                 ..Item::default()
             },
         )
         .expect("item data");
+}
 
+fn seed_form_list_and_leveled(world: &mut World) {
     add(world, LIST, RecordKind::FormList, 0);
 
     let list = world.form(LIST).expect("list");
@@ -266,7 +275,7 @@ fn seed_exterior_references(world: &mut World) {
                 value.linked_ref = Some(A);
                 value.enable_parent = Some(openfnv_data::EnableParent {
                     parent: A,
-                    opposite: false,
+                    state: openfnv_data::EnableParentState { opposite: false },
                 });
                 value.lock = Some(LockData {
                     level: 25,
@@ -298,7 +307,7 @@ fn seed_interior_reference(world: &mut World) {
             Position::new(10.0, 20.0, 30.0),
             rotation,
             |value| {
-                value.open_by_default = true;
+                value.metadata.open_by_default = true;
                 value.lock = Some(LockData {
                     level: 50,
                     key: None,
@@ -375,13 +384,7 @@ impl WorldFixture {
     pub(super) fn call(&mut self, index: u16, owner: Option<FormId>, parts: &[Vec<u8>]) -> f64 {
         let encoded = arguments(parts);
         let view = self.view;
-        let mut adapter = HostAdapter {
-            world: &mut self.world,
-            view: &view,
-            shared: &mut self.shared,
-            seconds_passed: 0.5,
-            processor_count: 1,
-        };
+        let mut adapter = HostAdapter::timed(&mut self.world, &view, &mut self.shared, 0.5, 1);
 
         command::call_function(
             FIRST_FUNCTION + index,

@@ -3,7 +3,7 @@
 use openfnv_core::{FormId, PluginId};
 use openfnv_data::{ClimateWeather, RecordKind};
 use openfnv_formats_esm::{Group, GroupKind, GroupLabel, PluginSet};
-use openfnv_world::World;
+use openfnv_world::{CellHandle, World};
 
 use crate::LoadStats;
 use crate::loader::group;
@@ -21,9 +21,11 @@ fn group(kind: GroupKind, form_id: FormId, parent: Option<usize>) -> Group {
     Group {
         kind,
         label: GroupLabel::FormId { form_id },
-        offset: 0,
-        size: 24,
-        depth: 0,
+        location: openfnv_formats_esm::GroupLocation {
+            offset: 0,
+            size: 24,
+            depth: 0,
+        },
         parent,
     }
 }
@@ -90,6 +92,38 @@ fn loads_an_add_on_set() {
     assert_live_reference(&world);
 }
 
+fn assert_goodsprings_landscape(world: &World, cell: CellHandle) {
+    let landscape = world.landscape(cell).expect("Goodsprings landscape");
+    let heights = landscape.heights.as_ref().expect("heights");
+
+    assert_eq!(heights.height(0, 0), Some(8344.0));
+    assert_eq!(landscape.base_layers.len(), 4);
+
+    let texture = landscape.base_layers[0].texture;
+    let texture_form = world.form(texture).expect("landscape texture");
+    let texture_data = world.land_texture(texture_form).expect("ltex");
+    let set_form = world
+        .form(texture_data.texture_set.expect("texture set"))
+        .expect("texture set form");
+    let set = world.texture_set(set_form).expect("txst");
+
+    assert_eq!(
+        set.diffuse.as_deref(),
+        Some("Landscape\\RockCanyonRubbleDirt01.dds")
+    );
+}
+
+fn assert_goodsprings_entry_spawn(world: &World, cell: CellHandle) {
+    let spawn = world.entry_spawn(cell).expect("entry spawn");
+
+    assert!((spawn.transform.position.x + 73_162.93).abs() < 0.1);
+    assert!((spawn.transform.position.y - 1312.4348).abs() < 0.1);
+    assert!((spawn.transform.position.z - 8688.841).abs() < 0.1);
+    assert!((spawn.transform.rotation.yaw - 1.270_798_4).abs() < 1e-4);
+    assert_eq!(spawn.transform.rotation.pitch, 0.0);
+    assert_eq!(spawn.transform.rotation.roll, 0.0);
+}
+
 #[test]
 fn loads_the_base_plugin() {
     let Some((world, stats)) = load_set(&["FalloutNV.esm"]) else {
@@ -110,34 +144,11 @@ fn loads_the_base_plugin() {
     assert!(static_data.model.is_some());
 
     let cell = world.cell_by_id(id(0x000d_aebb)).expect("Goodsprings");
-    let landscape = world.landscape(cell).expect("Goodsprings landscape");
-    let heights = landscape.heights.as_ref().expect("heights");
-
-    assert_eq!(heights.height(0, 0), Some(8344.0));
-    assert_eq!(landscape.base_layers.len(), 4);
-
-    let texture = landscape.base_layers[0].texture;
-    let texture_form = world.form(texture).expect("landscape texture");
-    let texture_data = world.land_texture(texture_form).expect("ltex");
-    let set_form = world
-        .form(texture_data.texture_set.expect("texture set"))
-        .expect("texture set form");
-    let set = world.texture_set(set_form).expect("txst");
-
-    assert_eq!(
-        set.diffuse.as_deref(),
-        Some("Landscape\\RockCanyonRubbleDirt01.dds")
-    );
+    assert_goodsprings_landscape(&world, cell);
     assert!(stats.landscapes > 0);
     assert_eq!(stats.skipped_landscapes, 1);
 
-    let spawn = world.entry_spawn(cell).expect("entry spawn");
-    assert!((spawn.transform.position.x + 73_162.93).abs() < 0.1);
-    assert!((spawn.transform.position.y - 1312.4348).abs() < 0.1);
-    assert!((spawn.transform.position.z - 8688.841).abs() < 0.1);
-    assert!((spawn.transform.rotation.yaw - 1.270_798_4).abs() < 1e-4);
-    assert_eq!(spawn.transform.rotation.pitch, 0.0);
-    assert_eq!(spawn.transform.rotation.roll, 0.0);
+    assert_goodsprings_entry_spawn(&world, cell);
     assert_eq!(world.game_setting_float("fSunXExtreme"), Some(800.0));
     assert_eq!(world.game_setting_float("fSunYExtreme"), Some(-100.0));
     assert_eq!(world.game_setting_float("fSunZExtreme"), Some(-100.0));
@@ -214,7 +225,7 @@ fn weather_name<'a>(world: &'a World, entry: &ClimateWeather) -> Option<&'a str>
     world
         .form(entry.weather)
         .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref())
+        .and_then(|weather| weather.identity.editor_id.as_deref())
 }
 
 #[test]
@@ -237,64 +248,24 @@ fn resolves_the_goodsprings_region() {
     );
 }
 
+/// Extracts the day colour channels for one weather colour group.
+fn day_channels(color: openfnv_core::ByteRgba) -> (u8, u8, u8, u8) {
+    (color.red, color.green, color.blue, color.alpha)
+}
+
 /// Asserts the decoded clear-weather colours for WastelandNV.
 fn assert_wasteland_weather(world: &openfnv_world::World, climate_form: openfnv_world::FormHandle) {
     let clear = world.active_weather(climate_form).expect("active weather");
-    assert_eq!(clear.editor_id.as_deref(), Some("NVWastelandClear"));
     assert_eq!(
-        (
-            clear.sky_upper.day.red,
-            clear.sky_upper.day.green,
-            clear.sky_upper.day.blue,
-            clear.sky_upper.day.alpha
-        ),
-        (50, 71, 135, 0)
+        clear.identity.editor_id.as_deref(),
+        Some("NVWastelandClear")
     );
-    assert_eq!(
-        (
-            clear.ambient.day.red,
-            clear.ambient.day.green,
-            clear.ambient.day.blue,
-            clear.ambient.day.alpha
-        ),
-        (87, 105, 138, 0)
-    );
-    assert_eq!(
-        (
-            clear.sunlight.day.red,
-            clear.sunlight.day.green,
-            clear.sunlight.day.blue,
-            clear.sunlight.day.alpha
-        ),
-        (255, 227, 170, 0)
-    );
-    assert_eq!(
-        (
-            clear.sky_lower.day.red,
-            clear.sky_lower.day.green,
-            clear.sky_lower.day.blue,
-            clear.sky_lower.day.alpha
-        ),
-        (92, 115, 148, 0)
-    );
-    assert_eq!(
-        (
-            clear.horizon.day.red,
-            clear.horizon.day.green,
-            clear.horizon.day.blue,
-            clear.horizon.day.alpha
-        ),
-        (221, 233, 236, 0)
-    );
-    assert_eq!(
-        (
-            clear.fog.day.red,
-            clear.fog.day.green,
-            clear.fog.day.blue,
-            clear.fog.day.alpha
-        ),
-        (150, 168, 190, 0)
-    );
+    assert_eq!(day_channels(clear.sky.sky_upper.day), (50, 71, 135, 0));
+    assert_eq!(day_channels(clear.sky.ambient.day), (87, 105, 138, 0));
+    assert_eq!(day_channels(clear.sky.sunlight.day), (255, 227, 170, 0));
+    assert_eq!(day_channels(clear.sky.sky_lower.day), (92, 115, 148, 0));
+    assert_eq!(day_channels(clear.sky.horizon.day), (221, 233, 236, 0));
+    assert_eq!(day_channels(clear.sky.fog.day), (150, 168, 190, 0));
 }
 
 #[test]
@@ -350,13 +321,13 @@ fn resolves_goodsprings_weather_image_space_modifiers() {
         .find(|entry| {
             world
                 .weather_data(entry.handle)
-                .and_then(|weather| weather.editor_id.as_deref())
+                .and_then(|weather| weather.identity.editor_id.as_deref())
                 == Some("NVWastelandGS")
         })
         .map(|entry| entry.handle)
         .expect("NVWastelandGS");
     let weather = world.weather_data(weather_form).expect("weather");
-    assert!(weather.precipitation_model.is_none());
+    assert!(weather.identity.precipitation_model.is_none());
     assert_eq!(
         weather.image_space_parameters.first.first.eye_adapt_speed,
         1.0

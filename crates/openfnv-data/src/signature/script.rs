@@ -16,7 +16,7 @@ pub(crate) const INFO: Signature = record_signature(b'I', b'N', b'F', b'O');
 /// Message box record signature.
 pub(crate) const MESG: Signature = record_signature(b'M', b'E', b'S', b'G');
 
-/// Dialogue response text subrecord.
+/// Dialogue response text or race body-model marker subrecord.
 pub(crate) const NAM1: Signature = record_signature(b'N', b'A', b'M', b'1');
 
 /// Dialogue response emotion data subrecord.

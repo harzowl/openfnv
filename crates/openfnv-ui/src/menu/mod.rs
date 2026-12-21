@@ -6,126 +6,94 @@ use openfnv_save::SaveEntry;
 
 use crate::PagedList;
 
+mod model;
+
+pub use model::{Action, MenuMode, Page};
+
 /// Maximum numbered saves the retail save list counts.
 const MAX_SAVES: usize = 1000;
 
 /// Maximum save-list rows spawned or navigated on one page.
 const SAVE_ROWS_PER_PAGE: usize = 8;
 
-/// Whether the shared menu is showing the title menu or the pause menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum MenuMode {
-    /// In-game Escape pause menu.
-    #[default]
-    Pause,
+/// Open state, selection, status line and list revision of the start menu.
+#[derive(Debug)]
+struct MenuInteraction {
+    /// Whether the menu currently owns input and pauses the session.
+    open: bool,
 
-    /// Launch main menu before any session exists.
-    Title,
+    /// Selected action on the current page.
+    selected: usize,
+
+    /// Status line shown below the active page.
+    status: String,
+
+    /// Incremented when the rendered save lists must be rebuilt.
+    list_revision: u64,
 }
 
-/// A start menu page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Page {
-    /// Launch title menu's main options.
-    Title,
+impl MenuInteraction {
+    /// Builds a closed menu with revision one and no selected action.
+    fn new() -> Self {
+        Self {
+            open: false,
+            selected: 0,
+            status: String::new(),
+            list_revision: 1,
+        }
+    }
 
-    /// New Game confirmation prompt.
-    ConfirmNewGame,
+    /// Returns whether the menu is open.
+    const fn is_open(&self) -> bool {
+        self.open
+    }
 
-    /// Pause menu's main options.
-    Main,
+    /// Sets whether the menu is open.
+    fn set_open(&mut self, open: bool) {
+        self.open = open;
+    }
 
-    /// Save list with the new-save row.
-    Save,
+    /// Returns the selected action index.
+    const fn selected(&self) -> usize {
+        self.selected
+    }
 
-    /// Load list, newest first.
-    Load,
+    /// Selects one action index.
+    fn select(&mut self, selected: usize) {
+        self.selected = selected;
+    }
 
-    /// Settings category list.
-    Settings,
+    /// Returns the status line shown below the active page.
+    fn status(&self) -> &str {
+        &self.status
+    }
 
-    /// One settings page by its `InGameSettings` index.
-    Section {
-        /// Index into the generated linked page list.
-        index: usize,
-    },
+    /// Replaces the status line shown below the active page.
+    fn set_status(&mut self, status: String) {
+        self.status = status;
+    }
 
-    /// Help text and controls.
-    Help,
+    /// Clears the status line shown below the active page.
+    fn clear_status(&mut self) {
+        self.status.clear();
+    }
 
-    /// Quit confirmation.
-    Quit,
-}
+    /// Returns the revision used to rebuild rendered save lists.
+    const fn list_revision(&self) -> u64 {
+        self.list_revision
+    }
 
-/// One selectable action on the current menu page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Action {
-    /// Open the New Game confirmation prompt from the title menu.
-    TitleNewGame,
-
-    /// Confirm starting a new game from the title menu.
-    ConfirmNewGame,
-
-    /// Cancel the New Game confirmation and return to the title menu.
-    CancelNewGame,
-
-    /// Resume gameplay.
-    Continue,
-
-    /// Open the save list.
-    SavePage,
-
-    /// Open the load list.
-    LoadPage,
-
-    /// Open the settings category list.
-    SettingsPage,
-
-    /// Open the help page.
-    HelpPage,
-
-    /// Open the quit confirmation.
-    QuitPage,
-
-    /// Return to the previous page or close the pause menu.
-    Back,
-
-    /// Move to the previous page of the active save or load list.
-    PreviousPage,
-
-    /// Move to the next page of the active save or load list.
-    NextPage,
-
-    /// Open one settings page.
-    OpenSettings {
-        /// Index into the generated linked page list.
-        index: usize,
-    },
-
-    /// Write a new numbered save.
-    NewSave,
-
-    /// Overwrite an existing save entry.
-    OverwriteSave {
-        /// Index into the current save list.
-        index: usize,
-    },
-
-    /// Load the selected save entry.
-    LoadSave {
-        /// Index into the current save list.
-        index: usize,
-    },
-
-    /// Exit the game process.
-    ExitGame,
+    /// Records a rendered save-list rebuild.
+    fn bump_list_revision(&mut self) {
+        self.list_revision = self.list_revision.wrapping_add(1);
+    }
 }
 
 /// Start menu page, selection, save entries and pagination state.
 #[derive(Debug)]
 pub struct StartMenu {
-    /// Whether the menu currently owns input and pauses the session.
-    pub open: bool,
+    /// Menu open state, selection, status line and list revision.
+    interaction: MenuInteraction,
 
     /// Page currently displayed by the start menu.
     pub page: Page,
@@ -133,17 +101,8 @@ pub struct StartMenu {
     /// Whether this menu is the title menu or the pause menu.
     pub mode: MenuMode,
 
-    /// Selected action on the current page.
-    pub selected: usize,
-
     /// Save entries from the last directory scan.
     pub entries: Vec<SaveEntry>,
-
-    /// Status line shown below the active page.
-    pub status: String,
-
-    /// Incremented when the rendered save lists must be rebuilt.
-    pub list_revision: u64,
 
     /// Pagination cursor for the save page.
     pub save_page: PagedList,
@@ -158,13 +117,10 @@ pub struct StartMenu {
 impl Default for StartMenu {
     fn default() -> Self {
         Self {
-            open: false,
+            interaction: MenuInteraction::new(),
             page: Page::Main,
             mode: MenuMode::Pause,
-            selected: 0,
             entries: Vec::new(),
-            status: String::new(),
-            list_revision: 1,
             save_page: PagedList::new(SAVE_ROWS_PER_PAGE),
             load_page: PagedList::new(SAVE_ROWS_PER_PAGE),
             scan_directory: None,
@@ -188,7 +144,7 @@ impl StartMenu {
     /// Returns whether the menu is open.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.open
+        self.interaction.is_open()
     }
 
     /// Returns the active page.
@@ -200,26 +156,48 @@ impl StartMenu {
     /// Returns the selected action index.
     #[must_use]
     pub fn selected(&self) -> usize {
-        self.selected
+        self.interaction.selected()
+    }
+
+    /// Returns the status line shown below the active page.
+    #[must_use]
+    pub fn status(&self) -> &str {
+        self.interaction.status()
+    }
+
+    /// Replaces the status line shown below the active page.
+    pub fn set_status(&mut self, status: impl Into<String>) {
+        self.interaction.set_status(status.into());
+    }
+
+    /// Returns the revision used to rebuild rendered save lists.
+    #[must_use]
+    pub const fn list_revision(&self) -> u64 {
+        self.interaction.list_revision()
+    }
+
+    /// Records a rendered save-list rebuild.
+    pub fn bump_list_revision(&mut self) {
+        self.interaction.bump_list_revision();
     }
 
     /// Opens the pause menu on its main page.
     pub fn open(&mut self) {
-        self.open = true;
+        self.interaction.set_open(true);
         self.mode = MenuMode::Pause;
         self.page = Page::Main;
-        self.selected = 0;
-        self.status.clear();
+        self.interaction.select(0);
+        self.interaction.clear_status();
     }
 
     /// Opens the launch title menu on its main page.
     pub fn open_title(&mut self) {
-        self.open = true;
+        self.interaction.set_open(true);
         self.mode = MenuMode::Title;
         self.page = Page::Title;
-        self.selected = 0;
-        self.status.clear();
-        self.list_revision = self.list_revision.wrapping_add(1);
+        self.interaction.select(0);
+        self.interaction.clear_status();
+        self.interaction.bump_list_revision();
     }
 
     /// Returns whether the title menu is active rather than the pause menu.
@@ -236,7 +214,7 @@ impl StartMenu {
 
     /// Closes the menu and returns to gameplay.
     pub fn close(&mut self) {
-        self.open = false;
+        self.interaction.set_open(false);
     }
 
     /// Replaces the cached save entries and clamps both list pages.
@@ -253,16 +231,19 @@ impl StartMenu {
         }
 
         self.set_entries(entries);
-        self.selected = 0;
-        self.list_revision = self.list_revision.wrapping_add(1);
+        self.interaction.select(0);
+        self.interaction.bump_list_revision();
     }
 
     /// Changes page, resets selection and bumps the list revision.
     pub fn open_page(&mut self, page: Page) {
         self.page = page;
-        self.selected = usize::from(matches!(page, Page::Quit | Page::ConfirmNewGame));
-        self.status.clear();
-        self.list_revision = self.list_revision.wrapping_add(1);
+        self.interaction.select(usize::from(matches!(
+            page,
+            Page::Quit | Page::ConfirmNewGame
+        )));
+        self.interaction.clear_status();
+        self.interaction.bump_list_revision();
     }
 
     /// Returns the previous page for Back, or `None` when the main page closes.
@@ -315,8 +296,8 @@ impl StartMenu {
         };
 
         if moved {
-            self.selected = 0;
-            self.list_revision = self.list_revision.wrapping_add(1);
+            self.interaction.select(0);
+            self.interaction.bump_list_revision();
         }
 
         moved
@@ -325,19 +306,20 @@ impl StartMenu {
     /// Moves the selection by one step around a list of actions.
     pub fn move_selection(&mut self, delta: isize, len: usize) {
         if len == 0 {
-            self.selected = 0;
+            self.interaction.select(0);
 
             return;
         }
 
-        let current = self.selected.min(len - 1) as isize;
-        self.selected = (current + delta).rem_euclid(len as isize) as usize;
+        let current = self.interaction.selected().min(len - 1) as isize;
+        self.interaction
+            .select((current + delta).rem_euclid(len as isize) as usize);
     }
 
     /// Selects a visible button's action when it is part of the current page.
     pub fn select_action(&mut self, actions: &[Action], action: Action) {
         if let Some(index) = actions.iter().position(|entry| *entry == action) {
-            self.selected = index;
+            self.interaction.select(index);
         }
     }
 

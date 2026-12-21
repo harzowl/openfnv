@@ -71,7 +71,7 @@ impl ScriptRuntime {
                 view,
                 &mut self.shared,
                 f64::from(elapsed),
-                self.processor_count,
+                self.settings.processor_count,
             );
 
             match vm::run_event_block_owned(
@@ -99,7 +99,10 @@ impl ScriptRuntime {
                     .publish_quest_locals(reference, reference, &locals);
             }
 
-            self.shared.reference_locals.insert(reference, locals);
+            self.shared
+                .global_vars
+                .reference_locals
+                .insert(reference, locals);
         }
     }
 
@@ -112,8 +115,12 @@ impl ScriptRuntime {
         speaker: Option<FormId>,
         listener: Option<FormId>,
     ) -> bool {
-        let host =
-            HostAdapter::with_default_timing(world, view, &mut self.shared, self.processor_count);
+        let host = HostAdapter::with_default_timing(
+            world,
+            view,
+            &mut self.shared,
+            self.settings.processor_count,
+        );
         let subject = match condition.run_on {
             1 => listener,
             2 | 3 => condition.reference,
@@ -144,10 +151,10 @@ impl ScriptRuntime {
         block_id: i16,
         action: Option<FormId>,
     ) -> bool {
-        self.shared.action_ref = action;
+        self.shared.presentation.action_ref = action;
 
         let result = self.run_reference_event(world, view, reference, block_id);
-        self.shared.action_ref = None;
+        self.shared.presentation.action_ref = None;
 
         result
     }
@@ -156,6 +163,7 @@ impl ScriptRuntime {
     #[must_use]
     pub fn reference_transform_override(&self, form: FormId) -> Option<openfnv_data::Transform> {
         self.shared
+            .reference_state
             .references
             .get(&form)
             .and_then(|state| state.transform)
@@ -164,25 +172,28 @@ impl ScriptRuntime {
     /// Returns the furniture reference currently used by an actor.
     #[must_use]
     pub fn current_furniture_ref(&self, actor: FormId) -> Option<FormId> {
-        self.shared.furniture.get(&actor).copied()
+        self.shared.reference_state.furniture.get(&actor).copied()
     }
 
     /// Queues one message-box button result for `GetButtonPressed`.
     pub fn set_button_pressed(&mut self, button: i32) {
-        self.shared.button_pressed = button;
+        self.shared.presentation.ui_flags.button_pressed = button;
     }
 
     /// Sets whether an actor is in dialogue.
     pub fn set_talking(&mut self, talking: bool) {
-        self.shared.talking = talking;
+        self.shared.presentation.ui_flags.talking = talking;
     }
 
     /// Records the furniture reference currently used by an actor.
     pub fn set_furniture_ref(&mut self, actor: FormId, furniture: Option<FormId>) {
         if let Some(furniture) = furniture {
-            self.shared.furniture.insert(actor, furniture);
+            self.shared
+                .reference_state
+                .furniture
+                .insert(actor, furniture);
         } else {
-            self.shared.furniture.remove(&actor);
+            self.shared.reference_state.furniture.remove(&actor);
         }
     }
 
@@ -190,6 +201,7 @@ impl ScriptRuntime {
     #[must_use]
     pub fn quest_variable(&self, quest: FormId, id: u16) -> f64 {
         self.shared
+            .global_vars
             .quest_locals
             .get(&quest)
             .map_or(0.0, |locals| locals.get(u32::from(id)))
@@ -210,7 +222,8 @@ pub(super) fn runtime_host<'a>(
 impl SharedState {
     /// Removes reference script locals for one run, creating fresh locals if absent.
     pub(crate) fn take_reference_locals(&mut self, reference: FormId, script: &Script) -> Locals {
-        self.reference_locals
+        self.global_vars
+            .reference_locals
             .remove(&reference)
             .unwrap_or_else(|| Locals::from_script(script))
     }

@@ -161,6 +161,19 @@ fn load_texture(
     image
 }
 
+/// Builds world-space positions for one LOD terrain mesh.
+fn lod_positions(mesh: &openfnv_formats_nif::Mesh) -> Vec<Vec3> {
+    mesh.geometry
+        .positions
+        .iter()
+        .map(|position| {
+            let world = mesh.world.transform_point(*position);
+
+            to_bevy(world)
+        })
+        .collect()
+}
+
 /// Builds the Bevy mesh with world-space positions and morph heights.
 fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
     let geometry = &mesh.geometry;
@@ -171,15 +184,7 @@ fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
 
     let vertex_count = geometry.positions.len();
     let morph_heights = morph_heights(nif, mesh);
-    let positions = geometry
-        .positions
-        .iter()
-        .map(|position| {
-            let world = mesh.world.transform_point(*position);
-
-            to_bevy(world)
-        })
-        .collect::<Vec<_>>();
+    let positions = lod_positions(mesh);
     let morphs = positions
         .iter()
         .enumerate()

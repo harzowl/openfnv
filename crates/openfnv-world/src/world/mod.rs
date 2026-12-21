@@ -6,7 +6,7 @@ mod edit;
 mod index;
 mod stores;
 pub(crate) mod weather;
-pub use edit::settings::GameSettingChange;
+pub use edit::settings::{GameSettingChange, GameSettingEditorId};
 
 use std::collections::HashMap;
 
@@ -17,10 +17,10 @@ use openfnv_data::{
     StaticCollection, TextureSet, Weather, Worldspace,
 };
 
-use crate::cell::{Cell, CellHandle};
+use crate::cell::{Cell, CellHandle, CellLink};
 use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
-use crate::reference::{Reference, ReferenceHandle};
+use crate::reference::{Reference, ReferenceHandle, ReferenceLink};
 use stores::{CellStore, FormStore, ReferenceStore};
 
 pub use actor::actors::{PlayableRace, TraitPerk};
@@ -34,20 +34,144 @@ pub use weather::{GlobalRecord, WeatherRecord};
 #[derive(Clone, Copy)]
 pub struct CellEntry<'a> {
     /// Handle identifying the cell in the world arena.
-    pub handle: CellHandle,
+    pub link: CellLink,
 
     /// Cell state referenced by `handle`.
     pub cell: &'a Cell,
+}
+impl std::ops::Deref for CellEntry<'_> {
+    type Target = CellLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for CellEntry<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 /// One reference handle paired with its stored state in the world arena.
 #[derive(Clone, Copy)]
 pub struct ReferenceEntry<'a> {
     /// Handle identifying the reference in the world arena.
-    pub handle: ReferenceHandle,
+    pub link: ReferenceLink,
 
     /// Reference state referenced by `handle`.
     pub reference: &'a Reference,
+}
+impl std::ops::Deref for ReferenceEntry<'_> {
+    type Target = ReferenceLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for ReferenceEntry<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
+}
+
+/// Static, collection, worldspace, texture and region tables keyed by form.
+#[derive(Default)]
+pub(crate) struct WorldRecordStore {
+    /// Model paths for statics and doors, keyed by form.
+    pub(crate) statics: HashMap<FormHandle, Static>,
+
+    /// Static-collection parts, keyed by form.
+    pub(crate) static_collections: HashMap<FormHandle, StaticCollection>,
+
+    /// Climate link and name data, keyed by form.
+    pub(crate) worldspaces: HashMap<FormHandle, Worldspace>,
+
+    /// Texture-set links, keyed by form.
+    pub(crate) land_textures: HashMap<FormHandle, LandTexture>,
+
+    /// Diffuse and normal paths, keyed by form.
+    pub(crate) texture_sets: HashMap<FormHandle, TextureSet>,
+
+    /// Region polygons, keyed by form.
+    pub(crate) regions: HashMap<FormHandle, Region>,
+
+    /// Region forms in first-component insertion order.
+    pub(crate) region_order: Vec<FormHandle>,
+}
+
+/// Runtime form identifiers, water remaps and ownership overrides.
+#[derive(Default)]
+pub(crate) struct WorldRuntime {
+    /// Next raw FormID allocated for runtime-spawned references.
+    pub(crate) runtime_form_cursor: u32,
+
+    /// Runtime water-type remaps keyed by the original water form.
+    pub(crate) water_remaps: HashMap<FormId, FormId>,
+
+    /// Runtime reference owner overrides keyed by reference form.
+    ///
+    /// An outer entry with `None` clears the record owner instead of falling
+    /// back to it.
+    pub(crate) reference_owner_overrides: HashMap<FormId, Option<FormId>>,
+
+    /// Runtime cell owner overrides keyed by cell handle.
+    pub(crate) cell_owner_overrides: HashMap<CellHandle, FormId>,
+
+    /// Temporary public-place state set by owner unlock side effects.
+    pub(crate) cell_temp_public: HashMap<CellHandle, bool>,
+}
+
+/// Weather, climate, image-space and region selection component tables.
+#[derive(Default)]
+pub(crate) struct WeatherStore {
+    /// Weather forms indexed by their case-insensitive editor ID.
+    pub(crate) weathers_by_editor_id: HashMap<String, FormHandle>,
+
+    /// Weather forms in first-component insertion order.
+    pub(crate) weather_order: Vec<FormHandle>,
+
+    /// Colour tables, keyed by form.
+    pub(crate) weathers: HashMap<FormHandle, Weather>,
+
+    /// Weather list and timing, keyed by form.
+    pub(crate) climates: HashMap<FormHandle, Climate>,
+
+    /// Image-space modifier tracks, keyed by form.
+    pub(crate) image_space_modifiers: HashMap<FormHandle, ImageSpaceModifier>,
+
+    /// Base image-space parameter blocks, keyed by form.
+    pub(crate) image_spaces: HashMap<FormHandle, ImageSpace>,
+}
+
+/// Global variables and game settings indexed by editor ID and form.
+#[derive(Default)]
+pub(crate) struct GlobalStore {
+    /// Global forms indexed by their case-sensitive editor ID.
+    pub(crate) globals_by_editor_id: HashMap<String, FormHandle>,
+
+    /// Global forms in first-component insertion order.
+    pub(crate) global_order: Vec<FormHandle>,
+
+    /// Named scalar values, keyed by form.
+    pub(crate) globals: HashMap<FormHandle, Global>,
+
+    /// Engine and gameplay settings, keyed by editor ID.
+    pub(crate) game_settings: HashMap<String, GameSetting>,
+}
+
+/// Script and quest component tables keyed by form.
+#[derive(Default)]
+pub(crate) struct QuestStore {
+    /// Compiled ObScript records, keyed by form.
+    pub(crate) scripts: HashMap<FormHandle, Script>,
+
+    /// Quest flags and attached script links, keyed by form.
+    pub(crate) quests: HashMap<FormHandle, Quest>,
+
+    /// Quest forms in first-component insertion order.
+    pub(crate) quest_order: Vec<FormHandle>,
 }
 
 /// Owns every arena and component table for one loaded game.
@@ -62,59 +186,20 @@ pub struct World {
     /// Indexed references, form lookup and spatial buckets.
     references: ReferenceStore,
 
-    /// Global forms indexed by their case-sensitive editor ID.
-    globals_by_editor_id: HashMap<String, FormHandle>,
+    /// Static, collection, worldspace, texture and region tables.
+    pub(crate) records: WorldRecordStore,
 
-    /// Global forms in first-component insertion order.
-    global_order: Vec<FormHandle>,
+    /// Runtime form identifiers, remaps and ownership overrides.
+    pub(crate) runtime: WorldRuntime,
 
-    /// Weather forms indexed by their case-insensitive editor ID.
-    weathers_by_editor_id: HashMap<String, FormHandle>,
+    /// Weather, climate and image-space component tables.
+    pub(crate) weather_store: WeatherStore,
 
-    /// Weather forms in first-component insertion order.
-    weather_order: Vec<FormHandle>,
+    /// Global variables and game settings.
+    pub(crate) global_store: GlobalStore,
 
-    /// Region forms in first-component insertion order.
-    region_order: Vec<FormHandle>,
-
-    /// Quest forms in first-component insertion order.
-    quest_order: Vec<FormHandle>,
-
-    /// Model paths for statics and doors, keyed by form.
-    statics: HashMap<FormHandle, Static>,
-
-    /// Static-collection parts, keyed by form.
-    static_collections: HashMap<FormHandle, StaticCollection>,
-
-    /// Climate link and name data, keyed by form.
-    worldspaces: HashMap<FormHandle, Worldspace>,
-
-    /// Colour tables, keyed by form.
-    pub(crate) weathers: HashMap<FormHandle, Weather>,
-
-    /// Weather list and timing, keyed by form.
-    pub(crate) climates: HashMap<FormHandle, Climate>,
-
-    /// Region polygons, keyed by form.
-    pub(crate) regions: HashMap<FormHandle, Region>,
-
-    /// Named scalar values, keyed by form.
-    pub(crate) globals: HashMap<FormHandle, Global>,
-
-    /// Engine and gameplay settings, keyed by editor ID.
-    pub(crate) game_settings: HashMap<String, GameSetting>,
-
-    /// Image-space modifier tracks, keyed by form.
-    pub(crate) image_space_modifiers: HashMap<FormHandle, ImageSpaceModifier>,
-
-    /// Base image-space parameter blocks, keyed by form.
-    pub(crate) image_spaces: HashMap<FormHandle, ImageSpace>,
-
-    /// Texture-set links, keyed by form.
-    land_textures: HashMap<FormHandle, LandTexture>,
-
-    /// Diffuse and normal paths, keyed by form.
-    texture_sets: HashMap<FormHandle, TextureSet>,
+    /// Script and quest component tables.
+    pub(crate) quest_store: QuestStore,
 
     /// Inventory, form-list and leveled-list components.
     pub(crate) inventory: edit::items::InventoryComponents,
@@ -122,32 +207,8 @@ pub struct World {
     /// Actor bases, factions, races, classes, perks and voice types.
     pub(crate) actors: actor::actors::ActorComponents,
 
-    /// Compiled ObScript records, keyed by form.
-    pub(crate) scripts: HashMap<FormHandle, Script>,
-
-    /// Quest flags and attached script links, keyed by form.
-    pub(crate) quests: HashMap<FormHandle, Quest>,
-
     /// Dialogue topics, responses and message boxes.
     pub(crate) dialogue: actor::dialogue::DialogueComponents,
-
-    /// Next raw FormID allocated for runtime-spawned references.
-    runtime_form_cursor: u32,
-
-    /// Runtime water-type remaps keyed by the original water form.
-    water_remaps: HashMap<FormId, FormId>,
-
-    /// Runtime reference owner overrides keyed by reference form.
-    ///
-    /// An outer entry with `None` clears the record owner instead of falling
-    /// back to it.
-    reference_owner_overrides: HashMap<FormId, Option<FormId>>,
-
-    /// Runtime cell owner overrides keyed by cell handle.
-    cell_owner_overrides: HashMap<CellHandle, FormId>,
-
-    /// Temporary public-place state set by owner unlock side effects.
-    cell_temp_public: HashMap<CellHandle, bool>,
 }
 
 impl World {
@@ -176,7 +237,7 @@ impl World {
             });
         }
 
-        self.statics.insert(form, value);
+        self.records.statics.insert(form, value);
 
         Ok(())
     }
@@ -184,7 +245,7 @@ impl World {
     /// `None` when the form has no static, door or activator model.
     #[must_use]
     pub fn static_data(&self, form: FormHandle) -> Option<&Static> {
-        self.statics.get(&form)
+        self.records.statics.get(&form)
     }
 
     /// Requires an `SCOL` form.
@@ -194,7 +255,7 @@ impl World {
         value: StaticCollection,
     ) -> Result<()> {
         self.require_kind(form, RecordKind::StaticCollection)?;
-        self.static_collections.insert(form, value);
+        self.records.static_collections.insert(form, value);
 
         Ok(())
     }
@@ -202,13 +263,13 @@ impl World {
     /// `None` when absent or when the form has another kind.
     #[must_use]
     pub fn static_collection_data(&self, form: FormHandle) -> Option<&StaticCollection> {
-        self.static_collections.get(&form)
+        self.records.static_collections.get(&form)
     }
 
     /// Requires a `WRLD` form.
     pub fn set_worldspace(&mut self, form: FormHandle, value: Worldspace) -> Result<()> {
         self.require_kind(form, RecordKind::Worldspace)?;
-        self.worldspaces.insert(form, value);
+        self.records.worldspaces.insert(form, value);
 
         Ok(())
     }
@@ -216,13 +277,13 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn worldspace_data(&self, form: FormHandle) -> Option<&Worldspace> {
-        self.worldspaces.get(&form)
+        self.records.worldspaces.get(&form)
     }
 
     /// Requires an `LTEX` form.
     pub fn set_land_texture(&mut self, form: FormHandle, value: LandTexture) -> Result<()> {
         self.require_kind(form, RecordKind::LandTexture)?;
-        self.land_textures.insert(form, value);
+        self.records.land_textures.insert(form, value);
 
         Ok(())
     }
@@ -230,13 +291,13 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn land_texture(&self, form: FormHandle) -> Option<&LandTexture> {
-        self.land_textures.get(&form)
+        self.records.land_textures.get(&form)
     }
 
     /// Requires a `TXST` form.
     pub fn set_texture_set(&mut self, form: FormHandle, value: TextureSet) -> Result<()> {
         self.require_kind(form, RecordKind::TextureSet)?;
-        self.texture_sets.insert(form, value);
+        self.records.texture_sets.insert(form, value);
 
         Ok(())
     }
@@ -244,7 +305,7 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn texture_set(&self, form: FormHandle) -> Option<&TextureSet> {
-        self.texture_sets.get(&form)
+        self.records.texture_sets.get(&form)
     }
 
     /// Fails when the form already has a cell entry.
@@ -322,8 +383,8 @@ impl World {
     /// Iterates cells in insertion order.
     pub fn cells(&self) -> impl Iterator<Item = CellEntry<'_>> {
         self.cells.iter().map(|entry| CellEntry {
-            handle: entry.handle,
-            cell: entry.value,
+            link: CellLink::new(entry.handle),
+            cell: entry.value.get(),
         })
     }
 
@@ -369,8 +430,8 @@ impl World {
     /// Iterates references in insertion order.
     pub fn references(&self) -> impl Iterator<Item = ReferenceEntry<'_>> {
         self.references.iter().map(|entry| ReferenceEntry {
-            handle: entry.handle,
-            reference: entry.value,
+            link: ReferenceLink::new(entry.handle),
+            reference: entry.value.get(),
         })
     }
 

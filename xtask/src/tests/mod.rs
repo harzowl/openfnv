@@ -157,11 +157,14 @@ fn command_check_accepts_canonical_definitions() {
 
     assert!(scan.failures.is_empty(), "{:?}", scan.failures);
     assert_eq!(scan.definitions.len(), 1);
-    assert_eq!(scan.definitions[0].name, "Show");
-    assert_eq!(scan.definitions[0].scope, "console");
-    assert_eq!(scan.definitions[0].opcode, 256);
-    assert_eq!(scan.definitions[0].alias, "");
-    assert_eq!(scan.definitions[0].status, "implemented");
+    assert_eq!(scan.definitions[0].metadata.specification.name, "Show");
+    assert_eq!(scan.definitions[0].metadata.specification.scope, "console");
+    assert_eq!(scan.definitions[0].metadata.specification.opcode, 256);
+    assert_eq!(scan.definitions[0].metadata.specification.alias, "");
+    assert_eq!(
+        scan.definitions[0].metadata.classification.status.as_str(),
+        "implemented"
+    );
     assert!(commands::validate_definitions(&scan.definitions).is_empty());
 }
 
@@ -228,6 +231,41 @@ fn command_check_rejects_metadata_and_status_mismatches() {
     );
 }
 
+/// Asserts that a scanned toggle declaration keeps its blocked metadata.
+fn assert_blocked_toggle_declaration(scan: &commands::Scan) {
+    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
+    assert!(
+        scan.definitions[0]
+            .metadata
+            .classification
+            .lifecycle
+            .unimplemented
+    );
+    assert_eq!(
+        scan.definitions[0].metadata.classification.status.as_str(),
+        "blocked"
+    );
+    assert_eq!(
+        scan.definitions[0]
+            .metadata
+            .classification
+            .lifecycle
+            .blocker
+            .as_deref(),
+        Some("renderer")
+    );
+    assert_eq!(
+        scan.definitions[0]
+            .metadata
+            .classification
+            .lifecycle
+            .parameters
+            .len(),
+        1
+    );
+    assert!(commands::validate_definitions(&scan.definitions).is_empty());
+}
+
 #[test]
 fn command_check_rejects_unimplemented_declarations_with_runnable_impl() {
     let blocked = definition_source(
@@ -236,12 +274,7 @@ fn command_check_rejects_unimplemented_declarations_with_runnable_impl() {
     );
     let scan = scan_source(&blocked);
 
-    assert!(scan.failures.is_empty(), "{:?}", scan.failures);
-    assert!(scan.definitions[0].unimplemented);
-    assert_eq!(scan.definitions[0].status, "blocked");
-    assert_eq!(scan.definitions[0].blocker.as_deref(), Some("renderer"));
-    assert_eq!(scan.definitions[0].parameters.len(), 1);
-    assert!(commands::validate_definitions(&scan.definitions).is_empty());
+    assert_blocked_toggle_declaration(&scan);
 
     let runnable = scan_source(&format!(
         "{blocked}impl ExecuteConsoleCommand for ToggleCollisionGeometry {{}}\n"

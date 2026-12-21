@@ -14,16 +14,13 @@ pub enum DataError {
     },
 
     /// A fixed-size subrecord has the wrong length.
-    #[error("subrecord {signature} has {size} bytes, expected {expected}")]
+    #[error("subrecord {signature} {mismatch}")]
     WrongSize {
         /// Signature named in the error message.
         signature: Signature,
 
-        /// Payload length found, in bytes.
-        size: usize,
-
-        /// Length the decoder requires, in bytes.
-        expected: usize,
+        /// Observed and required data lengths.
+        mismatch: SizeMismatch,
     },
 
     /// A text subrecord is not valid UTF-8.
@@ -66,14 +63,33 @@ pub enum DataError {
     },
 }
 
+/// Observed and required byte lengths for one fixed-size subrecord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SizeMismatch {
+    /// Payload length found, in bytes.
+    pub size: usize,
+
+    /// Length the decoder requires, in bytes.
+    pub expected: usize,
+}
+
+impl std::fmt::Display for SizeMismatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "has {} bytes, expected {}",
+            self.size, self.expected
+        )
+    }
+}
+
 impl DataError {
     /// Builds one wrong-size subrecord diagnostic.
     #[must_use]
     pub(crate) fn wrong_size(signature: Signature, size: usize, expected: usize) -> Self {
         Self::WrongSize {
             signature,
-            size,
-            expected,
+            mismatch: SizeMismatch { size, expected },
         }
     }
 }

@@ -6,9 +6,9 @@ use openfnv_world::{CellHandle, WeatherFrame};
 use crate::SessionHost;
 use crate::sky::SkyLook;
 
-/// Cheap key identifying the inputs that determine the active sky look.
+/// Cell and game-time inputs that select one frame's sky look.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct SkyLookKey {
+struct SkyLookCellTime {
     /// Active cell handle.
     cell: CellHandle,
 
@@ -17,6 +17,24 @@ struct SkyLookKey {
 
     /// Elapsed whole days.
     days: u32,
+}
+
+impl SkyLookCellTime {
+    /// Captures the active cell and quantized game time.
+    const fn new(cell: CellHandle, hour_bits: u32, days: u32) -> Self {
+        Self {
+            cell,
+            hour_bits,
+            days,
+        }
+    }
+}
+
+/// Cheap key identifying the inputs that determine the active sky look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SkyLookKey {
+    /// Active cell and game-time inputs.
+    cell_time: SkyLookCellTime,
 
     /// Current and previous weather transition state.
     weather: WeatherFrame,
@@ -71,9 +89,11 @@ pub(crate) fn resolve_sky_look(host: Option<Res<SessionHost>>, mut frame: ResMut
         return;
     };
     let key = SkyLookKey {
-        cell: session.cell(),
-        hour_bits: session.game_hour().hours().to_bits(),
-        days: session.days_passed(),
+        cell_time: SkyLookCellTime::new(
+            session.cell(),
+            session.game_hour().hours().to_bits(),
+            session.days_passed(),
+        ),
         weather: session.weather_frame(),
     };
 

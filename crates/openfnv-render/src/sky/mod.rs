@@ -17,9 +17,34 @@ use crate::sky::atmosphere::color::{
 };
 pub(crate) use atmosphere::frame::{SkyLookFrame, resolve_sky_look};
 
-use crate::sky::atmosphere::exterior_fog::{ExteriorFog, FogValues};
+use crate::sky::atmosphere::exterior_fog::ExteriorFog;
+use crate::sky::atmosphere::fog::FogValues;
 use crate::sky::atmosphere::interior::InteriorFog;
-use crate::sky::celestial::sun::{SunLook, Timing, WeatherMix};
+use crate::sky::celestial::sun::{BlendShare, SunLook, Timing, WeatherMix};
+
+/// Cell presentation mode selected by the active sky look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct SkyCellMode {
+    /// Whether the cell is interior and should hide the sky dome.
+    pub interior: bool,
+
+    /// Whether weather precipitation runs in this cell's sky mode.
+    ///
+    /// Ordinary interiors hide precipitation; exteriors and fake-exterior
+    /// interiors flagged `0x80` keep it running.
+    pub precipitation_visible: bool,
+}
+
+impl SkyCellMode {
+    /// Builds a cell mode from its interior and precipitation flags.
+    #[must_use]
+    pub(crate) const fn new(interior: bool, precipitation_visible: bool) -> Self {
+        Self {
+            interior,
+            precipitation_visible,
+        }
+    }
+}
 
 /// Full sky look for the dome and clouds.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,14 +55,8 @@ pub(crate) struct SkyLook {
     /// Cloud layers in NIF order.
     pub clouds: CloudLayerSet,
 
-    /// Whether the cell is interior and should hide the sky dome.
-    pub interior: bool,
-
-    /// Whether weather precipitation runs in this cell's sky mode.
-    ///
-    /// Ordinary interiors hide precipitation; exteriors and fake-exterior
-    /// interiors flagged `0x80` keep it running.
-    pub precipitation_visible: bool,
+    /// Interior and precipitation presentation mode.
+    pub mode: SkyCellMode,
 
     /// Blended distance fog, from `XCLL` indoors or weather `FNAM` outdoors.
     pub fog: Option<FogValues>,
@@ -59,10 +78,10 @@ impl SkyLook {
     /// Returns the outdoor directional sunlight after the image-space dimmer.
     #[must_use]
     pub(crate) fn sunlight(&self) -> Rgb {
-        let dimmer = if self.interior {
+        let dimmer = if self.mode.interior {
             1.0
         } else {
-            self.image_space.sunlight_dimmer
+            self.image_space.lighting.sunlight_dimmer
         };
 
         Rgb::new(
@@ -78,8 +97,7 @@ impl SkyLook {
         Self {
             sky: Sky::neutral(),
             clouds: CloudLayerSet::default(),
-            interior: false,
-            precipitation_visible: false,
+            mode: SkyCellMode::new(false, false),
             fog: None,
             sun_look: SunLook::neutral(),
             image_space: crate::image_space::ImageSpaceLook::default(),
@@ -165,8 +183,7 @@ impl SkyLook {
             return Some(Self {
                 sky: Sky::interior(lighting),
                 clouds: CloudLayerSet::default(),
-                interior: true,
-                precipitation_visible: cell_data.data().named.flags & 0x80 != 0,
+                mode: SkyCellMode::new(true, cell_data.data().named.flags & 0x80 != 0),
                 fog: Some(InteriorFog::from_lighting(lighting).into()),
                 sun_look: SunLook::interior(lighting),
                 image_space: crate::image_space::ImageSpaceLook::for_cell_base(world, cell),
@@ -205,7 +222,7 @@ impl SkyLook {
         } else {
             (0.0, 0.0)
         };
-        let limits = weather.weather_data.lightning_color();
+        let limits = weather.packed.lightning_color();
         let cloud_layer_at =
             |index: usize| CloudLayer::from_weather(weather, previous, percent, index, blend);
         let mut clouds = CloudLayerSet {
@@ -216,8 +233,8 @@ impl SkyLook {
         };
         let sun_color = finish_color(
             blend_pair(
-                weather.sun,
-                previous.map(|weather| weather.sun),
+                weather.sky.sun,
+                previous.map(|weather| weather.sky.sun),
                 blend,
                 percent,
             ),
@@ -232,7 +249,7 @@ impl SkyLook {
             WeatherMix {
                 current: weather,
                 previous,
-                percent,
+                percent: BlendShare::new(percent),
             },
             timing,
             hour,
@@ -240,8 +257,8 @@ impl SkyLook {
         );
         let fog_color = finish_color(
             blend_pair(
-                weather.fog,
-                previous.map(|weather| weather.fog),
+                weather.sky.fog,
+                previous.map(|weather| weather.sky.fog),
                 blend,
                 percent,
             ),
@@ -258,15 +275,14 @@ impl SkyLook {
             previous,
             percent,
             crate::image_space::ImageSpaceTime {
-                hour,
                 timing,
-                extension,
+                window: crate::image_space::SlotWindow::new(hour, extension),
             },
         );
         let stars_color = finish_color(
             blend_pair(
-                weather.stars,
-                previous.map(|weather| weather.stars),
+                weather.sky.stars,
+                previous.map(|weather| weather.sky.stars),
                 blend,
                 percent,
             ),
@@ -287,15 +303,15 @@ impl SkyLook {
             climate_data,
             hour,
             days_passed,
-            stars_look.alpha,
+            stars_look.alpha.value(),
         );
 
         Some(Self {
             sky: Sky {
                 upper: finish_color(
                     blend_pair(
-                        weather.sky_upper,
-                        previous.map(|weather| weather.sky_upper),
+                        weather.sky.sky_upper,
+                        previous.map(|weather| weather.sky.sky_upper),
                         blend,
                         percent,
                     ),
@@ -304,8 +320,8 @@ impl SkyLook {
                 ),
                 horizon: finish_color(
                     blend_pair(
-                        weather.horizon,
-                        previous.map(|weather| weather.horizon),
+                        weather.sky.horizon,
+                        previous.map(|weather| weather.sky.horizon),
                         blend,
                         percent,
                     ),
@@ -314,8 +330,8 @@ impl SkyLook {
                 ),
                 lower: finish_color(
                     blend_pair(
-                        weather.sky_lower,
-                        previous.map(|weather| weather.sky_lower),
+                        weather.sky.sky_lower,
+                        previous.map(|weather| weather.sky.sky_lower),
                         blend,
                         percent,
                     ),
@@ -325,8 +341,8 @@ impl SkyLook {
                 fog: fog_color,
                 ambient: finish_color(
                     blend_pair(
-                        weather.ambient,
-                        previous.map(|weather| weather.ambient),
+                        weather.sky.ambient,
+                        previous.map(|weather| weather.sky.ambient),
                         blend,
                         percent,
                     ),
@@ -335,8 +351,8 @@ impl SkyLook {
                 ),
                 sunlight: finish_color(
                     blend_pair(
-                        weather.sunlight,
-                        previous.map(|weather| weather.sunlight),
+                        weather.sky.sunlight,
+                        previous.map(|weather| weather.sky.sunlight),
                         blend,
                         percent,
                     ),
@@ -346,8 +362,7 @@ impl SkyLook {
                 stars: stars_color,
             },
             clouds,
-            interior: false,
-            precipitation_visible: true,
+            mode: SkyCellMode::new(false, true),
             fog: Some(fog.into()),
             sun_look,
             image_space,

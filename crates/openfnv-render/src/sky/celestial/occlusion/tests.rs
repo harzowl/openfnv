@@ -57,8 +57,8 @@ fn zero_pixels_counts_as_full_occlusion() {
 fn query_matrix_scales_the_camera_facing_billboard_by_one_twenty_fifth() {
     let mut look = SkyLook::neutral();
     look.sun_look.billboard = openfnv_core::Position::new(300.0, -100.0, 400.0);
-    look.sun_look.base_size = 750.0;
-    look.interior = false;
+    look.sun_look.tuning.base_size = 750.0;
+    look.mode.interior = false;
 
     let camera = Transform::from_xyz(10.0, 20.0, 30.0);
     let matrix = look.sun_query_matrix(&camera).expect("query matrix");
@@ -81,7 +81,7 @@ fn query_matrix_scales_the_camera_facing_billboard_by_one_twenty_fifth() {
 #[test]
 fn interior_look_has_no_query_matrix() {
     let mut look = SkyLook::neutral();
-    look.interior = true;
+    look.mode.interior = true;
 
     assert!(look.sun_query_matrix(&Transform::IDENTITY).is_none());
 }

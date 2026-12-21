@@ -37,23 +37,23 @@ impl WeatherState {
         };
 
         if let Some(climate) = climate
-            && Some(climate) != self.climate
+            && Some(climate) != self.selection.climate
         {
             self.change_climate(climate);
         }
 
         let Some(space) = worldspace else {
-            self.entered_cell = Some(cell);
-            self.entered_worldspace = None;
+            self.routing.entered_cell = Some(cell);
+            self.routing.entered_worldspace = None;
 
             return;
         };
 
-        self.region = world
+        self.selection.region = world
             .cell_region_at_handle(cell, space, position)
             .map(|hit| hit.handle);
-        self.entered_cell = Some(cell);
-        self.entered_worldspace = worldspace;
+        self.routing.entered_cell = Some(cell);
+        self.routing.entered_worldspace = worldspace;
     }
 
     /// Advances weather selection and transition percentage for one hour.
@@ -70,7 +70,7 @@ impl WeatherState {
         position: Option<Position>,
         hour: GameTime,
     ) {
-        if self.climate != Some(climate) {
+        if self.selection.climate != Some(climate) {
             self.change_climate(climate);
         }
 
@@ -87,15 +87,15 @@ impl WeatherState {
 
     /// Clears weather, override and reroll state for a new climate.
     pub(crate) fn change_climate(&mut self, climate: FormHandle) {
-        self.climate = Some(climate);
-        self.default_weather = None;
-        self.region_weathers.clear();
-        self.override_weather = None;
-        self.current = None;
-        self.previous = None;
-        self.sped_up = None;
-        self.reroll = true;
-        self.percent = 1.0;
+        self.selection.climate = Some(climate);
+        self.selection.default_weather = None;
+        self.selection.region_weathers.clear();
+        self.selection.override_weather = None;
+        self.transition.current = None;
+        self.transition.previous = None;
+        self.transition.sped_up = None;
+        self.routing.reroll = true;
+        self.transition.percent = 1.0;
     }
 
     /// Selects a cell or geometric region once when entering new territory.
@@ -107,13 +107,15 @@ impl WeatherState {
         position: Option<Position>,
     ) {
         if let Some(cell) = cell {
-            if self.entered_cell != Some(cell) || self.entered_worldspace != worldspace {
+            if self.routing.entered_cell != Some(cell)
+                || self.routing.entered_worldspace != worldspace
+            {
                 if worldspace.is_some() {
                     self.select_cell_region(world, cell, worldspace, position);
                 }
 
-                self.entered_cell = Some(cell);
-                self.entered_worldspace = worldspace;
+                self.routing.entered_cell = Some(cell);
+                self.routing.entered_worldspace = worldspace;
             }
 
             return;
@@ -123,11 +125,11 @@ impl WeatherState {
             return;
         };
 
-        if self.entered_worldspace != Some(space) || self.entered_cell.is_some() {
-            self.region = position
+        if self.routing.entered_worldspace != Some(space) || self.routing.entered_cell.is_some() {
+            self.selection.region = position
                 .and_then(|point| world.region_at_handle(space, point).map(|hit| hit.handle));
-            self.entered_cell = None;
-            self.entered_worldspace = Some(space);
+            self.routing.entered_cell = None;
+            self.routing.entered_worldspace = Some(space);
         }
     }
 
@@ -140,12 +142,12 @@ impl WeatherState {
         position: Option<Position>,
     ) {
         let (Some(space), Some(point)) = (worldspace, position) else {
-            self.region = None;
+            self.selection.region = None;
 
             return;
         };
 
-        self.region = world
+        self.selection.region = world
             .cell_region_at_handle(cell, space, point)
             .map(|hit| hit.handle);
     }

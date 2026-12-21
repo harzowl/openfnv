@@ -51,17 +51,38 @@ pub(crate) struct InGameResetButton {
     pub(crate) setting: InGameSetting,
 }
 
+/// Step and format used to render one slider value.
+#[derive(Clone, Copy)]
+pub(crate) struct SliderTextStyle {
+    /// Value increment used to format decimals.
+    step: f32,
+
+    /// How the numeric value is formatted.
+    format: UiFormat,
+}
+
 /// The value text shown beside a slider label.
 #[derive(Component)]
 pub(crate) struct InGameSliderText {
     /// Runtime setting shown by the text.
     pub(crate) setting: InGameSetting,
 
-    /// Value increment used to format decimals.
-    step: f32,
+    /// Step and formatting metadata for the value.
+    style: SliderTextStyle,
+}
 
-    /// How the numeric value is formatted.
-    format: UiFormat,
+impl std::ops::Deref for InGameSliderText {
+    type Target = SliderTextStyle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.style
+    }
+}
+
+impl std::ops::DerefMut for InGameSliderText {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.style
+    }
 }
 
 /// Spawns a labeled slider control with its current value on the right.
@@ -100,15 +121,14 @@ fn spawn_header(
             ..Node::default()
         })
         .with_children(|line| {
-            line.spawn(crate::ui::UiText::body(&control.label));
+            line.spawn(crate::ui::UiText::body(control.presentation.label()));
             line.spawn((
                 crate::ui::empty_text(),
                 crate::ui::font(14.0),
                 TextColor(Color::WHITE),
                 InGameSliderText {
                     setting: control.setting,
-                    step,
-                    format,
+                    style: SliderTextStyle { step, format },
                 },
             ));
         });
@@ -179,17 +199,24 @@ fn slider_fill_node() -> Node {
     }
 }
 
+/// Cursor and visibility queried for one slider track.
+#[derive(QueryData)]
+struct SliderPointerQuery {
+    /// Cursor coordinates normalized within the slider track.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before accepting a click.
+    visibility: &'static InheritedVisibility,
+}
+
 /// Slider track hit target and visibility queried together during drag input.
 #[derive(QueryData)]
 pub(crate) struct SliderTrackView {
-    /// Cursor coordinates normalized within the slider track.
-    pub(crate) cursor: &'static RelativeCursorPosition,
-
-    /// Declared visibility checked before accepting a click.
-    pub(crate) visibility: &'static InheritedVisibility,
-
     /// Runtime setting and bounds carried by the slider track.
     pub(crate) track: &'static InGameSliderTrack,
+
+    /// Cursor and visibility of the slider track.
+    pointer: SliderPointerQuery,
 }
 
 /// Hover hit target paired with the background colour it styles.
@@ -226,6 +253,14 @@ pub(crate) struct ResetHoverFilter {
     no_track: Without<InGameSliderTrack>,
 }
 
+/// Mutable text payload queried for one slider value label.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct SliderTextPayload {
+    /// Text payload showing the formatted current value.
+    text: &'static mut Text,
+}
+
 /// Slider value text paired with the text payload it updates.
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -233,8 +268,8 @@ pub(crate) struct SliderTextQuery {
     /// Runtime setting and formatting metadata for the label.
     pub(crate) marker: &'static InGameSliderText,
 
-    /// Text payload showing the formatted current value.
-    pub(crate) text: &'static mut Text,
+    /// Text payload for the formatted value.
+    payload: SliderTextPayload,
 }
 
 /// Slider fill paired with the layout node it resizes.
@@ -263,7 +298,7 @@ pub(crate) fn interact(
 
     if mouse.just_pressed(left) {
         for track in tracks {
-            if track.visibility.get() && track.cursor.cursor_over {
+            if track.pointer.visibility.get() && track.pointer.cursor.cursor_over {
                 *dragging = Some(track.track.setting);
             }
         }
@@ -277,13 +312,13 @@ pub(crate) fn interact(
         return;
     };
 
-    if !track.visibility.get() {
+    if !track.pointer.visibility.get() {
         *dragging = None;
 
         return;
     }
 
-    let Some(normalized) = track.cursor.normalized else {
+    let Some(normalized) = track.pointer.cursor.normalized else {
         return;
     };
     let fraction = (normalized.x + 0.5).clamp(0.0, 1.0);
@@ -345,8 +380,8 @@ pub(crate) fn update<F: QueryFilter>(
         };
         let label = format_value(value, item.marker.step, item.marker.format);
 
-        if item.text.0 != label {
-            item.text.0 = label;
+        if item.payload.text.0 != label {
+            item.payload.text.0 = label;
         }
     }
 

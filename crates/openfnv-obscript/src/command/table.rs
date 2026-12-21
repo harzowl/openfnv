@@ -24,12 +24,9 @@ pub enum CommandScope {
     Parser,
 }
 
-/// One command definition from the console, script or parser tables.
+/// Names, opcode, documentation and ownership text of one command entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandInfo {
-    /// Table that owns this entry.
-    pub scope: CommandScope,
-
+pub struct CommandInfoHeader {
     /// Command opcode in the retail opcode space.
     pub opcode: u16,
 
@@ -39,7 +36,7 @@ pub struct CommandInfo {
     /// Retail short alias, or an empty string when the command has none.
     pub alias: String,
 
-    /// Retail help description, possibly empty.
+    /// Retail help description, possibly empty when the command has none.
     pub description: String,
 
     /// Whether script execution requires a reference prefix.
@@ -48,24 +45,43 @@ pub struct CommandInfo {
     /// Public documentation link for the command's expected behaviour.
     pub documentation: String,
 
+    /// Owning handler and test paths separated by `;` when implemented.
+    pub owner: String,
+}
+
+/// One command definition from the console, script or parser tables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandInfo {
+    /// Table that owns this entry.
+    pub scope: CommandScope,
+
+    /// Names, opcode, documentation and ownership text.
+    pub header: CommandInfoHeader,
+
     /// Audit status of the entry.
     pub status: CommandStatus,
 
     /// Prerequisite subsystem when the entry is blocked.
     pub blocker: Option<CommandBlocker>,
 
-    /// Owning handler and test paths separated by `;` when implemented.
-    pub owner: String,
-
     /// Positional parameters in argument order.
     pub parameters: Vec<CommandParameter>,
+}
+
+impl std::ops::Deref for CommandInfo {
+    type Target = CommandInfoHeader;
+
+    fn deref(&self) -> &Self::Target {
+        &self.header
+    }
 }
 
 impl CommandInfo {
     /// Builds one public command record from its code declaration.
     fn from_definition(definition: &CommandDefinition) -> Self {
-        let parameters = if definition.unimplemented {
+        let parameters = if definition.ownership.unimplemented {
             definition
+                .schema
                 .parameters
                 .iter()
                 .map(|parameter| CommandParameter {
@@ -76,6 +92,7 @@ impl CommandInfo {
                 .collect()
         } else {
             definition
+                .schema
                 .arguments
                 .iter()
                 .map(|argument| CommandParameter {
@@ -88,15 +105,17 @@ impl CommandInfo {
 
         Self {
             scope: definition.scope,
-            opcode: definition.opcode,
-            name: definition.name.to_string(),
-            alias: definition.alias.to_string(),
-            description: definition.description.to_string(),
-            requires_reference: definition.owner,
-            documentation: definition.documentation.to_string(),
+            header: CommandInfoHeader {
+                opcode: definition.opcode,
+                name: definition.name.to_string(),
+                alias: definition.alias.to_string(),
+                description: definition.description.to_string(),
+                requires_reference: definition.ownership.owner,
+                documentation: definition.documentation.to_string(),
+                owner: definition.ownership.audit.to_string(),
+            },
             status: definition.status,
             blocker: definition.blocker,
-            owner: definition.audit.to_string(),
             parameters,
         }
     }

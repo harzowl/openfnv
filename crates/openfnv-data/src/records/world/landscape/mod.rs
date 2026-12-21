@@ -1,11 +1,13 @@
 //! Landscape heights, normals, colours and texture layers.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 mod grid;
 
-use crate::bytes::u32_value;
+use crate::bytes::uni32_value;
 use crate::error::{DataError, Result};
 use crate::signature::{ATXT, BTXT, DATA, VTXT};
 
@@ -214,6 +216,16 @@ pub struct VertexWeight {
     pub opacity: f32,
 }
 
+/// Layer index and sparse painted weights of one alpha terrain layer.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AlphaLayerCoverage {
+    /// The layer number within the quadrant.
+    pub layer: i16,
+
+    /// Sparse weights, one per painted vertex.
+    pub weights: Vec<VertexWeight>,
+}
+
 /// One `ATXT` alpha texture and its weights.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlphaLayer {
@@ -223,11 +235,22 @@ pub struct AlphaLayer {
     /// The quadrant the texture covers.
     pub quadrant: Quadrant,
 
-    /// The layer number within the quadrant.
-    pub layer: i16,
+    /// Layer index and painted vertex weights.
+    pub coverage: AlphaLayerCoverage,
+}
 
-    /// Sparse weights, one per painted vertex.
-    pub weights: Vec<VertexWeight>,
+impl Deref for AlphaLayer {
+    type Target = AlphaLayerCoverage;
+
+    fn deref(&self) -> &Self::Target {
+        &self.coverage
+    }
+}
+
+impl DerefMut for AlphaLayer {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.coverage
+    }
 }
 
 /// A decoded `LAND` record.
@@ -259,12 +282,8 @@ impl Landscape {
     ) -> Result<Self> {
         let mut landscape = Self::default();
 
-        for crate::RecordField {
-            signature,
-            data: payload,
-        } in subrecords
-        {
-            landscape.apply(signature, payload)?;
+        for crate::RecordField { signature, data } in subrecords {
+            landscape.apply(signature, data)?;
         }
 
         Ok(landscape)
@@ -273,7 +292,7 @@ impl Landscape {
     /// Applies one subrecord; unknown signatures are ignored.
     fn apply(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
         match signature {
-            DATA => self.flags = LandscapeFlags::from_raw(u32_value(signature, data)?),
+            DATA => self.flags = LandscapeFlags::from_raw(uni32_value(signature, data)?),
             VHGT => self.heights = Some(HeightGrid::decode(data)?),
             VNML => self.normals = Some(NormalGrid::decode(data)?),
             VCLR => self.colors = Some(ColorGrid::decode(data)?),
@@ -292,7 +311,7 @@ fn base_layer(data: &[u8]) -> Result<BaseLayer> {
     check_size(BTXT, data, 8)?;
 
     Ok(BaseLayer {
-        texture: FormId::from_raw(u32_value(BTXT, &data[..4])?),
+        texture: FormId::from_raw(uni32_value(BTXT, &data[..4])?),
         quadrant: Quadrant::from_raw(data[4])?,
     })
 }
@@ -305,10 +324,12 @@ fn alpha_layer(data: &[u8]) -> Result<AlphaLayer> {
     let layer = i16::try_from(layer).unwrap_or_default();
 
     Ok(AlphaLayer {
-        texture: FormId::from_raw(u32_value(ATXT, &data[..4])?),
+        texture: FormId::from_raw(uni32_value(ATXT, &data[..4])?),
         quadrant: Quadrant::from_raw(data[4])?,
-        layer,
-        weights: Vec::new(),
+        coverage: AlphaLayerCoverage {
+            layer,
+            weights: Vec::new(),
+        },
     })
 }
 
@@ -335,7 +356,10 @@ fn append_weights(layer: Option<&mut AlphaLayer>, data: &[u8]) -> Result<()> {
             opacity /= PERCENT_WEIGHT_DIVISOR;
         }
 
-        layer.weights.push(VertexWeight { vertex, opacity });
+        layer
+            .coverage
+            .weights
+            .push(VertexWeight { vertex, opacity });
     }
 
     Ok(())

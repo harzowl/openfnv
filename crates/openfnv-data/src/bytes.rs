@@ -7,7 +7,7 @@ use crate::error::{DataError, Result};
 
 /// Reads a NUL-terminated string, accepting UTF-8 and Windows-1252 bytes.
 ///
-/// A missing terminator is accepted; the whole payload is decoded.
+/// A missing terminator is accepted; the whole data is decoded.
 pub(crate) fn text(_signature: Signature, data: &[u8]) -> Result<String> {
     let bytes = until_nul(data);
 
@@ -56,28 +56,28 @@ pub(crate) fn flag(data: &[u8]) -> u8 {
     data.first().copied().unwrap_or(0)
 }
 
-/// Reads a little-endian `i32` from a payload of exactly four bytes.
+/// Reads a little-endian `i32` from a data of exactly four bytes.
 pub(crate) fn i32_value(signature: Signature, data: &[u8]) -> Result<i32> {
     let bytes = four_bytes(signature, data)?;
 
     Ok(i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// Reads a little-endian `u32` from a payload of exactly four bytes.
-pub(crate) fn u32_value(signature: Signature, data: &[u8]) -> Result<u32> {
+/// Reads a little-endian `u32` from a data of exactly four bytes.
+pub(crate) fn uni32_value(signature: Signature, data: &[u8]) -> Result<u32> {
     let bytes = four_bytes(signature, data)?;
 
     Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// Reads a little-endian `f32` from a payload of exactly four bytes.
+/// Reads a little-endian `f32` from a data of exactly four bytes.
 pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
     let bytes = four_bytes(signature, data)?;
 
     Ok(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// Reads exactly `count` little-endian floats from a payload.
+/// Reads exactly `count` little-endian floats from a data.
 pub(crate) fn f32_values(signature: Signature, data: &[u8], count: usize) -> Result<Vec<f32>> {
     let expected = count * 4;
 
@@ -99,7 +99,7 @@ pub(crate) fn f32_values(signature: Signature, data: &[u8], count: usize) -> Res
     Ok(values)
 }
 
-/// Reads a list of little-endian form links from a subrecord payload.
+/// Reads a list of little-endian form links from a subrecord data.
 pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
     if !data.len().is_multiple_of(4) {
         return Err(DataError::wrong_size(signature, data.len(), 4));
@@ -113,7 +113,7 @@ pub(crate) fn form_links(signature: Signature, data: &[u8]) -> Result<Vec<FormId
         .collect())
 }
 
-/// Returns the four payload bytes of a four-byte field or its mismatch.
+/// Returns the four data bytes of a four-byte field or its mismatch.
 fn four_bytes(signature: Signature, data: &[u8]) -> Result<&[u8]> {
     if data.len() == 4 {
         Ok(data)

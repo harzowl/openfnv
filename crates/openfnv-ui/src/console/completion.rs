@@ -167,7 +167,7 @@ fn command_hint(prefix: &str, range: Range<usize>) -> CompletionHint {
     let mut descriptions = Vec::new();
 
     for spec in catalog() {
-        for name in &spec.names {
+        for name in spec.names() {
             if !starts_with_ignore_case(name, parts.typed) {
                 continue;
             }
@@ -201,42 +201,12 @@ fn argument_completion(
     range: Range<usize>,
 ) -> CompletionHint {
     let command_name = split_command_prefix(command).typed;
-    let no_hint = |range| CompletionHint {
-        candidates: Vec::new(),
-        descriptions: Vec::new(),
-        selectable: Vec::new(),
-        optional: false,
-        range,
-        command_token: false,
-    };
     let Some(spec) = CommandSpec::find(command_name) else {
-        return no_hint(range);
+        return empty_argument_hint(range);
     };
 
     if let Some(arguments) = canonical_arguments(spec) {
-        let Some(argument) = arguments.get(argument_index) else {
-            return no_hint(range);
-        };
-        let fixed = parameter_candidates(argument.kind);
-
-        if !fixed.is_empty() {
-            return selectable_argument_hint(fixed, prefix, range, argument.optional);
-        }
-
-        if prefix.is_empty() {
-            return hint_row(
-                format!(
-                    "<{}: {}>",
-                    argument.name,
-                    parameter_hint_type(argument.kind)
-                ),
-                false,
-                argument.optional,
-                range,
-            );
-        }
-
-        return no_hint(range);
+        return canonical_argument_hint(arguments, argument_index, prefix, range);
     }
 
     selectable_argument_hint(
@@ -245,6 +215,50 @@ fn argument_completion(
         range,
         argument_optional(spec, argument_index),
     )
+}
+
+/// Builds one hint for a derived canonical command argument schema.
+fn canonical_argument_hint(
+    arguments: &[CommandArgument],
+    argument_index: usize,
+    prefix: &str,
+    range: Range<usize>,
+) -> CompletionHint {
+    let Some(argument) = arguments.get(argument_index) else {
+        return empty_argument_hint(range);
+    };
+    let fixed = parameter_candidates(argument.kind);
+
+    if !fixed.is_empty() {
+        return selectable_argument_hint(fixed, prefix, range, argument.optional);
+    }
+
+    if prefix.is_empty() {
+        return hint_row(
+            format!(
+                "<{}: {}>",
+                argument.name,
+                parameter_hint_type(argument.kind)
+            ),
+            false,
+            argument.optional,
+            range,
+        );
+    }
+
+    empty_argument_hint(range)
+}
+
+/// Returns an empty argument hint covering the requested token range.
+fn empty_argument_hint(range: Range<usize>) -> CompletionHint {
+    CompletionHint {
+        candidates: Vec::new(),
+        descriptions: Vec::new(),
+        selectable: Vec::new(),
+        optional: false,
+        range,
+        command_token: false,
+    }
 }
 
 /// Returns whether one table command argument may be omitted.

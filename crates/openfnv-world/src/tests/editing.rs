@@ -76,10 +76,8 @@ fn spawns_and_deletes_runtime_references() {
     let _ = base;
 }
 
-#[test]
-fn edits_form_lists_leveled_lists_and_water_remaps() {
-    let mut world = World::new();
-    let list = add(&mut world, 0x830, RecordKind::FormList);
+fn add_editable_forms(world: &mut World) {
+    let list = add(world, 0x830, RecordKind::FormList);
     world
         .set_form_list(
             list,
@@ -90,12 +88,12 @@ fn edits_form_lists_leveled_lists_and_water_remaps() {
         )
         .expect("form list");
 
-    let leveled = add(&mut world, 0x831, RecordKind::LeveledItem);
+    let leveled = add(world, 0x831, RecordKind::LeveledItem);
     world
         .set_leveled_item(leveled, LeveledItem::default())
         .expect("leveled");
 
-    let item = add(&mut world, 0x820, RecordKind::Item);
+    let item = add(world, 0x820, RecordKind::Item);
     world
         .set_item(
             item,
@@ -105,6 +103,12 @@ fn edits_form_lists_leveled_lists_and_water_remaps() {
             },
         )
         .expect("item");
+}
+
+#[test]
+fn edits_form_lists_leveled_lists_and_water_remaps() {
+    let mut world = World::new();
+    add_editable_forms(&mut world);
 
     assert!(world.add_form_to_form_list(id(0x830), id(0x820)));
     assert!(!world.add_form_to_form_list(id(0x899), id(0x820)));
@@ -224,7 +228,7 @@ fn reports_reference_links_lookup_and_persistent_count() {
     let mut second = reference(id(0x810), "SecondRef");
     second.enable_parent = Some(EnableParent {
         parent: id(0xa00),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
     world
         .place_reference(first_form, stat, cell, first)

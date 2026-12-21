@@ -24,9 +24,9 @@ fn wait_for_collision(
     while Instant::now() < deadline {
         if let Some(prepared) = service.poll() {
             assert_eq!(prepared.cell, cell);
-            assert_eq!(prepared.radius, 0);
+            assert_eq!(prepared.radius(), 0);
 
-            return prepared.result.expect("prepared physics");
+            return prepared.into_result().expect("prepared physics");
         }
 
         std::thread::sleep(Duration::from_millis(20));
@@ -107,7 +107,10 @@ fn doc_house_living_room_doorway_is_walkable() {
     for _ in 0..120 {
         session.step(
             Input {
-                forward: 1.0,
+                controls: openfnv_game::InputControls {
+                    forward: 1.0,
+                    ..openfnv_game::InputControls::default()
+                },
                 ..Input::default()
             },
             Seconds::new(1.0 / 60.0),
@@ -182,18 +185,8 @@ fn lip_peaks(lip: &openfnv_game::LipSync) -> (f32, f32) {
     (peak_phoneme, peak_modifier)
 }
 
-#[test]
-fn opening_dialogue_resolves_and_decodes_retail_voice_and_lip_assets() {
-    let Some((world, assets)) = load_retail_world_and_assets() else {
-        return;
-    };
-    let cell = FormId::from_raw(0x0010_3df9);
-    let mut session = crate::tests::session_for(world, cell, 0);
-    let (speaker, asset) =
-        first_opening_dialogue(&mut session).expect("first Doc Mitchell dialogue line");
-
-    assert_eq!(speaker, "Doc Mitchell");
-
+/// Checks the dialogue camera framing and voice and lip paths for Doc's first line.
+fn assert_doc_dialogue_presentation(session: &Session, asset: &openfnv_game::DialogueVoiceAsset) {
     let camera = session.dialogue_camera().expect("dialogue camera");
     let doc = session
         .opening_reference_position("DocMitchellREF")
@@ -216,6 +209,20 @@ fn opening_dialogue_resolves_and_decodes_retail_voice_and_lip_assets() {
     );
     assert!(asset.voice_path.ends_with(".ogg"));
     assert!(asset.lip_path.ends_with(".lip"));
+}
+
+#[test]
+fn opening_dialogue_resolves_and_decodes_retail_voice_and_lip_assets() {
+    let Some((world, assets)) = load_retail_world_and_assets() else {
+        return;
+    };
+    let cell = FormId::from_raw(0x0010_3df9);
+    let mut session = crate::tests::session_for(world, cell, 0);
+    let (speaker, asset) =
+        first_opening_dialogue(&mut session).expect("first Doc Mitchell dialogue line");
+
+    assert_eq!(speaker, "Doc Mitchell");
+    assert_doc_dialogue_presentation(&session, &asset);
 
     let voice = assets
         .read_archive_path(&asset.voice_path)
@@ -263,7 +270,7 @@ fn doc_actor_extracts_parseable_race_render_parts() {
     let models = ModelCache::default();
     let names: Vec<String> = placements
         .iter()
-        .map(|placement| placement.model.to_ascii_lowercase())
+        .map(|placement| placement.model.path.to_ascii_lowercase())
         .collect();
     let doc = world.reference_by_editor_id("DocMitchellREF").expect("Doc");
     let doc_base = world.reference_actor(doc).expect("Doc actor base");
@@ -286,15 +293,15 @@ fn doc_actor_extracts_parseable_race_render_parts() {
         names.iter().any(|name| name.contains("hairbase")),
         "{names:?}"
     );
-    assert!(doc_base.hair.is_some());
-    assert!(doc_base.eyes.is_some());
+    assert!(doc_base.attachments.hair.is_some());
+    assert!(doc_base.attachments.eyes.is_some());
 
     for placement in &placements {
         let model = models
-            .model(&assets, &placement.model)
-            .unwrap_or_else(|| panic!("missing actor model {}", placement.model));
+            .model(&assets, placement.model.path())
+            .unwrap_or_else(|| panic!("missing actor model {}", placement.model.path()));
         let scene = model.scene().expect("actor model scene");
-        assert!(!scene.meshes.is_empty(), "{}", placement.model);
+        assert!(!scene.meshes.is_empty(), "{}", placement.model.path());
     }
 }
 
@@ -306,7 +313,7 @@ fn doc_mouth_attaches_to_the_head_bone() {
     let models = ModelCache::default();
     let mouth = placements
         .iter()
-        .find(|placement| placement.model.to_ascii_lowercase().contains("mouth"))
+        .find(|placement| placement.model.path.to_ascii_lowercase().contains("mouth"))
         .expect("mouth placement");
     let attachment = mouth
         .bone_attachment
@@ -318,7 +325,9 @@ fn doc_mouth_attaches_to_the_head_bone() {
     let bone = head
         .node_matrix(&attachment.bone)
         .expect("head bone matrix");
-    let mouth_model = models.model(&assets, &mouth.model).expect("mouth model");
+    let mouth_model = models
+        .model(&assets, &mouth.model.path)
+        .expect("mouth model");
     let mesh = &mouth_model.scene().expect("mouth scene").meshes[0];
     let world = mouth.transform.multiply(bone).multiply(&mesh.world);
     let z = |position: &openfnv_core::Position| world.transform_point(*position).z - reference_z;

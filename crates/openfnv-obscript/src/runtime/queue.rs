@@ -27,11 +27,11 @@ fn apply_remote_values(locals: &mut Locals, values: &BTreeMap<RemoteVariableKey,
 
 /// Applies remote script-local writes to matching quest instances.
 pub(super) fn apply_remote_writes(quests: &mut [QuestScript], shared: &mut SharedState) {
-    if shared.remote_writes.is_empty() {
+    if shared.global_vars.remote_writes.is_empty() {
         return;
     }
 
-    let writes = std::mem::take(&mut shared.remote_writes);
+    let writes = std::mem::take(&mut shared.global_vars.remote_writes);
 
     for (target, values) in writes {
         for quest in quests
@@ -43,7 +43,7 @@ pub(super) fn apply_remote_writes(quests: &mut [QuestScript], shared: &mut Share
             shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
         }
 
-        if let Some(locals) = shared.reference_locals.get_mut(&target) {
+        if let Some(locals) = shared.global_vars.reference_locals.get_mut(&target) {
             apply_remote_values(locals, &values);
             locals.take_dirty();
 
@@ -69,60 +69,75 @@ pub(super) fn settle_quest_scripts(
     drain_post_frame(world, view, shared, processor_count);
 }
 
+/// Updates runtime quest flags for script stop requests.
+fn apply_quest_stops(shared: &mut SharedState, stops: Vec<FormId>) {
+    for quest_id in stops {
+        if let Some(state) = shared.quest_state.quests.get_mut(&quest_id) {
+            state.running = false;
+        }
+    }
+}
+
+/// Marks one started quest running and creates its instance when absent.
+fn start_quest_instance(
+    quests: &mut Vec<QuestScript>,
+    world: &World,
+    shared: &mut SharedState,
+    quest_id: FormId,
+) {
+    if let Some(state) = shared.quest_state.quests.get_mut(&quest_id) {
+        state.running = true;
+    }
+
+    if quests.iter().any(|instance| instance.quest == quest_id) {
+        return;
+    }
+
+    let Some(quest_form) = world.form(quest_id) else {
+        return;
+    };
+    let Some(data) = world.quest_data(quest_form) else {
+        return;
+    };
+    let Some(script_id) = data.script else {
+        return;
+    };
+    let Some(script) = script_of(world, script_id) else {
+        return;
+    };
+
+    if !references_supported(world, script) {
+        return;
+    }
+
+    let own_delay = data.script_delay.max(0.0);
+    let locals = Locals::from_script(script);
+
+    shared.publish_quest_locals(quest_id, script_id, &locals);
+    quests.push(QuestScript::from_parts(
+        quest_id,
+        script_id,
+        locals,
+        0.0,
+        own_delay,
+        DEFAULT_QUEST_SCRIPT_DELAY,
+        1.0,
+    ));
+}
+
 /// Creates script instances for quests started by scripts.
 pub(super) fn process_quest_requests(
     quests: &mut Vec<QuestScript>,
     world: &World,
     shared: &mut SharedState,
 ) {
-    let starts = std::mem::take(&mut shared.quest_starts);
-    let stops = std::mem::take(&mut shared.quest_stops);
+    let starts = std::mem::take(&mut shared.quest_state.quest_starts);
+    let stops = std::mem::take(&mut shared.quest_state.quest_stops);
 
-    for quest_id in stops {
-        if let Some(state) = shared.quests.get_mut(&quest_id) {
-            state.running = false;
-        }
-    }
+    apply_quest_stops(shared, stops);
 
     for quest_id in starts {
-        if let Some(state) = shared.quests.get_mut(&quest_id) {
-            state.running = true;
-        }
-
-        if quests.iter().any(|instance| instance.quest == quest_id) {
-            continue;
-        }
-
-        let Some(quest_form) = world.form(quest_id) else {
-            continue;
-        };
-        let Some(data) = world.quest_data(quest_form) else {
-            continue;
-        };
-        let Some(script_id) = data.script else {
-            continue;
-        };
-        let Some(script) = script_of(world, script_id) else {
-            continue;
-        };
-
-        if !references_supported(world, script) {
-            continue;
-        }
-
-        let own_delay = data.script_delay.max(0.0);
-        let locals = Locals::from_script(script);
-
-        shared.publish_quest_locals(quest_id, script_id, &locals);
-        quests.push(QuestScript::from_parts(
-            quest_id,
-            script_id,
-            locals,
-            0.0,
-            own_delay,
-            DEFAULT_QUEST_SCRIPT_DELAY,
-            1.0,
-        ));
+        start_quest_instance(quests, world, shared, quest_id);
     }
 }
 
@@ -139,7 +154,7 @@ pub(super) fn drain_stage_scripts(
     while budget > 0 {
         budget -= 1;
 
-        let Some(queued) = shared.queued_stages.pop_front() else {
+        let Some(queued) = shared.quest_state.queued_stages.pop_front() else {
             break;
         };
         let script = world
@@ -164,7 +179,7 @@ pub(super) fn drain_stage_scripts(
             );
         }
 
-        if shared.remote_writes.is_empty() {
+        if shared.global_vars.remote_writes.is_empty() {
             continue;
         }
 
@@ -223,7 +238,7 @@ pub(super) fn stagger_factor(counter: u32) -> f32 {
 impl QuestScript {
     /// Reloads the delay and clears the seconds buffer after a clean run.
     pub(super) fn reload_delay(&mut self, shared: &SharedState) {
-        if let Some(delay) = shared.quest_delays.get(&self.quest) {
+        if let Some(delay) = shared.quest_state.quest_delays.get(&self.quest) {
             self.own_delay = *delay;
         }
 
@@ -243,32 +258,9 @@ impl QuestScript {
     }
 }
 
-/// Runs deferred reference actions, then queued tasks, once per frame.
-pub(super) fn drain_post_frame(
-    world: &World,
-    view: &ScriptView,
-    shared: &mut SharedState,
-    processor_count: u32,
-) {
-    while let Some(form) = shared.pending_enabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(true);
-    }
-
-    while let Some(form) = shared.pending_disabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(false);
-    }
-
-    // The session has no fade nodes yet, so every faded reference passes the
-    // retail "no fade node or not visible" completion check on this frame.
-    while let Some(form) = shared.pending_fade_disabled.pop_newest() {
-        shared.references.entry(form).or_default().enabled = Some(false);
-    }
-
-    if processor_count <= 1 {
-        return;
-    }
-
-    let moves = std::mem::take(&mut shared.queued_moves);
+/// Applies deferred reference moves after pending enable lists drain.
+fn drain_queued_moves(world: &World, view: &ScriptView, shared: &mut SharedState) {
+    let moves = std::mem::take(&mut shared.reference_state.queued_moves);
 
     for queued in moves {
         if let Err(error) = perform_move(
@@ -287,4 +279,47 @@ pub(super) fn drain_post_frame(
             );
         }
     }
+}
+
+/// Runs deferred reference actions, then queued tasks, once per frame.
+pub(super) fn drain_post_frame(
+    world: &World,
+    view: &ScriptView,
+    shared: &mut SharedState,
+    processor_count: u32,
+) {
+    while let Some(form) = shared.reference_state.pending_enabled.pop_newest() {
+        shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .enabled = Some(true);
+    }
+
+    while let Some(form) = shared.reference_state.pending_disabled.pop_newest() {
+        shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .enabled = Some(false);
+    }
+
+    // The session has no fade nodes yet, so every faded reference passes the
+    // retail "no fade node or not visible" completion check on this frame.
+    while let Some(form) = shared.reference_state.pending_fade_disabled.pop_newest() {
+        shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .enabled = Some(false);
+    }
+
+    if processor_count <= 1 {
+        return;
+    }
+
+    drain_queued_moves(world, view, shared);
 }

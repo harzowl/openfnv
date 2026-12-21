@@ -2,7 +2,8 @@
 
 use openfnv_core::FormId;
 use openfnv_data::ActorAttributes;
-use openfnv_obscript::{DisabledControls, PlayerProfile, ScriptAction};
+use openfnv_obscript::{DisabledControls, PlayerProfile, ProfileProgression, ScriptAction};
+use openfnv_save::CharacterProgression;
 
 use crate::character::{CharacterRestore, CharacterSheet, Sex, Skill, Special};
 
@@ -25,16 +26,18 @@ impl Session {
     pub(crate) fn push_character_profile(&mut self) {
         let sheet = &self.character_sheet;
         let profile = PlayerProfile {
-            name: sheet.name().to_string(),
-            sex_male: !sheet.sex().is_female(),
+            progression: ProfileProgression {
+                name: sheet.name().to_string(),
+                sex_male: !sheet.sex().is_female(),
+                hardcore: sheet.hardcore(),
+                level: sheet.level(),
+                xp: sheet.xp(),
+                in_chargen: self.script.profile().in_chargen,
+            },
             race: sheet.race(),
             special: ActorAttributes::from(*sheet.special()),
             tag_skills: sheet.tag_actor_values(),
             traits: sheet.traits().to_vec(),
-            hardcore: sheet.hardcore(),
-            level: sheet.level(),
-            xp: sheet.xp(),
-            in_chargen: self.script.profile().in_chargen,
         };
 
         self.script.set_profile(profile);
@@ -56,15 +59,17 @@ impl Session {
             .filter_map(|value| Skill::from_actor_value(*value))
             .collect();
         let restored = CharacterSheet::restore(CharacterRestore {
-            name: profile.name,
+            progression: CharacterProgression {
+                name: profile.progression.name,
+                hardcore: profile.progression.hardcore,
+                level: profile.progression.level,
+                xp: profile.progression.xp,
+            },
             sex,
             race: profile.race,
             special,
             tags,
             traits: profile.traits,
-            hardcore: profile.hardcore,
-            level: profile.level,
-            xp: profile.xp,
             appearance,
         });
 
@@ -93,7 +98,7 @@ impl Session {
     /// Returns the script-requested player scale.
     #[must_use]
     pub const fn player_scale(&self) -> f32 {
-        self.player_scale
+        self.flags.player_scale
     }
 
     /// Applies one dialog/message button result to the script runtime.
@@ -153,14 +158,14 @@ impl Session {
         }
 
         if let Some(scale) = self.script.take_player_scale() {
-            self.player_scale = scale;
+            self.flags.player_scale = scale;
         }
 
         let hour_form = self.with_world(|world| world.global_form_by_editor_id("GameHour"));
         let hour = hour_form.and_then(|id| self.script.global_override(id));
 
         if let Some(value) = hour.filter(|value| value.is_finite()) {
-            self.time.game_hour = value.rem_euclid(24.0);
+            self.time.calendar.game_hour = value.rem_euclid(24.0);
         }
 
         self.sync_profile_to_character();
@@ -190,6 +195,7 @@ impl Session {
                     }
                     _ => {
                         let world = self
+                            .world_state
                             .world
                             .read()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);

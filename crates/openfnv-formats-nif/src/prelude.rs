@@ -5,6 +5,8 @@ pub(crate) use openfnv_core::{
     RotationRow, TextureCoordinate, TransformMatrix, TransformRow, Triangle, Velocity,
 };
 
+pub(crate) use crate::bounds::{BoundingSphere, Radius};
+
 pub(crate) use crate::block::BlockKind;
 pub(crate) use crate::cursor::Cursor;
 pub(crate) use crate::error::{NifError, Result};

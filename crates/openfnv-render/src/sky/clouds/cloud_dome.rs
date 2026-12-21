@@ -10,6 +10,7 @@ use openfnv_formats_nif::Scene;
 
 use crate::scene::assets::mesh_from_vertices;
 use crate::sky::SkyLook;
+use crate::sky::atmosphere::cloud_scroll::CloudScrollSpeed;
 use crate::sky::atmosphere::color::CloudLayer;
 use crate::sky::clouds::cloud::SkyCloudMaterial;
 use crate::sky::dome::{sky_texture, sky_vertices};
@@ -30,10 +31,51 @@ const CLOUD_DEPTH_STEP: f32 = 100_000.0;
 #[derive(Component)]
 pub(crate) struct CloudLayerMarker;
 
+/// Spawned cloud layer entity, hidden when no base texture is available.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct CloudEntity {
+    /// Layer entity handle.
+    entity: Entity,
+}
+
+impl CloudEntity {
+    /// Wraps a spawned cloud layer entity.
+    #[must_use]
+    pub(crate) const fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    /// Returns the spawned cloud layer entity.
+    #[must_use]
+    pub(crate) const fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
+/// UV scroll offset in turns, wrapped to the unit interval.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct CloudScroll {
+    /// Current offset in turns.
+    offset: f32,
+}
+
+impl CloudScroll {
+    /// Returns the wrapped UV offset in turns.
+    #[must_use]
+    pub(crate) const fn offset(self) -> f32 {
+        self.offset
+    }
+
+    /// Advances the offset by one weather-driven scroll step.
+    pub(crate) fn advance(&mut self, speed: CloudScrollSpeed, delta: f32) {
+        self.offset = (self.offset + speed.offset(delta)).rem_euclid(1.0);
+    }
+}
+
 /// One cloud layer and its per-frame scroll state.
 pub(crate) struct CloudDome {
     /// Spawned layer entity, hidden when no base texture is available.
-    pub(crate) entity: Entity,
+    pub(crate) entity: CloudEntity,
 
     /// Layer material.
     pub(crate) material: Handle<SkyCloudMaterial>,
@@ -45,7 +87,7 @@ pub(crate) struct CloudDome {
     base_texture: Option<String>,
 
     /// UV scroll offset in turns, wrapped to one.
-    scroll: f32,
+    scroll: CloudScroll,
 }
 
 /// Texture paths selected for one cloud layer this frame.
@@ -103,11 +145,11 @@ impl CloudDome {
                 ))
                 .id();
             layers.push(Self {
-                entity,
+                entity: CloudEntity::new(entity),
                 material,
                 base_texture: default_texture.clone(),
                 default_texture,
-                scroll: 0.0,
+                scroll: CloudScroll::default(),
             });
         }
 
@@ -123,10 +165,10 @@ pub(crate) fn scroll_clouds(
     materials: &mut Assets<SkyCloudMaterial>,
 ) {
     for (cloud, layer) in clouds.iter_mut().zip(cloud_layers(look)) {
-        cloud.scroll = (cloud.scroll + layer.speed * delta).rem_euclid(1.0);
+        cloud.scroll.advance(layer.speed, delta);
 
         update_cloud_material(materials, &cloud.material, |material| {
-            material.set_scroll(cloud.scroll);
+            material.set_scroll(cloud.scroll.offset());
         });
     }
 }
@@ -144,17 +186,17 @@ pub(crate) fn apply_cloud_materials(
     for (cloud, layer) in clouds.iter_mut().zip(cloud_layers(look)) {
         let mut loader = |path: &str| sky_texture(source, images, textures, path);
         let resolved = resolve_cloud_textures(&mut loader, cloud, layer);
-        let visible = cloud_layer_visible(look.interior, resolved.base.is_some());
+        let visible = cloud_layer_visible(look.mode.interior, resolved.base.is_some());
 
         update_cloud_material(materials, &cloud.material, |material| {
             material.set_tint(layer.color);
-            material.set_sky_brightness(look.image_space.sky_brightness);
+            material.set_sky_brightness(look.image_space.lighting.sky_brightness);
             material.base_color_texture = resolved.base;
             material.transition_texture = resolved.transition;
             material.set_transition(resolved.blend);
         });
 
-        if let Ok(mut visibility) = visibility.get_mut(cloud.entity) {
+        if let Ok(mut visibility) = visibility.get_mut(cloud.entity.entity()) {
             *visibility = if visible {
                 Visibility::Visible
             } else {

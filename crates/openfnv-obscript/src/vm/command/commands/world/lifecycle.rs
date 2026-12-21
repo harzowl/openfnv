@@ -1,6 +1,7 @@
 //! Reference spawning, dropping and deletion commands.
 
 use super::super::prelude::*;
+use crate::vm::command::arguments::*;
 use crate::vm::reference::encode_form;
 
 /// Spawns one or more references at the calling reference.
@@ -13,15 +14,15 @@ struct PlaceAtMe {
 
     /// Positive quantity of references instantiated per call.
     #[arg(integer, optional, default = 1)]
-    count: i32,
+    count: CountArg,
 
     /// Distance offset from the caller.
     #[arg(integer, optional, default = 0)]
-    distance: i32,
+    distance: DistanceArg,
 
     /// Direction mode for the distance offset.
     #[arg(integer, optional, default = 0)]
-    direction: i32,
+    direction: HeadingArg,
 }
 
 impl ExecuteCommand for PlaceAtMe {
@@ -30,9 +31,9 @@ impl ExecuteCommand for PlaceAtMe {
             context,
             self.base,
             SpawnOptions {
-                count: self.count,
-                distance: self.distance,
-                direction: self.direction,
+                count: self.count.value(),
+                distance: self.distance.value(),
+                direction: self.direction.value(),
                 health: None,
             },
         )
@@ -49,19 +50,19 @@ struct PlaceAtMeHealthPercent {
 
     /// Health percentage applied to the spawned reference.
     #[arg(number)]
-    health_percent: f64,
+    health_percent: HealthPercentArg,
 
     /// Positive quantity of references instantiated per call.
     #[arg(integer, optional, default = 1)]
-    spawn_count: i32,
+    spawn_count: SpawnCountArg,
 
     /// Distance offset from the caller.
     #[arg(integer, optional, default = 0)]
-    offset: i32,
+    offset: ShiftArg,
 
     /// Direction mode for the distance offset.
     #[arg(integer, optional, default = 0)]
-    orientation: i32,
+    orientation: OrientationArg,
 }
 
 impl ExecuteCommand for PlaceAtMeHealthPercent {
@@ -70,10 +71,10 @@ impl ExecuteCommand for PlaceAtMeHealthPercent {
             context,
             self.base,
             SpawnOptions {
-                count: self.spawn_count,
-                distance: self.offset,
-                direction: self.orientation,
-                health: Some(self.health_percent as f32),
+                count: self.spawn_count.value(),
+                distance: self.offset.value(),
+                direction: self.orientation.value(),
+                health: Some(self.health_percent.value() as f32),
             },
         )
     }
@@ -130,14 +131,14 @@ struct Drop {
 
     /// Stack count to drop.
     #[arg(integer)]
-    count: i32,
+    count: CountArg,
 }
 
 impl ExecuteCommand for Drop {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .drop_item(context.owner()?, self.item, self.count)?;
+            .drop_item(context.owner()?, self.item, self.count.value())?;
 
         Ok(0.0)
     }

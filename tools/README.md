@@ -14,11 +14,7 @@ tools/check.sh
 
 ## Directory layout
 
-The shared directory layout checker runs from `tools/check.sh` and `tools/lint.sh` with `directory_layout.toml`. It enforces the direct source-file budget and rejects numbered sibling chunks unless the owning directory is explicitly exempt. Run it directly with:
-
-```sh
-python3 docs/repo-kit/helpers/python/directory_layout.py --root . --config directory_layout.toml
-```
+The shared directory layout checker runs as part of `cargo run --package xtask -- check`, which `tools/check.sh` and `tools/lint.sh` invoke. It warns when a directory exceeds the default direct source-file budget and rejects numbered sibling chunks; repo-kit defaults apply without a separate repository configuration file.
 
 ## Parity guard
 

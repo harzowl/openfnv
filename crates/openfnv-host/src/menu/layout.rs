@@ -26,6 +26,13 @@ pub(crate) struct MenuPageRoot {
     pub(crate) page: Page,
 }
 
+/// Whether a menu row accepts clicks and hover highlighting.
+#[derive(Component, Clone, Copy)]
+pub(crate) struct MenuButtonActivation {
+    /// Whether the row is currently enabled.
+    pub(crate) enabled: bool,
+}
+
 /// Clickable menu row tied to an action.
 #[derive(Component, Clone, Copy)]
 pub(crate) struct MenuButton {
@@ -33,7 +40,21 @@ pub(crate) struct MenuButton {
     pub(crate) action: Action,
 
     /// Whether the row accepts clicks and hover highlighting.
-    pub(crate) enabled: bool,
+    pub(crate) activation: MenuButtonActivation,
+}
+
+impl std::ops::Deref for MenuButton {
+    type Target = MenuButtonActivation;
+
+    fn deref(&self) -> &Self::Target {
+        &self.activation
+    }
+}
+
+impl std::ops::DerefMut for MenuButton {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.activation
+    }
 }
 
 /// Which save list a container renders.
@@ -126,34 +147,47 @@ where
         });
 }
 
+/// Text shown by one generated menu page button.
+#[derive(Clone, Copy)]
+struct MenuActionLabel {
+    /// Static button caption.
+    label: &'static str,
+}
+
 /// Label and action for one generated menu page button.
 #[derive(Clone, Copy)]
 struct MenuActionButton {
     /// Text shown on the button row.
-    label: &'static str,
+    caption: MenuActionLabel,
 
     /// Action dispatched when the row is activated.
     action: Action,
 }
 
+impl MenuActionButton {
+    /// Builds one generated menu button from its caption and action.
+    const fn new(label: &'static str, action: Action) -> Self {
+        Self {
+            caption: MenuActionLabel { label },
+            action,
+        }
+    }
+}
+
+impl std::ops::Deref for MenuActionButton {
+    type Target = MenuActionLabel;
+
+    fn deref(&self) -> &Self::Target {
+        &self.caption
+    }
+}
+
 /// Buttons shared by the title and pause menu pages.
 const SHARED_PAGE_ACTIONS: [MenuActionButton; 4] = [
-    MenuActionButton {
-        label: "Load",
-        action: Action::LoadPage,
-    },
-    MenuActionButton {
-        label: "Settings",
-        action: Action::SettingsPage,
-    },
-    MenuActionButton {
-        label: "Help",
-        action: Action::HelpPage,
-    },
-    MenuActionButton {
-        label: "Quit",
-        action: Action::QuitPage,
-    },
+    MenuActionButton::new("Load", Action::LoadPage),
+    MenuActionButton::new("Settings", Action::SettingsPage),
+    MenuActionButton::new("Help", Action::HelpPage),
+    MenuActionButton::new("Quit", Action::QuitPage),
 ];
 
 /// Spawns one button for every label and action pair in order.
@@ -169,10 +203,7 @@ fn spawn_action_buttons(
 /// Builds the launch title menu page.
 fn spawn_title_page(panel: &mut ChildSpawnerCommands<'_>) {
     spawn_page(panel, Page::Title, "OpenFNV", |page| {
-        let leading = [MenuActionButton {
-            label: "New Game",
-            action: Action::TitleNewGame,
-        }];
+        let leading = [MenuActionButton::new("New Game", Action::TitleNewGame)];
 
         spawn_action_buttons(page, leading.into_iter().chain(SHARED_PAGE_ACTIONS));
     });
@@ -193,14 +224,8 @@ fn spawn_new_game_confirm_page(panel: &mut ChildSpawnerCommands<'_>) {
 fn spawn_main_page(panel: &mut ChildSpawnerCommands<'_>) {
     spawn_page(panel, Page::Main, "OpenFNV", |page| {
         let leading = [
-            MenuActionButton {
-                label: "Continue",
-                action: Action::Continue,
-            },
-            MenuActionButton {
-                label: "Save",
-                action: Action::SavePage,
-            },
+            MenuActionButton::new("Continue", Action::Continue),
+            MenuActionButton::new("Save", Action::SavePage),
         ];
 
         spawn_action_buttons(page, leading.into_iter().chain(SHARED_PAGE_ACTIONS));
@@ -334,7 +359,10 @@ fn spawn_row(
             },
             BackgroundColor(background),
             RelativeCursorPosition::default(),
-            MenuButton { action, enabled },
+            MenuButton {
+                action,
+                activation: MenuButtonActivation { enabled },
+            },
         ))
         .with_children(|row| {
             let mut text = crate::ui::UiText::new(label, font_size);

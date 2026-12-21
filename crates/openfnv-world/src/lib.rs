@@ -15,12 +15,12 @@ mod world;
 #[cfg(test)]
 mod tests;
 
-pub use cell::{Cell, CellHandle, Spawn};
+pub use cell::{Cell, CellHandle, CellLink, Spawn};
 pub use error::{Result, WorldError};
-pub use form::{Form, FormHandle};
-pub use reference::{Reference, ReferenceHandle};
+pub use form::{Form, FormHandle, FormLink};
+pub use reference::{Reference, ReferenceHandle, ReferenceLink};
 pub use world::weather::state::{SkyMode, WeatherFrame, WeatherState};
 pub use world::{
-    CellEntry, FormEntry, GameSettingChange, GlobalRecord, PlayableRace, QuestRecord,
-    ReferenceEntry, RegionHit, StartGameScript, TraitPerk, WeatherRecord, World,
+    CellEntry, FormEntry, GameSettingChange, GameSettingEditorId, GlobalRecord, PlayableRace,
+    QuestRecord, ReferenceEntry, RegionHit, StartGameScript, TraitPerk, WeatherRecord, World,
 };

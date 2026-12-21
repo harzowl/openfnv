@@ -1,10 +1,6 @@
 //! Temporary fly-mode test.
 
-use openfnv_core::Seconds;
-
-use crate::Input;
-
-use super::super::settled_session;
+use super::super::{settled_session, step_flying};
 
 #[test]
 fn flies_without_gravity() {
@@ -12,13 +8,7 @@ fn flies_without_gravity() {
     let start = session.pose().expect("pose");
 
     session.set_flying(true);
-    session.step(
-        Input {
-            vertical: 1.0,
-            ..Input::default()
-        },
-        Seconds::new(1.0),
-    );
+    step_flying(&mut session);
 
     assert!(session.is_flying());
 

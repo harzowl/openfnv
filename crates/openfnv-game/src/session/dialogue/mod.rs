@@ -14,7 +14,10 @@ use super::Session;
 pub use lip::{LipError, LipSync, LipWeights, PhonemeChannel};
 pub(crate) use state::DialogueState;
 pub(crate) use state::PendingDialogue;
-pub use state::{DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset};
+pub use state::{
+    DialogueCameraView, DialogueLineContent, DialogueLineView, DialogueTopicChoice,
+    DialogueTopicLabel, DialogueVoiceAsset,
+};
 
 /// Player reference form used in script dialogue commands.
 const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
@@ -201,7 +204,7 @@ impl Session {
         let history = self.dialogue.history.clone();
         let said_once = self.dialogue.said_once.clone();
         let view = self.script_view()?;
-        let mut guard = super::lock_world(&self.world);
+        let mut guard = super::lock_world(&self.world_state.world);
 
         for info_id in candidates {
             if history.contains(&info_id) {
@@ -261,8 +264,10 @@ impl Session {
             target,
             topic,
             info: info_id,
-            text,
-            lines: info.lines.clone(),
+            content: super::dialogue::DialogueLineContent {
+                text,
+                lines: info.lines.clone(),
+            },
             sound,
         });
         self.dialogue.follow_up = info.follow_up_infos.clone();
@@ -364,7 +369,7 @@ impl Session {
                 .unwrap_or_default();
             choices.push(DialogueTopicChoice {
                 topic: *topic,
-                text,
+                label: super::dialogue::DialogueTopicLabel { text },
             });
         }
 

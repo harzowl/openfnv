@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::error::{EsmError, Result};
 use crate::record::bytes::{cstring, f32_le, slice, u16_le, u32_le, u64_le};
+use crate::record::offset::ByteIndex;
 use crate::record::signature::{RecordFlags, Signature};
 use crate::record::subrecord::{SubrecordRef, Subrecords};
 
@@ -14,12 +15,9 @@ pub(crate) const HEADER_SIZE: usize = 24;
 /// The newest plugin version the retail engine loads.
 const MAX_PLUGIN_VERSION: f32 = 1.34;
 
-/// Metadata from the `TES4` header record.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PluginHeader {
-    /// Record flags; bit `0x1` marks a master file.
-    pub flags: RecordFlags,
-
+/// Version and allocation counters from the `TES4` `HEDR` subrecord.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HedrFields {
     /// The `HEDR` version; values above 1.34 are rejected.
     pub version: f32,
 
@@ -28,7 +26,11 @@ pub struct PluginHeader {
 
     /// The next free object ID from `HEDR`.
     pub next_object_id: u32,
+}
 
+/// Revision and form-version words at the end of a record header.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RecordHeaderTail {
     /// Revision word from header offset `0x10`.
     pub revision: u32,
 
@@ -37,6 +39,19 @@ pub struct PluginHeader {
 
     /// Trailing header word at offset `0x16`; zero in retail.
     pub unknown: u16,
+}
+
+/// Metadata from the `TES4` header record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginHeader {
+    /// Record flags; bit `0x1` marks a master file.
+    pub flags: RecordFlags,
+
+    /// Version and allocation counters from `HEDR`.
+    pub hedr: HedrFields,
+
+    /// Shared record-header tail words.
+    pub tail: RecordHeaderTail,
 
     /// Optional `CNAM` author text.
     pub author: Option<String>,
@@ -144,7 +159,7 @@ pub(crate) struct ParsedHeader {
     pub(crate) header: PluginHeader,
 
     /// Offset immediately after the `TES4` data where the first group begins.
-    pub(crate) body_start: usize,
+    pub(crate) body_start: ByteIndex,
 }
 
 impl ParsedHeader {
@@ -188,17 +203,21 @@ impl ParsedHeader {
         Ok(Self {
             header: PluginHeader {
                 flags,
-                version: fields.version,
-                record_count: fields.record_count,
-                next_object_id: fields.next_object_id,
-                revision: u32_le(bytes, 16)?,
-                form_version: u16_le(bytes, 20)?,
-                unknown: u16_le(bytes, 22)?,
+                hedr: HedrFields {
+                    version: fields.version,
+                    record_count: fields.record_count,
+                    next_object_id: fields.next_object_id,
+                },
+                tail: RecordHeaderTail {
+                    revision: u32_le(bytes, 16)?,
+                    form_version: u16_le(bytes, 20)?,
+                    unknown: u16_le(bytes, 22)?,
+                },
                 author: fields.author,
                 description: fields.description,
                 masters: fields.masters,
             },
-            body_start: header_end,
+            body_start: ByteIndex::new(header_end),
         })
     }
 }

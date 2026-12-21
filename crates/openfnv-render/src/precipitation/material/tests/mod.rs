@@ -1,7 +1,8 @@
 use openfnv_core::{Acceleration, Basis, Direction, Offset, RotationMatrix, RotationRow};
 use openfnv_formats_nif::{
-    PrecipitationBillboard, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
-    PrecipitationVolume,
+    BoxDimensions, EmitterEmission, EmitterParameters, PrecipitationBillboard,
+    PrecipitationEmitter, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
+    PrecipitationVolume, SystemDynamics,
 };
 
 use bevy::render::render_resource::RenderPipelineDescriptor;
@@ -10,34 +11,48 @@ use bevy::shader::ShaderDefVal;
 use super::*;
 use crate::precipitation::geometry::build_geometry;
 
+fn parameters() -> EmitterParameters {
+    EmitterParameters {
+        speed: 1.0,
+        speed_variation: 0.0,
+        declination: 0.0,
+        declination_variation: 0.0,
+        planar_angle: 0.0,
+        planar_angle_variation: 0.0,
+        initial_radius: 2.0,
+        initial_radius_variation: 0.0,
+        life_span: 1.0,
+        life_span_variation: 0.0,
+    }
+}
+
+fn unit_volume() -> PrecipitationVolume {
+    PrecipitationVolume::Box {
+        transform: PrecipitationTransform::IDENTITY,
+        size: BoxDimensions {
+            width: 2.0,
+            height: 2.0,
+            depth: 2.0,
+        },
+    }
+}
+
 fn system(billboard: PrecipitationBillboard) -> PrecipitationSystem {
     PrecipitationSystem {
         billboard,
         texture: None,
-        emitter: openfnv_formats_nif::PrecipitationEmitter {
-            speed: 1.0,
-            speed_variation: 0.0,
-            declination: 0.0,
-            declination_variation: 0.0,
-            planar_angle: 0.0,
-            planar_angle_variation: 0.0,
-            initial_radius: 2.0,
-            initial_radius_variation: 0.0,
-            life_span: 1.0,
-            life_span_variation: 0.0,
-            birth_rate: 4.0,
-            volume: PrecipitationVolume::Box {
-                transform: PrecipitationTransform::IDENTITY,
-                width: 2.0,
-                height: 2.0,
-                depth: 2.0,
-            },
+        emitter: PrecipitationEmitter {
+            parameters: parameters(),
+            emission: EmitterEmission::new(4.0),
+            volume: unit_volume(),
         },
-        rotation_speed: 0.75,
+        dynamics: SystemDynamics {
+            rotation_speed: 0.75,
+            world_space: false,
+        },
         gravity: Acceleration::ZERO,
         grow_fade: None,
         placement: PrecipitationTransform::IDENTITY,
-        world_space: false,
         template: PrecipitationTemplate::Quad,
     }
 }
@@ -55,46 +70,61 @@ fn assert_camera_basis(
 ) {
     material.set_camera_basis(Basis::new(right, up, Direction::y_axis()));
 
-    assert_eq!(material.uniform().cam_right, expected_right);
-    assert_eq!(material.uniform().cam_up, expected_up);
+    assert_eq!(material.uniform().view.cam_right, expected_right);
+    assert_eq!(material.uniform().view.cam_up, expected_up);
+}
+
+fn assert_default_system_uniform(material: &PrecipitationMaterial) {
+    let system = &material.uniform().system;
+
+    assert_eq!(system.velocity, crate::math::vec4_z_axis());
+    assert_eq!(system.bounds_min, Vec4::new(-1.0, -1.0, 0.0, 0.0));
+    assert_eq!(system.bounds_max, Vec4::new(1.0, 1.0, 1.0, 0.0));
+    assert_eq!(system.eye, Vec4::new(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(system.params, Vec4::new(0.0, 1.0, 0.75, 0.0));
+}
+
+fn assert_default_view_uniform(material: &PrecipitationMaterial) {
+    let view = &material.uniform().view;
+
+    assert_eq!(view.ambient, Vec4::new(1.0, 1.0, 1.0, 1.0));
+}
+
+fn assert_default_spawn_uniform(material: &PrecipitationMaterial) {
+    let spawn = &material.uniform().spawn;
+
+    assert_eq!(spawn.counts.x, 4.0);
+    assert_eq!(spawn.gravity, Vec4::new(0.0, 0.0, 0.0, 0.0));
+    assert_eq!(spawn.spawn_origin, Vec4::new(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(spawn.spawn_x, Vec4::new(2.0, 0.0, 0.0, 0.0));
+    assert_eq!(spawn.spawn_y, Vec4::new(0.0, 2.0, 0.0, 0.0));
+    assert_eq!(spawn.spawn_extent, Vec4::new(0.0, 0.0, 2.0, 0.0));
+    assert_eq!(spawn.grow_fade, crate::math::vec4_z_axis());
+}
+
+fn default_material() -> PrecipitationMaterial {
+    let geometry = geometry(PrecipitationBillboard::CameraFacing);
+    let material = PrecipitationMaterial::new(&geometry, None, true);
+
+    assert_default_system_uniform(&material);
+    assert_default_view_uniform(&material);
+    assert_default_spawn_uniform(&material);
+
+    material
 }
 
 #[test]
 fn sets_geometry_uniforms_and_animation_controls() {
-    let geometry = geometry(PrecipitationBillboard::CameraFacing);
-    let mut material = PrecipitationMaterial::new(&geometry, None, true);
-
-    assert_eq!(material.uniform().velocity, crate::math::vec4_z_axis());
-    assert_eq!(
-        material.uniform().bounds_min,
-        Vec4::new(-1.0, -1.0, 0.0, 0.0)
-    );
-    assert_eq!(material.uniform().bounds_max, Vec4::new(1.0, 1.0, 1.0, 0.0));
-    assert_eq!(material.uniform().eye, Vec4::new(0.0, 0.0, 0.0, 1.0));
-    assert_eq!(material.uniform().params, Vec4::new(0.0, 1.0, 0.75, 0.0));
-    assert_eq!(material.uniform().ambient, Vec4::new(1.0, 1.0, 1.0, 1.0));
-    assert_eq!(material.uniform().counts.x, 4.0);
-    assert_eq!(material.uniform().gravity, Vec4::new(0.0, 0.0, 0.0, 0.0));
-    assert_eq!(
-        material.uniform().spawn_origin,
-        Vec4::new(0.0, 0.0, 0.0, 1.0)
-    );
-    assert_eq!(material.uniform().spawn_x, Vec4::new(2.0, 0.0, 0.0, 0.0));
-    assert_eq!(material.uniform().spawn_y, Vec4::new(0.0, 2.0, 0.0, 0.0));
-    assert_eq!(
-        material.uniform().spawn_extent,
-        Vec4::new(0.0, 0.0, 2.0, 0.0)
-    );
-    assert_eq!(material.uniform().grow_fade, crate::math::vec4_z_axis());
+    let mut material = default_material();
 
     material.set_time(12.5);
     material.set_frame_seconds(0.016);
     material.set_active_particles(2);
-    assert_eq!(material.uniform().params.x, 12.5);
-    assert_eq!(material.uniform().params.w, 0.016);
-    assert_eq!(material.uniform().counts.x, 2.0);
+    assert_eq!(material.uniform().system.params.x, 12.5);
+    assert_eq!(material.uniform().system.params.w, 0.016);
+    assert_eq!(material.uniform().spawn.counts.x, 2.0);
     material.set_frame_seconds(1.0);
-    assert_eq!(material.uniform().params.w, 0.166);
+    assert_eq!(material.uniform().system.params.w, 0.166);
     assert_camera_basis(
         &mut material,
         Direction::from_xy(1.0, 0.0),
@@ -104,8 +134,7 @@ fn sets_geometry_uniforms_and_animation_controls() {
     );
 }
 
-#[test]
-fn maps_gravity_and_placement_into_system_space() {
+fn gravity_placement_system() -> PrecipitationSystem {
     let mut system = system(PrecipitationBillboard::CameraUp);
     system.gravity = Acceleration::new(0.0, 0.0, -8640.0);
     system.grow_fade = Some(openfnv_formats_nif::PrecipitationGrowFade {
@@ -122,16 +151,28 @@ fn maps_gravity_and_placement_into_system_space() {
         transform.translation = Offset::new(5.0, 0.0, 0.0);
     }
 
+    system
+}
+
+#[test]
+fn maps_gravity_and_placement_into_system_space() {
+    let system = gravity_placement_system();
     let geometry = build_geometry(&system, 7).expect("geometry");
     let mut material = PrecipitationMaterial::new(&geometry, None, false);
 
-    assert_eq!(material.uniform().eye, Vec4::new(0.0, 0.0, -1024.0, 1.0));
     assert_eq!(
-        material.uniform().gravity,
+        material.uniform().system.eye,
+        Vec4::new(0.0, 0.0, -1024.0, 1.0)
+    );
+    assert_eq!(
+        material.uniform().spawn.gravity,
         Vec4::new(0.0, 0.0, -8640.0, 0.0)
     );
-    assert_eq!(material.uniform().grow_fade, Vec4::new(0.25, 0.5, 0.0, 0.0));
-    assert_eq!(material.uniform().ambient, Vec4::ZERO);
+    assert_eq!(
+        material.uniform().spawn.grow_fade,
+        Vec4::new(0.25, 0.5, 0.0, 0.0)
+    );
+    assert_eq!(material.uniform().view.ambient, Vec4::ZERO);
     assert_eq!(
         PrecipitationMaterialKey::from(&material),
         PrecipitationMaterialKey {
@@ -142,7 +183,7 @@ fn maps_gravity_and_placement_into_system_space() {
         }
     );
     assert_eq!(
-        material.uniform().spawn_origin,
+        material.uniform().spawn.spawn_origin,
         Vec4::new(5.0, 0.0, 0.0, 1.0)
     );
     assert_camera_basis(

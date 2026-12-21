@@ -28,6 +28,7 @@ impl Session {
     /// Advances the persistent weather state for the current sky mode.
     pub(crate) fn update_weather(&mut self) {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -35,8 +36,11 @@ impl Session {
             return;
         };
 
-        self.weather
-            .update_mode(&world, mode, GameTime::from_hours(self.time.game_hour));
+        self.weather.update_mode(
+            &world,
+            mode,
+            GameTime::from_hours(self.time.calendar.game_hour),
+        );
     }
 
     /// Returns the persistent current/previous weather transition.
@@ -48,6 +52,7 @@ impl Session {
     /// Returns a loaded weather form for a FormID.
     fn weather_form(&self, weather: FormId) -> Option<FormHandle> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -66,6 +71,7 @@ impl Session {
         };
 
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -73,7 +79,7 @@ impl Session {
             &world,
             form,
             override_mode,
-            GameTime::from_hours(self.time.game_hour),
+            GameTime::from_hours(self.time.calendar.game_hour),
         );
 
         true
@@ -88,6 +94,7 @@ impl Session {
         };
 
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -95,7 +102,7 @@ impl Session {
             &world,
             form,
             override_others,
-            GameTime::from_hours(self.time.game_hour),
+            GameTime::from_hours(self.time.calendar.game_hour),
         );
 
         true

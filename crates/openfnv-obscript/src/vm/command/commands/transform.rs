@@ -1,5 +1,6 @@
 //! Reference transform and movement commands.
 
+use crate::vm::command::arguments::*;
 use openfnv_core::{Degrees, FormId, GameUnits, Offset};
 
 use super::axis_value;
@@ -132,15 +133,15 @@ struct MoveTo {
 
     /// Optional X offset from the target origin.
     #[arg(number, optional, default = 0.0)]
-    offset_x: f64,
+    offset_x: ShiftXArg,
 
     /// Optional Y offset from the target origin.
     #[arg(number, optional, default = 0.0)]
-    offset_y: f64,
+    offset_y: ShiftYArg,
 
     /// Optional Z offset from the target origin.
     #[arg(number, optional, default = 0.0)]
-    offset_z: f64,
+    offset_z: ShiftZArg,
 }
 
 impl ExecuteCommand for MoveTo {
@@ -149,9 +150,9 @@ impl ExecuteCommand for MoveTo {
             context.owner()?,
             self.target,
             Offset::new(
-                self.offset_x as f32,
-                self.offset_y as f32,
-                self.offset_z as f32,
+                self.offset_x.value() as f32,
+                self.offset_y.value() as f32,
+                self.offset_z.value() as f32,
             ),
         )?;
 

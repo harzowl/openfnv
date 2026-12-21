@@ -1,7 +1,7 @@
 //! Weather sky colour, timing and cloud layer unit tests.
 
 use openfnv_core::{Rgb, Rgba};
-use openfnv_data::{ByteRgba, CloudLayerSpeeds, Weather, WeatherData};
+use openfnv_data::{ByteRgba, CloudLayerCount, CloudLayerSpeeds, Weather, WeatherData};
 
 use crate::sky::atmosphere::color::{CloudLayer, WeatherBlend, cloud_color_at};
 use crate::sky::celestial::sun::Timing;
@@ -14,14 +14,14 @@ fn weather_with_wind(wind: u8) -> Weather {
     weather_data.set_wind_speed(wind);
 
     Weather {
-        cloud_layer_count: 3,
+        cloud_layer_count: CloudLayerCount::new(3),
         cloud_layer_speeds: CloudLayerSpeeds {
             first_layer: 255,
             second_layer: 128,
             third_layer: 0,
             fourth_layer: 255,
         },
-        weather_data,
+        packed: weather_data,
         ..Weather::default()
     }
 }
@@ -54,7 +54,11 @@ fn dawn_blends_night_into_day() {
         (blend.first, blend.second),
         (WeatherSlot::Sunrise, WeatherSlot::Night)
     );
-    assert!(blend.weight > 0.0 && blend.weight < 0.2, "{}", blend.weight);
+    assert!(
+        blend.weight.value() > 0.0 && blend.weight.value() < 0.2,
+        "{}",
+        blend.weight.value()
+    );
 
     let blend = timing.blend(7.0);
 
@@ -62,7 +66,11 @@ fn dawn_blends_night_into_day() {
         (blend.first, blend.second),
         (WeatherSlot::Sunrise, WeatherSlot::Day)
     );
-    assert!((blend.weight - 0.8).abs() < 0.01, "{}", blend.weight);
+    assert!(
+        (blend.weight.value() - 0.8).abs() < 0.01,
+        "{}",
+        blend.weight.value()
+    );
 }
 
 #[test]
@@ -89,7 +97,11 @@ fn day_and_night_slots_follow_noon_and_sunset() {
         (blend.first, blend.second),
         (WeatherSlot::Sunset, WeatherSlot::Day)
     );
-    assert!((blend.weight - 0.4).abs() < 0.01, "{}", blend.weight);
+    assert!(
+        (blend.weight.value() - 0.4).abs() < 0.01,
+        "{}",
+        blend.weight.value()
+    );
 
     assert_eq!(
         timing.blend(22.0),
@@ -151,9 +163,9 @@ fn cloud_layers_wrap_and_scale_with_wind() {
     let third = CloudLayer::from_weather(&weather, None, 1.0, 3, day);
 
     assert_eq!(first.color, Rgb::new(1.0, 0.0, 0.0));
-    assert!((first.speed - 0.1).abs() < 1e-6, "{}", first.speed);
+    assert!((first.speed.turns_per_second() - 0.1).abs() < 1e-6);
     assert_eq!(third.color, Rgb::new(1.0, 0.0, 0.0));
-    assert!((third.speed - 0.1).abs() < 1e-6, "{}", third.speed);
+    assert!((third.speed.turns_per_second() - 0.1).abs() < 1e-6);
     assert_eq!(third.texture.as_deref(), Some("sky\\lower.dds"));
 
     let mut half_weather_data = WeatherData::default();
@@ -161,12 +173,12 @@ fn cloud_layers_wrap_and_scale_with_wind() {
     half_weather_data.set_wind_speed(128);
 
     let half_wind = Weather {
-        weather_data: half_weather_data,
+        packed: half_weather_data,
         ..weather
     };
     let slow = CloudLayer::from_weather(&half_wind, None, 1.0, 1, day);
 
-    assert!((slow.speed - 0.1 * 128.0 / 255.0 * 128.0 / 255.0).abs() < 1e-6);
+    assert!((slow.speed.turns_per_second() - 0.1 * 128.0 / 255.0 * 128.0 / 255.0).abs() < 1e-6);
 }
 
 #[test]
@@ -187,7 +199,7 @@ fn weather_colours_stay_normalized_bytes() {
 #[test]
 fn zero_layer_weathers_use_built_in_cloud_colors() {
     let weather = Weather {
-        cloud_layer_count: 0,
+        cloud_layer_count: CloudLayerCount::new(0),
         ..Weather::default()
     };
 

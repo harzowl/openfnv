@@ -4,6 +4,7 @@ mod interpolator;
 mod mesh;
 mod modifier;
 mod system;
+mod volume;
 mod walk;
 
 use std::collections::HashSet;
@@ -13,16 +14,22 @@ use crate::precipitation::{PrecipitationModel, PrecipitationSystem, Precipitatio
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
 
-/// A particle-system block selected from a model root.
-pub(super) struct SystemCandidate {
+/// Source block and parent context of one selected particle-system candidate.
+pub(super) struct CandidateOrigin {
     /// Block index of the particle system.
     pub(super) block: u32,
 
-    /// Accumulated model-space world transform before world-space override.
-    pub(super) world: PrecipitationTransform,
-
     /// Exact parent billboard mode, when the parent is a billboard node.
     pub(super) parent_billboard: Option<u16>,
+}
+
+/// A particle-system block selected from a model root.
+pub(super) struct SystemCandidate {
+    /// Source block and parent billboard context.
+    pub(super) origin: CandidateOrigin,
+
+    /// Accumulated model-space world transform before world-space override.
+    pub(super) world: PrecipitationTransform,
 
     /// Material inherited from ancestor properties and the system itself.
     pub(super) material: Material,
@@ -137,9 +144,11 @@ fn push_candidate(
     let parent_billboard = graph.parent_billboard.get(&block).copied().flatten();
 
     candidates.push(SystemCandidate {
-        block,
+        origin: CandidateOrigin {
+            block,
+            parent_billboard,
+        },
         world,
-        parent_billboard,
         material,
     });
 

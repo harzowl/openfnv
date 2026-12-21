@@ -5,17 +5,30 @@ use openfnv_data::{RecordKind, Region, RegionPoint};
 
 use crate::cell::CellHandle;
 use crate::error::Result;
-use crate::form::FormHandle;
+use crate::form::{FormHandle, FormLink};
 use crate::world::World;
 
 /// One region handle paired with its loaded region data.
 #[derive(Clone, Copy)]
 pub struct RegionHit<'a> {
     /// Handle identifying the region in the form arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Loaded region data referenced by `handle`.
     pub region: &'a Region,
+}
+impl std::ops::Deref for RegionHit<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for RegionHit<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 /// Worldspace and planar point resolved for region containment checks.
@@ -32,8 +45,8 @@ impl World {
     pub fn set_region(&mut self, form: FormHandle, value: Region) -> Result<()> {
         self.require_kind(form, RecordKind::Region)?;
 
-        if self.regions.insert(form, value).is_none() {
-            self.region_order.push(form);
+        if self.records.regions.insert(form, value).is_none() {
+            self.records.region_order.push(form);
         }
 
         Ok(())
@@ -42,7 +55,7 @@ impl World {
     /// Returns a region by form, or `None` when absent.
     #[must_use]
     pub fn region_data(&self, form: FormHandle) -> Option<&Region> {
-        self.regions.get(&form)
+        self.records.regions.get(&form)
     }
 
     /// Returns the highest-weight region containing a point in a worldspace.
@@ -101,7 +114,10 @@ impl World {
             }
         }
 
-        best.map(|(handle, region, _)| RegionHit { handle, region })
+        best.map(|(handle, region, _)| RegionHit {
+            link: FormLink::new(handle),
+            region,
+        })
     }
 
     /// Returns the weather region selected by a cell's `XCLR` list at a point.
@@ -166,8 +182,10 @@ impl World {
         let handle = self.form(region_id)?;
         let region = self.region_data(handle)?;
 
-        (region.worldspace == Some(worldspace_id) && region.contains(point))
-            .then_some(RegionHit { handle, region })
+        (region.worldspace == Some(worldspace_id) && region.contains(point)).then_some(RegionHit {
+            link: FormLink::new(handle),
+            region,
+        })
     }
 
     /// Returns the cell-selected region handle and data at a point.

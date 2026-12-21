@@ -2,6 +2,7 @@
 
 use super::super::flag;
 use super::super::prelude::*;
+use crate::vm::command::arguments::*;
 
 /// Returns the caller's disposition toward another actor.
 #[derive(Debug, ObscriptCommand)]
@@ -30,14 +31,15 @@ struct SetDisposition {
 
     /// New disposition value.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetDisposition {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let value = context
-            .host
-            .set_disposition(context.owner()?, self.target, self.value)?;
+        let value =
+            context
+                .host
+                .set_disposition(context.owner()?, self.target, self.value.value())?;
 
         Ok(f64::from(value))
     }
@@ -53,14 +55,15 @@ struct ModDisposition {
 
     /// Signed disposition delta.
     #[arg(integer)]
-    delta: i32,
+    delta: DeltaArg,
 }
 
 impl ExecuteCommand for ModDisposition {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let value = context
-            .host
-            .mod_disposition(context.owner()?, self.target, self.delta)?;
+        let value =
+            context
+                .host
+                .mod_disposition(context.owner()?, self.target, self.delta.value())?;
 
         Ok(f64::from(value))
     }
@@ -103,15 +106,17 @@ struct AddPerk {
 
     /// Optional teammate perk selector.
     #[arg(integer, optional, default = 0)]
-    teammate: i32,
+    teammate: TeammateArg,
 }
 
 impl ExecuteCommand for AddPerk {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.teammate;
-        let rank = context.host.add_perk(context.owner()?, self.perk)?;
+        self.teammate.acknowledge();
 
-        Ok(f64::from(rank))
+        context
+            .host
+            .add_perk(context.owner()?, self.perk)
+            .map(f64::from)
     }
 }
 
@@ -125,12 +130,13 @@ struct RemovePerk {
 
     /// Optional teammate perk selector.
     #[arg(integer, optional, default = 0)]
-    teammate: i32,
+    teammate: TeammateArg,
 }
 
 impl ExecuteCommand for RemovePerk {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.teammate;
+        self.teammate.acknowledge();
+
         context.host.remove_perk(context.owner()?, self.perk)?;
 
         Ok(0.0)
@@ -147,15 +153,17 @@ struct HasPerk {
 
     /// Optional teammate perk selector.
     #[arg(integer, optional, default = 0)]
-    teammate: i32,
+    teammate: TeammateArg,
 }
 
 impl ExecuteCommand for HasPerk {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.teammate;
-        let rank = context.host.perk_rank(context.owner()?, self.perk)?;
+        self.teammate.acknowledge();
 
-        Ok(flag(rank > 0))
+        context
+            .host
+            .perk_rank(context.owner()?, self.perk)
+            .map(|rank| flag(rank > 0))
     }
 }
 

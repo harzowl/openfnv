@@ -4,6 +4,10 @@ use std::ops::Range;
 
 use super::text::{char_len, char_slice, word_bounds_at};
 
+mod line;
+
+pub use line::{OutputLine, OutputMarker, OutputScrollbar, OutputText};
+
 /// Maximum number of output lines retained in scrollback.
 const MAX_SCROLLBACK_LINES: usize = 10_000;
 
@@ -12,40 +16,6 @@ const DEFAULT_VISIBLE_ROWS: usize = 15;
 
 /// Smallest fraction of the output viewport occupied by the scrollbar thumb.
 const MIN_SCROLLBAR_THUMB_FRACTION: f32 = 0.06;
-
-/// Scrollbar geometry for the visible scrollback window.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct OutputScrollbar {
-    /// Viewport share occupied by the thumb, clamped to a usable minimum.
-    pub thumb_fraction: f32,
-
-    /// Thumb travel share from the top, where zero is top and one is bottom.
-    pub position_fraction: f32,
-}
-
-/// Status marker shown in the left gutter of one scrollback line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum OutputMarker {
-    /// No marker; normal command output line.
-    #[default]
-    None,
-
-    /// Green command-success circle.
-    Success,
-
-    /// Red command-failure circle.
-    Failure,
-}
-
-/// One stored scrollback line with its optional gutter marker.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OutputLine {
-    /// Text drawn in the main output column.
-    pub text: String,
-
-    /// Gutter marker associated with the line.
-    pub marker: OutputMarker,
-}
 
 /// One cell coordinate in the output scrollback buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -115,7 +85,10 @@ impl Default for OutputBuffer {
 impl OutputBuffer {
     /// Returns all scrollback line texts for tests.
     pub fn lines(&self) -> Vec<String> {
-        self.lines.iter().map(|line| line.text.clone()).collect()
+        self.lines
+            .iter()
+            .map(|line| line.text.as_str().to_owned())
+            .collect()
     }
 
     /// Returns the gutter marker for one absolute line index.
@@ -199,7 +172,7 @@ impl OutputBuffer {
             }
 
             self.lines.push(OutputLine {
-                text: segment.to_string(),
+                text: OutputText::new(segment.to_string()),
                 marker: if index == 0 {
                     marker
                 } else {

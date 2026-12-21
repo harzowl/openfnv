@@ -1,7 +1,7 @@
 //! Nearby contact gathering and plane projection for character movement.
 
 use rapier3d::parry::bounding_volume::BoundingVolume;
-use rapier3d::parry::shape::TriMesh;
+use rapier3d::parry::shape::{TriMesh, Triangle};
 use rapier3d::prelude::*;
 
 use crate::character::Character;
@@ -191,6 +191,7 @@ impl ContactPlanes {
 }
 
 /// One equation of the three-plane projection system.
+#[derive(Clone, Copy)]
 struct PlaneRow {
     /// Coefficient of the first contact plane's normal scale.
     first: f32,
@@ -203,6 +204,28 @@ struct PlaneRow {
 
     /// Negative dot product of the remaining movement with the row's normal.
     rhs: f32,
+}
+
+impl PlaneRow {
+    /// Returns the augmented coefficient at one elimination column.
+    fn coefficient(&self, column: usize) -> f32 {
+        match column {
+            0 => self.first,
+            1 => self.second,
+            2 => self.third,
+            _ => self.rhs,
+        }
+    }
+
+    /// Returns one augmented coefficient mutably by elimination column.
+    fn coefficient_mut(&mut self, column: usize) -> &mut f32 {
+        match column {
+            0 => &mut self.first,
+            1 => &mut self.second,
+            2 => &mut self.third,
+            _ => &mut self.rhs,
+        }
+    }
 }
 
 /// The three normal equations solved to project onto three contact planes.
@@ -231,61 +254,63 @@ struct PlaneScales {
 
 /// Solves the three-by-three system used to project onto three planes.
 fn solve_three(system: PlaneSystem) -> Option<PlaneScales> {
-    let mut rows = [
-        [
-            system.first_row.first,
-            system.first_row.second,
-            system.first_row.third,
-            system.first_row.rhs,
-        ],
-        [
-            system.second_row.first,
-            system.second_row.second,
-            system.second_row.third,
-            system.second_row.rhs,
-        ],
-        [
-            system.third_row.first,
-            system.third_row.second,
-            system.third_row.third,
-            system.third_row.rhs,
-        ],
-    ];
+    let mut rows = [system.first_row, system.second_row, system.third_row];
 
     for column in 0..3 {
-        let pivot =
-            (column..3).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
-
-        if rows[pivot][column].abs() <= SOLVE_EPSILON {
-            return None;
-        }
-
+        let pivot = pivot_row(&rows, column)?;
         rows.swap(column, pivot);
-
-        let inverse = 1.0 / rows[column][column];
-
-        for value in &mut rows[column][column..] {
-            *value *= inverse;
-        }
-
-        for row in 0..3 {
-            if row == column {
-                continue;
-            }
-
-            let factor = rows[row][column];
-
-            for index in column..4 {
-                rows[row][index] -= factor * rows[column][index];
-            }
-        }
+        normalize_row(&mut rows[column], column);
+        eliminate_column(&mut rows, column);
     }
 
     Some(PlaneScales {
-        first: rows[0][3],
-        second: rows[1][3],
-        third: rows[2][3],
+        first: rows[0].rhs,
+        second: rows[1].rhs,
+        third: rows[2].rhs,
     })
+}
+
+/// Returns the pivot row index for one elimination column.
+fn pivot_row(rows: &[PlaneRow], column: usize) -> Option<usize> {
+    let pivot = (column..3).max_by(|first, second| {
+        rows[*first]
+            .coefficient(column)
+            .abs()
+            .total_cmp(&rows[*second].coefficient(column).abs())
+    })?;
+
+    if rows[pivot].coefficient(column).abs() <= SOLVE_EPSILON {
+        return None;
+    }
+
+    Some(pivot)
+}
+
+/// Scales one pivot row so its pivot column becomes one.
+fn normalize_row(row: &mut PlaneRow, column: usize) {
+    let inverse = 1.0 / row.coefficient(column);
+
+    for index in column..4 {
+        *row.coefficient_mut(index) *= inverse;
+    }
+}
+
+/// Eliminates one pivot column from every other row.
+fn eliminate_column(rows: &mut [PlaneRow], column: usize) {
+    let pivot_row = rows[column];
+
+    for (row_index, row) in rows.iter_mut().enumerate().take(3) {
+        if row_index == column {
+            continue;
+        }
+
+        let factor = row.coefficient(column);
+
+        for index in column..4 {
+            let pivot_value = pivot_row.coefficient(index);
+            *row.coefficient_mut(index) -= factor * pivot_value;
+        }
+    }
 }
 
 impl PhysicsWorld {
@@ -302,24 +327,19 @@ impl PhysicsWorld {
             character.config.radius + reach,
         );
         let filter = QueryFilter::default()
-            .exclude_collider(character.collider)
-            .exclude_rigid_body(character.body)
+            .exclude_collider(character.body.collider)
+            .exclude_rigid_body(character.body.body)
             .exclude_sensors();
-        let pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.bodies,
-            &self.colliders,
-            filter,
-        );
+        let pipeline = self.scene.query_pipeline(filter);
         let handles: Vec<ColliderHandle> = pipeline
             .intersect_shape(pose, &expanded)
             .map(|(handle, _)| handle)
             .collect();
-        let dispatcher = self.narrow_phase.query_dispatcher();
+        let dispatcher = self.scene.narrow_phase.query_dispatcher();
         let mut planes = ContactPlanes::new();
 
         for handle in handles {
-            let Some(collider) = self.colliders.get(handle) else {
+            let Some(collider) = self.scene.colliders.get(handle) else {
                 continue;
             };
 
@@ -330,7 +350,7 @@ impl PhysicsWorld {
 
             let relative = pose.inv_mul(collider.position());
             let Ok(Some(contact)) =
-                dispatcher.contact(&relative, &character.shape, collider.shape(), reach)
+                dispatcher.contact(&relative, &character.body.shape, collider.shape(), reach)
             else {
                 continue;
             };
@@ -355,7 +375,11 @@ fn add_trimesh_contacts(
     planes: &mut ContactPlanes,
 ) {
     let local_capsule = collider.position().inv_mul(&pose);
-    let query_aabb = character.shape.compute_aabb(&local_capsule).loosened(reach);
+    let query_aabb = character
+        .body
+        .shape
+        .compute_aabb(&local_capsule)
+        .loosened(reach);
     let rotation = collider.position().rotation;
     let half_height = character.config.half_height;
     let radius = character.config.radius;
@@ -371,32 +395,45 @@ fn add_trimesh_contacts(
         }
 
         let triangle = trimesh.triangle(triangle_id);
-        let closest = SegmentTriangleClosest::closest(start, end, &triangle);
-        let offset = closest.on_segment - closest.on_triangle;
-        let distance = offset.length();
-
-        if distance > limit {
+        let Some(normal) = trimesh_triangle_normal(&triangle, start, end, center, limit) else {
             continue;
-        }
-
-        let normal = if distance > PLANE_EPSILON {
-            offset / distance
-        } else {
-            let face = (triangle.b - triangle.a).cross(triangle.c - triangle.a);
-
-            if face.length_squared() <= PLANE_EPSILON * PLANE_EPSILON {
-                continue;
-            }
-
-            let normal = face.normalize();
-
-            if normal.dot(center - triangle.a) >= 0.0 {
-                normal
-            } else {
-                -normal
-            }
         };
 
         planes.add_contact(rotation * normal, character.config.slope_cosine);
+    }
+}
+
+/// Returns the contact normal for one triangle within capsule reach.
+fn trimesh_triangle_normal(
+    triangle: &Triangle,
+    start: Vector,
+    end: Vector,
+    center: Vector,
+    limit: f32,
+) -> Option<Vector> {
+    let closest = SegmentTriangleClosest::closest(start, end, triangle);
+    let offset = closest.on_segment - closest.on_triangle;
+    let distance = offset.length();
+
+    if distance > limit {
+        return None;
+    }
+
+    if distance > PLANE_EPSILON {
+        return Some(offset / distance);
+    }
+
+    let face = (triangle.b - triangle.a).cross(triangle.c - triangle.a);
+
+    if face.length_squared() <= PLANE_EPSILON * PLANE_EPSILON {
+        return None;
+    }
+
+    let normal = face.normalize();
+
+    if normal.dot(center - triangle.a) >= 0.0 {
+        Some(normal)
+    } else {
+        Some(-normal)
     }
 }

@@ -36,20 +36,20 @@ fn resolves_goodsprings_weather_fog_and_tint() {
     };
     let fog = look.fog.expect("weather fog");
 
-    assert!((fog.near - weather.fog_data.day_near).abs() < 1e-4);
-    assert!((fog.far - weather.fog_data.day_far).abs() < 1e-4);
-    assert!(fog.far > fog.near && fog.near > 0.0);
+    assert!((fog.near() - weather.fog_data.day_near).abs() < 1e-4);
+    assert!((fog.far() - weather.fog_data.day_far).abs() < 1e-4);
+    assert!(fog.far() > fog.near() && fog.near() > 0.0);
 
     let is = look.image_space;
-    assert!((is.tint.alpha - 0.392).abs() < 0.01);
-    assert!((is.saturation - 1.1).abs() < 1e-4, "{is:?}");
-    assert!((is.contrast_pivot - 0.2).abs() < 1e-4, "{is:?}");
-    assert!((is.contrast - 1.1).abs() < 1e-4, "{is:?}");
-    assert!((is.brightness - 1.3).abs() < 1e-4, "{is:?}");
-    assert_eq!(is.shader_constants, 15, "{is:?}");
-    assert!((is.tint.red - 0.992_83).abs() < 1e-3, "{is:?}");
-    assert!((is.tint.green - 0.660_2).abs() < 1e-3, "{is:?}");
-    assert!((is.tint.blue - 0.027_68).abs() < 1e-3, "{is:?}");
+    assert!((is.color.tint.alpha - 0.392).abs() < 0.01);
+    assert!((is.grade.saturation - 1.1).abs() < 1e-4, "{is:?}");
+    assert!((is.grade.contrast_pivot - 0.2).abs() < 1e-4, "{is:?}");
+    assert!((is.grade.contrast - 1.1).abs() < 1e-4, "{is:?}");
+    assert!((is.grade.brightness - 1.3).abs() < 1e-4, "{is:?}");
+    assert_eq!(is.lighting.shader_constants, 15, "{is:?}");
+    assert!((is.color.tint.red - 0.992_83).abs() < 1e-3, "{is:?}");
+    assert!((is.color.tint.green - 0.660_2).abs() < 1e-3, "{is:?}");
+    assert!((is.color.tint.blue - 0.027_68).abs() < 1e-3, "{is:?}");
 }
 
 #[test]
@@ -59,12 +59,12 @@ fn resolves_goodsprings_night_image_space() {
     };
     let is = look.image_space;
 
-    assert!((is.brightness - 1.0).abs() < 1e-4, "{is:?}");
-    assert!((is.contrast_pivot - 0.24).abs() < 1e-4, "{is:?}");
-    assert!((is.tint.alpha - 0.62745).abs() < 1e-4, "{is:?}");
-    assert!((is.tint.red - 0.4806).abs() < 2e-3, "{is:?}");
-    assert!((is.tint.green - 0.5017).abs() < 2e-3, "{is:?}");
-    assert!((is.tint.blue - 0.6066).abs() < 2e-3, "{is:?}");
+    assert!((is.grade.brightness - 1.0).abs() < 1e-4, "{is:?}");
+    assert!((is.grade.contrast_pivot - 0.24).abs() < 1e-4, "{is:?}");
+    assert!((is.color.tint.alpha - 0.62745).abs() < 1e-4, "{is:?}");
+    assert!((is.color.tint.red - 0.4806).abs() < 2e-3, "{is:?}");
+    assert!((is.color.tint.green - 0.5017).abs() < 2e-3, "{is:?}");
+    assert!((is.color.tint.blue - 0.6066).abs() < 2e-3, "{is:?}");
 }
 
 #[test]
@@ -73,10 +73,10 @@ fn resolves_goodsprings_night_stars() {
         return;
     };
     let stars = &look.stars_look;
-    let night = weather.stars.night;
+    let night = weather.sky.stars.night;
 
     assert_eq!(stars.model.as_deref(), Some("Sky\\Stars.nif"));
-    assert_eq!(stars.alpha, 1.0);
+    assert_eq!(stars.alpha.value(), 1.0);
 
     for (value, byte) in [
         (stars.tint.red, night.red),
@@ -96,12 +96,19 @@ fn resolves_goodsprings_default_masser_and_moon_textures() {
     let masser = look.moons_look.masser.as_ref().expect("Masser");
 
     assert!(look.moons_look.secunda.is_none());
-    assert_eq!(masser.size, 85.0);
-    assert_eq!(masser.phase, 0);
-    assert_eq!(masser.texture, Some("Textures\\Sky\\Masser_full.dds"));
-    assert_eq!(masser.alpha, 1.0);
-    assert_eq!(masser.shadow_alpha, 1.0);
-    assert!(assets.read_archive_path(masser.shadow_texture).is_some());
+    assert_eq!(masser.orbit.size, 85.0);
+    assert_eq!(masser.textures.phase, 0);
+    assert_eq!(
+        masser.textures.texture,
+        Some("Textures\\Sky\\Masser_full.dds")
+    );
+    assert_eq!(masser.opacity.alpha, 1.0);
+    assert_eq!(masser.opacity.shadow_alpha, 1.0);
+    assert!(
+        assets
+            .read_archive_path(masser.textures.shadow_texture)
+            .is_some()
+    );
 
     for phase in [0, 1, 2, 3, 5, 6, 7] {
         let path = crate::sky::celestial::moons::MoonKind::Masser
@@ -116,8 +123,8 @@ fn goodsprings_day_scales_sky_and_sunlight_by_image_space() {
     let Some((look, _)) = goodsprings_case(11.0) else {
         return;
     };
-    let brightness = look.image_space.sky_brightness;
-    let dimmer = look.image_space.sunlight_dimmer;
+    let brightness = look.image_space.lighting.sky_brightness;
+    let dimmer = look.image_space.lighting.sunlight_dimmer;
 
     assert!((brightness - 0.88).abs() < 1e-4, "{brightness}");
     assert!((dimmer - 1.21).abs() < 1e-4, "{dimmer}");

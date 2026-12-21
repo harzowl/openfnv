@@ -5,6 +5,7 @@ mod layout;
 
 use bevy::ecs::query::QueryData;
 use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 use bevy::ui::{ComputedNode, RelativeCursorPosition, ScrollPosition};
 
@@ -39,17 +40,24 @@ pub(crate) struct TabPage {
     pub(crate) tab: DebugTab,
 }
 
-/// Tab button hit target and interaction state queried together.
+/// Pointer state queried for one tab button.
 #[derive(QueryData)]
-pub(crate) struct TabButtonQuery {
+struct TabPointerQuery {
     /// Cursor coordinates normalized within the tab button.
     cursor: &'static RelativeCursorPosition,
 
     /// Declared visibility checked before accepting a click.
     visibility: &'static InheritedVisibility,
+}
 
+/// Tab button hit target and interaction state queried together.
+#[derive(QueryData)]
+pub(crate) struct TabButtonQuery {
     /// Category tab carried by the clicked button.
     button: &'static TabButton,
+
+    /// Pointer state of the tab button.
+    pointer: TabPointerQuery,
 }
 
 /// Scrollable category page viewport and cursor state queried together.
@@ -66,13 +74,10 @@ pub(crate) struct TabScrollQuery {
     position: &'static mut ScrollPosition,
 }
 
-/// Tab button style inputs updated when selection or hover changes.
+/// Pointer and background state queried for one tab button.
 #[derive(QueryData)]
 #[query_data(mutable)]
-pub(crate) struct TabStyleQuery {
-    /// Category tab whose selection state selects the background.
-    button: &'static TabButton,
-
+struct TabStyleVisuals {
     /// Cursor coordinates normalized within the tab button.
     cursor: &'static RelativeCursorPosition,
 
@@ -83,6 +88,28 @@ pub(crate) struct TabStyleQuery {
     background: &'static mut BackgroundColor,
 }
 
+/// Tab button style inputs updated when selection or hover changes.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct TabStyleQuery {
+    /// Category tab whose selection state selects the background.
+    button: &'static TabButton,
+
+    /// Pointer and background state of the tab button.
+    visuals: TabStyleVisuals,
+}
+
+/// Mutable layout and visibility queried for one tab page.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct TabPageLayout {
+    /// Page layout node whose display property follows tab selection.
+    node: &'static mut UiNode,
+
+    /// Bevy visibility paired with the page layout node.
+    visibility: &'static mut Visibility,
+}
+
 /// Category page visibility state updated with the active tab.
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -90,11 +117,8 @@ pub(crate) struct TabPageQuery {
     /// Category displayed by this page container.
     page: &'static TabPage,
 
-    /// Page layout node whose display property follows tab selection.
-    node: &'static mut Node,
-
-    /// Bevy visibility paired with the page layout node.
-    visibility: &'static mut Visibility,
+    /// Layout and visibility of the page container.
+    layout: TabPageLayout,
 }
 
 /// Switches the active category when a tab button is clicked.
@@ -103,12 +127,12 @@ pub(crate) fn interact_tabs(
     mouse: Res<ButtonInput<MouseButton>>,
     tabs: Query<TabButtonQuery>,
 ) {
-    if !ui.panel_visible || !mouse.just_pressed(MouseButton::Left) {
+    if !ui.panel_visible() || !mouse.just_pressed(MouseButton::Left) {
         return;
     }
 
     for tab in &tabs {
-        if tab.visibility.get() && tab.cursor.cursor_over {
+        if tab.pointer.visibility.get() && tab.pointer.cursor.cursor_over {
             ui.active_tab = tab.button.tab;
         }
     }
@@ -120,7 +144,7 @@ pub(crate) fn scroll(
     wheel: Res<AccumulatedMouseScroll>,
     mut areas: Query<TabScrollQuery, With<TabScrollArea>>,
 ) {
-    if !ui.panel_visible || wheel.delta.y == 0.0 {
+    if !ui.panel_visible() || wheel.delta.y == 0.0 {
         return;
     }
 
@@ -152,7 +176,7 @@ pub(crate) fn update_visibility(
     mut roots: Query<NodeVisibilityQuery, With<DebugPanelRoot>>,
 ) {
     if let Ok(mut root) = roots.single_mut() {
-        set_visibility(ui.panel_visible, &mut root.node, &mut root.visibility);
+        set_visibility(ui.panel_visible(), &mut root.node, &mut root.visibility);
     }
 }
 
@@ -164,7 +188,7 @@ pub(crate) fn update_tabs(
 ) {
     for mut tab in &mut tabs {
         let selected = tab.button.tab == ui.active_tab;
-        let hovered = tab.visibility.get() && tab.cursor.cursor_over && !selected;
+        let hovered = tab.visuals.visibility.get() && tab.visuals.cursor.cursor_over && !selected;
         let color = if selected {
             ACTIVE_BACKGROUND
         } else if hovered {
@@ -173,16 +197,16 @@ pub(crate) fn update_tabs(
             BUTTON_BACKGROUND
         };
 
-        if tab.background.0 != color {
-            tab.background.0 = color;
+        if tab.visuals.background.0 != color {
+            tab.visuals.background.0 = color;
         }
     }
 
     for mut page in &mut pages {
         set_visibility(
             page.page.tab == ui.active_tab,
-            &mut page.node,
-            &mut page.visibility,
+            &mut page.layout.node,
+            &mut page.layout.visibility,
         );
     }
 }

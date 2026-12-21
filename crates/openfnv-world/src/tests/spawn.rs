@@ -39,8 +39,7 @@ fn place_at(
         editor_id: None,
         base: base_id,
         transform: Transform::new(position, Rotation::yaw(Radians::new(yaw))),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport,
         ..Default::default()
@@ -216,6 +215,42 @@ fn uses_persistent_references_positioned_in_an_exterior_cell() {
     assert_eq!(spawn.transform.rotation.yaw, 4.0);
 }
 
+fn place_teleport_doors(
+    world: &mut World,
+    cell: CellHandle,
+    other: CellHandle,
+    door_base: FormHandle,
+    target_form: openfnv_core::FormId,
+) {
+    place_at(
+        world,
+        cell,
+        door_base,
+        0xa00,
+        point(5000.0, 9000.0, 10.0),
+        0.0,
+        Some(Teleport {
+            door: target_form,
+            transform: Transform::default(),
+        }),
+    );
+    place_at(
+        world,
+        other,
+        door_base,
+        target_form.raw(),
+        point(1.0, 2.0, 3.0),
+        0.0,
+        Some(Teleport {
+            door: id(0xa00),
+            transform: Transform::new(
+                point(5300.0, 9300.0, 40.0),
+                Rotation::yaw(Radians::new(0.75)),
+            ),
+        }),
+    );
+}
+
 #[test]
 fn follows_a_doors_teleport_destination_before_marker_headings_and_statics() {
     let (mut world, _, _, cell) = world_with_cell();
@@ -232,33 +267,7 @@ fn follows_a_doors_teleport_destination_before_marker_headings_and_statics() {
         0xa04,
         point(5400.0, 9000.0, 50.0),
     );
-    place_at(
-        &mut world,
-        cell,
-        door_base,
-        0xa00,
-        point(5000.0, 9000.0, 10.0),
-        0.0,
-        Some(Teleport {
-            door: target_form,
-            transform: Transform::default(),
-        }),
-    );
-    place_at(
-        &mut world,
-        other,
-        door_base,
-        target_form.raw(),
-        point(1.0, 2.0, 3.0),
-        0.0,
-        Some(Teleport {
-            door: id(0xa00),
-            transform: Transform::new(
-                point(5300.0, 9300.0, 40.0),
-                Rotation::yaw(Radians::new(0.75)),
-            ),
-        }),
-    );
+    place_teleport_doors(&mut world, cell, other, door_base, target_form);
     place(
         &mut world,
         cell,
@@ -325,8 +334,7 @@ fn ignores_deleted_and_out_of_cell_references() {
                 editor_id: None,
                 base: base_id,
                 transform: Transform::new(point(5000.0, 9000.0, 10.0), Rotation::default()),
-                scale: 1.0,
-                initially_disabled: false,
+
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()

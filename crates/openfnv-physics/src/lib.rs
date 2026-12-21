@@ -15,8 +15,8 @@ mod world;
 #[cfg(test)]
 mod tests;
 
-pub use character::{Character, CharacterConfig, CharacterState};
-pub use clock::{PhysicsClock, StepPlan};
+pub use character::{Character, CharacterConfig, CharacterMotionState, CharacterState};
+pub use clock::{PhysicsClock, StepCount, StepPlan};
 pub use filter::{CollisionFilter, GroupFilter};
 pub use query::{RayHit, SweepHit};
 pub use world::{BodyHandle, PhysicsWorld};

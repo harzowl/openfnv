@@ -19,8 +19,8 @@ mod window;
 use state::{JobState, Pending};
 
 pub use policy::JobPolicy;
-pub use types::{JobOutcome, JobPhase, JobResponse, JobStatus};
-pub use window::{KeyedService, WindowError, WindowKey, WindowResponse};
+pub use types::{JobCounters, JobOutcome, JobPhase, JobResponse, JobStatus};
+pub use window::{KeyedService, WindowError, WindowKey, WindowResponse, WindowResult, WindowSpec};
 
 /// Cooperative cancellation flag passed to a running job.
 #[derive(Clone)]
@@ -128,14 +128,8 @@ impl<Re> Responses<Re> {
     }
 }
 
-/// Shared worker and caller state for one bounded job service.
-pub struct JobService<K, Re, T, E> {
-    /// Retry and response queue policy supplied at construction.
-    policy: JobPolicy,
-
-    /// Request lifecycle state for the latest accepted request.
-    state: JobState<K, Re>,
-
+/// Shared mailbox, response queue and worker activity flag.
+struct JobChannels<Re, K, T, E> {
     /// Shared mailbox to the worker.
     mailbox: Arc<Mailbox<Re, K>>,
 
@@ -144,6 +138,93 @@ pub struct JobService<K, Re, T, E> {
 
     /// Whether the worker is currently executing a job.
     running: Arc<AtomicBool>,
+}
+
+impl<Re, K, T, E> Clone for JobChannels<Re, K, T, E> {
+    fn clone(&self) -> Self {
+        Self {
+            mailbox: Arc::clone(&self.mailbox),
+            responses: Arc::clone(&self.responses),
+            running: Arc::clone(&self.running),
+        }
+    }
+}
+
+impl<Re, K, T, E> JobChannels<Re, K, T, E> {
+    /// Creates the shared mailbox, response queue and running flag.
+    fn new(capacity: usize) -> Self {
+        Self {
+            mailbox: Arc::new(Mailbox {
+                state: Mutex::new(MailboxState {
+                    pending: None,
+                    closed: false,
+                }),
+                wake: Condvar::new(),
+            }),
+            responses: Arc::new(Responses {
+                queue: Mutex::new(VecDeque::with_capacity(capacity)),
+                capacity,
+            }),
+            running: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Queues one accepted attempt, cancelling any pending mailbox request.
+    fn enqueue(&self, pending: Pending<Re, K>) {
+        let mut state = self
+            .mailbox
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        if let Some(previous) = state.pending.take() {
+            previous.cancel.cancel();
+        }
+
+        state.pending = Some(pending);
+        self.mailbox.wake.notify_one();
+    }
+
+    /// Closes the mailbox, cancels pending work and wakes the worker.
+    fn close(&self) {
+        {
+            let mut state = self
+                .mailbox
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+            if let Some(pending) = state.pending.take() {
+                pending.cancel.cancel();
+            }
+
+            state.closed = true;
+        }
+
+        self.mailbox.wake.notify_all();
+    }
+
+    /// Records whether the worker is executing a job.
+    fn set_running(&self, running: bool) {
+        self.running.store(running, Ordering::Release);
+    }
+
+    /// Returns whether the worker is currently executing a job.
+    fn is_running(&self) -> bool {
+        self.running.load(Ordering::Acquire)
+    }
+}
+
+/// Shared worker and caller state for one bounded job service.
+pub struct JobService<K, Re, T, E> {
+    /// Retry and response queue policy supplied at construction.
+    policy: JobPolicy,
+
+    /// Request lifecycle state for the latest accepted request.
+    state: JobState<K, Re>,
+
+    /// Shared mailbox, response queue and worker activity flag.
+    channels: JobChannels<Re, K, T, E>,
 
     /// Worker thread joined when the service is dropped.
     worker: Option<JoinHandle<()>>,
@@ -171,40 +252,19 @@ where
     where
         F: FnMut(&Re, &CancelToken) -> JobOutcome<T, E> + Send + 'static,
     {
-        let mailbox = Arc::new(Mailbox {
-            state: Mutex::new(MailboxState {
-                pending: None,
-                closed: false,
-            }),
-            wake: Condvar::new(),
-        });
-        let capacity = policy.response_capacity();
-        let responses = Arc::new(Responses {
-            queue: Mutex::new(VecDeque::with_capacity(capacity)),
-            capacity,
-        });
-        let running = Arc::new(AtomicBool::new(false));
-        let worker_mailbox = Arc::clone(&mailbox);
-        let worker_responses = Arc::clone(&responses);
-        let worker_running = Arc::clone(&running);
+        let channels = JobChannels::new(policy.response_capacity());
+        let worker_channels = channels.clone();
 
         let worker = std::thread::Builder::new()
             .name(thread_name.into())
             .spawn(move || {
-                worker_loop(
-                    &worker_mailbox,
-                    &worker_responses,
-                    &worker_running,
-                    &mut worker,
-                );
+                worker_loop(&worker_channels, &mut worker);
             })?;
 
         Ok(Self {
             policy,
             state: JobState::new(),
-            mailbox,
-            responses,
-            running,
+            channels,
             worker: Some(worker),
         })
     }
@@ -216,9 +276,9 @@ where
     /// same key.
     pub fn submit(&mut self, key: K, request: Re) -> u64 {
         let pending = self.state.accept(key, request);
-        let generation = pending.generation;
+        let generation = pending.accepted.generation();
 
-        self.enqueue(pending);
+        self.channels.enqueue(pending);
 
         generation
     }
@@ -236,22 +296,6 @@ where
         Some(self.submit(key, request))
     }
 
-    /// Queues one accepted attempt, cancelling any pending mailbox request.
-    fn enqueue(&mut self, pending: Pending<Re, K>) {
-        let mut state = self
-            .mailbox
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-        if let Some(previous) = state.pending.take() {
-            previous.cancel.cancel();
-        }
-
-        state.pending = Some(pending);
-        self.mailbox.wake.notify_one();
-    }
-
     /// Returns the latest accepted generation.
     #[must_use]
     pub fn generation(&self) -> u64 {
@@ -261,7 +305,7 @@ where
     /// Returns a snapshot of the latest request's lifecycle state.
     #[must_use]
     pub fn status(&self) -> JobStatus {
-        self.state.status(self.running.load(Ordering::Acquire))
+        self.state.status(self.channels.is_running())
     }
 
     /// Polls the oldest queued response, scheduling a retry or discarding stale work.
@@ -271,7 +315,7 @@ where
     /// until `max_retries` is reached.
     pub fn poll(&mut self) -> Option<JobResponse<K, T, E>> {
         loop {
-            let response = self.responses.pop()?;
+            let response = self.channels.responses.pop()?;
 
             if response.generation != self.state.generation() {
                 continue;
@@ -291,7 +335,7 @@ where
                     self.state.record_error(error.to_string());
 
                     if let Some(pending) = self.state.retry(self.policy.max_retries()) {
-                        self.enqueue(pending);
+                        self.channels.enqueue(pending);
 
                         continue;
                     }
@@ -316,21 +360,7 @@ impl<K, Re, T, E> Drop for JobService<K, Re, T, E> {
             cancel.cancel();
         }
 
-        {
-            let mut state = self
-                .mailbox
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-            if let Some(pending) = state.pending.take() {
-                pending.cancel.cancel();
-            }
-
-            state.closed = true;
-        }
-
-        self.mailbox.wake.notify_all();
+        self.channels.close();
 
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
@@ -339,27 +369,23 @@ impl<K, Re, T, E> Drop for JobService<K, Re, T, E> {
 }
 
 /// Runs the worker loop until the mailbox closes.
-fn worker_loop<K, Re, T, E, F>(
-    mailbox: &Mailbox<Re, K>,
-    responses: &Responses<JobResponse<K, T, E>>,
-    running: &AtomicBool,
-    worker: &mut F,
-) where
+fn worker_loop<K, Re, T, E, F>(channels: &JobChannels<Re, K, T, E>, worker: &mut F)
+where
     K: Clone + Send + Sync + 'static,
     Re: Send + Sync + 'static,
     T: Send + 'static,
     E: Send + 'static,
     F: FnMut(&Re, &CancelToken) -> JobOutcome<T, E>,
 {
-    while let Some(pending) = mailbox.receive() {
+    while let Some(pending) = channels.mailbox.receive() {
         if pending.cancel.is_cancelled() {
             continue;
         }
 
-        running.store(true, Ordering::Release);
+        channels.set_running(true);
 
-        let outcome = worker(pending.request.as_ref(), &pending.cancel);
-        running.store(false, Ordering::Release);
+        let outcome = worker(pending.accepted.request(), &pending.cancel);
+        channels.set_running(false);
 
         if pending.cancel.is_cancelled() {
             continue;
@@ -371,10 +397,11 @@ fn worker_loop<K, Re, T, E, F>(
             JobOutcome::Cancelled => continue,
         };
 
-        let key = Arc::try_unwrap(pending.key).unwrap_or_else(|key| (*key).clone());
-        responses.push(JobResponse {
+        let generation = pending.accepted.generation();
+        let key = Arc::try_unwrap(pending.accepted.into_key()).unwrap_or_else(|key| (*key).clone());
+        channels.responses.push(JobResponse {
             key,
-            generation: pending.generation,
+            generation,
             result,
         });
     }

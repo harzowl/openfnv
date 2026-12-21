@@ -44,6 +44,33 @@ pub enum ConsoleArgument {
     },
 }
 
+/// Returns one optional integer console argument or the supplied default.
+pub(crate) fn optional_integer_argument(
+    args: &[ConsoleArgument],
+    index: usize,
+    default: i32,
+) -> Result<i32, crate::error::ScriptError> {
+    let Some(argument) = args.get(index) else {
+        return Ok(default);
+    };
+
+    match argument {
+        ConsoleArgument::Number { value } => Ok(*value as i32),
+        _ => Err(crate::error::ScriptError::BadArguments),
+    }
+}
+
+/// Returns one required reference console argument at the supplied position.
+pub(crate) fn reference_argument(
+    args: &[ConsoleArgument],
+    index: usize,
+) -> Result<openfnv_core::FormId, crate::error::ScriptError> {
+    match args.get(index) {
+        Some(ConsoleArgument::Reference { reference }) => Ok(*reference),
+        _ => Err(crate::error::ScriptError::BadArguments),
+    }
+}
+
 /// How one console invocation formats a script command's numeric result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConsoleDisplay {
@@ -377,14 +404,15 @@ fn registry() -> Result<&'static ConsoleRegistry, &'static str> {
                 }
 
                 if let Some(existing) = declared.get(&key)
-                    && (!existing.definition.unimplemented || !definition.unimplemented)
+                    && (!existing.definition.ownership.unimplemented
+                        || !definition.ownership.unimplemented)
                 {
                     return Err(definition.name);
                 }
 
                 declared.entry(key.clone()).or_insert(registration);
 
-                if !definition.unimplemented {
+                if !definition.ownership.unimplemented {
                     implemented.insert(key, registration);
                 }
             }
@@ -417,7 +445,7 @@ pub(crate) fn declared_console_commands() -> Vec<&'static str> {
 pub(crate) fn registered_console_commands() -> Vec<&'static str> {
     inventory::iter::<ConsoleCommandRegistration>
         .into_iter()
-        .filter(|registration| !registration.definition.unimplemented)
+        .filter(|registration| !registration.definition.ownership.unimplemented)
         .map(|registration| registration.definition.name)
         .collect()
 }

@@ -10,16 +10,23 @@ use super::super::reference;
 use crate::ScriptHost;
 use crate::error::ScriptError;
 
-/// Reads a counted sequence of typed script arguments.
-pub struct ArgumentReader<'a> {
-    /// Cursor over the packed parameter bytes after the count.
-    cursor: Cursor<'a>,
-
+/// Declared and consumed argument counts for one packed parameter stream.
+#[derive(Debug, Clone, Copy, Default)]
+struct ArgumentProgress {
     /// Declared argument count from the parameter prefix.
     count: u16,
 
     /// Number of arguments consumed so far.
     parsed: u16,
+}
+
+/// Reads a counted sequence of typed script arguments.
+pub struct ArgumentReader<'a> {
+    /// Cursor over the packed parameter bytes after the count.
+    cursor: Cursor<'a>,
+
+    /// Declared and consumed argument counts.
+    progress: ArgumentProgress,
 }
 
 #[bon::bon]
@@ -31,8 +38,7 @@ impl<'a> ArgumentReader<'a> {
             if required == 0 {
                 return Ok(Self {
                     cursor: Cursor::new(params),
-                    count: 0,
-                    parsed: 0,
+                    progress: ArgumentProgress::default(),
                 });
             }
 
@@ -48,14 +54,13 @@ impl<'a> ArgumentReader<'a> {
 
         Ok(Self {
             cursor,
-            count,
-            parsed: 0,
+            progress: ArgumentProgress { count, parsed: 0 },
         })
     }
 
     /// Returns whether another declared argument remains.
     pub fn has_next(&self) -> bool {
-        self.parsed < self.count
+        self.progress.parsed < self.progress.count
     }
 
     /// Consumes one declared argument slot.
@@ -64,7 +69,7 @@ impl<'a> ArgumentReader<'a> {
             return Err(ScriptError::BadArguments);
         }
 
-        self.parsed += 1;
+        self.progress.parsed += 1;
 
         Ok(())
     }
@@ -141,6 +146,21 @@ impl<'a> ArgumentReader<'a> {
         let value = self.next_number(script, locals, host)?;
 
         Ok(double_to_int(value))
+    }
+
+    /// Reads an optional trailing integer, returning `default` when absent.
+    pub fn next_optional_integer(
+        &mut self,
+        script: &Script,
+        locals: &Locals,
+        host: &mut dyn ScriptHost,
+        default: i32,
+    ) -> Result<i32, ScriptError> {
+        if self.has_next() {
+            self.next_integer(script, locals, host)
+        } else {
+            Ok(default)
+        }
     }
 
     /// Rejects unexpected trailing bytes after all declared fields are decoded.

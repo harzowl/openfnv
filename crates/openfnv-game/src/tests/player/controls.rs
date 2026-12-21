@@ -7,12 +7,14 @@ use crate::{Input, session::gate_input};
 #[test]
 fn movement_disables_activation_but_fighting_does_not() {
     let input = Input {
-        forward: 1.0,
-        right: 1.0,
-        jump: true,
-        activate: true,
-        vertical: 1.0,
-        sprint: true,
+        controls: crate::InputControls {
+            forward: 1.0,
+            right: 1.0,
+            jump: true,
+            activate: true,
+            vertical: 1.0,
+            sprint: true,
+        },
         ..Input::default()
     };
     let fighting = gate_input(

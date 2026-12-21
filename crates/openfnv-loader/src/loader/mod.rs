@@ -142,7 +142,7 @@ impl LoadStats {
             load_order,
             world,
             info,
-            form,
+            form_link: component::ComponentForm { form },
             id,
             stats: self,
         };

@@ -1,9 +1,20 @@
 //! Dialogue view, menu-choice and request records shared by runtime and UI.
 
 use std::collections::{BTreeSet, VecDeque};
+use std::ops::{Deref, DerefMut};
 
 use openfnv_core::{FormId, Position};
 use openfnv_data::DialogueResponseLine;
+
+/// Spoken response text and its per-line metadata.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DialogueLineContent {
+    /// Combined spoken text of every response line.
+    pub text: String,
+
+    /// Individual response lines with emotion and sound metadata.
+    pub lines: Vec<DialogueResponseLine>,
+}
 
 /// One active spoken response line presented by the dialogue UI.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,17 +28,28 @@ pub struct DialogueLineView {
     /// Topic currently playing.
     pub topic: FormId,
 
-    /// Response info form.
+    /// Dialogue response record that produced the active line.
     pub info: FormId,
 
-    /// Combined spoken text of every response line.
-    pub text: String,
-
-    /// Individual response lines with emotion and sound metadata.
-    pub lines: Vec<DialogueResponseLine>,
+    /// Spoken text and per-line metadata.
+    pub content: DialogueLineContent,
 
     /// Voice sound form from the first matching response line.
     pub sound: Option<FormId>,
+}
+
+impl Deref for DialogueLineView {
+    type Target = DialogueLineContent;
+
+    fn deref(&self) -> &Self::Target {
+        &self.content
+    }
+}
+
+impl DerefMut for DialogueLineView {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.content
+    }
 }
 
 /// Camera eye and look target for the active dialogue shot.
@@ -50,14 +72,35 @@ pub struct DialogueVoiceAsset {
     pub lip_path: String,
 }
 
+/// Player-facing label of one dialogue topic choice.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DialogueTopicLabel {
+    /// Player-facing topic line from `FULL`.
+    pub text: String,
+}
+
 /// One selectable topic in the dialogue menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DialogueTopicChoice {
     /// Topic form to play when chosen.
     pub topic: FormId,
 
-    /// Player-facing topic line from `FULL`.
-    pub text: String,
+    /// Player-facing topic line.
+    pub label: DialogueTopicLabel,
+}
+
+impl Deref for DialogueTopicChoice {
+    type Target = DialogueTopicLabel;
+
+    fn deref(&self) -> &Self::Target {
+        &self.label
+    }
+}
+
+impl DerefMut for DialogueTopicChoice {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.label
+    }
 }
 
 /// Queued topic request from a script or package.

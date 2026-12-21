@@ -61,14 +61,12 @@ fn decodes_region_weather_data() {
     ])
     .expect("region");
 
-    assert_eq!(
-        region.weathers,
-        [ClimateWeather {
-            weather: FormId::from_raw(0x800),
-            chance: 100,
-            global: Some(FormId::from_raw(0x801)),
-        }]
-    );
+    assert_eq!(region.weathers.len(), 1);
+
+    let weather = region.weathers[0];
+    assert_eq!(weather.weather, FormId::from_raw(0x800));
+    assert_eq!(weather.fallback.chance, 100);
+    assert_eq!(weather.global, Some(FormId::from_raw(0x801)));
     assert!(!region.weather_override);
     assert_eq!(region.weather_priority, 100);
 }

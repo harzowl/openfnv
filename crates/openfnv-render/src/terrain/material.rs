@@ -1,8 +1,24 @@
 //! Near-terrain material with up to sixteen blended landscape textures.
 
+use bevy::asset::{UntypedAssetId, VisitAssetDependencies};
+use bevy::ecs::system::{SystemParam, SystemParamItem};
+use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_resource::{
+    AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
+    BufferInitDescriptor, BufferUsages, SamplerBindingType, ShaderStages, TextureSampleType,
+    TextureViewDimension, UnpreparedBindingResource,
+};
+use bevy::render::renderer::RenderDevice;
+use bevy::render::storage::GpuShaderBuffer;
+use bevy::render::texture::{FallbackImage, GpuImage};
+
+use crate::bind_group_layout::{sampler_entry, texture_entry, uniform_entry};
 use crate::scene::assets::to_bevy_direction;
 use crate::sky::SkyLook;
 use crate::sky::dome::material::*;
+
+/// Maximum number of landscape layers sampled by the terrain material.
+const TERRAIN_LAYER_COUNT: usize = 16;
 
 /// The compiled near-terrain vertex and fragment shader.
 const TERRAIN_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
@@ -55,134 +71,57 @@ impl TerrainUniform {
     }
 }
 
+/// One quadrant's landscape texture handles in shader binding order.
+#[derive(Debug, Clone, Default)]
+struct TerrainLayerSet {
+    /// Texture handles indexed by layer slot, with unused slots empty.
+    layers: Vec<Option<Handle<Image>>>,
+}
+
+impl TerrainLayerSet {
+    /// Builds the fixed-size layer set from the first sixteen input layers.
+    fn from_layers(layers: &[Option<Handle<Image>>]) -> Self {
+        let mut stored = Vec::with_capacity(TERRAIN_LAYER_COUNT);
+
+        for index in 0..TERRAIN_LAYER_COUNT {
+            stored.push(layers.get(index).cloned().flatten());
+        }
+
+        Self { layers: stored }
+    }
+
+    /// Returns the texture handle bound at one layer slot, if any.
+    fn get(&self, index: usize) -> Option<&Handle<Image>> {
+        self.layers.get(index).and_then(Option::as_ref)
+    }
+}
+
+impl VisitAssetDependencies for TerrainLayerSet {
+    fn visit_dependencies(&self, visit: &mut impl FnMut(UntypedAssetId)) {
+        for handle in self.layers.iter().flatten() {
+            handle.visit_dependencies(visit);
+        }
+    }
+}
+
 /// Material carrying one blended landscape quadrant's texture layers.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+#[derive(Asset, TypePath, Debug, Clone)]
 pub(crate) struct TerrainMaterial {
     /// Ambient and sunlight inputs.
-    #[uniform(0)]
     uniform: TerrainUniform,
 
-    /// First landscape diffuse texture.
-    #[texture(1)]
-    #[sampler(2)]
+    /// Landscape diffuse texture handles in shader binding order.
     #[dependency]
-    first_layer: Option<Handle<Image>>,
-
-    /// Second landscape diffuse texture.
-    #[texture(3)]
-    #[sampler(4)]
-    #[dependency]
-    second_layer: Option<Handle<Image>>,
-
-    /// Third landscape diffuse texture.
-    #[texture(5)]
-    #[sampler(6)]
-    #[dependency]
-    third_layer: Option<Handle<Image>>,
-
-    /// Fourth landscape diffuse texture.
-    #[texture(7)]
-    #[sampler(8)]
-    #[dependency]
-    fourth_layer: Option<Handle<Image>>,
-
-    /// Fifth landscape diffuse texture.
-    #[texture(9)]
-    #[sampler(10)]
-    #[dependency]
-    fifth_layer: Option<Handle<Image>>,
-
-    /// Sixth landscape diffuse texture.
-    #[texture(11)]
-    #[sampler(12)]
-    #[dependency]
-    sixth_layer: Option<Handle<Image>>,
-
-    /// Seventh landscape diffuse texture.
-    #[texture(13)]
-    #[sampler(14)]
-    #[dependency]
-    seventh_layer: Option<Handle<Image>>,
-
-    /// Eighth landscape diffuse texture.
-    #[texture(15)]
-    #[sampler(16)]
-    #[dependency]
-    eighth_layer: Option<Handle<Image>>,
-
-    /// Ninth landscape diffuse texture.
-    #[texture(17)]
-    #[sampler(18)]
-    #[dependency]
-    ninth_layer: Option<Handle<Image>>,
-
-    /// Tenth landscape diffuse texture.
-    #[texture(19)]
-    #[sampler(20)]
-    #[dependency]
-    tenth_layer: Option<Handle<Image>>,
-
-    /// Eleventh landscape diffuse texture.
-    #[texture(21)]
-    #[sampler(22)]
-    #[dependency]
-    eleventh_layer: Option<Handle<Image>>,
-
-    /// Twelfth landscape diffuse texture.
-    #[texture(23)]
-    #[sampler(24)]
-    #[dependency]
-    twelfth_layer: Option<Handle<Image>>,
-
-    /// Thirteenth landscape diffuse texture.
-    #[texture(25)]
-    #[sampler(26)]
-    #[dependency]
-    thirteenth_layer: Option<Handle<Image>>,
-
-    /// Fourteenth landscape diffuse texture.
-    #[texture(27)]
-    #[sampler(28)]
-    #[dependency]
-    fourteenth_layer: Option<Handle<Image>>,
-
-    /// Fifteenth landscape diffuse texture.
-    #[texture(29)]
-    #[sampler(30)]
-    #[dependency]
-    fifteenth_layer: Option<Handle<Image>>,
-
-    /// Sixteenth landscape diffuse texture.
-    #[texture(31)]
-    #[sampler(32)]
-    #[dependency]
-    sixteenth_layer: Option<Handle<Image>>,
+    layers: TerrainLayerSet,
 }
 
 impl TerrainMaterial {
     /// Builds a material with the current frame's lighting inputs.
     #[must_use]
     pub(crate) fn with_uniform(layers: &[Option<Handle<Image>>], uniform: TerrainUniform) -> Self {
-        let layer = |index: usize| layers.get(index).cloned().flatten();
-
         Self {
             uniform,
-            first_layer: layer(0),
-            second_layer: layer(1),
-            third_layer: layer(2),
-            fourth_layer: layer(3),
-            fifth_layer: layer(4),
-            sixth_layer: layer(5),
-            seventh_layer: layer(6),
-            eighth_layer: layer(7),
-            ninth_layer: layer(8),
-            tenth_layer: layer(9),
-            eleventh_layer: layer(10),
-            twelfth_layer: layer(11),
-            thirteenth_layer: layer(12),
-            fourteenth_layer: layer(13),
-            fifteenth_layer: layer(14),
-            sixteenth_layer: layer(15),
+            layers: TerrainLayerSet::from_layers(layers),
         }
     }
 
@@ -195,6 +134,139 @@ impl TerrainMaterial {
     #[must_use]
     pub(crate) fn uniform(&self) -> TerrainUniform {
         self.uniform
+    }
+}
+
+/// System parameters used while building terrain material bind groups.
+#[derive(SystemParam)]
+pub(crate) struct TerrainBindGroupParam<'w> {
+    /// Render assets for texture lookup.
+    images: Res<'w, RenderAssets<GpuImage>>,
+
+    /// Fallback white textures and samplers.
+    fallback_image: Res<'w, FallbackImage>,
+
+    /// Shader buffer assets used by the bind group resource lookup.
+    storage_buffers: Res<'w, RenderAssets<GpuShaderBuffer>>,
+}
+
+impl AsBindGroup for TerrainMaterial {
+    type Data = ();
+
+    type Param = TerrainBindGroupParam<'static>;
+
+    fn label() -> &'static str {
+        "TerrainMaterial"
+    }
+
+    fn build_bind_group(
+        &self,
+        _layout: &BindGroupLayout,
+        render_device: &RenderDevice,
+        param: &mut SystemParamItem<'_, '_, Self::Param>,
+        _force_no_bindless: bool,
+        output: &mut BindGroupBuilder,
+    ) -> Result<(), AsBindGroupError> {
+        let images = &param.images;
+        let fallback_image = &param.fallback_image;
+        let _storage_buffers = &param.storage_buffers;
+        let mut buffer = bevy::render::render_resource::encase::UniformBuffer::new(Vec::new());
+        buffer
+            .write(&self.uniform)
+            .expect("terrain uniform fits its fixed shader layout");
+        output.binding_resources.push((
+            0,
+            UnpreparedBindingResource::Buffer(render_device.create_buffer_with_data(
+                &BufferInitDescriptor {
+                    label: None,
+                    usage: BufferUsages::UNIFORM,
+                    contents: buffer.as_ref(),
+                },
+            )),
+        ));
+
+        let fallback = &fallback_image.d2;
+
+        for layer_index in 0..TERRAIN_LAYER_COUNT {
+            let texture_binding = (layer_index * 2 + 1) as u32;
+            let sampler_binding = texture_binding + 1;
+            let handle = self.layers.get(layer_index);
+            let texture_view = match handle {
+                Some(handle) => images
+                    .get(handle)
+                    .ok_or(AsBindGroupError::RetryNextUpdate)?
+                    .texture_view
+                    .clone(),
+                None => fallback.texture_view.clone(),
+            };
+
+            output.binding_resources.push((
+                texture_binding,
+                UnpreparedBindingResource::TextureView(TextureViewDimension::D2, texture_view),
+            ));
+
+            let sampler = match handle {
+                Some(handle) => {
+                    let image = images
+                        .get(handle)
+                        .ok_or(AsBindGroupError::RetryNextUpdate)?;
+                    let Some(sample_type) = image
+                        .texture_descriptor
+                        .format
+                        .sample_type(None, Some(render_device.features()))
+                    else {
+                        return Err(AsBindGroupError::InvalidSamplerType(
+                            sampler_binding,
+                            "None".to_string(),
+                            "Float { filterable: true }".to_string(),
+                        ));
+                    };
+
+                    if !matches!(sample_type, TextureSampleType::Float { filterable: true }) {
+                        return Err(AsBindGroupError::InvalidSamplerType(
+                            sampler_binding,
+                            format!("{sample_type:?}"),
+                            "Float { filterable: true }".to_string(),
+                        ));
+                    }
+
+                    image.sampler.clone()
+                }
+                None => fallback.sampler.clone(),
+            };
+
+            output.binding_resources.push((
+                sampler_binding,
+                UnpreparedBindingResource::Sampler(SamplerBindingType::Filtering, sampler),
+            ));
+        }
+
+        Ok(())
+    }
+
+    fn bind_group_data(&self) -> Self::Data {}
+
+    fn bind_group_layout_entries(
+        render_device: &RenderDevice,
+        _force_no_bindless: bool,
+    ) -> Vec<BindGroupLayoutEntry> {
+        let _ = render_device;
+        let visibility = ShaderStages::FRAGMENT | ShaderStages::VERTEX | ShaderStages::COMPUTE;
+        let mut entries = vec![uniform_entry(
+            0,
+            visibility,
+            Some(<TerrainUniform as ShaderType>::min_size()),
+        )];
+
+        for layer_index in 0..TERRAIN_LAYER_COUNT {
+            let texture_binding = (layer_index * 2 + 1) as u32;
+            let sampler_binding = texture_binding + 1;
+
+            entries.push(texture_entry(texture_binding, visibility));
+            entries.push(sampler_entry(sampler_binding, visibility));
+        }
+
+        entries
     }
 }
 

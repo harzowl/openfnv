@@ -1,11 +1,23 @@
 //! Climate records and weather chance lists.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use crate::bytes::text;
 use crate::error::{DataError, Result};
 use crate::signature::{EDID, FNAM, GNAM, MODL, TNAM, WLST};
+
+/// Static fallback selection weight carried by one climate weather entry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClimateChance {
+    /// Fallback selection weight.
+    ///
+    /// Used when `global` is absent. Zero skips the entry; a referenced global
+    /// replaces this value before the weighted roll.
+    pub chance: u32,
+}
 
 /// One `WLST` weather entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,13 +26,24 @@ pub struct ClimateWeather {
     pub weather: FormId,
 
     /// Fallback selection weight.
-    ///
-    /// Used when `global` is absent. Zero skips the entry; a referenced global
-    /// replaces this value before the weighted roll.
-    pub chance: u32,
+    pub fallback: ClimateChance,
 
     /// Global whose value replaces the static chance when present.
     pub global: Option<FormId>,
+}
+
+impl Deref for ClimateWeather {
+    type Target = ClimateChance;
+
+    fn deref(&self) -> &Self::Target {
+        &self.fallback
+    }
+}
+
+impl DerefMut for ClimateWeather {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fallback
+    }
 }
 
 /// A climate's day boundaries and moon settings from `TNAM`.
@@ -123,13 +146,13 @@ impl ClimateWeather {
         let mut entries = Vec::with_capacity(data.len() / 12);
 
         for entry in data.as_chunks::<12>().0 {
-            let weather = crate::bytes::u32_value(signature, &entry[..4])?;
-            let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
-            let global = crate::bytes::u32_value(signature, &entry[8..12])?;
+            let weather = crate::bytes::uni32_value(signature, &entry[..4])?;
+            let chance = crate::bytes::uni32_value(signature, &entry[4..8])?;
+            let global = crate::bytes::uni32_value(signature, &entry[8..12])?;
 
             entries.push(Self {
                 weather: FormId::from_raw(weather),
-                chance,
+                fallback: ClimateChance { chance },
                 global: (global != 0).then(|| FormId::from_raw(global)),
             });
         }

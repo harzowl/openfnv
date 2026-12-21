@@ -58,6 +58,27 @@ macro_rules! sky_material_impl {
 
 pub(crate) use sky_material_impl;
 
+/// Transparent phase sort bias for one sky material.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SkyDepthBias {
+    /// Bias applied to the transparent phase sort key.
+    bias: f32,
+}
+
+impl SkyDepthBias {
+    /// Builds a sky sort bias from its numeric value.
+    #[must_use]
+    pub(crate) const fn new(bias: f32) -> Self {
+        Self { bias }
+    }
+
+    /// Returns the numeric transparent sort bias.
+    #[must_use]
+    pub(crate) const fn value(self) -> f32 {
+        self.bias
+    }
+}
+
 /// Specializes a vertex layout from an explicit list of shader attributes.
 pub(crate) fn specialize_layout(
     descriptor: &mut RenderPipelineDescriptor,

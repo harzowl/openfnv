@@ -1,8 +1,7 @@
 //! Faction reaction, crime and player faction flag commands.
 
-use super::super::flag;
+use super::super::composite_args;
 use super::super::prelude::*;
-use crate::host::PLAYER_REFERENCE;
 
 /// Returns the stored reaction modifier between two factions.
 #[derive(Debug, ObscriptCommand)]
@@ -39,14 +38,14 @@ struct SetFactionReaction {
 
     /// New reaction modifier.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetFactionReaction {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_faction_reaction(self.faction, self.target, self.value)?;
+            .set_faction_reaction(self.faction, self.target, self.value.value())?;
 
         Ok(0.0)
     }
@@ -66,14 +65,14 @@ struct ModFactionReaction {
 
     /// Signed reaction modifier delta.
     #[arg(integer)]
-    delta: i32,
+    delta: DeltaArg,
 }
 
 impl ExecuteCommand for ModFactionReaction {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .mod_faction_reaction(self.faction, self.target, self.delta)?;
+            .mod_faction_reaction(self.faction, self.target, self.delta.value())?;
 
         Ok(0.0)
     }
@@ -98,36 +97,96 @@ impl ExecuteCommand for GetFactionRelation {
     }
 }
 
+/// Pair of factions and optional friend flags shared by reaction commands.
+#[derive(Debug)]
+struct FactionPairArgs {
+    /// First faction form.
+    first: FormId,
+
+    /// Second faction form.
+    second: FormId,
+
+    /// Optional non-zero neutral/friend flag for the first direction.
+    first_friend: FirstFriendArg,
+
+    /// Optional non-zero neutral/friend flag for the second direction.
+    second_friend: SecondFriendArg,
+}
+
+composite_args!(
+    FactionPairArgs,
+    2,
+    4,
+    [
+        crate::command::parameter::CommandArgument::reference("First", false),
+        crate::command::parameter::CommandArgument::reference("Second", false),
+        crate::command::parameter::CommandArgument::integer("FirstFriend", true),
+        crate::command::parameter::CommandArgument::integer("SecondFriend", true),
+    ],
+    |args, script, locals, host| {
+        let first = args.next_reference(script, locals)?;
+        let second = args.next_reference(script, locals)?;
+        let first_friend =
+            FirstFriendArg::from(args.next_optional_integer(script, locals, host, 0)?);
+        let second_friend =
+            SecondFriendArg::from(args.next_optional_integer(script, locals, host, 0)?);
+
+        Ok(Self {
+            first,
+            second,
+            first_friend,
+            second_friend,
+        })
+    },
+    |args| {
+        if args.len() < 2 || args.len() > 4 {
+            return Err(crate::error::ScriptError::BadArguments);
+        }
+
+        Ok(Self {
+            first: crate::command::console::reference_argument(args, 0)?,
+            second: crate::command::console::reference_argument(args, 1)?,
+            first_friend: FirstFriendArg::from(crate::command::console::optional_integer_argument(
+                args, 2, 0,
+            )?),
+            second_friend: SecondFriendArg::from(
+                crate::command::console::optional_integer_argument(args, 3, 0)?,
+            ),
+        })
+    }
+);
+
+impl FactionPairArgs {
+    /// Applies enemy or ally reactions to the pair through the script host.
+    fn apply(self, host: &mut dyn crate::ScriptHost, ally: bool) -> Result<(), ScriptError> {
+        let first = self.first;
+        let second = self.second;
+        let first_friend = self.first_friend.value();
+        let second_friend = self.second_friend.value();
+
+        if ally {
+            host.set_factions_ally(first, second, first_friend, second_friend)?;
+        } else {
+            host.set_factions_enemy(first, second, first_friend, second_friend)?;
+        }
+
+        Ok(())
+    }
+}
+
 /// Sets reciprocal fight reactions between two factions into enemy or
 /// neutral states depending on the optional flags.
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x078, name = "SetEnemy", console_result = silent, description = "Sets enemy or neutral faction reactions.", docs = "https://geckwiki.com/index.php/SetEnemy", audit = "openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetEnemy {
-    /// First faction.
-    #[arg(reference)]
-    first: FormId,
-
-    /// Second faction.
-    #[arg(reference)]
-    second: FormId,
-
-    /// Optional flag selecting neutral for the first direction.
-    #[arg(integer, optional, default = 0)]
-    first_friend: i32,
-
-    /// Optional flag selecting neutral for the second direction.
-    #[arg(integer, optional, default = 0)]
-    second_friend: i32,
+    /// Faction pair and neutral-direction flags.
+    #[arg(composite)]
+    request: FactionPairArgs,
 }
 
 impl ExecuteCommand for SetEnemy {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_factions_enemy(
-            self.first,
-            self.second,
-            self.first_friend,
-            self.second_friend,
-        )?;
+        self.request.apply(context.host, false)?;
 
         Ok(0.0)
     }
@@ -138,31 +197,14 @@ impl ExecuteCommand for SetEnemy {
 #[derive(Debug, ObscriptCommand)]
 #[command(index = 0x079, name = "SetAlly", console_result = silent, description = "Sets ally or friend faction reactions.", docs = "https://geckwiki.com/index.php/SetAlly", audit = "openfnv-obscript/src/vm/command/commands/actor/factions.rs;openfnv-obscript/src/tests/actor_commands.rs")]
 struct SetAlly {
-    /// First faction.
-    #[arg(reference)]
-    first: FormId,
-
-    /// Second faction.
-    #[arg(reference)]
-    second: FormId,
-
-    /// Optional flag selecting friend for the first direction.
-    #[arg(integer, optional, default = 0)]
-    first_friend: i32,
-
-    /// Optional flag selecting friend for the second direction.
-    #[arg(integer, optional, default = 0)]
-    second_friend: i32,
+    /// Faction pair and friend-direction flags.
+    #[arg(composite)]
+    request: FactionPairArgs,
 }
 
 impl ExecuteCommand for SetAlly {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_factions_ally(
-            self.first,
-            self.second,
-            self.first_friend,
-            self.second_friend,
-        )?;
+        self.request.apply(context.host, true)?;
 
         Ok(0.0)
     }
@@ -225,14 +267,14 @@ struct SetPcExpelled {
 
     /// Non-zero sets the flag.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetPcExpelled {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_pc_expelled(self.faction, self.value != 0)?;
+            .set_pc_expelled(self.faction, self.value.value() != 0)?;
 
         Ok(0.0)
     }
@@ -263,14 +305,14 @@ struct SetPcFactionMurder {
 
     /// Non-zero sets the flag.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetPcFactionMurder {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_pc_faction_murder(self.faction, self.value != 0)?;
+            .set_pc_faction_murder(self.faction, self.value.value() != 0)?;
 
         Ok(0.0)
     }
@@ -301,14 +343,14 @@ struct SetPcEnemyOfFaction {
 
     /// Non-zero sets the flag.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetPcEnemyOfFaction {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_pc_enemy_of_faction(self.faction, self.value != 0)?;
+            .set_pc_enemy_of_faction(self.faction, self.value.value() != 0)?;
 
         Ok(0.0)
     }
@@ -339,14 +381,14 @@ struct SetPcFactionAttack {
 
     /// Non-zero sets the flag.
     #[arg(integer)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetPcFactionAttack {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_pc_faction_attack(self.faction, self.value != 0)?;
+            .set_pc_faction_attack(self.faction, self.value.value() != 0)?;
 
         Ok(0.0)
     }

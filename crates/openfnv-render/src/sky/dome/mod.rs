@@ -259,7 +259,7 @@ pub(crate) fn update_sky_dome(
 
     let _span = tracing::trace_span!("update_sky_dome").entered();
     let look = inputs.sky_frame.look_or_neutral();
-    let hdr = inputs.settings.settings().graphics.auto_exposure;
+    let hdr = inputs.settings.settings().graphics.effects.auto_exposure;
     let delta = inputs.time.delta_secs();
 
     scroll_clouds(&mut dome.clouds, look, delta, &mut assets.cloud_materials);
@@ -269,7 +269,7 @@ pub(crate) fn update_sky_dome(
     }
 
     if let Ok(mut visibility) = root.single_mut() {
-        *visibility = if look.interior {
+        *visibility = if look.mode.interior {
             Visibility::Hidden
         } else {
             Visibility::Visible
@@ -325,7 +325,7 @@ fn apply_palette(meshes: &mut Assets<Mesh>, dome: &SkyDomeState, look: &SkyLook)
     if let Some(atmosphere) = dome.atmosphere.as_ref()
         && let Some(mut mesh) = meshes.get_mut(&atmosphere.mesh)
     {
-        let brightness = look.image_space.sky_brightness;
+        let brightness = look.image_space.lighting.sky_brightness;
         let colors: Vec<[f32; 4]> = atmosphere
             .masks
             .iter()

@@ -2,6 +2,7 @@
 
 use super::super::{flag, prelude::*};
 use crate::state::ScriptAction;
+use crate::vm::command::arguments::*;
 
 /// Shows one message form.
 #[derive(Debug, ObscriptCommand)]
@@ -22,7 +23,7 @@ impl ExecuteCommand for ShowMessage {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context.host.push_action(ScriptAction::ShowMessage {
             message: self.message,
-            flags: 0,
+            flags: crate::state::MessageFlags { flags: 0 },
         })?;
 
         Ok(0.0)
@@ -208,12 +209,14 @@ struct SetPlayerTagSkill {
 
     /// Zero-based tag slot.
     #[arg(integer)]
-    slot: i32,
+    slot: SlotArg,
 }
 
 impl ExecuteCommand for SetPlayerTagSkill {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_player_tag_skill(self.skill, self.slot)?;
+        context
+            .host
+            .set_player_tag_skill(self.skill, self.slot.value())?;
 
         Ok(0.0)
     }

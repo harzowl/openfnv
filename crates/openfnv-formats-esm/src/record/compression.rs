@@ -59,7 +59,7 @@ pub(crate) fn record_data<'a>(
 
 /// Inflates one zlib stream and checks it against the declared size.
 fn inflate(
-    payload: &[u8],
+    data: &[u8],
     declared: usize,
     declared_raw: u32,
     record_offset: usize,
@@ -67,7 +67,7 @@ fn inflate(
     let mut output = Vec::new();
     let limit = u64::try_from(declared.saturating_add(1)).unwrap_or(u64::MAX);
 
-    ZlibDecoder::new(payload)
+    ZlibDecoder::new(data)
         .take(limit)
         .read_to_end(&mut output)
         .map_err(|source| EsmError::Decompression {

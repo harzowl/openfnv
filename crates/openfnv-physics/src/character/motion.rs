@@ -4,7 +4,7 @@ use openfnv_core::{PlanarDirection, Position, Seconds};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-use crate::character::{Character, CharacterState, ColliderCastHit};
+use crate::character::{Character, CharacterMotionState, CharacterState, ColliderCastHit};
 use crate::world::{PhysicsWorld, from_rapier_point};
 
 /// Maximum number of slide iterations in one fixed step.
@@ -57,17 +57,17 @@ struct CharacterStepOutcome {
 
 /// Applies gravity while airborne and starts a jump from grounded state.
 fn update_vertical_velocity(character: &mut Character, jump: bool, dt: f32) {
-    if character.grounded {
-        character.vertical_velocity = 0.0;
+    if character.motion.grounded {
+        character.motion.vertical_velocity = 0.0;
     }
 
-    if jump && character.grounded {
-        character.vertical_velocity = character.config.jump_speed(character.swimming);
-        character.grounded = false;
+    if jump && character.motion.grounded {
+        character.motion.vertical_velocity = character.config.jump_speed(character.motion.swimming);
+        character.motion.grounded = false;
     }
 
-    if !character.grounded {
-        character.vertical_velocity += character.config.gravity * dt;
+    if !character.motion.grounded {
+        character.motion.vertical_velocity += character.config.gravity * dt;
     }
 }
 
@@ -89,7 +89,7 @@ fn desired_translation(
     crate::world::to_rapier_point(Position::new(
         wish_x * dt,
         wish_y * dt,
-        character.vertical_velocity * dt,
+        character.motion.vertical_velocity * dt,
     ))
 }
 
@@ -155,7 +155,7 @@ impl PhysicsWorld {
             ignored,
             &Pose::from_translation(position),
             direction,
-            &character.shape,
+            &character.body.shape,
             ShapeCastOptions {
                 target_distance: 0.0,
                 max_time_of_impact: distance,
@@ -348,7 +348,7 @@ impl PhysicsWorld {
         was_grounded: bool,
         grounded: bool,
     ) -> CharacterStepOutcome {
-        let enabled = (was_grounded || grounded) && character.vertical_velocity <= 0.0;
+        let enabled = (was_grounded || grounded) && character.motion.vertical_velocity <= 0.0;
 
         if !enabled {
             return CharacterStepOutcome { position, grounded };
@@ -391,37 +391,46 @@ impl PhysicsWorld {
         dt: Seconds,
     ) -> CharacterState {
         let dt = dt.value();
-        let was_grounded = character.grounded;
+        let was_grounded = character.motion.grounded;
 
         update_vertical_velocity(character, jump, dt);
 
         let desired = desired_translation(character, direction, speed_scale, dt);
-        let Some(position) = self.bodies.get(character.body).map(RigidBody::translation) else {
+        let Some(position) = self
+            .scene
+            .bodies
+            .get(character.body.body)
+            .map(RigidBody::translation)
+        else {
             return CharacterState {
                 position: Position::ZERO,
-                grounded: false,
-                vertical_velocity: character.vertical_velocity,
+                motion: CharacterMotionState {
+                    grounded: false,
+                    vertical_velocity: character.motion.vertical_velocity,
+                },
             };
         };
         let swept = self.sweep_character(character, position, desired, was_grounded);
         let snapped = self.snap_character(character, swept.position, was_grounded, swept.grounded);
 
-        if let Some(body) = self.bodies.get_mut(character.body) {
+        if let Some(body) = self.scene.bodies.get_mut(character.body.body) {
             body.set_next_kinematic_translation(snapped.position);
         }
 
-        character.grounded = snapped.grounded;
+        character.motion.grounded = snapped.grounded;
 
-        if character.grounded && character.vertical_velocity < 0.0 {
-            character.vertical_velocity = 0.0;
+        if character.motion.grounded && character.motion.vertical_velocity < 0.0 {
+            character.motion.vertical_velocity = 0.0;
         }
 
         let position = from_rapier_point(snapped.position);
 
         CharacterState {
             position,
-            grounded: character.grounded,
-            vertical_velocity: character.vertical_velocity,
+            motion: CharacterMotionState {
+                grounded: character.motion.grounded,
+                vertical_velocity: character.motion.vertical_velocity,
+            },
         }
     }
 }

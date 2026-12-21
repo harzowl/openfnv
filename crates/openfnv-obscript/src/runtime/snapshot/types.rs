@@ -1,9 +1,11 @@
 //! Serializable script runtime snapshot records.
 
-use openfnv_core::FormId;
-use openfnv_data::Transform;
+use std::ops::{Deref, DerefMut};
 
-use crate::state::DisabledControls;
+use openfnv_core::FormId;
+use openfnv_data::DisabledControls;
+
+use crate::state::{ReferenceExtraOverrides, ReferenceShapeOverrides};
 
 /// Saved local variable value.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,12 +40,9 @@ pub struct ObjectiveSnapshot {
     pub completed: bool,
 }
 
-/// Saved quest state.
-#[derive(Debug, Clone, PartialEq)]
-pub struct QuestSnapshot {
-    /// Quest form identified by this snapshot.
-    pub quest: FormId,
-
+/// Saved active, completion and highest-stage state of one quest.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct QuestSnapshotProgress {
     /// Whether the quest has finished.
     pub completed: bool,
 
@@ -52,6 +51,16 @@ pub struct QuestSnapshot {
 
     /// Highest stage index set on the quest.
     pub stage: i32,
+}
+
+/// Saved quest state.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QuestSnapshot {
+    /// Quest form identified by this snapshot.
+    pub quest: FormId,
+
+    /// Active, completion and highest-stage state.
+    pub progress: QuestSnapshotProgress,
 
     /// Objective display and completion flags in quest order.
     pub objectives: Vec<ObjectiveSnapshot>,
@@ -61,6 +70,20 @@ pub struct QuestSnapshot {
 
     /// Quest script local variables.
     pub locals: Vec<LocalSnapshot>,
+}
+
+impl Deref for QuestSnapshot {
+    type Target = QuestSnapshotProgress;
+
+    fn deref(&self) -> &Self::Target {
+        &self.progress
+    }
+}
+
+impl DerefMut for QuestSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.progress
+    }
 }
 
 /// Saved door lock override for one placed reference.
@@ -82,38 +105,35 @@ pub struct ReferenceSnapshot {
     /// Placed reference form owning the overrides.
     pub form: FormId,
 
-    /// Enabled override.
-    pub enabled: Option<bool>,
+    /// Placement, enable, door, destruction and health overrides.
+    pub shape: ReferenceShapeOverrides,
 
-    /// Transform override.
-    pub transform: Option<Transform>,
-
-    /// Scale override.
-    pub scale: Option<f32>,
-
-    /// Destruction override.
-    pub destroyed: Option<bool>,
-
-    /// Open state override.
-    pub open_state: Option<u8>,
-
-    /// Default open override.
-    pub default_open: Option<bool>,
+    /// Ownership, barter and door-use overrides.
+    pub extra: ReferenceExtraOverrides,
 
     /// Lock override recorded by `Lock` or `UnLock`.
     pub lock: Option<ReferenceLockSnapshot>,
+}
 
-    /// Health override.
-    pub health: Option<f32>,
+impl Deref for ReferenceSnapshot {
+    type Target = ReferenceShapeOverrides;
 
-    /// Barter gold override.
-    pub barter_gold: Option<i32>,
+    fn deref(&self) -> &Self::Target {
+        &self.shape
+    }
+}
 
-    /// Merchant container override.
-    pub merchant_container: Option<FormId>,
+impl DerefMut for ReferenceSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.shape
+    }
+}
 
-    /// Minimal use override.
-    pub minimal_use: Option<bool>,
+/// Floating-point value stored by one global override.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SnapshotValue {
+    /// Floating-point value stored by the script.
+    pub value: f32,
 }
 
 /// Saved global variable override for one global form.
@@ -123,7 +143,21 @@ pub struct GlobalSnapshot {
     pub form: FormId,
 
     /// Floating-point value stored by the script.
-    pub value: f32,
+    pub amount: SnapshotValue,
+}
+
+impl Deref for GlobalSnapshot {
+    type Target = SnapshotValue;
+
+    fn deref(&self) -> &Self::Target {
+        &self.amount
+    }
+}
+
+impl DerefMut for GlobalSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.amount
+    }
 }
 
 /// Saved furniture assignment for one actor reference.
@@ -134,6 +168,16 @@ pub struct FurnitureSnapshot {
 
     /// Furniture reference assigned to the actor.
     pub furniture: FormId,
+}
+
+/// Objective, dialogue and audio-timing flags captured in a script snapshot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScriptSnapshotFlags {
+    /// Automatic objective display.
+    pub auto_display_objectives: bool,
+
+    /// Whether an actor is currently in dialogue.
+    pub talking: bool,
 }
 
 /// Saved script runtime state.
@@ -160,15 +204,26 @@ pub struct ScriptSnapshot {
     /// Disabled controls.
     pub controls: DisabledControls,
 
-    /// Automatic objective display.
-    pub auto_display_objectives: bool,
+    /// Automatic objective display and dialogue flags.
+    pub flags: ScriptSnapshotFlags,
 
     /// Active image-space modifiers.
     pub image_spaces: Vec<FormId>,
 
     /// Player scale request.
     pub player_scale: Option<f32>,
+}
 
-    /// Whether an actor is currently in dialogue.
-    pub talking: bool,
+impl Deref for ScriptSnapshot {
+    type Target = ScriptSnapshotFlags;
+
+    fn deref(&self) -> &Self::Target {
+        &self.flags
+    }
+}
+
+impl DerefMut for ScriptSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.flags
+    }
 }

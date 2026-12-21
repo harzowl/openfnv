@@ -140,7 +140,7 @@ impl StartMenu {
         };
 
         self.set_entries(entries);
-        self.list_revision = self.list_revision.wrapping_add(1);
+        self.bump_list_revision();
     }
 
     /// Changes page, resets selection and refreshes save lists when needed.

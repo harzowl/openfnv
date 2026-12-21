@@ -1,7 +1,7 @@
 //! Local collision shapes extracted from one parsed NIF.
 
 use openfnv_core::{Extents, Offset, Position, TransformMatrix, TransformRow, Triangle};
-use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif};
+use openfnv_formats_nif::{BodyOffset, CollisionShape, Nif, Radius};
 
 /// Game units per Havok unit for collision dimensions and local offsets.
 const HAVOK_SCALE: f32 = 7.0;
@@ -30,7 +30,7 @@ pub enum LocalShape {
         center: Position,
 
         /// Sphere radius in game units after Havok scaling.
-        radius: f32,
+        radius: Radius,
     },
 
     /// An analytic capsule segment in NIF space.
@@ -42,7 +42,7 @@ pub enum LocalShape {
         second: Position,
 
         /// Capsule radius in game units after Havok scaling.
-        radius: f32,
+        radius: Radius,
     },
 }
 
@@ -91,7 +91,7 @@ impl LocalColliders {
                     },
                     CollisionShape::Sphere { radius } => LocalShape::Sphere {
                         center: Position::ZERO,
-                        radius: radius * HAVOK_SCALE,
+                        radius: radius.scaled(HAVOK_SCALE),
                     },
                     CollisionShape::Capsule {
                         first,
@@ -100,7 +100,7 @@ impl LocalColliders {
                     } => LocalShape::Capsule {
                         first: scale_vertex(first),
                         second: scale_vertex(second),
-                        radius: radius * HAVOK_SCALE,
+                        radius: radius.scaled(HAVOK_SCALE),
                     },
                 };
 

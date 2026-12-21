@@ -111,6 +111,18 @@ pub(crate) fn update_camera(
     let Ok(mut projection) = projection.single_mut() else {
         return;
     };
+
+    update_projection(&host, &mut projection);
+
+    let bevy_eye = apply_camera_view(&mut camera, &host, &pose);
+
+    if let Ok(mut dome) = dome.single_mut() {
+        dome.translation = bevy_eye;
+    }
+}
+
+/// Applies session FOV and near/far settings to the perspective projection.
+fn update_projection(host: &SessionHost, projection: &mut Projection) {
     let (fov_degrees, near, far) = host.session.as_ref().map_or(
         (
             DEFAULT_HORIZONTAL_FOV,
@@ -126,19 +138,26 @@ pub(crate) fn update_camera(
         },
     );
 
-    if let Projection::Perspective(perspective) = &mut *projection {
+    if let Projection::Perspective(perspective) = projection {
         perspective.fov = vertical_fov_radians(fov_degrees);
         perspective.near = near;
         perspective.far = projection_far(far);
     }
+}
 
+/// Points the camera at the dialogue or pose target and returns its eye.
+fn apply_camera_view(
+    camera: &mut Transform,
+    host: &SessionHost,
+    pose: &openfnv_game::Pose,
+) -> Vec3 {
     let dialogue = host
         .session
         .as_ref()
         .and_then(openfnv_game::Session::dialogue_camera);
     let (eye, look) = match dialogue {
         Some(view) => (view.eye, view.target),
-        None => (eye_position(&pose), look_target(&pose)),
+        None => (eye_position(pose), look_target(pose)),
     };
     let bevy_eye = to_bevy(eye);
     let bevy_look = to_bevy(look);
@@ -146,9 +165,7 @@ pub(crate) fn update_camera(
     camera.translation = bevy_eye;
     camera.look_at(bevy_look, Vec3::Y);
 
-    if let Ok(mut dome) = dome.single_mut() {
-        dome.translation = bevy_eye;
-    }
+    bevy_eye
 }
 
 /// Returns the point 1000 units along the pose's eye view.

@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use openfnv_core::FormId;
-use openfnv_data::{Landscape, Reference as ReferenceData, ScriptReference};
+use openfnv_data::ScriptReference;
 use openfnv_formats_esm::{PluginLibrary, RecordInfo};
 use openfnv_world::{CellHandle, World};
 
@@ -17,87 +17,15 @@ use crate::LoadStats;
 use crate::error::Result;
 
 mod load;
+mod payload;
 mod worker;
+
+pub(super) use payload::*;
 
 /// Maximum cells materialised by one window request before the loader warns.
 const WINDOW_LOAD_WARN_CELLS: usize = 256;
 
 pub use worker::DeferredCellWorker;
-
-/// One deferred cell payload record and its plugin source location.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct DeferredRecord {
-    /// Load-order index of the plugin that owns this record.
-    plugin: usize,
-
-    /// Indexed header and byte range needed to read the record again.
-    info: RecordInfo,
-
-    /// Decode path selected by the record kind.
-    kind: DeferredKind,
-
-    /// Resolved owning cell FormID.
-    cell: FormId,
-
-    /// Resolved record FormID.
-    form: FormId,
-}
-
-/// Kind of payload deferred until its cell is needed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DeferredKind {
-    /// A `LAND` terrain record.
-    Landscape,
-
-    /// A placed `REFR` record.
-    Reference,
-}
-
-/// One decoded deferred payload ready to apply to the world.
-pub(super) enum DecodedPayload {
-    /// A decoded landscape for one cell.
-    Landscape {
-        /// Owning cell FormID.
-        cell: FormId,
-
-        /// Decoded and resolved landscape data.
-        data: Landscape,
-    },
-
-    /// A decoded reference placement for one cell.
-    Reference {
-        /// Load-order plugin index for origin filtering is resolved on apply.
-        plugin: usize,
-
-        /// Owning cell FormID.
-        cell: FormId,
-
-        /// Resolved reference FormID.
-        form: FormId,
-
-        /// Decoded and resolved reference data.
-        data: ReferenceData,
-    },
-}
-
-/// Decoded records and counts staged before applying one cell batch.
-#[derive(Default)]
-pub(super) struct DecodedBatch {
-    /// Payloads in load order.
-    pub(super) payloads: Vec<DecodedPayload>,
-
-    /// Placed references ready to count after commit.
-    pub(super) references: usize,
-
-    /// Placed landscapes ready to count after commit.
-    pub(super) landscapes: usize,
-
-    /// Corrupt landscapes skipped during decode or apply.
-    pub(super) skipped_landscapes: usize,
-
-    /// References skipped during decode or apply.
-    pub(super) skipped_references: usize,
-}
 
 /// Deferred cell store paired with the counts from eager library indexing.
 pub struct DeferredLoad {
@@ -108,10 +36,16 @@ pub struct DeferredLoad {
     pub stats: LoadStats,
 }
 
+/// Plugin library used to reopen deferred record ranges on demand.
+pub(crate) struct DeferredSource {
+    /// Header-validated plugin library used to reopen record ranges on demand.
+    pub(crate) library: Arc<PluginLibrary>,
+}
+
 /// Lazy cell payload source paired with an eagerly discovered [`World`].
 pub struct DeferredCells {
     /// Header-validated plugin library used to reopen record ranges on demand.
-    library: Arc<PluginLibrary>,
+    source: DeferredSource,
 
     /// Deferred records in plugin and file order.
     records: Vec<DeferredRecord>,
@@ -140,7 +74,9 @@ impl DeferredCells {
     /// Starts a deferred cell store over a validated plugin library.
     pub(crate) fn new(library: PluginLibrary) -> Self {
         Self {
-            library: Arc::new(library),
+            source: DeferredSource {
+                library: Arc::new(library),
+            },
             records: Vec::new(),
             by_cell: HashMap::new(),
             latest_references: HashMap::new(),
@@ -153,12 +89,12 @@ impl DeferredCells {
 
     /// Returns the plugin library used to open deferred record ranges.
     pub(crate) fn library(&self) -> &PluginLibrary {
-        &self.library
+        &self.source.library
     }
 
     /// Returns a shared handle to the plugin library.
     pub(super) fn library_handle(&self) -> Arc<PluginLibrary> {
-        Arc::clone(&self.library)
+        Arc::clone(&self.source.library)
     }
 
     /// Records the first plugin that introduced a form header.
@@ -175,7 +111,7 @@ impl DeferredCells {
         form: FormId,
     ) {
         self.push_record(DeferredRecord {
-            plugin,
+            source: DeferredRecordSource { plugin },
             info,
             kind: DeferredKind::Landscape,
             cell,
@@ -197,7 +133,7 @@ impl DeferredCells {
         }
 
         let index = self.push_record(DeferredRecord {
-            plugin,
+            source: DeferredRecordSource { plugin },
             info,
             kind: DeferredKind::Reference,
             cell,

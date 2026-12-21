@@ -13,6 +13,16 @@ fn returned_form(value: f64) -> FormId {
     FormId::from_raw(value.to_bits() as u32)
 }
 
+/// Returns the current command scale override for reference A.
+fn scale_override(fixture: &super::fixture::WorldFixture) -> Option<f32> {
+    fixture
+        .shared
+        .reference_state
+        .references
+        .get(&A)
+        .and_then(|state| state.scale)
+}
+
 #[test]
 fn rotates_scales_and_resets_reference_transforms() {
     let mut fixture = fixture();
@@ -21,6 +31,7 @@ fn rotates_scales_and_resets_reference_transforms() {
 
     let yaw = fixture
         .shared
+        .reference_state
         .references
         .get(&A)
         .and_then(|state| state.transform)
@@ -30,26 +41,18 @@ fn rotates_scales_and_resets_reference_transforms() {
     assert!((yaw.to_degrees() - 9.0).abs() < 1e-3, "{yaw}");
 
     fixture.call(0x13d, Some(A), &[z_number(0.5)]);
-    assert_eq!(
-        fixture.shared.references.get(&A).and_then(|s| s.scale),
-        Some(1.5)
-    );
+    assert_eq!(scale_override(&fixture), Some(1.5));
     fixture.call(0x13d, Some(A), &[z_number(1.0)]);
-    assert_eq!(
-        fixture.shared.references.get(&A).and_then(|s| s.scale),
-        Some(2.0)
-    );
+    assert_eq!(scale_override(&fixture), Some(2.0));
     fixture.call(0x13d, Some(A), &[z_number(-5.0)]);
-    assert_eq!(
-        fixture.shared.references.get(&A).and_then(|s| s.scale),
-        Some(0.5)
-    );
+    assert_eq!(scale_override(&fixture), Some(0.5));
 
     fixture.call(0x007, Some(A), &[axis(b'Z'), z_number(15.0)]);
     fixture.eval(0x011, A);
 
     let reset = fixture
         .shared
+        .reference_state
         .references
         .get(&A)
         .and_then(|state| state.transform)
@@ -115,6 +118,7 @@ fn places_references_at_health_percent() {
     assert_eq!(
         fixture
             .shared
+            .reference_state
             .references
             .get(&healthy)
             .and_then(|state| state.health),

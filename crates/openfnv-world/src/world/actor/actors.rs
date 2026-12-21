@@ -11,9 +11,9 @@ use crate::error::Result;
 use crate::form::FormHandle;
 use crate::world::World;
 
-/// Actor-related component tables keyed by form handle.
+/// Actor base, faction, race and class tables keyed by form handle.
 #[derive(Default)]
-pub(crate) struct ActorComponents {
+pub(crate) struct ActorBaseTables {
     /// Actor base records keyed by form.
     pub(crate) actor_bases: HashMap<FormHandle, ActorBase>,
 
@@ -25,7 +25,11 @@ pub(crate) struct ActorComponents {
 
     /// Class records keyed by form.
     pub(crate) classes: HashMap<FormHandle, Class>,
+}
 
+/// Perk, voice and appearance tables keyed by form handle.
+#[derive(Default)]
+pub(crate) struct ActorDetailTables {
     /// Perk records keyed by form.
     pub(crate) perks: HashMap<FormHandle, Perk>,
 
@@ -39,11 +43,21 @@ pub(crate) struct ActorComponents {
     pub(crate) eyes: HashMap<FormHandle, Eyes>,
 }
 
+/// Actor-related component tables keyed by form handle.
+#[derive(Default)]
+pub(crate) struct ActorComponents {
+    /// Actor base, faction, race and class tables.
+    pub(crate) bases: ActorBaseTables,
+
+    /// Perk, voice and appearance tables.
+    pub(crate) details: ActorDetailTables,
+}
+
 impl World {
     /// Stores actor configuration decoded from an `NPC_` or `CREA` record.
     pub fn set_actor_base(&mut self, form: FormHandle, value: ActorBase) -> Result<()> {
         self.require_kind(form, RecordKind::ActorBase)?;
-        self.actors.actor_bases.insert(form, value);
+        self.actors.bases.actor_bases.insert(form, value);
 
         Ok(())
     }
@@ -53,7 +67,7 @@ impl World {
     pub fn actor_base_by_form(&self, form: FormId) -> Option<&ActorBase> {
         let handle = self.form(form)?;
 
-        self.actors.actor_bases.get(&handle)
+        self.actors.bases.actor_bases.get(&handle)
     }
 
     /// Updates one loaded actor base's essential flag in place.
@@ -63,7 +77,7 @@ impl World {
         let Some(handle) = self.form(form) else {
             return false;
         };
-        let Some(actor) = self.actors.actor_bases.get_mut(&handle) else {
+        let Some(actor) = self.actors.bases.actor_bases.get_mut(&handle) else {
             return false;
         };
 
@@ -75,7 +89,7 @@ impl World {
     /// Stores one decoded `FACT` component.
     pub fn set_faction(&mut self, form: FormHandle, value: Faction) -> Result<()> {
         self.require_kind(form, RecordKind::Faction)?;
-        self.actors.factions.insert(form, value);
+        self.actors.bases.factions.insert(form, value);
 
         Ok(())
     }
@@ -85,7 +99,7 @@ impl World {
     pub fn faction_by_form(&self, form: FormId) -> Option<&Faction> {
         let handle = self.form(form)?;
 
-        self.actors.factions.get(&handle)
+        self.actors.bases.factions.get(&handle)
     }
 
     /// Returns whether one loaded form is a faction record.
@@ -97,7 +111,7 @@ impl World {
     /// Stores one decoded `RACE` component.
     pub fn set_race(&mut self, form: FormHandle, value: Race) -> Result<()> {
         self.require_kind(form, RecordKind::Race)?;
-        self.actors.races.insert(form, value);
+        self.actors.bases.races.insert(form, value);
 
         Ok(())
     }
@@ -107,7 +121,7 @@ impl World {
     pub fn race_by_form(&self, form: FormId) -> Option<&Race> {
         let handle = self.form(form)?;
 
-        self.actors.races.get(&handle)
+        self.actors.bases.races.get(&handle)
     }
 
     /// Returns whether one loaded form is a race record.
@@ -119,7 +133,7 @@ impl World {
     /// Stores one decoded `CLAS` component.
     pub fn set_class(&mut self, form: FormHandle, value: Class) -> Result<()> {
         self.require_kind(form, RecordKind::Class)?;
-        self.actors.classes.insert(form, value);
+        self.actors.bases.classes.insert(form, value);
 
         Ok(())
     }
@@ -129,7 +143,7 @@ impl World {
     pub fn class_by_form(&self, form: FormId) -> Option<&Class> {
         let handle = self.form(form)?;
 
-        self.actors.classes.get(&handle)
+        self.actors.bases.classes.get(&handle)
     }
 
     /// Returns whether one loaded form is a class record.
@@ -141,7 +155,7 @@ impl World {
     /// Stores one decoded `PERK` component.
     pub fn set_perk(&mut self, form: FormHandle, value: Perk) -> Result<()> {
         self.require_kind(form, RecordKind::Perk)?;
-        self.actors.perks.insert(form, value);
+        self.actors.details.perks.insert(form, value);
 
         Ok(())
     }
@@ -151,13 +165,13 @@ impl World {
     pub fn perk_by_form(&self, form: FormId) -> Option<&Perk> {
         let handle = self.form(form)?;
 
-        self.actors.perks.get(&handle)
+        self.actors.details.perks.get(&handle)
     }
 
     /// Stores one decoded `VTYP` component.
     pub fn set_voice_type(&mut self, form: FormHandle, value: VoiceType) -> Result<()> {
         self.require_kind(form, RecordKind::VoiceType)?;
-        self.actors.voice_types.insert(form, value);
+        self.actors.details.voice_types.insert(form, value);
 
         Ok(())
     }
@@ -167,13 +181,13 @@ impl World {
     pub fn voice_type_by_form(&self, form: FormId) -> Option<&VoiceType> {
         let handle = self.form(form)?;
 
-        self.actors.voice_types.get(&handle)
+        self.actors.details.voice_types.get(&handle)
     }
 
     /// Stores one decoded `HAIR` component.
     pub fn set_hair(&mut self, form: FormHandle, value: Hair) -> Result<()> {
         self.require_kind(form, RecordKind::Hair)?;
-        self.actors.hairs.insert(form, value);
+        self.actors.details.hairs.insert(form, value);
 
         Ok(())
     }
@@ -183,13 +197,13 @@ impl World {
     pub fn hair_by_form(&self, form: FormId) -> Option<&Hair> {
         let handle = self.form(form)?;
 
-        self.actors.hairs.get(&handle)
+        self.actors.details.hairs.get(&handle)
     }
 
     /// Stores one decoded `EYES` component.
     pub fn set_eyes(&mut self, form: FormHandle, value: Eyes) -> Result<()> {
         self.require_kind(form, RecordKind::Eyes)?;
-        self.actors.eyes.insert(form, value);
+        self.actors.details.eyes.insert(form, value);
 
         Ok(())
     }
@@ -199,7 +213,7 @@ impl World {
     pub fn eyes_by_form(&self, form: FormId) -> Option<&Eyes> {
         let handle = self.form(form)?;
 
-        self.actors.eyes.get(&handle)
+        self.actors.details.eyes.get(&handle)
     }
 
     /// Returns the actor base form behind a placed reference.
@@ -261,7 +275,7 @@ impl World {
     pub fn playable_races(&self) -> Vec<PlayableRace<'_>> {
         let mut rows = Vec::new();
 
-        for (handle, race) in &self.actors.races {
+        for (handle, race) in &self.actors.bases.races {
             if race.is_playable()
                 && let Some(form) = self.form_data(*handle)
             {
@@ -282,7 +296,7 @@ impl World {
     pub fn trait_perks(&self) -> Vec<TraitPerk<'_>> {
         let mut rows = Vec::new();
 
-        for (handle, perk) in &self.actors.perks {
+        for (handle, perk) in &self.actors.details.perks {
             if perk.is_trait
                 && perk.is_playable
                 && !perk.is_hidden

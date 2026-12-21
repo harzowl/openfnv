@@ -1,6 +1,7 @@
 //! Actor base, value, identity, faction and class records.
 
 pub(crate) mod actor_base;
+pub(crate) mod actor_components;
 pub(crate) mod actor_value;
 pub(crate) mod appearance;
 pub(crate) mod class;

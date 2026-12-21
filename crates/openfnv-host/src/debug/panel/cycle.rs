@@ -73,7 +73,7 @@ pub(crate) struct WeatherCycleHoverQuery {
 /// Returns whether the debug panel is open on its Debug page with a click.
 fn panel_click(ui: &DebugUi, mouse: &ButtonInput<MouseButton>) -> bool {
     ui.active_tab == (DebugTab::InGame { index: 0 })
-        && ui.panel_visible
+        && ui.panel_visible()
         && mouse.just_pressed(MouseButton::Left)
 }
 
@@ -166,9 +166,10 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
 /// Appends loaded rain or snow weathers that no active list already provides.
 fn append_precipitation_weathers(world: &World, ids: &mut Vec<FormId>) {
     for entry in world.weather_records() {
-        let flagged = entry.weather.weather_data.flags() & 0x0c != 0;
+        let flagged = entry.weather.packed.flags() & 0x0c != 0;
         let has_model = entry
             .weather
+            .identity
             .precipitation_model
             .as_deref()
             .is_some_and(|path| !path.is_empty());

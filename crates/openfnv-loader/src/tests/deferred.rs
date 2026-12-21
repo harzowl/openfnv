@@ -249,34 +249,10 @@ fn deferred_window_loads_only_needed_cells_within_budget() {
     assert_eq!(cells.stats(), stats_after_first);
 }
 
-#[test]
-fn deferred_cells_match_eager_world_after_window_load() {
-    let bytes = plugin_bytes(false);
-    let fixture = openfnv_test_support::write_temp("lazy.esp", &bytes);
-    let set = PluginSet::open([fixture.path]).expect("eager set");
-    let mut eager = World::new();
-    let eager_stats = LoadStats::load_set(&set, &mut eager).expect("eager load");
-    let (_dir, mut lazy, mut cells) = deferred_fixture("lazy.esp", &bytes);
-    let initial_stats = cells.stats();
-
-    let cell_id = FormId::from_raw(0x900);
+fn assert_lazy_cell_matches_eager(lazy: &World, eager: &World, cell_id: FormId) {
     let cell = lazy.cell_by_id(cell_id).expect("cell metadata eager");
-    assert!(lazy.landscape(cell).is_none());
-    assert!(lazy.references().next().is_none());
-    assert_eq!(initial_stats.references, 0);
-    assert_eq!(initial_stats.landscapes, 0);
-    assert!(cells.pending_records() > 0);
-    assert_eq!(cells.loaded_cell_count(), 0);
-
-    let loaded = cells
-        .ensure_window(&mut lazy, cell, 0)
-        .expect("window load");
-
-    assert!(cells.loaded_cell_count() >= 1);
-    assert_eq!(loaded.landscapes, eager_stats.landscapes);
-    assert_eq!(loaded.references, eager_stats.references);
-
     let eager_cell = eager.cell_by_id(cell_id).expect("eager cell");
+
     assert_eq!(
         lazy.landscape(cell)
             .and_then(|value| value.heights.as_ref())
@@ -303,6 +279,35 @@ fn deferred_cells_match_eager_world_after_window_load() {
         lazy.form(FormId::from_raw(0x801)).expect("stat")
     );
     assert_eq!(reference.data().transform.position.x, 10.0);
+}
+
+#[test]
+fn deferred_cells_match_eager_world_after_window_load() {
+    let bytes = plugin_bytes(false);
+    let fixture = openfnv_test_support::write_temp("lazy.esp", &bytes);
+    let set = PluginSet::open([fixture.path]).expect("eager set");
+    let mut eager = World::new();
+    let eager_stats = LoadStats::load_set(&set, &mut eager).expect("eager load");
+    let (_dir, mut lazy, mut cells) = deferred_fixture("lazy.esp", &bytes);
+    let initial_stats = cells.stats();
+
+    let cell_id = FormId::from_raw(0x900);
+    let cell = lazy.cell_by_id(cell_id).expect("cell metadata eager");
+    assert!(lazy.landscape(cell).is_none());
+    assert!(lazy.references().next().is_none());
+    assert_eq!(initial_stats.references, 0);
+    assert_eq!(initial_stats.landscapes, 0);
+    assert!(cells.pending_records() > 0);
+    assert_eq!(cells.loaded_cell_count(), 0);
+
+    let loaded = cells
+        .ensure_window(&mut lazy, cell, 0)
+        .expect("window load");
+
+    assert!(cells.loaded_cell_count() >= 1);
+    assert_eq!(loaded.landscapes, eager_stats.landscapes);
+    assert_eq!(loaded.references, eager_stats.references);
+    assert_lazy_cell_matches_eager(&lazy, &eager, cell_id);
 }
 
 #[test]

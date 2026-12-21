@@ -23,30 +23,25 @@ mod inventory;
 mod opening;
 mod quest;
 mod queue;
+mod settings;
 mod snapshot;
 mod variables;
 
 use queue::*;
+use settings::RuntimeSettings;
 
 pub use snapshot::{
     FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
-    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
+    QuestSnapshot, QuestSnapshotProgress, ReferenceExtraOverrides, ReferenceLockSnapshot,
+    ReferenceShapeOverrides, ReferenceSnapshot, ScriptSnapshot, ScriptSnapshotFlags, SnapshotValue,
 };
 
 /// Original default for `fQuestScriptDelayTime`, in seconds.
 const DEFAULT_QUEST_SCRIPT_DELAY: f32 = 5.0;
 
-/// One enabled quest script instance and its delay timer.
-struct QuestScript {
-    /// Quest form that owns the script.
-    quest: FormId,
-
-    /// Script form being executed.
-    script: FormId,
-
-    /// Persistent local variable store.
-    locals: Locals,
-
+/// Timing, delay, stagger and failure flags for one quest script instance.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct QuestScriptState {
     /// Remaining seconds before the next run.
     delay: f32,
 
@@ -69,6 +64,35 @@ struct QuestScript {
     failed: bool,
 }
 
+/// One enabled quest script instance and its delay timer.
+struct QuestScript {
+    /// Quest form that owns the script.
+    quest: FormId,
+
+    /// Script form being executed.
+    script: FormId,
+
+    /// Persistent local variable store.
+    locals: Locals,
+
+    /// Timing, delay, stagger and failure state.
+    state: QuestScriptState,
+}
+
+impl std::ops::Deref for QuestScript {
+    type Target = QuestScriptState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for QuestScript {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.state
+    }
+}
+
 /// Session-owned script locals, timers and dynamic reference state.
 pub struct ScriptRuntime {
     /// Enabled start-game-enabled quest scripts in data-handler order.
@@ -77,11 +101,8 @@ pub struct ScriptRuntime {
     /// Dynamic globals and reference overrides shared by all scripts.
     shared: SharedState,
 
-    /// Logical processor count selecting the queued script task path.
-    processor_count: u32,
-
-    /// Whether quest script processing is enabled.
-    scripts_enabled: bool,
+    /// Processor count and quest-script processing switch.
+    settings: RuntimeSettings,
 
     /// Scripted references in the current cell in discovery order.
     reference_scripts: Vec<opening::ReferenceScript>,
@@ -101,7 +122,7 @@ impl ScriptRuntime {
         let mut init_counter = 0u32;
 
         for openfnv_world::StartGameScript {
-            handle: quest_form,
+            link,
             quest,
             script_id,
             script,
@@ -117,7 +138,7 @@ impl ScriptRuntime {
                 continue;
             }
 
-            let Some(quest_id) = world.form_data(quest_form).map(|form| form.id()) else {
+            let Some(quest_id) = world.form_data(link.handle).map(|form| form.id()) else {
                 continue;
             };
             let own_delay = quest.script_delay.max(0.0);
@@ -144,14 +165,11 @@ impl ScriptRuntime {
             tracing::debug!(skipped, "quest scripts with unimplemented commands");
         }
 
-        let mut shared = SharedState {
-            button_pressed: -1,
-            ..SharedState::default()
-        };
+        let mut shared = SharedState::default();
 
         for quest in &quests {
             shared.publish_quest_locals(quest.quest, quest.script, &quest.locals);
-            shared.quests.insert(
+            shared.quest_state.quests.insert(
                 quest.quest,
                 QuestRuntime {
                     running: true,
@@ -166,8 +184,10 @@ impl ScriptRuntime {
         Self {
             quests,
             shared,
-            processor_count,
-            scripts_enabled: true,
+            settings: RuntimeSettings {
+                processor_count,
+                scripts_enabled: true,
+            },
             reference_scripts: Vec::new(),
             reference_cell: None,
             failed_reference_scripts: std::collections::BTreeSet::new(),
@@ -177,36 +197,36 @@ impl ScriptRuntime {
     /// Overrides the logical processor count used by the script task queue.
     #[cfg(test)]
     pub(crate) fn set_processor_count(&mut self, count: u32) {
-        self.processor_count = count.max(1);
+        self.settings.processor_count = count.max(1);
     }
 
     /// Overrides the random seed used by script draws in tests.
     #[cfg(test)]
     pub(crate) fn set_random_seed(&mut self, seed: u32) {
-        self.shared.random = crate::random::RandomGenerator::with_seed(seed);
+        self.shared.clock.random = crate::random::RandomGenerator::with_seed(seed);
     }
 
     /// Returns whether quest script processing is enabled.
     #[must_use]
     pub const fn script_processing_enabled(&self) -> bool {
-        self.scripts_enabled
+        self.settings.scripts_enabled
     }
 
     /// Toggles quest script processing and returns the new state.
     pub fn toggle_script_processing(&mut self) -> bool {
-        self.scripts_enabled = !self.scripts_enabled;
+        self.settings.scripts_enabled = !self.settings.scripts_enabled;
 
-        self.scripts_enabled
+        self.settings.scripts_enabled
     }
 
     /// Drains the latest time multiplier action for the session to apply.
     pub fn take_time_multiplier_action(&mut self) -> Option<TimeMultiplierAction> {
-        self.shared.time_multiplier.take()
+        self.shared.clock.time_multiplier.take()
     }
 
     /// Drains weather changes requested by scripts for the session to apply.
     pub fn take_weather_actions(&mut self) -> Vec<WeatherAction> {
-        std::mem::take(&mut self.shared.weather_actions)
+        std::mem::take(&mut self.shared.reference_state.weather_actions)
     }
 
     /// Updates the default quest script delay used for stagger and reloads.
@@ -246,7 +266,7 @@ impl ScriptRuntime {
 
     /// Runs due quest scripts for one frame in quest-list order.
     pub fn update(&mut self, world: &mut World, delta: Seconds, view: &ScriptView) {
-        if !self.scripts_enabled {
+        if !self.settings.scripts_enabled {
             return;
         }
 
@@ -254,12 +274,12 @@ impl ScriptRuntime {
         let Self {
             quests,
             shared,
-            processor_count,
+            settings,
             ..
         } = self;
 
         for quest in quests.iter_mut() {
-            if let Some(delay) = shared.quest_delays.get(&quest.quest) {
+            if let Some(delay) = shared.quest_state.quest_delays.get(&quest.quest) {
                 quest.own_delay = *delay;
             }
         }
@@ -270,6 +290,7 @@ impl ScriptRuntime {
             }
 
             if shared
+                .quest_state
                 .quests
                 .get(&quest.quest)
                 .is_some_and(|state| !state.running)
@@ -292,7 +313,8 @@ impl ScriptRuntime {
             } else {
                 elapsed
             });
-            let mut host = HostAdapter::timed(&mut *world, view, shared, seconds, *processor_count);
+            let mut host =
+                HostAdapter::timed(&mut *world, view, shared, seconds, settings.processor_count);
 
             let result = vm::run_script(&script, &mut quest.locals, &mut host);
 
@@ -314,54 +336,54 @@ impl ScriptRuntime {
             }
         }
 
-        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, settings.processor_count);
         self.update_reference_scripts(world, view, elapsed);
 
         let Self {
             quests,
             shared,
-            processor_count,
+            settings,
             ..
         } = self;
-        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, settings.processor_count);
     }
 
     /// Drains session actions queued by script commands since the last call.
     pub fn take_actions(&mut self) -> Vec<ScriptAction> {
-        std::mem::take(&mut self.shared.actions)
+        std::mem::take(&mut self.shared.presentation.actions)
     }
 
     /// Returns the current player profile snapshot.
     #[must_use]
     pub fn profile(&self) -> &PlayerProfile {
-        &self.shared.player
+        &self.shared.presentation.player
     }
 
     /// Replaces the player profile before the next script run.
     pub fn set_profile(&mut self, profile: PlayerProfile) {
-        self.shared.player = profile;
+        self.shared.presentation.player = profile;
     }
 
     /// Returns the disabled player control categories.
     #[must_use]
     pub const fn player_controls(&self) -> DisabledControls {
-        self.shared.controls
+        self.shared.presentation.controls
     }
 
     /// Returns and clears the script-requested player pose replacement.
     pub fn take_player_transform(&mut self) -> Option<openfnv_data::Transform> {
-        self.shared.player_transform.take()
+        self.shared.presentation.player_transform.take()
     }
 
     /// Returns and clears the script-requested player scale replacement.
     pub fn take_player_scale(&mut self) -> Option<f32> {
-        self.shared.player_scale.take()
+        self.shared.presentation.player_scale.take()
     }
 
     /// Returns the active image-space modifier forms in apply order.
     #[must_use]
     pub fn active_image_spaces(&self) -> &[FormId] {
-        &self.shared.image_spaces
+        &self.shared.presentation.image_spaces
     }
 
     /// Returns how many quest script instances passed the support screen.
@@ -373,19 +395,19 @@ impl ScriptRuntime {
     /// Returns one reference transform override for tests.
     #[cfg(test)]
     pub(crate) fn reference_transform(&self, form: FormId) -> Option<openfnv_data::Transform> {
-        self.shared.references.get(&form)?.transform
+        self.shared.reference_state.references.get(&form)?.transform
     }
 
     /// Returns one reference enabled override for tests.
     #[cfg(test)]
     pub(crate) fn reference_enabled_override(&self, form: FormId) -> Option<bool> {
-        self.shared.references.get(&form)?.enabled
+        self.shared.reference_state.references.get(&form)?.enabled
     }
 
     /// Returns quest processing delay overrides for tests.
     #[cfg(test)]
     pub(crate) fn quest_delay_overrides(&self) -> BTreeMap<FormId, f32> {
-        self.shared.quest_delays.clone()
+        self.shared.quest_state.quest_delays.clone()
     }
 
     /// Returns how many quest-local snapshots have been published for tests.
@@ -393,7 +415,7 @@ impl ScriptRuntime {
     /// Initial construction publishes each quest once; unchanged runs add none.
     #[cfg(test)]
     pub(crate) fn quest_local_snapshot_updates(&self) -> usize {
-        self.shared.quest_local_snapshot_updates
+        self.shared.global_vars.quest_local_snapshot_updates
     }
 
     /// Returns how many copy-on-write local maps were copied for tests.
@@ -412,7 +434,7 @@ impl ScriptRuntime {
     pub fn active_activators(&self, world: &World) -> Vec<super::ActiveActivator> {
         let mut active = Vec::new();
 
-        for (id, state) in &self.shared.references {
+        for (id, state) in &self.shared.reference_state.references {
             if state.enabled != Some(true) {
                 continue;
             }
@@ -445,9 +467,11 @@ impl ScriptRuntime {
 
             active.push(super::ActiveActivator {
                 form: *id,
-                model: model.to_string(),
                 transform: state.transform.unwrap_or(reference.data().transform),
-                scale: state.scale.unwrap_or(reference.data().scale),
+                visual: super::ActivatorVisual {
+                    model: model.to_string(),
+                    scale: state.scale.unwrap_or(reference.data().scale),
+                },
             });
         }
 

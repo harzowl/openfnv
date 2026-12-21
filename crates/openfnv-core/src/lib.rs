@@ -13,15 +13,16 @@ mod jobs;
 mod units;
 mod vector;
 
-pub use arena::{Arena, ArenaEntry, Handle};
+pub use arena::{Arena, ArenaEntry, ArenaValue, Handle};
 pub use color::{ByteRgba, Rgb, Rgba};
 pub use form_id::{FormId, ObjectId, PluginId, ResolvedFormId};
 pub use geometry::{
-    AxisAngle, Quaternion, RotationMatrix, RotationRow, TransformMatrix, TransformRow, Triangle,
+    AxisAngle, Quaternion, RotationComponents, RotationMatrix, RotationRow, TransformMatrix,
+    TransformRow, Triangle,
 };
 pub use jobs::{
-    CancelToken, JobOutcome, JobPhase, JobPolicy, JobResponse, JobService, JobStatus, KeyedService,
-    WindowError, WindowKey, WindowResponse,
+    CancelToken, JobCounters, JobOutcome, JobPhase, JobPolicy, JobResponse, JobService, JobStatus,
+    KeyedService, WindowError, WindowKey, WindowResponse, WindowResult, WindowSpec,
 };
 pub use units::{Degrees, GameTime, GameUnits, GameUnitsPerSecond, Radians, Seconds};
 pub use vector::{

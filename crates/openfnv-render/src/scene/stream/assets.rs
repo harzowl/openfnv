@@ -4,6 +4,7 @@ use bevy::prelude::*;
 
 use super::{ChunkStreamResource, SpawnAssets, SpawnOptions};
 use crate::material::world::WorldMaterial;
+use crate::scene::spawn::SceneSpawnTuning;
 use crate::settings::RenderSettings;
 use crate::sky::SkyLookFrame;
 use crate::terrain::material::{TerrainMaterial, TerrainUniform};
@@ -35,8 +36,10 @@ pub(crate) fn spawn_chunk_stream<R: ChunkStreamResource>(
     stream.chunks_mut().spawn(
         &mut commands,
         SpawnOptions {
-            transparency_coverage: settings.transparency_coverage(),
-            object_fade_multiplier: settings.lod().object_fade_multiplier,
+            tuning: SceneSpawnTuning {
+                transparency_coverage: settings.transparency_coverage(),
+                object_fade_multiplier: settings.lod().fades.object_fade_multiplier,
+            },
             terrain_uniform: TerrainUniform::from_look(sky_frame.look_or_neutral()),
         },
         SpawnAssets {

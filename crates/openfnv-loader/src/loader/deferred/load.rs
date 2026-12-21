@@ -12,6 +12,7 @@ use crate::loader::group;
 
 use super::{
     DecodedBatch, DecodedPayload, DeferredCells, DeferredKind, DeferredLoad, DeferredRecord,
+    ReferencePayload,
 };
 
 /// Resolves a file-local FormID using a library and plugin index.
@@ -97,16 +98,22 @@ impl DeferredCells {
             let Some(kind) = RecordKind::from_signature(info.signature) else {
                 continue;
             };
-            let id = resolve_library(&self.library, index, info.form_id)?;
+            let id = resolve_library(&self.source.library, index, info.form_id)?;
 
             match kind {
                 kind if kind.is_reference() => {}
                 RecordKind::Landscape => {
-                    let cell_id =
-                        cell_id_of_library(plugin, &self.library, index, world, id, info.group)?;
+                    let cell_id = cell_id_of_library(
+                        plugin,
+                        &self.source.library,
+                        index,
+                        world,
+                        id,
+                        info.group,
+                    )?;
                     self.record_landscape(index, *info, cell_id, id);
                 }
-                _ => stats.load_component(plugin, self.library.load_order(), world, info)?,
+                _ => stats.load_component(plugin, self.source.library.load_order(), world, info)?,
             }
         }
 
@@ -125,8 +132,9 @@ impl DeferredCells {
                 continue;
             }
 
-            let id = resolve_library(&self.library, index, info.form_id)?;
-            let cell_id = cell_id_of_library(plugin, &self.library, index, world, id, info.group)?;
+            let id = resolve_library(&self.source.library, index, info.form_id)?;
+            let cell_id =
+                cell_id_of_library(plugin, &self.source.library, index, world, id, info.group)?;
             let persistent = group::persistent(plugin.groups(), info.group);
             self.record_reference(index, *info, cell_id, id, persistent);
         }
@@ -150,7 +158,7 @@ impl DeferredCells {
             records.push(*record);
         }
 
-        match DecodedBatch::decode_pending(&self.library, &records, &|| false)? {
+        match DecodedBatch::decode_pending(&self.source.library, &records, &|| false)? {
             Some(batch) => Ok(batch),
             None => Ok(DecodedBatch::default()),
         }
@@ -160,16 +168,18 @@ impl DeferredCells {
     pub(super) fn apply_decoded(&mut self, world: &mut World, batch: DecodedBatch) -> Result<()> {
         let _span = tracing::trace_span!("apply_cell_payload").entered();
         let counts = self.validate_payloads(world, &batch.payloads)?;
+        let skipped_references = batch.counts.skipped_references;
+        let skipped_landscapes = batch.counts.skipped_landscapes;
         let landscapes = self.apply_payloads(world, batch.payloads)?;
         self.stats.references += counts.references;
         self.stats.landscapes += landscapes;
-        self.stats.skipped_references += batch.skipped_references + counts.skipped_references;
-        self.stats.skipped_landscapes += batch.skipped_landscapes;
+        self.stats.skipped_references += skipped_references + counts.skipped_references;
+        self.stats.skipped_landscapes += skipped_landscapes;
         tracing::trace!(
             references = counts.references,
             landscapes,
-            skipped_references = batch.skipped_references + counts.skipped_references,
-            skipped_landscapes = batch.skipped_landscapes,
+            skipped_references = skipped_references + counts.skipped_references,
+            skipped_landscapes = skipped_landscapes,
             "cell payload applied"
         );
 
@@ -188,11 +198,12 @@ impl DeferredCells {
                     }
                 }
                 DecodedPayload::Reference {
-                    plugin,
                     cell,
                     form,
-                    data,
+                    payload,
                 } => {
+                    let ReferencePayload { plugin, data } = payload;
+
                     if world.cell_by_id(*cell).is_none() {
                         return Err(LoadError::MissingCell { cell: *cell });
                     }
@@ -227,11 +238,11 @@ impl DeferredCells {
                     landscapes += 1;
                 }
                 DecodedPayload::Reference {
-                    plugin,
                     cell,
                     form,
-                    data,
+                    payload,
                 } => {
+                    let ReferencePayload { plugin, data } = payload;
                     self.place_reference(world, plugin, cell, form, data)?;
                 }
             }
@@ -349,34 +360,48 @@ fn decode_record(
     };
 
     match record.kind {
-        DeferredKind::Landscape => {
-            let Some(data) = decode_landscape(library, source, plugin, &record.info)? else {
-                return Ok(DecodedRecord::SkippedLandscape);
-            };
-
-            let payload = DecodedPayload::Landscape {
-                cell: record.cell,
-                data,
-            };
-
-            Ok(DecodedRecord::Payload { payload })
-        }
-        DeferredKind::Reference => {
-            let Some(data) = decode_reference(library, source, plugin, &record.info, record.form)?
-            else {
-                return Ok(DecodedRecord::SkippedReference);
-            };
-
-            let payload = DecodedPayload::Reference {
-                plugin,
-                cell: record.cell,
-                form: record.form,
-                data,
-            };
-
-            Ok(DecodedRecord::Payload { payload })
-        }
+        DeferredKind::Landscape => decode_landscape_record(library, source, plugin, record),
+        DeferredKind::Reference => decode_reference_record(library, source, plugin, record),
     }
+}
+
+/// Decodes and wraps one deferred landscape record.
+fn decode_landscape_record(
+    library: &openfnv_formats_esm::PluginLibrary,
+    source: &mut PluginRecordSource,
+    plugin: usize,
+    record: &DeferredRecord,
+) -> Result<DecodedRecord> {
+    let Some(data) = decode_landscape(library, source, plugin, &record.info)? else {
+        return Ok(DecodedRecord::SkippedLandscape);
+    };
+
+    Ok(DecodedRecord::Payload {
+        payload: DecodedPayload::Landscape {
+            cell: record.cell,
+            data,
+        },
+    })
+}
+
+/// Decodes and wraps one deferred reference record.
+fn decode_reference_record(
+    library: &openfnv_formats_esm::PluginLibrary,
+    source: &mut PluginRecordSource,
+    plugin: usize,
+    record: &DeferredRecord,
+) -> Result<DecodedRecord> {
+    let Some(data) = decode_reference(library, source, plugin, &record.info, record.form)? else {
+        return Ok(DecodedRecord::SkippedReference);
+    };
+
+    Ok(DecodedRecord::Payload {
+        payload: DecodedPayload::Reference {
+            cell: record.cell,
+            form: record.form,
+            payload: ReferencePayload { plugin, data },
+        },
+    })
 }
 
 /// Decodes one landscape without touching the world.

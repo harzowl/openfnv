@@ -25,10 +25,11 @@ fn main() -> ExitCode {
         Err(error) => return fail(error),
     };
     let Loaded {
-        settings,
+        values,
         guards,
         audit: _,
     } = loaded;
+    let settings = values.settings;
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
     let loaded_world =
@@ -51,18 +52,7 @@ fn main() -> ExitCode {
     app.insert_resource(ClearColor(Color::BLACK))
         .add_plugins(
             DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "OpenFNV".to_string(),
-                        ..Window::default()
-                    }),
-                    primary_cursor_options: Some(CursorOptions {
-                        visible: false,
-                        grab_mode: CursorGrabMode::Locked,
-                        ..CursorOptions::default()
-                    }),
-                    ..WindowPlugin::default()
-                })
+                .set(window_plugin())
                 // The app owns the shared repo_tools subscriber and panic hook.
                 .disable::<bevy::log::LogPlugin>(),
         )
@@ -78,6 +68,22 @@ fn main() -> ExitCode {
     drop(guards);
 
     ExitCode::SUCCESS
+}
+
+/// Builds the window presentation used by the game app.
+fn window_plugin() -> WindowPlugin {
+    WindowPlugin {
+        primary_window: Some(Window {
+            title: "OpenFNV".to_string(),
+            ..Window::default()
+        }),
+        primary_cursor_options: Some(CursorOptions {
+            visible: false,
+            grab_mode: CursorGrabMode::Locked,
+            ..CursorOptions::default()
+        }),
+        ..WindowPlugin::default()
+    }
 }
 
 /// Installs runtime and in-game settings resources from the loaded config.

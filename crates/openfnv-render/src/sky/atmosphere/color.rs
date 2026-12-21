@@ -6,6 +6,7 @@ use openfnv_data::{
     WeatherSlot,
 };
 
+use crate::sky::atmosphere::cloud_scroll::CloudScrollSpeed;
 use crate::sky::celestial::sun::Timing;
 pub(crate) use crate::sky::celestial::sun::WeatherBlend;
 
@@ -90,7 +91,7 @@ pub(crate) fn blend_colors(colors: WeatherColors, mix: WeatherBlend) -> Rgb {
     let first = color(colors.get(mix.first));
     let second = color(colors.get(mix.second));
 
-    mix_rgb(first, second, mix.weight)
+    mix_rgb(first, second, mix.weight.value())
 }
 
 /// Mixes two normalized RGB colours by `weight`.
@@ -142,7 +143,7 @@ pub(crate) struct CloudLayer {
     pub color: Rgb,
 
     /// UV scroll speed derived from the weather cloud-speed byte.
-    pub speed: f32,
+    pub speed: CloudScrollSpeed,
 }
 
 /// Four resolved cloud layers in model order.
@@ -307,7 +308,7 @@ impl CloudLayer {
         index: usize,
         blend: WeatherBlend,
     ) -> Self {
-        let wind = f32::from(weather.weather_data.wind_speed()) / 255.0;
+        let wind = f32::from(weather.packed.wind_speed()) / 255.0;
         let source = cloud_source(weather, index);
         let previous_source = previous.map(|previous| cloud_source(previous, index));
         let previous_speed = previous.zip(previous_source).map(|(previous, source)| {
@@ -324,7 +325,7 @@ impl CloudLayer {
                 .filter(|path| !path.is_empty()),
             texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
             color: cloud_color(weather, previous, percent, index, blend),
-            speed: speed * MAX_CLOUD_SPEED * wind,
+            speed: CloudScrollSpeed::new(speed * MAX_CLOUD_SPEED * wind),
         }
     }
 }
@@ -341,7 +342,7 @@ fn cloud_color(
     let mut current_first = cloud_color_at(weather, index, blend.first);
     let mut current_second = cloud_color_at(weather, index, blend.second);
     let Some(previous) = previous else {
-        return blend_cloud_slots(current_first, current_second, blend.weight);
+        return blend_cloud_slots(current_first, current_second, blend.weight.value());
     };
     let mut previous_first = cloud_color_at(previous, index, blend.first);
     let mut previous_second = cloud_color_at(previous, index, blend.second);
@@ -362,8 +363,8 @@ fn cloud_color(
         previous_second = current_second;
     }
 
-    let current = blend_cloud_slots(current_first, current_second, blend.weight);
-    let previous = blend_cloud_slots(previous_first, previous_second, blend.weight);
+    let current = blend_cloud_slots(current_first, current_second, blend.weight.value());
+    let previous = blend_cloud_slots(previous_first, previous_second, blend.weight.value());
 
     mix_rgb(current, previous, percent)
 }
@@ -376,7 +377,7 @@ fn blend_cloud_slots(first: ByteRgba, second: ByteRgba, weight: f32) -> Rgb {
 /// Returns one cloud layer's stored colour for a time slot, or the built-in
 /// default colour when the weather has zero cloud layers.
 pub(crate) fn cloud_color_at(weather: &Weather, index: usize, slot: WeatherSlot) -> ByteRgba {
-    let layers = weather.cloud_layer_count as usize;
+    let layers = weather.cloud_layer_count.value() as usize;
 
     if layers == 0 {
         return match slot {
@@ -449,7 +450,7 @@ fn is_black(color: ByteRgba) -> bool {
 
 /// Returns the cloud layer source index, wrapping past the layer count to layer zero.
 fn cloud_source(weather: &Weather, index: usize) -> usize {
-    let layers = weather.cloud_layer_count as usize;
+    let layers = weather.cloud_layer_count.value() as usize;
 
     if layers > 0 && index >= layers {
         0

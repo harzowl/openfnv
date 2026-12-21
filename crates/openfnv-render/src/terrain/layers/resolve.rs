@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use openfnv_core::FormId;
 use openfnv_data::Quadrant;
 
-use super::merge::{LayerKey, MergedQuadrant};
+use super::merge::{LayerKey, LayerWeight, MergedQuadrant};
 use super::{TerrainBoundarySnapshot, TerrainLayerStack};
 
 /// Maximum texture layers one terrain mesh material can sample.
@@ -97,7 +97,7 @@ struct VertexEntry {
     texture: FormId,
 
     /// Blend weight.
-    weight: f32,
+    weight: LayerWeight,
 }
 
 /// One quadrant's deduplicated texture palette in shader binding order.
@@ -204,7 +204,7 @@ impl Palette {
         for entries in vertex_entries {
             for entry in entries {
                 if let Some(index) = self.index(&entry.key) {
-                    totals[index] += entry.weight;
+                    totals[index] += entry.weight.value();
                 }
             }
         }
@@ -252,10 +252,12 @@ fn sample_vertices(
 ) -> Vec<Vec<VertexEntry>> {
     let sample_side = Quadrant::sample_side();
     let context = SampleContext {
-        grid_x,
-        grid_y,
-        tile_x: grid_x * 2 + i32::from(quadrant.column() as u8),
-        tile_y: grid_y * 2 + i32::from(quadrant.row() as u8),
+        tile: SampleTile::new(
+            grid_x,
+            grid_y,
+            grid_x * 2 + i32::from(quadrant.column() as u8),
+            grid_y * 2 + i32::from(quadrant.row() as u8),
+        ),
         own_merged,
         own_quadrants,
         owners,
@@ -267,7 +269,7 @@ fn sample_vertices(
             let source = vertex_source(column, row, &context);
             let entries = source
                 .quadrant
-                .vertex_layers(source.vertex)
+                .vertex_layers(source.vertex.value())
                 .map(|layer| VertexEntry {
                     key: layer.key.clone(),
                     texture: layer.texture,
@@ -282,8 +284,9 @@ fn sample_vertices(
     result
 }
 
-/// One quadrant's tile coordinates and available owner quadrants.
-struct SampleContext<'a> {
+/// Owning cell grid and half-cell tile coordinates for one quadrant sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SampleTile {
     /// Exterior grid X of the owning cell.
     grid_x: i32,
 
@@ -295,6 +298,59 @@ struct SampleContext<'a> {
 
     /// Tile row on the half-cell grid.
     tile_y: i32,
+}
+
+impl SampleTile {
+    /// Builds the sample tile context from cell grid and tile coordinates.
+    const fn new(grid_x: i32, grid_y: i32, tile_x: i32, tile_y: i32) -> Self {
+        Self {
+            grid_x,
+            grid_y,
+            tile_x,
+            tile_y,
+        }
+    }
+
+    /// Returns the world X coordinate of one tile sample column.
+    fn world_x(self, column: usize) -> i32 {
+        self.tile_x * TILE_SAMPLE_STRIDE + column as i32
+    }
+
+    /// Returns the world Y coordinate of one tile sample row.
+    fn world_y(self, row: usize) -> i32 {
+        self.tile_y * TILE_SAMPLE_STRIDE + row as i32
+    }
+
+    /// Returns the owner tile X containing one world X coordinate.
+    const fn owner_tile_x(self, world_x: i32) -> i32 {
+        (world_x - 1).div_euclid(TILE_SAMPLE_STRIDE)
+    }
+
+    /// Returns the owner tile Y containing one world Y coordinate.
+    const fn owner_tile_y(self, world_y: i32) -> i32 {
+        (world_y - 1).div_euclid(TILE_SAMPLE_STRIDE)
+    }
+
+    /// Returns the owning exterior cell coordinate for one owner tile.
+    const fn owner_cell(owner_tile: i32) -> i32 {
+        owner_tile.div_euclid(2)
+    }
+
+    /// Returns whether an exterior cell coordinate is this owning cell.
+    const fn owns(self, cell_x: i32, cell_y: i32) -> bool {
+        cell_x == self.grid_x && cell_y == self.grid_y
+    }
+
+    /// Returns one cell coordinate relative to the owning cell.
+    const fn cell_offset(self, owner_cell: i32, own_cell: i32) -> i32 {
+        owner_cell - own_cell
+    }
+}
+
+/// One quadrant's tile coordinates and available owner quadrants.
+struct SampleContext<'a> {
+    /// Owning cell grid and tile coordinates.
+    tile: SampleTile,
 
     /// This quadrant's own merged layers.
     own_merged: &'a MergedQuadrant,
@@ -306,13 +362,74 @@ struct SampleContext<'a> {
     owners: &'a OwnerQuadrants,
 }
 
+/// Vertex index within one merged quadrant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VertexIndex {
+    /// Grid-order vertex index.
+    index: usize,
+}
+
+impl VertexIndex {
+    /// Builds a vertex index.
+    const fn new(index: usize) -> Self {
+        Self { index }
+    }
+
+    /// Returns the numeric vertex index.
+    const fn value(self) -> usize {
+        self.index
+    }
+}
+
 /// Owner quadrant and vertex index resolved for one tile sample.
 struct VertexSource<'a> {
     /// Quadrant that canonically owns the sampled vertex.
     quadrant: &'a MergedQuadrant,
 
     /// Vertex index within `quadrant`.
-    vertex: usize,
+    vertex: VertexIndex,
+}
+
+/// Resolves a boundary sample from its owning tile or neighbour quadrant.
+fn boundary_source<'a>(
+    tile: SampleTile,
+    world_x: i32,
+    world_y: i32,
+    own_vertex: VertexIndex,
+    context: &'a SampleContext<'a>,
+) -> VertexSource<'a> {
+    let sample_side = Quadrant::sample_side();
+    let (owner_x, owner_y) = (tile.owner_tile_x(world_x), tile.owner_tile_y(world_y));
+    let column = (owner_x - tile.grid_x * 2).rem_euclid(2);
+    let row = (owner_y - tile.grid_y * 2).rem_euclid(2);
+    let owner_vertex = VertexIndex::new(
+        usize::try_from(world_y - owner_y * TILE_SAMPLE_STRIDE).unwrap_or_default() * sample_side
+            + usize::try_from(world_x - owner_x * TILE_SAMPLE_STRIDE).unwrap_or_default(),
+    );
+    let cell_x = SampleTile::owner_cell(owner_x);
+    let cell_y = SampleTile::owner_cell(owner_y);
+
+    if tile.owns(cell_x, cell_y) {
+        return VertexSource {
+            quadrant: &context.own_quadrants[usize::try_from(row * 2 + column).unwrap_or_default()],
+            vertex: owner_vertex,
+        };
+    }
+
+    let source = context.owners.quadrant_at(
+        tile.cell_offset(cell_x, tile.grid_x),
+        tile.cell_offset(cell_y, tile.grid_y),
+        column,
+        row,
+    );
+
+    VertexSource {
+        quadrant: source.unwrap_or(context.own_merged),
+        vertex: match source {
+            Some(_) => owner_vertex,
+            None => own_vertex,
+        },
+    }
 }
 
 /// Returns the owner quadrant and vertex index for one tile sample.
@@ -321,8 +438,7 @@ fn vertex_source<'a>(
     row: usize,
     context: &'a SampleContext<'a>,
 ) -> VertexSource<'a> {
-    let sample_side = Quadrant::sample_side();
-    let own_vertex = row * sample_side + column;
+    let own_vertex = VertexIndex::new(row * Quadrant::sample_side() + column);
 
     if column != 0 && row != 0 {
         return VertexSource {
@@ -331,46 +447,9 @@ fn vertex_source<'a>(
         };
     }
 
-    let world_x = context.tile_x * TILE_SAMPLE_STRIDE + column as i32;
-    let world_y = context.tile_y * TILE_SAMPLE_STRIDE + row as i32;
-    let owner_tile_x = (world_x - 1).div_euclid(TILE_SAMPLE_STRIDE);
-    let owner_tile_y = (world_y - 1).div_euclid(TILE_SAMPLE_STRIDE);
-    let owner_column = (owner_tile_x - context.grid_x * 2).rem_euclid(2);
-    let owner_row = (owner_tile_y - context.grid_y * 2).rem_euclid(2);
-    let owner_vertex = usize::try_from(world_y - owner_tile_y * TILE_SAMPLE_STRIDE)
-        .unwrap_or_default()
-        * sample_side
-        + usize::try_from(world_x - owner_tile_x * TILE_SAMPLE_STRIDE).unwrap_or_default();
-    let owner_cell_x = owner_tile_x.div_euclid(2);
-    let owner_cell_y = owner_tile_y.div_euclid(2);
+    let (world_x, world_y) = (context.tile.world_x(column), context.tile.world_y(row));
 
-    if (owner_cell_x, owner_cell_y) == (context.grid_x, context.grid_y) {
-        let owner_index = usize::try_from(owner_row * 2 + owner_column).unwrap_or_default();
-
-        return VertexSource {
-            quadrant: &context.own_quadrants[owner_index],
-            vertex: owner_vertex,
-        };
-    }
-
-    context
-        .owners
-        .quadrant_at(
-            owner_cell_x - context.grid_x,
-            owner_cell_y - context.grid_y,
-            owner_column,
-            owner_row,
-        )
-        .map_or(
-            VertexSource {
-                quadrant: context.own_merged,
-                vertex: own_vertex,
-            },
-            |source| VertexSource {
-                quadrant: source,
-                vertex: owner_vertex,
-            },
-        )
+    boundary_source(context.tile, world_x, world_y, own_vertex, context)
 }
 
 /// Flattens vertex layer entries into row-major normalized weights.
@@ -391,7 +470,7 @@ fn flatten_weights(vertex_entries: &[Vec<VertexEntry>], palette: &Palette) -> Ve
 fn accumulate_sample(entries: &[VertexEntry], palette: &Palette, row: &mut [f32]) {
     for entry in entries {
         if let Some(index) = palette.index(&entry.key) {
-            row[index] += entry.weight;
+            row[index] += entry.weight.value();
         }
     }
 

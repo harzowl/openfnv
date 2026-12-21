@@ -66,8 +66,8 @@ fn handle_open_input(
     modifiers: Modifiers,
     interaction: &mut ConsoleInteraction,
 ) {
-    let mut clipboard = input.clipboard.as_deref_mut();
-    keys::handle_keys(&input.keys, console, &mut clipboard, modifiers);
+    let mut clipboard = input.resources.clipboard.as_deref_mut();
+    keys::handle_keys(&input.resources.keys, console, &mut clipboard, modifiers);
     input.handle_pointer(console, interaction);
 
     for event in input.keyboard.read() {

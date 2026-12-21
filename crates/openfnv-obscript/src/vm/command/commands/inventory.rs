@@ -1,5 +1,6 @@
 //! Inventory, equipment and container commands.
 
+use crate::vm::command::arguments::*;
 use openfnv_core::FormId;
 
 use crate::ObscriptCommand;
@@ -32,18 +33,20 @@ struct AddItem {
 
     /// Positive stack count added in one transaction.
     #[arg(integer)]
-    count: i32,
+    count: CountArg,
 
     /// Optional non-zero silent flag.
     #[arg(integer, optional, default = 0)]
-    silent: i32,
+    silent: SilentArg,
 }
 
 impl ExecuteCommand for AddItem {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         let owner = context.owner()?;
-        let _ = self.silent;
-        context.host.add_item(owner, self.item, self.count, None)?;
+        let _ = self.silent.value();
+        context
+            .host
+            .add_item(owner, self.item, self.count.value(), None)?;
 
         Ok(0.0)
     }
@@ -66,25 +69,25 @@ struct AddItemHealthPercent {
 
     /// Positive stack count receiving the supplied condition.
     #[arg(integer)]
-    quantity: i32,
+    quantity: QuantityArg,
 
     /// Condition fraction, where one is full health.
     #[arg(number)]
-    condition: f64,
+    condition: ConditionArg,
 
     /// Optional non-zero silent flag.
     #[arg(integer, optional, default = 0)]
-    silent_flag: i32,
+    silent_flag: SilentFlagArg,
 }
 
 impl ExecuteCommand for AddItemHealthPercent {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         let owner = context.owner()?;
-        let health = Some(self.condition as f32);
-        let _ = self.silent_flag;
+        let health = Some(self.condition.value() as f32);
+        let _ = self.silent_flag.value();
         context
             .host
-            .add_item(owner, self.item_base, self.quantity, health)?;
+            .add_item(owner, self.item_base, self.quantity.value(), health)?;
 
         Ok(0.0)
     }
@@ -151,19 +154,20 @@ struct RemoveItem {
 
     /// Maximum stack count removed from available items.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 
     /// Optional non-zero silent flag.
     #[arg(integer, optional, default = 0)]
-    quiet_flag: i32,
+    quiet_flag: QuietFlagArg,
 }
 
 impl ExecuteCommand for RemoveItem {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.quiet_flag;
-        let removed = context
-            .host
-            .remove_item(context.owner()?, self.removed_item, self.amount)?;
+        let _ = self.quiet_flag.value();
+        let removed =
+            context
+                .host
+                .remove_item(context.owner()?, self.removed_item, self.amount.value())?;
         let _ = removed;
 
         Ok(0.0)
@@ -187,21 +191,21 @@ struct RemoveAllItems {
 
     /// Optional non-zero flag retaining item ownership.
     #[arg(integer, optional, default = 0)]
-    retain_ownership: i32,
+    retain_ownership: RetainOwnershipArg,
 
     /// Optional non-zero flag suppressing messages.
     #[arg(integer, optional, default = 0)]
-    no_message: i32,
+    no_message: NoMessageArg,
 }
 
 impl ExecuteCommand for RemoveAllItems {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         let owner = context.owner()?;
         let target = (self.target != NO_FORM).then_some(self.target);
-        let _ = self.no_message;
+        let _ = self.no_message.value();
         context
             .host
-            .remove_all_items(owner, target, self.retain_ownership != 0)?;
+            .remove_all_items(owner, target, self.retain_ownership.value() != 0)?;
 
         Ok(0.0)
     }
@@ -224,7 +228,7 @@ struct DuplicateAllItems {
 
     /// Optional non-zero flag retaining item ownership.
     #[arg(integer, optional, default = 0)]
-    keep_ownership: i32,
+    keep_ownership: KeepOwnershipArg,
 }
 
 impl ExecuteCommand for DuplicateAllItems {
@@ -234,9 +238,11 @@ impl ExecuteCommand for DuplicateAllItems {
         }
 
         let owner = context.owner()?;
-        context
-            .host
-            .duplicate_all_items(owner, self.destination, self.keep_ownership != 0)?;
+        context.host.duplicate_all_items(
+            owner,
+            self.destination,
+            self.keep_ownership.value() != 0,
+        )?;
 
         Ok(0.0)
     }
@@ -259,15 +265,15 @@ struct RemoveAllTypedItems {
 
     /// Optional non-zero flag retaining item ownership.
     #[arg(integer, optional, default = 0)]
-    keep_owner: i32,
+    keep_owner: KeepOwnerArg,
 
     /// Optional non-zero flag suppressing messages.
     #[arg(integer, optional, default = 0)]
-    quiet: i32,
+    quiet: QuietArg,
 
     /// Optional engine form type, minus one for all types.
     #[arg(integer, optional, default = -1)]
-    form_type: i32,
+    form_type: FormTypeArg,
 
     /// Optional holdout form list whose items stay in place.
     #[arg(reference, optional, default = NO_FORM)]
@@ -279,11 +285,13 @@ impl ExecuteCommand for RemoveAllTypedItems {
         let filter = crate::host::TypedItemFilter {
             owner: context.owner()?,
             target: (self.transfer_to != NO_FORM).then_some(self.transfer_to),
-            retain_ownership: self.keep_owner != 0,
-            item_type: self.form_type,
+            options: crate::host::TypedItemOptions {
+                retain_ownership: self.keep_owner.value() != 0,
+                item_type: self.form_type.value(),
+            },
             exception: (self.holdout != NO_FORM).then_some(self.holdout),
         };
-        let _ = self.quiet;
+        let _ = self.quiet.value();
         context.host.remove_all_typed_items(filter)?;
 
         Ok(0.0)

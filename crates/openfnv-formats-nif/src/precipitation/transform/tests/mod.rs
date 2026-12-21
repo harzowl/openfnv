@@ -11,7 +11,7 @@ fn applies_scale_rotation_and_translation_in_order() {
     let transform = PrecipitationTransform {
         rotation: ROTATION_Z,
         translation: Offset::new(10.0, 20.0, 30.0),
-        scale: 2.0,
+        scale: TransformScale::new(2.0),
     };
 
     assert_eq!(
@@ -29,10 +29,10 @@ fn composing_and_inverting_round_trip() {
     let parent = PrecipitationTransform {
         rotation: ROTATION_Z,
         translation: Offset::new(10.0, 0.0, 0.0),
-        scale: 2.0,
+        scale: TransformScale::new(2.0),
     };
     let child = PrecipitationTransform {
-        scale: 0.5,
+        scale: TransformScale::new(0.5),
         translation: Offset::new(0.0, 0.0, 4.0),
         ..PrecipitationTransform::IDENTITY
     };

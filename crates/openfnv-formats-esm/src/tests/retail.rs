@@ -7,20 +7,23 @@ use crate::plugin::set::PluginSet;
 
 use super::*;
 
-#[test]
-fn real_add_on_plugin_set_when_available() {
-    let Some(data_dir) = std::env::var_os("OPENFNV_GAME_DATA_DIR") else {
-        return;
-    };
-    let data_dir = PathBuf::from(data_dir);
+fn retail_add_on_set() -> Option<PluginSet> {
+    let data_dir = PathBuf::from(std::env::var_os("OPENFNV_GAME_DATA_DIR")?);
     let base = data_dir.join("FalloutNV.esm");
     let addon = data_dir.join("DeadMoney.esm");
 
     if !base.is_file() || !addon.is_file() {
-        return;
+        return None;
     }
 
-    let set = PluginSet::open([base, addon]).expect("open plugin set");
+    Some(PluginSet::open([base, addon]).expect("open plugin set"))
+}
+
+#[test]
+fn real_add_on_plugin_set_when_available() {
+    let Some(set) = retail_add_on_set() else {
+        return;
+    };
     let addon = set.plugin("DeadMoney.esm").expect("add-on");
 
     assert_eq!(set.plugins().len(), 2);
@@ -103,7 +106,7 @@ fn real_plugin_when_available() {
     assert!(!plugin.records().is_empty());
     assert_eq!(
         plugin.records().len() + plugin.groups().len(),
-        usize::try_from(plugin.header().record_count).expect("record count")
+        usize::try_from(plugin.header().hedr.record_count).expect("record count")
     );
 
     let compressed = plugin

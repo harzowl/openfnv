@@ -1,6 +1,7 @@
 //! Console scrollback text, highlight and gutter marker rendering.
 
 use bevy::ecs::query::{QueryData, QueryFilter};
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 
 use super::super::ConsoleState;
@@ -12,31 +13,45 @@ use super::{
     CONSOLE_GUTTER_COLUMNS, ConsoleNodeKind, ConsoleNodeQuery, ConsoleOutputMarker, ConsoleRoot,
     ConsoleScrollbarThumb, ConsoleTextKind, ConsoleTextQuery, OUTPUT_MARKER_SIZE,
 };
+use crate::ui::PixelRect;
 
 /// One visible selection highlight rectangle in viewport logical pixels.
 struct HighlightRect {
-    /// Left edge offset from the viewport's left edge.
-    left: f32,
+    /// Rectangle placement in viewport coordinates.
+    rectangle: PixelRect,
+}
 
-    /// Top edge offset from the viewport's top edge.
-    top: f32,
+impl std::ops::Deref for HighlightRect {
+    type Target = PixelRect;
 
-    /// Highlight width covering the selected characters.
-    width: f32,
+    fn deref(&self) -> &Self::Target {
+        &self.rectangle
+    }
+}
 
-    /// Highlight height spanning one console line.
-    height: f32,
+impl std::ops::DerefMut for HighlightRect {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.rectangle
+    }
+}
+
+/// Mutable node and background queried for one gutter marker.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct MarkerVisualData {
+    /// Marker layout node positioned in the scrollback gutter.
+    node: &'static mut UiNode,
+
+    /// Marker colour showing success, failure or hidden state.
+    background: &'static mut BackgroundColor,
 }
 
 /// Pooled gutter marker node, background and row index queried together.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(super) struct OutputMarkerData {
-    /// Marker layout node positioned in the scrollback gutter.
-    pub(super) node: &'static mut Node,
-
-    /// Marker colour showing success, failure or hidden state.
-    pub(super) background: &'static mut BackgroundColor,
+    /// Node and background styling of the marker.
+    visuals: MarkerVisualData,
 
     /// Pool row marker linking the node to one visible output line.
     pub(super) marker: &'static ConsoleOutputMarker,
@@ -103,10 +118,12 @@ fn selected_rects(
                 .output_selected_range(start_line + row)
                 .filter(|range| range.end > range.start)
                 .map(|range| HighlightRect {
-                    left: gutter_width + range.start as f32 * cell_width,
-                    top: row as f32 * line_height,
-                    width: (range.end - range.start) as f32 * cell_width,
-                    height: line_height,
+                    rectangle: PixelRect {
+                        left: gutter_width + range.start as f32 * cell_width,
+                        top: row as f32 * line_height,
+                        width: (range.end - range.start) as f32 * cell_width,
+                        height: line_height,
+                    },
                 })
         })
         .collect()
@@ -160,15 +177,15 @@ fn update_output_markers(
 ) {
     for mut item in markers.iter_mut() {
         if item.marker.row >= visible {
-            item.node.display = Display::None;
+            item.visuals.node.display = Display::None;
 
             continue;
         }
 
         let kind = console.output_marker(start_line + item.marker.row);
         update_output_marker(
-            &mut item.node,
-            &mut item.background,
+            &mut item.visuals.node,
+            &mut item.visuals.background,
             item.marker.row,
             kind,
             cell_width,

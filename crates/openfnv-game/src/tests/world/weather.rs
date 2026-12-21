@@ -15,21 +15,16 @@ fn weather(name: &str, spread: u8) -> Weather {
     weather_data.set_transition_spread(spread);
 
     Weather {
-        editor_id: Some(name.to_string()),
-        weather_data,
+        identity: openfnv_data::WeatherIdentity {
+            editor_id: Some(name.to_string()),
+            ..openfnv_data::WeatherIdentity::default()
+        },
+        packed: weather_data,
         ..Weather::default()
     }
 }
 
-fn weather_world() -> (World, FormId) {
-    let mut world = World::new();
-    let space = world
-        .add_form(FormId::from_raw(0x0100_0800), RecordKind::Worldspace, 0)
-        .expect("worldspace form");
-    let climate_id = FormId::from_raw(0x0100_0801);
-    let climate_form = world
-        .add_form(climate_id, RecordKind::Climate, 0)
-        .expect("climate form");
+fn add_weathers(world: &mut World) {
     let clear = world
         .add_form(FormId::from_raw(0x0100_0802), RecordKind::Weather, 0)
         .expect("clear form");
@@ -43,13 +38,27 @@ fn weather_world() -> (World, FormId) {
     world
         .set_weather(storm, weather("Storm", 255))
         .expect("storm");
+}
+
+fn weather_world() -> (World, FormId) {
+    let mut world = World::new();
+    let space = world
+        .add_form(FormId::from_raw(0x0100_0800), RecordKind::Worldspace, 0)
+        .expect("worldspace form");
+    let climate_id = FormId::from_raw(0x0100_0801);
+    let climate_form = world
+        .add_form(climate_id, RecordKind::Climate, 0)
+        .expect("climate form");
+
+    add_weathers(&mut world);
+
     world
         .set_climate(
             climate_form,
             Climate {
                 weathers: vec![ClimateWeather {
                     weather: FormId::from_raw(0x0100_0802),
-                    chance: 100,
+                    fallback: openfnv_data::ClimateChance { chance: 100 },
                     global: None,
                 }],
                 ..Climate::default()
@@ -81,7 +90,7 @@ fn current_name(session: &Session) -> Option<String> {
     session.with_world(|world| {
         world
             .weather_data(current)
-            .and_then(|weather| weather.editor_id.as_deref().map(str::to_owned))
+            .and_then(|weather| weather.identity.editor_id.as_deref().map(str::to_owned))
     })
 }
 

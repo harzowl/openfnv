@@ -136,12 +136,15 @@ pub(crate) mod transform {
         type Value = Transform;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str("a transform map with x, y, z, pitch, roll and yaw")
+            write!(
+                formatter,
+                "a transform map with x, y, z, pitch, roll and yaw"
+            )
         }
 
-        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        fn visit_map<M>(self, mut map: M) -> Result<Self::Value, M::Error>
         where
-            A: MapAccess<'de>,
+            M: MapAccess<'de>,
         {
             let mut x = None;
             let mut y = None;
@@ -276,14 +279,14 @@ pub(crate) mod option_transform {
         S: Serializer,
     {
         match value {
-            Some(transform) => serializer.serialize_some(&TransformValue { value: *transform }),
+            Some(value) => serializer.serialize_some(&TransformValue { value: *value }),
             None => serializer.serialize_none(),
         }
     }
 
     /// Helper wrapper that delegates to the flat transform adapter.
     struct TransformValue {
-        /// Wrapped transform value written to the flat wire map.
+        /// Wrapped transform written to the flat wire map.
         value: Transform,
     }
 
@@ -308,7 +311,7 @@ pub(crate) mod option_transform {
 
     /// Owned transform wrapper for optional deserialization.
     struct TransformValueOwned {
-        /// Owned transform value read from the wire.
+        /// Owned transform read from the wire.
         value: Transform,
     }
 

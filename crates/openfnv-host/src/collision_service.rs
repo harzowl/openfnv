@@ -122,13 +122,13 @@ fn snapshot_collision_window(
     let terrain = openfnv_game::TerrainWindowSnapshot::builder()
         .world(world)
         .cell(cell)
-        .radius(key.radius)
+        .radius(key.radius())
         .build();
     let cancelled = || cancel.is_cancelled();
     let Some(colliders) = CollisionWindowSnapshot::builder()
         .world(world)
         .center(cell)
-        .radius(key.radius)
+        .radius(key.radius())
         .cancelled(&cancelled)
         .build()
     else {
@@ -150,7 +150,7 @@ fn build_physics(
     let _span = tracing::trace_span!(
         "build_collision_world",
         cell = key.cell.raw(),
-        radius = key.radius
+        radius = key.radius()
     )
     .entered();
     let Some(built) = terrain_physics(snapshot, cancel) else {
@@ -176,11 +176,22 @@ fn build_physics(
     }
 
     models.trace_window_cache_metrics(assets, cache.metrics().into());
+    report_collision_window(key, &physics, terrain, collider_stats);
 
+    JobOutcome::Completed { value: physics }
+}
+
+/// Emits the collision preparation summary and any rejected-shape warning.
+fn report_collision_window(
+    key: WindowKey,
+    physics: &PhysicsWorld,
+    terrain: openfnv_game::TerrainAddStats,
+    collider_stats: ColliderAddStats,
+) {
     if terrain.rejected > 0 || collider_stats.rejected > 0 {
         tracing::warn!(
             cell = key.cell.raw(),
-            radius = key.radius,
+            radius = key.radius(),
             terrain_rejected = terrain.rejected,
             collider_rejected = collider_stats.rejected,
             "collision shapes rejected"
@@ -189,14 +200,12 @@ fn build_physics(
 
     tracing::info!(
         cell = key.cell.raw(),
-        radius = key.radius,
+        radius = key.radius(),
         bodies = physics.body_count(),
         terrain_rejected = terrain.rejected,
         collider_rejected = collider_stats.rejected,
         "collision prepared"
     );
-
-    JobOutcome::Completed { value: physics }
 }
 
 /// Creates the physics world and adds snapshot terrain unless cancelled.
@@ -240,9 +249,11 @@ fn apply_colliders(
             ColliderShape::Trimesh { vertices, indices } => {
                 physics.add_owned_static_trimesh(collider.owner, &vertices, &indices)
             }
-            ColliderShape::Sphere { center, radius } => {
-                physics.add_owned_static_sphere(collider.owner, center, GameUnits::new(radius))
-            }
+            ColliderShape::Sphere { center, radius } => physics.add_owned_static_sphere(
+                collider.owner,
+                center,
+                GameUnits::new(radius.value()),
+            ),
             ColliderShape::Capsule {
                 first,
                 second,
@@ -251,7 +262,7 @@ fn apply_colliders(
                 collider.owner,
                 first,
                 second,
-                GameUnits::new(radius),
+                GameUnits::new(radius.value()),
             ),
         };
 

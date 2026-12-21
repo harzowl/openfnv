@@ -3,64 +3,23 @@
 use openfnv_core::Rgb;
 use openfnv_data::Weather;
 
-use crate::sky::atmosphere::interior::InteriorFog;
+use crate::sky::atmosphere::fog::{FogDistances, FogValues};
 use crate::sky::celestial::sun::Timing;
-
-/// Generic distance-fog inputs written into the camera fog uniform.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct FogValues {
-    /// Fog colour in normalized RGB.
-    pub color: Rgb,
-
-    /// Distance where fog begins, in world units.
-    pub near: f32,
-
-    /// Distance where fog is fully opaque, in world units.
-    pub far: f32,
-
-    /// Falloff exponent applied to the normalised fog distance.
-    pub power: f32,
-}
-
-impl From<InteriorFog> for FogValues {
-    fn from(value: InteriorFog) -> Self {
-        Self {
-            color: value.color,
-            near: value.near,
-            far: value.far,
-            power: value.power,
-        }
-    }
-}
 
 /// Resolved exterior weather fog for one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ExteriorFog {
-    /// Blended fog colour in normalized RGB.
-    pub color: Rgb,
-
-    /// Near distance blended between day and night and weather pair.
-    pub near: f32,
-
-    /// Far distance blended between day and night and weather pair.
-    pub far: f32,
-
-    /// Falloff power blended between day and night and weather pair.
-    pub power: f32,
-}
-
-impl From<ExteriorFog> for FogValues {
-    fn from(value: ExteriorFog) -> Self {
-        Self {
-            color: value.color,
-            near: value.near,
-            far: value.far,
-            power: value.power,
-        }
-    }
+    /// Blended fog colour and distances.
+    values: FogValues,
 }
 
 impl ExteriorFog {
+    /// Returns the resolved fog colour and distances.
+    #[must_use]
+    pub(crate) const fn values(self) -> FogValues {
+        self.values
+    }
+
     /// Blends the day/night fog table of the current and previous weather.
     #[must_use]
     pub(crate) fn resolve(
@@ -78,35 +37,21 @@ impl ExteriorFog {
             Some(previous) => {
                 let previous = sample(previous, day);
 
-                FogDistances {
-                    near: current.near * percent + previous.near * (1.0 - percent),
-                    far: current.far * percent + previous.far * (1.0 - percent),
-                    power: current.power * percent + previous.power * (1.0 - percent),
-                }
+                current.blend(previous, percent)
             }
             None => current,
         };
 
         Self {
-            color,
-            near: distances.near,
-            far: distances.far,
-            power: distances.power,
+            values: FogValues::new(color, distances),
         }
     }
 }
 
-/// Day-factor fog distances and falloff for one weather record.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct FogDistances {
-    /// Distance where fog begins, in world units.
-    near: f32,
-
-    /// Distance where fog is fully opaque, in world units.
-    far: f32,
-
-    /// Falloff exponent applied to the normalised fog distance.
-    power: f32,
+impl From<ExteriorFog> for FogValues {
+    fn from(value: ExteriorFog) -> Self {
+        value.values()
+    }
 }
 
 /// Returns day-factor fog values for one weather.
@@ -114,11 +59,11 @@ fn sample(weather: &Weather, day: f32) -> FogDistances {
     let night = 1.0 - day;
     let fog = weather.fog_data;
 
-    FogDistances {
-        near: fog.day_near * day + fog.night_near * night,
-        far: fog.day_far * day + fog.night_far * night,
-        power: fog.day_power * day + fog.night_power * night,
-    }
+    FogDistances::new(
+        fog.day_near * day + fog.night_near * night,
+        fog.day_far * day + fog.night_far * night,
+        fog.day_power * day + fog.night_power * night,
+    )
 }
 
 /// Returns the share of day in `0..=1` from the extended sunrise and sunset windows.

@@ -108,6 +108,27 @@ fn build_quadrant(
     layers: Vec<FormId>,
     weights: Vec<f32>,
 ) -> TerrainMesh {
+    let vertices = quadrant_vertices(heights, normals, colors, origin, quadrant);
+
+    debug_assert_eq!(weights.len(), vertices.len() * layers.len());
+
+    TerrainMesh {
+        vertices,
+        indices: quad_indices(),
+        quadrant,
+        layers,
+        weights,
+    }
+}
+
+/// Builds the positioned, shaded and palette-UV vertices of one quadrant.
+fn quadrant_vertices(
+    heights: &HeightGrid,
+    normals: Option<&NormalGrid>,
+    colors: Option<&ColorGrid>,
+    origin: Position,
+    quadrant: Quadrant,
+) -> Vec<Vertex> {
     let start = quadrant.start();
     let (start_column, start_row) = (start.column, start.row);
     let cell_size = CellGrid::world_size().value();
@@ -141,15 +162,7 @@ fn build_quadrant(
         }
     }
 
-    debug_assert_eq!(weights.len(), vertices.len() * layers.len());
-
-    TerrainMesh {
-        vertices,
-        indices: quad_indices(),
-        quadrant,
-        layers,
-        weights,
-    }
+    vertices
 }
 
 /// Returns one sample's vertex colour, defaulting to opaque white.

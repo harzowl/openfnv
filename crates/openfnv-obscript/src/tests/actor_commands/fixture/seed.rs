@@ -6,25 +6,34 @@ fn skills() -> Vec<ActorSkill> {
     vec![
         ActorSkill {
             skill: ActorValue::Barter,
-            value: 20,
-            offset: 5,
+            values: openfnv_data::ActorSkillValues {
+                value: 20,
+                offset: 5,
+            },
         },
         ActorSkill {
             skill: ActorValue::Guns,
-            value: 30,
-            offset: 0,
+            values: openfnv_data::ActorSkillValues {
+                value: 30,
+                offset: 0,
+            },
         },
     ]
 }
 
 fn player_base() -> ActorBase {
     ActorBase {
-        editor_id: Some("PlayerBase".to_string()),
-        name: Some("Courier".to_string()),
-        flags: 0,
-        fatigue: 100,
-        speed_multiplier: 100,
-        base_health: 100,
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("PlayerBase".to_string()),
+            name: Some("Courier".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        configuration: openfnv_data::ActorConfiguration {
+            fatigue: 100,
+            speed_multiplier: 100,
+            base_health: 100,
+            ..openfnv_data::ActorConfiguration::default()
+        },
         attributes: ActorAttributes {
             strength: 5,
             perception: 5,
@@ -34,25 +43,33 @@ fn player_base() -> ActorBase {
             agility: 5,
             luck: 5,
         },
-        race: Some(RACE_A),
-        class: Some(CLASS_A),
+        relations: openfnv_data::ActorRelations {
+            race: Some(RACE_A),
+            class: Some(CLASS_A),
+            ..openfnv_data::ActorRelations::default()
+        },
         ..ActorBase::default()
     }
 }
 
 fn actor_a() -> ActorBase {
     ActorBase {
-        editor_id: Some("ActorA".to_string()),
-        name: Some("Actor A".to_string()),
-        flags: 0,
-        fatigue: 100,
-        barter_gold: 300,
-        level: 5,
-        calc_level_min: 1,
-        calc_level_max: 10,
-        speed_multiplier: 100,
-        disposition: 10,
-        base_health: 200,
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("ActorA".to_string()),
+            name: Some("Actor A".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        configuration: openfnv_data::ActorConfiguration {
+            fatigue: 100,
+            barter_gold: 300,
+            level: 5,
+            calc_level_min: 1,
+            calc_level_max: 10,
+            speed_multiplier: 100,
+            disposition: 10,
+            base_health: 200,
+            ..openfnv_data::ActorConfiguration::default()
+        },
         attributes: ActorAttributes {
             strength: 6,
             perception: 5,
@@ -63,12 +80,15 @@ fn actor_a() -> ActorBase {
             luck: 7,
         },
         skills: skills(),
-        race: Some(RACE_A),
-        class: Some(CLASS_A),
-        voice_type: Some(VOICE_A),
+        relations: openfnv_data::ActorRelations {
+            race: Some(RACE_A),
+            class: Some(CLASS_A),
+            voice_type: Some(VOICE_A),
+            ..openfnv_data::ActorRelations::default()
+        },
         factions: vec![ActorFaction {
             faction: FACT_A,
-            rank: 1,
+            membership: openfnv_data::ActorFactionRank { rank: 1 },
         }],
         ..ActorBase::default()
     }
@@ -76,20 +96,29 @@ fn actor_a() -> ActorBase {
 
 fn actor_b() -> ActorBase {
     ActorBase {
-        editor_id: Some("ActorB".to_string()),
-        name: Some("Actor B".to_string()),
-        flags: 0x01,
-        fatigue: 100,
-        level: 3,
-        speed_multiplier: 100,
-        disposition: -5,
-        base_health: 150,
-        race: Some(RACE_CHILD),
-        class: Some(CLASS_B),
-        voice_type: Some(VOICE_A),
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("ActorB".to_string()),
+            name: Some("Actor B".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        configuration: openfnv_data::ActorConfiguration {
+            flags: 0x01,
+            fatigue: 100,
+            level: 3,
+            speed_multiplier: 100,
+            disposition: -5,
+            base_health: 150,
+            ..openfnv_data::ActorConfiguration::default()
+        },
+        relations: openfnv_data::ActorRelations {
+            race: Some(RACE_CHILD),
+            class: Some(CLASS_B),
+            voice_type: Some(VOICE_A),
+            ..openfnv_data::ActorRelations::default()
+        },
         factions: vec![ActorFaction {
             faction: FACT_B,
-            rank: 0,
+            membership: openfnv_data::ActorFactionRank { rank: 0 },
         }],
         ..ActorBase::default()
     }
@@ -97,11 +126,20 @@ fn actor_b() -> ActorBase {
 
 fn creature() -> ActorBase {
     ActorBase {
-        editor_id: Some("TestCreature".to_string()),
-        name: Some("Test Creature".to_string()),
-        base_health: 80,
-        speed_multiplier: 100,
-        creature_type: Some(6),
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("TestCreature".to_string()),
+            name: Some("Test Creature".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        configuration: openfnv_data::ActorConfiguration {
+            base_health: 80,
+            speed_multiplier: 100,
+            ..openfnv_data::ActorConfiguration::default()
+        },
+        creature: openfnv_data::ActorCreature {
+            creature_type: Some(6),
+            ..openfnv_data::ActorCreature::default()
+        },
         ..ActorBase::default()
     }
 }
@@ -270,11 +308,11 @@ pub(super) fn seed_factions(world: &mut World) {
                 flags: 0x02,
                 relations: vec![FactionRelation {
                     faction: FACT_B,
-                    modifier: 3,
+                    standing: openfnv_data::FactionRelationModifier { modifier: 3 },
                     fight_reaction: FactionReaction::Enemy,
                 }],
                 ranks: vec![FactionRank {
-                    number: 0,
+                    value: 0,
                     male_name: Some("Outsider".to_string()),
                     ..FactionRank::default()
                 }],
@@ -295,7 +333,7 @@ pub(super) fn seed_factions(world: &mut World) {
                 flags: 0,
                 relations: vec![FactionRelation {
                     faction: FACT_A,
-                    modifier: -2,
+                    standing: openfnv_data::FactionRelationModifier { modifier: -2 },
                     fight_reaction: FactionReaction::Friend,
                 }],
                 ranks: Vec::new(),

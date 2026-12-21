@@ -140,6 +140,7 @@ impl ScriptRuntime {
 
         let start = self
             .shared
+            .actor_state
             .actors
             .get(&form)
             .and_then(|state| state.dead_at)
@@ -148,20 +149,22 @@ impl ScriptRuntime {
         Some((game_time.hours() - start).max(0.0))
     }
 
+    /// Validates an actor target and returns its runtime entry when present.
+    fn actor_state(
+        &self,
+        world: &World,
+        form: FormId,
+    ) -> Option<Option<&crate::actor_state::ActorState>> {
+        self.is_actor_target(world, form)
+            .then(|| self.shared.actor_state.actors.get(&form))
+    }
+
     /// Returns the actor's recorded cause-of-death code, or `-1`.
     #[must_use]
     pub fn actor_cause_of_death(&self, world: &World, form: FormId) -> Option<i32> {
-        if !self.is_actor_target(world, form) {
-            return None;
-        }
+        let entry = self.actor_state(world, form)?;
 
-        Some(
-            self.shared
-                .actors
-                .get(&form)
-                .and_then(|state| state.cause_of_death)
-                .unwrap_or(-1),
-        )
+        Some(entry.and_then(|state| state.cause_of_death).unwrap_or(-1))
     }
 
     /// Returns the actor's effective level.
@@ -235,18 +238,9 @@ impl ScriptRuntime {
     /// Returns the actor's rank for one perk, or zero when absent.
     #[must_use]
     pub fn actor_perk_rank(&self, world: &World, form: FormId, perk: FormId) -> Option<u8> {
-        if !self.is_actor_target(world, form) {
-            return None;
-        }
+        let entry = self.actor_state(world, form)?;
 
-        Some(
-            self.shared
-                .actors
-                .get(&form)
-                .and_then(|state| state.perks.get(&perk))
-                .copied()
-                .unwrap_or(0),
-        )
+        Some(entry.map_or(0, |state| state.perks.get(&perk).copied().unwrap_or(0)))
     }
 
     /// Returns whether an actor has been marked as a teammate.
@@ -283,6 +277,7 @@ impl ScriptRuntime {
     pub fn actor_faction_reaction(&self, world: &World, faction: FormId, target: FormId) -> i32 {
         if let Some(value) = self
             .shared
+            .actor_state
             .faction_reactions
             .get(&faction)
             .and_then(|map| map.get(&target))
@@ -304,7 +299,7 @@ impl ScriptRuntime {
         form: FormId,
         value: ActorValue,
     ) -> Option<f32> {
-        let state = self.shared.actors.get(&form)?;
+        let state = self.shared.actor_state.actors.get(&form)?;
         state.values.get(&value.index())?;
 
         self.is_actor_target(world, form)
@@ -332,7 +327,7 @@ impl ScriptRuntime {
             return None;
         }
 
-        Some(self.shared.actors.get(&form).is_some_and(read))
+        Some(self.shared.actor_state.actors.get(&form).is_some_and(read))
     }
 
     /// Returns one percentage actor value when the form names an actor.

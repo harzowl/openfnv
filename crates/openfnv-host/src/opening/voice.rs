@@ -9,9 +9,9 @@ use openfnv_game::LipSync;
 
 use crate::{GameAssets, SessionHost};
 
-/// Opening voice playback resource owned by the host.
-#[derive(Resource, Default)]
-pub(crate) struct OpeningVoice {
+/// Decoder, active line identity, playback flag and lip sync state.
+#[derive(Default)]
+pub(crate) struct VoicePlayback {
     /// Decoder and output host, opened when the first voice line plays.
     audio: Option<AudioHost>,
 
@@ -23,9 +23,43 @@ pub(crate) struct OpeningVoice {
 
     /// Decoded facial animation for the active dialogue line.
     lip: Option<LipSync>,
+}
+
+/// Opening voice playback resource owned by the host.
+#[derive(Resource, Default)]
+pub(crate) struct OpeningVoice {
+    /// Decoder, active line identity and lip animation state.
+    playback: VoicePlayback,
 
     /// Playback time since the current lip animation started.
     lip_elapsed: Seconds,
+}
+
+impl std::ops::Deref for OpeningVoice {
+    type Target = VoicePlayback;
+
+    fn deref(&self) -> &Self::Target {
+        &self.playback
+    }
+}
+
+impl std::ops::DerefMut for OpeningVoice {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.playback
+    }
+}
+
+/// One-based response index in the active response record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct VoiceResponseIndex {
+    /// One-based ordinal reported by the active response line.
+    response: u8,
+}
+
+impl From<u8> for VoiceResponseIndex {
+    fn from(response: u8) -> Self {
+        Self { response }
+    }
 }
 
 /// Identity of one active dialogue response line.
@@ -38,7 +72,21 @@ struct VoiceLineKey {
     info: FormId,
 
     /// One-based response index in the active response record.
-    response: u8,
+    response: VoiceResponseIndex,
+}
+
+impl std::ops::Deref for VoiceLineKey {
+    type Target = VoiceResponseIndex;
+
+    fn deref(&self) -> &Self::Target {
+        &self.response
+    }
+}
+
+impl std::ops::DerefMut for VoiceLineKey {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.response
+    }
 }
 
 impl OpeningVoice {
@@ -193,7 +241,8 @@ fn line_key(session: &openfnv_game::Session) -> Option<VoiceLineKey> {
         response: line
             .lines
             .first()
-            .map_or(1, |response| response.response_number),
+            .map_or(1, |response| response.response_number)
+            .into(),
     })
 }
 
@@ -277,7 +326,7 @@ mod tests {
         let key = VoiceLineKey {
             speaker: FormId::from_raw(0x100),
             info: FormId::from_raw(0x200),
-            response: 1,
+            response: 1.into(),
         };
         let mut face = openfnv_render::SpeechFace::default();
 

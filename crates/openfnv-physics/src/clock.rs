@@ -14,11 +14,32 @@ const QUICK_SIM_STEPS: u32 = 1;
 /// 60 Hz nominal step before the time scale is applied.
 const DEFAULT_STEP_BASE: f32 = 1.0 / 60.0;
 
+/// Number of fixed steps to run for one clock advance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepCount {
+    /// Fixed steps to run.
+    value: u32,
+}
+
+impl StepCount {
+    /// Wraps a fixed-step count.
+    #[must_use]
+    pub const fn new(value: u32) -> Self {
+        Self { value }
+    }
+
+    /// Returns the fixed-step count.
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        self.value
+    }
+}
+
 /// The result of one clock advance.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StepPlan {
     /// Number of fixed steps to run.
-    pub steps: u32,
+    pub steps: StepCount,
 
     /// Length of each step in seconds.
     pub quantum: Seconds,
@@ -90,7 +111,7 @@ impl PhysicsClock {
     /// let mut clock = PhysicsClock::new();
     /// let plan = clock.advance(Seconds::new(1.0 / 30.0));
     ///
-    /// for _ in 0..plan.steps {
+    /// for _ in 0..plan.steps.value() {
     ///     // Step the world by `plan.quantum` seconds.
     /// }
     /// ```
@@ -105,7 +126,7 @@ impl PhysicsClock {
 
         if !quantum.is_finite() || quantum <= 0.0 {
             return StepPlan {
-                steps: 0,
+                steps: StepCount::new(0),
                 quantum: Seconds::ZERO,
             };
         }
@@ -123,7 +144,7 @@ impl PhysicsClock {
         }
 
         StepPlan {
-            steps,
+            steps: StepCount::new(steps),
             quantum: Seconds::new(quantum),
         }
     }

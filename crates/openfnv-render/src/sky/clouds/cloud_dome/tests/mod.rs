@@ -52,11 +52,11 @@ fn cloud_textures_crossfade_and_commit() {
 
 fn cloud(base: Option<&str>, default: Option<&str>) -> CloudDome {
     CloudDome {
-        entity: Entity::PLACEHOLDER,
+        entity: CloudEntity::new(Entity::PLACEHOLDER),
         material: Handle::default(),
         default_texture: default.map(str::to_string),
         base_texture: base.map(str::to_string),
-        scroll: 0.0,
+        scroll: CloudScroll::default(),
     }
 }
 

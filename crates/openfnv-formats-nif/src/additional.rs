@@ -23,7 +23,7 @@ pub struct AdditionalChannel {
     /// Stored block-info width of one vertex's slice; floats() requires 4.
     pub bytes_per_vertex: u32,
 
-    /// Channel bytes, one entry per vertex without interleaving.
+    /// Channel data, one entry per vertex without interleaving.
     pub data: Vec<u8>,
 }
 

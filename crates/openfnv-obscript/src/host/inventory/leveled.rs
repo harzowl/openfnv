@@ -9,16 +9,39 @@ use openfnv_world::World;
 use crate::InventoryStack;
 use crate::random::RandomGenerator;
 
+/// Selection quantity chosen from one leveled-list entry.
+#[derive(Debug, Clone, Copy)]
+struct SelectionQuantity {
+    /// Selection quantity.
+    count: i32,
+}
+
+impl std::ops::Deref for SelectionQuantity {
+    type Target = i32;
+
+    fn deref(&self) -> &Self::Target {
+        &self.count
+    }
+}
+
 /// One leveled-list selection result.
 struct Selection {
     /// Resolved item or nested leveled-list form.
     item: FormId,
 
     /// Selection quantity.
-    count: i32,
+    quantity: SelectionQuantity,
 
     /// Source entry carrying extra ownership and condition data.
     entry: LeveledItemEntry,
+}
+
+impl std::ops::Deref for Selection {
+    type Target = SelectionQuantity;
+
+    fn deref(&self) -> &Self::Target {
+        &self.quantity
+    }
 }
 
 /// Mutable resolver over one world, global overrides and random stream.
@@ -99,7 +122,9 @@ impl LeveledContext<'_> {
             for entry in &list.entries {
                 let selection = Selection {
                     item: entry.item,
-                    count: i32::from(entry.count),
+                    quantity: SelectionQuantity {
+                        count: i32::from(entry.count),
+                    },
                     entry: entry.clone(),
                 };
                 self.append_selection(&selection, level, source, out);
@@ -189,7 +214,9 @@ impl LeveledContext<'_> {
 
         Some(Selection {
             item: entry.item,
-            count: i32::from(entry.count),
+            quantity: SelectionQuantity {
+                count: i32::from(entry.count),
+            },
             entry,
         })
     }

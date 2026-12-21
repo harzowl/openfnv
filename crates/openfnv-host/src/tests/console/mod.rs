@@ -17,6 +17,24 @@ fn typing_in_the_console_opens_with_tilde_and_runs_commands() {
     press_key(&mut app, KeyCode::Enter);
 
     let console = app.world().resource::<ConsoleState>();
+    assert_help_listed(console);
+
+    advance(&mut app, 1.0);
+    assert_eq!(pose(&app), start);
+
+    press_key(&mut app, KeyCode::Escape);
+    assert!(!app.world().resource::<ConsoleState>().is_open());
+    assert_eq!(cursor_state(&app, window), (false, CursorGrabMode::Locked));
+
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::KeyW);
+    advance(&mut app, 1.0 / 60.0);
+    assert!(pose(&app) != start);
+}
+
+/// Asserts the console scrollback contains the help heading, commands and script functions.
+fn assert_help_listed(console: &ConsoleState) {
     assert!(console.lines().iter().any(|line| line == "help"));
     assert!(
         console
@@ -47,19 +65,6 @@ fn typing_in_the_console_opens_with_tilde_and_runs_commands() {
             .iter()
             .any(|line| line == "----SCRIPT FUNCTIONS--------------------")
     );
-
-    advance(&mut app, 1.0);
-    assert_eq!(pose(&app), start);
-
-    press_key(&mut app, KeyCode::Escape);
-    assert!(!app.world().resource::<ConsoleState>().is_open());
-    assert_eq!(cursor_state(&app, window), (false, CursorGrabMode::Locked));
-
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::KeyW);
-    advance(&mut app, 1.0 / 60.0);
-    assert!(pose(&app) != start);
 }
 
 pub(super) fn open_console() -> App {
@@ -270,31 +275,13 @@ fn console_output_scrollback_and_selection_copy() {
     );
 
     console.scroll_output_up(5);
-    assert_eq!(
-        console
-            .visible_output_lines()
-            .first()
-            .map(|line| line.text.as_str()),
-        Some("line 25")
-    );
+    assert_eq!(first_visible_line(&console), Some("line 25"));
 
     console.push_line("newest");
-    assert_eq!(
-        console
-            .visible_output_lines()
-            .first()
-            .map(|line| line.text.as_str()),
-        Some("line 25")
-    );
+    assert_eq!(first_visible_line(&console), Some("line 25"));
 
     console.scroll_output_page_down();
-    assert_eq!(
-        console
-            .visible_output_lines()
-            .last()
-            .map(|line| line.text.as_str()),
-        Some("newest")
-    );
+    assert_eq!(last_visible_line(&console), Some("newest"));
 
     console.clear_input();
     console.push_line("alpha beta");
@@ -306,6 +293,20 @@ fn console_output_scrollback_and_selection_copy() {
         console.selected_copy_text().as_deref(),
         Some("pha beta\ngamma")
     );
+}
+
+fn first_visible_line(console: &ConsoleState) -> Option<&str> {
+    console
+        .visible_output_lines()
+        .first()
+        .map(|line| line.text.as_str())
+}
+
+fn last_visible_line(console: &ConsoleState) -> Option<&str> {
+    console
+        .visible_output_lines()
+        .last()
+        .map(|line| line.text.as_str())
 }
 
 #[test]

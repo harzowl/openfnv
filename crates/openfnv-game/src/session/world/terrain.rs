@@ -1,20 +1,43 @@
 //! Terrain collider window.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_data::HeightGrid;
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::{CellHandle, World};
 
-/// One terrain cell captured from the world for collider construction.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TerrainCellSnapshot {
+/// Exterior grid coordinates of one captured terrain cell.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TerrainCellCoord {
     /// Exterior grid X coordinate.
     pub grid_x: i32,
 
     /// Exterior grid Y coordinate.
     pub grid_y: i32,
+}
+
+/// One terrain cell captured from the world for collider construction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainCellSnapshot {
+    /// Exterior grid coordinates of the cell.
+    pub position: TerrainCellCoord,
 
     /// Height grid copied under the world read lock.
     pub heights: HeightGrid,
+}
+
+impl Deref for TerrainCellSnapshot {
+    type Target = TerrainCellCoord;
+
+    fn deref(&self) -> &Self::Target {
+        &self.position
+    }
+}
+
+impl DerefMut for TerrainCellSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.position
+    }
 }
 
 /// Terrain inputs for every loaded landscape in one cell window.
@@ -58,8 +81,10 @@ impl TerrainWindowSnapshot {
             };
 
             cells.push(TerrainCellSnapshot {
-                grid_x: grid.x,
-                grid_y: grid.y,
+                position: TerrainCellCoord {
+                    grid_x: grid.x,
+                    grid_y: grid.y,
+                },
                 heights: heights.clone(),
             });
         }

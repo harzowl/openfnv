@@ -1,7 +1,7 @@
 //! Quest records (`QUST`): flags, stages, objectives and script links.
 
 use super::record::Script;
-use crate::bytes::{f32_value, flag, text, u32_value};
+use crate::bytes::{f32_value, flag, text, uni32_value};
 use crate::error::Result;
 use crate::field::OwnedRecordField;
 use crate::signature::{
@@ -86,7 +86,7 @@ impl Quest {
             match signature {
                 EDID => quest.editor_id = Some(text(signature, data)?),
                 FULL => quest.name = Some(text(signature, data)?),
-                SCRI => quest.script = Some(FormId::from_raw(u32_value(signature, data)?)),
+                SCRI => quest.script = Some(FormId::from_raw(uni32_value(signature, data)?)),
                 DATA => decode_data(&mut quest, data)?,
                 INDX => {
                     flush_stage(&mut quest, &mut current_stage)?;
@@ -206,7 +206,7 @@ fn flush_objective(quest: &mut Quest, current: &mut Option<QuestObjective>) {
     }
 }
 
-/// Reads a stage or objective index from a two- or four-byte payload.
+/// Reads a stage or objective index from a two- or four-byte data.
 fn stage_index(data: &[u8]) -> u16 {
     let low = data.first().copied().unwrap_or(0);
     let high = data.get(1).copied().unwrap_or(0);

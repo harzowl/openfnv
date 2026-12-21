@@ -131,7 +131,13 @@ fn decodes_a_cell_region_list() {
 fn rejects_a_misaligned_cell_region_list() {
     let error = Cell::decode(fields([(b"XCLR", &[0u8; 5])])).expect_err("region list");
 
-    assert!(matches!(error, DataError::WrongSize { expected: 4, .. }));
+    assert!(matches!(
+        error,
+        DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 4, .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -149,7 +155,13 @@ fn accepts_an_eight_byte_cell_grid() {
 fn rejects_a_short_cell_grid() {
     let error = Cell::decode(fields([(b"XCLC", &[0u8; 4])])).expect_err("short grid");
 
-    assert!(matches!(error, DataError::WrongSize { expected: 8, .. }));
+    assert!(matches!(
+        error,
+        DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 8, .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -260,60 +272,34 @@ fn rejects_a_short_enable_parent() {
             RecordFlags::from_raw(0),
             fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &[0u8; 4]),])
         ),
-        Err(DataError::WrongSize { expected: 5, .. })
+        Err(DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 5, .. },
+            ..
+        })
     ));
+}
+
+fn assert_record_kind(signature: &[u8; 4], kind: RecordKind) {
+    assert_eq!(RecordKind::from_signature(sig(signature)), Some(kind));
 }
 
 #[test]
 fn maps_supported_record_signatures() {
-    assert_eq!(
-        RecordKind::from_signature(sig(b"STAT")),
-        Some(RecordKind::Static)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"SCOL")),
-        Some(RecordKind::StaticCollection)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"MSTT")),
-        Some(RecordKind::Static)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"WRLD")),
-        Some(RecordKind::Worldspace)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"CELL")),
-        Some(RecordKind::Cell)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"REFR")),
-        Some(RecordKind::Reference)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"ACHR")),
-        Some(RecordKind::ActorReference)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"ACRE")),
-        Some(RecordKind::CreatureReference)
-    );
+    assert_record_kind(b"STAT", RecordKind::Static);
+    assert_record_kind(b"SCOL", RecordKind::StaticCollection);
+    assert_record_kind(b"MSTT", RecordKind::Static);
+    assert_record_kind(b"WRLD", RecordKind::Worldspace);
+    assert_record_kind(b"CELL", RecordKind::Cell);
+    assert_record_kind(b"REFR", RecordKind::Reference);
+    assert_record_kind(b"ACHR", RecordKind::ActorReference);
+    assert_record_kind(b"ACRE", RecordKind::CreatureReference);
     assert!(RecordKind::Reference.is_reference());
     assert!(RecordKind::ActorReference.is_reference());
     assert!(RecordKind::CreatureReference.is_reference());
     assert!(!RecordKind::ActorBase.is_reference());
-    assert_eq!(
-        RecordKind::from_signature(sig(b"LTEX")),
-        Some(RecordKind::LandTexture)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"TXST")),
-        Some(RecordKind::TextureSet)
-    );
-    assert_eq!(
-        RecordKind::from_signature(sig(b"NPC_")),
-        Some(RecordKind::ActorBase)
-    );
+    assert_record_kind(b"LTEX", RecordKind::LandTexture);
+    assert_record_kind(b"TXST", RecordKind::TextureSet);
+    assert_record_kind(b"NPC_", RecordKind::ActorBase);
     assert_eq!(RecordKind::from_signature(sig(b"ZZZZ")), None);
     assert_eq!(RecordKind::Cell.signature(), Some(sig(b"CELL")));
 }

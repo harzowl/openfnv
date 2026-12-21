@@ -14,7 +14,7 @@ use crate::material::RenderMaterial;
 use crate::material::world::WorldMaterial;
 use crate::scene::assets::{image_from_dds, mesh_from_vertices};
 use crate::scene::worker::ChunkCache;
-use crate::state::{AlphaTest, Compare};
+use crate::state::{AlphaTest, AlphaThreshold, Compare};
 
 use super::model::LodScene;
 use super::settings::{DlodSettings, object_block_model_path};
@@ -26,14 +26,35 @@ const LOD_BUILDING_FLAG2: u32 = 0x4;
 /// Retail alpha test threshold for distant-object building atlases.
 const LOD_BUILDING_ALPHA_THRESHOLD: u8 = 128;
 
+/// Detail selection for one distant-object block request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct ObjectBlockDetail {
+    /// Whether the far "high" model is selected past `fBlockLoadDistanceLow`.
+    high: bool,
+}
+
+impl ObjectBlockDetail {
+    /// Builds a detail selection from its high-model flag.
+    #[must_use]
+    pub(crate) const fn new(high: bool) -> Self {
+        Self { high }
+    }
+
+    /// Returns whether the far "high" model is selected.
+    #[must_use]
+    pub(crate) const fn is_high(self) -> bool {
+        self.high
+    }
+}
+
 /// One selected distant-object block for the current view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ObjectBlockRequest {
     /// South-west cell and level of the block.
     pub(crate) node: LodNodeKey,
 
-    /// Whether the far "high" model is selected past `fBlockLoadDistanceLow`.
-    pub(crate) high: bool,
+    /// Far-model detail selection for the block.
+    pub(crate) detail: ObjectBlockDetail,
 }
 
 impl DlodSettings {
@@ -49,7 +70,10 @@ impl DlodSettings {
         x: f32,
         y: f32,
     ) -> Vec<ObjectBlockRequest> {
-        if self.block_level == 0 || !lod.use_distant_object_blocks || !lod.display_lod_buildings {
+        if self.block_level == 0
+            || !lod.terrain.use_distant_object_blocks
+            || !lod.terrain.display_lod_buildings
+        {
             return Vec::new();
         }
 
@@ -59,11 +83,13 @@ impl DlodSettings {
             .filter_map(|node| {
                 let distance = node.distance(x, y);
 
-                (distance < lod.block_load_distance).then_some((
+                (distance < lod.distances.block_load_distance).then_some((
                     distance,
                     ObjectBlockRequest {
                         node,
-                        high: distance >= lod.block_load_distance_low,
+                        detail: ObjectBlockDetail::new(
+                            distance >= lod.distances.block_load_distance_low,
+                        ),
                     },
                 ))
             })
@@ -88,8 +114,8 @@ pub(crate) struct ObjectBlockKey {
     /// South-west cell and level of the block.
     pub(crate) node: LodNodeKey,
 
-    /// Whether this is the far "high" model.
-    pub(crate) high: bool,
+    /// Far-model detail selection for the block.
+    pub(crate) detail: ObjectBlockDetail,
 }
 
 /// One prepared material and building atlas for a distant-object shape.
@@ -119,6 +145,27 @@ impl CellCoordinate {
     }
 }
 
+/// Index into one distant-object block's prepared materials.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PreparedMaterialIndex {
+    /// Index into the block's prepared material list.
+    index: usize,
+}
+
+impl PreparedMaterialIndex {
+    /// Builds a prepared material index.
+    #[must_use]
+    pub(crate) const fn new(index: usize) -> Self {
+        Self { index }
+    }
+
+    /// Returns the prepared material index.
+    #[must_use]
+    pub(crate) const fn index(self) -> usize {
+        self.index
+    }
+}
+
 /// One prepared segment of a distant-object block.
 pub(crate) struct PreparedObjectSegment {
     /// Cell whose loaded statics replace this segment, or `None` for an
@@ -126,7 +173,7 @@ pub(crate) struct PreparedObjectSegment {
     pub(crate) cell: Option<CellCoordinate>,
 
     /// Index into the block's prepared materials.
-    pub(crate) material: usize,
+    pub(crate) material: PreparedMaterialIndex,
 
     /// Bevy mesh for this segment's triangles.
     pub(crate) mesh: Mesh,
@@ -165,14 +212,14 @@ pub(crate) fn prepared_object_block(
     let key = ObjectBlockKey {
         worldspace,
         node: request.node,
-        high: request.high,
+        detail: request.detail,
     };
 
     if let Some(cached) = cache.get(key) {
         return cached;
     }
 
-    let path = object_block_model_path(worldspace_name, request.node, request.high);
+    let path = object_block_model_path(worldspace_name, request.node, request.detail.is_high());
     let prepared = Arc::new(load_object_block(assets, key, &path));
     cache.insert(key, Arc::clone(&prepared));
 
@@ -299,7 +346,7 @@ fn object_material(
     if lod_building && render_material.state.alpha_test.is_none() {
         render_material.state.alpha_test = Some(AlphaTest {
             function: Compare::Greater,
-            threshold: LOD_BUILDING_ALPHA_THRESHOLD,
+            threshold: AlphaThreshold::new(LOD_BUILDING_ALPHA_THRESHOLD),
         });
     }
 
@@ -351,7 +398,7 @@ fn prepare_segment(
 
     Some(PreparedObjectSegment {
         cell,
-        material,
+        material: PreparedMaterialIndex::new(material),
         mesh,
     })
 }
@@ -385,83 +432,5 @@ fn load_object_texture(assets: &AssetSource, path: &str, model_path: &str) -> Op
 }
 
 #[cfg(test)]
-mod tests {
-    use openfnv_core::{Position, TransformMatrix};
-    use openfnv_formats_nif::{Material, Mesh, Segment};
-
-    use super::*;
-
-    /// Builds one synthetic object mesh with the supplied segment table.
-    fn test_mesh(segments: Vec<Segment>) -> Mesh {
-        let mut geometry = crate::tests::geometry();
-        geometry.positions = vec![
-            Position::from_xz(0.0, 0.0),
-            Position::from_xz(1.0, 0.0),
-            Position::from_xy(0.0, 1.0),
-            Position::from_xy(1.0, 1.0),
-        ];
-        geometry.indices = vec![0, 1, 2, 1, 3, 2];
-        geometry.bound_radius = 1.0;
-
-        Mesh {
-            name: None,
-            world: TransformMatrix::IDENTITY,
-            geometry,
-            material: Material::default(),
-            segments,
-            skin: None,
-        }
-    }
-
-    #[test]
-    fn segments_keep_material_and_cell_mapping_even_with_zero_flags() {
-        let key = ObjectBlockKey {
-            worldspace: FormId::from_raw(0x800),
-            node: LodNodeKey {
-                level: 4,
-                x: -16,
-                y: 0,
-            },
-            high: false,
-        };
-        let segments = object_segments(
-            &test_mesh(vec![
-                Segment {
-                    flags: 0,
-                    first_triangle: 0,
-                    triangles: 1,
-                },
-                Segment {
-                    flags: 0,
-                    first_triangle: 1,
-                    triangles: 1,
-                },
-            ]),
-            key,
-            3,
-        );
-
-        assert_eq!(segments.len(), 2);
-        assert_eq!(segments[0].cell, Some(CellCoordinate::new(-16, 0)));
-        assert_eq!(segments[1].cell, Some(CellCoordinate::new(-16, 1)));
-        assert!(segments.iter().all(|segment| segment.material == 3));
-    }
-
-    #[test]
-    fn unsegmented_shapes_use_the_shape_material_and_no_cell() {
-        let key = ObjectBlockKey {
-            worldspace: FormId::from_raw(0x800),
-            node: LodNodeKey {
-                level: 4,
-                x: 0,
-                y: 0,
-            },
-            high: false,
-        };
-        let segments = object_segments(&test_mesh(Vec::new()), key, 2);
-
-        assert_eq!(segments.len(), 1);
-        assert_eq!(segments[0].cell, None);
-        assert_eq!(segments[0].material, 2);
-    }
-}
+#[path = "objects_tests.rs"]
+mod tests;

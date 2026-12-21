@@ -92,8 +92,11 @@ impl World {
             editor_id: None,
             base,
             transform,
-            scale,
-            initially_disabled: false,
+            metadata: openfnv_data::ReferenceMetadata {
+                scale,
+                initially_disabled: false,
+                ..Default::default()
+            },
             enable_parent: None,
             teleport: None,
             ..Default::default()
@@ -104,10 +107,10 @@ impl World {
 
     /// Allocates the next unused runtime FormID.
     fn next_runtime_form_id(&mut self) -> FormId {
-        let mut raw = if self.runtime_form_cursor < RUNTIME_FORM_ID_BASE {
+        let mut raw = if self.runtime.runtime_form_cursor < RUNTIME_FORM_ID_BASE {
             RUNTIME_FORM_ID_BASE
         } else {
-            self.runtime_form_cursor
+            self.runtime.runtime_form_cursor
         };
 
         loop {
@@ -115,7 +118,7 @@ impl World {
             let next = raw.wrapping_add(1);
 
             if self.form(id).is_none() {
-                self.runtime_form_cursor = next;
+                self.runtime.runtime_form_cursor = next;
 
                 return id;
             }
@@ -171,11 +174,13 @@ impl World {
         };
 
         entry.entries.push(LeveledItemEntry {
-            level,
             item,
-            count,
+            values: openfnv_data::LeveledItemEntryValues {
+                level,
+                count,
+                extra: 0,
+            },
             owner: None,
-            extra: 0,
             condition: Some(health_percent / 100.0),
         });
 
@@ -224,7 +229,7 @@ impl World {
             return false;
         }
 
-        self.water_remaps.insert(source, target);
+        self.runtime.water_remaps.insert(source, target);
 
         true
     }
@@ -232,7 +237,7 @@ impl World {
     /// Returns the replacement form for a remapped water type.
     #[must_use]
     pub fn water_remap(&self, source: FormId) -> Option<FormId> {
-        self.water_remaps.get(&source).copied()
+        self.runtime.water_remaps.get(&source).copied()
     }
 
     /// Returns the effective position and rotation of a reference, with overrides.
@@ -295,7 +300,7 @@ impl World {
             .remove_reference(&mut self.cells, reference)?;
 
         if let Some(id) = self.form_data(value.form()).map(crate::form::Form::id) {
-            self.reference_owner_overrides.remove(&id);
+            self.runtime.reference_owner_overrides.remove(&id);
         }
 
         self.remove_form(value.form());
@@ -317,14 +322,14 @@ impl World {
         }
 
         let value = self.cells.remove(cell)?;
-        self.cell_owner_overrides.remove(&cell);
-        self.cell_temp_public.remove(&cell);
+        self.runtime.cell_owner_overrides.remove(&cell);
+        self.runtime.cell_temp_public.remove(&cell);
         self.remove_form(value.form());
 
         for reference in references {
             if let Some(removed) = self.references.remove_raw(reference) {
                 if let Some(id) = self.form_data(removed.form()).map(crate::form::Form::id) {
-                    self.reference_owner_overrides.remove(&id);
+                    self.runtime.reference_owner_overrides.remove(&id);
                 }
 
                 self.remove_form(removed.form());

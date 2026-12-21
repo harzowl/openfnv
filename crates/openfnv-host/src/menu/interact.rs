@@ -23,17 +23,24 @@ const DOC_MITCHELL_HOUSE: u32 = 0x0010_3df9;
 /// Fallback exterior cell when starting a session for a title-menu load.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
-/// Menu row hit target and enabled state queried together.
+/// Pointer state queried for one menu row.
 #[derive(QueryData)]
-pub(crate) struct MenuButtonQuery {
+struct MenuButtonPointer {
     /// Cursor coordinates normalized within the row.
     cursor: &'static RelativeCursorPosition,
 
+    /// Declared visibility checked before accepting a click.
+    visibility: &'static InheritedVisibility,
+}
+
+/// Menu row hit target and enabled state queried together.
+#[derive(QueryData)]
+pub(crate) struct MenuButtonQuery {
     /// Action and enabled flag carried by the row.
     button: &'static MenuButton,
 
-    /// Declared visibility checked before accepting a click.
-    visibility: &'static InheritedVisibility,
+    /// Cursor and visibility state of the row.
+    pointer: MenuButtonPointer,
 }
 
 /// Mutable menu resources used by one interaction pass.
@@ -95,53 +102,43 @@ pub(crate) fn interact(
     buttons: Query<MenuButtonQuery>,
     mut state: MenuState<'_>,
 ) {
-    let MenuState {
-        in_game,
-        data,
-        console,
-        catalog,
-        toasts,
-        menu,
-        host,
-        pending,
-        render_settings,
-        exit,
-    } = &mut state;
-    let data = data.as_deref();
-    let console_open = console.as_deref().is_some_and(ConsoleState::is_open);
-    let catalog = catalog.as_deref_mut();
-    let toasts = toasts.as_deref_mut();
-    let pending = pending.as_deref_mut();
-    let radius = render_settings
+    let console_open = state.console.as_deref().is_some_and(ConsoleState::is_open);
+    let radius = state
+        .render_settings
         .as_deref()
         .map_or(2, |settings| settings.cell_radius());
-    let menu = &mut **menu;
-    let host = &mut **host;
 
     if keys.just_pressed(KeyCode::Escape) && !console_open {
-        handle_escape(menu, data, catalog);
+        handle_escape(
+            &mut state.menu,
+            state.data.as_deref(),
+            state.catalog.as_deref_mut(),
+        );
 
         return;
     }
 
-    if !menu.is_open() {
+    if !state.menu.is_open() {
         return;
     }
 
-    let pages = in_game
+    let menu = &mut *state.menu;
+    let host = &mut *state.host;
+    let pages = state
+        .in_game
         .as_ref()
         .map_or(0, |settings| settings.pages().len());
     let actions = menu.actions(pages);
 
     if let Some(action) = handle_menu_input(&keys, &mouse, &buttons, menu, &actions) {
         let save = SaveContext {
-            data,
-            catalog,
-            toasts,
-            pending,
+            data: state.data.as_deref(),
+            catalog: state.catalog.as_deref_mut(),
+            toasts: state.toasts.as_deref_mut(),
+            pending: state.pending.as_deref_mut(),
             radius,
         };
-        execute(action, menu, host, pages, exit, save);
+        execute(action, menu, host, pages, &mut state.exit, save);
     }
 }
 
@@ -181,7 +178,7 @@ fn handle_menu_input(
     }
 
     if keys.just_pressed(KeyCode::Enter) {
-        return actions.get(menu.selected).copied();
+        return actions.get(menu.selected()).copied();
     }
 
     if mouse.just_pressed(MouseButton::Left)
@@ -200,7 +197,9 @@ fn handle_menu_input(
 fn clicked_action(buttons: &Query<MenuButtonQuery>) -> Option<Action> {
     buttons
         .iter()
-        .find(|row| row.cursor.cursor_over && row.button.enabled && row.visibility.get())
+        .find(|row| {
+            row.pointer.cursor.cursor_over && row.button.enabled && row.pointer.visibility.get()
+        })
         .map(|row| row.button.action)
 }
 
@@ -262,7 +261,7 @@ fn start_new_save(
     toasts: Option<&mut Toasts>,
 ) {
     if menu.user_save_count() >= StartMenu::max_saves() {
-        menu.status = "Save limit reached.".to_string();
+        menu.set_status("Save limit reached.");
 
         return;
     }
@@ -285,7 +284,7 @@ fn overwrite_save(
         return;
     };
     let Some(number) = entry.header.as_ref().map(|header| header.save_number) else {
-        menu.status = "Corrupt".to_string();
+        menu.set_status("Corrupt");
 
         return;
     };
@@ -302,7 +301,7 @@ fn notify(toasts: Option<&mut Toasts>, message: &str) {
 
 /// Records a failed save on the menu status line and toast column.
 fn fail_save(menu: &mut StartMenu, toasts: Option<&mut Toasts>) {
-    menu.status = "Save failed.".to_string();
+    menu.set_status("Save failed.");
     notify(toasts, "Save failed.");
 }
 
@@ -371,7 +370,7 @@ fn load_save(
     };
 
     if entry.header.is_none() {
-        menu.status = "Corrupt".to_string();
+        menu.set_status("Corrupt");
         notify(toasts, "Load failed.");
 
         return;
@@ -391,7 +390,7 @@ fn load_save(
     }
 
     if crate::save::load_save(host, &entry.path).is_err() {
-        menu.status = "Load failed.".to_string();
+        menu.set_status("Load failed.");
         notify(toasts, "Load failed.");
 
         return;
@@ -441,7 +440,7 @@ fn start_session_at(
     toasts: Option<&mut Toasts>,
 ) -> bool {
     let Some(pending) = pending else {
-        menu.status = "World is not loaded.".to_string();
+        menu.set_status("World is not loaded.");
         notify(toasts, "New Game failed.");
 
         return false;
@@ -457,7 +456,7 @@ fn start_session_at(
         }
         Err(error) => {
             tracing::warn!(cell = cell.raw(), %error, "session start failed");
-            menu.status = "New Game failed.".to_string();
+            menu.set_status("New Game failed.");
             notify(toasts, "New Game failed.");
 
             false

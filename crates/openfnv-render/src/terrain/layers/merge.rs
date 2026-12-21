@@ -30,6 +30,27 @@ pub(super) struct MergedQuadrant {
     pub(super) layers: Vec<MergedLayer>,
 }
 
+/// Non-zero blend weight sampled at one terrain vertex.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct LayerWeight {
+    /// Blend weight in the zero-to-one range.
+    value: f32,
+}
+
+impl LayerWeight {
+    /// Builds a non-zero layer weight, returning `None` for zero samples.
+    #[must_use]
+    pub(super) fn new(value: f32) -> Option<Self> {
+        (value != 0.0).then_some(Self { value })
+    }
+
+    /// Returns the numeric blend weight.
+    #[must_use]
+    pub(super) const fn value(self) -> f32 {
+        self.value
+    }
+}
+
 /// One non-zero layer weight sampled at a quadrant vertex.
 pub(super) struct VertexLayer<'a> {
     /// Merged texture identity used for palette lookup.
@@ -39,7 +60,7 @@ pub(super) struct VertexLayer<'a> {
     pub(super) texture: FormId,
 
     /// Per-vertex blend weight, guaranteed non-zero by the iterator.
-    pub(super) weight: f32,
+    pub(super) weight: LayerWeight,
 }
 
 impl MergedQuadrant {
@@ -50,8 +71,9 @@ impl MergedQuadrant {
     ) -> impl Iterator<Item = VertexLayer<'_>> + '_ {
         self.layers.iter().filter_map(move |layer| {
             let weight = layer.weights.get(vertex).copied().unwrap_or(0.0);
+            let weight = LayerWeight::new(weight)?;
 
-            (weight != 0.0).then_some(VertexLayer {
+            Some(VertexLayer {
                 key: &layer.key,
                 texture: layer.texture,
                 weight,

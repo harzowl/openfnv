@@ -55,15 +55,22 @@ pub(crate) fn setup(mut commands: Commands) {
     ));
 }
 
+/// Entity queried for one active toast.
+#[derive(QueryData)]
+struct ToastEntityQuery {
+    /// Entity despawned when the toast lifetime expires.
+    entity: Entity,
+}
+
 /// Active toast entity paired with its remaining lifetime.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct ActiveToastQuery {
-    /// Entity despawned when the toast lifetime expires.
-    entity: Entity,
-
     /// Remaining display time decremented each frame.
     lifetime: &'static mut ToastLifetime,
+
+    /// Entity owning the active toast node.
+    owner: ToastEntityQuery,
 }
 
 /// Spawns queued toasts and removes expired ones.
@@ -101,7 +108,7 @@ pub(crate) fn update(
         toast.lifetime.remaining -= delta;
 
         if toast.lifetime.remaining <= 0.0 {
-            commands.entity(toast.entity).despawn();
+            commands.entity(toast.owner.entity).despawn();
         }
     }
 }

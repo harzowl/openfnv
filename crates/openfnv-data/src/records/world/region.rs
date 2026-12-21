@@ -151,14 +151,15 @@ impl Region {
             match signature {
                 EDID => region.editor_id = Some(bytes::text(signature, data)?),
                 WNAM => {
-                    region.worldspace = Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                    region.worldspace =
+                        Some(FormId::from_raw(bytes::uni32_value(signature, data)?));
                 }
                 RDAT => {
                     if data.len() < 6 {
                         return Err(DataError::wrong_size(signature, data.len(), 8));
                     }
 
-                    let data_type = bytes::u32_value(signature, &data[..4])?;
+                    let data_type = bytes::uni32_value(signature, &data[..4])?;
                     weather_entry = data_type == WEATHER_DATA_TYPE;
                     imposter_entry = data_type == IMPOSTER_DATA_TYPE;
 
@@ -189,7 +190,7 @@ impl Region {
                     push_shape(&mut region, shape.take());
 
                     shape = Some(RegionShape {
-                        edge_falloff: bytes::u32_value(signature, data)?,
+                        edge_falloff: bytes::uni32_value(signature, data)?,
                         points: Vec::new(),
                     });
                 }

@@ -1,7 +1,7 @@
 //! Dialogue topic (`DIAL`), response (`INFO`) and condition (`CTDA`) records.
 
 use super::record::Script;
-use crate::bytes::{f32_value, text, u32_value};
+use crate::bytes::{f32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::field::OwnedRecordField;
 use crate::signature::{
@@ -25,10 +25,10 @@ pub struct DialogueCondition {
     /// Script function code (gameplay opcode number).
     pub function: u16,
 
-    /// Primary function argument from bytes 12..16 of the payload.
+    /// Primary function argument from bytes 12..16 of the data.
     pub first_arg: u32,
 
-    /// Secondary function argument from bytes 16..20 of the payload.
+    /// Secondary function argument from bytes 16..20 of the data.
     pub second_arg: u32,
 
     /// Run-on target selector.
@@ -39,7 +39,7 @@ pub struct DialogueCondition {
 }
 
 impl DialogueCondition {
-    /// Decodes one 28-byte `CTDA` payload.
+    /// Decodes one 28-byte `CTDA` data.
     pub fn decode(data: &[u8]) -> Result<Self> {
         if data.len() < 28 {
             return Err(DataError::wrong_size(CTDA, data.len(), 28));
@@ -139,7 +139,7 @@ impl DialogueTopic {
                 QSTI if data.len() >= 4 => {
                     topic
                         .quests
-                        .push(FormId::from_raw(u32_value(signature, data)?));
+                        .push(FormId::from_raw(uni32_value(signature, data)?));
                 }
                 PNAM if data.len() >= 4 => topic.priority = f32_value(signature, data)?,
                 DATA => {
@@ -158,7 +158,7 @@ impl DialogueTopic {
     }
 }
 
-/// Response flags carried in the four-byte `INFO` `DATA` payload.
+/// Response flags carried in the four-byte `INFO` `DATA` data.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DialogueInfoData {
     /// Leading word from `DATA` bytes 0..2, retained verbatim.
@@ -188,7 +188,7 @@ pub struct DialogueInfo {
     /// Quests this response belongs to from `QSTI`.
     pub quests: Vec<FormId>,
 
-    /// Response flags decoded from the `DATA` payload.
+    /// Response flags decoded from the `DATA` data.
     pub data: DialogueInfoData,
 
     /// Spoken response lines in record order.
@@ -213,26 +213,26 @@ pub struct DialogueInfo {
     pub listener_animation: Option<FormId>,
 }
 
-/// Decoded 24-byte `TRDT` response data payload.
+/// Decoded 24-byte `TRDT` response data data.
 #[derive(Default)]
 struct DialogueResponseData {
-    /// Emotion type word copied from payload bytes 0..4.
+    /// Emotion type word copied from data bytes 0..4.
     emotion_type: u32,
 
-    /// Signed emotion value copied from payload bytes 4..8.
+    /// Signed emotion value copied from data bytes 4..8.
     emotion_value: i32,
 
-    /// Response number byte copied from payload byte 12.
+    /// Response number byte copied from data byte 12.
     response_number: u8,
 
-    /// Response flags byte copied from payload byte 20.
+    /// Response flags byte copied from data byte 20.
     response_flags: u8,
 
-    /// Raw sound form word copied from payload bytes 16..20.
+    /// Raw sound form word copied from data bytes 16..20.
     sound: u32,
 }
 
-/// Decodes the 24-byte `TRDT` response data payload.
+/// Decodes the 24-byte `TRDT` response data data.
 fn decode_response_data(data: &[u8]) -> Result<DialogueResponseData> {
     if data.len() < 24 {
         return Err(DataError::wrong_size(TRDT, data.len(), 24));
@@ -267,7 +267,7 @@ impl DialogueInfo {
             match signature {
                 QSTI if data.len() >= 4 => {
                     info.quests
-                        .push(FormId::from_raw(u32_value(signature, data)?));
+                        .push(FormId::from_raw(uni32_value(signature, data)?));
                 }
                 DATA if data.len() >= 4 => {
                     info.data = DialogueInfoData::decode(&data[..4]);
@@ -286,22 +286,22 @@ impl DialogueInfo {
                     });
                 }
                 SNAM if data.len() >= 4 => {
-                    let raw = u32_value(SNAM, data)?;
+                    let raw = uni32_value(SNAM, data)?;
                     info.speaker_animation = (raw != 0).then(|| FormId::from_raw(raw));
                 }
                 LNAM if data.len() >= 4 => {
-                    let raw = u32_value(LNAM, data)?;
+                    let raw = uni32_value(LNAM, data)?;
                     info.listener_animation = (raw != 0).then(|| FormId::from_raw(raw));
                 }
                 NEXT | TCLT if data.len() >= 4 => {
-                    let raw = u32_value(signature, data)?;
+                    let raw = uni32_value(signature, data)?;
 
                     if raw != 0 {
                         info.next_topics.push(FormId::from_raw(raw));
                     }
                 }
                 TCFU if data.len() >= 4 => {
-                    let raw = u32_value(TCFU, data)?;
+                    let raw = uni32_value(TCFU, data)?;
 
                     if raw != 0 {
                         info.follow_up_infos.push(FormId::from_raw(raw));

@@ -1,9 +1,11 @@
 //! Weather, climate and game-global records.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{ByteRgba, FormId};
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{self, f32_value, text, u32_value};
+use crate::bytes::{self, f32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::records::image_space::fixed_parameter_data;
 use crate::records::parameter_data::ImageSpaceParameters;
@@ -15,12 +17,19 @@ use crate::signature::{
     ANAM, BNAM, CNAM, DATA, DNAM, EDID, FNAM, HNAM, INAM, LNAM, MNAM, MODL, NAM0, ONAM, PNAM, SNAM,
 };
 
-/// Fields decoded from a `WTHR` record.
+/// Editor ID and precipitation-model path decoded for a weather record.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Weather {
+pub struct WeatherIdentity {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
 
+    /// Precipitation model path from `MODL`.
+    pub precipitation_model: Option<String>,
+}
+
+/// All named time-of-day colour groups stored by a weather record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WeatherSkyColors {
     /// Sky-upper colours from `NAM0` group 0.
     pub sky_upper: WeatherColors,
 
@@ -50,9 +59,89 @@ pub struct Weather {
 
     /// Upper cloud colours from `NAM0` group 9.
     pub clouds_upper: WeatherColors,
+}
 
-    /// Precipitation model path from `MODL`.
-    pub precipitation_model: Option<String>,
+/// Number of active cloud layers recorded by a weather record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CloudLayerCount {
+    /// Active cloud layers from `LNAM`.
+    pub value: u32,
+}
+
+impl CloudLayerCount {
+    /// Default active layer count when `LNAM` is absent.
+    const DEFAULT: Self = Self { value: 3 };
+
+    /// Builds a cloud-layer count from its decoded word.
+    #[must_use]
+    pub const fn new(value: u32) -> Self {
+        Self { value }
+    }
+
+    /// Returns the stored cloud-layer count.
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        self.value
+    }
+}
+
+impl Default for CloudLayerCount {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// Sound category mixed into a weather ambience entry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WeatherSoundCategory {
+    /// Sound category.
+    pub kind: u32,
+}
+
+/// One weather sound entry from `SNAM`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeatherSound {
+    /// Sound form referenced by this `SNAM` entry.
+    ///
+    /// The category tells the engine how to mix the sound in the weather
+    /// ambience.
+    pub sound: FormId,
+
+    /// Sound category.
+    pub category: WeatherSoundCategory,
+}
+
+impl Deref for WeatherSound {
+    type Target = WeatherSoundCategory;
+
+    fn deref(&self) -> &Self::Target {
+        &self.category
+    }
+}
+
+impl DerefMut for WeatherSound {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.category
+    }
+}
+
+impl Default for WeatherSound {
+    fn default() -> Self {
+        Self {
+            sound: FormId::from_raw(0),
+            category: WeatherSoundCategory { kind: 0 },
+        }
+    }
+}
+
+/// Fields decoded from a `WTHR` record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Weather {
+    /// Editor ID and precipitation model path.
+    pub identity: WeatherIdentity,
+
+    /// Time-of-day colour groups from `NAM0`.
+    pub sky: WeatherSkyColors,
 
     /// Cloud-layer texture paths from `DNAM`, `CNAM`, `ANAM` and `BNAM`.
     pub cloud_textures: CloudTextures,
@@ -64,10 +153,10 @@ pub struct Weather {
     pub cloud_colors: CloudLayerColors,
 
     /// Number of active cloud layers from `LNAM`; 3 when the field is absent.
-    pub cloud_layer_count: u32,
+    pub cloud_layer_count: CloudLayerCount,
 
     /// Packed `DATA` bytes in file order, padded with zero when absent.
-    pub weather_data: WeatherData,
+    pub packed: WeatherData,
 
     /// Exterior fog distances and falloff powers from `FNAM`.
     pub fog_data: WeatherFog,
@@ -85,42 +174,17 @@ pub struct Weather {
     pub image_space_modifiers: ImageSpaceModifiers,
 }
 
-/// One weather sound entry from `SNAM`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WeatherSound {
-    /// Sound form referenced by this `SNAM` entry.
-    ///
-    /// The category in `kind` tells the engine how to mix the sound in the
-    /// weather ambience.
-    pub sound: FormId,
-
-    /// Sound category.
-    pub kind: u32,
-}
-
-impl Default for WeatherSound {
-    fn default() -> Self {
-        Self {
-            sound: FormId::from_raw(0),
-            kind: 0,
-        }
-    }
-}
-
 impl Weather {
     /// Decodes a `WTHR` subrecord stream.
     pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
-        let mut weather = Self {
-            cloud_layer_count: 3,
-            ..Self::default()
-        };
+        let mut weather = Self::default();
         let mut colors = None;
 
         for crate::RecordField { signature, data } in fields {
             match signature {
-                EDID => weather.editor_id = Some(text(signature, data)?),
+                EDID => weather.identity.editor_id = Some(text(signature, data)?),
                 NAM0 => colors = Some(data),
-                MODL => weather.precipitation_model = Some(text(signature, data)?),
+                MODL => weather.identity.precipitation_model = Some(text(signature, data)?),
                 DNAM => weather.cloud_textures.first_layer = Some(text(signature, data)?),
                 CNAM => weather.cloud_textures.second_layer = Some(text(signature, data)?),
                 ANAM => weather.cloud_textures.third_layer = Some(text(signature, data)?),
@@ -136,10 +200,12 @@ impl Weather {
                     }
                 }
                 PNAM => weather.cloud_colors = cloud_colors(data)?,
-                LNAM => weather.cloud_layer_count = u32_value(signature, data)?,
+                LNAM => {
+                    weather.cloud_layer_count = CloudLayerCount::new(uni32_value(signature, data)?)
+                }
                 DATA => {
-                    if let Some(payload) = WeatherData::from_payload(data) {
-                        weather.weather_data = payload;
+                    if let Some(data) = WeatherData::from_payload(data) {
+                        weather.packed = data;
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
@@ -148,13 +214,13 @@ impl Weather {
                 SNAM => weather.sounds.extend(weather_sounds(signature, data)?),
                 MNAM => {
                     weather.image_space_modifiers.day =
-                        Some(FormId::from_raw(bytes::u32_value(signature, data)?));
+                        Some(FormId::from_raw(bytes::uni32_value(signature, data)?));
                 }
                 _ => {
                     if let Some(slot) = image_space_slot(signature) {
                         weather.image_space_modifiers.set(
                             slot,
-                            Some(FormId::from_raw(bytes::u32_value(signature, data)?)),
+                            Some(FormId::from_raw(bytes::uni32_value(signature, data)?)),
                         );
                     }
                 }
@@ -162,16 +228,16 @@ impl Weather {
         }
 
         if let Some(colors) = colors {
-            weather.sky_upper = weather_colors(colors, 0)?;
-            weather.fog = weather_colors(colors, 1)?;
-            weather.clouds_lower = weather_colors(colors, 2)?;
-            weather.ambient = weather_colors(colors, 3)?;
-            weather.sunlight = weather_colors(colors, 4)?;
-            weather.sun = weather_colors(colors, 5)?;
-            weather.stars = weather_colors(colors, 6)?;
-            weather.sky_lower = weather_colors(colors, 7)?;
-            weather.horizon = weather_colors(colors, 8)?;
-            weather.clouds_upper = weather_colors(colors, 9)?;
+            weather.sky.sky_upper = weather_colors(colors, 0)?;
+            weather.sky.fog = weather_colors(colors, 1)?;
+            weather.sky.clouds_lower = weather_colors(colors, 2)?;
+            weather.sky.ambient = weather_colors(colors, 3)?;
+            weather.sky.sunlight = weather_colors(colors, 4)?;
+            weather.sky.sun = weather_colors(colors, 5)?;
+            weather.sky.stars = weather_colors(colors, 6)?;
+            weather.sky.sky_lower = weather_colors(colors, 7)?;
+            weather.sky.horizon = weather_colors(colors, 8)?;
+            weather.sky.clouds_upper = weather_colors(colors, 9)?;
         }
 
         Ok(weather)
@@ -219,8 +285,10 @@ fn weather_sounds(signature: Signature, data: &[u8]) -> Result<Vec<WeatherSound>
         .iter()
         .map(|entry| {
             Ok(WeatherSound {
-                sound: FormId::from_raw(crate::bytes::u32_value(signature, &entry[..4])?),
-                kind: crate::bytes::u32_value(signature, &entry[4..8])?,
+                sound: FormId::from_raw(crate::bytes::uni32_value(signature, &entry[..4])?),
+                category: WeatherSoundCategory {
+                    kind: crate::bytes::uni32_value(signature, &entry[4..8])?,
+                },
             })
         })
         .collect()
@@ -254,7 +322,7 @@ fn fog_data(signature: Signature, data: &[u8]) -> Result<WeatherFog> {
     Ok(fog)
 }
 
-/// Reads the four cloud-layer colour groups from a `PNAM` payload.
+/// Reads the four cloud-layer colour groups from a `PNAM` data.
 fn cloud_colors(data: &[u8]) -> Result<CloudLayerColors> {
     let slots = match data.len() {
         96 => 6,
@@ -273,7 +341,7 @@ fn cloud_colors(data: &[u8]) -> Result<CloudLayerColors> {
     })
 }
 
-/// Reads one colour group from a `NAM0` payload.
+/// Reads one colour group from a `NAM0` data.
 ///
 /// Newer records store six time slots per group; older ones store four. The
 /// old layout leaves the high-noon and midnight slots at zero, as the game

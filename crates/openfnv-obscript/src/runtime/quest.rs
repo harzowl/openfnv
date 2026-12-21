@@ -26,13 +26,15 @@ impl QuestScript {
             quest,
             script,
             locals,
-            delay,
-            buffer: 0.0,
-            own_delay,
-            default_delay,
-            init_factor,
-            started: false,
-            failed: false,
+            state: super::QuestScriptState {
+                delay,
+                buffer: 0.0,
+                own_delay,
+                default_delay,
+                init_factor,
+                started: false,
+                failed: false,
+            },
         }
     }
 }
@@ -41,13 +43,18 @@ impl ScriptRuntime {
     /// Looks up a quest's highest set stage index.
     #[must_use]
     pub fn quest_stage(&self, quest: FormId) -> Option<i32> {
-        self.shared.quests.get(&quest).map(|state| state.stage)
+        self.shared
+            .quest_state
+            .quests
+            .get(&quest)
+            .map(|state| state.stage)
     }
 
     /// Returns whether a quest is currently running.
     #[must_use]
     pub fn quest_running(&self, quest: FormId) -> bool {
         self.shared
+            .quest_state
             .quests
             .get(&quest)
             .is_some_and(|state| state.running)
@@ -56,13 +63,14 @@ impl ScriptRuntime {
     /// Returns whether the HUD automatically shows active quest objectives.
     #[must_use]
     pub const fn auto_display_objectives(&self) -> bool {
-        self.shared.auto_display_objectives
+        self.shared.quest_state.auto_display_objectives
     }
 
     /// Returns whether a quest stage has been set.
     #[must_use]
     pub fn stage_done(&self, quest: FormId, stage: u16) -> bool {
         self.shared
+            .quest_state
             .quests
             .get(&quest)
             .is_some_and(|state| state.stages_done.contains(&stage))
@@ -83,6 +91,7 @@ impl ScriptRuntime {
     /// Reads one objective flag, choosing completion over display.
     fn objective_flag(&self, quest: FormId, objective: u16, completed: bool) -> bool {
         self.shared
+            .quest_state
             .quests
             .get(&quest)
             .and_then(|state| state.objectives.get(&objective))
@@ -106,6 +115,7 @@ impl ScriptRuntime {
 
         let state = self
             .shared
+            .quest_state
             .quests
             .entry(quest)
             .or_insert_with(|| QuestRuntime {
@@ -152,10 +162,13 @@ impl ScriptRuntime {
         };
 
         self.shared.record_stage(quest, stage, stage_index);
-        self.shared.queued_stages.push_back(QueuedStage {
-            quest,
-            stage: stage_index,
-        });
+        self.shared
+            .quest_state
+            .queued_stages
+            .push_back(QueuedStage {
+                quest,
+                stage_index: crate::state::QueuedStageIndex { stage: stage_index },
+            });
 
         true
     }
@@ -165,7 +178,7 @@ impl ScriptRuntime {
         let Self {
             quests,
             shared,
-            processor_count,
+            settings,
             ..
         } = self;
 
@@ -177,7 +190,8 @@ impl ScriptRuntime {
             let Some(script) = script_of(world, quest.script).cloned() else {
                 continue;
             };
-            let mut host = super::opening::runtime_host(world, view, shared, 0.0, *processor_count);
+            let mut host =
+                super::opening::runtime_host(world, view, shared, 0.0, settings.processor_count);
 
             if let Err(error) =
                 vm::run_event_block(&script, &mut quest.locals, &mut host, 1, Some(menu_id))
@@ -190,7 +204,7 @@ impl ScriptRuntime {
             }
         }
 
-        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, settings.processor_count);
     }
 
     /// Runs one attached reference event script block and returns whether it existed.
@@ -209,8 +223,13 @@ impl ScriptRuntime {
         };
 
         let mut locals = self.shared.take_reference_locals(reference, &script);
-        let mut host =
-            super::opening::runtime_host(world, view, &mut self.shared, 0.0, self.processor_count);
+        let mut host = super::opening::runtime_host(
+            world,
+            view,
+            &mut self.shared,
+            0.0,
+            self.settings.processor_count,
+        );
 
         let found = match vm::run_event_block_owned(
             &script,
@@ -239,15 +258,18 @@ impl ScriptRuntime {
                 .publish_quest_locals(reference, reference, &locals);
         }
 
-        self.shared.reference_locals.insert(reference, locals);
+        self.shared
+            .global_vars
+            .reference_locals
+            .insert(reference, locals);
 
         let Self {
             quests,
             shared,
-            processor_count,
+            settings,
             ..
         } = self;
-        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, settings.processor_count);
 
         found
     }
@@ -255,8 +277,13 @@ impl ScriptRuntime {
     /// Runs one embedded dialogue result script with fresh locals.
     pub fn run_result_script(&mut self, world: &mut World, view: &ScriptView, script: &Script) {
         let mut locals = Locals::from_script(script);
-        let mut host =
-            super::opening::runtime_host(world, view, &mut self.shared, 0.0, self.processor_count);
+        let mut host = super::opening::runtime_host(
+            world,
+            view,
+            &mut self.shared,
+            0.0,
+            self.settings.processor_count,
+        );
 
         if let Err(error) = vm::run_script(script, &mut locals, &mut host) {
             tracing::warn!(?error, "result script stopped");
@@ -265,15 +292,15 @@ impl ScriptRuntime {
         let Self {
             quests,
             shared,
-            processor_count,
+            settings,
             ..
         } = self;
-        settle_quest_scripts(world, view, quests, shared, *processor_count);
+        settle_quest_scripts(world, view, quests, shared, settings.processor_count);
     }
 
     /// Returns a shared global override when a script wrote the global.
     #[must_use]
     pub fn global_override(&self, form: FormId) -> Option<f32> {
-        self.shared.globals.get(&form).copied()
+        self.shared.global_vars.globals.get(&form).copied()
     }
 }

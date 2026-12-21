@@ -12,8 +12,8 @@ fn parses_a_shader() {
         .expect("shader");
 
     assert_eq!(shader.property_flags, 1);
-    assert_eq!(shader.shader_type, 1);
-    assert_eq!(shader.shader_flags, 0x100);
+    assert_eq!(shader.kind, 1);
+    assert_eq!(shader.flags, 0x100);
     assert_eq!(shader.second_shader_flags, 0x0001_8200);
     assert_eq!(shader.environment_scale, 1.0);
     assert_eq!(shader.clamp_mode, 3);
@@ -60,9 +60,9 @@ fn parses_a_material_property() {
 
     assert_eq!(material.specular, Rgb::new(0.1, 0.2, 0.3));
     assert_eq!(material.emissive, Rgb::new(0.4, 0.5, 0.6));
-    assert_eq!(material.glossiness, 60.0);
-    assert_eq!(material.alpha, 0.5);
-    assert_eq!(material.emissive_multiplier, 2.0);
+    assert_eq!(material.shading.glossiness, 60.0);
+    assert_eq!(material.shading.alpha, 0.5);
+    assert_eq!(material.shading.emissive_multiplier, 2.0);
 }
 
 #[test]

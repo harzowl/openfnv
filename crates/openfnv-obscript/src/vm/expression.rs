@@ -206,57 +206,36 @@ pub(crate) fn supported(bytes: &[u8]) -> bool {
 
 /// Validates one token and advances to the next token or call pair.
 fn apply_supported_token(tokens: &[Token<'_>], index: &mut usize, depth: &mut usize) -> bool {
-    match tokens[*index] {
+    let (supported, advance) = match tokens[*index] {
         Token::Owner { .. } => {
             let Some(Token::Call { code, .. }) = tokens.get(*index + 1) else {
                 return false;
             };
 
-            if !call_supported(*code) || !push_operand(depth) {
-                return false;
-            }
-
-            *index += 2;
-
-            true
+            (push_supported_call(*code, depth), 2)
         }
-        Token::Call { code, .. } => {
-            if !call_supported(code) || !push_operand(depth) {
-                return false;
-            }
-
-            *index += 1;
-
-            true
-        }
+        Token::Call { code, .. } => (push_supported_call(code, depth), 1),
         Token::Local { .. } | Token::Global { .. } | Token::Reference { .. } => {
-            if !push_operand(depth) {
-                return false;
-            }
-
-            *index += 1;
-
-            true
+            (push_operand(depth), 1)
         }
         Token::RemoteVariable { kind, .. } => {
-            if !matches!(kind, b'f' | b'l' | b's') || !push_operand(depth) {
-                return false;
-            }
-
-            *index += 1;
-
-            true
+            (matches!(kind, b'f' | b'l' | b's') && push_operand(depth), 1)
         }
-        Token::Text { text } => {
-            if !text_supported(text, depth) {
-                return false;
-            }
+        Token::Text { text } => (text_supported(text, depth), 1),
+    };
 
-            *index += 1;
-
-            true
-        }
+    if !supported {
+        return false;
     }
+
+    *index += advance;
+
+    true
+}
+
+/// Pushes one operand for a supported command opcode.
+fn push_supported_call(code: u16, depth: &mut usize) -> bool {
+    call_supported(code) && push_operand(depth)
 }
 
 /// Validates one literal or operator token.
@@ -309,33 +288,23 @@ fn evaluate_token(
 ) -> Result<(), ScriptError> {
     match token {
         Token::Text { text } => evaluate_text(text, stack),
-        Token::Local { id } => push(
-            stack,
-            Value::Float {
-                value: locals.get(u32::from(id)),
-            },
-        ),
+        Token::Local { id } => push_float(stack, locals.get(u32::from(id))),
         Token::Global { index } => {
             let form = reference::resolve(script, locals, index)?;
             let value = host.global_value(form)?;
 
-            push(stack, Value::Float { value })
+            push_float(stack, value)
         }
         Token::Reference { index } => {
             let form = reference::resolve(script, locals, index)?;
 
-            push(
-                stack,
-                Value::Float {
-                    value: reference::encode_form(form),
-                },
-            )
+            push_float(stack, reference::encode_form(form))
         }
         Token::RemoteVariable { index, kind, id } => {
             let form = reference::resolve(script, locals, index)?;
             let value = host.remote_variable(form, kind, id)?;
 
-            push(stack, Value::Float { value })
+            push_float(stack, value)
         }
         Token::Owner { index } => {
             *owner = Some(index);
@@ -351,7 +320,7 @@ fn evaluate_token(
 
             let value = call_function(code, resolved, params, script, locals, host)?;
 
-            push(stack, Value::Float { value })
+            push_float(stack, value)
         }
     }
 }
@@ -378,6 +347,11 @@ fn push(stack: &mut Vec<Value>, value: Value) -> Result<(), ScriptError> {
     stack.push(value);
 
     Ok(())
+}
+
+/// Pushes a floating-point operand onto the expression stack.
+fn push_float(stack: &mut Vec<Value>, value: f64) -> Result<(), ScriptError> {
+    push(stack, Value::Float { value })
 }
 
 /// Applies one postfix operator to the operand stack.

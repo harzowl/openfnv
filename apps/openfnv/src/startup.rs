@@ -23,25 +23,46 @@ const BASE_PLUGIN: &str = "FalloutNV.esm";
 /// Player skeleton model that carries the controller's `BSBound`.
 const PLAYER_SKELETON: &str = r"Characters\_Male\skeleton.nif";
 
+/// Static context label paired with one underlying startup failure.
+#[derive(Debug)]
+pub(crate) struct NamedFailure<E> {
+    /// Input name shown before the underlying failure.
+    name: &'static str,
+
+    /// Underlying failure source.
+    source: E,
+}
+
+impl<E> NamedFailure<E> {
+    /// Pairs a user-facing name with one underlying error.
+    fn new(name: &'static str, source: E) -> Self {
+        Self { name, source }
+    }
+
+    /// Returns the user-facing name without any host path.
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Returns the underlying failure.
+    fn source(&self) -> &E {
+        &self.source
+    }
+}
+
 /// A startup data error that stops the app with one actionable message.
 #[derive(Debug)]
 pub(crate) enum StartupError {
     /// A startup plugin could not be opened.
     Plugin {
-        /// Plugin filename to report without the host path.
-        name: &'static str,
-
-        /// Underlying plugin error.
-        source: EsmError,
+        /// Named plugin open failure.
+        failure: NamedFailure<EsmError>,
     },
 
     /// The startup plugin set could not be loaded into the world.
     Load {
-        /// Plugin set label to report.
-        plugins: &'static str,
-
-        /// Underlying loader error.
-        source: LoadError,
+        /// Named loader failure.
+        failure: NamedFailure<LoadError>,
     },
 
     /// The startup cell could not start a session.
@@ -67,16 +88,22 @@ pub(crate) enum StartupError {
 impl fmt::Display for StartupError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Plugin { name, source } => match source {
+            Self::Plugin { failure } => match failure.source() {
                 EsmError::Io { source, .. } => write!(
                     formatter,
-                    "cannot open {name} in the game data directory: {source}; \
-                     check paths.game_data_dir or --game-data-dir"
+                    "cannot open {} in the game data directory: {source}; \
+                     check paths.game_data_dir or --game-data-dir",
+                    failure.name()
                 ),
-                other => write!(formatter, "cannot open {name}: {other}"),
+                other => write!(formatter, "cannot open {}: {other}", failure.name()),
             },
-            Self::Load { plugins, source } => {
-                write!(formatter, "cannot load {plugins}: {source}")
+            Self::Load { failure } => {
+                write!(
+                    formatter,
+                    "cannot load {}: {}",
+                    failure.name(),
+                    failure.source()
+                )
             }
 
             #[cfg(test)]
@@ -90,8 +117,13 @@ impl fmt::Display for StartupError {
                 other => write!(formatter, "cannot open the installed plugins: {other}"),
             },
             Self::Assets { source } => match source {
-                AssetError::Archive { name, source } => {
-                    write!(formatter, "cannot open {name}: {}", archive_reason(source))
+                AssetError::Archive { failure } => {
+                    write!(
+                        formatter,
+                        "cannot open {}: {}",
+                        failure.name(),
+                        archive_reason(failure.cause())
+                    )
                 }
                 AssetError::Directory { source } => {
                     write!(formatter, "cannot read the game data directory: {source}")
@@ -104,8 +136,8 @@ impl fmt::Display for StartupError {
 impl std::error::Error for StartupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Plugin { source, .. } => Some(source),
-            Self::Load { source, .. } => Some(source),
+            Self::Plugin { failure } => Some(failure.source()),
+            Self::Load { failure } => Some(failure.source()),
 
             #[cfg(test)]
             Self::Session { source } => Some(source),
@@ -152,8 +184,7 @@ impl LoadedWorld {
         let data_dir = settings.paths.game_data_dir.clone();
         let base_path = data_dir.join(BASE_PLUGIN);
         PluginHeader::open(&base_path).map_err(|source| StartupError::Plugin {
-            name: BASE_PLUGIN,
-            source,
+            failure: NamedFailure::new(BASE_PLUGIN, source),
         })?;
 
         let paths =
@@ -168,8 +199,7 @@ impl LoadedWorld {
             .world(&mut world)
             .build()
             .map_err(|source| StartupError::Load {
-                plugins: "the installed plugin set",
-                source,
+                failure: NamedFailure::new("the installed plugin set", source),
             })?;
         let cells = loaded.cells;
 

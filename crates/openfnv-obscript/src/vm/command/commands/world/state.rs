@@ -1,6 +1,7 @@
 //! Reference state and form-list editing commands.
 
 use super::super::prelude::*;
+use crate::vm::command::arguments::*;
 
 /// Sets or clears the calling reference's destroyed state.
 #[derive(Debug, ObscriptCommand)]
@@ -159,12 +160,14 @@ struct SetCellPublicFlag {
 
     /// Non-zero marks the cell public.
     #[arg(integer)]
-    flag: i32,
+    flag: FlagArg,
 }
 
 impl ExecuteCommand for SetCellPublicFlag {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_cell_public(self.cell, self.flag > 0)?;
+        context
+            .host
+            .set_cell_public(self.cell, self.flag.value() > 0)?;
 
         Ok(0.0)
     }
@@ -217,15 +220,15 @@ struct AddItemToLeveledList {
 
     /// Lowest selection level eligible for this entry.
     #[arg(integer)]
-    level: i32,
+    level: LevelArg,
 
     /// Entry stack count.
     #[arg(integer)]
-    count: i32,
+    count: CountArg,
 
     /// Entry health percentage.
     #[arg(number)]
-    health_percent: f64,
+    health_percent: HealthPercentArg,
 }
 
 impl ExecuteCommand for AddItemToLeveledList {
@@ -233,9 +236,9 @@ impl ExecuteCommand for AddItemToLeveledList {
         context.host.add_item_to_leveled_list(
             self.list,
             self.item,
-            self.level,
-            self.count,
-            self.health_percent as f32,
+            self.level.value(),
+            self.count.value(),
+            self.health_percent.value() as f32,
         )?;
 
         Ok(0.0)

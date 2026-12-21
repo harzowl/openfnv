@@ -7,7 +7,7 @@ use openfnv_core::FormId;
 use openfnv_world::{CellHandle, World};
 
 use super::{CollisionWindowSnapshot, StaticCollider, colliders_from_placements};
-use crate::cache::ModelCache;
+use crate::cache::{CacheStats, ModelCache};
 
 /// Maximum per-cell and per-reference collider chunks kept by one cache.
 const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
@@ -15,20 +15,8 @@ const MAX_CACHED_COLLIDER_CHUNKS: usize = 512;
 /// Snapshot of the collider-chunk cache bounds and counters.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CollisionCacheMetrics {
-    /// Cached cell and reference chunks currently retained.
-    pub entries: usize,
-
-    /// Configured maximum retained chunks.
-    pub max_entries: usize,
-
-    /// Window chunk lookups served from the cache.
-    pub hits: u64,
-
-    /// Window chunk lookups that extracted colliders.
-    pub misses: u64,
-
-    /// Oldest chunks evicted to stay within the bound.
-    pub evictions: u64,
+    /// Shared cache bounds, residency and lookup counters.
+    pub stats: CacheStats,
 }
 
 /// Stable identity of one cached collider chunk.
@@ -154,11 +142,13 @@ impl CollisionCache {
     #[must_use]
     pub fn metrics(&self) -> CollisionCacheMetrics {
         CollisionCacheMetrics {
-            entries: self.chunks.len(),
-            max_entries: MAX_CACHED_COLLIDER_CHUNKS,
-            hits: self.hits,
-            misses: self.misses,
-            evictions: self.evictions,
+            stats: CacheStats {
+                entries: self.chunks.len(),
+                max_entries: MAX_CACHED_COLLIDER_CHUNKS,
+                hits: self.hits,
+                misses: self.misses,
+                evictions: self.evictions,
+            },
         }
     }
 
@@ -208,10 +198,13 @@ mod tests {
         assert!(!cache.chunks.contains_key(&key));
 
         let metrics = cache.metrics();
-        assert_eq!(metrics.entries, MAX_CACHED_COLLIDER_CHUNKS);
-        assert_eq!(metrics.hits, 1);
-        assert_eq!(metrics.misses, (MAX_CACHED_COLLIDER_CHUNKS + 1) as u64);
-        assert_eq!(metrics.evictions, 1);
-        assert_eq!(metrics.max_entries, MAX_CACHED_COLLIDER_CHUNKS);
+        assert_eq!(metrics.stats.entries, MAX_CACHED_COLLIDER_CHUNKS);
+        assert_eq!(metrics.stats.hits, 1);
+        assert_eq!(
+            metrics.stats.misses,
+            (MAX_CACHED_COLLIDER_CHUNKS + 1) as u64
+        );
+        assert_eq!(metrics.stats.evictions, 1);
+        assert_eq!(metrics.stats.max_entries, MAX_CACHED_COLLIDER_CHUNKS);
     }
 }

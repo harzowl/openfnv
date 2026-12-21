@@ -1,13 +1,55 @@
 //! Placed reference placement data and links.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{FormId, Position, Radians, TransformMatrix};
 use openfnv_formats_esm::RecordFlags;
 
-use crate::bytes::{f32_value, i32_value, text, u32_value};
+use crate::bytes::{f32_value, i32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XOWN, XRNK, XSCL, XSRF, XTEL};
 use crate::transform::Transform;
+
+/// Scale, enable state, render flags, default-open state and ownership rank
+/// attached to one placed reference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReferenceMetadata {
+    /// Uniform scale from `XSCL`, or `1.0` when absent.
+    pub scale: f32,
+
+    /// Whether the record header marks the reference initially disabled.
+    pub initially_disabled: bool,
+
+    /// Raw special render flags from `XSRF`, defaulting to zero.
+    pub special_render_flags: u32,
+
+    /// Whether `ONAM` marks the reference as open by default.
+    pub open_by_default: bool,
+
+    /// Required faction rank from `XRNK`, defaulting to zero.
+    pub faction_rank: i32,
+}
+
+impl Default for ReferenceMetadata {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            initially_disabled: false,
+            special_render_flags: 0,
+            open_by_default: false,
+            faction_rank: 0,
+        }
+    }
+}
+
+impl ReferenceMetadata {
+    /// Returns whether `XSRF` marks the reference as a region imposter.
+    #[must_use]
+    pub const fn is_imposter(&self) -> bool {
+        self.special_render_flags & SPECIAL_RENDER_IMPOSTER != 0
+    }
+}
 
 /// A placed reference (`REFR`, `ACHR` or `ACRE`): base form, world pose, enable state and optional teleport link.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,11 +66,8 @@ pub struct Reference {
     /// World position and rotation from `DATA`.
     pub transform: Transform,
 
-    /// Uniform scale from `XSCL`, or `1.0` when absent.
-    pub scale: f32,
-
-    /// Whether the record header marks the reference initially disabled.
-    pub initially_disabled: bool,
+    /// Scale, enable state, render flags, default-open state and faction rank.
+    pub metadata: ReferenceMetadata,
 
     /// Enable-state parent from `XESP`.
     pub enable_parent: Option<EnableParent>,
@@ -36,23 +75,28 @@ pub struct Reference {
     /// Load-door link from `XTEL`.
     pub teleport: Option<Teleport>,
 
-    /// Raw special render flags from `XSRF`, defaulting to zero.
-    pub special_render_flags: u32,
-
     /// Linked reference form from `XLKR`, when present.
     pub linked_ref: Option<FormId>,
-
-    /// Whether `ONAM` marks the reference as open by default.
-    pub open_by_default: bool,
 
     /// Lock configuration from `XLOC`, when present.
     pub lock: Option<LockData>,
 
     /// Owner form from `XOWN`, when present.
     pub owner: Option<FormId>,
+}
 
-    /// Required faction rank from `XRNK`, defaulting to zero.
-    pub faction_rank: i32,
+impl Deref for Reference {
+    type Target = ReferenceMetadata;
+
+    fn deref(&self) -> &Self::Target {
+        &self.metadata
+    }
+}
+
+impl DerefMut for Reference {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.metadata
+    }
 }
 
 /// Lock level, key form and initial lock flag from `XLOC`.
@@ -77,16 +121,12 @@ impl Default for Reference {
             editor_id: None,
             base: FormId::from_raw(0),
             transform: Transform::default(),
-            scale: 1.0,
-            initially_disabled: false,
+            metadata: ReferenceMetadata::default(),
             enable_parent: None,
             teleport: None,
-            special_render_flags: 0,
             linked_ref: None,
-            open_by_default: false,
             lock: None,
             owner: None,
-            faction_rank: 0,
         }
     }
 }
@@ -94,14 +134,35 @@ impl Default for Reference {
 /// `XSRF` bit marking a region-imposter reference.
 const SPECIAL_RENDER_IMPOSTER: u32 = 0x0000_0002;
 
+/// Enable-state inversion attached to one `XESP` parent link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EnableParentState {
+    /// When set, the reference is enabled while its parent is disabled.
+    pub opposite: bool,
+}
+
 /// An `XESP` enable-state parent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnableParent {
     /// Reference whose enabled state this reference follows.
     pub parent: FormId,
 
-    /// When set, the reference is enabled while its parent is disabled.
-    pub opposite: bool,
+    /// Enable-state inversion for the parent relationship.
+    pub state: EnableParentState,
+}
+
+impl Deref for EnableParent {
+    type Target = EnableParentState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.state
+    }
+}
+
+impl DerefMut for EnableParent {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.state
+    }
 }
 
 /// A load-door destination from `XTEL`.
@@ -114,7 +175,7 @@ pub struct Teleport {
     pub transform: Transform,
 }
 
-/// Bytes needed from an `XESP` payload: form ID and flags byte.
+/// Bytes needed from an `XESP` data: form ID and flags byte.
 ///
 /// Retail records store eight bytes, with the last three as padding.
 const ENABLE_PARENT_BYTES: usize = 5;
@@ -154,10 +215,10 @@ impl Reference {
         for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => editor_id = Some(text(signature, data)?),
-                NAME => base = Some(FormId::from_raw(u32_value(signature, data)?)),
+                NAME => base = Some(FormId::from_raw(uni32_value(signature, data)?)),
                 DATA => pose = Some(Transform::decode(signature, data)?),
                 XSCL => scale = f32_value(signature, data)?,
-                XSRF => special_render_flags = u32_value(signature, data)?,
+                XSRF => special_render_flags = uni32_value(signature, data)?,
                 XESP => {
                     if data.len() < ENABLE_PARENT_BYTES {
                         return Err(DataError::wrong_size(
@@ -168,14 +229,16 @@ impl Reference {
                     }
 
                     enable_parent = Some(EnableParent {
-                        parent: FormId::from_raw(u32_value(signature, &data[..4])?),
-                        opposite: data[4] & ENABLE_PARENT_OPPOSITE != 0,
+                        parent: FormId::from_raw(uni32_value(signature, &data[..4])?),
+                        state: EnableParentState {
+                            opposite: data[4] & ENABLE_PARENT_OPPOSITE != 0,
+                        },
                     });
                 }
-                XLKR => linked_ref = Some(FormId::from_raw(u32_value(signature, data)?)),
+                XLKR => linked_ref = Some(FormId::from_raw(uni32_value(signature, data)?)),
                 ONAM => open_by_default = true,
                 XOWN => {
-                    let raw = u32_value(signature, data)?;
+                    let raw = uni32_value(signature, data)?;
                     owner = (raw != 0).then(|| FormId::from_raw(raw));
                 }
                 XRNK => faction_rank = i32_value(signature, data)?,
@@ -184,9 +247,9 @@ impl Reference {
                         return Err(DataError::wrong_size(signature, data.len(), 9));
                     }
 
-                    let key = u32_value(signature, &data[4..8])?;
+                    let key = uni32_value(signature, &data[4..8])?;
                     let broken = if data.len() >= 16 {
-                        u32_value(signature, &data[12..16])?
+                        uni32_value(signature, &data[12..16])?
                     } else {
                         0
                     };
@@ -203,7 +266,7 @@ impl Reference {
                     }
 
                     teleport = Some(Teleport {
-                        door: FormId::from_raw(u32_value(signature, &data[..4])?),
+                        door: FormId::from_raw(uni32_value(signature, &data[..4])?),
                         transform: Transform::new(
                             Position::new(
                                 f32_value(signature, &data[4..8])?,
@@ -226,22 +289,24 @@ impl Reference {
             editor_id,
             base: base.ok_or(DataError::MissingBase)?,
             transform: pose.ok_or(DataError::MissingTransform)?,
-            scale,
-            initially_disabled: flags.is_initially_disabled(),
+            metadata: ReferenceMetadata {
+                scale,
+                initially_disabled: flags.is_initially_disabled(),
+                special_render_flags,
+                open_by_default,
+                faction_rank,
+            },
             enable_parent,
             teleport,
-            special_render_flags,
             linked_ref,
-            open_by_default,
             lock,
             owner,
-            faction_rank,
         })
     }
 
     /// Returns whether `XSRF` marks this reference as a region imposter.
     #[must_use]
     pub const fn is_imposter(&self) -> bool {
-        self.special_render_flags & SPECIAL_RENDER_IMPOSTER != 0
+        self.metadata.is_imposter()
     }
 }

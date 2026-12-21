@@ -78,7 +78,13 @@ fn decodes_script_header_bytecode_variables_and_references() {
 fn script_requires_a_full_header() {
     let error = Script::decode(fields([(b"SCHR", &[0u8; 19])])).expect_err("header");
 
-    assert!(matches!(error, DataError::WrongSize { expected: 20, .. }));
+    assert!(matches!(
+        error,
+        DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 20, .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -98,7 +104,13 @@ fn script_rejects_short_local_variable_payloads() {
     ]))
     .expect_err("variable");
 
-    assert!(matches!(error, DataError::WrongSize { expected: 24, .. }));
+    assert!(matches!(
+        error,
+        DataError::WrongSize {
+            mismatch: crate::SizeMismatch { expected: 24, .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -218,8 +230,10 @@ fn rejects_truncated_trdt_payloads() {
     assert!(matches!(
         error,
         DataError::WrongSize {
-            expected: 24,
-            size: 23,
+            mismatch: crate::SizeMismatch {
+                expected: 24,
+                size: 23,
+            },
             ..
         }
     ));

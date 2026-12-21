@@ -54,7 +54,7 @@ impl Rotation {
     /// axis matrices from the positive angles and composes them in X, then Y,
     /// then Z order.
     #[must_use]
-    pub fn rotation_matrix(&self) -> RotationMatrix {
+    pub fn matrix(&self) -> RotationMatrix {
         let (sx, cx) = self.pitch.sin_cos();
         let (sy, cy) = self.roll.sin_cos();
         let (sz, cz) = self.yaw.sin_cos();

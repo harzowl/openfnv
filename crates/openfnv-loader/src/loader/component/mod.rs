@@ -13,6 +13,12 @@ use openfnv_world::{FormHandle, World};
 use crate::LoadStats;
 use crate::error::Result;
 
+/// Form handle that owns one decoded component.
+pub(crate) struct ComponentForm {
+    /// Form handle that owns the decoded component.
+    pub(crate) form: FormHandle,
+}
+
 /// Borrowed loading context passed to one record component handler.
 pub(crate) struct ComponentLoad<'a> {
     /// Plugin currently being loaded.
@@ -27,14 +33,28 @@ pub(crate) struct ComponentLoad<'a> {
     /// Record metadata in the current plugin.
     pub(crate) info: &'a RecordInfo,
 
-    /// Form handle that owns the decoded component.
-    pub(crate) form: FormHandle,
+    /// Owning form handle wrapper.
+    pub(crate) form_link: ComponentForm,
 
     /// Resolved FormID of the record.
     pub(crate) id: FormId,
 
     /// Batch counters updated by deferred or skipped records.
     pub(crate) stats: &'a mut LoadStats,
+}
+
+impl std::ops::Deref for ComponentLoad<'_> {
+    type Target = ComponentForm;
+
+    fn deref(&self) -> &Self::Target {
+        &self.form_link
+    }
+}
+
+impl std::ops::DerefMut for ComponentLoad<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.form_link
+    }
 }
 
 impl ComponentLoad<'_> {

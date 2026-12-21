@@ -41,9 +41,11 @@ const MAX_RETIRING_CHUNKS: usize = 64;
 mod access;
 mod assets;
 mod fade;
+mod retire;
 
 use assets::{retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
 use fade::start_fade_out;
+use retire::{abandon_spawning, release_chunk_now};
 
 /// System set covering request, spawn, retire and fade updates for scene chunks.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -197,7 +199,9 @@ impl ChunkStream {
             }
 
             chunk.fade.set_target(1.0);
-            commands.entity(chunk.root).insert(Visibility::Visible);
+            commands
+                .entity(chunk.root.entity())
+                .insert(Visibility::Visible);
             self.current.insert(chunk.key, chunk);
         }
 
@@ -267,7 +271,7 @@ impl ChunkStream {
             && batch.materials.is_empty()
             && batch.images.is_empty()
         {
-            commands.entity(batch.root).despawn();
+            commands.entity(batch.root.entity()).despawn();
             self.retiring.remove(0);
         }
     }
@@ -299,7 +303,7 @@ impl SceneStream {
             key,
             SpawnedChunk {
                 key,
-                root: Entity::PLACEHOLDER,
+                root: crate::scene::spawn::ChunkRoot::new(Entity::PLACEHOLDER),
                 entities: Vec::new(),
                 meshes: Vec::new(),
                 materials: Vec::new(),
@@ -312,7 +316,10 @@ impl SceneStream {
     /// Marks one exterior cell as having a visible scene chunk in tests.
     #[cfg(test)]
     pub(crate) fn insert_visible_cell_for_test(&mut self, cell: openfnv_core::FormId) {
-        self.insert_chunk_for_test(ChunkKey::Cell { cell, terrain: 0 });
+        self.insert_chunk_for_test(ChunkKey::Cell {
+            cell,
+            terrain: crate::scene::chunk::TerrainDigest::new(0),
+        });
     }
 
     /// Removes one test cell from the visible scene chunks.
@@ -355,16 +362,18 @@ fn poll_scene(
     let generation = service.generation();
 
     while let Some(response) = service.poll() {
-        if response.generation != generation {
+        if response.generation() != generation {
             continue;
         }
 
-        let window = match response.result {
+        let cell = response.cell;
+        let radius = response.radius();
+        let window = match response.into_result() {
             Ok(window) => window,
             Err(error) => {
                 tracing::warn!(
-                    cell = response.cell.raw(),
-                    radius = response.radius,
+                    cell = cell.raw(),
+                    radius,
                     %error,
                     "scene build failed"
                 );
@@ -374,8 +383,8 @@ fn poll_scene(
 
         let counts = stream.chunks.start_window(&mut commands, window.chunks);
         tracing::debug!(
-            cell = response.cell.raw(),
-            radius = response.radius,
+            cell = cell.raw(),
+            radius,
             chunks = counts.desired,
             entering = counts.entering,
             "scene streaming started"
@@ -400,55 +409,6 @@ fn apply_window(
             start_fade_out(chunk, fading);
         }
     }
-}
-
-/// Releases one excess hidden chunk immediately to keep the retire queue bounded.
-fn release_chunk_now(
-    commands: &mut Commands,
-    chunk: &SpawnedChunk,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<WorldMaterial>,
-    terrain_materials: &mut Assets<TerrainMaterial>,
-    images: &mut Assets<Image>,
-) {
-    for entity in &chunk.entities {
-        commands.entity(*entity).despawn();
-    }
-
-    commands.entity(chunk.root).despawn();
-
-    for handle in &chunk.meshes {
-        meshes.remove(handle.id());
-    }
-
-    for material in &chunk.materials {
-        material.remove_from(materials, terrain_materials);
-    }
-
-    for handle in &chunk.images {
-        images.remove(handle.id());
-    }
-}
-
-/// Releases a cancelled spawning window without switching the visible scene.
-fn abandon_spawning(
-    commands: &mut Commands,
-    spawning: SpawningWindow,
-    retiring: &mut Vec<SpawnedChunk>,
-) {
-    if let Some(active) = spawning.active {
-        retire(commands, active.handles, retiring);
-    }
-
-    for chunk in spawning.spawned {
-        retire(commands, chunk, retiring);
-    }
-}
-
-/// Hides a chunk immediately and queues its assets for budgeted release.
-fn retire(commands: &mut Commands, chunk: SpawnedChunk, retiring: &mut Vec<SpawnedChunk>) {
-    commands.entity(chunk.root).insert(Visibility::Hidden);
-    retiring.push(chunk);
 }
 
 #[cfg(test)]

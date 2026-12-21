@@ -1,6 +1,7 @@
 //! Text formatting, visibility and preview updates for the opening UI.
 
 use bevy::ecs::query::QueryData;
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 
 use openfnv_game::{
@@ -13,15 +14,34 @@ use super::{OpeningFocus, PanelKind, PreviewImage, TextKind};
 use crate::SessionHost;
 use crate::ui::set_visibility;
 
+/// Mutable text payload queried for one opening text node.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct OpeningTextPayload {
+    /// Text payload displayed by this opening text role.
+    text: &'static mut Text,
+}
+
 /// Opening text node paired with the role that selects its content.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct OpeningTextQuery {
-    /// Text payload displayed by this opening text role.
-    text: &'static mut Text,
-
     /// Opening role matched against each content update.
     kind: &'static TextKind,
+
+    /// Mutable text component receiving the selected content.
+    payload: OpeningTextPayload,
+}
+
+/// Mutable layout and visibility pair queried for one opening panel.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct OpeningPanelLayout {
+    /// Layout node whose display property follows panel visibility.
+    node: &'static mut UiNode,
+
+    /// Bevy visibility paired with the panel layout node.
+    visibility: &'static mut Visibility,
 }
 
 /// Opening panel paired with its layout node and visibility state.
@@ -31,11 +51,8 @@ pub(crate) struct OpeningPanelQuery {
     /// Panel role determining which visibility flag applies.
     kind: &'static PanelKind,
 
-    /// Layout node whose display property follows panel visibility.
-    node: &'static mut Node,
-
-    /// Bevy visibility paired with the panel layout node.
-    visibility: &'static mut Visibility,
+    /// Layout node and visibility updated for the panel.
+    layout: OpeningPanelLayout,
 }
 
 /// Signature string used to reset focus when the active modal changes.
@@ -55,11 +72,47 @@ fn modal_signature(modal: Option<&OpeningModal>) -> String {
     }
 }
 
+/// Resets the selected opening option when the active modal changes.
+fn sync_opening_focus(
+    modal: Option<&OpeningModal>,
+    signature: &mut String,
+    focus: Option<&mut OpeningFocus>,
+) {
+    let next_signature = modal_signature(modal);
+
+    if *signature == next_signature {
+        return;
+    }
+
+    *signature = next_signature;
+
+    if let Some(focus) = focus {
+        focus.selected = 0;
+    }
+}
+
+/// Updates the appearance preview image handle on every preview image node.
+fn sync_preview_image(
+    target: Option<&openfnv_render::AppearancePreviewTarget>,
+    preview_images: &mut Query<&mut ImageNode, With<PreviewImage>>,
+) {
+    let Some(target) = target else {
+        return;
+    };
+    let handle = target.image();
+
+    for mut image in preview_images {
+        if image.image != handle {
+            image.image = handle.clone();
+        }
+    }
+}
+
 /// Updates all opening UI text, visibility and preview image state.
 pub(crate) fn update(
     host: Option<Res<SessionHost>>,
     preview_target: Option<Res<openfnv_render::AppearancePreviewTarget>>,
-    focus: Option<ResMut<OpeningFocus>>,
+    mut focus: Option<ResMut<OpeningFocus>>,
     mut signature: Local<String>,
     mut texts: Query<OpeningTextQuery>,
     mut panels: Query<OpeningPanelQuery>,
@@ -75,16 +128,7 @@ pub(crate) fn update(
     };
 
     let modal = session.opening_modal();
-    let next_signature = modal_signature(modal);
-    let mut focus = focus;
-
-    if *signature != next_signature {
-        *signature = next_signature;
-
-        if let Some(focus) = focus.as_deref_mut() {
-            focus.selected = 0;
-        }
-    }
+    sync_opening_focus(modal, &mut signature, focus.as_deref_mut());
 
     let line = session.active_dialogue_line();
     let topics = session.dialogue_topics();
@@ -92,16 +136,7 @@ pub(crate) fn update(
     let selected = focus.as_deref().map_or(0, |focus| focus.selected);
     let preview = matches!(modal, Some(OpeningModal::Appearance { .. }));
     let modal_open = modal.is_some();
-
-    if let Some(target) = preview_target.as_deref() {
-        let handle = target.image();
-
-        for mut image in &mut preview_images {
-            if image.image != handle {
-                image.image = handle.clone();
-            }
-        }
-    }
+    sync_preview_image(preview_target.as_deref(), &mut preview_images);
 
     set_panels(
         &mut panels,
@@ -322,8 +357,8 @@ fn update_dialogue_text(
 /// Sets one marked text node when its content changed.
 fn set_text(texts: &mut Query<OpeningTextQuery>, kind: TextKind, value: &str) {
     for mut item in texts.iter_mut() {
-        if *item.kind == kind && item.text.0 != value {
-            item.text.0 = value.to_string();
+        if *item.kind == kind && item.payload.text.0 != value {
+            item.payload.text.0 = value.to_string();
         }
     }
 }
@@ -360,7 +395,12 @@ fn set_panels(
     };
 
     for mut item in panels.iter_mut() {
-        apply_panel(item.kind, layout, &mut item.node, &mut item.visibility);
+        apply_panel(
+            item.kind,
+            layout,
+            &mut item.layout.node,
+            &mut item.layout.visibility,
+        );
     }
 }
 

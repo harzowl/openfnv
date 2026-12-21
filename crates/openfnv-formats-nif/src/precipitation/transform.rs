@@ -1,6 +1,6 @@
 //! Affine transforms stored with precipitation model nodes.
 
-use crate::object::Object;
+use crate::object::{Object, TransformScale};
 use crate::prelude::*;
 
 /// A uniform-scale rigid transform in a NIF model's coordinate space.
@@ -16,7 +16,7 @@ pub struct PrecipitationTransform {
     pub translation: Offset,
 
     /// Uniform scale applied before rotation.
-    pub scale: f32,
+    pub scale: TransformScale,
 }
 
 impl Default for PrecipitationTransform {
@@ -30,7 +30,7 @@ impl PrecipitationTransform {
     pub const IDENTITY: Self = Self {
         rotation: RotationMatrix::IDENTITY,
         translation: Offset::ZERO,
-        scale: 1.0,
+        scale: TransformScale::IDENTITY,
     };
 
     /// Builds a local transform from a scene object's stored fields.
@@ -47,7 +47,7 @@ impl PrecipitationTransform {
         Self {
             rotation: RotationMatrix::IDENTITY,
             translation: Offset::ZERO,
-            scale,
+            scale: TransformScale::new(scale),
         }
     }
 
@@ -57,7 +57,7 @@ impl PrecipitationTransform {
         Self {
             rotation: self.rotation.multiply(&child.rotation),
             translation: self.apply_offset(child.translation),
-            scale: self.scale * child.scale,
+            scale: TransformScale::new(self.scale.value() * child.scale.value()),
         }
     }
 
@@ -67,25 +67,25 @@ impl PrecipitationTransform {
     /// engine's inverse helper.
     #[must_use]
     pub fn inverse(&self) -> Self {
-        if self.scale == 0.0 {
+        if self.scale.value() == 0.0 {
             return Self::IDENTITY;
         }
 
         let rotation = self.rotation.transpose();
         let rotated = rotation.apply_offset(self.translation);
-        let scale = self.scale.recip();
+        let scale = self.scale.value().recip();
 
         Self {
             rotation,
             translation: Offset::new(-rotated.x * scale, -rotated.y * scale, -rotated.z * scale),
-            scale,
+            scale: TransformScale::new(scale),
         }
     }
 
     /// Applies scale, rotation and translation to a point.
     #[must_use]
     pub fn apply_point(&self, point: Position) -> Position {
-        let scaled = point.scaled(self.scale);
+        let scaled = point.scaled(self.scale.value());
         let rotated = self.rotation.apply_position(scaled);
 
         rotated.offset_by(self.translation)
@@ -94,10 +94,10 @@ impl PrecipitationTransform {
     /// Applies scale, rotation and translation to a displacement.
     #[must_use]
     pub fn apply_offset(&self, offset: Offset) -> Offset {
-        let scaled = offset.scaled(self.scale);
+        let scaled = offset.scaled(self.scale.value());
         let rotated = self.rotation.apply_offset(scaled);
 
-        rotated.offset_by(self.translation)
+        rotated.plus(self.translation)
     }
 
     /// Rotates a direction without scaling or translating it.

@@ -18,7 +18,7 @@ pub use dialogue::{
     DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset, LipError,
     LipSync, LipWeights, PhonemeChannel,
 };
-pub use input::{Input, Pose};
+pub use input::{Input, InputControls, Pose};
 pub use opening_ui::{
     AppearanceModal, MessageModal, NameModal, OpeningModal, SpecialModal, TagsModal, TraitsModal,
     eye_color_label, face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label,
@@ -62,13 +62,43 @@ const DEFAULT_TIME_SCALE: f32 = 30.0;
 // TODO(#239): remove with the retail console.
 const SPRINT_MULTIPLIER: f32 = 2.0;
 
-/// The world, physics, character and fixed step in one unit.
-pub struct Session {
+/// Shared world handle, deferred cell loader, cell window and active imposters.
+pub(crate) struct SessionWorld {
     /// Runtime world, shared with the scene and collision builders.
-    world: Arc<RwLock<World>>,
+    pub(crate) world: Arc<RwLock<World>>,
 
     /// Background deferred cell payload loader, when startup used lazy loading.
-    cells: Option<DeferredCellWorker>,
+    pub(crate) cells: Option<DeferredCellWorker>,
+
+    /// Exterior cell window radius around the player cell.
+    pub(crate) cell_radius: i32,
+
+    /// Imposter reference forms listed by the current cell's active regions.
+    pub(crate) active_imposters: HashSet<FormId>,
+}
+
+/// Runtime player scale and opening conversation progress flags.
+pub(crate) struct SessionFlags {
+    /// Player scale requested by scripts; starts at one.
+    pub(crate) player_scale: f32,
+
+    /// Whether the exit conversation has been started.
+    pub(crate) exit_conversation_started: bool,
+}
+
+/// Session plugins and previously occupied opening trigger volumes.
+pub(crate) struct SessionPersistence {
+    /// Plugin names recorded in saves written by this session.
+    pub(crate) plugins: Vec<String>,
+
+    /// Previously occupied opening trigger volumes.
+    pub(crate) opening_triggers: HashSet<FormId>,
+}
+
+/// The world, physics, character and fixed step in one unit.
+pub struct Session {
+    /// Shared world, deferred cells, cell window and active imposters.
+    world_state: SessionWorld,
 
     /// Owns bodies, colliders and the fixed-step integration state.
     physics: PhysicsWorld,
@@ -76,29 +106,17 @@ pub struct Session {
     /// Player cell identity, capsule, pose, flight and jump state.
     player: PlayerState,
 
-    /// Exterior cell window radius around the player cell.
-    cell_radius: i32,
-
     /// Clock, calendar, time multipliers and play-time accounting.
     time: SessionTime,
 
     /// Climate, region and forced weather selection with transition state.
     weather: WeatherState,
 
-    /// Imposter reference forms listed by the current cell's active regions.
-    active_imposters: HashSet<FormId>,
-
     /// ObScript quest instances, locals and dynamic reference state.
     script: ScriptRuntime,
 
-    /// Plugin names recorded in saves written by this session.
-    plugins: Vec<String>,
-
     /// Player identity, character creation and progression state.
     character_sheet: CharacterSheet,
-
-    /// Player scale requested by scripts; starts at one.
-    player_scale: f32,
 
     /// Script actions waiting for the host to consume.
     script_actions: Vec<ScriptAction>,
@@ -109,11 +127,11 @@ pub struct Session {
     /// Opening modal UI state.
     opening_ui: opening_ui::OpeningUi,
 
-    /// Previously occupied opening trigger volumes.
-    opening_triggers: HashSet<FormId>,
+    /// Runtime scale and opening conversation flags.
+    flags: SessionFlags,
 
-    /// Whether the exit conversation has been started.
-    exit_conversation_started: bool,
+    /// Plugin and opening-trigger tracking.
+    persistence: SessionPersistence,
 }
 
 /// Acquires write access to the shared session world.
@@ -173,7 +191,10 @@ impl Session {
 
     /// Locks the shared world for reading, recovering after a worker panic.
     pub(super) fn read_world(&self) -> RwLockReadGuard<'_, World> {
-        self.world.read().unwrap_or_else(PoisonError::into_inner)
+        self.world_state
+            .world
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Requests deferred payload materialisation for the current window.
@@ -181,8 +202,8 @@ impl Session {
     /// Decoding and world application run on the named deferred-cell worker;
     /// the frame thread only queues the request and polls completed work.
     fn ensure_window(&mut self, center: CellHandle) -> Result<()> {
-        if let Some(cells) = self.cells.as_mut() {
-            cells.request_window(center, self.cell_radius);
+        if let Some(cells) = self.world_state.cells.as_mut() {
+            cells.request_window(center, self.world_state.cell_radius);
         }
 
         Ok(())
@@ -190,7 +211,7 @@ impl Session {
 
     /// Polls completed deferred-cell work and logs worker failures.
     fn poll_deferred(&mut self) {
-        let Some(cells) = self.cells.as_mut() else {
+        let Some(cells) = self.world_state.cells.as_mut() else {
             return;
         };
 
@@ -204,7 +225,8 @@ impl Session {
     /// Returns whether deferred cells still have unloaded records.
     #[must_use]
     pub fn pending_cell_records(&self) -> usize {
-        self.cells
+        self.world_state
+            .cells
             .as_ref()
             .map_or(0, DeferredCellWorker::pending_records)
     }
@@ -212,7 +234,8 @@ impl Session {
     /// Returns loader counts accumulated by materialised cell payloads.
     #[must_use]
     pub fn loaded_cell_stats(&self) -> openfnv_loader::LoadStats {
-        self.cells
+        self.world_state
+            .cells
             .as_ref()
             .map_or_else(Default::default, DeferredCellWorker::stats)
     }
@@ -220,7 +243,8 @@ impl Session {
     /// Returns how many cells have had deferred payload materialised.
     #[must_use]
     pub fn loaded_cell_count(&self) -> usize {
-        self.cells
+        self.world_state
+            .cells
             .as_ref()
             .map_or(0, DeferredCellWorker::loaded_cell_count)
     }
@@ -228,13 +252,17 @@ impl Session {
     /// Returns the deferred payload revision used to invalidate worker windows.
     #[must_use]
     pub fn cell_payload_revision(&self) -> u64 {
-        self.cells.as_ref().map_or(0, DeferredCellWorker::revision)
+        self.world_state
+            .cells
+            .as_ref()
+            .map_or(0, DeferredCellWorker::revision)
     }
 
     /// Returns whether a deferred cell window is still being materialised.
     #[must_use]
     pub fn cell_window_pending(&self) -> bool {
-        self.cells
+        self.world_state
+            .cells
             .as_ref()
             .is_some_and(DeferredCellWorker::is_window_pending)
     }
@@ -290,7 +318,7 @@ impl Session {
         let plan = self.time.step_plan(scaled_elapsed);
         let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
 
-        for index in 0..plan.steps {
+        for index in 0..plan.steps.value() {
             let direction = self.direction(input);
             let jump = self.player.jump_for_step(index);
 
@@ -304,7 +332,7 @@ impl Session {
             self.physics.step(plan.quantum);
         }
 
-        if plan.steps > 0 {
+        if plan.steps.value() > 0 {
             self.player.clear_jump();
         }
 

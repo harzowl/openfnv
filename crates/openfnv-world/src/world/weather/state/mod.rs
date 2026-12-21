@@ -53,6 +53,63 @@ pub struct WeatherFrame {
     pub flash: f32,
 }
 
+/// Climate, region, default and override weather selection state.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct WeatherSelection {
+    /// Climate the state currently follows.
+    pub(crate) climate: Option<FormHandle>,
+
+    /// Weighted climate weather selected at the last refresh.
+    pub(crate) default_weather: Option<FormHandle>,
+
+    /// Weather region selected when the player entered the current cell.
+    pub(crate) region: Option<FormHandle>,
+
+    /// Weighted weather for every region at the last refresh.
+    pub(crate) region_weathers: HashMap<FormHandle, FormHandle>,
+
+    /// Forced override weather, when set.
+    pub(crate) override_weather: Option<FormHandle>,
+}
+
+/// Current and previous weather blend, timing and lightning state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct WeatherTransition {
+    /// Current weather form.
+    pub(crate) current: Option<FormHandle>,
+
+    /// Previous weather form while a transition is active.
+    pub(crate) previous: Option<FormHandle>,
+
+    /// Game hour when the current weather or last refresh started.
+    pub(crate) last_update: f32,
+
+    /// Share of the current weather.
+    pub(crate) percent: f32,
+
+    /// Fade share when a script accelerated an active transition.
+    pub(crate) sped_up: Option<f32>,
+
+    /// Lightning flash strength, from zero through one.
+    pub(crate) flash: f32,
+}
+
+/// Reroll, entered-cell and deterministic random state for weather updates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct WeatherRouting {
+    /// Whether the next update must reroll the climate and region lists.
+    pub(crate) reroll: bool,
+
+    /// Cell whose region list was last entered.
+    pub(crate) entered_cell: Option<CellHandle>,
+
+    /// Worldspace whose geometric region was last selected without a cell.
+    pub(crate) entered_worldspace: Option<FormHandle>,
+
+    /// Deterministic roll state used for weighted selection.
+    pub(crate) random: u32,
+}
+
 /// Persistent climate, region and forced weather selection state.
 ///
 /// Mirrors the retail sky state: a climate-wide default chosen by weight, a
@@ -60,50 +117,14 @@ pub struct WeatherFrame {
 /// the current/previous transition percentage.
 #[derive(Debug, Clone)]
 pub struct WeatherState {
-    /// Climate the state currently follows.
-    climate: Option<FormHandle>,
+    /// Climate, region, default and override selections.
+    selection: WeatherSelection,
 
-    /// Weighted climate weather selected at the last refresh.
-    default_weather: Option<FormHandle>,
+    /// Current/previous blend, timing and lightning state.
+    transition: WeatherTransition,
 
-    /// Weather region selected when the player entered the current cell.
-    region: Option<FormHandle>,
-
-    /// Weighted weather for every region at the last refresh.
-    region_weathers: HashMap<FormHandle, FormHandle>,
-
-    /// Forced override weather, when set.
-    override_weather: Option<FormHandle>,
-
-    /// Current weather form.
-    current: Option<FormHandle>,
-
-    /// Previous weather form while a transition is active.
-    previous: Option<FormHandle>,
-
-    /// Game hour when the current weather or last refresh started.
-    last_update: f32,
-
-    /// Share of the current weather.
-    percent: f32,
-
-    /// Fade share when a script accelerated an active transition.
-    sped_up: Option<f32>,
-
-    /// Whether the next update must reroll the climate and region lists.
-    reroll: bool,
-
-    /// Cell whose region list was last entered.
-    entered_cell: Option<CellHandle>,
-
-    /// Worldspace whose geometric region was last selected without a cell.
-    entered_worldspace: Option<FormHandle>,
-
-    /// Deterministic roll state used for weighted selection.
-    random: u32,
-
-    /// Lightning flash strength, from zero through one.
-    flash: f32,
+    /// Reroll, entered territory and random state.
+    routing: WeatherRouting,
 }
 
 impl Default for WeatherState {
@@ -123,21 +144,21 @@ impl WeatherState {
     #[must_use]
     pub fn with_seed(seed: u32) -> Self {
         Self {
-            climate: None,
-            default_weather: None,
-            region: None,
-            region_weathers: HashMap::new(),
-            override_weather: None,
-            current: None,
-            previous: None,
-            last_update: 0.0,
-            percent: 1.0,
-            sped_up: None,
-            reroll: false,
-            entered_cell: None,
-            entered_worldspace: None,
-            random: seed,
-            flash: 0.0,
+            selection: WeatherSelection::default(),
+            transition: WeatherTransition {
+                current: None,
+                previous: None,
+                last_update: 0.0,
+                percent: 1.0,
+                sped_up: None,
+                flash: 0.0,
+            },
+            routing: WeatherRouting {
+                reroll: false,
+                entered_cell: None,
+                entered_worldspace: None,
+                random: seed,
+            },
         }
     }
 
@@ -145,29 +166,29 @@ impl WeatherState {
     #[must_use]
     pub const fn frame(&self) -> WeatherFrame {
         WeatherFrame {
-            current: self.current,
-            previous: self.previous,
-            percent: self.percent,
-            flash: self.flash,
+            current: self.transition.current,
+            previous: self.transition.previous,
+            percent: self.transition.percent,
+            flash: self.transition.flash,
         }
     }
 
     /// Returns the active climate form, when selected.
     #[must_use]
     pub const fn climate(&self) -> Option<FormHandle> {
-        self.climate
+        self.selection.climate
     }
 
     /// Returns the active weather region, when selected.
     #[must_use]
     pub const fn region(&self) -> Option<FormHandle> {
-        self.region
+        self.selection.region
     }
 
     /// Returns the forced override weather, when one is set.
     #[must_use]
     pub const fn override_weather(&self) -> Option<FormHandle> {
-        self.override_weather
+        self.selection.override_weather
     }
 
     /// Forces one weather immediately, clearing any transition and region.
@@ -188,20 +209,20 @@ impl WeatherState {
         }
 
         if override_mode {
-            self.override_weather = Some(weather);
-            self.default_weather = None;
+            self.selection.override_weather = Some(weather);
+            self.selection.default_weather = None;
         } else {
-            self.default_weather = Some(weather);
-            self.override_weather = None;
+            self.selection.default_weather = Some(weather);
+            self.selection.override_weather = None;
         }
 
-        self.current = Some(weather);
-        self.previous = None;
-        self.sped_up = None;
-        self.reroll = false;
-        self.last_update = hour;
-        self.percent = 1.0;
-        self.region = None;
+        self.transition.current = Some(weather);
+        self.transition.previous = None;
+        self.transition.sped_up = None;
+        self.routing.reroll = false;
+        self.transition.last_update = hour;
+        self.transition.percent = 1.0;
+        self.selection.region = None;
     }
 
     /// Forces one weather immediately; alias for [`Self::force_weather`].
@@ -231,21 +252,21 @@ impl WeatherState {
             return;
         }
 
-        if self.current.is_none() {
+        if self.transition.current.is_none() {
             self.force_weather(world, target, override_others, hour);
 
             return;
         }
 
         if override_others {
-            self.override_weather = Some(target);
+            self.selection.override_weather = Some(target);
         } else {
-            self.default_weather = Some(target);
-            self.region = None;
+            self.selection.default_weather = Some(target);
+            self.selection.region = None;
         }
 
-        if self.previous.is_some() && self.sped_up.is_none() {
-            self.sped_up = Some(self.percent);
+        if self.transition.previous.is_some() && self.transition.sped_up.is_none() {
+            self.transition.sped_up = Some(self.transition.percent);
         }
     }
 
@@ -261,12 +282,12 @@ impl WeatherState {
 
     /// Releases the forced override, returning whether one was set.
     pub fn release_override(&mut self) -> bool {
-        self.override_weather.take().is_some()
+        self.selection.override_weather.take().is_some()
     }
 
     /// Starts a lightning flash with the given strength.
     pub fn trigger_flash(&mut self, strength: f32) {
-        self.flash = strength.clamp(0.0, 1.0);
+        self.transition.flash = strength.clamp(0.0, 1.0);
     }
 
     /// Fades the lightning flash over `duration` real seconds.
@@ -274,14 +295,14 @@ impl WeatherState {
         let seconds = seconds.value();
         let duration = duration.value();
 
-        if self.flash <= 0.0 {
+        if self.transition.flash <= 0.0 {
             return;
         }
 
         if duration <= f32::EPSILON {
-            self.flash = 0.0;
+            self.transition.flash = 0.0;
         } else {
-            self.flash = (self.flash - seconds / duration).max(0.0);
+            self.transition.flash = (self.transition.flash - seconds / duration).max(0.0);
         }
     }
 
@@ -289,61 +310,67 @@ impl WeatherState {
     pub fn update_mode(&mut self, world: &World, mode: SkyMode, hour: GameTime) {
         let hour = hour.hours();
         let climate_form = self
+            .selection
             .climate
             .or_else(|| world.form(openfnv_core::FormId::from_raw(DEFAULT_CLIMATE_ID)));
 
-        if self.climate.is_none() && climate_form.is_some() {
-            self.climate = climate_form;
-            self.reroll = true;
+        if self.selection.climate.is_none() && climate_form.is_some() {
+            self.selection.climate = climate_form;
+            self.routing.reroll = true;
         }
 
         let Some(climate_data) = climate_form.and_then(|form| world.climate_data(form)) else {
-            self.current = None;
-            self.previous = None;
-            self.percent = 0.0;
+            self.transition.current = None;
+            self.transition.previous = None;
+            self.transition.percent = 0.0;
 
             return;
         };
-        let fading = self.previous.is_some();
+        let fading = self.transition.previous.is_some();
         let volatility = climate_data.timing.map_or(0, |timing| timing.volatility);
         let interval = 1.0 + f32::from(255 - volatility) * 22.0 / 255.0;
-        let due = wrapped_hours(hour, self.last_update) > interval && !fading;
+        let due = wrapped_hours(hour, self.transition.last_update) > interval && !fading;
 
-        if self.reroll || self.default_weather.is_none() || due {
+        if self.routing.reroll || self.selection.default_weather.is_none() || due {
             self.refresh(world, climate_data);
         }
 
         let regional = if mode == SkyMode::Exterior {
-            self.region
-                .and_then(|region| self.region_weathers.get(&region).copied())
+            self.selection
+                .region
+                .and_then(|region| self.selection.region_weathers.get(&region).copied())
         } else {
             None
         };
-        let target = self.override_weather.or(regional).or(self.default_weather);
+        let target = self
+            .selection
+            .override_weather
+            .or(regional)
+            .or(self.selection.default_weather);
 
         if let Some(target) = target
-            && Some(target) != self.current
+            && Some(target) != self.transition.current
             && !fading
         {
-            self.previous = self.current;
-            self.current = Some(target);
-            self.last_update = hour;
-            self.sped_up = None;
+            self.transition.previous = self.transition.current;
+            self.transition.current = Some(target);
+            self.transition.last_update = hour;
+            self.transition.sped_up = None;
         }
 
         self.advance_fade(world, hour);
-        self.reroll = false;
+        self.routing.reroll = false;
     }
 
     /// Rolls the climate default and every region weather list.
     fn refresh(&mut self, world: &World, climate_data: &Climate) {
         let roll = self.next_random();
 
-        self.default_weather = world
+        self.selection.default_weather = world
             .weighted_weather(&climate_data.weathers, roll)
             .or_else(|| world.form(openfnv_core::FormId::from_raw(DEFAULT_WEATHER_ID)))
             .filter(|form| world.weather_data(*form).is_some());
-        self.region_weathers.clear();
+        self.selection.region_weathers.clear();
 
         for entry in world.regions() {
             if entry.region.weathers.is_empty() {
@@ -353,19 +380,22 @@ impl WeatherState {
             let roll = self.next_random();
 
             if let Some(selected) = world.weighted_weather(&entry.region.weathers, roll) {
-                self.region_weathers.insert(entry.handle, selected);
+                self.selection
+                    .region_weathers
+                    .insert(entry.handle, selected);
             }
         }
     }
 
     /// Advances the deterministic random roll.
     fn next_random(&mut self) -> u32 {
-        self.random = self
+        self.routing.random = self
+            .routing
             .random
             .wrapping_mul(1_664_525)
             .wrapping_add(1_013_904_223);
 
-        self.random
+        self.routing.random
     }
 }
 

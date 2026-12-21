@@ -11,7 +11,7 @@ impl World {
     /// `Some(owner)` replaces the record `XOWN` owner and `None` clears
     /// ownership instead of falling back to the record.
     pub fn set_reference_owner(&mut self, form: FormId, owner: Option<FormId>) {
-        self.reference_owner_overrides.insert(form, owner);
+        self.runtime.reference_owner_overrides.insert(form, owner);
     }
 
     /// Returns a reference's effective direct owner.
@@ -20,7 +20,7 @@ impl World {
     /// override returns `None`.
     #[must_use]
     pub fn reference_owner(&self, form: FormId) -> Option<FormId> {
-        if let Some(owner) = self.reference_owner_overrides.get(&form) {
+        if let Some(owner) = self.runtime.reference_owner_overrides.get(&form) {
             return *owner;
         }
 
@@ -49,7 +49,7 @@ impl World {
             return false;
         }
 
-        self.cell_owner_overrides.insert(cell, owner);
+        self.runtime.cell_owner_overrides.insert(cell, owner);
 
         true
     }
@@ -57,7 +57,7 @@ impl World {
     /// Returns a cell's effective owner, preferring a runtime override.
     #[must_use]
     pub fn cell_owner(&self, cell: CellHandle) -> Option<FormId> {
-        if let Some(owner) = self.cell_owner_overrides.get(&cell) {
+        if let Some(owner) = self.runtime.cell_owner_overrides.get(&cell) {
             return Some(*owner);
         }
 
@@ -78,7 +78,7 @@ impl World {
             return false;
         }
 
-        self.cell_temp_public.insert(cell, public);
+        self.runtime.cell_temp_public.insert(cell, public);
 
         true
     }
@@ -86,7 +86,11 @@ impl World {
     /// Returns whether the temporary public state is set for a cell.
     #[must_use]
     pub fn cell_temp_public(&self, cell: CellHandle) -> bool {
-        self.cell_temp_public.get(&cell).copied().unwrap_or(false)
+        self.runtime
+            .cell_temp_public
+            .get(&cell)
+            .copied()
+            .unwrap_or(false)
     }
 
     /// Returns whether a cell is public through its record flag or temporary state.
